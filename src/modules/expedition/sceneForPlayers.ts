@@ -135,6 +135,8 @@ export interface PlayersTime {
   reminders: Reminder[];
   /** loadPartyLights: the lit lights, named. */
   lights: PartyLight[];
+  /** loadPartyLightRows: every light row as stored (the GM's Light tile, GP5); absent where a reader made none. */
+  lightRows?: CharacterLight[];
   /** loadGroupMembers. */
   members: GroupOf;
   /** loadMarchers. */
@@ -182,6 +184,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
     switches: { outDay: campaign.out_day === true, activeNight: campaign.active_night === true },
     reminders: rows('reminders').map(toReminder),
     lights: readPartyLights(rows('character_lights').map(toCharacterLight), rows('actor_names') as { id: string; name: string }[]),
+    lightRows: rows('character_lights').map(toCharacterLight),
     members: new Map(rows('party_group_members').map((m) => [String(m.actor_id), Number(m.group_number)])),
     marchers: readMarchers(rows('marchers')),
     rests: rows('character_rests').map(toCharacterRest),

@@ -580,3 +580,13 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   display: inline-flex;
   border-radius: var(--radius);
 }
+
+/* The right column's head (GP4, GP5; 93-22): the Caller and Light tiles side by side. The Caller's circles open across
+   the column under them (dense: the Light tile keeps its place beside the Caller). Nothing in it: no room taken. */
+.place-page__side-tiles {
+  grid-auto-flow: dense;
+}
+
+.place-page__side-tiles:empty {
+  display: none;
+}

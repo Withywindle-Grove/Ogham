@@ -51,6 +51,7 @@
 //               title (#842); tests/layout/ruleSourcesPictures.spec.ts
 //   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
 //   &lights=rule       Wren's rushlight lit, its type with the rule in its `notes` (pp-15, frames 64-B2 and 64-B4)
+//   &lights=party|out|ten  the GM's Light tile's lights (GP5 #1389; frames 93-21 to 93-22b): see the block that builds them
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
 //               onto her six as well (his Add item, which joins the stack); `many` six things (the card's "and N
 //               more"); `hundred` a hundred things (the Pack's count past 99, "99+", K19b); `long` one long name;
@@ -3103,6 +3104,42 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     status('status-names-tam', { actor_id: ids[1], name: 'Exhausted', icon: 'stone', stacks: 2, stacking: true });
     world.tables.inventory_lines.push({ id: 'line-names-rush', campaign_id: campaign, actor_id: ids[0], location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: ids[0], line: 'line-names-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
+  }
+  // The GM's Light tile (GP5 #1389; frames 93-21 to 93-22b, 93-P8; tests/layout/gp5Light.spec.ts), each light's row
+  // written as the database keeps it, at the clock now (a turn is 10 minutes):
+  //   &lights=party (with &party=six, 93-21p): Wren's rushlight as &party=six lights it, Tam's lantern 22 turns left of
+  //               24, Ash's torch on its last turn, Orrin's torch burnt out;
+  //   &lights=out (93-21pb): nothing lit, Wren's lantern put out with 3 turns kept, Ash's torch burnt out;
+  //   &lights=ten (messy data): ten more in the party, each with a lit torch, one with a 45-letter name.
+  const lightsFlag = new URLSearchParams(window.location.search).get('lights');
+  if (lightsFlag === 'party' || lightsFlag === 'out' || lightsFlag === 'ten') {
+    const at = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
+    const turn = 600;
+    const idOf = (name: string) => world.tables.actors.find((a) => a.campaign_id === campaign && a.name === name)?.id as string | undefined;
+    const lightRow = (actor: string | undefined, name: string, row: Record<string, unknown>) => {
+      if (!actor) return;
+      // One light row a character (the database's): one already there takes these values.
+      const kept = world.tables.character_lights.findIndex((l) => l.actor_id === actor);
+      if (kept >= 0) world.tables.character_lights.splice(kept, 1);
+      world.tables.character_lights.push({
+        id: `light-gp5-${actor}`, actor_id: actor, campaign_id: campaign, line_id: null, type_id: 'rushlight', name, lit_at: null, burn_seconds: null, full_seconds: null,
+        warn_seconds: turn, left_seconds: null, consumed: name === 'Torch', fuel_item: null, keep_lit: false, out_at: null, spell_id: null, before_cast: null, version: 1, ...row,
+      });
+    };
+    if (lightsFlag === 'party') {
+      lightRow(idOf('Tam'), 'Lantern', { lit_at: at, burn_seconds: 22 * turn, full_seconds: 24 * turn });
+      lightRow(ash, 'Torch', { lit_at: at, burn_seconds: turn, full_seconds: 6 * turn });
+      lightRow(idOf('Orrin'), 'Torch', { out_at: at });
+    } else if (lightsFlag === 'out') {
+      lightRow(wren, 'Lantern', { left_seconds: 3 * turn, full_seconds: 24 * turn });
+      lightRow(ash, 'Torch', { out_at: at });
+    } else {
+      const names = ['Bartholomew Reedwater-Finch of the Lower Fens', 'Tam', 'Orrin', 'Pell', 'Briar', 'Mossa', 'Fen', 'Bram', 'Ide', 'Corr'];
+      names.forEach((name, i) => {
+        const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
+        lightRow(id, 'Torch', { lit_at: at, burn_seconds: (i + 1) * turn, full_seconds: 10 * turn });
+      });
+    }
   }
   // &hurt=none (LA-T8 #903; review of #1280, Important 6): Wren at her most hit points, so nobody in the party is hurt
   // and the GM's party tile has no line.

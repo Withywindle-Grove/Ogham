@@ -158,7 +158,65 @@ export interface LightGroup {
    * The lights lit in the group, with the steps each has left (null: it never runs out), and its light type's id (the
    * Light pop-up's rule, pp-15; null or absent for none).
    */
-  lights: { name: string; stepsLeft: number | null; typeId?: string | null }[];
+  lights: {
+    name: string;
+    stepsLeft: number | null;
+    typeId?: string | null;
+    /** The GM's Light tile (GP5): the light's own name ("Torch"), its carrier ("Ash"), and the share of its burn left (null: no end, or unknown). */
+    light?: string;
+    carrier?: string;
+    fraction?: number | null;
+  }[];
+  /** The GM's Light tile (GP5): the group's lights not lit now, each put out, burnt out, or (a spell's) ended. */
+  unlit?: { light: string; carrier: string; why: 'out' | 'burnt' | 'ended' }[];
+}
+
+/** One light as the GM's Light pop-up lists it (GP5; 93-21p): the ring's share left, and its words after the carrier. */
+export interface LightTileRow {
+  name: string;
+  carrier: string;
+  /** The share of the burn left (0 for a light not lit; null with no end). */
+  fraction: number | null;
+  endless: boolean;
+  /** "22 turns left", "Last turn", "burns on", "out", "burnt out" or "ended". */
+  words: string;
+  /** Its last turn: marked ▲ in the warning's colour. */
+  last: boolean;
+  lit: boolean;
+}
+
+/** The GM's Light tile and its pop-up for one group (GP5 #1389; pp93-1, frames 93-21 to 93-21pb). */
+export interface LightTile {
+  state: 'lit' | 'dark';
+  /** The tile's spoken name: it has no words of its own. */
+  label: string;
+  /** The pop-up's title. */
+  title: string;
+  rows: LightTileRow[];
+  /** In the dark (the Scene's dark-group rule): what it means (the old Light pop-up's words); null otherwise. */
+  dark: string | null;
+}
+
+/**
+ * The GM's Light tile for one group (GP5 #1389; seam 4): lit while anyone in it carries a lit light, else dark; its
+ * spoken name, its pop-up's title, and one row per light, the lit ones first (as `lightGroups` gives them), then those
+ * put out or burnt out. The group's `dark` is the Scene's own rule (`darkGroups`, inDarkness): it adds the darkness
+ * words; a group with nothing lit in daylight reads as no light without them.
+ */
+export function lightTileOf(group: LightGroup, stepWord: string): LightTile {
+  const lit = group.dark ? [] : group.lights;
+  const rows: LightTileRow[] = [
+    ...lit.map((l) => {
+      const last = l.stepsLeft === 1;
+      const words = l.stepsLeft === null ? 'burns on' : last ? `Last ${stepWord}` : `${plural(l.stepsLeft, stepWord)} left`;
+      return { name: l.light ?? l.name, carrier: l.carrier ?? '', fraction: l.stepsLeft === null ? null : (l.fraction ?? null), endless: l.stepsLeft === null, words, last, lit: true };
+    }),
+    ...(group.unlit ?? []).map((l) => ({ name: l.light, carrier: l.carrier, fraction: 0, endless: false, words: l.why === 'burnt' ? 'burnt out' : l.why, last: false, lit: false })),
+  ];
+  if (lit.length > 0) {
+    return { state: 'lit', label: `Light: the party has ${plural(lit.length, 'lit light')}. Show them`, title: 'Lights in the party', rows, dark: null };
+  }
+  return { state: 'dark', label: 'Light: no light in the party. Show why', title: 'No light in the party', rows, dark: group.dark ? NO_LIGHT_WORDS : null };
 }
 
 /** The light that runs out first (one that never runs out comes last). */
