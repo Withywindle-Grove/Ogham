@@ -2067,6 +2067,7 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
         await page.evaluate(() => window.scrollTo(0, 900));
         await rowBack(page);
         await expect(page.locator('.top-row--menu-bar')).toHaveCount(1);
+        expect(Math.round((await page.locator('.top-row--menu-bar').boundingBox())!.y)).toBe(0);
       });
     } else {
       // Plan m5b-players-screens-standard D: Edit moved to the sheet's foot, beside Back; the bar keeps Log and ⋯.

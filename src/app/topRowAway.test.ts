@@ -41,17 +41,21 @@ describe('awayOnScroll', () => {
     expect(isAway(awayOnScroll(held, 890, ROW, false))).toBe(false);
   });
 
-  // Purpose: a move up that the page makes itself as it gets shorter (a group folding above) does not bring the row
-  // back, where the scroll rule alone would; the next scroll is measured from there. A move down on a shorter page is
-  // read as ever, and held still wins over the rule.
-  it('stays away when a shorter page moves up by itself, and held wins over that', () => {
+  // Purpose: a move the app makes itself (a Rules group landing on its heading) keeps the row where it was, where the
+  // scroll rule alone would bring it back (a move up) or slide it away (a move down); the next scroll is measured from
+  // there, 149 px up still away and 150 px back. Near the top it is as built, and held still wins over the rule.
+  it("keeps its place on the app's own move, and held wins over that", () => {
     const away = awayOnScroll(FOLD_START, 900, ROW, false);
-    expect(isAway(awayOnScroll(away, 900 - BAND_BACK_AFTER - 100, ROW, false))).toBe(false);
-    const kept = awayOnScroll(away, 900 - BAND_BACK_AFTER - 100, ROW, false, true);
+    const upTo = 900 - BAND_BACK_AFTER - 100;
+    expect(isAway(awayOnScroll(away, upTo, ROW, false))).toBe(false);
+    const kept = awayOnScroll(away, upTo, ROW, false, true);
     expect(isAway(kept)).toBe(true);
-    expect(isAway(awayOnScroll(kept, 900 - 2 * BAND_BACK_AFTER - 100, ROW, false))).toBe(false);
+    expect(isAway(awayOnScroll(kept, upTo - BAND_BACK_AFTER + 1, ROW, false))).toBe(true);
+    expect(isAway(awayOnScroll(kept, upTo - BAND_BACK_AFTER, ROW, false))).toBe(false);
     const back = awayOnScroll(away, 900 - BAND_BACK_AFTER, ROW, false);
-    expect(isAway(awayOnScroll(back, 900 + 200, ROW, false, true))).toBe(true);
+    expect(isAway(awayOnScroll(back, 900 + 200, ROW, false))).toBe(true);
+    expect(isAway(awayOnScroll(back, 900 + 200, ROW, false, true))).toBe(false);
+    expect(isAway(awayOnScroll(away, ROW, ROW, false, true))).toBe(false);
     expect(isAway(awayOnScroll(away, 600, ROW, true, true))).toBe(false);
   });
 

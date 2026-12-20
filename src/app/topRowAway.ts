@@ -8,23 +8,27 @@
 //   - a scroll up of about 150 px brings it back over the page ('band'); a scroll down slides it away again;
 //   - a new urgent or notice item brings it back (F-082, ruled 17 Dec), and so does the keyboard's focus moving into it;
 //   - while one of its own menus or a pop-up drawn inside it is open, or the keyboard's focus is in it, it stays;
-//   - a move up the page makes itself as it gets shorter (a group folding above) does not bring it back.
+//   - a move of the page that the app makes itself (scrollIntoViewOwn: a Rules group landing on its heading) neither
+//     hides nor shows it.
 // The GM's Scene keeps its own fold (headerFold.tsx), so the row there never slides away.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { FOLD_START, foldOnAlert, foldOnScroll, newArrived, type FoldState } from './headerFoldRules.ts';
+import { OWN_SCROLL } from '../ui/ownScroll.ts';
+
+/** How long the app's mark of its own move counts: the scroll it makes is read within a frame or two. */
+const OWN_MOVE_MS = 100;
 
 /**
  * The next state after a scroll to `y`. `rowHeight`: the row's own height, the scroll past which it may slide away.
  * `held`: one of its menus or a pop-up inside it is open, or the keyboard's focus is in it; it stays in view.
- * `shrank`: the page got shorter since the last reading. A move up then is the page's own (a group folded above), not
- * the person's, so the row keeps its place (it wins over the scroll rule; `held` wins over it). A move down is read as
- * ever.
+ * `own`: the app moved the page itself (src/ui/ownScroll.ts), not the person, so the row keeps its place (it wins over
+ * the scroll rule; `held` wins over it).
  */
-export function awayOnScroll(state: FoldState, y: number, rowHeight: number, held: boolean, shrank = false): FoldState {
+export function awayOnScroll(state: FoldState, y: number, rowHeight: number, held: boolean, own = false): FoldState {
   const past = y > rowHeight;
   if (held) return past ? { mode: 'band', lastY: y, peak: y } : { mode: 'top', lastY: y, peak: y };
-  // The page's own move up: the row keeps its place, and the next scroll is measured from here.
-  if (shrank && y < state.lastY) return past ? { mode: state.mode, lastY: y, peak: y } : { mode: 'top', lastY: y, peak: y };
+  // The app's own move: the row keeps its place, and the next scroll is measured from here.
+  if (own) return past ? { mode: state.mode, lastY: y, peak: y } : { mode: 'top', lastY: y, peak: y };
   return foldOnScroll(state, y, past, false);
 }
 
@@ -65,14 +69,18 @@ export function useTopRowAway(row: RefObject<HTMLElement | null>, on: boolean, a
       setAway(isAway(next));
     };
     let frame = 0;
-    let pageHeight = document.documentElement.scrollHeight;
+    // The app's own move is marked just before it is made; the reading of the frame after it counts it as the app's.
+    // The mark lasts a short while, so a move that scrolled nothing is not charged to the person's next scroll.
+    let ownUntil = 0;
+    const onOwn = () => {
+      ownUntil = performance.now() + OWN_MOVE_MS;
+    };
     const read = () => {
       frame = 0;
       const el = row.current;
-      const height = document.documentElement.scrollHeight;
-      const shrank = height < pageHeight;
-      pageHeight = height;
-      if (el) apply(awayOnScroll(state.current, window.scrollY, el.getBoundingClientRect().height, heldOpen(el), shrank));
+      const own = performance.now() < ownUntil;
+      ownUntil = 0;
+      if (el) apply(awayOnScroll(state.current, window.scrollY, el.getBoundingClientRect().height, heldOpen(el), own));
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(read);
@@ -82,10 +90,12 @@ export function useTopRowAway(row: RefObject<HTMLElement | null>, on: boolean, a
       if (event.target instanceof Node && row.current?.contains(event.target)) back.current();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener(OWN_SCROLL, onOwn);
     document.addEventListener('focusin', onFocus);
     onScroll();
     return () => {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener(OWN_SCROLL, onOwn);
       document.removeEventListener('focusin', onFocus);
       if (frame) cancelAnimationFrame(frame);
       back.current = () => undefined;

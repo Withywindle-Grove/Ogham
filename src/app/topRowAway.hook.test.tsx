@@ -6,6 +6,7 @@ import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FOLD_AGAIN_AFTER } from './headerFoldRules.ts';
 import { useTopRowAway } from './topRowAway.ts';
+import { scrollIntoViewOwn } from '../ui/ownScroll.ts';
 
 function Row({ alerts, open = false, menu = false }: { alerts: readonly string[]; open?: boolean; menu?: boolean }) {
   const row = useRef<HTMLDivElement>(null);
@@ -72,6 +73,20 @@ describe('useTopRowAway', () => {
     const view = render(<Row alerts={[]} menu />);
     scrollTo(900);
     scrollTo(1200);
+    expect(awayNow(view)).toBe('no');
+  });
+
+  // Purpose: the app's own move of the page (scrollIntoViewOwn: a Rules group landing on its heading, 400 px up) leaves
+  // the slid-away row away, where a person's scroll up as long brings it back; a person's scroll up from there does.
+  it("stays away on the app's own move, and comes back on the person's next scroll up", () => {
+    const view = render(<Row alerts={[]} />);
+    scrollTo(900);
+    expect(awayNow(view)).toBe('yes');
+    const heading = document.createElement('div');
+    heading.scrollIntoView = () => scrollTo(500);
+    act(() => scrollIntoViewOwn(heading, { block: 'start' }));
+    expect(awayNow(view)).toBe('yes');
+    scrollTo(300);
     expect(awayNow(view)).toBe('no');
   });
 
