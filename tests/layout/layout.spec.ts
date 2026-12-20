@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
+import { endExpeditionAt } from './endExpedition.ts';
 import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -469,6 +470,7 @@ const SCENES: Scene[] = [
       await departStart(page);
       await page.getByRole('button', { name: 'Time options' }).click();
       await page.getByRole('button', { name: 'End expedition' }).click();
+      await endExpeditionAt(page);
       await page.getByRole('button', { name: 'Full rest' }).click();
       await expect(page.getByText('Rest and day abilities are back.')).toBeVisible();
     },
@@ -487,6 +489,7 @@ const SCENES: Scene[] = [
       await departStart(page);
       await page.getByRole('button', { name: 'Time options' }).click();
       await page.getByRole('button', { name: 'End expedition' }).click();
+      await endExpeditionAt(page);
       const card = page.getByRole('region', { name: 'Expedition ended' });
       await card.getByRole('group', { name: 'In a safe place?' }).getByRole('button', { name: 'Yes' }).click();
       await expect(card.getByRole('button', { name: 'Full rest' })).toBeVisible();

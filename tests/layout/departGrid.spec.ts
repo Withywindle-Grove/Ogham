@@ -19,6 +19,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
+import { endExpeditionAt } from './endExpedition.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -114,6 +115,7 @@ for (const size of SIZES) {
         await departStart(page);
         await page.getByRole('button', { name: 'Time options' }).click();
         await page.getByRole('button', { name: 'End expedition' }).click();
+        await endExpeditionAt(page);
         await page.getByRole('button', { name: 'Full rest' }).click();
         const card = page.getByRole('region', { name: 'Expedition ended' });
         await expect(card.getByText('Rest and day abilities are back.', { exact: false })).toBeVisible();

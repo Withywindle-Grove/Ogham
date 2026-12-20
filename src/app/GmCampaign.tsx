@@ -177,7 +177,10 @@ export function GmCampaign({
     setDepartAsked(0);
   }
   const viewed: PlayTab = otherFrom === partyTab ? (partyTab === 'scene' ? 'settlement' : 'scene') : partyTab;
-  const playShown: PlayTab = viewed === 'settlement' && !settlement ? 'scene' : viewed;
+  // The Scene's end card holds the Scene (STL4, #1142): End expedition at a place puts the party in a settlement, and the
+  // tab follows it once the card's Done or Undo is tapped (sb-2: the full rest stays on the card).
+  const [holdScene, setHoldScene] = useState(false);
+  const playShown: PlayTab = holdScene || (viewed === 'settlement' && !settlement) ? 'scene' : viewed;
   // The settlement's size, for the top bar on the Settlement tab (⚑1 of #1143).
   const settlementSize = useSettlementSize(db, settlement?.placeId ?? null);
   // The phone's tab bar (Design on #549): Scene, Players, Rules and Log, the waiting count a badge on Players; Log opens
@@ -706,7 +709,7 @@ export function GmCampaign({
                   db={db}
                   user={user}
                   campaign={campaign}
-                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={setSceneActions} askDepart={departAsked} />}
+                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={setSceneActions} askDepart={departAsked} onEndCard={setHoldScene} />}
                 />
               </SceneMoveProvider>
             </SceneCardProvider>

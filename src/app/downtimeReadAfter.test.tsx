@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { departModes, startExpedition } from '../testing/depart.ts';
+import { endExpeditionAt } from '../testing/endExpedition.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -107,6 +108,7 @@ describe('the full rest after an expedition, now that Start downtime is gone', (
     await screen.findByRole('heading', { name: 'Market town, morning' });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endExpeditionAt(user);
     await screen.findByText('Expedition ended');
 
     // Ash joins now: approved and in play, but the scene has not read its characters since.

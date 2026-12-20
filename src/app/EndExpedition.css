@@ -1,0 +1,68 @@
+/* End expedition at a place and the arrival card (STL4, #1142; page 87, 87-D1, 87-D2). Tokens only. */
+.end-at {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* "Transit time" with its stepper; the Asynchronous switch with its ⓘ at its right. */
+.end-at__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.end-at__name {
+  font-weight: var(--weight-bold);
+  min-width: 0;
+}
+
+.end-at__row--switch {
+  flex-wrap: nowrap;
+}
+
+.end-at__row--switch .switch {
+  flex: 1;
+  min-width: 0;
+}
+
+.end-at__foot {
+  margin-top: var(--space-2);
+}
+
+/* 87-D2: one row, the name at the left, the group at its right; under the name where they don't fit side by side. */
+.arrival-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius-card);
+  background: var(--sheet);
+}
+
+.arrival-card__name {
+  flex: 1 1 12rem;
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-24);
+  overflow-wrap: anywhere;
+}
+
+/* At its words' width at the row's right (as "Staying a while?"'s group); the group's list at the row's width where
+   the pair can't fit side by side. */
+.button-group.arrival-card__group {
+  inline-size: auto;
+  margin-inline-start: auto;
+}
+
+.button-group--list.arrival-card__group {
+  inline-size: 100%;
+}

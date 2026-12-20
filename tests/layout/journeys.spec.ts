@@ -220,9 +220,11 @@ for (const size of [
       // M8b, with Handouts (D26): Send → Send.
     });
 
-    test('10. End the expedition with a full rest (GM): 3 taps, 0 screen changes', async ({ page }) => {
-      // ⋯ → End expedition (summary with Undo, no confirm) → Full rest (ruled 2026-10-29, D22). No dungeon-exit
-      // rule here, so no escape rolls (they arrive in M5 step 12).
+    test('10. End the expedition with a full rest (GM): 7 taps, 0 screen changes', async ({ page }) => {
+      // ⋯ → End expedition → its pop-up asks where the party is (STL4, ts-5; 87-D1): Where? → Other → (the name
+      // typed) Set place → End expedition (summary with Undo, no confirm) → Full rest (ruled 2026-10-29, D22). Was 3
+      // taps before ts-5; at a settlement the arrival card's End expedition is the pop-up with the place picked, 3 taps
+      // again. 06's budget line waits on Francis (⚑ in STL4's status). No dungeon-exit rule here, so no escape rolls.
       await gmScene(page, true);
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
@@ -232,11 +234,17 @@ for (const size of [
       await journey.start();
       await journey.tap(page.getByRole('button', { name: 'Time options' }));
       await journey.tap(page.getByRole('button', { name: 'End expedition' }));
+      const sheet = page.getByRole('dialog', { name: /(^|: )End expedition$/ });
+      await journey.tap(sheet.getByRole('button', { name: 'Where?: Pick a place' }));
+      await journey.tap(page.getByRole('button', { name: /^Other: / }));
+      await page.getByRole('textbox', { name: "A place that isn't listed" }).fill('Fenwick');
+      await journey.tap(page.getByRole('button', { name: 'Set place' }));
+      await journey.tap(sheet.getByRole('button', { name: 'End expedition' }));
       // The card's line, not the toast's "Expedition ended. Took 10 minutes." (S19).
       await expect(page.getByText('Took 10 minutes.', { exact: true })).toBeVisible();
       await journey.tap(page.getByRole('button', { name: 'Full rest' }));
       await expect(page.getByText('Rest and day abilities are back.')).toBeVisible();
-      journey.expectWithin({ taps: 3, screens: 0 });
+      journey.expectWithin({ taps: 7, screens: 0 });
     });
 
     // M5 step 11, places per group (plain tests, not numbered journeys). The GM and the player can't share one page's

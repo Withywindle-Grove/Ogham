@@ -16,6 +16,7 @@
 import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
+import { endExpeditionAt } from '../testing/endExpedition.ts';
 import { closePopUp, notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -447,6 +448,8 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
 
   // 40. End expedition: the summary; the waiting encounter no longer shows.
   await user.click((await timeMenu()).getByRole('button', { name: 'End expedition' }));
+  // Its pop-up asks where the party is (STL4, 87-D1).
+  await endExpeditionAt(user);
   expect(await screen.findByText('Expedition ended')).toBeTruthy();
   expect(world.tables.expeditions[0]!.ended_at).toBe(clock());
   expect(screen.queryByRole('region', { name: /^Encounter waiting/ })).toBeNull();
