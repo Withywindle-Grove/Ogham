@@ -39,7 +39,11 @@ import { Dialog } from './Dialog.tsx';
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
 import { InfoButton, WarningLine } from './parts.tsx';
+import { InfoWords } from './InfoWords.tsx';
 import './MapParts.css';
+
+/** Behind the ⓘ on a picked file with no grid (frame 82-7's line; #1133 C-58, Francis 2026-12-19). */
+export const PICTURE_ONLY_WORDS = 'It is a picture only. It shows as today’s map, with no squares, walls or marker.';
 
 const NO_SIZE: Size = { width: 0, height: 0 };
 
@@ -626,8 +630,12 @@ export function MapWanted({
             {sendingWords}
           </p>
         ) : (
-          <button type="button" className="button-secondary button-secondary--small" onClick={onAdd}>
-            {addLabel}
+          // #1133 C-22 (Francis, 2026-12-19): the easel at the left of the words; "or choose a file" stays the retry's quiet
+          // second way (fl-1), with no icon. With the icon the drawn words drop the "+" (as #1133 B, I1); the name a screen
+          // reader says keeps it ("+ Map").
+          <button type="button" className="button-secondary button-secondary--small" aria-label={addLabel} onClick={onAdd}>
+            <Icon name="easel" size={20} />
+            {addLabel.replace(/^\+ /, '')}
           </button>
         )}
         {!sending && onChoose && (
@@ -677,7 +685,7 @@ export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…
  * What a picked map file holds (frame 82-7, redrawn 17 Dec), before it is kept: over the title, the file's name. A file
  * with a grid: "What the file holds", its lines, ⓘ at the right with the note behind it, then one `ButtonGroup`,
  * "Pick another file" (refresh) and "Use this map" (the accent, a tick), with ✕. A picture with no grid: "This file has
- * no grid", one line, then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
+ * no grid", its line behind an ⓘ (#1133 C-58), then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
  * and a tap outside still close it).
  */
 export function LevelFileFound({
@@ -703,7 +711,10 @@ export function LevelFileFound({
   if (found.kind === 'picture')
     return (
       <Dialog label="This file has no grid" over={fileName} onClose={onClose} noClose plainTitle>
-        <p>It is a picture only. It shows as today’s map, with no squares, walls or marker.</p>
+        {/* #1133 C-58 (Francis, 2026-12-19): the line behind an ⓘ, in the place the map's own ⓘ stands. */}
+        <span className="level-file__info">
+          <InfoWords title="Use it as a picture" words={PICTURE_ONLY_WORDS} />
+        </span>
         <div className="dialog__actions">
           <ButtonGroup>
             {pickAnother}

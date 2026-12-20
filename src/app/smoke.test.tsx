@@ -13,6 +13,7 @@ import { Root } from './App.tsx';
 import { forgetFileLinks } from '../core/files.ts';
 import { rememberInviteFromAddress } from './pendingInvite.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
+import { Icon } from '../ui/icons.tsx';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { addItem, moveItem } from '../modules/inventory/inventory.ts';
@@ -141,11 +142,19 @@ describe('signing in', () => {
     expect(screen.getByText('wren@lantern.example')).toBeTruthy();
     expect(world.codesSentTo).toEqual(['wren@lantern.example']);
 
+    // #1133 R3-46: the code step's two buttons draw an icon left of their words.
+    expect(screen.getByRole('button', { name: /^Send a new code/ }).querySelector('svg.icon')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Use a different email' }).querySelector('svg.icon')).not.toBeNull();
     // The sixth digit signs in; no need to tap Sign in.
     await user.type(screen.getByLabelText('Sign-in code'), FAKE_EMAIL_CODE);
     const name = await screen.findByLabelText('Your name');
     // P25: the box asks for a table name, so a browser's autofill doesn't put the email in it.
     expect([name.getAttribute('autocomplete'), name.getAttribute('name')]).toEqual(['nickname', 'table-name']);
+    // #1133 R4-59: who sees the name is behind the name's ⓘ, not under the box.
+    expect(screen.queryByText('Shown to your GM and fellow players.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About Your name' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Your name' })).getByText('Shown to your GM and fellow players.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.clear(name);
     await user.type(name, 'Wren');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -234,6 +243,38 @@ describe('your campaigns', () => {
 
     await openMenuItem(user, 'Your campaigns');
     expect(await screen.findByText('The Lantern Road')).toBeTruthy();
+  });
+
+  // Purpose (#1133 group c, Francis 2026-12-19): the campaign list, the new campaign's first step and its setting
+  // rules step keep one fact on the face and move each how-to behind an ⓘ (R4-1 to R4-5); the first step's buttons
+  // draw an icon left of their words (R3-40).
+  it('the campaign list and a new campaign: facts on the face, how-to behind an ⓘ, icons on the first step', async () => {
+    world.signInAs(world.addPerson('wren@lantern.example', 'Wren'));
+    const user = openApp();
+    expect(await screen.findByText('No campaigns yet.')).toBeTruthy();
+    expect(screen.queryByText(/Start one as GM, or enter an invite code/)).toBeNull();
+    expect(screen.queryByText(/You can be the GM in one campaign/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About invite codes' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Have an invite code?' })).getByText('Start one as GM, or enter an invite code from your GM.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'About Start a new campaign' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Start a new campaign' })).getByText(/You can be the GM in one campaign/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await user.click(screen.getByRole('button', { name: '+ Start a new campaign (as GM)' }));
+    expect(screen.queryByText(/You'll be its GM/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' }).querySelector('svg.icon')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Next: setting rules' }).querySelector('svg.icon')).not.toBeNull();
+    await user.type(screen.getByLabelText('Campaign name'), 'The Lantern Road');
+    await user.click(screen.getByRole('button', { name: 'Next: setting rules' }));
+    expect(await screen.findByText('Nothing in your library yet.')).toBeTruthy();
+    expect(screen.queryByText(/Import a file to add some/)).toBeNull();
+    expect(screen.queryByText(/keeps the defaults for the steps left/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'About Import a file' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Import a file' })).getByText(/Import a file to add some/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'About Create campaign now' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Create campaign now' })).getByText(/keeps the defaults for the steps left/)).toBeTruthy();
   });
 });
 
@@ -2327,6 +2368,10 @@ describe('invites', () => {
 
     await user.click(screen.getByRole('button', { name: 'Set AC' }));
     await user.type(screen.getByLabelText('AC'), '13');
+    // #1133 C-26 (Francis, 2026-12-19): Set carries the tick and Cancel the cross, at the left of their words.
+    const acPop = within(screen.getByRole('dialog', { name: 'Armour class' }));
+    expect(acPop.getByRole('button', { name: 'Set' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
+    expect(acPop.getByRole('button', { name: 'Cancel' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
     await user.click(screen.getByRole('button', { name: 'Set' }));
     await vi.waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === reed)?.ac_override).toBe(13));
     expect(await screen.findByRole('button', { name: "Armour class 13: how it's worked out" })).toBeTruthy();
@@ -2537,6 +2582,8 @@ describe('several characters, removing and restoring', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Delete Hollis' }));
     expect(screen.getByText('They were never approved, so they are deleted for good.')).toBeTruthy();
+    // #1133 R3-41: the panel's three buttons each draw an icon left of their words.
+    for (const name of ['Download a copy', 'Delete', 'Cancel']) expect(screen.getByRole('button', { name }).querySelector('svg.icon')).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'Download a copy' }));
     expect(await screen.findByText('Copy of Hollis downloaded.')).toBeTruthy();
     expect(downloaded).toEqual([expect.stringMatching(/^hollis-\d{4}-\d{2}-\d{2}\.json$/)]);
@@ -4493,6 +4540,9 @@ describe('retiring a campaign', () => {
     expect(retire.compareDocumentPosition(settingRules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await user.click(retire);
     expect(screen.getByText(/nothing in it can change and nobody can join/)).toBeTruthy();
+    // #1133 R3-42: Retire and Cancel each draw an icon left of their words.
+    expect(screen.getByRole('button', { name: 'Retire' }).querySelector('svg.icon')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' }).querySelector('svg.icon')).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'Retire' }));
 
     // On a tablet the banner's place is the bar's Retired mark (mpd-7).
@@ -6470,6 +6520,9 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(screen.queryByRole('button', { name: 'Choose Glow wand' })).toBeNull();
     await user.type(screen.getByLabelText('Search items'), 'torch');
     await user.click(screen.getByRole('button', { name: 'Choose Reed torches (6)' }));
+    // #1133 C-31 (Francis, 2026-12-19): the accent Add carries the plus at the left of its words.
+    const plusIcon = render(<Icon name="plus" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(screen.getByRole('button', { name: 'Add 1 Reed torches (6)' }).firstElementChild!.innerHTML).toBe(plusIcon);
     await user.click(screen.getByRole('button', { name: 'Add 1 Reed torches (6)' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Reed torch', qty: 6, per_units: 6, how_got: 'found', cost: '' }]));
 

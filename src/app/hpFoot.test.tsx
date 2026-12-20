@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { HpInPlace, type HpCharacter } from './HpInPlace.tsx';
 
@@ -43,4 +44,20 @@ it('the Max hit points pop-up draws the Hit points pop-up’s fitted form and st
 
   await user.click(screen.getByRole('button', { name: 'Hit points 6. Type a value' }));
   expect(footOf(screen.getByRole('dialog', { name: 'Hit points' }))).toEqual(['Set', 'Cancel']);
+});
+
+// Purpose (#1133 C-26; Francis, 2026-12-19): the foot's Set carries the tick and Cancel the cross, at the left of their
+// words.
+it('the foot’s Set carries the tick and Cancel the cross', async () => {
+  const user = userEvent.setup();
+  render(
+    <ToastHost>
+      <HpInPlace db={null as unknown as Db} user={player} character={character} downAt={null} />
+    </ToastHost>,
+  );
+  await user.click(screen.getByRole('button', { name: 'Hit points 6. Type a value' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Hit points' }));
+  const shape = (name: string) => dialog.getByRole('button', { name }).firstElementChild!.querySelector('path')!.getAttribute('d');
+  expect(shape('Set')).toBe(ICON_SET['check-mark'].d);
+  expect(shape('Cancel')).toBe(ICON_SET.cancel.d);
 });

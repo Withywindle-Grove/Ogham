@@ -23,6 +23,9 @@ import { CampaignMenuProvider, PersonProvider } from './shellMenu.tsx';
 import { MenuItem } from '../ui/MoreMenu.tsx';
 import './SignIn.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
+import { Dialog } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoButton } from '../ui/parts.tsx';
 
 // The bigger screens load the first time they open (perf report 2026-11-06, fix 1), each in its own piece, and are
 // fetched in the background once Your campaigns is showing (Home, below).
@@ -107,7 +110,9 @@ export function SignedIn({
         <p className="form-error" role="alert">
           Couldn't load your account. Check your connection and try again.
         </p>
+        {/* #1133 R3-47 (Francis, 2026-12-19): icon left of each word. */}
         <button type="button" className="button-primary" onClick={reload}>
+          <Icon name="refresh" size={20} />
           Try again
         </button>
         <button type="button" className="button-secondary button-secondary--small" onClick={() => {
@@ -115,6 +120,7 @@ export function SignedIn({
           forgetAllKept();
           void signOut(db);
         }}>
+          <Icon name="sign-out" size={20} />
           Sign out
         </button>
       </section>
@@ -290,8 +296,12 @@ function Home({
   }
 }
 
+/** Who sees the name (#1133 R4-59): behind the name's ⓘ. */
+export const NAME_SHOWN = 'Shown to your GM and fellow players.';
+
 function ChooseName({ db, user, profile, onDone }: Loaded & { db: Db; onDone: () => void }) {
   const [name, setName] = useState(profile.displayName);
+  const [about, setAbout] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -314,9 +324,13 @@ function ChooseName({ db, user, profile, onDone }: Loaded & { db: Db; onDone: ()
     <form className="auth" onSubmit={save} noValidate>
       <h1 className="auth__title">What should we call you?</h1>
       <div className="field">
-        <label className="label" htmlFor="your-name">
-          Your name
-        </label>
+        {/* #1133 R4-59 (Francis, 2026-12-19): who sees the name went behind an ⓘ beside the label. */}
+        <span className="auth__label-row">
+          <label className="label" htmlFor="your-name">
+            Your name
+          </label>
+          <InfoButton label="Your name" onOpen={() => setAbout(true)} />
+        </span>
         <input
           id="your-name"
           // A table name, never the email (P25, 2026-11-06): "nickname", and a field name that isn't username or email,
@@ -328,12 +342,13 @@ function ChooseName({ db, user, profile, onDone }: Loaded & { db: Db; onDone: ()
           maxLength={60}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          aria-describedby="your-name-hint"
         />
-        <p id="your-name-hint" className="auth__meta">
-          Shown to your GM and fellow players.
-        </p>
       </div>
+      {about && (
+        <Dialog label="Your name" onClose={() => setAbout(false)}>
+          <p className="reading">{NAME_SHOWN}</p>
+        </Dialog>
+      )}
       <ErrorToast message={error} />
       <button type="submit" className="button-primary" aria-busy={busy}>
         {busy ? 'Saving…' : 'Continue'}

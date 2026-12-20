@@ -371,7 +371,8 @@ export function PackAddItem({
           Not here? Make an item
         </button>
         <button type="button" className="button-primary" aria-busy={busy} onClick={() => void add()}>
-          {/* On a phone the accent reads "Add 1" (85-P2); the thing's name stays for a screen reader. */}
+          {/* #1133 C-31: the plus at the left. On a phone the accent reads "Add 1" (85-P2); the name stays for a screen reader. */}
+          <Icon name="plus" size={20} />
           {busy ? (
             'Adding…'
           ) : chosen ? (

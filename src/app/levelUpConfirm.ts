@@ -4,7 +4,7 @@
 //   levelConfirmOf: what `level.confirm` takes, from the preview and the picks made on it. The picks go on the level-up
 //     record as made (so Undo reopens the preview with them) with the gains in words for the log line (`words`).
 //   picksOfRecord: the picks an undone record kept, as the preview opens with them again (lu-31).
-//   levelToastWords: the toast's words after Confirm (75-F1).
+//   levelToastWords, levelToastGains: the toast's words after Confirm (75-F1).
 // The reads the preview makes as it opens are `loadLevelTaking` (src/modules/characters/levelTaking.ts).
 import type { Expertise } from '../modules/characters/expertise.ts';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
@@ -31,13 +31,32 @@ export function hpChangeWords(before: number | null, gain: number): string | nul
   return before === null ? null : `Hit points ${before} → ${before + gain}`;
 }
 
+/** The new abilities' words, a garb tier by its patron and tier. */
+const newGains = (preview: LevelUpPreview): string[] => preview.abilities.filter((a) => a.tag === 'New').map((a) => (a.from === 'garb' ? (a.garb ?? 'Garb') : a.name));
+
 /**
  * What the level brought, in words, in the preview's order: the new abilities, then each choice as made. A garb tier is
  * named by its patron and tier, never by its items: the record's words reach the owner, and an item the GM's device
  * names truly may be one the owner hasn't identified yet (hard rule 5; review of #1049 delta 2, Important 1).
  */
 export function levelGains(preview: LevelUpPreview, made: readonly (string | null)[]): string[] {
-  return [...preview.abilities.filter((a) => a.tag === 'New').map((a) => (a.from === 'garb' ? (a.garb ?? 'Garb') : a.name)), ...made.filter((m): m is string => m !== null)];
+  return [...newGains(preview), ...made.filter((m): m is string => m !== null)];
+}
+
+/**
+ * The gains as the toast says them (75-F1): as `levelGains`, but a choice made is shortened to the pick alone ("Fen
+ * knack: Reed-step" → "Reed-step"). Only a choice made is shortened, never an ability's or a garb's words, so a patron
+ * whose name holds ": " keeps its whole name (#1378; level-up sitting C, 18 Dec 2026, question 6).
+ */
+export function levelToastGains(preview: LevelUpPreview, made: readonly (string | null)[]): string[] {
+  // `made` runs in the preview's choices' order, each "<choice's name>: <pick>": cut by that name, so a pick whose own
+  // words hold ": " stays whole (review of PR 1440, nit 2).
+  const picked = made.map((m, i) => {
+    if (m === null) return null;
+    const head = `${preview.choices[i]?.name ?? ''}: `;
+    return m.startsWith(head) ? m.slice(head.length) : m;
+  });
+  return [...newGains(preview), ...picked.filter((m): m is string => m !== null)];
 }
 
 /**

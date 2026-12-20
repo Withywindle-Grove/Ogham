@@ -38,7 +38,7 @@ import { Embers } from '../ui/Embers.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
-import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelGarbOf, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
+import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -82,14 +82,14 @@ export function LevelUpSheet({
   onRules?: () => void;
   /**
    * Confirm with every choice made: hands the picks on, with each choice's words as made (LU12b). Left out, Confirm
-   * says it comes next.
+   * says it comes next. A refusal it answers with (the database's reason) is said in the pop-up from Confirm (92-8).
    */
-  onConfirm?: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => void;
+  onConfirm?: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => void | Promise<string | null>;
   onClose: () => void;
   drawn?: boolean;
 }) {
   // A limit the stepper meets says why from the tapped − or + (92-8), as creation's does.
-  const { tip, refuse } = useRefusal();
+  const { tip, refuse, failed } = useRefusal();
   const blocked = useBlockedSheet();
   const [picks, setPicks] = useState<LevelUpPicks>(() => initial ?? NO_LEVEL_PICKS(preview));
   const [reading, setReading] = useState<PreviewAbility | null>(null);
@@ -221,10 +221,12 @@ export function LevelUpSheet({
     </div>
   );
 
-  const confirm = () => {
-    if (!ready) return blocked.explain('Not ready yet', `${say}. Every choice is made before the level is taken. Close this to come back later: level ${to} keeps waiting.`);
-    if (onConfirm) return onConfirm(picks, made, { rollLeft, choicesLeft });
-    blocked.explain(CONFIRM_LATER.title, CONFIRM_LATER.why);
+  // Confirm's refusals (what is left, the database's, no command yet) are said from Confirm itself (92-8; #1406).
+  const confirm = async (button: Element) => {
+    if (!ready) return blocked.explain('Not ready yet', `${say}. Every choice is made before the level is taken. Close this to come back later: level ${to} keeps waiting.`, button);
+    if (!onConfirm) return blocked.explain(CONFIRM_LATER.title, CONFIRM_LATER.why, button);
+    const refused = await onConfirm(picks, made, { rollLeft, choicesLeft });
+    if (refused) failed(refused, button);
   };
 
   return (
@@ -236,7 +238,7 @@ export function LevelUpSheet({
         </div>
         <div className="level-up__foot">
           <span className="level-up__foot-say">{say}</span>
-          <button type="button" className="button-primary" onClick={confirm}>
+          <button type="button" className="button-primary" onClick={(event) => void confirm(event.currentTarget)}>
             {`Confirm level ${to}`}
           </button>
         </div>
@@ -331,7 +333,8 @@ export function LevelUpPreview({
   if (!built || to === undefined || !read || moved) return null;
   const earlier = read.undoneFor(to);
   const next = () => (step + 1 < levels.length ? setStep(step + 1) : onClose());
-  // Confirm (lu-26): one request; its toast's Undo is the player's (lu-32). Refused, the sheet stays with the reason.
+  // Confirm (lu-26): one request; the sheet closes, so its toast with Undo stays (lu-32; 92-9; #1406), and an Undo
+  // refused later keeps its error toast (92-10). Refused, the sheet stays and the reason goes to Confirm's pop-up.
   const take = taking
     ? async (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => {
         const preview = built.preview;
@@ -341,10 +344,11 @@ export function LevelUpPreview({
         const garb = levelGarbOf(preview, setting.items ?? []);
         const input = levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures, garb, left: { ...foot, needsMet: taking.needsMet } });
         const done = await runCommand(registry, taking.db, taking.user, confirmLevel, input);
-        if (!done.ok) return toast({ text: done.message, error: true });
+        // Refused (lu-25): the sheet stays, and the reason is said from Confirm (92-8; #1406).
+        if (!done.ok) return done.message;
         taking.onTaken?.(to);
         const before = preview.hp.kind === 'none' ? null : preview.hp.before;
-        const words = levelToastWords(character.name, to, hpChangeWords(before, hpGainOf(preview, picks).gain), gains.map((g) => g.split(': ').pop() ?? g));
+        const words = levelToastWords(character.name, to, hpChangeWords(before, hpGainOf(preview, picks).gain), levelToastGains(preview, made));
         toast({
           text: words,
           onUndo: () => {
@@ -357,6 +361,7 @@ export function LevelUpPreview({
         });
         // Back to the notice: the next level, if one waits, goes through its gate there (Important 1).
         onClose();
+        return null;
       }
     : null;
   const klassPack = entryByRef(setting.all, 'class', character.classRef)?.packId;
@@ -374,7 +379,7 @@ export function LevelUpPreview({
         sourceOf={sourceOf}
         {...(character.classRef ? { onRules: () => setRules(true) } : {})}
         {...(take
-          ? { onConfirm: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => void take(picks, made, foot) }
+          ? { onConfirm: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => take(picks, made, foot) }
           : onConfirm
             ? {
                 onConfirm: (picks: LevelUpPicks) => {

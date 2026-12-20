@@ -223,6 +223,10 @@
 }
 
 .stepper__step {
+  /* #1133 R3-51: the − and + icons centred. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: var(--tap-step);
   min-height: var(--tap-step);
   border: var(--line-control) solid var(--control);

@@ -172,6 +172,9 @@ describe('one adventure (mc-62: straight to its hooks) and one hook (mc-63, mc-6
     expect((words as HTMLTextAreaElement).value).toBe('Nailed to the quay post: a bounty, in a shaky hand.');
     await userEvent.clear(words);
     await userEvent.type(words, 'The bounty is doubled for Tam.');
+    // #1133 R3-3: Cancel and Use these words each draw an icon left of their words.
+    expect(within(edit).getByRole('button', { name: 'Cancel' }).querySelector('svg.icon')).not.toBeNull();
+    expect(within(edit).getByRole('button', { name: 'Use these words' }).querySelector('svg.icon')).not.toBeNull();
     await userEvent.click(within(edit).getByRole('button', { name: 'Use these words' }));
     expect(await screen.findByText('The bounty is doubled for Tam.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Party' }));

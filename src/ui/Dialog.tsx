@@ -6,6 +6,7 @@
 // scrolls on its own (the Player screen in landscape) never clips or covers it (M5 gate fix).
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from './icons.tsx';
 import { CloseButton } from './parts.tsx';
 import { useTabShown } from './tabShown.ts';
 import './Dialog.css';
@@ -362,7 +363,7 @@ export function Dialog({
   largeTitle?: boolean;
   /**
    * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
-   * a run carries a quiet "‹ Back" at its head's left, spoken "Back to <step>": it goes back a step inside the run
+   * a run carries a quiet Back (the back icon, then the word; #1133 R3-52) at its head's left, spoken "Back to <step>": it goes back a step inside the run
    * (`onBack`) and never closes it. Only with `onBack`; the ✕ keeps its place and its 44 px.
    */
   backTo?: string;
@@ -476,7 +477,8 @@ export function Dialog({
           <div className="dialog__bar">
             {onBack && (
               <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                <span aria-hidden="true">‹</span>
+                {/* #1133 R3-52 (Francis, 2026-12-19): the back icon, not the "‹" character. */}
+                <Icon name="back" size={20} />
               </button>
             )}
             <h2 className="dialog__title dialog__title--bar">{label}</h2>
@@ -551,12 +553,13 @@ export function Dialog({
         >
           {onBack && backTo !== undefined ? (
             <button type="button" className="dialog__back dialog__back--step" aria-label={`Back to ${backTo}`} onClick={onBack}>
-              <span aria-hidden="true">‹</span> Back
+              <Icon name="back" size={20} />
+              Back
             </button>
           ) : (
             onBack && (
               <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                <span aria-hidden="true">‹</span>
+                <Icon name="back" size={20} />
               </button>
             )
           )}

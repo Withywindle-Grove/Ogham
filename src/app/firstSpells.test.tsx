@@ -279,12 +279,18 @@ describe('First spells (cr-13)', () => {
     expect((tam().creation as { toFinish?: string[] }).toFinish).toEqual(['spells']);
   });
 
-  it("a table the pack doesn't share (no gmOnly: false): the group says so, and Next doesn't wait for it", async () => {
+  // #1133 R4-57: the group's head says "not shared with players"; the how-to sits behind its ⓘ, not on the face.
+  it("a table the pack doesn't share (no gmOnly: false): the group says so, its ⓘ says how, and Next doesn't wait for it", async () => {
     fenWorld({ shared: false });
     const user = openApp();
     await pastWho(user, 'Reed Witch');
     await screen.findByRole('heading', { name: 'First spells' });
-    expect(group(/^Rolled at the table/).getByText(/a table this setting doesn't share with players \("first-whispers"\)/)).toBeTruthy();
+    expect(group(/^Rolled at the table/).getByText('not shared with players')).toBeTruthy();
+    expect(group(/^Rolled at the table/).queryByText(/doesn't share with players \("first-whispers"\)/)).toBeNull();
+    await user.click(group(/^Rolled at the table/).getByRole('button', { name: 'About Rolled at the table' }));
+    const about = await screen.findByRole('dialog', { name: 'Rolled at the table' });
+    expect(within(about).getByText(/a table this setting doesn't share with players \("first-whispers"\)/)).toBeTruthy();
+    await user.click(within(about).getByRole('button', { name: 'Close' }));
     await pick(user, 'Reed whisper');
     await pick(user, 'Mire grip');
     await pick(user, 'Frog chorus');
