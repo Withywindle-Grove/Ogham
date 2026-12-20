@@ -15,6 +15,7 @@ const move = (over: Partial<StashMove> = {}): StashMove => ({
   name: null,
   leftPlay: false,
   type: 'inventory.move',
+  requestId: null,
   undoable: true,
   seq: 1,
   eventId: 'event-1',
@@ -56,6 +57,12 @@ describe('the stash in words (K11)', () => {
     expect(recentWords(move(), null, 'Silver ewer')).toBe('Someone put in Silver ewer.');
     expect(recentWhen(move({ when: today }))).toBe('Today');
     expect(recentWhen(move())).toBe('Day 2');
+  });
+
+  // Purpose (#1437): a thing moved by a division reads as the division by who divided, never as a take by who got it.
+  it('a division reads "Sam divided the stash.", not a take', () => {
+    expect(recentWords(move({ direction: 'out', type: 'stash.divide' }), 'Sam', 'Silver ewer')).toBe('Sam divided the stash.');
+    expect(recentWords(move({ direction: 'out', type: 'stash.divide' }), null, 'Silver ewer')).toBe('Someone divided the stash.');
   });
 
   // Messy data: a very long name is kept whole, and 999 of a thing reads as such.

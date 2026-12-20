@@ -976,6 +976,13 @@
   min-inline-size: var(--tap);
 }
 
+/* The foot's Divide and Put in (MG-6): one button group at the right of the count, as 85-A1's foot draws its pair; it
+   takes the whole row only when the count and the pair don't fit beside each other. */
+.pack__foot > .stash__foot-actions {
+  flex: 0 1 auto;
+  inline-size: auto;
+}
+
 
 /* The Pack tab's dress (K29; frames PK1 to PK13 of pack/08, approved 2026-11-14): `PackDress` wraps the tab in the
    book's type, and this class scopes the tab's own sizes and gaps to the frames, so At hand on the Player tab (P1)

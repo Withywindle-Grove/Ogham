@@ -30,7 +30,8 @@ import {
 import { encumbranceModeOf, rechargeDefaultOf, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
-import { shownPlaceName } from '../../core/nameWords.ts';
+import { possessive, shownPlaceName, withThe } from '../../core/nameWords.ts';
+import type { LogSentence } from '../../core/events.ts';
 import type { FactId } from './hiddenFacts.ts';
 import { equipPlan } from './wieldHands.ts';
 
@@ -737,30 +738,58 @@ export const giveAway = defineCommand({
   },
 });
 
+/**
+ * What the GM may change in a waiting one-off as they approve it (ruled 2026-10-24): its name and weight, and from MG-3
+ * (#1033) the make form's other fields: its category, how many and its item data (the type's block, the words, the
+ * made value), as `madeEdits` (makeItem.ts) gives them.
+ */
+export interface ApproveEdits {
+  name: string;
+  weightCoin: number | null;
+  slots: number | null;
+  category?: string;
+  qty?: number;
+  details?: Record<string, unknown>;
+}
+
 /** The GM approves a player's one-off: it counts from now on (logged). The GM may edit it first (ruled 2026-10-24). */
 export const approveItem = defineCommand({
   name: 'inventory.approve',
-  target: (input: { line: LineRef; edits?: { name: string; weightCoin: number | null; slots: number | null } }) => input.line.carrier,
+  target: (input: { line: LineRef; edits?: ApproveEdits }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  // The line approved: its toast's Undo (MG-3).
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<InventoryLine>> => {
-    const patch: { approval: 'approved'; name?: string; weight_coin?: number | null; slots?: number | null } = { approval: 'approved' };
+    const patch: { approval: 'approved'; name?: string; weight_coin?: number | null; slots?: number | null; category?: string; qty?: number; item_data?: Json } = { approval: 'approved' };
     if (input.edits) {
-      const name = input.edits.name.trim();
+      const edits = input.edits;
+      const name = edits.name.trim();
       if (!name) return failed('The item needs a name.');
       const whole = (n: number | null) => n === null || (Number.isInteger(n) && n >= 0);
-      if (!whole(input.edits.weightCoin) || !whole(input.edits.slots)) return failed('Weight and slots must be whole numbers.');
-      Object.assign(patch, { name, weight_coin: input.edits.weightCoin, slots: input.edits.slots });
+      if (!whole(edits.weightCoin) || !whole(edits.slots)) return failed('Weight and slots must be whole numbers.');
+      if (edits.qty !== undefined && !isWholeCount(edits.qty)) return failed('How many must be a whole number, 1 or more.');
+      if (edits.details !== undefined && (typeof edits.details !== 'object' || edits.details === null || Array.isArray(edits.details))) return failed('That item can’t be saved.');
+      Object.assign(patch, {
+        name,
+        weight_coin: edits.weightCoin,
+        slots: edits.slots,
+        ...(edits.category !== undefined ? { category: edits.category } : {}),
+        ...(edits.qty !== undefined ? { qty: edits.qty } : {}),
+        ...(edits.details !== undefined ? { item_data: edits.details as Json } : {}),
+      });
     }
     const saved = await changeLine<LineRow>(db, input.line, patch, COLUMNS, requestIdOf(meta));
     return saved.ok ? ok(toLine(saved.value)) : saved;
   },
 });
 
-/** The GM declines a player's one-off: it goes (logged, with a full copy in the log). */
+/** The GM declines a player's one-off (Send back, B1): it goes (logged, with a full copy in the log). */
 export const declineItem = defineCommand({
   name: 'inventory.decline',
   target: (input: { line: LineRef }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  // The line sent back: its toast's Undo (MG-3).
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<null>> => removeLine(db, input.line, requestIdOf(meta)),
 });
 
@@ -929,7 +958,30 @@ export function withTruths(lines: readonly InventoryLine[], truths: readonly Ite
 /** The line as this person now sees it, read back after a database function changed it. */
 async function lineNow(db: Db, lineId: string): Promise<CommandResult<InventoryLine>> {
   const read = fromWrite(await db.from('inventory_lines').select(COLUMNS).eq('id', lineId));
-  return read.ok ? ok(toLine(read.value as unknown as LineRow)) : read;
+  if (!read.ok) return read;
+  const line = toLine(read.value as unknown as LineRow);
+  return ok((await withTrueCategories(db, line.campaignId, [line]))[0] ?? line);
+}
+
+/** A line whose copy may carry a face's category (MG-4 ⚑ 1, #1034): not identified, or its true name told. */
+const mayCarryFace = (line: InventoryLine) => line.identified === false || (line.revealedFields ?? []).includes('name');
+
+/**
+ * The GM's own read of the true category (public.line_true_categories; MG-4 ⚑ 1, #1034): while "That it's magic" is
+ * hidden, a line's copy carries its category's face ("ring" for "magic-ring") for everyone, and the GM's device lays the
+ * true one back over it. Anyone else's read gets no row, so their lines stay as the database sent them. A failed read
+ * changes nothing.
+ */
+export async function withTrueCategories(db: Db, campaignId: string, lines: InventoryLine[]): Promise<InventoryLine[]> {
+  if (!lines.some(mayCarryFace)) return lines;
+  const read = await db.rpc('line_true_categories', { campaign: campaignId });
+  if (read.error || !Array.isArray(read.data) || read.data.length === 0) return lines;
+  const byLine = new Map((read.data as { line_id: unknown; category: unknown }[]).map((r) => [String(r.line_id), String(r.category ?? '')]));
+  return lines.map((line) => {
+    const category = byLine.get(line.id);
+    if (category === undefined) return line;
+    return { ...line, category, details: 'category' in line.details ? { ...line.details, category } : line.details };
+  });
 }
 
 /** The version the person's copy showed, as the database functions take it. */
@@ -959,6 +1011,47 @@ export const tellItem = defineCommand({
 });
 
 /**
+ * The GM hides told facts again (B3; the twin of inventory.tell): the database takes each fact asked that is told off the
+ * line, and puts the line's copy back to what it holds with that fact untold (public.untell_item); "That it's magic" hides
+ * only the spark (B5), "everything" every told fact. A fact not told changes nothing. Undone by the log's Undo, which tells it again.
+ * Its log line, and the tells it takes back while it stands, are the GM's alone (hard rule 5).
+ */
+/**
+ * A hide's log line, the GM's alone (review of PR 1060, nit; cs-42): "You hid the spark on the Ring of the still pool
+ * from Wren again.", "… hid the Ring of the still pool's true name from the party again.", "… hid 2 facts about …".
+ * The item by the name it had before the hide (the GM reads the truth), else the item's name now.
+ */
+export const untellSentence: LogSentence = (entry, { by, names, named }) => {
+  const { main } = entry;
+  const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+  const now = new Set(listOf(main.after?.revealed_fields));
+  const hidden = listOf(main.before?.revealed_fields).filter((f) => !now.has(f));
+  const thing = String(main.before?.name ?? '') || String(main.after?.name ?? '') || named(names.items, main.targetId, 'an item');
+  const place = names.itemPlaces?.get(String(main.targetId));
+  const from = typeof place?.location_id === 'string' ? 'the party' : named(names.characters, place?.actor_id, 'the players');
+  const item = withThe(thing);
+  if (hidden.length === 1 && hidden[0] === 'magic') return by(`hid the spark on ${item} from ${from} again`);
+  if (hidden.length === 1 && hidden[0] === 'name') return by(`hid ${possessive(item)} true name from ${from} again`);
+  if (hidden.length > 1) return by(`hid ${hidden.length.toLocaleString('en')} facts about ${item} from ${from} again`);
+  return by(`hid a fact about ${item} from ${from} again`);
+};
+
+export const untellItem = defineCommand({
+  name: 'inventory.untell',
+  describe: untellSentence,
+  target: (input: { line: LineRef; fact: FactId | 'everything' | FactId[] }) => input.line.carrier,
+  allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  wrote: (input) => onLine(input.line.id),
+  run: async (db, _user, input): Promise<CommandResult<InventoryLine>> => {
+    const facts = Array.isArray(input.fact) ? input.fact : [input.fact];
+    const { error } = await db.rpc('untell_item', { line: input.line.id, facts, ...seenVersion(input.line) });
+    // As the tell: a refusal carries a code and its own words; none means no answer came back.
+    if (error) return error.code ? fromError(error) : failed('');
+    return lineNow(db, input.line.id);
+  },
+});
+
+/**
  * The GM changes what players see of an item (K22b, k22-1, k22-3): what it appears as and "What you notice"; while it is
  * unidentified its name follows (an empty one reads as its category's singular name). Logged for the GM alone (pick 3).
  */
@@ -979,13 +1072,21 @@ export const editItemLook = defineCommand({
 });
 
 /** Everything carried in a campaign that this person may see, and the campaign's Party stash. */
+/** When each of these lines was made (`created_at`), by id: the GM's made-thing sheet's "today" (MG-3). Empty if unread. */
+export async function loadLineDays(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db.from('inventory_lines').select('id, created_at').in('id', [...ids]);
+  if (error) return new Map();
+  return new Map((data ?? []).map((row) => [String(row.id), String(row.created_at)] as const));
+}
+
 export async function loadInventory(db: Db, campaignId: string): Promise<{ lines: InventoryLine[]; stashId: string | null } | null> {
   const [lines, stash] = await Promise.all([
     db.from('inventory_lines').select(COLUMNS).eq('campaign_id', campaignId).order('created_at'),
     db.from('locations').select('id').eq('campaign_id', campaignId).eq('kind', 'stash').maybeSingle(),
   ]);
   if (lines.error || stash.error) return null;
-  const read = (lines.data as LineRow[]).map(toLine);
+  const read = await withTrueCategories(db, campaignId, (lines.data as LineRow[]).map(toLine));
   // B15: only a line a truth was shown for carries the pointer (itemData.truthPiece); without one, nothing more is read.
   // No truths read (the read failed): every item as its plain self, never an error for the Pack.
   let shown: ItemTruth[] = [];

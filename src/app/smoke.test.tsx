@@ -2,7 +2,7 @@
 // Click-through smoke tests: the real screens, driven like a person would, against a stand-in database.
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { BRAND } from '../brand.ts';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { openLog, openMenuItem, openSections, openTab } from '../testing/playerTabs.ts';
 import { findCampaignTitle, findRenameTap } from '../testing/gmBar.ts';
 import userEvent from '@testing-library/user-event';
@@ -6335,21 +6335,16 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack', 'Log']);
   });
 
-  it("a player's one-off waits for the GM; the GM approves it from Waiting for you, also adding it to the homebrew", async () => {
+  it("a player's one-off waits for the GM; the GM approves it from its sheet in Waiting for you, also adding it to the homebrew", async () => {
     const { gm } = packWorld('coin');
     const user = openApp();
     await openPack(user);
-    // The foot's Make an item opens the built one-off (85-A1, LR-8): it never pays.
+    // The foot's Make an item opens the make sheet (85-D1, MG-2): it never pays; a player's goes to the GM.
     await user.click(screen.getByRole('button', { name: 'Make an item' }));
     await user.type(await screen.findByLabelText('Name'), 'Mossy idol');
-    await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
-    // #1133 C-73 (Francis, 2026-12-19): "The GM approves it." is off the face, behind an ⓘ beside Add, and opens from it.
-    expect(screen.queryByText('The GM approves it.')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'The GM approves it.' }));
-    const approves = within(await screen.findByRole('dialog', { name: 'Who approves it' }));
-    expect(approves.getByText('The GM approves it.')).toBeTruthy();
-    await user.click(approves.getByRole('button', { name: 'Got it' }));
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.clear(screen.getByLabelText('Weight in coins'));
+    await user.type(screen.getByLabelText('Weight in coins'), '15');
+    await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'pending', how_got: 'found', cost: '' }]));
     // It isn't in the pack and counts for nothing until approved; the player is told, and sees it waiting.
     expect(await screen.findByText('Sent to the GM for approval.')).toBeTruthy();
@@ -6365,11 +6360,15 @@ describe('the Pack tab (M4 step 4)', () => {
     // Notices carries the count (mpd-3); what waits shows first inside Players.
     expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Waiting for you' })).toBeTruthy();
-    const row = within(await screen.findByRole('group', { name: 'Mossy idol for Wren' }));
-    // Approve and Decline draw their icon at the left of the word (#1133 C-16).
-    for (const name of ['Approve', 'Decline']) expect(row.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
-    await gmUser.click(row.getByRole('checkbox', { name: 'Also add to the campaign homebrew' }));
-    await gmUser.click(row.getByRole('button', { name: 'Approve' }));
+    // Its card (92-2, MG-3) opens the GM's sheet (85-D2): the homebrew box is there, beside Approve.
+    await gmUser.click(await screen.findByRole('button', { name: /^Made: Mossy idol/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Mossy idol' }));
+    // Its name in the book's heading, as the item sheet's (85-D2; review of PR 1060, finding 4).
+    expect(sheet.getByRole('heading', { name: 'Mossy idol' }).classList.contains('book-heading')).toBe(true);
+    // The day it was made (the test world's own day), then where it waits.
+    expect(sheet.getByText(/^Made by Wren, [^.]+\. Waiting in Notices\.$/)).toBeTruthy();
+    await gmUser.click(sheet.getByRole('checkbox', { name: 'Also add to the campaign homebrew' }));
+    await gmUser.click(sheet.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ approval: 'approved' }));
     expect(world.tables.library_entries.some((e) => e.kind === 'item' && e.name === 'Mossy idol')).toBe(true);
     expect(world.tables.events.some((e) => e.type === 'inventory.approve')).toBe(true);
@@ -6394,15 +6393,99 @@ describe('the Pack tab (M4 step 4)', () => {
     const gmUser = openApp();
     await gmUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await gmPlayers(gmUser);
+    // The card's Edit opens the GM's sheet with the make form (85-D2, MG-3); Approve saves the form as its edits.
     const row = within(await screen.findByRole('group', { name: 'Mossy idol for Wren' }));
-    await gmUser.click(row.getByRole('button', { name: 'Edit first' }));
-    const form = within(screen.getByRole('group', { name: 'Edit Mossy idol' }));
+    await gmUser.click(row.getByRole('button', { name: 'Edit' }));
+    const form = within(await screen.findByRole('dialog', { name: 'Mossy idol' }));
     await gmUser.clear(form.getByLabelText('Name'));
     await gmUser.type(form.getByLabelText('Name'), 'Mossy idol of the fen');
     await gmUser.clear(form.getByLabelText('Weight in coins'));
     await gmUser.type(form.getByLabelText('Weight in coins'), '40');
-    await gmUser.click(row.getByRole('button', { name: 'Approve' }));
-    await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ name: 'Mossy idol of the fen', weight_coin: 40, approval: 'approved' }));
+    await gmUser.click(form.getByRole('button', { name: 'Weapon' }));
+    await gmUser.type(form.getByLabelText('Damage'), '1d6');
+    await gmUser.type(form.getByLabelText('What it is'), 'Green with age.');
+    await gmUser.click(form.getByRole('button', { name: 'Approve' }));
+    await waitFor(() =>
+      expect(world.tables.inventory_lines[0]).toMatchObject({ name: 'Mossy idol of the fen', weight_coin: 40, approval: 'approved', item_data: { weapon: { damage: '1d6' }, description: 'Green with age.' } }),
+    );
+    // Its toast has Undo, the log's: the thing waits again, as it was.
+    expect(await screen.findByText('Approved Mossy idol of the fen')).toBeTruthy();
+    await gmUser.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ name: 'Mossy idol', weight_coin: 15, approval: 'pending' }));
+  });
+
+  it("the GM sends a made thing back from its card, and the toast's Undo brings it back as it was", async () => {
+    const { gm, wren, line } = packWorld('coin');
+    line(wren, 'Bone whistle', { weight_coin: 1, approval: 'pending' });
+    world.signInAs(gm);
+    const gmUser = openApp();
+    await gmUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(gmUser);
+    const row = within(await screen.findByRole('group', { name: 'Bone whistle for Wren' }));
+    // Edit, Send back and Approve are one group, in that order (92-2).
+    expect(row.getAllByRole('button').map((b) => b.textContent)).toEqual(['Edit', 'Send back', 'Approve']);
+    await gmUser.click(row.getByRole('button', { name: 'Send back' }));
+    await waitFor(() => expect(world.tables.inventory_lines).toEqual([]));
+    expect(world.tables.events.some((e) => e.type === 'inventory.decline')).toBe(true);
+    expect(await screen.findByText('Sent back Bone whistle')).toBeTruthy();
+    await gmUser.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Bone whistle', approval: 'pending' }]));
+  });
+
+  it('offline, Approve and Send back stay buttons, say why they wait, and write nothing', async () => {
+    // Purpose (spec 10b, Offline: "Send, Approve and Divide … say so, as Take does"; review of PR 1060, finding 7): the
+    // GM offline taps Approve, then Send back, on the card and in the sheet; each opens the blocked pop-up from the
+    // tapped button with its own why, the thing still waits, and no event is written.
+    const { gm, wren, line } = packWorld('coin');
+    line(wren, 'Bone whistle', { weight_coin: 1, approval: 'pending' });
+    world.signInAs(gm);
+    const gmUser = openApp();
+    await gmUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(gmUser);
+    const row = within(await screen.findByRole('group', { name: 'Bone whistle for Wren' }));
+    const events = world.tables.events.length;
+    act(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+      window.dispatchEvent(new Event('offline'));
+    });
+    try {
+      await gmUser.click(row.getByRole('button', { name: 'Approve' }));
+      expect(await screen.findByText('Approving it waits until you’re back.')).toBeTruthy();
+      await gmUser.keyboard('{Escape}');
+      await gmUser.click(row.getByRole('button', { name: 'Send back' }));
+      expect(await screen.findByText('Sending it back waits until you’re back.')).toBeTruthy();
+      await gmUser.keyboard('{Escape}');
+      await gmUser.click(screen.getByRole('button', { name: /^Made: Bone whistle/ }));
+      const sheet = within(await screen.findByRole('dialog', { name: 'Bone whistle' }));
+      await gmUser.click(sheet.getByRole('button', { name: 'Approve' }));
+      expect(await screen.findByText('Approving it waits until you’re back.')).toBeTruthy();
+      expect(world.tables.inventory_lines).toMatchObject([{ name: 'Bone whistle', approval: 'pending' }]);
+      expect(world.tables.events.length).toBe(events);
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    }
+  });
+
+  it("the GM's sheet for a made thing says its type, weight and words, and refuses a form that can't be saved", async () => {
+    const { gm, wren, line } = packWorld('coin');
+    line(wren, 'Bone whistle', { weight_coin: 1, approval: 'pending', item_data: { description: 'Heard a mile off.' } });
+    world.signInAs(gm);
+    const gmUser = openApp();
+    await gmUser.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await gmPlayers(gmUser);
+    // The card's facts line (92-2), with commas (words rule 11).
+    expect(await screen.findByText('Gear, 1 coin')).toBeTruthy();
+    await gmUser.click(screen.getByRole('button', { name: /^Made: Bone whistle/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Bone whistle' }));
+    expect(sheet.getByText('Heard a mile off.')).toBeTruthy();
+    expect(sheet.getByText('Type')).toBeTruthy();
+    expect(sheet.getByText('1 coin')).toBeTruthy();
+    // Edit opens the same form inside the sheet; an empty name is refused and nothing is written.
+    await gmUser.click(sheet.getByRole('button', { name: 'Edit' }));
+    await gmUser.clear(sheet.getByLabelText('Name'));
+    await gmUser.click(sheet.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText('Give the item a name.')).toBeTruthy();
+    expect(world.tables.inventory_lines[0]).toMatchObject({ name: 'Bone whistle', approval: 'pending' });
   });
 
   it('with "One-off items need approval" off, a player\'s one-off counts at once', async () => {
@@ -6410,13 +6493,15 @@ describe('the Pack tab (M4 step 4)', () => {
     Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!.settings as object, { oneOffApproval: false });
     const user = openApp();
     await openPack(user);
-    // Add item's "Not here? Make an item" opens the same one-off, the search's words as its name (85-C1, LR-8).
+    // Add item's "Not here? Make an item" opens the same make sheet, the search's words as its name (85-C1, 85-D1);
+    // with approval off nothing waits, so the accent is Add, not Send to the GM.
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'Mossy idol');
     await user.click(screen.getByRole('button', { name: 'Not here? Make an item' }));
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Mossy idol');
-    await user.type(screen.getByLabelText('Weight in coins (optional)'), '15');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.clear(screen.getByLabelText('Weight in coins'));
+    await user.type(screen.getByLabelText('Weight in coins'), '15');
+    await user.click(await screen.findByRole('button', { name: 'Add' }));
     await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'approved' }]));
     expect(await screen.findByText(/^15 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
   });
@@ -6475,9 +6560,8 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(await screen.findByRole('button', { name: /^Humming blade/ }));
     const hidden = within(screen.getByRole('group', { name: 'Hidden from players' }));
     expect(hidden.getByText('Hums at the full moon')).toBeTruthy();
-    // K22d: the one "Reveal" row and its pop-up, a fact a tap (k22-8).
-    await user.click(screen.getByRole('button', { name: 'Reveal' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Reveal' })).getByRole('button', { name: 'Tell Curse: Hums at the full moon' }));
+    // MG-5 (85-F2): each hidden fact its eye row, a tap tells it (once the Reveal pop-up, k22-8).
+    await user.click(screen.getByRole('switch', { name: 'Shown to players: Curse' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]!.item_data).toMatchObject({ fields: { Curse: 'Hums at the full moon' } }));
     expect(world.tables.events.filter((e) => e.type === 'inventory.tell' && e.campaign_id === campaign)).toHaveLength(1);
     expect(screen.queryByRole('group', { name: 'Hidden from players' })).toBeNull();
@@ -6597,9 +6681,9 @@ describe('the Pack tab (M4 step 4)', () => {
     await gmUser.click(await screen.findByRole('button', { name: 'Inventory' }));
     await gmUser.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
     await gmUser.click(await screen.findByRole('button', { name: /Murky wand.*Spent \(hidden\)/ }));
-    // The GM tells the count (K22d, "Its charges"): the holder sees it from now on, like visible charges.
-    await gmUser.click(screen.getByRole('button', { name: 'Reveal' }));
-    await gmUser.click(within(await screen.findByRole('dialog', { name: 'Reveal' })).getByRole('button', { name: 'Tell Its charges: 0 of 1 left' }));
+    // The GM tells the count from its eye row (MG-5; "Its charges", 0 of 1 left): the holder sees it from now on.
+    expect(screen.getByText('0 of 1 left')).toBeTruthy();
+    await gmUser.click(screen.getByRole('switch', { name: 'Shown to players: Its charges' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_hidden: false, charges_left: 0, spent_shown: false }));
     expect(world.tables.events.filter((e) => e.type === 'inventory.tell')).toHaveLength(1);
   });

@@ -2,20 +2,19 @@
 // K22's screens (batch K2: rows K22c, K22d, K22e of docs/plans/k22-reveal.md; page 33, approved 2026-11-21), on the
 // stand-in database. Invented names and figures: Wren's Bronze ring is the Ring of the Drowned Bell, unidentified.
 //   Purpose:
-//   1. "Edit what players see" shows on the unidentified ring under "Reveal", in the GM's view and outside it, and
-//      not on a wand that is named with hidden charges; Sam's own sheet has neither row (K22c, pick 1).
+//   1. "Edit what players see" shows on the unidentified ring under the eye rows, in the GM's view and outside it, and
+//      not on a wand that is named with hidden charges; Sam's own sheet has neither (K22c, pick 1; MG-5).
 //   2. The form opens with the line's two words; both emptied and saved, with no toast (page 92 part 2), the ring reads
 //      as its category's singular name, and the log's Undo puts the old words back (K22c, k22-3).
 //   3. Save with nothing changed closes, with no toast and no log line (K22c).
-//   4. A tap on "That it's cursed" tells it at once: its row and "That it's magic" read "Told" and are no longer buttons,
-//      the pop-up stays open, there is no toast (page 92 part 2), and the log's Undo shows both rows hidden again
-//      (K22d, k22-5, k22-6, pick 6).
-//   5. "Tell them everything" tells every row, the foot reads "Nothing is left hidden." with no accent; closed, the
-//      sheet has no GM line, no "Reveal" and no edit row (K22d, pick 7).
-//   6. Opened again after the curse was told, only what is still hidden is listed (K22e, 5).
-//   7. A list of one keeps "Tell them everything"; in the Party Stash the pop-up's line names "the party" (no toast).
-//   8. A failed tell says "Couldn't tell Wren. Try again." above the foot, and the row stays a button (K22j).
-//   9. No "Reveal the count" and no "Reveal <field>" button is left on the GM's own sheet (k22-8).
+//   4. MG-5 (85-F2; the Reveal pop-up gone): one Eye toggle a fact, shut while hidden, in order, with 85-F2's words; a
+//      tap opens it at once with no toast (92-6, 92-7), the spark's eye too (pick 6); a second tap shuts it again (B3),
+//      the spark staying told (B5); the log's Undo of the tell takes it back too.
+//   5. The spark's eye shuts the spark alone beside the told name, and opens it again (B5, B6).
+//   6. Everything told: every eye open, no GM line, no edit row.
+//   7. A count never set: its eye says where the count is set and tells nothing (hard rule 10).
+//   8. A refused tell shows the database's words; a tell with no answer says "Couldn't tell Wren. Try again." (K22j).
+//   9. In the Party Stash the count's eye tells it with no toast; no "Reveal …" button is left on the GM's own sheet.
 //  10. Sam's sheet of the untold ring shows its face, its look and "What you notice", and none of the truth; then each
 //      told fact as K22h draws it: "Magic." alone; "Magic, cursed." and the bonus row with "What you notice" still
 //      there; the true name as its heading with "What you notice" gone; everything: the description in place of the
@@ -37,7 +36,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
-import { toldWords, whereOf } from './RevealPopup.tsx';
+import { toldWords, whereOf, whoseAndWhere } from './RevealPopup.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -157,6 +156,8 @@ afterEach(() => {
 
 type User = ReturnType<typeof userEvent.setup>;
 const ring = () => world.tables.inventory_lines.find((l) => l.id === 'line-ring')!;
+/** A character's pack as a carrier, by name. */
+const holderOf = (name: string) => ({ campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name });
 /** The log's Undo (the door LogView uses) on the newest log line of one type: `undoChange` on that line's id. */
 async function logUndoOfType(type: string) {
   const line = [...world.tables.events].reverse().find((e) => e.type === type && !e.reverts_event_id)!;
@@ -210,26 +211,33 @@ async function tell(fact: string) {
 const rows = () => within(screen.getByRole('group', { name: 'Item actions' }));
 
 describe('K22c: "Edit what players see" and its form', () => {
-  it('shows under Reveal on the unidentified ring, in the view and out of it; not on the wand; never on Sam’s sheet', async () => {
+  // Purpose (pick 1; MG-5): the edit row stands under the eye rows on the unidentified ring, in the view and out of it;
+  // the named wand has its eye row but no edit row; Sam's sheet has neither.
+  it('shows under the eye rows on the unidentified ring, in the view and out of it; not on the wand; never on Sam’s sheet', async () => {
+    const underTheEyes = () => {
+      const group = screen.getByRole('group', { name: 'Item actions' });
+      const all = [...group.querySelectorAll('button')];
+      const edit = all.findIndex((b) => b.textContent === 'Edit what players see');
+      const lastEye = all.map((b) => b.getAttribute('role')).lastIndexOf('switch');
+      return edit > lastEye && lastEye >= 0;
+    };
     let user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
-    let words = rows().getAllByRole('button').map((b) => b.textContent);
-    expect(words.indexOf('Edit what players see')).toBe(words.indexOf('Reveal') + 1);
+    expect(underTheEyes()).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: /^Ash wand/ }));
-    expect(rows().getByRole('button', { name: 'Reveal' })).toBeTruthy();
+    expect(rows().getByRole('switch', { name: 'Shown to players: Its charges' })).toBeTruthy();
     expect(rows().queryByRole('button', { name: 'Edit what players see' })).toBeNull();
     cleanup();
 
     user = await openOutside();
     await user.click(await screen.findByRole('button', { name: /^Ring of the Drowned Bell/ }));
-    words = rows().getAllByRole('button').map((b) => b.textContent);
-    expect(words.indexOf('Edit what players see')).toBe(words.indexOf('Reveal') + 1);
+    expect(underTheEyes()).toBe(true);
     cleanup();
 
     user = await openAsSam();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
-    expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: /^Shown to players/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit what players see' })).toBeNull();
   });
 
@@ -279,149 +287,149 @@ describe('K22c: "Edit what players see" and its form', () => {
   });
 });
 
-describe('K22d: the Reveal pop-up', () => {
-  async function openReveal(user: User, row = /^Bronze ring/) {
+describe('MG-5: the GM’s eye rows (85-F2), where the Reveal pop-up was', () => {
+  async function openRing(user: User, row: RegExp = /^Bronze ring/) {
     await user.click(await screen.findByRole('button', { name: row }));
-    await user.click(screen.getByRole('button', { name: 'Reveal' }));
-    return within(await screen.findByRole('dialog', { name: 'Reveal' }));
   }
+  /** The sheet's eye rows as [title, open] pairs, read from each Eye toggle. */
+  const eyes = () => screen.queryAllByRole('switch', { name: /^Shown to players: / }).map((s) => [s.getAttribute('aria-label')!.slice('Shown to players: '.length), s.getAttribute('aria-checked')]);
+  const eye = (title: string) => screen.getByRole('switch', { name: `Shown to players: ${title}` });
 
-  // Purpose (page 92 part 2, 92-7): a tap tells at once with no toast (the row reads Told); the log's Undo hides both again.
-  it('a tap tells at once: the row and "That it’s magic" read Told, the pop-up stays, no toast, the log’s Undo hides both again', async () => {
+  // Purpose (85-F2): the GM's sheet of the untold ring has one row a hidden fact, each eye shut, in the fact list's
+  // order, with the spark row's and the name row's own words; no "Reveal" row and no pop-up are left.
+  it('shows one shut eye a hidden fact, in order, with 85-F2’s words, and no Reveal', async () => {
     const user = await openInView();
-    const popup = await openReveal(user);
-    expect(popup.getByText('Bronze ring, in Wren’s pack')).toBeTruthy();
-    // The ring's facts in the pop-up's order (k22-4), what each is under it.
-    expect(popup.getAllByRole('button', { name: /^Tell (?!them)/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
-      'Tell That it’s magic',
-      'Tell Its true name: Ring of the Drowned Bell',
-      'Tell Its bonus: +1 to saves',
-      'Tell That it’s cursed',
+    await openRing(user);
+    expect(eyes()).toEqual([
+      ['It is magic', 'false'],
+      ['Truly: Ring of the Drowned Bell', 'false'],
+      ['Its bonus', 'false'],
+      ['That it’s cursed', 'false'],
     ]);
-    await user.click(popup.getByRole('button', { name: 'Tell That it’s cursed' }));
-    await waitFor(() => expect(ring().revealed_fields).toEqual(['magic', 'cursed']));
-    expect(screen.queryByText('Told Wren: the Bronze ring is cursed.')).toBeNull();
+    const actions = rows();
+    expect(actions.getByText('Players see the spark')).toBeTruthy();
+    expect(actions.getByText(RING.description)).toBeTruthy();
+    expect(actions.getByText('+1 to saves')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
+  });
+
+  // Purpose (85-F2, "Wenna Rook, worn."; review of PR 1060, finding 6): under the name, over the eye rows, the sheet
+  // says whose it is and where: Wren's, carried loose; once worn, worn; in the Party Stash, the stash.
+  it('says whose it is and where above the eye rows', async () => {
+    const user = await openInView();
+    await openRing(user);
+    expect(screen.getByText('Wren, carried.')).toBeTruthy();
+    expect(whoseAndWhere(holderOf('Wenna Rook'), { equipped: true, details: { slot: 'ring' } }, null)).toBe('Wenna Rook, worn.');
+    expect(whoseAndWhere(holderOf('Wren'), { equipped: true, details: { slot: 'hand' } }, null)).toBe('Wren, in hand.');
+    expect(whoseAndWhere(holderOf('Wren'), { equipped: false, details: {} }, 'Backpack')).toBe('Wren, in the Backpack.');
+    expect(whoseAndWhere({ ...holderOf('Party Stash'), actorId: null, locationId: 'stash' }, { equipped: false, details: {} }, null)).toBe('In the Party Stash.');
+  });
+
+  // Purpose (85-F2, pick 6, 92-6, 92-7): a tap on a shut eye tells that fact at once, with no toast: its eye and the
+  // spark's open; a second tap shuts it again (B3), the spark staying told (B5); the log's Undo of a tell, the other
+  // door, takes it back too: the ring is unidentified again either way. (The true name: the stand-in database lays a
+  // hidden fact the entry's visible part holds back on the copy, so the bonus and curse can't show the round trip here.)
+  it('a tap opens the eye at once, a second shuts it again, and the log’s Undo of the tell takes it back too', async () => {
+    const name = 'Truly: Ring of the Drowned Bell';
+    const user = await openInView();
+    await openRing(user);
+    await user.click(eye(name));
+    await waitFor(() => expect(ring().revealed_fields).toEqual(['magic', 'name']));
+    await waitFor(() => expect(eye(name).getAttribute('aria-checked')).toBe('true'));
+    expect(eye('It is magic').getAttribute('aria-checked')).toBe('true');
+    expect(ring()).toMatchObject({ identified: true, name: 'Ring of the Drowned Bell' });
     expect(document.querySelector('.toast')).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Reveal' })).toBeTruthy();
-    expect(popup.queryByRole('button', { name: 'Tell That it’s cursed' })).toBeNull();
-    expect(popup.queryByRole('button', { name: 'Tell That it’s magic' })).toBeNull();
-    expect(popup.getAllByText('Told')).toHaveLength(2);
+    expect(world.tables.events.filter((e) => e.type === 'inventory.tell').map((e) => e.actor_user_id)).toEqual([gm]);
+    await user.click(eye(name));
+    await waitFor(() => expect(ring().revealed_fields).toEqual(['magic']));
+    await waitFor(() => expect(eye(name).getAttribute('aria-checked')).toBe('false'));
+    expect(ring()).toMatchObject({ identified: false, name: 'Bronze ring' });
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(world.tables.events.filter((e) => e.type === 'inventory.untell').map((e) => e.actor_user_id)).toEqual([gm]);
+    // The other door: tell the name again, then take it back with the log's Undo.
+    await user.click(eye(name));
+    await waitFor(() => expect(ring().revealed_fields).toEqual(['magic', 'name']));
     expect(await logUndoOfType('inventory.tell')).toMatchObject({ ok: true });
-    await waitFor(() => expect(ring().revealed_fields ?? []).toEqual([]));
-    expect(await popup.findByRole('button', { name: 'Tell That it’s cursed' })).toBeTruthy();
-    expect(popup.getByRole('button', { name: 'Tell That it’s magic' })).toBeTruthy();
-    expect(popup.queryByText('Told')).toBeNull();
+    await waitFor(() => expect(ring().revealed_fields).toEqual(['magic']));
+    expect(ring()).toMatchObject({ identified: false, name: 'Bronze ring' });
+    await waitFor(() => expect(eye(name).getAttribute('aria-checked')).toBe('false'));
   });
 
-  it('"Tell them everything" tells every row and the foot reads "Nothing is left hidden."; closed, no GM line and no rows', async () => {
+  // Purpose (B5, B6): the spark's own eye shuts the spark alone while the true name stays told, and opens it again.
+  it('the spark’s eye shuts the spark alone beside the told name, and opens it again', async () => {
+    await tell('name');
     const user = await openInView();
-    const popup = await openReveal(user);
-    await user.click(popup.getByRole('button', { name: 'Tell them everything' }));
-    expect(await popup.findByText('Nothing is left hidden.')).toBeTruthy();
-    expect(popup.queryByRole('button', { name: 'Tell them everything' })).toBeNull();
-    expect(popup.getAllByText('Told')).toHaveLength(4);
-    expect(screen.queryByText('Told Wren everything about the Ring of the Drowned Bell.')).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
-    expect(ring()).toMatchObject({ name: 'Ring of the Drowned Bell', identified: true });
-    await user.click(within(screen.getByRole('dialog', { name: 'Reveal' })).getByRole('button', { name: 'Close' }));
-    const sheet = within(screen.getByRole('region', { name: 'Ring of the Drowned Bell' }));
-    expect(sheet.queryByText(/Only you see this/)).toBeNull();
-    expect(sheet.queryByRole('button', { name: 'Reveal' })).toBeNull();
-    expect(sheet.queryByRole('button', { name: 'Edit what players see' })).toBeNull();
+    await openRing(user, /^Ring of the Drowned Bell/);
+    expect(eye('It is magic').getAttribute('aria-checked')).toBe('true');
+    await user.click(eye('It is magic'));
+    await waitFor(() => expect(ring().revealed_fields).toEqual(['name']));
+    await waitFor(() => expect(eye('It is magic').getAttribute('aria-checked')).toBe('false'));
+    expect(eye('Truly: Ring of the Drowned Bell').getAttribute('aria-checked')).toBe('true');
+    await user.click(eye('It is magic'));
+    await waitFor(() => expect(ring().revealed_fields).toEqual(['name', 'magic']));
   });
 
-  // Purpose: charges hidden but never rolled (no count in the secret) can't be told yet, so the pop-up offers no tap that
-  // would fail: "Its charges" is a quiet row reading "Not set yet", and "Tell them everything" tells every other fact.
-  it('with hidden charges never set, "Its charges" is no button and "Tell them everything" tells the rest', async () => {
+  // Purpose: with everything told every eye is open, the GM's line is gone, and the rows stay so each can be shut again.
+  it('with everything told every eye is open and the GM’s line is gone', async () => {
+    await tell('everything');
+    const user = await openInView();
+    await openRing(user, /^Ring of the Drowned Bell/);
+    expect(eyes().map(([, open]) => open)).toEqual(['true', 'true', 'true', 'true']);
+    expect(screen.queryByText(/Only you see this/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit what players see' })).toBeNull();
+  });
+
+  // Purpose (hard rule 10; audit of #50, findings 4 and 5): a count never set can't be told yet, but its eye stays a
+  // tap that says why and where the count is set, and tells nothing.
+  it('“Its charges / Not set yet” is an eye whose tap says where to set the count, and tells nothing', async () => {
     Object.assign(ring(), { charges_hidden: true });
     const user = await openInView();
-    const popup = await openReveal(user);
-    expect(popup.queryByRole('button', { name: /^Tell Its charges/ })).toBeNull();
-    expect(popup.getByText('Not set yet')).toBeTruthy();
-    await user.click(popup.getByRole('button', { name: 'Tell them everything' }));
-    await waitFor(() => expect(ring().revealed_fields).toEqual(['magic', 'name', 'bonus', 'cursed']));
-    expect(ring()).toMatchObject({ name: 'Ring of the Drowned Bell', identified: true, charges_hidden: true });
-    expect(screen.queryByText('Told Wren everything about the Ring of the Drowned Bell but its charges.')).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
-    expect(popup.queryByText(/Couldn’t tell/)).toBeNull();
-    expect(popup.getAllByText('Told')).toHaveLength(4);
-    expect(popup.queryByRole('button', { name: 'Tell them everything' })).toBeNull();
-    expect(popup.getByText('Set its charges first, then tell them.')).toBeTruthy();
-  });
-
-  // Purpose: when the database refuses a tell, the pop-up says why in the database's own words, not "Try again".
-  it('a tell the database refuses shows its own words', async () => {
-    const user = await openInView();
-    const popup = await openReveal(user);
-    const real = world.db.rpc.bind(world.db);
-    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
-      name === 'tell_item' ? Promise.resolve({ data: null, error: { message: "Its setting rules are gone, so its name can't be told.", code: 'P0001' } }) : real(name as never, args as never)) as never);
-    await user.click(popup.getByRole('button', { name: 'Tell Its true name: Ring of the Drowned Bell' }));
-    expect(await popup.findByText(/Its setting rules are gone, so its name can't be told\./)).toBeTruthy();
-    expect(popup.queryByText(/Try again/)).toBeNull();
-  });
-
-  // Purpose: with everything told, the list holds no button, so it takes focus itself and keeps its name, and a
-  // keyboard can still scroll a long one (Home Two's audit of #50, finding 2; axe's scrollable-region-focusable).
-  it('with everything told, the list can still be reached from the keyboard, by its name', async () => {
-    const user = await openInView();
-    const popup = await openReveal(user);
-    await user.click(popup.getByRole('button', { name: 'Tell them everything' }));
-    expect(await popup.findByText('Nothing is left hidden.')).toBeTruthy();
-    const list = popup.getByRole('list', { name: 'What is hidden' });
-    expect(list.tabIndex).toBe(0);
-  });
-
-  // Purpose: a count never set can't be told yet, but its row stays tappable (CLAUDE.md: a blocked action stays
-  // tappable and explains why): a tap says why and where the count is set, and the Reveal pop-up stays under it
-  // (Home Two's audit of #50, findings 4 and 5; Francis, 26 Nov).
-  it('"Its charges / Not set yet" is a tap that says where to set the count, and tells nothing', async () => {
-    Object.assign(ring(), { charges_hidden: true });
-    const user = await openInView();
-    const popup = await openReveal(user);
-    await user.click(popup.getByRole('button', { name: 'Its charges: Not set yet' }));
-    const why = within(await screen.findByRole('dialog', { name: 'Set its charges first' }));
-    expect(why.getByText(CHARGES_WHY)).toBeTruthy();
-    await user.click(why.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Set its charges first' })).toBeNull());
-    expect(screen.getByRole('dialog', { name: 'Reveal' })).toBeTruthy();
-    expect(popup.getByRole('button', { name: 'Tell them everything' })).toBeTruthy();
+    await openRing(user);
+    expect(rows().getByText('Not set yet')).toBeTruthy();
+    await user.click(eye('Its charges'));
+    // The pop-up from the tapped eye (92-8).
+    const why = await screen.findByRole('status');
+    expect(why.textContent).toContain('Set its charges first');
+    expect(why.textContent).toContain(CHARGES_WHY);
     expect(ring().revealed_fields ?? []).toEqual([]);
   });
 
-  it('opened again after the curse was told, only what is still hidden is listed', async () => {
-    await tell('cursed');
+  // Purpose: when the database refuses a tell, the sheet says why in the database's own words, not "Try again".
+  it('a tell the database refuses shows its own words', async () => {
     const user = await openInView();
-    const popup = await openReveal(user);
-    expect(popup.getAllByRole('button', { name: /^Tell (?!them)/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Tell Its true name: Ring of the Drowned Bell', 'Tell Its bonus: +1 to saves']);
-    expect(popup.queryByText('Told')).toBeNull();
+    await openRing(user);
+    const real = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
+      name === 'tell_item' ? Promise.resolve({ data: null, error: { message: "Its setting rules are gone, so its name can't be told.", code: 'P0001' } }) : real(name as never, args as never)) as never);
+    await user.click(eye('Truly: Ring of the Drowned Bell'));
+    expect(await screen.findByText(/Its setting rules are gone, so its name can't be told\./)).toBeTruthy();
+    expect(screen.queryByText(/Try again/)).toBeNull();
   });
 
-  it('a list of one keeps "Tell them everything"; in the Party Stash the line names "the party" and a tell has no toast', async () => {
-    Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-wand')!, { actor_id: null, location_id: `location-stash-${campaign}` });
-    const user = await openOutside();
-    await user.click(within(screen.getByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party Stash' }));
-    const popup = await openReveal(user, /^Ash wand/);
-    expect(popup.getByText('Ash wand, in the Party Stash')).toBeTruthy();
-    expect(popup.getAllByRole('button', { name: /^Tell (?!them)/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Tell Its charges: 3 of 5 left']);
-    expect(popup.getByRole('button', { name: 'Tell them everything' })).toBeTruthy();
-    await user.click(popup.getByRole('button', { name: 'Tell Its charges: 3 of 5 left' }));
-    // Page 92 part 2 (92-7): no toast; the row reads Told.
-    expect(await popup.findByText('Told')).toBeTruthy();
-    expect(screen.queryByText('Told the party: the Ash wand has 3 of 5 charges left.')).toBeNull();
-    expect(document.querySelector('.toast')).toBeNull();
-  });
-
-  it('a failed tell says so above the foot, and the row stays a button', async () => {
+  // Purpose (K22j): a tell with no answer says "Couldn't tell Wren. Try again." and the eye stays shut.
+  it('a failed tell says so, and the eye stays shut', async () => {
     const user = await openInView();
-    const popup = await openReveal(user);
+    await openRing(user);
     const real = world.db.rpc.bind(world.db);
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) =>
       name === 'tell_item' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name as never, args as never)) as never);
-    await user.click(popup.getByRole('button', { name: 'Tell That it’s cursed' }));
-    expect(await popup.findByText(/Couldn’t tell Wren\. Try again\./)).toBeTruthy();
-    expect(popup.getByRole('button', { name: 'Tell That it’s cursed' })).toBeTruthy();
-    expect(screen.queryByText(/^Told Wren/)).toBeNull();
+    await user.click(eye('That it’s cursed'));
+    expect(await screen.findByText(/Couldn’t tell Wren\. Try again\./)).toBeTruthy();
+    expect(eye('That it’s cursed').getAttribute('aria-checked')).toBe('false');
+  });
+
+  // Purpose: in the Party Stash the count's eye tells it with no toast, and the row keeps the count under it.
+  it('in the Party Stash the count’s eye tells it, with no toast, and shows the count', async () => {
+    Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-wand')!, { actor_id: null, location_id: `location-stash-${campaign}` });
+    const user = await openOutside();
+    await user.click(within(screen.getByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Party Stash' }));
+    await openRing(user, /^Ash wand/);
+    expect(eyes()).toEqual([['Its charges', 'false']]);
+    expect(rows().getByText('3 of 5 left')).toBeTruthy();
+    await user.click(eye('Its charges'));
+    await waitFor(() => expect(eye('Its charges').getAttribute('aria-checked')).toBe('true'));
+    expect(rows().getByText('3 of 5 left')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
   });
 
   it('no "Reveal the count" and no "Reveal <field>" button is left on the GM’s own sheet', async () => {
@@ -429,7 +437,7 @@ describe('K22d: the Reveal pop-up', () => {
     for (const row of [/^Ring of the Drowned Bell/, /^Ash wand/]) {
       await user.click(await screen.findByRole('button', { name: row }));
       const sheet = screen.getAllByRole('region').at(-1)!;
-      expect(within(sheet).queryAllByRole('button', { name: /^Reveal ./ })).toEqual([]);
+      expect(within(sheet).queryAllByRole('button', { name: /^Reveal/ })).toEqual([]);
       await user.click(screen.getByRole('button', { name: 'Close' }));
     }
   });
@@ -490,7 +498,7 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
     expect(sheet.textContent).not.toMatch(/notice/i);
   });
 
-  it("in the GM's view the GM's line lists only what is still hidden; with nothing hidden, neither line nor Reveal", async () => {
+  it("in the GM's view the GM's line lists only what is still hidden; with nothing hidden, no line and no Reveal", async () => {
     let user = await openInView();
     await user.click(await screen.findByRole('button', { name: /^Bronze ring/ }));
     expect(screen.getByText('Ring of the Drowned Bell, +1 to saves, cursed.')).toBeTruthy();
