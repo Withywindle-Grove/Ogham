@@ -17,7 +17,7 @@ import { Switch } from '../ui/parts.tsx';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { useLogVersion } from './campaignLog.tsx';
+import { useLogVersion, useWhereaboutsVersion } from './campaignLog.tsx';
 import type { PlayTab } from './navTabs.ts';
 import { DepartButton } from './SceneBand.tsx';
 import { registry } from './services.ts';
@@ -59,9 +59,12 @@ export function partySettlement(whereabouts: readonly Whereabouts[] | null): Sho
  */
 export const gmPlayTab = (party: PartyPlace | null): PlayTab => (party && !party.expedition && party.whereabouts.length > 0 ? 'settlement' : 'scene');
 
-/** Where the party plays, read again with the log; null until read, and after a failed read the last good answer. */
+/**
+ * Where the party plays, read again only after a log line that can change it (`useWhereaboutsVersion`, STL27 #1464:
+ * a Next turn reads nothing here); null until read, and after a failed read the last good answer.
+ */
 export function usePartyPlace(db: Db, campaignId: string, on = true): PartyPlace | null {
-  const logVersion = useLogVersion();
+  const logVersion = useWhereaboutsVersion();
   const [party, setParty] = useState<PartyPlace | null>(null);
   useEffect(() => {
     if (!on) return;
@@ -74,9 +77,12 @@ export function usePartyPlace(db: Db, campaignId: string, on = true): PartyPlace
   return party;
 }
 
-/** Where each character is, read again with the log: a player's tab follows its character (ts-3). Null until read. */
+/**
+ * Where each character is, read again only after a log line that can move one (`useWhereaboutsVersion`, STL27 #1464):
+ * a player's tab follows its character (ts-3). Null until read.
+ */
 export function useWhereabouts(db: Db, campaignId: string): Whereabouts[] | null {
-  const logVersion = useLogVersion();
+  const logVersion = useWhereaboutsVersion();
   const [rows, setRows] = useState<Whereabouts[] | null>(null);
   useEffect(() => {
     let current = true;
