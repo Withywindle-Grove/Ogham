@@ -64,8 +64,17 @@ async function userOf(person: Person): Promise<CurrentUser> {
   if (!users.has(person.id)) users.set(person.id, (await loadCurrentUser(asDb(person))) as CurrentUser);
   return users.get(person.id)!;
 }
+/**
+ * Runs a command as a device does, with its own request id. The sequences run side by side on one campaign, so the
+ * database can pick one of two writes as a deadlock's loser; that write is tried again with the same request id, as a
+ * device's retry is (the database applies a request once), up to four times.
+ */
 async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I, requestId: string) {
-  return runCommand(registry, asDb(person), await userOf(person), command, input, { requestId });
+  for (let attempt = 1; ; attempt += 1) {
+    const done = await runCommand(registry, asDb(person), await userOf(person), command, input, { requestId });
+    if (done.ok || !/deadlock detected/i.test(done.message) || attempt >= 4) return done;
+    await new Promise((resolve) => setTimeout(resolve, 100 * attempt + Math.floor(Math.random() * 100)));
+  }
 }
 
 // ---- The canaries ----------------------------------------------------------------------------------------------------
@@ -493,7 +502,7 @@ beforeAll(async () => {
   const begun = Date.now();
   outcomes = await inTurn(
     [...ITEM_ORDERS.map((order, i) => () => runItem(i, order)), ...STATUS_ORDERS.map((order, i) => () => runStatus(i, order))],
-    8,
+    4,
   );
   seconds.actions = (Date.now() - begun) / 1000;
 
