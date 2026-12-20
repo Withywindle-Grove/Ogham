@@ -54,7 +54,8 @@ it('a pack dragged up a place shows there at once, before the save is done; then
     render(<Root db={db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
-    await screen.findByText('Press and hold a row to move it.');
+    // The rows can move: the order's ⓘ shows beside the heading (#1133 C, R4-16 and R4-17).
+    await screen.findByRole('button', { name: 'When two have the same entry, the higher one wins.' });
     expect(packNames()).toEqual(['The Ash Barrows homebrew', 'Fen Rules', 'River Rules']);
     // Each row's height on a tablet, wherever it stands now: the homebrew 120 px, Fen Rules 320, River Rules 80.
     const heights: Record<string, number> = { 'The Ash Barrows homebrew': 120, 'Fen Rules': 320, 'River Rules': 80 };
@@ -111,7 +112,8 @@ it('a tall pack, held near its foot, lands below a short one once the finger is 
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
-    await screen.findByText('Press and hold a row to move it.');
+    // The rows can move: the order's ⓘ shows beside the heading (#1133 C, R4-16 and R4-17).
+    await screen.findByRole('button', { name: 'When two have the same entry, the higher one wins.' });
     expect(packNames()).toEqual(['The Ash Barrows homebrew', 'Fen Rules', 'River Rules']);
     // Each row's height on a tablet, wherever it stands now: the homebrew 120 px, Fen Rules 320, River Rules 80.
     const heights: Record<string, number> = { 'The Ash Barrows homebrew': 120, 'Fen Rules': 320, 'River Rules': 80 };
@@ -165,7 +167,8 @@ it('a setting pack dragged above the campaign’s homebrew is refused out loud, 
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
-    await screen.findByText('Press and hold a row to move it.');
+    // The rows can move: the order's ⓘ shows beside the heading (#1133 C, R4-16 and R4-17).
+    await screen.findByRole('button', { name: 'When two have the same entry, the higher one wins.' });
     expect(packNames()).toEqual(['The Ash Barrows homebrew', 'Fen Rules', 'River Rules']);
     // Each row's height on a tablet, wherever it stands now: the homebrew 120 px, Fen Rules 320, River Rules 80.
     const heights: Record<string, number> = { 'The Ash Barrows homebrew': 120, 'Fen Rules': 320, 'River Rules': 80 };
@@ -241,7 +244,8 @@ it('a hold on another row while a move is still saving says so, rather than doin
     render(<Root db={db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Rules');
-    await screen.findByText('Press and hold a row to move it.');
+    // The rows can move: the order's ⓘ shows beside the heading (#1133 C, R4-16 and R4-17).
+    await screen.findByRole('button', { name: 'When two have the same entry, the higher one wins.' });
     // Each row's height on a tablet, wherever it stands now: the homebrew 120 px, Fen Rules 320, River Rules 80.
     const heights: Record<string, number> = { 'The Ash Barrows homebrew': 120, 'Fen Rules': 320, 'River Rules': 80 };
     const list = screen.getByRole('list', { name: 'Setting rules, top first' });

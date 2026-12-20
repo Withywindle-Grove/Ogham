@@ -12,6 +12,7 @@ import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
+import { Icon } from '../ui/icons.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import './PackScreen.css';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
@@ -98,9 +99,11 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                   <div key={w.id} className="pack__actions" role="group" aria-label={`${nameOf(w.actorId)} asks to join`}>
                     <span>{nameOf(w.actorId)}</span>
                     <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, true)}>
+                      <Icon name="check-mark" size={20} />
                       Accept
                     </button>
                     <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => answer(w.id, false)}>
+                      <Icon name="cancel" size={20} />
                       Decline
                     </button>
                   </div>
@@ -117,6 +120,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                     <span>{c.name}</span>
                     {sent ? (
                       <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => takeBack(sent.id)}>
+                        <Icon name="anticlockwise-rotation" size={20} />
                         Take back the invite
                       </button>
                     ) : (
@@ -126,6 +130,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                         aria-busy={busy}
                         onClick={() => void act(() => runCommand(registry, db, user, inviteToCompany, { campaignId: campaign.id, companyId: mine.id, characterId: c.id, member: true }))}
                       >
+                        <Icon name="players" size={20} />
                         Invite {c.name}
                       </button>
                     )}
@@ -147,9 +152,11 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                     {w.kind === 'cofounder' ? ', as a co-founder' : ''}
                   </span>
                   <button type="button" className="button-secondary" aria-busy={busy} onClick={() => answer(w.id, true)}>
+                    <Icon name="check-mark" size={20} />
                     Accept
                   </button>
                   <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => answer(w.id, false)}>
+                    <Icon name="cancel" size={20} />
                     Decline
                   </button>
                 </div>
@@ -212,6 +219,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                     <span>{co.name}</span>
                     {asked ? (
                       <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => takeBack(asked.id)}>
+                        <Icon name="anticlockwise-rotation" size={20} />
                         Take back the request
                       </button>
                     ) : (
@@ -221,6 +229,7 @@ export function CompanyPage({ db, user, campaign, character, onDone }: { db: Db;
                         aria-busy={busy}
                         onClick={() => void act(() => runCommand(registry, db, user, askToJoin, { campaignId: campaign.id, companyId: co.id, character: ref }))}
                       >
+                        <Icon name="players" size={20} />
                         Ask to join {co.name}
                       </button>
                     )}

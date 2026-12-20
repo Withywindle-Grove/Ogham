@@ -148,4 +148,5 @@ One line each, added when a review flags the same mistake twice (`REVIEW.md`, Fe
 - A new test, function or constant goes above an existing item's doc or Purpose comment, never between the comment and its item (flagged twice: #1133, PR 1443).
 - A pop-up opened from inside a sheet keeps its own form: wrap it in `SheetScope.Provider value={false}`, and add a layout check (flagged twice: #864, #877).
 - A gallery specimen draws its piece inside the same wrappers the app opens it in (no `<BookType>` or stylesheet the app's screen lacks), and a layout spec that pictures a frame pair opens the app's screen, not the gallery: a gallery-only context hid wrong faces from review (flagged twice: #1068, #1009).
+- A layout check that measures where words end reads their text nodes' rects, not a range over the element: that range also returns its spans' boxes, and a stretched span measures the row (flagged twice: #1435).
 - SQL that compares ids or names with app input trims with `private.stock_trim`; the check refuses only one-argument `btrim`, so no trim at all, `trim(x)`, `ltrim(x)` and `rtrim(x)` pass it (flagged twice: #481, #1062).

@@ -110,10 +110,13 @@ describe('Spell lists (84-H1)', () => {
   it('takes the filters’ choices from the rows', () => {
     const { sheet } = open();
     const names = (label: string) => within(sheet.getByRole('group', { name: label })).getAllByRole('button').map((b) => [b.textContent, b.getAttribute('aria-pressed')]);
+    // The character's own lists (F-045): its class's list first, then a list it holds a spell from (Ward of the fen, in
+    // its book, is on the divine list too); no other list, so no More lists.
     expect(names('Spell list')).toEqual([
-      ['Divine spells', 'false'],
       ['Arcane spells', 'true'],
+      ['Divine spells', 'false'],
     ]);
+    expect(sheet.queryByRole('button', { name: /More lists|Fewer lists/ })).toBeNull();
     expect(names('Spell level')).toEqual([
       ['All', 'true'],
       ['1', 'false'],
@@ -181,6 +184,43 @@ describe('Spell lists (84-H1)', () => {
     await user.click(spell.getByRole('button', { name: 'Cast Glimmer' }));
     expect(cast).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog', { name: 'Glimmer' })).toBeNull();
+  });
+
+  // Purpose (F-045; 84-R4, 84-R4b): a list the character casts nothing from waits behind More lists ▾; a tap shows it
+  // after the own lists and the button reads Fewer lists ▴; a list picked from More stays shown once More is closed.
+  it('keeps other lists behind More lists, and a list picked from it shown after Fewer lists', async () => {
+    const { user, sheet } = open([...ALL, entry('spellList', 'almanac', 'moss-list', 'Moss knacks', { levels: [{ level: 1, spells: ['murmur-of-moths'] }] })]);
+    const listNames = () => within(sheet.getByRole('group', { name: 'Spell list' })).getAllByRole('button').map((b) => b.textContent);
+    expect(listNames()).toEqual(['Arcane spells', 'Divine spells']);
+    await user.click(sheet.getByRole('button', { name: 'More lists ▾' }));
+    expect(listNames()).toEqual(['Arcane spells', 'Divine spells', 'Moss knacks']);
+    await user.click(within(sheet.getByRole('group', { name: 'Spell list' })).getByRole('button', { name: 'Moss knacks' }));
+    expect(tables(sheet).map((t) => t.caption)).toEqual(['Moss knacks, level 1']);
+    await user.click(sheet.getByRole('button', { name: 'Fewer lists ▴' }));
+    expect(listNames()).toEqual(['Arcane spells', 'Divine spells', 'Moss knacks']);
+    expect(sheet.getByRole('button', { name: 'More lists ▾' })).toBeTruthy();
+  });
+
+  // Purpose (F-045): a caster whose list the pack does not name, holding no spell, sees every list, with no More.
+  it('shows every list, with no More, when the character has no own list', () => {
+    render(
+      <ToastHost>
+        <SpellLists
+          db={{} as Db}
+          user={user}
+          character={{ ...wenna, spellBook: [] } as MyCharacter}
+          setting={setting()}
+          figures={{ klass: { id: 'fen-mage', spellcasting: { castingType: 'arcane' } } }}
+          play={play}
+          inMemory={new Map()}
+          onChanged={() => undefined}
+          onClose={() => undefined}
+        />
+      </ToastHost>,
+    );
+    const sheet = within(screen.getByRole('dialog', { name: 'Spell lists' }));
+    expect(within(sheet.getByRole('group', { name: 'Spell list' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Divine spells', 'Arcane spells']);
+    expect(sheet.queryByRole('button', { name: /More lists/ })).toBeNull();
   });
 
   it('says so when the packs have no spell lists, with no filters', () => {

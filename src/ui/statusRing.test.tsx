@@ -95,6 +95,17 @@ describe('the Status ring tile', () => {
     expect(await ringCss()).toMatch(/\.status-ring__letter--bare \{[^}]*color: var\(--ink\)/);
   });
 
+  // #1272 (kpgc-1; frames 83-2 and 83-P1): a secret condition's ring, as a player sees it, has no arc, so its whole
+  // track takes the tone's colour; its letter is in the app's own sans face, never the book's serif.
+  it('secret: the whole track in its tone, the letter in the app sans face', async () => {
+    const css = await ringCss();
+    const { container } = render(<StatusRingMark name="Restless" tone="harm" fraction={null} secret big />);
+    expect(container.querySelector('.status-ring__mark--secret')).not.toBeNull();
+    expect(arcOf(container)).toBeNull();
+    expect(css).toMatch(/\.status-ring__mark--secret \.status-ring__track \{[^}]*stroke: var\(--ring-tone/);
+    expect(css).toMatch(/\.status-ring__mark--secret \.status-ring__letter \{[^}]*font-family: var\(--font-folio-body\)/);
+  });
+
   it('stops a long name at two lines, in a 72 × 88 tile', async () => {
     const css = await ringCss();
     expect(css).toMatch(/\.status-ring__name \{[^}]*-webkit-line-clamp: 2/);

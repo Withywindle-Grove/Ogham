@@ -147,6 +147,28 @@
   gap: var(--gap);
 }
 
+/* Copy the instructions with its ⓘ (#1133 C, R4-13): one row at every width, the button giving way to the ⓘ. */
+.library__actions--info {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.library__actions--info > .info-button {
+  flex: none;
+}
+
+/* A label with its ⓘ beside it (#1133 C, R4-11): the ⓘ outside the label's small caps, so it draws as every other ⓘ;
+   its 44 px reach kept out of the label's height. */
+.library__label-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.library__label-info .info-button {
+  margin-block: calc(var(--space-3) * -1);
+}
+
 /* Keyboard focus on a hidden file input shows on its visible button. */
 .library__head:has(.library__file:focus-visible) .library__file-button,
 .pack-row:has(.library__file:focus-visible) .library__file-button {
@@ -283,6 +305,13 @@
 
 .library__compare-head--each {
   display: none;
+}
+
+/* Compare's ⓘ beside the book's head (#1133 C, R4-14): its 44 px reach kept out of the line, so the head stays level
+   with "Your words" beside it. */
+.library__compare-head .info-button {
+  margin-block: calc(var(--space-3) * -1);
+  vertical-align: middle;
 }
 
 .library__compare-text {

@@ -203,14 +203,16 @@ describe('"Encounter tables" in the ⋯ menu (⚑ 4; EN7 A)', () => {
   });
 
   // Purpose: with no tables in the setting, the item is still there and still opens the screen, which says why it is
-  // empty (never a button that does nothing).
-  it('with no tables, still opens the screen, which says there are none', async () => {
+  // empty (never a button that does nothing), in one sentence (#1133 c, R4-58: "A pack with tables adds them here." is gone).
+  it('with no tables, still opens the screen, which says there are none in one sentence', async () => {
     const { gm } = table();
     const user = await openScene(gm);
     await startExpedition(user);
     await user.click(await screen.findByRole('button', { name: 'Time options' }));
     await user.click(document.querySelectorAll('.more-menu__item')[0]!);
-    expect(within(await screen.findByRole('dialog', { name: 'Encounter tables' })).getByText(/No encounter tables in this setting/)).toBeTruthy();
+    const tables = within(await screen.findByRole('dialog', { name: 'Encounter tables' }));
+    expect(tables.getByText('No encounter tables in this setting.')).toBeTruthy();
+    expect(tables.queryByText(/A pack with tables adds them here/)).toBeNull();
   });
 
   // Purpose: between expeditions the ⋯ menu holds no "Encounter tables" (the band's "Table library ›" stays the way to
