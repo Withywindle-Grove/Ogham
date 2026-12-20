@@ -537,7 +537,7 @@ Run before each milestone gate, on the real devices. Add the next milestone's it
 - [ ] The top-row log button opens a sheet on the phone (drag up, swipe down) and a side panel on the iPad, and closing it returns to the same spot.
 - [ ] Scene shows recent log lines and no "Full log ›".
 - [ ] At the largest text size, the theme and text-size switches show every word in full.
-- [ ] On a phone and the iPad, scroll a long page (a full sheet, a long Pack): the slim bar stays with the back link, Log and ⋯, and Log opens from it.
+- [ ] On a phone and the iPad, scroll a long page (a full sheet, a long Pack): the slim bar stays with the back link, Log and ⋯, and Log opens from it. (Since #1461 the bar slides away on a scroll down and comes back on a scroll up; see M5, step 10.)
 - [ ] At the largest text size, in phone landscape and Split View, the slim bar fits without overlapping.
 - [ ] As GM with nothing waiting, the tab reads "Players" with no count; with items waiting it reads "Players · N". Players never see a count.
 - [ ] Gate feedback: writing a log note and pressing Escape loses the draft. Decide: ask first, or keep the draft.
