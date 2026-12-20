@@ -98,16 +98,25 @@ export function PinnedSpells({
     // A reversible spell whose way is chosen at the cast asks which way first, on its sheet (G-250; 84-F1).
     if (fromBlock && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);
     setOpen(null);
-    const way = reversed ? facts.reversedOf(choiceOf(b)) : null;
+    // A casting memorised the reversed way (MP-2, MP-3 story 11) is cast that way, never asked again.
+    const memorised = b.ready && !!b.castReversed;
+    const way = reversed || memorised ? facts.reversedOf(choiceOf(b)) : null;
     // A glimmer's uses a day go with the cast, as the Magic tab sends them (MG3, SB-5).
-    void castNow(b.spell, level, way ? way.name || `${name}, reversed` : name, b.ready ? (b.usesPerDay ?? null) : null, !!way);
+    void castNow(b.spell, level, way ? way.name || `${name}, reversed` : name, b.ready ? (b.usesPerDay ?? null) : null, !!way, memorised);
   }
+  /** The block's name: the reversed name while the casting Cast spends is memorised that way (review of PR 1320, finding 1). */
+  const nameOf = (b: (typeof blocks)[number]) => {
+    const choice = choiceOf(b);
+    if (!b.ready || !b.castReversed) return choice.name;
+    return facts.reversedOf(choice)?.name || `${choice.name}, reversed`;
+  };
 
   return (
     <>
       <ul className="pack__rows pinned-spells" aria-label="Pinned spells">
         {blocks.map((b) => {
           const choice = choiceOf(b);
+          const name = nameOf(b);
           const roll = facts.rollOf(choice);
           const range = facts.headingsOf(choice).find((h) => h.label === 'Range')?.text ?? '';
           const faces: { key: string; face: RollFace }[] = [
@@ -119,13 +128,13 @@ export function PinnedSpells({
               <div className="weapon-in-hand__top">
                 <button type="button" className="pack__row-main" aria-haspopup="dialog" onClick={() => setOpen(b.spell)}>
                   <span className="pack__name">
-                    <PinnedName>{choice.name}</PinnedName>
+                    <PinnedName>{name}</PinnedName>
                     {embersOf(b)}
                   </span>{' '}
                   <span className="auth__meta pack__sub">{pinnedSpellState(b)}</span>
                 </button>
                 <div className="weapon-in-hand__actions">
-                  <StackedButton icon="magic-palm" label="Cast" aria-label={`Cast ${choice.name}`} className="pack__use" onClick={() => cast(b, { fromBlock: true })} />
+                  <StackedButton icon="magic-palm" label="Cast" aria-label={`Cast ${name}`} className="pack__use" onClick={() => cast(b, { fromBlock: true })} />
                 </div>
               </div>
               <FaceLines faces={faces} stacked />
@@ -143,6 +152,7 @@ export function PinnedSpells({
           choice={choiceOf(shown)}
           spell={shown.spell}
           onCast={shown.ready && shown.castLevel !== null ? (reversed) => cast(shown, { reversed }) : null}
+          memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}
           onClose={() => setOpen(null)}
           onChanged={onChanged}

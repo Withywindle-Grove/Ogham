@@ -89,7 +89,7 @@ async function wenna() {
 const cast = () => world.tables.character_play[0]!.spells_cast as Record<string, number>;
 
 describe('a spell memorised reversed (review of PR 1320, finding 1)', () => {
-  it.fails('1. At hand reads the reversed name, and Cast spends the reversed casting', async () => {
+  it('1. At hand reads the reversed name, and Cast spends the reversed casting', async () => {
     const user = await wenna();
     const atHand = await screen.findByRole('region', { name: 'At hand' });
     const button = await within(atHand).findByRole('button', { name: 'Cast Make fear' });
@@ -98,7 +98,7 @@ describe('a spell memorised reversed (review of PR 1320, finding 1)', () => {
     expect(cast()['1:unmake-fear']).toBeUndefined();
   });
 
-  it.fails('2. the spell sheet of a row memorised reversed is titled by the reversed name, its Cast saying it', async () => {
+  it('2. the spell sheet of a row memorised reversed is titled by the reversed name, its Cast saying it', async () => {
     const user = await wenna();
     await openTab(user, 'Magic');
     const level = await screen.findByRole('region', { name: 'Level 1, 1 a day' });
@@ -107,7 +107,7 @@ describe('a spell memorised reversed (review of PR 1320, finding 1)', () => {
     expect(within(sheet).getByRole('button', { name: 'Cast Make fear' })).toBeTruthy();
   });
 
-  it.fails('3. the light ring lists no row memorised reversed', () => {
+  it('3. the light ring lists no row memorised reversed', () => {
     const facts = { packSpells: new Set(['unmake-fear']), lightOf: () => ({ light: 'a lamp' }), choiceOf: (spell: string) => ({ name: spell }) } as never;
     const play = { prepared: [{ spell: 'unmake-fear', level: 1, reversed: true }], spellsCast: {}, chosen: null, pins: [] } as never;
     const character = { spellBook: [], level: 1, creation: {}, classRef: null } as never;

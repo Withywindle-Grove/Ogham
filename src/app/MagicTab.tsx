@@ -358,6 +358,7 @@ export function MagicTab({
             choice={choiceOf(shown)}
             spell={shown.spell}
             onCast={shown.offersCast ? (reversed) => cast(shown, reversed) : null}
+            memorisedReversed={!!shown.reversed}
             onClose={() => setOpen(null)}
             onChanged={onChanged}
             staysReady={alwaysReady.has(keyOf(shown))}
