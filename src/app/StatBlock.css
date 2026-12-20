@@ -50,6 +50,13 @@
   white-space: nowrap;
 }
 
+/* The quiet words after a value (ff-2; page 94, 94-1R): the kinds after the hit points, a comma first (words rule 11), in
+   the quiet colour; they wrap where the pair is short. */
+.stat-block__aside {
+  color: var(--muted);
+  white-space: normal;
+}
+
 .stat-block__label {
   font-family: var(--font-book-label);
   font-weight: var(--weight-book-label);

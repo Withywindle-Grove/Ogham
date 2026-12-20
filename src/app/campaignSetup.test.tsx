@@ -234,7 +234,8 @@ describe('set-up step 3: optional rules by source', () => {
     const callouts = screen.getAllByRole('group', { name: 'Choice for item load' });
     expect(callouts).toHaveLength(1);
     const callout = within(callouts[0]!);
-    expect(callout.getByText(/Two packs offer it; one choice counts/)).toBeTruthy();
+    // "Two packs offer it; one choice counts." stands behind the ⓘ beside the card's line (#1133 C, R4-30).
+    expect(screen.getByRole('button', { name: 'Two packs offer it; one choice counts.' })).toBeTruthy();
     // Every pack's choices under its name; the homebrew sits on top, so its choice is the one ticked.
     expect(within(callout.getByRole('group', { name: 'Zine' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Zine, Item counts', 'Zine, Weight']);
     expect(within(callout.getByRole('group', { name: 'Fen Rules' })).getAllByRole('button')).toHaveLength(2);

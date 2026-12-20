@@ -39,6 +39,7 @@ import {
 } from '../modules/library/ruleGroups.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { picksByPack } from '../modules/library/joinedPicks.ts';
 import { pickMembers, supplementLayout, supplementRow, type PickMember } from '../modules/library/supplementList.ts';
@@ -706,8 +707,10 @@ export function RulesForCampaign({
         <button type="button" className="button-secondary button-secondary--small" onClick={(event) => void copySetup(event.currentTarget)}>
           Copy the set-up
         </button>
+        {/* #1133 c, R3-19: Reset takes the turned-back arrow; no icon in the set fits Copy the set-up. */}
         {hasOptions && (
           <button type="button" className="button-secondary button-secondary--small" onClick={(event) => resetToDefaults(event.currentTarget)}>
+            <Icon name="anticlockwise-rotation" size={20} />
             Reset to the books' defaults
           </button>
         )}
@@ -727,6 +730,7 @@ export function RulesForCampaign({
           ))}
           {/* Who gains and loses abilities (ka-8, 73-A3): one paragraph, gains first, never cut; none when nothing changes. */}
           {askingKindreds && <p className="reading">{askingKindreds}</p>}
+          {/* Icons left of the words (#1133 c, R3-20). */}
           <div className="dialog__actions">
             <button
               type="button"
@@ -737,9 +741,11 @@ export function RulesForCampaign({
                 void changeOptions(plan, planWords(plan));
               }}
             >
+              <Icon name="check-mark" size={20} />
               Change to {asking.choiceName}
             </button>
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setAsking(null)}>
+              <Icon name="cancel" size={20} />
               Not now
             </button>
           </div>
@@ -773,6 +779,7 @@ export function RulesForCampaign({
             This changes {resetting.names.join(', ')}. Changing {resetting.names.length === 1 ? 'it' : 'them'} mid-campaign can affect characters and
             records made under the old rule.
           </p>
+          {/* Icons left of the words (#1133 c, R3-21). */}
           <div className="dialog__actions">
             <button
               type="button"
@@ -783,9 +790,11 @@ export function RulesForCampaign({
                 apply();
               }}
             >
+              <Icon name="anticlockwise-rotation" size={20} />
               Reset
             </button>
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setResetting(null)}>
+              <Icon name="cancel" size={20} />
               Not now
             </button>
           </div>

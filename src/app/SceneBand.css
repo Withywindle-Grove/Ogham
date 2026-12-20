@@ -643,3 +643,12 @@
     text-align: left;
   }
 }
+
+/* The band back over the page while the GM's header is folded (FB-6; ff-4, frame 94-5): the Scene's top panel, with a
+   soft shadow under it. */
+.scene-fold-band {
+  padding: var(--space-4);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-popup);
+}

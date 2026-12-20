@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 // The item's sheet and the container's sheet (spec pack-tab-lists-and-rules, An item's sheet, A container's sheet;
 // pt-8, pt-17, pt-18, pt-19, pt-39, pt-49; frames 85-B1, 85-B2; LR-7, #1028). Seam B. Purposes, in plain words:
-//   1. Move to is a group of separate buttons three a row (rows of three, not the J2 track; ruling 7b of sitting C on
-//      PR 1053) of this character's places, the one the thing is in first and pressed; no "Put in" row.
+//   1. Move to is radio rows (ff-7; frames 94-7C, 94-P3) of this character's places, the one the thing is in first
+//      and chosen, each with what it holds at the right ("3 things", "empty"; a container is its own box, counted in
+//      neither Worn nor Carried loose); no "Put in" row; no Party Stash (F-070): Give to still lists it.
 //   2. One tap on a container moves the whole thing there at once (the built move command), with Undo in the toast,
 //      and the toast's Undo is the log's Undo of that move on the row it answered.
 //   3. A container that cannot take it stays tappable (never disabled) and says why in a pop-up; nothing is sent.
 //   4. Worn puts armour on (the built put-on command), with Undo in the toast.
 //   5. Give to, Use a charge and Drop sit on one row in the leaving fill; Drop removes it at once with Undo.
 //   6. A container's sheet says what it holds and weighs empty, draws the fill bar, lists its things, moves only to
-//      Worn and the Party stash (never Carried loose), and Empty puts all in it into Carried loose at once, no question,
+//      Worn (never Carried loose or the Party Stash), and Empty puts all in it into Carried loose at once, no question,
 //      with Undo in the toast.
 //   7. A plain ✕ closes the sheet.
 // Invented names and numbers only (hard rule 2); whole numbers (hard rule 8).
@@ -61,7 +62,7 @@ afterEach(cleanup);
 
 const RULES = combineEncumbrance([{ mode: 'coin', coin: { maxLoadCoin: 1000, tiers: [{ label: 'Unhurried', max: 1000 }] } }]);
 const WENNA = { actorId: 'wenna', locationId: null, name: 'Wenna Rook', ownerUserId: 'sam', campaignId: 'fen' } as unknown as NamedCarrier;
-const STASH = { actorId: null, locationId: 'stash-1', name: 'Party stash', campaignId: 'fen' } as unknown as NamedCarrier;
+const STASH = { actorId: null, locationId: 'stash-1', name: 'Party Stash', campaignId: 'fen' } as unknown as NamedCarrier;
 const SAM: CurrentUser = { id: 'sam', roles: { fen: 'player' } };
 const CAMPAIGN = { id: 'fen', name: 'Saltmere Fen' } as unknown as OpenCampaign;
 
@@ -105,10 +106,11 @@ const coat = line('Quilted coat', { weightCoin: 100, details: { slot: 'armour' }
 const wand = line('Willow wand', { weightCoin: 5, chargesLeft: 4, details: { charges: { dice: '1d6' } } });
 const PACK = [backpack, pouch, quiver, rope, rations, skin, coat, wand];
 
-function Sheet({ item, onClose = () => undefined }: { item: InventoryLine; onClose?: () => void }) {
+function Sheet({ item, onClose = () => undefined, attack = null }: { item: InventoryLine; onClose?: () => void; attack?: string | null }) {
   const state = useItemSheetState(item);
   return (
     <ItemSheet
+      {...(attack ? { weapon: attack, weaponRows: [{ label: 'Class at level 1', value: attack }] } : {})}
       onClose={onClose}
       state={state}
       db={null as unknown as Db}
@@ -136,24 +138,31 @@ function Sheet({ item, onClose = () => undefined }: { item: InventoryLine; onClo
 }
 
 const draw = (item: InventoryLine, onClose?: () => void) => render(<ToastHost>{<Sheet item={item} {...(onClose ? { onClose } : {})} />}</ToastHost>);
-const moveTo = () => screen.getByRole('group', { name: /^Move/ });
+const moveTo = () => screen.getByRole('radiogroup', { name: /^Move/ });
 const buttonWords = (root: HTMLElement) => within(root).getAllByRole('button').map((b) => b.textContent?.trim());
+const placeNames = (root: HTMLElement) => within(root).getAllByRole('radio').map((r) => r.getAttribute('aria-label'));
+/** What a row says it holds, as a screen reader hears it (its description). */
+const holds = (row: HTMLElement) => document.getElementById(row.getAttribute('aria-describedby') ?? '')?.textContent;
 
-describe("the item's sheet: Move to (85-B1)", () => {
-  it('is a rows-of-three group (not the J2 track) of this character’s places, the backpack first and pressed; no Put in row', () => {
+describe("the item's sheet: Move to (85-B1; ff-7 radio rows)", () => {
+  it('is radio rows of this character’s places, the backpack first and chosen, each with what it holds; no Put in row, no Party Stash', () => {
     draw(rope);
     const group = moveTo();
-    expect(group.querySelector('.button-group--track')).toBeNull();
-    expect(group.querySelector('.button-group--threes')).not.toBeNull();
-    expect(buttonWords(group)).toEqual(['Backpack', 'Carried loose', 'Belt pouch', 'Quiver', 'Party stash']);
-    expect(within(group).getByRole('button', { name: 'Backpack' }).getAttribute('aria-pressed')).toBe('true');
-    expect(within(group).getByRole('button', { name: 'Belt pouch' }).getAttribute('aria-pressed')).toBe('false');
+    expect(placeNames(group)).toEqual(['Backpack', 'Carried loose', 'Belt pouch', 'Quiver']);
+    expect(within(group).getAllByRole('radio').map(holds)).toEqual(['3 things', '2 things', 'empty', 'empty']);
+    expect(within(group).getByRole('radio', { name: 'Backpack' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(group).getByRole('radio', { name: 'Belt pouch' }).getAttribute('aria-checked')).toBe('false');
     expect(screen.queryByRole('button', { name: /Put in/ })).toBeNull();
+  });
+
+  it('says "empty" for Worn on the coat’s sheet: the worn backpack is its own box, not a thing worn', () => {
+    draw(coat);
+    expect(holds(within(moveTo()).getByRole('radio', { name: 'Worn' }))).toBe('empty');
   });
 
   it('moves the rope into the pouch at once, and the toast’s Undo takes back that move', async () => {
     draw(rope);
-    await userEvent.click(within(moveTo()).getByRole('button', { name: 'Belt pouch' }));
+    await userEvent.click(within(moveTo()).getByRole('radio', { name: 'Belt pouch' }));
     expect(sent).toEqual([{ name: 'inventory.move', input: expect.objectContaining({ containerLineId: pouch.id, qty: 1, of: 1, to: WENNA }) }]);
     expect(await screen.findByText('Moved Coil of rope to the Belt pouch')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /Undo/ }));
@@ -162,17 +171,17 @@ describe("the item's sheet: Move to (85-B1)", () => {
 
   it('moves the rations, all three, to Carried loose at once', async () => {
     draw(rations);
-    await userEvent.click(within(moveTo()).getByRole('button', { name: 'Carried loose' }));
+    await userEvent.click(within(moveTo()).getByRole('radio', { name: 'Carried loose' }));
     expect(sent).toEqual([{ name: 'inventory.move', input: expect.objectContaining({ qty: 3, of: 3, to: WENNA }) }]);
     expect(sent[0]!.input.containerLineId).toBeUndefined();
     expect(await screen.findByText('Moved all Dry rations ×3 to Carried loose')).toBeTruthy();
   });
 
-  // Purpose (page 92 part 2, 92-8): a place that cannot take it says why in the pop-up from the tapped button, not a
+  // Purpose (page 92 part 2, 92-8): a place that cannot take it says why in the pop-up from the tapped row, not a
   // centred pop-up; nothing is sent.
-  it('keeps the quiver tappable for a rope and says why in the pop-up from the button; nothing is sent', async () => {
+  it('keeps the quiver tappable for a rope and says why in the pop-up from its row; nothing is sent', async () => {
     draw(rope);
-    const q = within(moveTo()).getByRole('button', { name: 'Quiver' });
+    const q = within(moveTo()).getByRole('radio', { name: 'Quiver' });
     expect(q.hasAttribute('disabled')).toBe(false);
     await userEvent.click(q);
     expect((await screen.findByRole('status')).textContent).toContain('The Quiver can’t take Coil of rope');
@@ -184,18 +193,20 @@ describe("the item's sheet: Move to (85-B1)", () => {
   // no toast; the log keeps its Undo.
   it('puts the coat on from Worn, with no toast', async () => {
     draw(coat);
-    expect(buttonWords(moveTo())).toEqual(['Carried loose', 'Worn', 'Backpack', 'Belt pouch', 'Quiver', 'Party stash']);
-    await userEvent.click(within(moveTo()).getByRole('button', { name: 'Worn' }));
+    expect(placeNames(moveTo())).toEqual(['Carried loose', 'Worn', 'Backpack', 'Belt pouch', 'Quiver']);
+    await userEvent.click(within(moveTo()).getByRole('radio', { name: 'Worn' }));
     await vi.waitFor(() => expect(sent.map((s) => s.name)).toContain('inventory.equip'));
     await vi.waitFor(() => expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull());
     expect(screen.queryByText('Quilted coat worn')).toBeNull();
   });
 
-  it('sends the rope to the Party stash with Undo in the toast', async () => {
+  // Purpose (F-070): the Party Stash left Move to; Give to still lists it, first.
+  it('has no Party Stash in Move to, and Give to lists the Party Stash first', async () => {
     draw(rope);
-    await userEvent.click(within(moveTo()).getByRole('button', { name: 'Party stash' }));
-    expect(sent).toEqual([{ name: 'inventory.move', input: expect.objectContaining({ to: STASH, qty: 1 }) }]);
-    expect(await screen.findByRole('button', { name: /Undo/ })).toBeTruthy();
+    expect(within(moveTo()).queryByRole('radio', { name: 'Party Stash' })).toBeNull();
+    await userEvent.click(within(screen.getByRole('group', { name: 'Out of the pack' })).getByRole('button', { name: 'Give to' }));
+    const give = within(await screen.findByRole('dialog', { name: /Give/ }));
+    expect(give.getAllByRole('radio')[0]).toBe(give.getByRole('radio', { name: /^Party Stash/ }));
   });
 });
 
@@ -224,6 +235,46 @@ describe("the item's sheet: the leaving fill (pt-17, pt-39)", () => {
   });
 });
 
+// The feedback fixes on the item's sheet (FB-4, #1370). Purposes, in plain words:
+//   10. A weapon whose Attack row shows has no "Bonus" row: the Attack line holds both numbers (F-038).
+//   11. The sheet has no "Hide from At hand" row; a thing already hidden keeps "Show in At hand", its way back (F-071).
+describe("the item's sheet: FB-4's removals", () => {
+  const cutlass = line('Sea cutlass', { weightCoin: 30, details: { category: 'weapon', slot: 'hand', bonus: 1, weapon: { damage: '1d6', magicBonus: 1 } } });
+
+  it('shows no Bonus row on a weapon with its Attack row, and keeps the Attack row', () => {
+    render(<ToastHost>{<Sheet item={cutlass} attack="+1, 1d6+1" />}</ToastHost>);
+    const sheet = screen.getByRole('region', { name: 'Sea cutlass' });
+    expect([...sheet.querySelectorAll('.book-label')].map((l) => l.textContent?.trim())).not.toContain('Bonus');
+    expect(screen.getByRole('button', { name: /^Attack/ })).toBeTruthy();
+  });
+
+  // Purpose (review of PR 1381, nit 4): only the bare number the Attack line holds leaves; a bonus in words stays.
+  it('keeps a bonus in words beside the Attack row, and drops only the bare number', () => {
+    const charmed = line('Charmed cutlass', { weightCoin: 30, details: { category: 'weapon', slot: 'hand', bonus: '+1 to saves', weapon: { damage: '1d6', magicBonus: 1 } } });
+    render(<ToastHost>{<Sheet item={charmed} attack="+1, 1d6+1" />}</ToastHost>);
+    const sheet = screen.getByRole('region', { name: 'Charmed cutlass' });
+    expect(sheet.textContent).toContain('+1 to saves');
+    const bonusRows = [...sheet.querySelectorAll('.book-label')].filter((l) => l.textContent?.trim() === 'Bonus');
+    expect(bonusRows).toHaveLength(1);
+  });
+
+  it('keeps the Bonus row on a weapon whose sheet draws no Attack row', () => {
+    draw(cutlass);
+    const sheet = screen.getByRole('region', { name: 'Sea cutlass' });
+    expect(sheet.textContent).toContain('Bonus');
+  });
+
+  it('has no Hide from At hand row; a hidden thing keeps Show in At hand, which shows it again', async () => {
+    const lantern = line('Storm lantern', { equipped: true, details: { slot: 'hand' } });
+    draw(lantern);
+    expect(screen.queryByRole('button', { name: /Hide from At hand/ })).toBeNull();
+    cleanup();
+    draw({ ...lantern, atHandHidden: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Show in At hand' }));
+    expect(sent).toEqual([{ name: 'inventory.atHand', input: expect.objectContaining({ hidden: false }) }]);
+  });
+});
+
 describe("the container's sheet (85-B2)", () => {
   it('says what it holds and weighs empty, draws the fill bar and lists its things', () => {
     draw(backpack);
@@ -234,10 +285,10 @@ describe("the container's sheet (85-B2)", () => {
     expect([...inIt.querySelectorAll('.list-row__title')].map((r) => r.textContent)).toEqual(['Coil of rope', 'Dry rations ×3', 'Waterskin']);
   });
 
-  it('moves only to Worn (here) and the Party stash, never Carried loose', () => {
+  it('moves only to Worn (here), never Carried loose or the Party Stash', () => {
     draw(backpack);
-    const group = screen.getByRole('group', { name: 'Move the Backpack and all in it to' });
-    expect(buttonWords(group)).toEqual(['Worn', 'Party stash']);
+    const group = screen.getByRole('radiogroup', { name: 'Move the Backpack and all in it to' });
+    expect(placeNames(group)).toEqual(['Worn']);
   });
 
   it('empties all in it into Carried loose at once, no question, with Undo in the toast', async () => {

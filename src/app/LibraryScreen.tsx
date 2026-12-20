@@ -45,6 +45,7 @@ import { ActionBar, ListRow, RowList, StackedButton, WarningLine } from '../ui/p
 import { readStoredMap } from '../modules/library/packMaps.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
@@ -463,7 +464,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
             {notice}
           </p>
         )}
-        {editable && !notice && <p className="auth__meta">{usedBy(browsing.uses ?? [], false)} Tap an entry, then Edit.</p>}
+        {/* "Tap an entry, then Edit." is gone (#1133 C, R4-9; Francis, 2026-12-19: "take your advice"): the list says it. */}
+        {editable && !notice && <p className="auth__meta">{usedBy(browsing.uses ?? [], false)}</p>}
         <RulesBrowser
           key={browsing.shown ?? 'list'}
           entries={browsing.entries}
@@ -526,6 +528,10 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
                 if (pack) openPreview({ mode: 'import', pack });
               }}
             />
+            {/* #1133 C, R4-10: what a pack file is, behind the ⓘ at the right of Import a file, while the library is empty. */}
+            {Array.isArray(packs) && packs.length === 0 && (
+              <InfoWords title="Import a file" words="Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI." />
+            )}
           </ActionBar>
         )}
       </div>
@@ -571,7 +577,6 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       {Array.isArray(packs) && packs.length === 0 && !preview && (
         <div className="library__empty">
           <p>Nothing in your library yet.</p>
-          <p className="auth__meta">Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI.</p>
           <button type="button" className="button-secondary button-secondary--small" onClick={() => setConverting(true)}>
             Convert a book with an AI
           </button>
@@ -905,9 +910,12 @@ function DeleteConfirm({
       <div className="library__actions">
         <ButtonGroup>
           <button type="button" className="button-secondary" aria-busy={busy} onClick={onDelete}>
+            {/* #1133 C, R3-36: the bin and the cancel at the left of their words. */}
+            <Icon name="delete" size={20} />
             {busy ? 'Deleting…' : 'Delete for good'}
           </button>
           <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
         </ButtonGroup>

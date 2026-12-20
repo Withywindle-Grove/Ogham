@@ -17,6 +17,7 @@ import { DieGlyph, isDieSize } from '../ui/dice.tsx';
 import { percent } from '../modules/library/percent.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { StackedButton, StockToggle } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
@@ -217,9 +218,11 @@ export function GmStayCard({ request, who, onAnswer }: { request: Request; who: 
       <div className="pack__actions">
         <ButtonGroup>
           <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`, cost.trim())}>
+            <Icon name="check-mark" size={20} />
             Yes
           </button>
           <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `Not available: told ${who}`)}>
+            <Icon name="cancel" size={20} />
             Not available
           </button>
         </ButtonGroup>
@@ -239,13 +242,16 @@ export function GmTownActivityCard({ request, who, onAnswer }: { request: Reques
       {prompt?.townActivity === null && <p className="request__text">{`“${request.text}”`}</p>}
       {rule && <p className="request__note">{rule}</p>}
       <NoteField value={note} onChange={setNote} />
-      <p className="auth__meta">Tell them what comes of it: your note goes with the answer. Money is in words until purses.</p>
+      {/* The note's how-to behind ⓘ beside the note field; "Money is in words until purses" removed (#1133 rule 4, R4-51). */}
+      <InfoWords title="A note for them" words={NOTE_GOES_WITH_ANSWER} end />
       <div className="pack__actions">
         <ButtonGroup>
           <button type="button" className="button-secondary" onClick={() => onAnswer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`)}>
+            <Icon name="check-mark" size={20} />
             Yes
           </button>
           <button type="button" className="button-secondary button-secondary--small" onClick={() => onAnswer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            <Icon name="cancel" size={20} />
             No
           </button>
         </ButtonGroup>
@@ -253,6 +259,9 @@ export function GmTownActivityCard({ request, who, onAnswer }: { request: Reques
     </li>
   );
 }
+
+/** The town activity note's how-to, behind ⓘ beside the note field (#1133 rule 4, R4-51). */
+export const NOTE_GOES_WITH_ANSWER = 'Tell them what comes of it: your note goes with the answer.';
 
 /** Whether an answered request waits for the player's reply (a priced buy answer, an offer). */
 export const waitsForReply = (r: Request): boolean =>
@@ -299,10 +308,13 @@ export function PricedAnswerCard({ request, words, onReply, accent = true }: { r
       <p className="request__text">{`“${request.text}”`}</p>
       <div className="pack__actions">
         <ButtonGroup>
+          {/* Icons left of the words (#1133 rule 3, R3-49). */}
           <button type="button" className="button-secondary" onClick={() => onReply(true)}>
+            <Icon name="two-coins" size={20} />
             {sell ? 'Accept' : 'Buy it'}
           </button>
           <button type="button" className="button-secondary button-secondary--small" onClick={() => onReply(false)}>
+            <Icon name="cancel" size={20} />
             {sell ? 'Decline' : 'Leave it'}
           </button>
         </ButtonGroup>

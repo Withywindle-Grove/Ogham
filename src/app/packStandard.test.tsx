@@ -15,7 +15,7 @@
 //   Put out, use one up (Fire, Drink, Eat, Use: Drop's own command for one, logged, Undo in the toast, the last one
 //   leaving play with the log keeping a copy), and Attack for a weapon in hand, which opens the Attack sheet (ah-1).
 //   A container pinned to At hand still has its things in its own box, not under Carried loose (LR-6).
-//   An item's row, on the Pack and the Party stash, shows its weight at the right and one line: the state words, then
+//   An item's row, on the Pack and the Party Stash, shows its weight at the right and one line: the state words, then
 //   the description (pir-1).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
@@ -153,7 +153,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     await user.click(screen.getByRole('button', { name: 'Drop' }));
     await screen.findByText('Dropped Coil of rope');
     // The stash's own screen (K11), opened from its row on the Pack.
-    await user.click(screen.getByRole('button', { name: /^Party stash/ }));
+    await user.click(screen.getByRole('button', { name: /^Party Stash/ }));
     await screen.findByRole('button', { name: /^Silver ewer/ });
     expect([...marks!.found]).toEqual([]);
   });
@@ -196,7 +196,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(within(load as HTMLElement).getByRole('button', { name: /^Load and movement: Light, 40 ft a turn, 10 of 1,000 coins’ weight, Laden at 400\. Open the levels$/ })).toBeTruthy();
   });
 
-  // LR-7 (#1028; 85-B1): the sheet's actions are Move to (J2) and the leaving fill's Give to and Drop, Drop last.
+  // LR-7 (#1028; 85-B1): the sheet's actions are Move to (radio rows since ff-7) and the leaving fill's Give to and Drop, Drop last.
   it('a row ends in a chevron and opens the item’s sheet: Move to, then Give to and Drop in the leaving fill', async () => {
     fenWorld([{ name: 'Coil of rope' }, { name: 'Satchel', extra: { item_data: { container: { capacityCoin: 100 } } } }]);
     const user = await openPack();
@@ -205,7 +205,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(row.querySelector('.pack__chevron')).toBeTruthy();
     await user.click(row);
     const sheet = await screen.findByRole('dialog', { name: 'Coil of rope' });
-    const moves = within(within(sheet).getByRole('group', { name: 'Move to' })).getAllByRole('button').map((b) => b.textContent);
+    const moves = within(within(sheet).getByRole('radiogroup', { name: 'Move to' })).getAllByRole('radio').map((b) => b.getAttribute('aria-label'));
     expect(moves.slice(0, 2)).toEqual(['Carried loose', 'Satchel']);
     const leaving = within(within(sheet).getByRole('group', { name: 'Out of the pack' })).getAllByRole('button');
     expect(leaving.map((b) => b.textContent)).toEqual(['Give to', 'Drop']);
@@ -419,10 +419,10 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     expect(carried.getAllByRole('button', { name: /^(Chalk|Eel hooks|Coil of rope|Sling bag)/ }).map((b) => b.textContent?.split(' ')[0])).toEqual(['Coil']);
   });
 
-  // Purpose: on the Pack tab and the Party stash an item's row shows its weight at the right of the name's line and,
+  // Purpose: on the Pack tab and the Party Stash an item's row shows its weight at the right of the name's line and,
   // under the name, one line: the state words, then the item's description (else its notes), whole in the page for a
   // screen reader (pir-1); a row with neither keeps no line; the row stays one target, its weight no button of its own.
-  it("shows the weight at the right and the state words, then the description, on the Pack and the Party stash", async () => {
+  it("shows the weight at the right and the state words, then the description, on the Pack and the Party Stash", async () => {
     fenWorld([
       { name: 'Quilted coat', extra: { weight_coin: 100, equipped: true, item_data: { slot: 'armour', description: 'Padded cloth armour, stitched in tight diamonds.' } } },
       { name: 'Eel trap', extra: { item_data: { notes: 'Baited with fish heads.' } } },
@@ -442,7 +442,7 @@ describe('the Pack on the standard (plan m5b-players-screens-standard C)', () =>
     const rope = screen.getByRole('button', { name: /^Coil of rope/ });
     expect(rope.querySelector('.pack__sub')).toBeNull();
     expect(rope.querySelector('.pack__weight')!.textContent).toBe('10 coins');
-    await user.click(screen.getByRole('button', { name: /^Party stash/ }));
+    await user.click(screen.getByRole('button', { name: /^Party Stash/ }));
     const ewer = await screen.findByRole('button', { name: /^Silver ewer/ });
     expect(ewer.querySelector('.pack__weight')!.textContent).toBe('30 coins');
     expect(ewer.querySelector('.pack__sub')!.textContent).toBe('A tall ewer with a heron for its spout.');

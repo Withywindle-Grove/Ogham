@@ -25,6 +25,7 @@ import { SHEET_CHANGE_COMMANDS } from './sheetChanges.ts';
 import { FINDS_SEEN_COMMANDS } from './findsSeen.ts';
 import { PARTY_XP_COMMANDS } from './partyXp.ts';
 import { LEVEL_UP_DATA_COMMANDS } from './levelUpData.ts';
+import { PATRON_STANDING_COMMANDS } from './patronStanding.ts';
 
 export function registerCharacters(registry: CommandRegistry): void {
   for (const command of [
@@ -61,6 +62,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     ...FINDS_SEEN_COMMANDS,
     ...PARTY_XP_COMMANDS,
     ...LEVEL_UP_DATA_COMMANDS,
+    ...PATRON_STANDING_COMMANDS,
   ]) {
     registry.register(command);
   }

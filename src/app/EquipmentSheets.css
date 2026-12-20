@@ -105,3 +105,13 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
+
+/* F-073 (#1367): the Item column keeps room for a name (ten letters' widths, about two words), so a row with long
+   qualities never leaves it a few letters wide; the qualities wrap at their spaces instead of holding one line. */
+.equipment-lists__table .equipment-lists__open {
+  min-inline-size: 10em;
+}
+
+.equipment-lists__table.book-table :is(th, td).equipment-lists__words {
+  white-space: normal;
+}
