@@ -106,6 +106,8 @@ describe("the players' weather roll (M5b)", () => {
     const due = within(await card());
     expect(due.getByText('Weather due')).toBeTruthy();
     await user.type(due.getByLabelText('Roll d6 for the weather'), '5');
+    // Enter roll draws the dice at the left of its word (#1133 C-15).
+    expect(due.getByRole('button', { name: 'Enter roll' }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(due.getByRole('button', { name: 'Enter roll' }));
     const shown = within(await screen.findByRole('region', { name: "Today's weather" }));
     expect(shown.getByText("Today's weather: Sucking mud")).toBeTruthy();
@@ -194,7 +196,8 @@ describe("the players' weather roll (M5b)", () => {
     const { gm } = await table();
     const user = await openGmSheet(gm);
     const due = within(await screen.findByRole('dialog', { name: /Weather$/ }));
-    expect(due.getByText('The players roll it; you can enter it instead.')).toBeTruthy();
+    // Who rolls is behind the ⓘ beside Today's roll (#1133 C-49).
+    expect(due.getByRole('button', { name: 'The players roll it; you can enter it instead.' })).toBeTruthy();
     await user.click(due.getByRole('radio', { name: /Drizzle/ }));
     await user.click(await weatherFact());
     const shown = within(await screen.findByRole('dialog', { name: /Weather$/ }));
@@ -225,7 +228,8 @@ describe("the players' weather roll (M5b)", () => {
     const { gm, sam } = await table({ start: false });
     const user = await openGmSheet(gm);
     const waiting = within(await screen.findByRole('dialog', { name: /Weather$/ }));
-    expect(waiting.getByText('No season yet: say which season it is, or pick the weather table for today.')).toBeTruthy();
+    // The words are behind the ⓘ beside Which season? (#1133 C-50).
+    expect(waiting.getByRole('button', { name: 'No season yet: say which season it is, or pick the weather table for today.' })).toBeTruthy();
     await user.click(waiting.getByRole('button', { name: 'Which season?' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Summer' }));
     cleanup();
