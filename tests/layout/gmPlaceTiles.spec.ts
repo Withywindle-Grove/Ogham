@@ -8,13 +8,14 @@
 //      stands in the foot's bar at Move on's right, the same height.
 //   2. Book mode (93-16): a tap on the book button presses it (the Selected look) and shows the book's text in place of
 //      the place rows; Knowledge, Rules and Notes stay; a second tap brings the rows back.
-//   3. The right column (92-1, notices-for-the-gm, #1334): the map first where there is one, then the party across
-//      ("N here", who is hurt), no Waiting for you; on a phone the same, after the card.
+//   3. The right column (92-1, notices-for-the-gm, #1334; pp93-1, 93-22, GP4 #1388): the Caller tile first, at the
+//      left, half the column, then the map where there is one; no Party tile and no Waiting for you; on a phone the
+//      Caller tile after the card, across.
 //   4. The states: no map with pieces (the buttons under the pieces, Start encounter the third of their row), no pieces,
-//      nothing waiting, something waiting (still no Waiting for you, the party across, Move on the accent: 92-1's
-//      pictures, also at 1440), nobody hurt (no line), a day-by-day mode and a walk with its own check (still no Checks
-//      here), a split party (the party tile counts this group), the day view's one column on a tablet, a phone's head
-//      at the top of its screen.
+//      nothing waiting, something waiting (still no Waiting for you, the Caller tile first, Move on the accent: 92-1's
+//      pictures, also at 1440), a day-by-day mode and a walk with its own check (still no Checks here), a split party
+//      (the Caller tile on the first group's page only), the day view's one column on a tablet, a phone's head at the
+//      top of its screen.
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820 and 1440 × 900 (light and dark), 1024 and 375 px.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -52,7 +53,7 @@ async function openPage(page: Page, extra = '') {
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
-  await expect(page.locator('.place-page__party-tile')).toBeVisible();
+  await expect(page.locator('.caller-tile')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -62,8 +63,8 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       // Purposes 1, 3 and 5 (93-22, 93-P8; 92-1): the card's top with the book button beside Move on and no tiles, the
-      // buttons as one group, the party across, no Waiting for you.
-      test('93-22: the book button beside Move on, no Checks here, no turn tile, the buttons as one group, the party across', async ({ page }) => {
+      // buttons as one group, the Caller tile first in the right column, no Party tile, no Waiting for you.
+      test('93-22: the book button beside Move on, no Checks here, no turn tile, the buttons as one group, the Caller tile first', async ({ page }) => {
         await openPage(page, '&map=added&bare=1');
         const card = page.locator('.place-page__card');
         const name = card.locator('.place-page__name');
@@ -102,22 +103,23 @@ for (const size of SIZES) {
         expect(Math.abs(k.height - r.height)).toBeLessThan(2);
         // The map draws its picture (round 2, Important 3); a phone has the map's button instead (S13).
         if (size.width >= 600) await expect(page.locator('.map-card img').first()).toBeVisible();
-        // The map first, then the party across the column; no Waiting for you (92-1).
-        const party = page.locator('.place-page__party-tile');
-        await expect(party).toContainText('Party');
-        await expect(party).toContainText(/\d+ here/);
+        // The Caller tile first, then the map; no Party tile and no Waiting for you (93-22; 92-1).
+        const caller = page.locator('.caller-tile');
+        await expect(caller.getByRole('button', { name: /^Caller: .+\. Change the caller$/ })).toBeVisible();
+        await expect(page.getByText(/^\d+ here$/)).toHaveCount(0);
         await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
-        const map = page.locator('.map-card').first();
         const across = await box(page.locator('.place-page__side-tiles'));
-        expect(Math.abs((await box(party)).width - across.width)).toBeLessThan(2);
         if (size.width >= 600) {
-          expect((await box(party)).y).toBeGreaterThan((await box(map)).y);
-          // Two columns: the party in the right column, beside the card.
-          expect((await box(party)).x).toBeGreaterThan((await box(card)).x + (await box(card)).width - 1);
+          const map = page.locator('.map-card').first();
+          expect((await box(map)).y).toBeGreaterThan((await box(caller)).y);
+          // Two columns: the Caller tile at the left of the right column, half its width, beside the card.
+          expect((await box(caller)).x).toBeGreaterThan((await box(card)).x + (await box(card)).width - 1);
+          expect(Math.abs((await box(caller)).x - across.x)).toBeLessThan(1.5);
+          expect((await box(caller)).width).toBeLessThan(across.width / 2 + 1);
         } else {
-          // A phone: after the card, across.
-          expect((await box(party)).y).toBeGreaterThan((await box(card)).y + (await box(card)).height - 1);
-          expect((await box(party)).width).toBeGreaterThan(size.width / 2);
+          // A phone: after the card, across (93-P8).
+          expect((await box(caller)).y).toBeGreaterThan((await box(card)).y + (await box(card)).height - 1);
+          expect(Math.abs((await box(caller)).width - across.width)).toBeLessThan(2);
         }
         await page.screenshot({ path: `test-results/layout-screens/93-22-place-top-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
@@ -159,8 +161,8 @@ for (const size of SIZES) {
       });
 
       // Purpose 4 (GP3, #1387; 93-22): no map, with pieces; the foot row's buttons stand under the pieces, and the right
-      // column starts with the party.
-      test('no map, with pieces: the buttons under the pieces, the party first on the right', async ({ page }) => {
+      // column starts with the Caller tile.
+      test('no map, with pieces: the buttons under the pieces, the Caller tile first on the right', async ({ page }) => {
         await openPage(page);
         await expect(page.locator('.map-card')).toHaveCount(0);
         const pieces = page.locator('.place-page__pieces');
@@ -180,15 +182,16 @@ for (const size of SIZES) {
       });
 
       // Purpose 4 (92-1; notices-for-the-gm, "Move on"): with something waiting (a player's ask) the page is as with
-      // nothing: no Waiting for you, the party across, and Move on keeps the accent; the ask is counted by Notices
+      // nothing: no Waiting for you, the Caller tile first, and Move on keeps the accent; the ask is counted by Notices
       // (on the Menu bar, and on a phone in its top row, #1336). The picture is 92-1's.
-      test('something waiting: no Waiting for you, the party across, Move on the accent', async ({ page }) => {
+      test('something waiting: no Waiting for you, the Caller tile first, Move on the accent', async ({ page }) => {
         await openPage(page, '&map=added&asks=1');
         await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
         await expect(page.locator('.place-page__waiting-cell')).toHaveCount(0);
-        const party = await box(page.locator('.place-page__party-tile'));
+        const caller = await box(page.locator('.caller-tile'));
         const grid = await box(page.locator('.place-page__side-tiles'));
-        expect(Math.abs(party.width - grid.width)).toBeLessThan(2);
+        expect(Math.abs(caller.x - grid.x)).toBeLessThan(1.5);
+        expect(Math.abs(caller.y - grid.y)).toBeLessThan(1.5);
         await expect(page.locator('.place-page__move').first()).toHaveClass(/button-primary/);
         await expect(page.getByRole('button', { name: /^Notices, [1-9]\d* waiting$/ })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/92-1-place-page-${size.name}-${scheme}.png`, fullPage: true });
@@ -216,17 +219,6 @@ for (const size of SIZES) {
         await meet.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-meet-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
-      });
-
-      // Purpose 4 (review of #1280, Important 6): nobody hurt; the party tile has its label and count, no line.
-      test('nobody hurt: the party tile with no line', async ({ page }) => {
-        await openPage(page, '&map=added&bare=1&hurt=none');
-        const party = page.locator('.place-page__party-tile');
-        await expect(party.locator('.tile__figure')).toHaveText(/\d+ here/);
-        await expect(party.locator('.tile__line')).toHaveCount(0);
-        await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-unhurt-${size.name}-${scheme}.png`, fullPage: true });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
       });
 
       // Purpose 4 (pp93-1; story 16): a mode that goes day by day (outdoors, its band reading "day 1") and a walk with a
@@ -260,26 +252,24 @@ for (const size of SIZES) {
         });
 
       // Purpose 4 (review of #1280, round 2, Important 6): a wilderness day on a tablet: the place page in one column
-      // beside the day's controls, the card first (no Waiting for you before it since #1334), then the map and the party.
+      // beside the day's controls, the card first (no Waiting for you before it since #1334), then the Caller tile (GP4,
+      // #1388) and the map.
       if (size.width >= 600)
         test('the day view on a tablet: one column, the card first', async ({ page }) => {
           await openPage(page, '&map=added&bare=1&daylight=1&outdoors=1&travel=1');
           const card = await box(page.locator('.place-page__card'));
-          const party = await box(page.locator('.place-page__party-tile'));
+          const caller = await box(page.locator('.caller-tile'));
           await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
           await expect(page.locator('.place-page--two')).toHaveCount(0);
-          expect(party.y).toBeGreaterThan(card.y + card.height - 1);
+          expect(caller.y).toBeGreaterThan(card.y + card.height - 1);
           await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-day-${size.name}-${scheme}.png`, fullPage: true });
           expect(await layoutProblems(page)).toEqual([]);
         });
 
-      // Purpose 4: a split party; the party tile counts this group only.
-      test('a split party: the party tile counts this group', async ({ page }) => {
-        await openPage(page);
-        const whole = Number((await page.locator('.place-page__party-tile .tile__figure').textContent())?.split(' ')[0]);
+      // Purpose 4 (GP4, #1388): a split party; the Caller tile stands on the first group's page only, as the banner did.
+      test('a split party: the Caller tile on the first group’s page only', async ({ page }) => {
         await openPage(page, '&split=1');
-        const group = Number((await page.locator('.place-page__party-tile .tile__figure').textContent())?.split(' ')[0]);
-        expect(group).toBeLessThan(whole);
+        await expect(page.locator('.caller-tile')).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-split-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
       });

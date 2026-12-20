@@ -220,6 +220,12 @@
   --load-2: color-mix(in srgb, var(--accent) 28%, var(--tint));
   --load-3: color-mix(in srgb, var(--accent) 50%, var(--tint));
   --load-4: color-mix(in srgb, var(--accent) 75%, var(--tint));
+
+  /* The marching order's ranks across (gpp-6; 93-23, approved 2026-12-18): a fainter column, the rank's fill (the
+     surface) at 40% and its edge (the rule) at half strength, on the GM's card and the players'. Built on the surface
+     and the rule, so dark follows. */
+  --rank-fill-faint: color-mix(in srgb, var(--surface) 40%, transparent);
+  --rank-edge-faint: color-mix(in srgb, var(--rule) 50%, transparent);
 }
 
 /* Colours, dark: when the device is dark and no manual light choice is set ... */

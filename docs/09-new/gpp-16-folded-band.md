@@ -1,0 +1,1 @@
+- 2026-12-19 — [ui] `gpp-16` The band FB-6 brings back over the page when the GM scrolls up is the one-row band (GP1, gpp-5) with no fold mark and no "Show the top"; scrolling up is the way back to the top; the session line and date leave the slim strip (ff-5) — Francis, card, 19 Dec 2026, 21:59 UTC

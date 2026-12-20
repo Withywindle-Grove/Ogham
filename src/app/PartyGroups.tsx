@@ -45,14 +45,14 @@ import type { ActorFacts } from '../modules/expedition/activities.ts';
 import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import type { DungeonTurnParts } from './GmPlacePage.tsx';
-import { partyTileOf, type PlaceTiles } from './gmPlaceTiles.ts';
+import { CallerTile } from './CallerTile.tsx';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
 import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
-import { callerOf } from './partyCircles.ts';
+import { callerOf, circleInitials } from './partyCircles.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, SkeletonRows, StackedButton } from '../ui/parts.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
@@ -560,7 +560,8 @@ export function PartyGroups({
   // `tiles`: the players' page, where the card stands as tiles of the right column (la-7; 79-12), with no Rest under
   // it (sl-2: Rest is on the turn tile while due) and `beside` by the caller's tile (sl-12: Campaign Rules).
   // `across`: the GM's ranks across, on his place page (la-13; DT6, #952; everywhere on it since #1133 B, G4).
-  const marchingOf = (n: number, ownGroup = false, tiles = false, beside?: ReactNode, across = false) => (
+  // `callerApart`: the GM's place page, where the Caller tile heads the right column (pp93-1; GP4 #1388).
+  const marchingOf = (n: number, ownGroup = false, tiles = false, beside?: ReactNode, across = false, callerApart = false) => (
     <MarchingOrder
       db={db}
       user={user}
@@ -574,6 +575,7 @@ export function PartyGroups({
       tiles={tiles}
       beside={beside}
       across={across}
+      callerApart={callerApart}
     />
   );
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
@@ -603,11 +605,18 @@ export function PartyGroups({
             placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
           }
         : null;
-    // Outside a dungeon (LA7, #903; 79-9 B): the party tile (this group's characters, who is hurt), from what this
-    // screen already reads.
-    const tiles: PlaceTiles = {
-      party: partyTileOf((groups.find((g) => g.number === n)?.ids ?? []).flatMap((id) => marchers.filter((m) => m.id === id))),
-    };
+    // The Caller tile (GP4 #1388; pp93-1, 93-22): the party's characters (no hirelings, none retired) and the caller,
+    // from what this screen already reads; on the first group's page, as the banner was (mc-76).
+    const callerTile = n === 1 && (
+      <CallerTile
+        db={db}
+        user={user}
+        campaignId={campaign.id}
+        people={callerPeople}
+        caller={callerId}
+        onChanged={() => setVersion((v) => v + 1)}
+      />
+    );
     return (
       <GmPlacePage
         db={db}
@@ -625,13 +634,13 @@ export function PartyGroups({
         oneColumn={day}
         // #1133 B, G4 (Francis, 2026-12-17): the GM's order on his place page reads as the players' does, Front at the
         // left and Rear at the right, the direction at the top, in a dungeon or not.
-        marching={marchingOf(n, false, false, undefined, true)}
+        marching={marchingOf(n, false, false, undefined, true, true)}
         turns={turns}
         townRules={townRules}
         town={townOf(row)}
         belowParty={mentorsOf(n)}
         dungeon={dungeon}
-        tiles={tiles}
+        caller={callerTile}
         onChanged={() => setVersion((v) => v + 1)}
       />
     );
@@ -713,6 +722,9 @@ export function PartyGroups({
   // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
   const callerId = callerOf(settings, marchers.filter((m) => m.kind === 'pc' && !m.archived).map((m) => m.id));
   const callerRow = marchers.find((m) => m.id === callerId);
+  const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
+  const callerInitials = circleInitials(callerPeopleRows);
+  const callerPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }));
   const moveOnCaller = callerRow ? { id: callerRow.id, name: callerRow.name, ownerUserId: callerRow.ownerUserId } : null;
   const moveOnOf = (n: number, here: string | null) => (
     <PlayersMoveOn

@@ -575,14 +575,6 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   inline-size: 100%;
 }
 
-/* The party's count in bold at body size (79-9 B draws "4 here" so), not the tile's large figure. */
-.place-page__party-tile .tile__figure {
-  font-family: var(--font-body);
-  font-size: var(--text-16);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-body);
-}
-
 /* The eye after its tap (page 92 part 2, 92-6): its wrapper carries the reveal glow once, with no toast. */
 .place-map__eye {
   display: inline-flex;

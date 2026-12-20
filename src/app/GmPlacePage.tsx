@@ -95,9 +95,8 @@ import { meetWords, readAloudOf } from '../modules/expedition/dungeonPage.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
-import { Tile, TileGrid } from '../ui/TileGrid.tsx';
+import { TileGrid } from '../ui/TileGrid.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
-import { hereWords, hurtWords, type PlaceTiles } from './gmPlaceTiles.ts';
 import { ReadAloudTile } from './DungeonPlaceParts.tsx';
 import { GmPlayerActions } from './GmPlayerActions.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
@@ -173,8 +172,8 @@ export interface GmPlacePageProps {
   belowParty?: ReactNode;
   /** In a dungeon mode (DT6; 82-1): the turn's tiles' reads; null elsewhere. */
   dungeon?: DungeonTurnParts | null;
-  /** Outside a dungeon (LA7, #903; 79-9 B): what the party tile reads, from the Scene around it. */
-  tiles?: PlaceTiles | null;
+  /** The Caller tile (GP4 #1388; pp93-1, 93-22): it opens the right column, at its left; null where there is none. */
+  caller?: ReactNode;
   onChanged: () => void;
 }
 
@@ -241,7 +240,7 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 /** The other pieces' own words, which the description marks. */
 const namedIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((p) => (p.kind !== 'description' && p.lead ? [p.lead] : []));
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, tiles = null, belowParty = null, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, caller = null, belowParty = null, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
@@ -881,18 +880,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // Outside a dungeon (LA7, #903; ruling la-8; frames 79-9 B, 79-10 C and 79-10 P-place, approved 2026-12-09; less the
   // card's tiles, which pp93-1 took away with Checks here, the turn tile and the book's fold, 93-22): the pieces as
-  // before, then the foot row (Knowledge, Rules and Start encounter, as in a dungeon: 93-22). The right
-  // column (on a phone, after the card): the map, then the party across (how many of this group are here, who is hurt),
-  // in the place Waiting for you had (92-1), from the Scene's reads (`tiles`). A dungeon keeps 82-1's own tiles (DT6).
+  // before, then the foot row (Knowledge, Rules and Start encounter, as in a dungeon: 93-22). On a phone the map follows
+  // the card. A dungeon keeps 82-1's own tiles (DT6).
   const tiled = !inDungeon;
-  // The party across, in Waiting for you's place (92-1, 79-9 B without the panel).
-  const partyTile = tiles?.party ?? null;
-  const hurt = partyTile ? hurtWords(partyTile) : null;
-  const sideTiles = tiled && partyTile && (
-    <TileGrid className="place-page__side-tiles">
-      <Tile cols={4} phone="full" label="Party" figure={hereWords(partyTile)} line={hurt ?? undefined} className="place-page__party-tile" />
-    </TileGrid>
-  );
+  // The right column opens with the Caller tile at its left, in a dungeon or not (pp93-1, 93-22; GP4 #1388): the Party
+  // tile went. On a phone it follows the card, across (93-P8).
+  const sideTiles = caller && <TileGrid className="place-page__side-tiles">{caller}</TileGrid>;
 
   // The card in LA1's order: the trail and the head (the book button beside Move on), the map at a place that holds
   // Locations, then (one column) the map and the Locations, the pieces (or, in book mode, the book's text), the foot
@@ -930,8 +923,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           <>
             {playerActions}
             {card}
-            {tiled && mapPart}
             {sideTiles}
+            {tiled && mapPart}
             {/* The Mentors list (LU10) under the party (92-1 took Waiting for you off the page). */}
             {belowParty}
             {tablesCard}
@@ -941,10 +934,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           <>
             {card}
             <div className="place-page__side">
-              {/* The map first; then Player Actions across in a dungeon (82-1), else the party across (79-9 B); 92-1 has no Waiting for you. The Mentors list (LU10) under them. */}
+              {/* The Caller tile first (93-22); then the map; then Player Actions across in a dungeon (82-1); 92-1 has no Waiting for you. The Mentors list (LU10) under them. */}
+              {sideTiles}
               {(!mapInCard || reading) && mapPart}
               {playerActions}
-              {sideTiles}
               {belowParty}
               {spotsCard}
               {tablesCard}

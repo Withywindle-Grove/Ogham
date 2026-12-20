@@ -2,6 +2,8 @@
 // 79-9 B, 79-10 C and 79-10 P-place, approved 2026-12-09): what its party tile reads (the turn tile went, pp93-1). It
 // comes from what the Scene around the page already holds (the group's characters and their hit points), never a new
 // read of the database. A dungeon keeps its own tiles (DT6, frame 82-1).
+// No reader since GP4 (#1388): the Party tile left the page (pp93-1). Kept only while its test file stays, until a
+// ruling on how that dead test file leaves (a shell `git rm` of a test file is not allowed in a cloud thread).
 
 /** The facts the place page's own tiles show, outside a dungeon. */
 export interface PlaceTiles {
