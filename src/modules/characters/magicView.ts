@@ -5,13 +5,12 @@
 // the pop-up's text are the screens'. Built on piece A's state (magicState.ts: readySpells, nextReady, afterRest),
 // never a second copy of it.
 //   magicTabLevels    the Magic tab's ready spells, by level (piece B)
-//   pinnedSpellBlocks the Player tab's pinned spells At hand, one block each (Player sitting piece 2)
 //   prepareView       Prepare: each level's slots and steppers, Same as yesterday, chosen and ready kept apart (piece C)
 //   restRows          the GM's rest prompt: who is listed and what a tick does (piece D)
 //   refillUses        the uses a rest or the new day gives back, by `uses.per` (piece D)
-import { afterRest, castKey, nextReady, readySpells } from './magicState.ts';
+import { afterRest, castKey, entryKey, nextReady, readySpells, type RestLimits } from './magicState.ts';
 import type { CantripGroup } from './firstSpells.ts';
-import { livePins, preparedProblem, type CharacterPlay, type GroupRoom, type Pin, type PreparedSpell } from './playState.ts';
+import { preparedProblem, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
 
 // ---------------------------------------------------------------------------------------------------------------
 // The Magic tab (piece B; mm-1, mp-20)
@@ -42,6 +41,8 @@ export interface MagicTabRow {
    * one; the cast passes it on to the database (SB-5). Absent everywhere else.
    */
   usesPerDay?: number;
+  /** Memorised its reversed way (MP-2): a row of its own beside the normal way's, cast that way. Absent for the normal way. */
+  reversed?: true;
 }
 
 /** One level of the Magic tab: its slots a day (the level line, "Level 1, 2 a day") and its rows. */
@@ -79,6 +80,7 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
     const row: MagicTabRow = {
       spell: r.spell,
       level: r.level,
+      ...(r.reversed ? { reversed: true as const } : {}),
       inPack: inPack(r.spell),
       times: r.times,
       cast: r.cast,
@@ -112,61 +114,29 @@ export function magicTabLevels(play: Pick<CharacterPlay, 'prepared' | 'spellsCas
   return rows.length > 0 ? [{ level: group.level, slots: uses ?? 0, rows, group: 'always' }, ...spellLevels] : spellLevels; // slots: M4
 }
 
-/**
- * One pinned spell's block At hand (Player sitting piece 2; frame M4g): the spell, and its castings today. A spell in
- * the book but not ready today keeps its block, with no castings and no level (psb-5); the caller reads the book's.
- */
-export type PinnedSpellBlock =
-  | { spell: string; ready: false }
-  | {
-      spell: string;
-      ready: true;
-      /** Castings today, every level together (psb-6: one block for the spell). */
-      times: number;
-      left: number;
-      /** The lowest level it is ready at, for its name and facts. */
-      level: number;
-      /** The level Cast spends: the lowest with a casting left, as the Magic tab's first row for it; null with none. */
-      castLevel: number | null;
-      usesPerDay?: number; atWill?: true; // a glimmer's uses a day, passed on with its cast (MG3, SB-5); none: atWill, no count (M6)
-    };
-
-/**
- * The pinned spells At hand, in the pins' order (pss-5, psb-5, psb-6). Pins are read through `livePins`: a spell pin is
- * live while the spell is ready today or `inBook` says the caster has it; a pin whose spell has left the book is
- * ignored, and stays stored. A spell ready at two levels is one block counting both; read as on the Magic tab (MG3).
- */
-export function pinnedSpellBlocks(pins: readonly Pin[], play: Pick<CharacterPlay, 'prepared' | 'spellsCast'>, inBook: (spell: string) => boolean, cantrips: TabCantrips | null = null): PinnedSpellBlock[] {
-  const levels = magicTabLevels(play, [], undefined, cantrips), ready = levels.flatMap((l) => l.rows);
-  const live = livePins(pins, { spell: (key) => inBook(key) || ready.some((r) => r.spell === key), trait: () => false });
-  return live.map(({ key }): PinnedSpellBlock => {
-    const rows = ready.filter((r) => r.spell === key);
-    const first = rows[0];
-    if (!first) return { spell: key, ready: false };
-    const times = rows.reduce((n, r) => n + r.times, 0);
-    const left = rows.reduce((n, r) => n + r.left, 0);
-    return { spell: key, ready: true, level: first.level, times, left, castLevel: rows.find((r) => r.offersCast)?.level ?? null, ...(first.usesPerDay ? { usesPerDay: first.usesPerDay } : {}), ...(levels.some((l) => l.group === 'always' && l.slots === 0 && l.rows.some((r) => r.spell === key)) ? { atWill: true as const } : {}) };
-  });
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Prepare (piece C; mp-1 to mp-4, mm-4)
 
-/** How many times each spell is in a list, by spell and level, in the list's order. */
+/** How many times each spell is in a list, by spell, level and way, in the list's order. */
 export interface SpellCount {
   spell: string;
   level: number;
+  /** Memorised the reversed way (MP-2): counted apart from the normal way. */
+  reversed?: true;
   count: number;
 }
 
-/** A list counted: one entry a spell and level, in the order first listed ("Mire lamp ×2, Reed whisper"). */
+/**
+ * A list counted: one entry a spell, level and way, in the order first listed ("Mire lamp ×2, Reed whisper"); a spell
+ * memorised both ways at one level is two entries (MP-2).
+ */
 export function countSpells(list: readonly PreparedSpell[]): SpellCount[] {
   const out = new Map<string, SpellCount>();
   for (const p of list) {
-    const key = castKey(p.level, p.spell);
+    const key = entryKey(p);
     const row = out.get(key);
     if (row) row.count += 1;
-    else out.set(key, { spell: p.spell, level: p.level, count: 1 });
+    else out.set(key, { spell: p.spell, level: p.level, ...(p.reversed ? { reversed: true as const } : {}), count: 1 });
   }
   return [...out.values()];
 }
@@ -175,8 +145,10 @@ export function countSpells(list: readonly PreparedSpell[]): SpellCount[] {
 export interface PrepareStep {
   spell: string;
   inPack: boolean;
-  /** How many times it is chosen for the next rest (never below nought). */
+  /** How many times it is chosen for the next rest, both ways together (never below nought). */
   count: number;
+  /** How many of those are chosen the reversed way (MP-2); absent for a spell chosen only the normal way. */
+  reversedCount?: number;
   /** + adds one: the level has an empty slot. When false, + still answers (mp-1): the screen says the level is full. */
   mayAdd: boolean;
   /** − takes one away: it is chosen at least once. */
@@ -233,9 +205,9 @@ export interface PrepareView {
   beyond: SpellCount[];
 }
 
-/** The same spells with the same counts, whatever the order. */
+/** The same spells, ways and counts, whatever the order. */
 const sameCounts = (a: readonly SpellCount[], b: readonly SpellCount[]) =>
-  a.length === b.length && a.every((x) => b.some((y) => y.spell === x.spell && y.level === x.level && y.count === x.count));
+  a.length === b.length && a.every((x) => b.some((y) => y.spell === x.spell && y.level === x.level && !!y.reversed === !!x.reversed && y.count === x.count));
 
 /**
  * Prepare's facts (mp-1 to mp-4, mm-4). `slots` is the character's slots a level (`slotsOf`: [2, 1] = 2 at level 1, 1
@@ -267,11 +239,13 @@ export function prepareView(
     const full = chosen >= n;
     const offered = [...new Set(candidates.get(level) ?? [])];
     // The chosen first, in the order chosen (`here` keeps the order first listed); then the rest in the order given.
-    const chosenFirst = here.map((c) => c.spell);
+    // A spell chosen both ways (MP-2) is one stepper, its count both ways together.
+    const chosenFirst = [...new Set(here.map((c) => c.spell))];
     const listed = [...chosenFirst, ...offered.filter((s) => !chosenFirst.includes(s))];
     const steps = listed.map((spell): PrepareStep => {
-      const count = here.find((c) => c.spell === spell)?.count ?? 0;
-      return { spell, inPack: inPack(spell), count, mayAdd: !full, mayRemove: count > 0, ...(wholeList && count === 0 ? { folded: true as const } : {}) };
+      const count = here.filter((c) => c.spell === spell).reduce((n, c) => n + c.count, 0);
+      const reversedCount = here.filter((c) => c.spell === spell && c.reversed).reduce((n, c) => n + c.count, 0);
+      return { spell, inPack: inPack(spell), count, ...(reversedCount > 0 ? { reversedCount } : {}), mayAdd: !full, mayRemove: count > 0, ...(wholeList && count === 0 ? { folded: true as const } : {}) };
     });
     levels.push({ level, slots: n, chosen, empty: Math.max(0, n - chosen), full, steps, folded: steps.filter((st) => st.folded).length, ...(group ? { group: true as const } : {}) });
   };
@@ -299,14 +273,17 @@ export function prepareView(
  * level is full (the screen's pop-up), or has no slots. Decided by `preparedProblem`, the one home of "does it fit",
  * so it also refuses while the list already holds a spell beyond the slots (messy data the command would refuse too).
  */
-export function chooseOneMore(chosen: readonly PreparedSpell[], spell: string, level: number, slots: readonly number[], glimmers: GroupRoom | null = null): PreparedSpell[] | null {
-  const next = [...chosen, { spell, level }];
+export function chooseOneMore(chosen: readonly PreparedSpell[], spell: string, level: number, slots: readonly number[], glimmers: GroupRoom | null = null, reversed = false): PreparedSpell[] | null {
+  const next = [...chosen, { spell, level, ...(reversed ? { reversed: true as const } : {}) }];
   return preparedProblem(next, [...slots], glimmers) === null ? next : null;
 }
 
-/** One fewer of a spell at a level (the stepper's −): the last one chosen goes; nought stays nought. */
-export function chooseOneFewer(chosen: readonly PreparedSpell[], spell: string, level: number): PreparedSpell[] {
-  const at = chosen.map((p) => p.spell === spell && p.level === level).lastIndexOf(true);
+/**
+ * One fewer of a spell at a level (the stepper's −): the last one chosen goes; nought stays nought. With `reversed`
+ * given (MP-2), only an entry of that way goes; left out, the last of either way.
+ */
+export function chooseOneFewer(chosen: readonly PreparedSpell[], spell: string, level: number, reversed?: boolean): PreparedSpell[] {
+  const at = chosen.map((p) => p.spell === spell && p.level === level && (reversed === undefined || !!p.reversed === reversed)).lastIndexOf(true);
   return at < 0 ? [...chosen] : [...chosen.slice(0, at), ...chosen.slice(at + 1)];
 }
 
@@ -372,6 +349,8 @@ export interface RestCharacter {
   play: Pick<CharacterPlay, 'prepared' | 'chosen' | 'spellsCast' | 'usesSpent'> & Partial<Pick<CharacterPlay, 'restedOnce'>>;
   /** Its spell slots a level (`slotsOf`). */
   slots: readonly number[];
+  /** What limits its rest (MP-2): the patron's penalty's cut levels, and whether an arcane caster's book is at hand. */
+  limits?: RestLimits;
   /** Its limited-use powers (the class's and kindred's `limitedAbilities`, and any trait's). */
   powers: readonly UsesPower[];
 }
@@ -386,7 +365,7 @@ export function restRows(characters: readonly RestCharacter[]): RestRow[] {
     const caster = c.slots.some((n) => n > 0) || c.play.prepared.length > 0 || (c.play.chosen?.length ?? 0) > 0 || Object.keys(c.play.spellsCast).some((k) => k.startsWith('0:'));
     const restPowers = c.powers.filter((p) => perOf(p.refill) === 'rest' && p.uses > 0);
     if (!caster && restPowers.length === 0) return [];
-    const after = afterRest(c.play);
+    const after = afterRest(c.play, c.limits);
     return [
       {
         characterId: c.id,

@@ -13,7 +13,7 @@ import { loadCharacterPlay } from '../modules/characters/playState.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
-import { applyNightRest, NightRestSheet, type Rester } from './NightRest.tsx';
+import { applyNightRest, loadRestCharacters, NightRestSheet, type Rester } from './NightRest.tsx';
 
 afterEach(() => cleanup());
 
@@ -159,5 +159,51 @@ describe("A night's rest closes the first spells (fsr-5)", () => {
     await rest();
     expect(await play()).toMatchObject({ prepared: [], restedOnce: true });
     expect(await undoRest()).toMatchObject({ ok: false, message: "Making or deleting things can't be undone." });
+  });
+});
+
+// The patron's penalty at the rest (MP-2 #990; stories 56 and 57). Brother Aldo's patron, the Lantern Saint, withholds
+// his level 2 prayers; Wenna Rook has no standing (favoured).
+describe("A night's rest under the patron's penalty (MP-2)", () => {
+  function world() {
+    const w = createFakeDb();
+    const gm = w.addPerson('priya@lantern.example', 'Priya');
+    const sam = w.addPerson('sam@lantern.example', 'Sam');
+    const campaign = w.addCampaign('The Ash Barrows', gm);
+    w.addMember(campaign, sam, 'player');
+    const aldo = w.addCharacter(campaign, 'Brother Aldo', { ownerId: sam, approval: 'approved' });
+    const wenna = w.addCharacter(campaign, 'Wenna Rook', { ownerId: sam, approval: 'approved' });
+    const chosen = [{ spell: 'mend-wounds', level: 1 }, { spell: 'lamp-of-the-saint', level: 2 }];
+    for (const id of [aldo, wenna]) w.tables.character_play.push({ actor_id: id, campaign_id: campaign, prepared: [], uses_spent: {}, chosen, spells_cast: {}, rested_once: true });
+    w.tables.patron_standings.push({ actor_id: aldo, campaign_id: campaign, favoured: false, since: 60, rolls: null, spells_a_day: [{ level: 2, count: 0 }], other: null, why: null, atone: null });
+    w.signInAs(gm);
+    return { w, gm, campaign, aldo, wenna, chosen };
+  }
+
+  // Purpose: the rest's read gives each character the cut of their patron's penalty; one with no standing has none.
+  it('each character carries their cut; none without a standing', async () => {
+    const { w, aldo, wenna } = world();
+    const resters = await loadRestCharacters(w.db, null, [aldo, wenna]);
+    expect(resters?.map((r) => r.rest.limits)).toEqual([{ cut: [{ level: 2, count: 0 }] }, { cut: [] }]);
+  });
+
+  // Purpose: Apply rest makes Aldo's chosen spells ready less the withheld level, through the GM's set; Wenna's whole.
+  it("Apply rest withholds Aldo's level 2 and gives Wenna hers whole", async () => {
+    const { w, gm, campaign, aldo, wenna, chosen } = world();
+    const registry = createAppRegistry();
+    const user: CurrentUser = { id: gm, roles: { [campaign]: 'gm' } };
+    const resters = (await loadRestCharacters(w.db, null, [aldo, wenna]))!;
+    const result = await applyNightRest({
+      resters,
+      marks: { [aldo]: true, [wenna]: true },
+      act: async (command, input) => {
+        const done = await runCommand(registry, w.db, user, command, input);
+        return done.ok ? done.value : null;
+      },
+      fullRest: async () => true,
+    });
+    expect(result).toEqual({ done: true, notBack: [] });
+    expect((await loadCharacterPlay(w.db, aldo))?.prepared).toEqual([{ spell: 'mend-wounds', level: 1 }]);
+    expect((await loadCharacterPlay(w.db, wenna))?.prepared).toEqual(chosen);
   });
 });
