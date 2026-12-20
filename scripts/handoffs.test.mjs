@@ -111,6 +111,35 @@ describe('the hand-off check', () => {
     ]);
   });
 
+  // A near-miss line that also reads as a heading is listed, not taken as a heading (delta review of PR 1479,
+  // Important 1: the heading rule ran first and dropped it); so are near-misses behind a quote, backticks or italics.
+  it('lists a near-miss line that reads as a heading', () => {
+    const text = [
+      '1. **[hand-off MP-3]** Pass the flag',
+      '**[hand-off MP-3] Pass the flag**',
+      '### [hand-off #212, #213] duty',
+      '- [note] **[hand-off #214]** bold after a tag',
+      '> [hand-off #215]: quoted, with a colon',
+      '`[hand-off #216]` in backticks',
+      '*[hand-off #217]* in italics',
+    ].join('\n');
+    expect(handoffLines(text)).toEqual([]);
+    expect(unreadLines(text)).toHaveLength(7);
+  });
+
+  // Under a Hand-offs heading, a numbered bold line that names no status section is listed and does not end the
+  // section; a status section's own heading ends it.
+  it('keeps the Hand-offs section open past a bold line that is not a status heading', () => {
+    const text = ['### Hand-offs', '1. **MP-4** must keep the order', 'MP-5 must trim', '6. **Manual checks**', '1. Open the sheet'].join('\n');
+    expect(unreadLines(text)).toEqual(['1. **MP-4** must keep the order', 'MP-5 must trim']);
+  });
+
+  // Only a heading whose words are "Hand-offs" alone opens the section: a ticket title naming hand-offs does not
+  // (delta review of PR 1479, nit 1).
+  it('opens the section only on a Hand-offs heading', () => {
+    expect(unreadLines('# #1470 Hand-off lines between tickets\nModel: Opus\n**Hand-offs:**\nNone.\nMP-3 must trim')).toEqual(['MP-3 must trim']);
+  });
+
   // A duty the driver put into the review's fix-lines file counts as carried (review of PR 1479, Important 1).
   it('counts a duty in the fix-lines file', () => {
     const folder = briefsFolder({ 'briefs/brief-1.md': 'Row: #1\n', 'review/fix-lines.md': '- [fix] #212: pass the reversed flag\n' });

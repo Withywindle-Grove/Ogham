@@ -6,8 +6,10 @@
 //   allowed) in the pull request's text and in the comments of the tickets it closes (its `Closes #<n>`, `Fixes #<n>`
 //   and `Resolves #<n>` lines).
 // - Lists as "not read" a line that starts like a hand-off but misses the form (`[handoff …]`, `[hand-off MP-3]`, two
-//   tickets in one mark, a mark behind a checkbox or another tag), and any other line under a `Hand-offs` heading
-//   (but "none"): a dropped line would let the fault through with a green tool (review of PR 1479, Important 2).
+//   tickets in one mark, a mark behind a heading's #, a quote, a checkbox, another tag, bold, italics or backticks),
+//   and any other line under a heading whose words are `Hand-offs` alone (but "None."), until a status section's
+//   heading: a dropped line would let the fault through with a green tool (review of PR 1479, Important 2). Not
+//   caught: a hand-off in a table cell, or written mid-sentence.
 // - Marks each "in brief" when one file in the briefs folder (grimoire-notes `scratch/<loop>/briefs/`, read with its
 //   subfolders) holds the ticket's number and the duty's words, else "not in brief". The words match without case,
 //   spacing, backticks or a last full stop. With --fix-lines <file>, a duty that file holds (its ticket number and
@@ -22,10 +24,17 @@ import { pathToFileURL } from 'node:url';
 import { githubRepo } from './tip-green.mjs';
 
 const HANDOFF = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*)?\[hand-off #(\d+)\](?:\*\*)?:?\s+(.+?)\s*$/i;
-/** The marks a line may open with before a near-miss hand-off: a bullet or number, a checkbox, bold, other tags. */
-const LEAD = /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:\*\*)?(?:\[(?!hand)[^\]]*\](?:\*\*)?:?\s*)*/i;
+/**
+ * The marks a line may open with before a near-miss hand-off: a heading's #, a quote, a bullet or number, a checkbox,
+ * other tags, and bold, italic or backtick marks.
+ */
+const LEAD = /^\s*(?:#{1,6}\s+)?(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?(?:(?:\*\*|[*_`])?\[(?!hand)[^\]]*\](?:\*\*|[*_`])?:?\s*)*(?:\*\*|[*_`])*/i;
 /** A heading: a Markdown heading, a bold line alone, or a numbered item that opens in bold (as pr-text:scan reads it). */
 const HEADING = /^\s*(?:#{1,6}\s+.*|\*\*[^*]+\*\*:?\s*|\d+\.\s+\*\*.*)$/;
+/** A heading's own words: its marks, number and last colon left out. */
+const headingWords = (line) => line.replace(/^\s*(?:#{1,6}\s+|\d+\.\s+)?/, '').replace(/[*_]/g, '').replace(/:\s*$/, '').trim();
+/** The status report's own sections (.claude/agents/builder.md, Status report): a bold heading that ends Hand-offs. */
+const STATUS_SECTION = /^(what's built|migrations|tests|not done|hand-offs|⚑|manual checks|screens affected|pictures|departures|open flags|one number)/i;
 
 /** The hand-off lines of a text, as { ticket, duty }, in order. */
 export function handoffLines(text) {
@@ -45,13 +54,20 @@ export function unreadLines(text) {
   let inSection = false;
   for (const line of text.split(/\r?\n/)) {
     if (HANDOFF.test(line)) continue;
-    if (HEADING.test(line)) {
-      inSection = /\bhand-?offs?\b/i.test(line);
+    // The near-miss rule comes before the heading rule: `1. **[hand-off MP-3]** …` reads as a heading too (delta
+    // review of PR 1479, Important 1).
+    if (/^\[hand-?\s*offs?\b/i.test(line.replace(LEAD, ''))) {
+      unread.push(line.trim());
       continue;
     }
-    const rest = line.replace(LEAD, '');
-    if (/^\[hand-?\s*offs?\b/i.test(rest)) unread.push(line.trim());
-    else if (inSection && line.trim() && !/^(?:[-*+]\s+)?none\.?$/i.test(line.trim())) unread.push(line.trim());
+    if (HEADING.test(line)) {
+      const words = headingWords(line);
+      // In the section, a bold line that names no status section is a free line, not a heading.
+      if (inSection && !/^\s*#/.test(line) && !STATUS_SECTION.test(words)) unread.push(line.trim());
+      else inSection = /^hand-?offs?$/i.test(words);
+      continue;
+    }
+    if (inSection && line.trim() && !/^(?:[-*+]\s+)?none\.?$/i.test(line.trim())) unread.push(line.trim());
   }
   return unread;
 }
@@ -165,8 +181,8 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
   }
   for (const { line, from } of unread) log(`- not read: ${line} (from ${from})`);
   if (unread.length) {
-    log(`${unread.length} not read: write each as "[hand-off #<n>] <duty>", one ticket number per line, and run it again.`);
-    if (open) log(`${open} not in brief: put each into its ticket's brief as a must-do, or into the review's fix-lines.md.`);
+    log(`${unread.length} not read: write each as "[hand-off #<n>] <duty>", one ticket number per line, or remove a free line under Hand-offs, and run it again.`);
+    if (open) log(`${open} not in brief: copy each, with its ticket number, into its ticket's brief as a must-do, or into the review's fix-lines.md.`);
     return 1;
   }
   if (seen.size === 0) {
@@ -174,7 +190,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     return 0;
   }
   if (open) {
-    log(`${open} not in brief: put each into its ticket's brief as a must-do, or into the review's fix-lines.md.`);
+    log(`${open} not in brief: copy each, with its ticket number, into its ticket's brief as a must-do, or into the review's fix-lines.md.`);
     return 1;
   }
   log('Every hand-off is in a brief or the fix-lines file.');
