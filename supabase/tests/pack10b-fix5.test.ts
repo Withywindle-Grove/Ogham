@@ -10,6 +10,9 @@
 //       (four on the stack, two on the part), and once the GM hides the part too, no read of a player's holds the truth.
 //   G3d The control: told, hidden, then split (the hide before the split): the face is as the split left it, so the
 //       GM's Undo of the give runs (the part goes, six on the stack).
+//   G3e The second control: told, split, hidden, then the hide undone by the GM: the hide no longer stands, and its Undo
+//       undoes a change made after the split, so neither counts; the face is as the split left it, and the giver's Undo
+//       of the give runs (the part goes, six on the stack).
 //   N1  The order of the checks: a player who is not the give's author, tapping Undo on it once a line of it is the
 //       GM's, is refused as any non-author is ("You don't have permission to do that."), not with the words that say a
 //       line changed since.
@@ -84,7 +87,7 @@ beforeAll(async () => {
         { id: 'hollow-rules', name: 'Hollow rules', itemCategories: [{ id: 'magic-arrows', name: 'Arrows of power', singular: 'Arrow of power', unidentified: true }] },
       ],
       // One entry for each test, so no test's arrows join another's stack.
-      items: ['g3c', 'g3d', 'n1'].map((key) => ({ id: `arrows-${key}`, name: `Ember-moth arrows ${key}`, category: 'magic-arrows', stack: 20 })),
+      items: ['g3c', 'g3d', 'g3e', 'n1'].map((key) => ({ id: `arrows-${key}`, name: `Ember-moth arrows ${key}`, category: 'magic-arrows', stack: 20 })),
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -128,6 +131,19 @@ describe("G3c. a split's Undo is refused once the stack's face changed since (fi
     expect(await lineRow(world.gm, part.id)).toBeUndefined();
     expect(await lineRow(world.gm, stack.id)).toMatchObject({ qty: 6 });
     await forPlayers(stack.id, ARROWS);
+  });
+
+  it("G3e: told, split, hidden, the hide undone: the face is as the split left it, so the giver's Undo of the give runs", async () => {
+    const stack = await arrows('g3e');
+    await ok(as(world.gm, tellItem, { line: refOf(stack), fact: 'name' }));
+    const part = await split(stack.id);
+    await hide(stack.id);
+    const hidden = (await eventsOn(world.gm, stack.id)).filter((e) => e.type === 'inventory.untell').pop()!;
+    await ok(undoAs(world.gm, hidden.id, world.gm));
+    expect(await lineRow(world.playerA, stack.id)).toMatchObject({ name: 'Ember-moth arrows g3e', qty: 4 });
+    await ok(undoAs(world.playerA, (await countLine(world.playerA, stack.id)).id, world.playerA));
+    expect(await lineRow(world.gm, part.id)).toBeUndefined();
+    expect(await lineRow(world.gm, stack.id)).toMatchObject({ qty: 6 });
   });
 });
 
