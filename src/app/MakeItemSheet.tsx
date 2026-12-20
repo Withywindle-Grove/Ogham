@@ -225,9 +225,8 @@ export function MakeItemSheet({ sends, busy, onSend, place, onClose, onBack, lis
         {sends ? (
           <StackedButton variant="primary" icon="scroll-quill" label={busy ? 'Sending…' : 'Send to the GM'} busy={busy} onClick={onSend} />
         ) : (
-          <button type="button" className="button-primary" aria-busy={busy} onClick={onSend}>
-            {busy ? 'Adding…' : 'Add'}
-          </button>
+          // #1133 C-73 (Francis, 2026-12-19): the one-off's Add has Add item's plus.
+          <StackedButton variant="primary" icon="plus" label={busy ? 'Adding…' : 'Add'} busy={busy} onClick={onSend} />
         )}
       </div>
     </Dialog>

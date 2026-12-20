@@ -151,3 +151,4 @@ One line each, added when a review flags the same mistake twice (`REVIEW.md`, Fe
 - A layout check that measures where words end reads their text nodes' rects, not a range over the element: that range also returns its spans' boxes, and a stretched span measures the row (flagged twice: #1435).
 - SQL that compares ids or names with app input trims with `private.stock_trim`; the check refuses only one-argument `btrim`, so no trim at all, `trim(x)`, `ltrim(x)` and `rtrim(x)` pass it (flagged twice: #481, #1062).
 - A heading's colour is checked by its computed colour against the frame's, not by its class: `bookHeading` gives the book's label red, and the accent comes only from a scoped rule (flagged twice: #1060, 85-D2's heading).
+- Each fix round's status, a Home One round's included, goes into the spec pull request's text in the same step as its merge into the integration branch (flagged twice: PR 1060).
