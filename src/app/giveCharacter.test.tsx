@@ -114,7 +114,9 @@ describe('Give to a player (page 13)', () => {
     const user = await openPlayers();
     await openGive(user, 'Ash');
     const sheet = await screen.findByRole('dialog', { name: /: Give to a player$/ });
-    expect(within(sheet).getByText('No players yet. Invite someone to get started.')).toBeTruthy();
+    // #1133 R4-38: the fact only; the Invite a player button says the rest.
+    expect(within(sheet).getByText('No players yet.')).toBeTruthy();
+    expect(within(sheet).queryByText(/Invite someone to get started/)).toBeNull();
     await user.click(within(sheet).getByRole('button', { name: 'Invite a player' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /: Give to a player$/ })).toBeNull());
   });

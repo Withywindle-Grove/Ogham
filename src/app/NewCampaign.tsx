@@ -38,6 +38,7 @@ import { appRuleGroups, appRuleSetting, CompaniesAbout } from './appRules.tsx';
 import { loadMethodOf, loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
 import './NewCampaign.css';
 import { useToast } from '../ui/ToastHost.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 
 const STEPS = ['Name', 'Setting rules', 'Optional rules'] as const;
@@ -475,7 +476,7 @@ export function NewCampaign({
           Start a new campaign
         </h1>
       </div>
-      <p>You'll be its GM. You can invite players once it's made.</p>
+      {/* #1133 R4-3 (Francis, 2026-12-19): "You'll be its GM" line removed; the title says it. */}
       <div className="field">
         <label className="label" htmlFor="campaign-name">
           Campaign name
@@ -500,9 +501,12 @@ export function NewCampaign({
 
       <div className="footer-buttons">
         <button type="button" className="button-secondary" onClick={(event) => (busy ? refuse('One moment: the campaign is being made.', event.currentTarget) : onCancel())}>
+          {/* #1133 R3-40 (Francis, 2026-12-19): icon left of each word. */}
+          <Icon name="cancel" size={20} />
           Cancel
         </button>
         <button type="submit" className="button-primary">
+          <Icon name="chevron" size={20} />
           Next: setting rules
         </button>
       </div>
