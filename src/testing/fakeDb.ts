@@ -3810,6 +3810,31 @@ export function createFakeDb(): FakeWorld {
     const tidy = category.replace(/[-_]+/g, ' ').trim();
     return tidy ? `${tidy.charAt(0).toUpperCase()}${tidy.slice(1)}` : 'Item';
   };
+  // Like private.face_category, private.line_true_category and private.shown_category (MG-4 ⚑ 1, #1034;
+  // …_pack10b_1034_1033_category_and_sent_back_word.sql): while "magic" is hidden a line carries its category's face
+  // ("magic-ring" → "ring"); its true category is its entry's when the line carries that category's face.
+  // Send back's words (MG-3 #1033, B1; private.sent_back_words): kept apart from the line and its log lines.
+  const sentBackWords: { event_id: unknown; campaign_id: unknown; owner_user_id: unknown; word: string }[] = [];
+  const faceCategory = (category: string) => category.split('-').filter((w) => w !== '' && w !== 'magic').join('-');
+  const wholeOfEntry = (entry: Row | undefined): Row | null =>
+    entry ? { ...((entry.data as Row) ?? {}), ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined) ?? {}) } : null;
+  const trueCategoryOf = (l: Row): string => {
+    const own = String(l.category ?? '');
+    const theirs = wholeOfEntry(entryOfLine(l))?.category;
+    const entryCategory = typeof theirs === 'string' ? theirs.slice(0, 60) : null;
+    return entryCategory !== null && entryCategory !== own && faceCategory(entryCategory) === own ? entryCategory : own;
+  };
+  const lineFacts = (line: Row, whole: Row | null) =>
+    hiddenFacts(
+      { identified: line.identified !== false, revealedFields: (line.revealed_fields as string[] | undefined) ?? [], details: (line.item_data as Row) ?? {}, chargesHidden: line.charges_hidden === true, category: String(line.category) },
+      whole,
+    ).map((f) => f.id as string);
+  /** The category the line's copy carries after a change (column and copy alike): the face's while "magic" stays hidden. */
+  const shownCategory = (data: Row, trueCategory: string, left: string[]): string => {
+    const category = left.includes('magic') ? faceCategory(trueCategory) : trueCategory;
+    if ('category' in data) data.category = category;
+    return category;
+  };
   const k22Rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     tell_item: (args, tag) => {
       const l = tables.inventory_lines.find((x) => x.id === args.line);
@@ -3870,8 +3895,11 @@ export function createFakeDb(): FakeWorld {
       }
       const revealed = [...((l.revealed_fields as string[] | undefined) ?? []), ...told.filter((t) => !((l.revealed_fields as string[] | undefined) ?? []).includes(t))];
       const after = { ...l, ...patch, item_data: data, revealed_fields: revealed };
-      if (facts(after).length === 0 && whole) for (const key of ['description', 'source']) if (key in whole) data[key] = whole[key];
-      changeRow('inventory_lines', l, { ...patch, item_data: data, revealed_fields: revealed }, tag);
+      const left = facts(after);
+      if (left.length === 0 && whole) for (const key of ['description', 'source']) if (key in whole) data[key] = whole[key];
+      // MG-4 ⚑ 1 (#1034): the true category once "magic" is told; the face's while it stays hidden.
+      const category = shownCategory(data, trueCategoryOf(l), left);
+      changeRow('inventory_lines', l, { ...patch, category, item_data: data, revealed_fields: revealed }, tag);
       return { data: told.length, error: null };
     },
     edit_item_look: (args, tag) => {
@@ -3880,7 +3908,7 @@ export function createFakeDb(): FakeWorld {
       if (isStale(l, args.seen_version)) return staleResult;
       const appears = String(args.appears_as ?? '').trim().slice(0, 200);
       const noticed = String(args.noticed ?? '').trim().slice(0, 2000);
-      changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, String(l.category)) } : {}) }, tag);
+      changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, trueCategoryOf(l)) } : {}) }, tag);
       return { data: null, error: null };
     },
     // Like public.untell_item (MG-1, B3; MG-1b, B5; newest body …_pack10b_1066_hidden_facts_both_rules.sql), in short: the GM takes told facts
@@ -3900,8 +3928,9 @@ export function createFakeDb(): FakeWorld {
       const data: Row = { ...((l.item_data as Row) ?? {}) };
       const back = (key: string) => (key in visible ? (data[key] = visible[key]) : delete data[key]);
       const patch: Row = {};
+      const trueCategory = trueCategoryOf(l);
       if (hiding.includes('name')) {
-        Object.assign(patch, { identified: false, name: String(l.appears_as ?? '') || singularOf(l.campaign_id, String(l.category)) });
+        Object.assign(patch, { identified: false, name: String(l.appears_as ?? '') || singularOf(l.campaign_id, trueCategory) });
         ['unitName', 'pluralName', 'value'].forEach(back);
       }
       if (hiding.includes('bonus')) {
@@ -3925,8 +3954,54 @@ export function createFakeDb(): FakeWorld {
         Object.assign(patch, { charges_hidden: true, charges_left: null, ...(total != null && l.charges_left != null ? { charges_used: Math.max(0, Number(total) - Number(l.charges_left)) } : {}) });
       }
       ['description', 'source', 'notes'].forEach(back);
-      changeRow('inventory_lines', l, { ...patch, item_data: data, revealed_fields: told.filter((f) => !hiding.includes(f)) }, tag);
+      const revealedAfter = told.filter((f) => !hiding.includes(f));
+      // MG-4 ⚑ 1 (#1034): "magic" hidden again puts the face's category back.
+      const category = shownCategory(data, trueCategory, lineFacts({ ...l, ...patch, item_data: data, revealed_fields: revealedAfter }, wholeOfEntry(entry)));
+      changeRow('inventory_lines', l, { ...patch, category, item_data: data, revealed_fields: revealedAfter }, tag);
       return { data: hiding.length, error: null };
+    },
+    // Like public.line_true_categories (MG-4 ⚑ 1, #1034): the GM's own read of the true category of each line whose copy
+    // carries a face's category; anyone else gets no row.
+    line_true_categories: (args) => {
+      if (!isGmOf(args.campaign)) return { data: [], error: null };
+      const rows = tables.inventory_lines
+        .filter((l) => l.campaign_id === args.campaign && (l.identified === false || ((l.revealed_fields as string[] | undefined) ?? []).includes('name')))
+        .map((l) => ({ line_id: l.id, category: trueCategoryOf(l), own: String(l.category ?? '') }))
+        .filter((r) => r.category !== r.own)
+        .map(({ line_id, category }) => ({ line_id, category }));
+      return { data: rows, error: null };
+    },
+    // Like public.decline_item (MG-3 #1033, B1): the GM sends a line back in one step, logged as inventory.decline with its
+    // full copy; a word (trimmed, at most 200 letters) is kept apart under that log line, never on the line; a retry of
+    // the same request changes nothing twice.
+    decline_item: (args, tag) => {
+      const l = tables.inventory_lines.find((x) => x.id === args.line);
+      if (!l) {
+        const gone = tables.events.filter((e) => e.target_table === 'inventory_lines' && e.target_id === args.line && e.after === null);
+        if (tag?.requestId && gone.some((e) => e.request_id === tag.requestId && e.actor_user_id === me())) return { data: null, error: null };
+        return gone.length > 0 ? staleResult : refused("You don't have permission to do that.");
+      }
+      if (!isGmOf(l.campaign_id)) return refused("You don't have permission to do that.");
+      if (isStale(l, args.seen_version)) return staleResult;
+      const said = String(args.word ?? '').trim().slice(0, 200);
+      tables.inventory_lines.splice(tables.inventory_lines.indexOf(l), 1);
+      log('inventory_lines', structuredClone(l), null, { type: 'inventory.decline', level: 'simple', requestId: tag?.requestId ?? crypto.randomUUID(), ...(tag?.part !== undefined ? { part: tag.part } : {}) });
+      if (said) {
+        const event = tables.events[tables.events.length - 1]!;
+        const owner = tables.actors.find((a) => a.id === l.actor_id && a.campaign_id === l.campaign_id)?.owner_user_id ?? null;
+        sentBackWords.push({ event_id: event.id, campaign_id: l.campaign_id, owner_user_id: owner, word: said });
+      }
+      return { data: null, error: null };
+    },
+    // Like public.sent_back_words (B1): the words the reader may read (the line's owner, the GM), oldest first, leaving
+    // out a decline that was undone.
+    sent_back_words: (args) => {
+      const undone = (id: unknown) =>
+        tables.events.some((r) => r.reverts_event_id === id && !tables.events.some((rr) => rr.reverts_event_id === r.id));
+      const rows = sentBackWords
+        .filter((w) => w.campaign_id === args.campaign && (isGmOf(w.campaign_id) || (w.owner_user_id !== null && w.owner_user_id === me())) && !undone(w.event_id))
+        .map((w) => ({ event_id: w.event_id, word: w.word }));
+      return { data: rows, error: null };
     },
   };
   // Like the database (supabase/migrations/…_m5b_weather_roll.sql): today's weather. The weather tables the campaign's
