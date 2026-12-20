@@ -70,14 +70,18 @@ export function factFields(whole: Record<string, unknown>): { label: string; fac
   });
 }
 
+const MAGIC_CATEGORY = /(^|-)magic(-|$)/;
+
 /**
  * Whether an item is magic, for "That it's magic" (⚑ 6): a magic category (the line's, or the entry's own: a hidden magic
- * item's line carries its category's face, MG-4 ⚑ 1, #1034), or any item with a bonus, powers or abilities.
+ * item's line carries its category's face, MG-4 ⚑ 1, #1034), or any item with a bonus, powers or abilities. A magic
+ * category has "magic" as any of its words ("magic-ring", "misc-magic"), as the spark reads it (packView.ts) and as
+ * private.is_magic does (review of PR 1060, second delta, finding 1).
  */
 export function isMagicItem(whole: Record<string, unknown>, category: string): boolean {
   return (
-    /^magic(-|$)/.test(category) ||
-    /^magic(-|$)/.test(typeof whole.category === 'string' ? whole.category : '') ||
+    MAGIC_CATEGORY.test(category) ||
+    MAGIC_CATEGORY.test(typeof whole.category === 'string' ? whole.category : '') ||
     'bonus' in whole ||
     (isRecord(whole.weapon) && ('magicBonus' in whole.weapon || 'bonusVs' in whole.weapon)) ||
     (isRecord(whole.armour) && ('magicBonus' in whole.armour || 'bonusVs' in whole.armour)) ||
