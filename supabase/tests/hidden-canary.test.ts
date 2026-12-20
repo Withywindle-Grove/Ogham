@@ -441,7 +441,7 @@ const KNOWN_LEAKS: Record<string, string> = {
   // Told, removed, then the removal undone: the line comes back with its true name off its face (not identified, the
   // name not among its told facts), while the log's lines of the removal and of the Undo still hold the true name, the
   // true category and the copy for both players. Found 20 Dec 2026, CI run 3 of PR 1501.
-  'item: tell > remove > undo': 'ticket to file: an Undo of a removal brings a told item back hidden, its log still told',
+  'item: tell > remove > undo': '#1510: an Undo of a removal brings a told item back hidden, its log still told',
 };
 
 const NOT_SWEPT: Record<string, string> = {
