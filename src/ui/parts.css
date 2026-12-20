@@ -373,6 +373,14 @@
   background: var(--sheet);
 }
 
+/* The favoured switch (MP-6 #994; 84-N2b): on, the track takes the favoured gold and its glow (the patron's favour);
+   the knob and its tick as the Switch's on. */
+.switch--favoured[aria-checked='true'] .switch__track {
+  border-color: var(--glow-favoured);
+  background: color-mix(in srgb, var(--glow-favoured) 70%, var(--sheet));
+  box-shadow: 0 0 var(--space-3) var(--line-hair) color-mix(in srgb, var(--glow-favoured) 70%, transparent);
+}
+
 /* The bare switch (tg-1, frame P1 of december/14): the track alone, centred in a 44 px target, the row naming it. */
 .switch--bare {
   flex: none;

@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PickMember } from '../modules/library/supplementList.ts';
 import { ToastHost } from './ToastHost.tsx';
-import { heldOrder, PickListRow, RuleClashCallout, RuleKeyCard, RuleRow, RuleSourceGroup, segmentLabels, switchChoices, type RuleChoice } from './ruleRows.tsx';
+import { heldOrder, PickListRow, RuleClashCallout, RuleKeyCard, RulePresetPreview, RuleRow, RuleSourceGroup, segmentLabels, switchChoices, type RuleChoice } from './ruleRows.tsx';
 
 afterEach(cleanup);
 
@@ -276,8 +276,9 @@ describe('a rule card folds (rc-fold)', () => {
     expect(container.querySelector('.creation-callout')).toBeNull();
   });
 
-  // Purpose: a tap on the folded line opens the card's box, "Two packs offer it; one choice counts." first without the
-  // topic again (fix 2), then every pack's every choice; a pick inside doesn't fold it; a second tap closes it.
+  // Purpose: a tap on the folded line opens the card's box without the topic again (fix 2) and without "Two packs offer
+  // it; one choice counts." (behind the ⓘ beside the line since #1133 C, R4-30), then every pack's every choice; a pick
+  // inside doesn't fold it; a second tap closes it.
   it('opens on a tap, showing every choice, and closes again', async () => {
     const onPick = vi.fn();
     const user = userEvent.setup();
@@ -285,7 +286,8 @@ describe('a rule card folds (rc-fold)', () => {
     await user.click(screen.getByRole('button', { name: /^Initiative ties, / }));
     const box = screen.getByRole('group', { name: 'Choice for initiative ties' });
     const card = within(box);
-    expect(box.querySelector('.creation-callout__text')?.textContent).toBe('Two packs offer it; one choice counts.');
+    expect(box.querySelector('.creation-callout__text')).toBeNull();
+    expect(box.textContent).not.toMatch(/packs offer it/i);
     expect(box.textContent).not.toMatch(/initiative ties/i);
     expect(card.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
       'Fen Rules, Roll again until someone wins',
@@ -338,7 +340,8 @@ describe('a rule card folds (rc-fold)', () => {
     expect(line.getAttribute('aria-expanded')).toBe('true');
     const box = screen.getByRole('group', { name: 'New choice for initiative ties' });
     const card = within(box);
-    expect(box.querySelector('.creation-callout__text')?.textContent).toBe('Two packs offer it; one choice counts for the campaign:');
+    // The line stands behind the ⓘ beside the card's line (#1133 C, R4-30), not in the box.
+    expect(box.textContent).not.toMatch(/packs offer it/i);
     expect(card.getAllByRole('button').map((b) => b.textContent)).toEqual(['Reed Zine, The GM decides', 'Fen Rules, Roll again until someone wins']);
     expect(card.getByText('Now: Fen Rules, Roll again until someone wins (on top).')).toBeTruthy();
     await user.click(line);
@@ -432,6 +435,15 @@ describe('a pick list (C3; 56-2)', () => {
     ]);
   });
 
+  // Purpose (#1133 C, R3-23): Allow all and Allow none each draw their icon (the tick, the cancel) at the left of their words.
+  it('draws Allow all and Allow none with their icons', async () => {
+    const user = renderList({ onSave: () => true });
+    const sheet = await openList(user);
+    for (const name of ['Allow all 4', 'Allow none']) {
+      expect(sheet.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    }
+  });
+
   // Purpose: three switches, then closing, give no toast (an on/off control, page 92 part 2, 92-6): the row's count
   // says it and the row glows once; closing a visit that changed nothing leaves the row unlit.
   it('three switches then close: no toast; the count changes and the row glows once', async () => {
@@ -472,5 +484,43 @@ describe('a pick list (C3; 56-2)', () => {
     await again.click(screen.getByRole('button', { name: /^Kin-classes: / }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(told).toEqual(['This campaign is retired.']);
+  });
+});
+
+describe('#1133 C, group a: the rule cards and the presets pop-up', () => {
+  const two = [
+    { label: 'Fen Rules', ticked: 'again', onPick: vi.fn(), choices: [{ id: 'again', name: 'Roll again' }] },
+    { label: 'Reed Zine', ticked: null, onPick: vi.fn(), choices: [{ id: 'gm', name: 'The GM decides' }] },
+  ];
+
+  // Purpose (R4-30): a rule two packs offer says "Two packs offer it; one choice counts." only from the ⓘ beside its
+  // line, folded or open.
+  it('opens "Two packs offer it" from the ⓘ beside a rule card’s line', async () => {
+    const user = userEvent.setup();
+    render(<RuleKeyCard topic="initiative ties" packs={two} />);
+    expect(screen.queryByText(/packs offer it/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Two packs offer it; one choice counts.' }));
+    expect(within(screen.getByRole('dialog', { name: 'Initiative ties' })).getByText('Two packs offer it; one choice counts.')).toBeTruthy();
+  });
+
+  // Purpose (R4-30): the New choice card's "… one choice counts for the campaign" opens from its ⓘ, not its box.
+  it('opens the New choice card’s line from its ⓘ', async () => {
+    const user = userEvent.setup();
+    const offers = [
+      { label: 'Reed Zine, The GM decides', onOpen: vi.fn() },
+      { label: 'Fen Rules, Roll again', onOpen: vi.fn() },
+    ];
+    render(<RuleClashCallout title="New choice for initiative ties" topic="initiative ties" now={{ pack: 'Fen Rules', choice: 'Roll again' }} offers={offers} />);
+    expect(screen.queryByText(/packs offer it/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Two packs offer it; one choice counts for the campaign.' }));
+    expect(screen.getByRole('dialog', { name: 'New choice for initiative ties' }).textContent).toContain('Two packs offer it; one choice counts for the campaign.');
+  });
+
+  // Purpose (R3-24): the presets pop-up's Use and Not now draw their icons at the left of their words.
+  it('draws the presets pop-up’s Use and Not now with their icons', () => {
+    render(<RulePresetPreview name="Marsh rules" moves={[{ name: 'Lantern oil', from: 'Off', to: 'On' }]} onUse={() => {}} onClose={() => {}} />);
+    for (const name of ['Use Marsh rules', 'Not now']) {
+      expect(screen.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    }
   });
 });

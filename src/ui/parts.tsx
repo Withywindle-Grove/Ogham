@@ -360,13 +360,16 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * state with the Selected wash and a soft glow when on; a screen reader hears the name, "switch" and its state.
  * Variant **bare switch** (tg-1, frame P1 of december/14): the track alone, a 44 px target, its name read aloud only,
  * where the row beside it already says what it turns (a light's lit or out).
+ * Variant **favoured switch** (MP-6 #994; page 84, 84-N2b): on, the track glows gold (`--glow-favoured`), the patron's
+ * favour; the GM's "Favoured" in the patron's pop-up.
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
+  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}`;
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={props.bare ? 'switch switch--bare' : 'switch'} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
       <span className="switch__track" aria-hidden="true">
         <span className="switch__thumb" data-mark={on ? 'tick' : 'cross'}>

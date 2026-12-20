@@ -6,7 +6,8 @@
 //     book table, "XP from the GM", Who shares as the marching order's party circles in their toggle variant, each
 //     saying its share in words. Right: "The split" as a book table (Who, Share, Bonus, Gets) and the sum line under it.
 //     The foot: what is given out in words, and the one accent, "Give out 259 XP": one request, one log line, a toast
-//     with Undo. With nothing waiting it says what fills it (75-M2). One column on a phone, the foot kept (75-P1).
+//     with Undo. With nothing waiting it says "Nothing waiting." (75-M2), what fills it behind ⓘ (R4-42). One column on
+//     a phone, the foot kept (75-P1).
 //   XpFromGm: "XP from the GM"'s pop-up: How much and Why, a line into party XP (xp.addToParty, the GM's source).
 //   LU5 (#828; 75-B3, 75-M1): a tap anywhere on a row of the split opens where-from (WhereFromPopUp); the one-level cap
 //     by the campaign's session (B3, loadSessionXp), "Capped, N lost" under the name and Keep beside the figure, which

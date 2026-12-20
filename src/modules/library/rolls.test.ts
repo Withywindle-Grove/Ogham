@@ -2,7 +2,7 @@
 // ("Save vs river", the Reed rules), invented numbers.
 import { describe, expect, it } from 'vitest';
 import { isDieSize } from '../../ui/dice.tsx';
-import { ROLL_DICE, readRoll, rollDie, rollInForce, saveOwnLine, savesLine, scoresLine } from './rolls.ts';
+import { ROLL_DICE, readRoll, rollDie, rollInForce, saveOwnLine, saveShortLine, savesLine, scoresLine } from './rolls.ts';
 import { abilityRollLine, ROLL_TYPES, skillsLine } from './rolls.ts';
 
 /** An invented rules set, with `rolls` when given. */
@@ -28,6 +28,16 @@ describe('the Saves line (sv-1)', () => {
     // A save not worked out ("—") or no roll for saves: no line.
     expect(saveOwnLine([reed({ save: over })], '—')).toBeNull();
     expect(saveOwnLine([reed()], 16)).toBeNull();
+  });
+
+  // Purpose: the Magic tab's Spell save figure is the short form "Roll d20: 13+ saves." (84-R1), "12 or lower" where low
+  // rolls save, and none where the rules carry no roll for saves or the number is not worked out.
+  it('the Spell save figure in short: "Roll d20: 13+ saves."', () => {
+    expect(saveShortLine([reed({ save: over })], 13)).toEqual({ die: 'd20', sides: 20, words: 'Roll d20: 13+ saves.' });
+    expect(saveShortLine([reed({ save: over })], ' 9 ')?.words).toBe('Roll d20: 9+ saves.');
+    expect(saveShortLine([reed({ save: under })], 12)?.words).toBe('Roll d20: 12 or lower saves.');
+    expect(saveShortLine([reed({ save: over })], '—')).toBeNull();
+    expect(saveShortLine([reed()], 13)).toBeNull();
   });
 });
 

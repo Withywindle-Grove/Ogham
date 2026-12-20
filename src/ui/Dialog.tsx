@@ -260,6 +260,7 @@ export function Dialog({
   table = false,
   headAction,
   titleIcon,
+  titleMark,
   bookHeading = false,
   picture = false,
   over,
@@ -311,6 +312,11 @@ export function Dialog({
    * screen reader (the title's words name the pop-up); a container's sheet on the Pack tab shows its bag.
    */
   titleIcon?: ReactNode;
+  /**
+   * Variant "Title mark" (page 84, frames 84-N1 and 84-N1b; MP-5 #993): a mark after the title's words, read with them
+   * (the patron's mask, read "Favoured" or "Disfavoured"); a long title wraps before it.
+   */
+  titleMark?: ReactNode;
   /** The title as a book's heading (dec-10 S3, cs-4): an entry in the book format, inside creation's book type. */
   bookHeading?: boolean;
   /**
@@ -453,7 +459,7 @@ export function Dialog({
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} large={largeTitle} />
+          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
@@ -557,7 +563,7 @@ export function Dialog({
               </button>
             )
           )}
-          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} large={largeTitle} />
+          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
@@ -586,11 +592,12 @@ export function GotItFoot({ onClose, action }: { onClose: () => void; /** A plai
 }
 
 /** The head's title; with `over`, the small line over it (the picture pop-up's place name), read as one heading. */
-function Title({ label, over, bookHeading, plain = false, icon, large = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean; icon?: ReactNode; large?: boolean }) {
+function Title({ label, over, bookHeading, plain = false, icon, mark, large = false }: { label: string; over?: ReactNode; bookHeading: boolean; plain?: boolean; icon?: ReactNode; mark?: ReactNode; large?: boolean }) {
   const title = (
-    <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}${icon ? ' dialog__title--icon' : ''}${large ? ' dialog__title--large' : ''}`}>
+    <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}${icon || mark ? ' dialog__title--icon' : ''}${large ? ' dialog__title--large' : ''}`}>
       {icon}
-      {label}
+      {mark ? <span className="dialog__title-words">{label}</span> : label}
+      {mark}
     </h2>
   );
   if (!over) return title;

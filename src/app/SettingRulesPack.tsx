@@ -20,6 +20,7 @@ import { registry } from './services.ts';
 import { MoreMenu } from '../ui/MoreMenu.tsx';
 import { CloseButton, WarningLine } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 
 /** Runs a command, then shows its message (true) or its problem (false). */
 export type Run = (action: () => Promise<{ ok: boolean; message?: string }>, message: string) => Promise<boolean>;
@@ -196,9 +197,12 @@ export function SettingRulesPack({
                   )
                 }
               >
+                {/* #1133 C, R3-31 (Francis, 2026-12-19: "take your advice"): the bin and the cancel at the left of their words. */}
+                <Icon name="delete" size={20} />
                 Remove
               </button>
               <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => setRemoving(false)}>
+                <Icon name="cancel" size={20} />
                 Cancel
               </button>
             </ButtonGroup>
@@ -208,17 +212,21 @@ export function SettingRulesPack({
         <div className="setting-rules__actions">
           {link.campaignHomebrew && (
             <button type="button" className="button-secondary button-secondary--small" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+              {/* #1133 C, R3-30: each of the row's buttons with its icon at the left of its words. */}
+              <Icon name="open-book" size={20} />
               What's in it
             </button>
           )}
           {options.length > 0 && (
             <button type="button" className="button-secondary button-secondary--small" onClick={() => setShowOptions(true)}>
+              <Icon name="scales" size={20} />
               Optional rules{changed > 0 ? `, ${changed} changed` : ''}
             </button>
           )}
           {own && !retired && <UpdateButton pack={own} busy={busy} onFile={(event) => onUpdateFile(own, event)} />}
           {offer?.packId !== link.packId && layoutFields(packEntries).length > 0 && (
             <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => layouts.onOffer(link.packId, link.name, packEntries)}>
+              <Icon name="sheet" size={20} />
               Sheet layout
             </button>
           )}
@@ -246,6 +254,7 @@ export function SettingRulesPack({
           )}
           {!retired && (
             <button type="button" className="button-secondary button-secondary--small" aria-label={`Remove ${link.name} from this campaign`} onClick={() => setRemoving(true)}>
+              <Icon name="delete" size={20} />
               Remove
             </button>
           )}
@@ -369,7 +378,9 @@ function HomebrewContents({
       {offer?.inHomebrew && <SheetLayoutOffer offer={offer} busy={busy} onUse={layouts.onUse} onCancel={layouts.onCancel} />}
       <div className="setting-rules__actions">
         <ButtonGroup>
+          {/* #1133 C, R3-32: the edit and the sheet at the left of their words. */}
           <button type="button" className="button-secondary" onClick={editFields}>
+            <Icon name="edit" size={20} />
             Edit character fields
           </button>
           {!offer?.inHomebrew &&
@@ -382,6 +393,7 @@ function HomebrewContents({
                 aria-busy={busy}
                 onClick={() => layouts.onOffer(pack.packId, pack.name, entries.filter((e) => e.packId === pack.packId), true)}
               >
+                <Icon name="sheet" size={20} />
                 Use this sheet layout
               </button>
             ))}
@@ -398,6 +410,7 @@ function UpdateButton({ pack, busy, onFile }: { pack: LibraryPack; busy: boolean
     <span className="setting-rules__update">
       {blocked.sheet}
       <label htmlFor={id} className="button-secondary button-secondary--small setting-rules__file-button">
+        <Icon name="refresh" size={20} />
         Update from a new file
       </label>
       <input
@@ -446,9 +459,11 @@ function SheetLayoutOffer({ offer, busy, onUse, onCancel }: { offer: LayoutOffer
       <div className="setting-rules__actions">
         <ButtonGroup>
           <button type="button" className="button-secondary" aria-busy={busy} onClick={onUse}>
+            <Icon name="sheet" size={20} />
             Use this sheet layout
           </button>
           <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={onCancel}>
+            <Icon name="cancel" size={20} />
             Not now
           </button>
         </ButtonGroup>
