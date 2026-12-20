@@ -9,8 +9,18 @@ import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
 import './Campaigns.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
+import { Dialog } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoButton } from '../ui/parts.tsx';
 
 /** What a campaign page needs to open before its own screens exist. */
+/** The picker's words (#1133 R4-1, R4-2, Francis 2026-12-19): one fact on the face, the how-to behind an ⓘ. */
+export const CAMPAIGNS_WORDS = {
+  empty: 'No campaigns yet.',
+  emptyHow: 'Start one as GM, or enter an invite code from your GM.',
+  aboutNew: 'You can be the GM in one campaign and a player in another. Each is kept separate.',
+} as const;
+
 export interface OpenCampaign {
   id: string;
   name: string;
@@ -37,6 +47,7 @@ export function CampaignPicker({
 }) {
   const [campaigns, setCampaigns] = useState<CampaignSummary[] | null | 'error'>(null);
   const [version, setVersion] = useState(0);
+  const [aboutNew, setAboutNew] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -93,7 +104,8 @@ export function CampaignPicker({
       )}
       {Array.isArray(campaigns) && campaigns.length === 0 && (
         <>
-          <p className="picker__empty">No campaigns yet. Start one as GM, or enter an invite code from your GM.</p>
+          {/* #1133 R4-1 (Francis, 2026-12-19): the how-to went behind the invite code's ⓘ. */}
+          <p className="picker__empty">{CAMPAIGNS_WORDS.empty}</p>
         </>
       )}
       {Array.isArray(campaigns) && campaigns.some((c) => !c.retiredAt) && (
@@ -105,11 +117,19 @@ export function CampaignPicker({
           <CampaignRows db={db} campaigns={campaigns.filter((c) => c.retiredAt)} onOpen={onOpen} />
         </details>
       )}
-      <button type="button" className="picker__new" onClick={onNew}>
-        + Start a new campaign (as GM)
-      </button>
-      <InviteCodeBox onCode={onInviteCode} />
-      <p className="picker__note">You can be the GM in one campaign and a player in another. Each is kept separate.</p>
+      {/* #1133 R4-2 (Francis, 2026-12-19): the note on GM and player went behind an ⓘ beside the button. */}
+      <div className="picker__new-row">
+        <button type="button" className="picker__new" onClick={onNew}>
+          + Start a new campaign (as GM)
+        </button>
+        <InfoButton label="Start a new campaign" onOpen={() => setAboutNew(true)} />
+      </div>
+      <InviteCodeBox onCode={onInviteCode} about={Array.isArray(campaigns) && campaigns.length === 0 ? CAMPAIGNS_WORDS.emptyHow : undefined} />
+      {aboutNew && (
+        <Dialog label="Start a new campaign" onClose={() => setAboutNew(false)}>
+          <p className="reading">{CAMPAIGNS_WORDS.aboutNew}</p>
+        </Dialog>
+      )}
     </section>
   );
 }
@@ -150,9 +170,11 @@ function CampaignRows({ db, campaigns, onOpen }: { db: Db; campaigns: CampaignSu
   );
 }
 
-export function InviteCodeBox({ onCode }: { onCode: (code: string) => void }) {
+/** `about`: words an ⓘ beside the label opens (#1133 R4-1: the empty list's how-to). */
+export function InviteCodeBox({ onCode, about }: { onCode: (code: string) => void; about?: string }) {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [showAbout, setShowAbout] = useState(false);
 
   function lookUp(event: FormEvent) {
     event.preventDefault();
@@ -167,9 +189,12 @@ export function InviteCodeBox({ onCode }: { onCode: (code: string) => void }) {
   return (
     // A standing form: while its box is empty it doesn't hold a new version of the app back (appUpdates.ts).
     <form className="invite-box" data-standing-form="" onSubmit={lookUp} noValidate>
-      <label className="label" htmlFor="invite-code">
-        Have an invite code?
-      </label>
+      <span className="invite-box__label-row">
+        <label className="label" htmlFor="invite-code">
+          Have an invite code?
+        </label>
+        {about && <InfoButton label="Have an invite code?" said="About invite codes" onOpen={() => setShowAbout(true)} />}
+      </span>
       <div className="invite-box__row">
         <input
           id="invite-code"
@@ -194,6 +219,11 @@ export function InviteCodeBox({ onCode }: { onCode: (code: string) => void }) {
         <p id="invite-code-error" className="form-error" role="alert">
           {error}
         </p>
+      )}
+      {showAbout && about && (
+        <Dialog label="Have an invite code?" onClose={() => setShowAbout(false)}>
+          <p className="reading">{about}</p>
+        </Dialog>
       )}
     </form>
   );
@@ -303,10 +333,13 @@ export function JoinCampaign({
           <p>First, make your character.</p>
           <ErrorToast message={error} />
           <div className="footer-buttons">
+            {/* #1133 R3-1 (Francis, 2026-12-19): icon left of each word. */}
             <button type="button" className="button-secondary" aria-busy={busy} onClick={onCancel}>
+              <Icon name="cancel" size={20} />
               Not now
             </button>
             <button type="button" className="button-primary" aria-busy={busy} onClick={() => void join()}>
+              <Icon name="players" size={20} />
               {busy ? 'Joining…' : 'Join'}
             </button>
           </div>

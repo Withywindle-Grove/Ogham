@@ -1,4 +1,0 @@
-- 2026-12-19 — [ui] Memorise for a class with no casting kind (MP-3, #991; page 84, 84-C1): such a class keeps Prepare for now — Francis, 19 Dec 2026, 18:04 UTC
-- 2026-12-19 — [ui] [words] Memorise's level heading (84-C1): "Level 1, 3 a day" as built; the book's name in it comes with loop 9c — Francis, 19 Dec 2026, 18:04 UTC
-- 2026-12-19 — [ui] Memorise and the Magic tab's switch (84-C1, 84-R1): ✕ drops the unsaved choice; nothing saves until the foot (Memorise or Same as today). The rule names no rest time — Francis, 19 Dec 2026, 18:09 UTC
-- 2026-12-19 — [ui] [words] The book not at hand (84-C2): the Notice leaves "marked lost since …" out; loop 9c adds the date — Francis, 19 Dec 2026, 18:09 UTC

@@ -16,6 +16,7 @@ import { CreationLoading, CreationStep, EntryPanel, ReviewSections, type ReviewP
 import { WarningLine } from '../ui/parts.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { loadEquipContext, type EquipContext } from './EquipWarning.tsx';
 import { Breakdown } from '../ui/parts.tsx';
 import { ToFinishCard } from '../ui/organisms.tsx';
@@ -190,6 +191,8 @@ export function CreationReview({
                 void send();
               }}
             >
+              {/* #1133 R3-9 (Francis, 2026-12-19): icon left of each word. */}
+              <Icon name="refresh" size={20} />
               Try again
             </button>
             <button
@@ -200,6 +203,7 @@ export function CreationReview({
                 onLeave();
               }}
             >
+              <Icon name="exit-door" size={20} />
               Save and leave
             </button>
           </div>
@@ -223,6 +227,8 @@ export function CreationReview({
                   void onStartOver(data);
                 }}
               >
+                {/* #1133 R3-10 (Francis, 2026-12-19): Start over takes the turned-back arrow; Keep going has no icon that fits. */}
+                <Icon name="anticlockwise-rotation" size={20} />
                 Start over
               </button>
             </ButtonGroup>

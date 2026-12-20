@@ -3,8 +3,8 @@
 // "Location view"), clicked through against the stand-in database with the invented Mirewalk rules:
 //   the GM's wilderness day puts the time strip and the day controls in one column and the place card and marching
 //   order in the other (side by side on a landscape tablet, stacked below that);
-//   the GM adds a picture to the place from the device (hidden, no toast), shows it with its own eye (ruled B, no
-//   toast), and the log's Undo takes it off again; a player's place line shows the picture only when the scene gives them one;
+//   the GM's place page has no "+ Picture" (gpp-1); a place's picture is hidden, with no toast, the GM shows it with its
+//   own eye (ruled B, no toast), and the log's Undo takes it off again; a player's place line shows the picture only when the scene gives them one;
 //   a Move that sets off a check (alsoWhen) puts its Hit / Miss line on the time strip's card; its Undo takes it off.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
@@ -15,6 +15,8 @@ import { forgetFileLinks } from '../core/files.ts';
 import { undoChange } from '../core/undo.ts';
 import { registry } from './services.ts';
 import { mireRules } from '../modules/expedition/fixtures.ts';
+import { addPlacePicture, setPlacePicture } from '../modules/expedition/placePicture.ts';
+import type { Place } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -74,6 +76,21 @@ async function openScene(who: string) {
   return user;
 }
 
+/**
+ * Moss Landing's picture, put on by the two commands "+ Picture" ran (place.addPicture, then place.setPicture): the GM's
+ * place page has no "+ Picture" since gpp-1 (gm-place-page GP3, #1387), and the picture's row and pop-up stay.
+ */
+async function addPicture(gm: string) {
+  const landing = world.tables.places.find((p) => p.name === 'Moss Landing')!;
+  const campaignId = String(world.tables.campaigns[0]!.id);
+  const me = { id: gm, roles: { [campaignId]: 'gm' as const } };
+  const place = { id: String(landing.id), name: 'Moss Landing' } as Place;
+  const added = await runCommand(registry, world.db, me, addPlacePicture, { campaignId, place, image: new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }) });
+  if (!added.ok) throw new Error(added.message);
+  const linked = await runCommand(registry, world.db, me, setPlacePicture, { campaignId, place, assetId: added.value });
+  if (!linked.ok) throw new Error(linked.message);
+}
+
 const toastUndo = async (text: string | RegExp) => within((await screen.findByText(text)).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
 
 /** Move with a terrain, an optional route and a place name. */
@@ -87,18 +104,18 @@ async function move(user: ReturnType<typeof userEvent.setup>, terrain: RegExp, r
 }
 
 describe('The wilderness day layout (build order 7)', () => {
-  // Purpose: on the GM's wilderness day the time strip heads the day controls (travel card) in the first column, and
-  // the place card with the marching order sit in the second column; the CSS puts them side by side from 1024 px.
-  it('puts the time strip and the travel card in one column, the place and the marching order in the other', async () => {
+  // Purpose: on the GM's wilderness day the day controls (travel card) stand in the first column, and the place card
+  // with the marching order in the second; the CSS puts them side by side from 1024 px. The procedure strip left the
+  // GM's band during an expedition (gpp-5, #1385; 93-18C), so neither column has it.
+  it('puts the travel card in one column, the place and the marching order in the other, and no strip', async () => {
     const { gm } = table();
     await openScene(gm);
     const layout = (await screen.findByRole('region', { name: "The party's travel" })).closest('.groups-layout') as HTMLElement;
     expect(layout.className).toContain('groups-layout--day');
     const [main, side] = [layout.querySelector('.groups-layout__main') as HTMLElement, layout.querySelector('.groups-layout__side') as HTMLElement];
     expect(within(main).getByRole('region', { name: "The party's travel" })).toBeTruthy();
-    // The time strip (its procedure strip, S7's "Sequence of play") leads the first column.
-    expect(within(main).getByRole('group', { name: 'Sequence of play' })).toBeTruthy();
-    expect(within(side).queryByRole('group', { name: 'Sequence of play' })).toBeNull();
+    // The procedure strip (S7's "Sequence of play") is in neither column (gpp-5).
+    expect(within(layout).queryByRole('group', { name: 'Sequence of play' })).toBeNull();
     expect(within(side).getByRole('region', { name: 'Where the party is' }) && within(layout).getByRole('region', { name: 'The place and the marching order' })).toBeTruthy();
     expect(within(side).getByRole('list', { name: 'Marching order, front to back' })).toBeTruthy();
     expect(within(main).queryByRole('list', { name: 'Marching order, front to back' })).toBeNull();
@@ -106,20 +123,21 @@ describe('The wilderness day layout (build order 7)', () => {
 });
 
 describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
-  // Purpose: the GM's place card offers + Picture for a place with none; a picture from the device is uploaded as the
-  // place's own (an asset of kind 'place', the GM's), made its picture piece hidden, shown on the card with its own
-  // eye, with no toast (page 92 part 2, 92-7); the eye shows it to the party with no toast too (92-6); the log's Undo
-  // of the upload takes the picture off again.
-  it('+ Picture uploads a picture, hidden, with its own eye and no toast; the eye shows it; the log’s Undo takes it off', async () => {
+  // Purpose: the GM's place page has no "+ Picture" (gpp-1); a picture the GM put on the place is the place's own (an
+  // asset of kind 'place', the GM's), its picture piece hidden, shown on the card with its own eye, with no toast (page
+  // 92 part 2, 92-7); the eye shows it to the party with no toast too (92-6); the log's Undo of the add takes the
+  // picture off again.
+  it('no + Picture; a place’s picture is hidden, with its own eye and no toast; the eye shows it; the log’s Undo takes it off', async () => {
     const { gm } = table();
     const user = await openScene(gm);
     await move(user, /Bog, 3/, null, 'Moss Landing');
     await screen.findByRole('heading', { name: 'Moss Landing' });
-    expect(screen.getByRole('button', { name: '+ Picture' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '+ Picture' })).toBeNull();
 
-    await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
+    await addPicture(gm);
     await screen.findByRole('button', { name: 'Picture: open it' });
-    expect(document.querySelector('.toast')).toBeNull();
+    // No toast of the picture's own (the Move's may still stand).
+    expect(document.querySelector('.toast')?.textContent ?? '').not.toMatch(/picture/i);
     const landing = world.tables.places.find((p) => p.name === 'Moss Landing')!;
     const pictureOf = () => world.tables.place_pieces.find((pc) => pc.place_id === landing.id && pc.kind === 'picture' && !pc.undone);
     await waitFor(() => expect(pictureOf()).toBeTruthy());
@@ -157,7 +175,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     const user = await openScene(gm);
     await move(user, /Bog, 3/, null, 'Moss Landing');
     await screen.findByRole('heading', { name: 'Moss Landing' });
-    await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
+    await addPicture(gm);
     await screen.findByRole('button', { name: 'Picture: open it' });
     const landing = world.tables.places.find((p) => p.name === 'Moss Landing')!;
     const pictureOf = () => world.tables.place_pieces.find((pc) => pc.place_id === landing.id && pc.kind === 'picture' && !pc.undone);
@@ -210,7 +228,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     const user = await openScene(gm);
     await move(user, /Bog, 3/, null, 'Moss Landing');
     await screen.findByRole('heading', { name: 'Moss Landing' });
-    await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
+    await addPicture(gm);
     await screen.findByRole('button', { name: 'Picture: open it' });
     const row = (await screen.findByRole('button', { name: 'Picture: open it' })).closest('li') as HTMLElement;
     fireEvent.error(row.querySelector('img')!);
@@ -241,7 +259,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     const user = await openScene(gm);
     await move(user, /Bog, 3/, null, 'Moss Landing');
     await screen.findByRole('heading', { name: 'Moss Landing' });
-    await user.upload(screen.getByLabelText('Choose a picture'), new File(['heron'], 'landing.jpg', { type: 'image/jpeg' }));
+    await addPicture(gm);
     await screen.findByRole('button', { name: 'Picture: open it' });
     await user.click(await screen.findByRole('button', { name: 'Picture: open it' }));
     const pop = await screen.findByRole('dialog', { name: 'Picture' });

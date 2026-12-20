@@ -63,7 +63,9 @@ for (const size of WIDTHS) {
         // stopping at the first made the later ones look as if they came and went between runs.
         for (const section of await allOf(page.locator('.gallery__section'), { atLeast: 1 })) {
           const id = await section.getAttribute('id');
-          await expect.soft(section).toHaveScreenshot(`${size.name}-${theme}-${id}.png`, { maxDiffPixelRatio: 0.002 });
+          // 15 s, not the 5 s default (PR 1439, the driver's ruling): a tall section that changed is retaken until two
+          // shots match, and one shot of the tablet's long tables takes seconds in CI WebKit. Nothing compared changes.
+          await expect.soft(section).toHaveScreenshot(`${size.name}-${theme}-${id}.png`, { maxDiffPixelRatio: 0.002, timeout: 15_000 });
         }
       });
     });

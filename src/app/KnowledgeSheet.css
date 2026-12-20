@@ -88,7 +88,7 @@
   cursor: pointer;
 }
 
-/* The chevron points down folded, up open (as the book's own fold, BookTextFold). */
+/* The chevron points down folded, up open. */
 .knowledge-fold__chevron .icon {
   transform: rotate(90deg);
 }

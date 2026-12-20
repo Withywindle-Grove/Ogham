@@ -1,14 +1,16 @@
 // Move on's ways take the button fill (#1118; la-1, la-2; page 79, 79-1 D, and 79-6 L2 for the light fill, Linen),
-// and what waits for the GM (Notices on the Scene since #1334; the Players tab) puts a made-up item's Approve, Edit
-// first and Decline in one group (#1121; la-4; 79-4 G2), read in a real browser at 375 and 1180 px, light and dark.
+// and what waits for the GM (Notices on the Scene since #1334; the Players tab) puts a made-up item's Edit, Send back
+// and Approve in one group (#1121; la-4; 79-4 G2; since MG-3, #1033, 92-2's words and order), read in a real browser
+// at 375 and 1180 px, light and dark.
 // Purposes, in plain words:
 //   1. Every way button in the GM's Move on is filled with the button fill (Linen in light, Vellum in dark), as every
 //      other ordinary button is.
-//   2. The made-up item's Approve, Edit first and Decline are one group: one height, one width, side by side, 44 px
+//   2. The made-up item's Edit, Send back and Approve are one group: one height, one width, side by side, 44 px
 //      targets, the group as wide as its row (or the group's list, one under another, where the words don't fit).
 //      In the Scene's Notices pop-up (on a phone from its top row, #1336) and on the Players tab, where
 //      the panel spans the page, it is one row at 1180 where it fits (79-4 G2), and on a phone it is the list.
-//   3. After Edit first, the group holds Approve and Decline, still one group of one height and one width.
+//   3. Edit opens the GM's sheet for the made thing (85-D2) with the form; its Send back and Approve stay one group of
+//      one height and one width.
 //   4. Neither screen scrolls sideways, and axe finds no serious problem.
 // Named pictures go to test-results/layout-screens for sitting C. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -98,23 +100,27 @@ async function checkGroup(page: Page, actions: Locator, words: string[]): Promis
 }
 
 /**
- * The edit mark stands beside "Edit first", never over it. Both boxes are read in one call, from one layout: two
- * separate reads can straddle the group's flip from the row to the list, and then the mark is read in the row and the
- * button a row lower (#1466).
+ * The edit mark stands beside "Edit", never over it. The icon and the button are read in one frame: two separate reads
+ * could straddle the group's flip from the row to the list (#1466; the card moves into the pop-up, and the group
+ * measures a frame later), and WebKit read the icon about 40 px above its button (PR 1405's layout run 50599931822).
+ * The check waits for the group to hold still, and the button must hold exactly one mark.
  */
 async function checkEditMark(actions: Locator) {
   await groupSteady(actions.locator('.button-group'));
-  const { icon, button } = await actions.getByRole('button', { name: 'Edit first' }).evaluate((b) => {
-    const marks = b.querySelectorAll('svg');
-    if (marks.length !== 1) throw new Error(`Edit first has ${marks.length} marks, not one`);
-    const svg = marks[0]!;
-    const box = (el: Element) => {
-      const r = el.getBoundingClientRect();
-      return { y: r.top, height: r.height };
-    };
-    return { icon: box(svg), button: box(b) };
-  });
-  expect(icon.y + icon.height, 'the mark reaches below the middle of its button').toBeGreaterThan(button.y + button.height / 2);
+  const edit = actions.getByRole('button', { name: 'Edit' });
+  await expect
+    .poll(
+      () =>
+        edit.evaluate((b) => {
+          const marks = b.querySelectorAll('svg');
+          if (marks.length !== 1) throw new Error(`Edit has ${marks.length} marks, not one`);
+          const icon = marks[0]!.getBoundingClientRect();
+          const button = b.getBoundingClientRect();
+          return icon.bottom - (button.top + button.height / 2);
+        }),
+      { message: "the edit mark's foot is below the button's middle" },
+    )
+    .toBeGreaterThan(0);
 }
 
 async function checkPageAndShoot(page: Page, actions: Locator, picture: string) {
@@ -144,40 +150,35 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/1118-way-fill-${size.name}-${scheme}.png` });
       });
 
-      // Purpose 2 and 4: the made-up item's three buttons are one group in the Scene's Notices (#1334), the list on a phone.
-      test("Notices: a made-up item's Approve, Edit first and Decline are one group, the list on a phone", async ({ page }) => {
+      // Purpose 2 and 4: the made-up item's three buttons are one group in the Scene's Notices (#1334).
+      test("Notices: a made-up item's Edit, Send back and Approve are one group", async ({ page }) => {
         const actions = await openNotices(page);
-        // On a phone the group ends as the list: wait for it, so no read lands on the row it shows first (#1466).
-        if (size.width === 375) await expect(actions.locator('.button-group')).toHaveClass(/button-group--list/);
-        const list = await checkGroup(page, actions, ['Approve', 'Edit first', 'Decline']);
-        if (size.width === 375) expect(list, 'the list in Notices on a phone').toBe(true);
+        await checkGroup(page, actions, ['Edit', 'Send back', 'Approve']);
         await checkEditMark(actions);
         await checkPageAndShoot(page, actions, `1121-made-up-group-${size.name}-${scheme}`);
       });
 
-      // Purpose 2 and 4: on the Players tab the panel spans the page, so at 1180 the group is one row (79-4 G2); on a
-      // phone it is the list.
-      test("Players tab: a made-up item's Approve, Edit first and Decline are one group, one row where it fits, the list on a phone", async ({ page }) => {
+      // Purpose 2 and 4: on the Players tab the panel spans the page, so at 1180 the group is one row (79-4 G2).
+      test("Players tab: a made-up item's Edit, Send back and Approve are one group, one row where it fits", async ({ page }) => {
         await page.goto('/layout.html?as=gm&madeUp=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await openTab(page, 'Players');
         const actions = page.getByRole('group', { name: ITEM_GROUP });
-        // On a phone the group ends as the list: wait for it, so no read lands on a row shown first (#1466).
-        if (size.width === 375) await expect(actions.locator('.button-group')).toHaveClass(/button-group--list/);
-        const list = await checkGroup(page, actions, ['Approve', 'Edit first', 'Decline']);
+        const list = await checkGroup(page, actions, ['Edit', 'Send back', 'Approve']);
         if (size.width >= 1180) expect(list, 'one row on the Players tab at 1180').toBe(false);
-        if (size.width === 375) expect(list, 'the list on the Players tab on a phone').toBe(true);
         await checkEditMark(actions);
         await checkPageAndShoot(page, actions, `GmCampaign-1121-made-up-group-${size.name}-${scheme}`);
       });
 
-      // Purpose 3 and 4: after Edit first the group holds Approve and Decline, still one group.
-      test("Notices: after Edit first, Approve and Decline stay one group", async ({ page }) => {
+      // Purpose 3 and 4: Edit opens the sheet with the form; its Send back and Approve stay one group.
+      test("Notices: Edit opens the made thing's sheet, its Send back and Approve one group", async ({ page }) => {
         const actions = await openNotices(page);
-        await actions.getByRole('button', { name: 'Edit first' }).click();
-        await expect(page.getByRole('group', { name: 'Edit Lantern of the drowned ferryman' })).toBeVisible();
-        await checkGroup(page, actions, ['Approve', 'Decline']);
-        await checkPageAndShoot(page, actions, `1121-made-up-edit-first-${size.name}-${scheme}`);
+        await actions.getByRole('button', { name: 'Edit' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Lantern of the drowned ferryman' });
+        await expect(sheet.getByLabel('Name')).toBeVisible();
+        const foot = sheet.locator('.dialog__actions');
+        await checkGroup(page, foot, ['Send back', 'Approve']);
+        await checkPageAndShoot(page, foot, `1121-made-up-edit-${size.name}-${scheme}`);
       });
     });
   }

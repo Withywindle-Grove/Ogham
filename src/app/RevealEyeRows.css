@@ -1,0 +1,5 @@
+/* The GM's eye rows (MG-5, 85-F2): the eye's wrapper carries the tap glow (92-6), as the Hidden here and town eyes do. */
+.reveal-eye-rows__eye {
+  display: inline-flex;
+  border-radius: var(--radius);
+}

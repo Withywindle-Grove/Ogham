@@ -249,41 +249,24 @@ const plainBlocks = (value: string): RuleBlock[] =>
     .filter(Boolean)
     .map((text) => ({ kind: 'p', lead: '', text }));
 
-const BOOK_TEXT_HEADING = 'From the book, for the GM';
+/** Book mode's spoken name and the book button's (pp93-1; 93-16): "From the book". */
+export const BOOK_MODE_NAME = 'From the book'; // words: names
 
 /**
- * The book's own text for the GM about a place (gt-1; mockup december/15 BT1, home B): one row under the place's
- * description, "From the book, for the GM", folded to one quiet line, with the chevron at the right (down folded, up
- * open); no crossed eye (Francis, F17, 2026-11-25: the heading's own words say whose it is); a tap opens it in place and
- * folds it again. Starts folded on every place. What it holds is `bookFoldOf`'s (fx3-10; page 77, 77-H1; #1299): on a
- * place with pieces, the book's words no piece says and the rows no piece names, folded to their names; on a place with
- * none, the book's words, drawn by the
- * shared rule-text part (its lists and boxed asides, nothing trimmed, mc-34; F18: the section stays whole), folded to
- * their first line, then any rows.
+ * The book's own text for the GM about a place, as book mode shows it in place of the place rows (gt-1; pp93-1; frame
+ * 93-16; F-062): what `bookFoldOf` holds (fx3-10; page 77, 77-H1; bk-1): the book's words whole, even those a piece says,
+ * drawn by the shared rule-text part (its lists and boxed asides, nothing trimmed, mc-34; F18: the section stays whole),
+ * then the rows no piece names. No crossed eye
+ * (F17: only the GM's device reads it).
  */
-export function BookTextFold({ fold }: { fold: BookFold<BookDetail> }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
+export function BookTextBody({ fold }: { fold: BookFold<BookDetail> }) {
   return (
-    <div className="book-text">
-      <button type="button" className="book-text__row" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-        <span className="book-text__words">
-          <span className="book-text__heading">{BOOK_TEXT_HEADING}</span>
-          {!open && fold.folded && <span className="book-text__first">{fold.folded}</span>}
-        </span>
-        <span className={`book-text__chevron${open ? ' book-text__chevron--open' : ''}`} aria-hidden="true">
-          <Icon name="chevron" size={20} />
-        </span>
-      </button>
-      {open && (
-        <section id={id} className="book-text__body" aria-label={BOOK_TEXT_HEADING}>
-          {fold.words && <RuleText blocks={fold.words.blocks} />}
-          {/* sf-6b (spec scene-pack, piece B; DT1, DT2): the rows no piece carries. */}
-          <FoldGroup heading={fold.statLines.length === 1 ? 'Stat line' : 'Stat lines'} rows={fold.statLines} />
-          <FoldGroup heading="Items" rows={fold.items} />
-        </section>
-      )}
-    </div>
+    <section className="book-text__body" aria-label={BOOK_MODE_NAME}>
+      {fold.words && <RuleText blocks={fold.words.blocks} />}
+      {/* sf-6b (spec scene-pack, piece B; DT1, DT2): the rows no piece carries. */}
+      <FoldGroup heading={fold.statLines.length === 1 ? 'Stat line' : 'Stat lines'} rows={fold.statLines} />
+      <FoldGroup heading="Items" rows={fold.items} />
+    </section>
   );
 }
 
