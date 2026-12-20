@@ -574,7 +574,8 @@ export function WhichCharacter({ characters, onBack, onPick, onClose, preview = 
     <Dialog label="Send to" onBack={onBack} onClose={onClose} preview={preview}>
       <div className="hoard-sheet">
         {characters.length === 0 ? (
-          <p>No character can take it yet. Send it to the party stash instead.</p>
+          // #1133 C-65 (Francis, 2026-12-19): the fact alone; To the party stash says the rest.
+          <p>No character can take it yet.</p>
         ) : (
           <RowList label="Characters" dotted>
             {characters.map((c) => (
