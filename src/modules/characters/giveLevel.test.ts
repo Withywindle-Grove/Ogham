@@ -96,7 +96,7 @@ describe('level.give (LU9, #831)', () => {
 
   // Purpose (STL26, #1462; Francis, 20 Dec 2026, STL5 ⚑5): with no expedition open, the gate reads downtime, also
   // with the Adventure mode the first expedition left stored on the campaign (the app sets Downtime no more).
-  it.fails('reads downtime between expeditions, though the campaign’s mode says adventure', async () => {
+  it('reads downtime between expeditions, though the campaign’s mode says adventure', async () => {
     const w = setup();
     Object.assign(w.fake.tables.campaigns.find((c) => c.id === w.camp)!, { mode: 'adventure' });
     w.fake.tables.expeditions.push({ id: 'old-trip', campaign_id: w.camp, session_id: null, mode: 'dungeon', started_at: 0, ended_at: 3600, who_went: [], summary: null, started_by: w.gm.id, undone: false, version: 2 });
@@ -106,7 +106,7 @@ describe('level.give (LU9, #831)', () => {
   });
 
   // Purpose (STL26, #1462): while an expedition is open, the gate reads an adventure, also with Downtime stored.
-  it.fails('reads an adventure while an expedition is open, though the campaign’s mode says downtime', async () => {
+  it('reads an adventure while an expedition is open, though the campaign’s mode says downtime', async () => {
     const w = setup();
     Object.assign(w.fake.tables.campaigns.find((c) => c.id === w.camp)!, { mode: 'downtime' });
     w.fake.tables.expeditions.push({ id: 'trip', campaign_id: w.camp, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: w.gm.id, undone: false, version: 1 });
