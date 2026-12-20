@@ -140,6 +140,13 @@ describe('the hand-off check', () => {
     expect(unreadLines('# #1470 Hand-off lines between tickets\nModel: Opus\n**Hand-offs:**\nNone.\nMP-3 must trim')).toEqual(['MP-3 must trim']);
   });
 
+  // A numbered heading opens the section (`### 5. Hand-offs`), and a status heading with its number inside the bold
+  // closes it (`**5. ⚑ for Francis**`); a bold or italic "None." passes (delta review 2 of PR 1479, nits 1 and 2).
+  it('reads numbered Hand-offs headings and a marked None', () => {
+    const text = ['### 4b. Hand-offs', '**None.**', '_None._', 'MP-3 must trim', '**5. ⚑ for Francis**', 'None, nothing raised'].join('\n');
+    expect(unreadLines(text)).toEqual(['MP-3 must trim']);
+  });
+
   // A duty the driver put into the review's fix-lines file counts as carried (review of PR 1479, Important 1).
   it('counts a duty in the fix-lines file', () => {
     const folder = briefsFolder({ 'briefs/brief-1.md': 'Row: #1\n', 'review/fix-lines.md': '- [fix] #212: pass the reversed flag\n' });

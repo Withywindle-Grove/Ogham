@@ -32,7 +32,8 @@ const LEAD = /^\s*(?:#{1,6}\s+)?(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s
 /** A heading: a Markdown heading, a bold line alone, or a numbered item that opens in bold (as pr-text:scan reads it). */
 const HEADING = /^\s*(?:#{1,6}\s+.*|\*\*[^*]+\*\*:?\s*|\d+\.\s+\*\*.*)$/;
 /** A heading's own words: its marks, number and last colon left out. */
-const headingWords = (line) => line.replace(/^\s*(?:#{1,6}\s+|\d+\.\s+)?/, '').replace(/[*_]/g, '').replace(/:\s*$/, '').trim();
+const headingWords = (line) =>
+  line.replace(/^\s*(?:#{1,6}\s+)?/, '').replace(/[*_]/g, '').trim().replace(/^\d+[a-z]?[.)]\s+/i, '').replace(/:\s*$/, '').trim();
 /** The status report's own sections (.claude/agents/builder.md, Status report): a bold heading that ends Hand-offs. */
 const STATUS_SECTION = /^(what's built|migrations|tests|not done|hand-offs|⚑|manual checks|screens affected|pictures|departures|open flags|one number)/i;
 
@@ -63,11 +64,12 @@ export function unreadLines(text) {
     if (HEADING.test(line)) {
       const words = headingWords(line);
       // In the section, a bold line that names no status section is a free line, not a heading.
+      if (inSection && /^none\.?$/i.test(words)) continue;
       if (inSection && !/^\s*#/.test(line) && !STATUS_SECTION.test(words)) unread.push(line.trim());
-      else inSection = /^hand-?offs?$/i.test(words);
+      else inSection = /^hand-?\s*offs?$/i.test(words);
       continue;
     }
-    if (inSection && line.trim() && !/^(?:[-*+]\s+)?none\.?$/i.test(line.trim())) unread.push(line.trim());
+    if (inSection && line.trim() && !/^(?:[-*+]\s+)?none\.?$/i.test(line.trim().replace(/[*_`]/g, ''))) unread.push(line.trim());
   }
   return unread;
 }
@@ -181,7 +183,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
   }
   for (const { line, from } of unread) log(`- not read: ${line} (from ${from})`);
   if (unread.length) {
-    log(`${unread.length} not read: write each as "[hand-off #<n>] <duty>", one ticket number per line, or remove a free line under Hand-offs, and run it again.`);
+    log(`${unread.length} not read: write each as "[hand-off #<n>] <duty>", one ticket number per line, or remove a free line under Hand-offs that is no duty, and run it again.`);
     if (open) log(`${open} not in brief: copy each, with its ticket number, into its ticket's brief as a must-do, or into the review's fix-lines.md.`);
     return 1;
   }
