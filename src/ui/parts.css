@@ -2174,6 +2174,12 @@ details[open] > summary > .disclosure::before {
   cursor: default;
 }
 
+/* The Unavailable row (STL6; ts-29): muted words, still a tap that says why (hard rule 10). */
+.list-row--unavailable .list-row__text,
+.list-row--unavailable .list-row__chevron {
+  color: var(--muted);
+}
+
 .list-row__text {
   display: flex;
   flex: 1 1 auto;

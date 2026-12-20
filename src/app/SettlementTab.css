@@ -11,3 +11,95 @@
   inline-size: 100%;
   min-block-size: var(--tap);
 }
+
+/* Places (STL6, #1144; 87-A1, 87-B1): two wide and as tall as the tiles beside it; the player's stands beside the map,
+   the lodging and purse, and the two below them (three rows); the GM's beside the map and Start expedition (two). */
+@media (min-width: 600px) {
+  .settlement-tab__places:has(.players-town) {
+    grid-row: span 3;
+  }
+}
+
+/* The tile's head: "Places" at the left, "N known" or Hide all at the right (87-A1, 87-B1). */
+.settlement-places .gm-town__head {
+  justify-content: space-between;
+  padding-block-end: var(--space-2);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.settlement-places.players-town {
+  margin-block-start: 0;
+}
+
+/* The letters of the characters at a place, side by side (87-A1). */
+.settlement-places__people {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* The pin on the reader's own place, after its name (ts-31; 87-A1), in the accent. */
+.settlement-places__pin {
+  display: inline-flex;
+  margin-inline-start: var(--space-1);
+  color: var(--accent);
+  vertical-align: middle;
+}
+
+/* "Closed now: N", folded at the foot (ts-29): its summary a 44 px tap, the chevron turning as it opens. */
+.settlement-places__closed {
+  margin-block-start: var(--space-3);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.settlement-places__fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--tap);
+  color: var(--muted);
+  font-size: var(--text-14);
+  cursor: pointer;
+  list-style: none;
+}
+
+.settlement-places__fold::-webkit-details-marker {
+  display: none;
+}
+
+.settlement-places__fold-mark {
+  display: inline-flex;
+  transform: rotate(90deg);
+}
+
+.settlement-places__closed:not([open]) .settlement-places__fold-mark {
+  transform: none;
+}
+
+/* The map's two buttons under it, one group across the tile (87-A1). */
+.settlement-tab__map .stacked-group {
+  display: grid;
+  margin-block-start: var(--space-2);
+}
+
+/* A long settlement name wraps inside About's button rather than widening it past the tile. */
+.settlement-tab__map .stacked-button > span {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A phone (87-P1): the two buttons one under the other, each the tile's width. */
+@media (max-width: 599px) {
+  .settlement-tab__map .stacked-group {
+    grid-auto-flow: row;
+  }
+}
+
+/* A place's name in the heading face at 20 px, as 87-A1 and 87-B1 set it. */
+.settlement-places .list-row__title {
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+}

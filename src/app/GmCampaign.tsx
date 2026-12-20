@@ -680,8 +680,13 @@ export function GmCampaign({
       <div className="gm__main">
         {section === 'scene' && playShown === 'settlement' && settlement ? (
           <SettlementTab
+            db={db}
+            user={user}
+            campaign={campaign}
             gm
             settlement={settlement}
+            whereabouts={party?.whereabouts ?? null}
+            phone={phone}
             onStartExpedition={() => {
               setOtherFrom('settlement');
               setDepartAsked((n) => n + 1);

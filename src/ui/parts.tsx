@@ -675,10 +675,18 @@ export function ListRow({
   label = false,
   icon,
   start,
+  unavailable = false,
 }: {
   /**
+   * The **Unavailable** variant (STL6, #1144; ts-29, 87-A1's closed place; hard rule 10): the row looks unavailable
+   * (muted, as the approved frame draws it), but stays a tap: `onOpen` says why in a pop-up. Not `aria-disabled`: the
+   * app's sweep (`noDisabledButtons.test.tsx`) refuses it anywhere; the row's name says it instead ("…, closed").
+   */
+  unavailable?: boolean;
+  /**
    * A control before the row's own tap, its own 44 px target (the Magic tab's pin star at a spell row's start; loop 9a,
-   * RC-5; mt-38 finding 5, 84-A1): a sibling of the row's button, never inside it.
+   * RC-5; mt-38 finding 5, 84-A1): a sibling of the row's button, never inside it. Or a mark there that is no tap (the
+   * Settlement tab's map number, STL6, #1144), on a row with a control or one that opens nothing too.
    */
   start?: ReactNode;
   /**
@@ -758,6 +766,7 @@ export function ListRow({
   if (control) {
     return (
       <div className="list-row list-row--action list-row--control">
+        {start}
         {onOpen ? (
           <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
             {words}
@@ -800,7 +809,7 @@ export function ListRow({
   }
   if (onOpen) {
     return (
-      <div className={`${apart ? 'list-row list-row--apart' : figure ? 'list-row list-row--figure' : 'list-row'}${label ? ' list-row--label' : ''}${icon ? ' list-row--icon' : ''}`}>
+      <div className={`${apart ? 'list-row list-row--apart' : figure ? 'list-row list-row--figure' : 'list-row'}${label ? ' list-row--label' : ''}${icon ? ' list-row--icon' : ''}${unavailable ? ' list-row--unavailable' : ''}`}>
         {start}
         <button type="button" className="list-row__body" aria-label={said} onClick={onOpen}>
           {icon && (
@@ -821,6 +830,7 @@ export function ListRow({
   }
   return (
     <div className={`${figure ? 'list-row list-row--figure' : 'list-row'}${label ? ' list-row--label' : ''}${icon ? ' list-row--icon' : ''}`}>
+      {start}
       <span className="list-row__body list-row__body--still">
         {/* The icon column on a row that opens nothing (the import's result, B14; page 24, IM1b): a tick, or its place kept empty. */}
         {icon && (

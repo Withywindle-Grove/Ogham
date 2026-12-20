@@ -70,6 +70,38 @@ for (const width of [375, 1024, 1180] as const) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
+
+      // Purpose (STL6, #1144; 87-A1, 87-P1; ts-29): the player's Places tile opens its folded "Closed now" group, a 44 px
+      // tap, and the closed smithy's row, still a tap, says why in its pop-up; nothing overflows and axe finds nothing.
+      test("the player's closed place", async ({ page }) => {
+        await openStay(page, 'player');
+        await openTab(page, 'Settlement');
+        const places = tab(page).getByRole('group', { name: 'Places' });
+        await expect(places.getByText('5 known')).toBeVisible();
+        await places.getByText('Closed now: 1').click();
+        const closed = places.getByRole('button', { name: /Hobb’s Smithy, closed/ });
+        await closed.click();
+        await expect(page.getByText('Hobb’s Smithy is closed')).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/settlement-player-closed-${width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (STL6, #1144; 87-B1): the GM's Places tile with its closed group open: the hidden chapel marked, Hide all,
+      // the smithy at the foot; the map tile's About and Settlement rules beside it.
+      test("the GM's places open", async ({ page }) => {
+        await openStay(page, 'gm');
+        const places = tab(page).getByRole('group', { name: 'Places' });
+        // A phone shows three rows, then "Show all" (TW12).
+        if (width === 375) await places.getByRole('button', { name: 'Show all 5' }).click();
+        await expect(places.getByText(/Hidden from players/)).toBeVisible();
+        await places.getByText('Closed now: 1').click();
+        await expect(places.getByText('Hobb’s Smithy')).toBeVisible();
+        await expect(tab(page).getByRole('button', { name: 'Settlement rules' })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/settlement-gm-places-${width}-${scheme}.png`, fullPage: true });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
     });
   }
 }

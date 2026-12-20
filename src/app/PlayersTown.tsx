@@ -20,12 +20,17 @@ import { useEffect, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { leadWords } from '../modules/expedition/placeFacts.ts';
 import { placesYouKnow, shownPictureOf, shownPiecesOf, type KnownTownPlace } from '../modules/expedition/playersTown.ts';
+import { closedWords, openFirst, peopleWords, type PersonAt } from '../modules/expedition/settlementPlaces.ts';
 import type { TownGroup, TownRules } from '../modules/expedition/town.ts';
 import { loadSceneTownParts, loadSceneTownPictures, type SceneTownPicture, type SceneTownPiece } from '../modules/expedition/townParts.ts';
 import { loadSceneTowns, type SceneTown } from '../modules/expedition/townPlaces.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { CircleMark } from '../ui/CircleMark.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList, SkeletonRows } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import { ClosedNow, PeopleMarks } from './GmTownParts.tsx';
 import { PictureFailed, PlacePicture } from './PlaceCard.tsx';
 import './PlayersTown.css';
 import { sheetTitle } from './TownPlaceSheet.tsx';
@@ -122,42 +127,79 @@ export function PlacesYouKnow({
   rules,
   asPlayer,
   storeUser = null,
+  tile = false,
+  people,
 }: {
   db: Db;
   campaignId: string;
-  group: number;
+  /** The group whose town it lists; null: the reader's group in the town named `townName` (else their first in a town). */
+  group: number | null;
   /** The town's name, over the sheet's heading. */
   townName: string;
   rules: TownRules | null;
   asPlayer?: string;
   /** The signed-in player reading their own Scene: the town from the campaign store (perf P3c). Null: own reads. */
   storeUser?: string | null;
+  /**
+   * The **Settlement tile** variant (STL6, #1144; 87-A1, 87-P1): the Places tile of the player's Settlement tab. The
+   * label "Places" and "N known" at its head; each row its map number in a ring, its name, its line, the letters of the
+   * characters there and the pin on the reader's own place; closed places at the foot in the folded group, each row
+   * unavailable and still a tap that says why (ts-29; hard rule 10). No "N more places" cap.
+   */
+  tile?: boolean;
+  /** Who is at each place (the town entry's key), for the tile's letters and pin. */
+  people?: ReadonlyMap<string, readonly PersonAt[]>;
 }) {
   // Its own read: mounted only in a town's card (keyed by the town), so nothing is kept once the group leaves.
   const town = usePlayersTown(db, campaignId, asPlayer, storeUser);
   const [all, setAll] = useState(false);
   const [opened, setOpened] = useState<Opened | null>(null);
-  const known = town.read ? placesYouKnow(town.read.towns.get(group), town.read.pieces, rules) : [];
-  const rows = all || known.length <= KNOWN_ROWS ? known : known.slice(0, KNOWN_ROWS);
+  const blocked = useBlockedSheet();
+  const towns = town.read?.towns;
+  const shownGroup = group ?? (towns ? ([...towns.values()].find((t) => t.name === townName) ?? [...towns.values()].sort((a, b) => a.group - b.group)[0])?.group : undefined);
+  const allKnown = town.read && shownGroup !== undefined ? placesYouKnow(town.read.towns.get(shownGroup), town.read.pieces, rules) : [];
+  // The tile (87-A1; ts-29): closed places leave the list for the folded group at its foot, and nothing is capped.
+  const split = tile ? openFirst(allKnown, (p) => !p.closed) : null;
+  const known = split ? split.open : allKnown;
+  const rows = tile || all || known.length <= KNOWN_ROWS ? known : known.slice(0, KNOWN_ROWS);
   const more = known.length - rows.length;
+  const row = (place: KnownTownPlace) => {
+    const here = people?.get(place.key) ?? [];
+    const mine = here.some((p) => p.own);
+    const title = tile ? place.name : place.title;
+    const parts = {
+      title: tile && mine ? <TitleWithPin name={title} /> : title,
+      sub: <RowLine place={place} />,
+      ...(tile && place.mapNumber ? { start: <CircleMark mark={place.mapNumber} /> } : {}),
+      ...(here.length > 0 ? { value: <PeopleMarks people={here} /> } : {}),
+    };
+    const said = [title, mine ? 'where you are' : '', peopleWords(here)].filter(Boolean).join(', ');
+    if (tile && place.closed) {
+      const why = closedWords(place.name);
+      return <ListRow key={place.key} {...parts} unavailable openLabel={`${said}, closed`} onOpen={() => blocked.explain(why.title, why.why)} />;
+    }
+    return place.opens && shownGroup !== undefined ? (
+      <ListRow key={place.key} {...parts} openLabel={`Open ${said}`} onOpen={() => setOpened({ group: shownGroup, place })} />
+    ) : (
+      <ListRow key={place.key} {...parts} chevron={false} />
+    );
+  };
   return (
-    <div className="players-town" role="group" aria-label="Places you know">
-      <h4 className="players-page__heading">Places you know</h4>
+    <div className={tile ? 'players-town settlement-places' : 'players-town'} role="group" aria-label={tile ? 'Places' : 'Places you know'}>
+      {blocked.sheet}
+      {tile ? (
+        <div className="gm-town__head">
+          <span className="tile__label">Places</span>
+          {allKnown.length > 0 && <span className="tile__label">{`${allKnown.length} known`}</span>}
+        </div>
+      ) : (
+        <h4 className="players-page__heading">Places you know</h4>
+      )}
       {town.read === null && !town.failed ? (
         <SkeletonRows rows={3} label="Loading the places you know" />
       ) : (
         <>
-          {rows.length > 0 && (
-            <RowList dotted>
-              {rows.map((place) =>
-                place.opens ? (
-                  <ListRow key={place.key} title={place.title} sub={<RowLine place={place} />} openLabel={`Open ${place.title}`} onOpen={() => setOpened({ group, place })} />
-                ) : (
-                  <ListRow key={place.key} title={place.title} sub={<RowLine place={place} />} chevron={false} />
-                ),
-              )}
-            </RowList>
-          )}
+          {rows.length > 0 && <RowList dotted>{rows.map(row)}</RowList>}
           {more > 0 && (
             <p className="players-town__more">
               {`${more === 1 ? '1 more place' : `${more} more places`}. `}
@@ -166,13 +208,26 @@ export function PlacesYouKnow({
               </button>
             </p>
           )}
-          {known.length === 0 && !town.failed && <p className="players-town__none">Your GM hasn’t shown any places here yet.</p>}
+          {split && split.closed.length > 0 && <ClosedNow rows={split.closed.map(row)} />}
+          {allKnown.length === 0 && !town.failed && <p className="players-town__none">Your GM hasn’t shown any places here yet.</p>}
           {town.failed && <PictureFailed words={PLACES_UNREAD} onRetry={town.retry} />}
         </>
       )}
       {/* The sheet stands outside the list, so it stays open while its row leaves the read (rp-8). */}
       {opened && <PlayersTownPlaceSheet db={db} campaignId={campaignId} townName={townName} opened={opened} town={town} asPlayer={asPlayer} storeUser={storeUser} onClose={() => setOpened(null)} />}
     </div>
+  );
+}
+
+/** A place's name with the pin of the reader's own place after it (ts-31; 87-A1). The row's words say "where you are". */
+function TitleWithPin({ name }: { name: string }) {
+  return (
+    <>
+      {name}
+      <span className="settlement-places__pin" aria-hidden="true">
+        <Icon name="pin" size={20} />
+      </span>
+    </>
   );
 }
 

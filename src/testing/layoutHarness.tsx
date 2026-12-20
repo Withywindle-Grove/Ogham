@@ -1403,11 +1403,37 @@ if (settledFlag === '1' || settledFlag === 'long') {
   const wenna = world.addCharacter(stay, 'Wenna Rook', { ownerId: sam });
   world.addMember(stay, sam, 'player', wenna);
   const name = settledFlag === 'long' ? 'Mossford-under-the-Drowned-Bell, on the Old Causeway of Saltwick Stair' : 'Mossford';
-  world.tables.places.push({ id: 'place-mossford', campaign_id: stay, name, players_name: name, settlement: { size: 'Small town' }, undone: false, version: 1 });
-  world.tables.character_settlements.push({
-    id: 'settled-wenna', campaign_id: stay, actor_id: wenna, place_id: 'place-mossford', spot: null, arrived_seconds: 0, expedition_id: null,
-    left_by: null, undone: false, version: 1, created_by: gm, created_at: '2026-12-12T10:00:00Z', updated_at: '2026-12-12T10:00:00Z',
-  });
+  // Its places (STL6, #1144; 87-A1, 87-B1): an adventure's town of six numbered places, one with a name long enough to
+  // wrap; the GM's list shows five (the chapel hidden) and closes the smithy. Wenna and Jo's Odo stand at the inn (a
+  // `spot`, as "Go here" will set it); the expedition that brought them ended there, the town shown to their group.
+  const odo = world.addCharacter(stay, 'Odo Marsh', { ownerId: jo });
+  world.addMember(stay, jo, 'player', odo);
+  world.tables.packs.push({ id: 'pack-moss', owner_user_id: gm, campaign_id: null, name: 'The Mossford Stay', version: '1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-12-12T10:00:00Z' });
+  world.tables.campaign_packs.push({ id: 'link-moss', campaign_id: stay, pack_id: 'pack-moss', pack_name: 'The Mossford Stay', option_choices: {}, overrides: {}, priority: 1 });
+  const mossPlaces = [
+    { id: 'ms-market', key: '1', name: 'The Reed Market', line: 'Market' },
+    { id: 'ms-inn', key: '2', name: settledFlag === 'long' ? 'The Eel and Lantern Lodging House of the Drowned Bell Causeway' : 'Eel and Lantern', line: 'Inn' },
+    { id: 'ms-exchange', key: '3', name: 'Saltmere Exchange', line: 'Money changer' },
+    { id: 'ms-chapel', key: '4', name: 'Chapel of the Tide', line: 'Temple' },
+    { id: 'ms-smithy', key: '5', name: 'Hobb’s Smithy', line: 'Smith' },
+    { id: 'ms-post', key: '6', name: 'The Notice Post', line: 'Notices' },
+  ];
+  world.tables.library_entries.push({ id: 'entry-ms-town', pack_id: 'pack-moss', kind: 'location', pack_entry_id: 'ms-town', name, data: { id: 'ms-town', name, type: 'area', parentId: null, settlement: { size: 'Small town' } } });
+  for (const p of mossPlaces) {
+    world.tables.library_entries.push({ id: `entry-${p.id}`, pack_id: 'pack-moss', kind: 'location', pack_entry_id: p.id, name: p.name, data: { id: p.id, name: p.name, type: 'location', parentId: 'ms-town', key: p.key, identity: p.line, playerView: { text: p.line } } });
+  }
+  const town = Object.fromEntries(mossPlaces.map((p) => [`place:${p.id}`, { name: p.name, kind: 'other', shown: p.id !== 'ms-chapel', open: p.id !== 'ms-smithy' }]));
+  world.tables.places.push({ id: 'place-mossford', campaign_id: stay, name, players_name: name, settlement: { size: 'Small town' }, safety: 'safe', town, pack_id: 'pack-moss', pack_entry_id: 'ms-town', pack_type: 'area', undone: false, version: 1 });
+  world.tables.expeditions.push({ id: 'expedition-moss', campaign_id: stay, session_id: null, mode: 'dungeon', started_at: 0, ended_at: 3600, who_went: [wenna, odo], summary: null, started_by: gm, undone: false, version: 1, created_at: '2026-12-12T09:00:00Z' });
+  world.tables.group_places.push({ id: 'group-place-moss', campaign_id: stay, expedition_id: 'expedition-moss', group_number: 1, place_id: 'place-mossford', shown: true, moved_on: false, undone: false, created_at: '2026-12-12T09:30:00Z' });
+  world.tables.place_pieces.push({ id: 'piece-moss-description', campaign_id: stay, place_id: 'place-mossford', kind: 'description', body: 'Reed roofs over a tidal market.', lead: '', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false, version: 1, created_at: '2026-12-12T09:30:00Z' });
+  world.tables.piece_shows.push({ id: 'show-moss-description', campaign_id: stay, group_place_id: 'group-place-moss', piece_id: 'piece-moss-description', group_number: 1, shown: true, shown_at: '2026-12-12T09:31:00Z', undone: false });
+  for (const [actor, spot] of [[wenna, 'place:ms-inn'], [odo, 'place:ms-inn']] as const) {
+    world.tables.character_settlements.push({
+      id: `settled-${actor}`, campaign_id: stay, actor_id: actor, place_id: 'place-mossford', spot, arrived_seconds: 0, expedition_id: 'expedition-moss',
+      left_by: null, undone: false, version: 1, created_by: gm, created_at: '2026-12-12T10:00:00Z', updated_at: '2026-12-12T10:00:00Z',
+    });
+  }
 }
 
 // The town's and downtime's top (the whole Scene's S5; page 16, T4 and T5), only with ?town=town|downtime: a campaign

@@ -261,7 +261,8 @@ export function PlayerScreen({
   const messaging = useMessaging();
   const waiting = messaging && messaging.user.roles[campaign.id] !== 'gm' ? messaging.unread : 0;
   // Where the character is (STL5, SM3): in a settlement, its tab is Settlement in the Scene's place.
-  const settlement = settlementOf(useWhereabouts(db, campaign.id), character.id);
+  const whereabouts = useWhereabouts(db, campaign.id);
+  const settlement = settlementOf(whereabouts, character.id);
   const settlementSize = useSettlementSize(db, settlement?.placeId ?? null);
   // Log in a phone's tab bar (slice E) opens the whole log full screen, as the top row's Log does elsewhere (06: full
   // screen on every device); closing it comes back to the tab you were on, focus on Log.
@@ -1041,7 +1042,9 @@ export function PlayerScreen({
           </KeptTab>
         )}
         {/* The Settlement tab (STL5, SM3; 87-A1, 87-P1): drawn while the character is in a settlement. */}
-        {settlement && current === 'settlement' && <SettlementTab gm={false} settlement={settlement} />}
+        {settlement && current === 'settlement' && (
+          <SettlementTab db={db} user={user} campaign={campaign} gm={false} settlement={settlement} whereabouts={whereabouts} ownActorId={character.id} {...(scenePlayer !== undefined ? { asPlayer: scenePlayer } : {})} phone={phone} />
+        )}
         {drawn.has('pack') && (
           <KeptTab shown={current === 'pack' && !lineAlone}>
           <PackScreen

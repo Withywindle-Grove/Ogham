@@ -1,0 +1,32 @@
+/* A number or letters in a small ring (STL6, #1144; page 87). Tokens only. */
+.circle-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--space-6);
+  block-size: var(--space-6);
+  padding-inline: var(--space-1);
+  border: var(--line-control) solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* A character's letters beside a place: a size down, as 87-A1 draws them. */
+.circle-mark--small {
+  min-inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
+/* The reader's own character: filled with the accent (87-A1's W). */
+.circle-mark--own {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
