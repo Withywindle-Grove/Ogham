@@ -87,11 +87,29 @@ test('a wheel over the play column scrolls the page and both columns (short-wind
   await page.mouse.move(leftBefore.x + leftBefore.width / 2, 300);
   await page.mouse.wheel(0, 300);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  const moved = await page.evaluate(() => window.scrollY);
-  const leftAfter = (await left.boundingBox())!;
-  const rightAfter = (await right.boundingBox())!;
-  expect(Math.abs(leftBefore.y - leftAfter.y - moved)).toBeLessThanOrEqual(1);
-  expect(Math.abs(rightBefore.y - rightAfter.y - moved)).toBeLessThanOrEqual(1);
+  // WebKit eases a wheel scroll over several frames: wait until the page holds still, then read the scroll and both
+  // columns' places in the same frame.
+  const settled = () =>
+    page.evaluate(
+      () =>
+        new Promise<{ moved: number; left: number; right: number }>((done) => {
+          let last = -1;
+          const look = () => {
+            const y = window.scrollY;
+            if (y === last) {
+              const top = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().top;
+              done({ moved: y, left: top('.player--wide > .player__pane--play'), right: top('.player--wide > .player__right') });
+              return;
+            }
+            last = y;
+            setTimeout(() => requestAnimationFrame(look), 100);
+          };
+          look();
+        }),
+    );
+  const after = await settled();
+  expect(Math.abs(leftBefore.y - after.left - after.moved)).toBeLessThanOrEqual(1);
+  expect(Math.abs(rightBefore.y - after.right - after.moved)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: 'test-results/layout-screens/ps-scroll-1-player-scrolled.png' });
 });
 
