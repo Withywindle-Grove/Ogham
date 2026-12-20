@@ -2763,3 +2763,34 @@ for (const size of [
     });
   });
 }
+
+// #1430: the GM's Attach pop-up and its Handouts refusal, pictured for Francis. The note names no plan, and the
+// refusal reads only "No handouts yet. Attach a file for now."; both whole on screen, nothing overflows.
+for (const size of [
+  { width: 1180, height: 820 },
+  { width: 375, height: 812 },
+]) {
+  test.describe(`the GM's Attach pop-up at ${size.width}px`, () => {
+    test.use({ viewport: size, colorScheme: 'light' });
+
+    test('the note names no plan, and Handouts refuses in plain words', async ({ page }) => {
+      await page.goto('/layout.html?as=gm');
+      await campaignRow(page).click();
+      await page.getByRole('button', { name: /^Messages/ }).first().click();
+      await page.getByRole('button', { name: 'New message' }).click();
+      await page.getByRole('button', { name: 'Attach' }).click();
+      const attach = page.getByRole('dialog', { name: 'Attach' });
+      await expect(attach.getByText('A picture from this device, up to 10 MB.', { exact: true })).toBeVisible();
+      await expect(attach).not.toContainText('M8b');
+      await page.screenshot({ path: `test-results/layout-screens/lu-1430-attach-${size.width}-light.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+
+      await attach.getByRole('button', { name: 'Handouts' }).click();
+      await expect(page.getByText('No handouts yet. Attach a file for now.', { exact: true })).toBeVisible();
+      await expect(page.getByText(/M8b/)).toHaveCount(0);
+      await page.screenshot({ path: `test-results/layout-screens/lu-1430-handouts-${size.width}-light.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+  });
+}
