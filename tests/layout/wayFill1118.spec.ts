@@ -48,12 +48,38 @@ async function fillsOf(page: Page, where: Locator) {
 }
 
 /**
+ * Waits until the group holds still: its look (row or list) and every button's box the same across four frames. The
+ * waiting card is drawn apart and then moved into Notices; a move is no draw, so only the group's ResizeObserver sees
+ * it, and the group picks the row or the list in the frame after (#1466). Until then it shows the row, and a box read
+ * then is the row's. Four frames, not two: a probe queued before the group's own measure can run ahead of it.
+ */
+async function groupSteady(group: Locator) {
+  await expect
+    .poll(
+      () =>
+        group.evaluate(
+          (g) =>
+            new Promise<boolean>((done) => {
+              const look = () => g.className + [...g.children].map((b) => JSON.stringify(b.getBoundingClientRect())).join();
+              const before = look();
+              let frames = 0;
+              const step = () => (++frames >= 4 ? done(look() === before) : requestAnimationFrame(step));
+              requestAnimationFrame(step);
+            }),
+        ),
+      { message: 'the button group holds still' },
+    )
+    .toBe(true);
+}
+
+/**
  * Checks the made-up item's buttons are one group with these words: one width, one height, 44 px targets, side by
  * side unless the group is its list, the group as wide as its row. Returns whether the group stands as its list.
  */
 async function checkGroup(page: Page, actions: Locator, words: string[]): Promise<boolean> {
   await expect(actions).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+  await groupSteady(actions.locator('.button-group'));
   const m = await actions.locator('.button-group').evaluate((g) => {
     const box = (el: Element) => {
       const r = el.getBoundingClientRect();
@@ -74,17 +100,21 @@ async function checkGroup(page: Page, actions: Locator, words: string[]): Promis
 }
 
 /**
- * The edit mark stands beside "Edit", never over it. The icon and the button are read in one frame (two
- * separate reads could straddle the pop-up's slide in, and WebKit read the icon about 40 px above its button, PR 1405's
- * layout run 50599931822), and the check waits for the settled layout.
+ * The edit mark stands beside "Edit", never over it. The icon and the button are read in one frame: two separate reads
+ * could straddle the group's flip from the row to the list (#1466; the card moves into the pop-up, and the group
+ * measures a frame later), and WebKit read the icon about 40 px above its button (PR 1405's layout run 50599931822).
+ * The check waits for the group to hold still, and the button must hold exactly one mark.
  */
 async function checkEditMark(actions: Locator) {
+  await groupSteady(actions.locator('.button-group'));
   const edit = actions.getByRole('button', { name: 'Edit' });
   await expect
     .poll(
       () =>
         edit.evaluate((b) => {
-          const icon = b.querySelector('svg')!.getBoundingClientRect();
+          const marks = b.querySelectorAll('svg');
+          if (marks.length !== 1) throw new Error(`Edit has ${marks.length} marks, not one`);
+          const icon = marks[0]!.getBoundingClientRect();
           const button = b.getBoundingClientRect();
           return icon.bottom - (button.top + button.height / 2);
         }),
