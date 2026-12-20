@@ -19,6 +19,28 @@
   min-width: 0;
 }
 
+/* The row slides away on a scroll down and comes back on a scroll up (#1461, topRowAway.ts), on every screen but the GM's
+   Scene (FB-6, below). Away, it keeps only the strip over the status bar (the safe area), so nothing shows under the
+   clock; what sticks below it moves up to the top of the screen (--top-row-h reads 0 while it is away). Reduced motion:
+   no slide. */
+.top-row {
+  transition: transform var(--press-flash) ease-out;
+}
+
+.top-row--away {
+  transform: translateY(calc(-100% + env(safe-area-inset-top)));
+}
+
+html:has(.top-row--away) {
+  --top-row-h: 0px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-row {
+    transition: none;
+  }
+}
+
 .top-row::before {
   content: '';
   position: absolute;
