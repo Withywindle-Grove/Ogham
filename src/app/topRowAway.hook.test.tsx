@@ -7,12 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FOLD_AGAIN_AFTER } from './headerFoldRules.ts';
 import { useTopRowAway } from './topRowAway.ts';
 
-function Row({ alerts, open = false }: { alerts: readonly string[]; open?: boolean }) {
+function Row({ alerts, open = false, menu = false }: { alerts: readonly string[]; open?: boolean; menu?: boolean }) {
   const row = useRef<HTMLDivElement>(null);
   const away = useTopRowAway(row, true, alerts);
   return (
     <div ref={row} data-away={away ? 'yes' : 'no'}>
       {open && <div role="dialog" aria-label="Log" />}
+      {menu && (
+        <button type="button" aria-expanded="true">
+          Menu
+        </button>
+      )}
     </div>
   );
 }
@@ -41,7 +46,15 @@ afterEach(() => {
 });
 
 describe('useTopRowAway', () => {
-  // Purpose: a new item waiting brings the slid-away row back; what waited at the first read, or an item going, does not.
+  // Purpose: while one of its menus is open (its button says so, aria-expanded), a scroll down never slides the row away.
+  it('stays while one of its menus is open', () => {
+    const view = render(<Row alerts={[]} menu />);
+    scrollTo(900);
+    scrollTo(1200);
+    expect(awayNow(view)).toBe('no');
+  });
+
+  // Purpose: a new item waiting brings the slid-away row back; an item going does not.
   it('comes back for a new item only', () => {
     const view = render(<Row alerts={['urgent:light']} />);
     scrollTo(900);

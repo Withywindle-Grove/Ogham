@@ -6,7 +6,9 @@
 //   3. The GM's Players tab at 1180 px: the Menu bar slides away too, and the Compact time strip under it (DG2) stays
 //      in view at the top with its Next turn; the GM's Scene keeps its own fold (the strip stays in view;
 //      headerFold.spec.ts checks the rest).
-//   4. The keyboard's focus moving into the row brings it back.
+//   4. The keyboard's focus moving into the row brings it back; the focus on the kept Compact strip's Next turn leaves
+//      the bar away, and a click there turns the turn.
+//   5. The GM's Players tab between expeditions (no Compact strip): the whole row slides away.
 //   5. Nothing scrolls sideways, no target under 44 px, and axe finds no serious problem, light and dark.
 // Named pictures go to test-results/layout-screens (tra-…). Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
@@ -124,6 +126,31 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await compact.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
       await expect(compact.getByRole('button', { name: /Next turn/ })).toBeInViewport();
       await page.screenshot({ path: `test-results/layout-screens/tra-5-gm-players-away-1180-${scheme}.png` });
+      // The kept strip's Next turn: the focus on it leaves the bar away, so the button stays under the pointer; a click
+      // turns the turn.
+      const heading = (await compact.locator('.time-strip__compact-title').innerText()).trim();
+      // The focus landing on it (a mouse-down focuses a button in Chromium) never brings the bar back over it.
+      const next = compact.getByRole('button', { name: /Next turn/ });
+      await next.focus();
+      await expect(row(page)).toHaveClass(/top-row--away/);
+      await expect.poll(() => barBottom(page)).toBeLessThanOrEqual(1);
+      await next.click();
+      await expect(compact.locator('.time-strip__compact-title')).not.toHaveText(heading);
+    });
+
+    // Purpose (5): between expeditions the GM's Compact strip is empty and drawn as nothing; the bar still slides fully
+    // away (it never stays in place, faded, over the page).
+    test("the GM's Players tab with no expedition", async ({ page }) => {
+      await page.goto('/layout.html?as=gm');
+      await page.getByRole('button', { name: /The Reedmouth Delve/ }).click();
+      await expect(page.getByText('Opening…')).toHaveCount(0);
+      // Rules, the GM's longest page here.
+      await openTab(page, 'Rules');
+      await expect(row(page).locator('.time-strip--compact')).toHaveCount(0);
+      // The page is short at 820 px tall: a tablet with its keyboard up, or a PC window made short, leaves room to scroll.
+      await page.setViewportSize({ width: 1180, height: 420 });
+      await scrollDown(page);
+      await expect.poll(() => row(page).evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
     });
   });
 }

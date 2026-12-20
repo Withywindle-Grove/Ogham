@@ -5,14 +5,14 @@
 //     Compact time strip, DG2; the View band, page 32) and the cover over the status bar stay in view;
 //   - a scroll up of about 150 px brings it back over the page ('band'); a scroll down slides it away again;
 //   - a new urgent or notice item brings it back (F-082, ruled 17 Dec), and so does the keyboard's focus moving into it;
-//   - while one of its own menus is open, or the keyboard's focus is in it, it stays.
+//   - while one of its own menus or a pop-up drawn inside it is open, or the keyboard's focus is in it, it stays.
 // The GM's Scene keeps its own fold (headerFold.tsx), so the row there never slides away.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { FOLD_START, foldOnAlert, foldOnScroll, newArrived, type FoldState } from './headerFoldRules.ts';
 
 /**
  * The next state after a scroll to `y`. `rowHeight`: the row's own height, the scroll past which it may slide away.
- * `held`: one of its menus is open, or the keyboard's focus is in it; it stays in view.
+ * `held`: one of its menus or a pop-up inside it is open, or the keyboard's focus is in it; it stays in view.
  */
 export function awayOnScroll(state: FoldState, y: number, rowHeight: number, held: boolean): FoldState {
   const past = y > rowHeight;
@@ -39,7 +39,8 @@ export function awayLengths(el: HTMLElement): { by: number; stays: number } {
   const cover = parseFloat(getComputedStyle(el).paddingTop) || 0;
   // The bar ends where what hangs below it begins (a gap between them goes with the bar); with nothing below, at the
   // row's foot.
-  const below = Array.from(el.children).find((child) => child.classList.contains('top-row__below'));
+  // A below with no box (the GM's empty Compact strip between expeditions, `display: none`) counts as none.
+  const below = Array.from(el.children).find((child) => child.classList.contains('top-row__below') && child.getClientRects().length > 0);
   const end = below ? below.getBoundingClientRect().top - box.top : box.height;
   const by = Math.max(0, end - cover);
   return { by, stays: Math.max(0, box.height - by) };
@@ -71,8 +72,12 @@ export function useTopRowAway(row: RefObject<HTMLElement | null>, on: boolean, a
       if (!frame) frame = requestAnimationFrame(read);
     };
     back.current = () => apply(foldOnAlert(state.current, false));
+    // The focus moving into the bar brings it back; into what stays in view below it (the Compact strip's Next turn,
+    // focused by a mouse-down in Chromium) does not, or the bar would push the button from under the pointer.
     const onFocus = (event: FocusEvent) => {
-      if (event.target instanceof Node && row.current?.contains(event.target)) back.current();
+      const at = event.target;
+      if (!(at instanceof Element) || !row.current?.contains(at) || at.closest('.top-row__below')) return;
+      back.current();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('focusin', onFocus);
