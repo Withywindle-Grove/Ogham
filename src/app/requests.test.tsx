@@ -11,6 +11,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
+import { endExpeditionAt } from '../testing/endExpedition.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -366,6 +367,8 @@ describe('Leave the dungeon', () => {
     await menuItem(user, 'End expedition');
     const dialog = within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ }));
     await user.click(dialog.getByRole('button', { name: 'End without rolls' }));
+    // Then End expedition's pop-up asks where the party is (STL4, 87-D1).
+    await endExpeditionAt(user);
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
   });
@@ -446,6 +449,9 @@ describe('Leave the dungeon', () => {
     const user = await open(t.gm, true);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await menuItem(user, 'End expedition');
+    // Its own pop-up asks where the party is (STL4, 87-D1); no Leave dialog came first.
+    expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull();
+    await endExpeditionAt(user);
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Leave the dungeon' })).toBeNull();
   });

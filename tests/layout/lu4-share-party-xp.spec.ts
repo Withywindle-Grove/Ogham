@@ -8,6 +8,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
+import { endExpeditionAt } from './endExpedition.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -27,6 +28,7 @@ async function endAtSafety(page: Page, width: number, height: number, scheme: Sc
   await departStart(page);
   await page.getByRole('button', { name: 'Time options' }).click();
   await page.getByRole('button', { name: 'End expedition' }).click();
+  await endExpeditionAt(page);
   const card = page.getByRole('region', { name: 'Expedition ended' });
   await expect(card).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

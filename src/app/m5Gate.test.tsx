@@ -8,6 +8,7 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import { typePlace } from '../testing/pickPlace.ts';
+import { endExpeditionAt } from '../testing/endExpedition.ts';
 import { closePopUp, openDue, openWaiting } from '../testing/openWaiting.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -188,6 +189,8 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   user = await open(gm, true, 'Scene');
   await user.click(await screen.findByRole('button', { name: 'Time options' }));
   await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+  // Its pop-up asks where the party is (STL4, 87-D1).
+  await endExpeditionAt(user);
   expect(await screen.findByText('Expedition ended')).toBeTruthy();
   expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
 }, 60000);

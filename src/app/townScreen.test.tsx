@@ -10,6 +10,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { openTab } from '../testing/playerTabs.ts';
 import { closePopUp, openWaiting } from '../testing/openWaiting.ts';
 import { typePlace } from '../testing/pickPlace.ts';
+import { endExpeditionAt } from '../testing/endExpedition.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -273,6 +274,8 @@ describe('the town screen (M5b step 6c)', () => {
     await screen.findByText('Shown: Quay Gate and The Lantern Rest');
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+    // Its pop-up asks where the party is (STL4, 87-D1): Quay Gate, Safe, is the settlement the party stands at.
+    await endExpeditionAt(user);
     // The end card waits in Notices (notices-for-the-gm, #1334), not on the page.
     await waitFor(() => openWaiting(user, 'Expedition ended'));
     await closePopUp(user);
@@ -285,11 +288,13 @@ describe('the town screen (M5b step 6c)', () => {
     expect(within(card).getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     expect((await openSafety(user)).getByText('They come due only during an expedition.')).toBeTruthy();
     await user.keyboard('{Escape}');
-    // Players still see what's shown, the town's name on top.
-    await playerScene(sam);
-    const line = await screen.findByRole('region', { name: 'In Quay Gate' });
-    expect(within(line).getByRole('heading', { name: 'Quay Gate' })).toBeTruthy();
-    expect(within(line).getByText('The Lantern Rest')).toBeTruthy();
+    // A player's character is in Quay Gate now (STL4 named it), so the player's tab is Settlement in the Scene's place
+    // (ts-3; the town leaves the Scene tab, SM3): what is shown there is the Settlement tab's (SM6, SM12).
+    cleanup();
+    const player = await openAs(sam);
+    await openTab(player, 'Settlement');
+    await waitFor(() => expect(document.querySelector('.settlement-tab')).not.toBeNull());
+    expect(screen.queryByRole('region', { name: 'In Quay Gate' })).toBeNull();
   });
 
   // Purpose (review finding 2, ruled B): players read a town only once the place itself is shown. The first Show

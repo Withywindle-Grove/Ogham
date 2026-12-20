@@ -94,6 +94,7 @@ import {
   clockWords,
   answerSafePlace,
   endExpedition,
+  endExpeditionAt,
   endSession,
   expeditionLine,
   stepOfLine,
@@ -171,6 +172,8 @@ import { readsNightResults, stepPlan, type AdvanceStep, type StepScene } from '.
 import { ActionBar, ButtonRow, DamagePad, SkeletonRows, StackedButton, StackedGroup, Stepper, Switch } from '../ui/parts.tsx';
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
+import { ArrivalCard, EndExpeditionSheet } from './EndExpedition.tsx';
+import { arrivalKey, settlementReached } from '../modules/expedition/arrival.ts';
 import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
 import { blocksOfRead, chainAfterRead, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
@@ -244,6 +247,27 @@ const AT_ONCE_ON_SCENE: ReadonlySet<string> = new Set([
 // Refusals said in the pop-up from the tapped button (92-8; #1342), in the words the toasts used.
 const STEP_UNREAD = "This mode's step can't be read. Check its setting rules.";
 const PLACE_GONE = "That place isn't in an attached pack any more.";
+
+/** End expedition at a place (STL4): what its pop-up gives `expedition.endAt`. */
+type EndAt = { placeId: string | null; place: string | null; transitSeconds: number; asynchronous: boolean };
+
+// The arrival card's Not now (ts-4), kept on the device as TownActions keeps a read morning: the newest 20, newest last.
+const ARRIVAL_NOT_NOW_KEY = 'grimoire.arrivalNotNow';
+function readArrivalNotNow(): readonly string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ARRIVAL_NOT_NOW_KEY) ?? '[]') as unknown;
+    return Array.isArray(saved) ? saved.filter((k): k is string => typeof k === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function keepArrivalNotNow(keys: readonly string[]): void {
+  try {
+    localStorage.setItem(ARRIVAL_NOT_NOW_KEY, JSON.stringify(keys.slice(-20)));
+  } catch {
+    // A device that keeps nothing shows the card again on the next open; nothing else depends on it.
+  }
+}
 const STILL_SAVING = 'Still saving…';
 
 export function SceneTime({
@@ -257,6 +281,7 @@ export function SceneTime({
   player,
   onOpenPack,
   askDepart = 0,
+  onEndCard,
 }: {
   db: Db;
   user: CurrentUser;
@@ -274,6 +299,11 @@ export function SceneTime({
    * Depart sheet, once the scene is read, while a session runs and no expedition is open. 0: never asked.
    */
   askDepart?: number;
+  /**
+   * The end card is up (STL4): from End expedition at a place until its Done or Undo. The GM's tab holds the Scene
+   * meanwhile, though the party is in a settlement now (GmCampaign; sb-2: the full rest stays on the card).
+   */
+  onEndCard?: (up: boolean) => void;
   /**
    * The players' live table view (B18, M5 gate): `prompts` join the prompt slot under the time band (the rest prompt
    * and the weather card are the strip's own); `body` is the marching order and the place, given the Rest button
@@ -368,7 +398,19 @@ export function SceneTime({
   const [ended, setEnded] = useState<Expedition | null>(null);
   // The row End expedition answered it changed (FX3-15): the end card's Undo takes back that end.
   const endRow = useRef<ChangeTarget | null>(null);
-  const [asking, setAsking] = useState<'by' | 'part' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | null>(null);
+  // Which command ended it (STL4): End expedition at a place (`expedition.endAt`), or the dungeon's leave (`expedition.end`).
+  const endType = useRef<'expedition.end' | 'expedition.endAt'>('expedition.end');
+  // End expedition's pop-up (STL4, #1142; 87-D1): the place picked, Transit time in days, Asynchronous (off at each
+  // End expedition unless set, SM2) and the Place picker open from its Where?.
+  const [endWhere, setEndWhere] = useState<PickedPlace | null>(null);
+  const [endDays, setEndDays] = useState(0);
+  const [endAsync, setEndAsync] = useState(false);
+  const [pickingEndWhere, setPickingEndWhere] = useState(false);
+  // The arrival card's Not now (ts-4), kept on the device: the card comes once per expedition and place.
+  const [arrivalNotNow, setArrivalNotNow] = useState<readonly string[]>(readArrivalNotNow);
+  const endCardUp = gm && ended !== null;
+  useEffect(() => onEndCard?.(endCardUp), [onEndCard, endCardUp]);
+  const [asking, setAsking] = useState<'by' | 'part' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | 'end' | null>(null);
   // The Settlement tab's Start expedition (STL5): a new ask opens Depart once the scene is read (between expeditions,
   // a session running), as the band's own Depart would.
   const [departAsked, setDepartAsked] = useState(0);
@@ -2033,6 +2075,17 @@ export function SceneTime({
   const exitRule: DungeonExit | null = gm && expedition && mode?.pace === 'turn' ? readDungeonExit(rulesSets, choices) : null;
   const resumed = expedition && mode && session && resumedDone !== session.id && resumedMidDungeon(session, expedition) ? `Resumed: ${startPlace?.name ? `${startPlace.name}, ` : ''}${stepOfLine(title, mode.name)}` : null;
 
+  // The settlement the party has reached (STL4; ts-4, 87-D2): the GM's arrival card names it, until Not now on this
+  // device for this expedition and place; End expedition's pop-up starts with it picked.
+  const arrivalPlace = gm && !compact && expedition && gmPlace && gmPlace.trip === expedition.id ? settlementReached(gmPlace.moveOnFrom.visits, gmPlace.moveOnFrom.places) : null;
+  const arrivalShown = arrivalPlace && expedition && !arrivalNotNow.includes(arrivalKey(expedition.id, arrivalPlace.id)) ? arrivalPlace : null;
+  const arrivalNotNowTap = () => {
+    if (!arrivalShown || !expedition) return;
+    const next = [...arrivalNotNow, arrivalKey(expedition.id, arrivalShown.id)];
+    setArrivalNotNow(next);
+    keepArrivalNotNow(next);
+  };
+
   /** End expedition, from ⋯: the dungeon-exit rule's escape rolls first when on (05). */
   function askEnd() {
     // Without an escape roll (of-5: safe paths only) there's nothing to ask first: End expedition ends.
@@ -2041,13 +2094,46 @@ export function SceneTime({
       setAsking('leave');
       return;
     }
-    void endWithToast();
+    openEnd();
+  }
+
+  /**
+   * End expedition's pop-up (STL4; 87-D1): where the party is (the settlement the party stands at, else none picked),
+   * no transit time, Asynchronous off (SM2: off at each End expedition unless the GM sets it).
+   */
+  function openEnd(at: Place | null = arrivalPlace) {
+    setEndWhere(at ? { kind: 'place', place: at } : null);
+    setEndDays(0);
+    setEndAsync(false);
+    setPickingEndWhere(false);
+    setAsking('end');
+  }
+
+  /** End expedition at the place picked (STL4; ts-5): the end, and its toast with Undo, as End expedition's. */
+  async function endAtPicked(): Promise<void> {
+    const picked = endWhere;
+    if (!picked || picked.kind === 'unnamed' || !expedition) return;
+    if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return refusal.refuse(`A place's name is at most ${PLACE_NAME_MAX} characters.`);
+    if (busy.current) return;
+    // A pack's place is made in the campaign first (place.fromPack, its own line), as Move on makes a far end.
+    let placeId = picked.kind === 'place' ? picked.place.id : null;
+    if (picked.kind === 'pack') {
+      const entry = await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId);
+      if (!entry) return refusal.failed(PLACE_GONE);
+      const made = await act(placeFromPack, { campaignId: campaign.id, entry, regionalTables: regionalTablesOfRulesSets(setting?.rulesSets ?? []) });
+      if (!made) return;
+      placeId = made.id;
+    }
+    const at = { placeId, place: picked.kind === 'other' ? picked.name : null, transitSeconds: endDays * (units.day ?? 86400), asynchronous: endAsync };
+    setAsking(null);
+    await endWithToast(at);
   }
 
   /** End expedition itself (⋯, or the leave sheet's End without rolls): the end, and its toast with Undo (S19, T11). */
-  async function endWithToast(): Promise<boolean> {
-    const ending = await endNow();
-    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void undoNewest('expedition.end', ending.on, unEnd(ending.taken)) });
+  async function endWithToast(at?: EndAt): Promise<boolean> {
+    const ending = await endNow(at);
+    const type = endType.current;
+    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void undoNewest(type, ending.on, unEnd(ending.taken)) });
     return !!ending;
   }
 
@@ -2062,10 +2148,17 @@ export function SceneTime({
    * ends it", Scene sitting, 27 Nov), so nothing carries into the next expedition. Read afresh, so a reveal from another
    * GM device counts too. Gives back the ended expedition and the reveals taken back (for End's Undo).
    */
-  async function endNow(): Promise<{ done: Expedition; taken: CheckReveal[]; on: ChangeTarget | null } | null> {
+  async function endNow(at?: EndAt): Promise<{ done: Expedition; taken: CheckReveal[]; on: ChangeTarget | null } | null> {
     if (!expedition) return null;
-    const ended = await actOn(endExpedition, { campaignId: campaign.id, expedition });
-    if (!ended) return null;
+    // At a place (STL4): End expedition's pop-up; without one, the dungeon's leave (the party left, to no settlement).
+    // Held from before the request: the party's settlement rows can turn the GM's tab before the card is set (STL4).
+    if (at) onEndCard?.(true);
+    const ended = at ? await actOn(endExpeditionAt, { campaignId: campaign.id, expedition, ...at }) : await actOn(endExpedition, { campaignId: campaign.id, expedition });
+    if (!ended) {
+      if (at) onEndCard?.(false);
+      return null;
+    }
+    endType.current = at ? 'expedition.endAt' : 'expedition.end';
     const done = ended.value;
     endRow.current = ended.on;
     const standing = (await loadCheckReveals(db, campaign.id)) ?? reveals;
@@ -2334,10 +2427,7 @@ export function SceneTime({
       onAsk={(levels) => {
         if (hasRoll(exitRule)) void askForRolls(exitRule, levels);
       }}
-      onEnd={() => {
-        setAsking(null);
-        void endWithToast();
-      }}
+      onEnd={() => openEnd()}
       onSafePaths={() => {
         setAsking(null);
         void safePathsUsed();
@@ -2856,7 +2946,7 @@ export function SceneTime({
                 undoNewest={(type, on) => void undoNewest(type, on)}
                 // Without a provider (no panel anywhere) nothing else claims the accent while the card is up.
                 accent={waitingAccent === undefined ? owner !== 'session' : accentOn(endId)}
-                onUndo={() => void undoNewest('expedition.end', endRow.current, () => setEnded(null))}
+                onUndo={() => void undoNewest(endType.current, endRow.current, () => setEnded(null))}
                 onAnswer={async (safe) => {
                   const done = await act(answerSafePlace, { campaignId: campaign.id, expedition: endShown, safe });
                   if (done) setEnded(done);
@@ -2945,6 +3035,44 @@ export function SceneTime({
   );
   // The picked place on the sheet (DP1): its name, a Location's with its key ("1. The Jetty") and its Area under it.
   const whereShown = !wherePicked ? null : wherePicked.kind === 'pack' ? { name: keyedName(wherePicked.place.key, wherePicked.place.name), area: packPlaces ? departAreaName(packPlaces, wherePicked.place) : null } : { name: placeText, area: null };
+  // End expedition's pop-up (STL4, #1142; 87-D1): Where? (the built Place picker, from Depart's own field), Transit time,
+  // Asynchronous with its ⓘ, then Cancel · End expedition.
+  const endWhereWords = !endWhere || endWhere.kind === 'unnamed' ? null : endWhere.kind === 'other' ? endWhere.name : endWhere.kind === 'place' ? placeWords(endWhere.place, packPlaces) : wordsFor(packPlaces ?? [endWhere.place], endWhere.place);
+  const endDialog = asking === 'end' && gm && expedition && (
+    <EndExpeditionSheet
+      over={bandHeadingNow}
+      where={endWhereWords}
+      days={endDays}
+      asynchronous={endAsync}
+      onWhere={() => setPickingEndWhere(true)}
+      onDays={setEndDays}
+      onAsynchronous={setEndAsync}
+      onEnd={() => void endAtPicked()}
+      onClose={() => setAsking(null)}
+      picker={
+        pickingEndWhere && (
+          // The picker keeps its own Wide pop-up (docs/06, Place picker), not the sheet it opens from (#864's review).
+          <SheetScope.Provider value={false}>
+            <PlacePicker
+              db={db}
+              campaignId={campaign.id}
+              title="Where?"
+              over="End expedition"
+              recent={gmPlace?.recentRows ?? recentRows}
+              current={arrivalPlace}
+              onClose={() => setPickingEndWhere(false)}
+              onPick={(picked, read) => {
+                setPickingEndWhere(false);
+                if (picked.kind === 'unnamed') return;
+                if (read.length > 0) setPackPlaces(read);
+                setEndWhere(picked);
+              }}
+            />
+          </SheetScope.Provider>
+        )
+      }
+    />
+  );
   const departDialog = asking === 'depart' && gm && !expedition && (
     <SheetScope.Provider value>
       <Dialog
@@ -3238,6 +3366,9 @@ export function SceneTime({
       {!gm && playersBand}
       {/* The town switches' line stays until the sun and moon tile replaces it (plan S6). */}
       {switchesNow && <p className={glowClass('time-strip__notes time-strip__switches', 'switches')}>{switchesNow}</p>}
+      {/* The arrival card (STL4; ts-4, 87-D2): the GM's, while the party stands at a settlement during an expedition. */}
+      {arrivalShown && !ended && <ArrivalCard name={arrivalShown.name} onEnd={() => openEnd(arrivalShown)} onNotNow={arrivalNotNowTap} />}
+      {endDialog}
       {/* B7's fold went for players too (S15; st-2, T9b): a paused Scene stays as it was left, for everyone. */}
       {(
         <>

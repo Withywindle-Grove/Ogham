@@ -15,6 +15,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { departModes, startExpedition } from '../testing/depart.ts';
+import { endExpeditionAt, viewSceneTab } from '../testing/endExpedition.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -122,6 +123,8 @@ describe('time in town (M5b step 6a)', () => {
     const end = screen.getByRole('button', { name: 'End expedition' });
     expect(end.textContent).toContain("You'll be asked whether the party is somewhere safe");
     await user.click(end);
+    // Its pop-up asks where the party is (STL4, 87-D1).
+    await endExpeditionAt(user);
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     expect(row().mode).toBe('adventure');
     expect(tripsUnderWay()).toHaveLength(0);
@@ -135,7 +138,10 @@ describe('time in town (M5b step 6a)', () => {
     // End it again and close the summary: in town, the town's step and Start expedition.
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endExpeditionAt(user);
     await user.click(within(await screen.findByRole('region', { name: 'Expedition ended' })).getByRole('button', { name: 'Done' }));
+    // The party is in a settlement now, so the GM's tab is Settlement (STL5); the Scene is a tap away in the drawer.
+    await viewSceneTab(user);
     expect(screen.getByRole('button', { name: 'Depart' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '+1 day' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Advance time' }));
@@ -160,6 +166,7 @@ describe('time in town (M5b step 6a)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Market town, morning' });
     await menuItem(user, 'End expedition');
+    await endExpeditionAt(user);
     const summary = await screen.findByRole('region', { name: 'Expedition ended' });
     expect(within(summary).queryByRole('button', { name: 'Start downtime' })).toBeNull();
     expect(within(summary).getByRole('button', { name: 'Full rest' })).toBeTruthy();

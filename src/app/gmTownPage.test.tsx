@@ -24,6 +24,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetFileLinks } from '../core/files.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
 import { typePlace } from '../testing/pickPlace.ts';
+import { endExpeditionAt } from '../testing/endExpedition.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -301,6 +302,8 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+    // Its pop-up asks where the party is (STL4, 87-D1): Quay Gate, Safe, is the settlement the party stands at.
+    await endExpeditionAt(user);
     // The end card waits in Notices (notices-for-the-gm, #1334), not on the page.
     await waitFor(() => openWaiting(user, 'Expedition ended'));
     await closePopUp(user);
@@ -311,8 +314,9 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     expect(screen.getAllByRole('heading', { name: 'Quay Gate' })).toHaveLength(1);
 
     const player = await openAs(sam);
-    await openTab(player, 'Scene');
-    await screen.findByRole('region', { name: 'Time' });
+    // The character is in Quay Gate now (STL4 named it), so the player's tab is Settlement in the Scene's place (ts-3).
+    await openTab(player, 'Settlement');
+    await waitFor(() => expect(document.querySelector('.settlement-tab')).not.toBeNull());
     expect(screen.queryByRole('group', { name: 'Overview' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Where the party is' })).toBeNull();
   });

@@ -1539,7 +1539,10 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       const at = placeName ? ` at ${placeName}` : '';
       const took = typeof summary.seconds === 'number' ? ` after ${timeWords(summary.seconds)}` : '';
       const count = arrivals.length > 0 ? ` (${arrivals.length === 1 ? '1 character' : `${arrivals.length} characters`} arrived)` : '';
-      return by(`ended the expedition${at}${took}${count}`);
+      // A Yes to In a safe place? folds in as it does into End expedition's line (STL4: the menu's End now asks the place).
+      const undone = change ? names.undoneExpeditionChanges?.has(change.id) : false;
+      const safe = change?.targetId && !undone && names.safeEnds?.has(change.targetId) ? ' in a safe place' : '';
+      return by(`ended the expedition${safe}${at}${took}${count}`);
     }
     // Asynchronous (STL3; ts-7, ts-45): the GM's toggle.
     case 'settlement.asynchronous':

@@ -16,6 +16,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
+import { endExpeditionAt, viewSceneTab } from '../testing/endExpedition.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -95,6 +96,8 @@ const trip = () => world.tables.expeditions.at(-1)!;
 async function endExpedition(user: User) {
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+  // Its pop-up asks where the party is (STL4, 87-D1): the place the party stands at, when it is a settlement, is picked.
+  await endExpeditionAt(user);
   return await screen.findByRole('region', { name: 'Expedition ended' });
 }
 
@@ -128,7 +131,7 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     const user = await openAs(gm);
     await setOut(user, 'The Old Mill');
     const summary = await endExpedition(user);
-    expect(world.tables.events.filter((e) => e.type === 'expedition.end' && e.target_table === 'expeditions')).toHaveLength(1);
+    expect(world.tables.events.filter((e) => e.type === 'expedition.endAt' && e.target_table === 'expeditions')).toHaveLength(1);
     expect(row().mode).toBe('adventure');
     // The first line after the time it took (S19, T11); the two-sided switch (ds-1d) with neither side lit, neither the accent.
     const line = question(summary).parentElement!;
@@ -204,6 +207,8 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     await answer(user, summary, 'Yes');
     expect(row().mode).toBe('adventure');
     await user.click(within(summary).getByRole('button', { name: 'Done' }));
+    // The party is in Quay Gate now, so the GM's tab is Settlement (STL5); the Scene is a tap away in the drawer.
+    await viewSceneTab(user);
     expect(screen.getByRole('button', { name: 'Depart' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     const menu = document.querySelector('.more-menu__panel') as HTMLElement;
@@ -242,8 +247,9 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     await answer(user, await endExpedition(user), 'Yes');
     cleanup();
     const player = await openAs(sam);
-    await openTab(player, 'Scene');
-    await screen.findByRole('region', { name: 'Time' });
+    // The character is in Quay Gate now, so the player's tab is Settlement in the Scene's place (STL5, ts-3).
+    await openTab(player, 'Settlement');
+    await waitFor(() => expect(document.querySelector('.settlement-tab')).not.toBeNull());
     expect(screen.queryByRole('group', { name: 'In a safe place?' })).toBeNull();
     expect(offer()).toBeNull();
     expect(screen.queryByRole('group', { name: 'Safe or hostile' })).toBeNull();

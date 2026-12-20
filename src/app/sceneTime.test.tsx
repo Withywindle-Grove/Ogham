@@ -28,6 +28,7 @@ import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { departModes, startExpedition } from '../testing/depart.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { endExpeditionAt, viewSceneTab } from '../testing/endExpedition.ts';
 import fenTrek from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 
 vi.mock('./services.ts', async () => {
@@ -107,6 +108,7 @@ async function openRestPrompt(gm: string) {
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   await user.click(await screen.findByRole('button', { name: 'Full rest' }));
   return user;
 }
@@ -320,6 +322,7 @@ describe('the time strip (M5 step 5)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endExpeditionAt(user);
     expect(await screen.findByText('Took 10 minutes.')).toBeTruthy();
     // M5b step 6a (dt-2): the party stays in Adventure, in the expedition's mode, with no expedition running.
     expect(screen.getByRole('heading', { name: 'Dungeon' })).toBeTruthy();
@@ -431,6 +434,7 @@ describe('the time strip (M5 step 5)', () => {
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endExpeditionAt(user);
     const full = await screen.findByRole('button', { name: 'Full rest' });
     const from = world.db.from.bind(world.db);
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
@@ -458,6 +462,7 @@ describe('the time strip (M5 step 5)', () => {
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endExpeditionAt(user);
     await user.click(await screen.findByRole('button', { name: 'Full rest' }));
     expect(await screen.findByText('Rest and day abilities are back.')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: "A night's rest" })).toBeNull();
@@ -471,6 +476,7 @@ describe('the time strip (M5 step 5)', () => {
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endExpeditionAt(user);
     const summary = await screen.findByText('Expedition ended');
     await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Undo ending the expedition' }));
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
@@ -727,8 +733,10 @@ it("the town step's toast Undo puts the clock back and leaves the card's earlier
   await due();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
+  await viewSceneTab(user);
   // In town, the GM's check from the last advance is still on the card.
   await due();
   // The mode's step moves the clock, with a toast whose Undo puts it back.
@@ -767,6 +775,7 @@ it("after End expedition the GM's reminder stays on the card, and End's toast Un
   const end = async () => {
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endExpeditionAt(user);
     return screen.findByText('Expedition ended');
   };
   await end();
@@ -780,6 +789,7 @@ it("after End expedition the GM's reminder stays on the card, and End's toast Un
   // Ended again: the reminder stays on the card once the summary closes.
   const summary = await end();
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
+  await viewSceneTab(user);
   await due();
 });
 
@@ -822,8 +832,10 @@ it('after End expedition, and after a town Next turn, the card shows no "nothing
   expect(screen.queryByText(/, nothing due$/)).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
+  await viewSceneTab(user);
   await waitFor(() => expect(screen.queryByText(/, nothing due$/)).toBeNull());
   // In town, the mode's step moves the clock; the card still says nothing about the expedition's last turn.
   await user.click(await screen.findByRole('button', { name: 'Advance time' }));
@@ -873,6 +885,7 @@ it("after End expedition and its Undo, the card shows no 'nothing due' line", as
   await closePopUp(user);
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Undo ending the expedition' }));
   expect(await screen.findByRole('heading', { name: 'Creeping, turn 3' })).toBeTruthy();
@@ -894,8 +907,10 @@ it("after End expedition after a turn that brought nothing, a new expedition bef
   expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
+  await viewSceneTab(user);
   // A new expedition, before its first advance.
   await startExpedition(user);
   expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
@@ -945,8 +960,10 @@ it("after End expedition, a town Next turn, then a new expedition, the Scene sho
   await closePopUp(user);
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
+  await viewSceneTab(user);
   // In town, the mode's step moves the clock.
   await user.click(await screen.findByRole('button', { name: 'Advance time' }));
   await waitFor(() => expect(clock().seconds).toBe(1800));
@@ -986,8 +1003,10 @@ it('after End expedition with a GM line on the card, the card heading still read
   await due();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
+  await viewSceneTab(user);
   await due();
 });
 
@@ -1005,6 +1024,7 @@ it("after Undo of End expedition after a turn that brought nothing, the Scene sh
   expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Undo ending the expedition' }));
   expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
@@ -1026,9 +1046,10 @@ it('End expedition undone from the log after a turn that brought nothing: no not
   expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   await screen.findByText('Expedition ended');
-  // The log's Undo of the end: the same undo command, run outside the summary.
-  const end = [...world.tables.events].reverse().find((e) => e.type === 'expedition.end')!;
+  // The log's Undo of the end (End expedition at a place since STL4): the same undo command, run outside the summary.
+  const end = [...world.tables.events].reverse().find((e) => e.type === 'expedition.endAt')!;
   const done = await runCommand(createAppRegistry(), world.db, { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser, undoChange, { campaignId: campaign, eventId: end.id as string, authorUserId: gm });
   expect(done.ok).toBe(true);
   expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' }, { timeout: 3000 })).toBeTruthy();
@@ -1078,8 +1099,10 @@ it("after End expedition after a turn that brought lines, a new expedition befor
   await closePopUp(user);
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
+  await endExpeditionAt(user);
   const summary = await screen.findByText('Expedition ended');
   await user.click(within(summary.closest<HTMLElement>('.end-card')!).getByRole('button', { name: 'Done' }));
+  await viewSceneTab(user);
   await startExpedition(user);
   expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
   await waitFor(() => expect(screen.queryByText(/, nothing due$/)).toBeNull());
