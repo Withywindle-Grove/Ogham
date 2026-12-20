@@ -1,1 +1,0 @@
-- 2026-12-20 — [ui] `gpp-20` A light that is out reads "out" in the Lights pop-up, with no refills count (frame 93-21pb's "out, 2 refills"): the count would need a read of each carrier's fuel on every Scene load — Francis, card, 20 Dec 2026, 02:04 UTC

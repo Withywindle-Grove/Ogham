@@ -1,1 +1,0 @@
-- 2026-12-19 — [ui] `gpp-15` A place whose own encounter rule is "none" puts the pack's sentence behind an ⓘ on the Rules sheet too, the same as a stand-in check (gpp-7); and #1416's phone top line leaving out the session line before the first session is part of gpp-13 — Francis, answers to #1416's two flags and approval of its pictures, 19 Dec 2026, 18:59 UTC
