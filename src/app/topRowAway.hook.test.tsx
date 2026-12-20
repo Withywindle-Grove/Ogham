@@ -77,16 +77,27 @@ describe('useTopRowAway', () => {
   });
 
   // Purpose: the app's own move of the page (scrollIntoViewOwn: a Rules group landing on its heading, 400 px up) leaves
-  // the slid-away row away, where a person's scroll up as long brings it back; a person's scroll up from there does.
+  // the slid-away row away, where a person's scroll up as long brings it back; a person's scroll up from there does. A
+  // mark whose move the person scrolled past before it was read counts for nothing. (The browser sends the move's
+  // scroll event after the mark, as here.)
   it("stays away on the app's own move, and comes back on the person's next scroll up", () => {
     const view = render(<Row alerts={[]} />);
     scrollTo(900);
     expect(awayNow(view)).toBe('yes');
     const heading = document.createElement('div');
-    heading.scrollIntoView = () => scrollTo(500);
-    act(() => scrollIntoViewOwn(heading, { block: 'start' }));
+    const landsAt = (y: number) => () => Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+    heading.scrollIntoView = landsAt(500);
+    scrollIntoViewOwn(heading, { block: 'start' });
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
     expect(awayNow(view)).toBe('yes');
     scrollTo(300);
+    expect(awayNow(view)).toBe('no');
+    scrollTo(900);
+    heading.scrollIntoView = landsAt(700);
+    scrollIntoViewOwn(heading, { block: 'start' });
+    scrollTo(500);
     expect(awayNow(view)).toBe('no');
   });
 

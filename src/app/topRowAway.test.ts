@@ -43,7 +43,8 @@ describe('awayOnScroll', () => {
 
   // Purpose: a move the app makes itself (a Rules group landing on its heading) keeps the row where it was, where the
   // scroll rule alone would bring it back (a move up) or slide it away (a move down); the next scroll is measured from
-  // there, 149 px up still away and 150 px back. Near the top it is as built, and held still wins over the rule.
+  // there, 149 px up still away and 150 px back. Near the top it is as built; from the top to past the row it is back,
+  // so a small scroll up keeps it; and held still wins over the rule.
   it("keeps its place on the app's own move, and held wins over that", () => {
     const away = awayOnScroll(FOLD_START, 900, ROW, false);
     const upTo = 900 - BAND_BACK_AFTER - 100;
@@ -56,6 +57,10 @@ describe('awayOnScroll', () => {
     expect(isAway(awayOnScroll(back, 900 + 200, ROW, false))).toBe(true);
     expect(isAway(awayOnScroll(back, 900 + 200, ROW, false, true))).toBe(false);
     expect(isAway(awayOnScroll(away, ROW, ROW, false, true))).toBe(false);
+    // From the top of the page to past the row: in view, and back ('band'), so a small scroll up keeps it.
+    const landed = awayOnScroll(FOLD_START, 600, ROW, false, true);
+    expect(landed.mode).toBe('band');
+    expect(isAway(awayOnScroll(landed, 590, ROW, false))).toBe(false);
     expect(isAway(awayOnScroll(away, 600, ROW, true, true))).toBe(false);
   });
 

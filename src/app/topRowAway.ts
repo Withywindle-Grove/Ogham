@@ -15,20 +15,18 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { FOLD_START, foldOnAlert, foldOnScroll, newArrived, type FoldState } from './headerFoldRules.ts';
 import { OWN_SCROLL } from '../ui/ownScroll.ts';
 
-/** How long the app's mark of its own move counts: the scroll it makes is read within a frame or two. */
-const OWN_MOVE_MS = 100;
-
 /**
  * The next state after a scroll to `y`. `rowHeight`: the row's own height, the scroll past which it may slide away.
  * `held`: one of its menus or a pop-up inside it is open, or the keyboard's focus is in it; it stays in view.
  * `own`: the app moved the page itself (src/ui/ownScroll.ts), not the person, so the row keeps its place (it wins over
- * the scroll rule; `held` wins over it).
+ * the scroll rule; `held` wins over it). From the top of the page to past the row it is back ('band'), as held, so the
+ * person's next small scroll up does not slide it away.
  */
 export function awayOnScroll(state: FoldState, y: number, rowHeight: number, held: boolean, own = false): FoldState {
   const past = y > rowHeight;
   if (held) return past ? { mode: 'band', lastY: y, peak: y } : { mode: 'top', lastY: y, peak: y };
   // The app's own move: the row keeps its place, and the next scroll is measured from here.
-  if (own) return past ? { mode: state.mode, lastY: y, peak: y } : { mode: 'top', lastY: y, peak: y };
+  if (own) return past ? { mode: state.mode === 'top' ? 'band' : state.mode, lastY: y, peak: y } : { mode: 'top', lastY: y, peak: y };
   return foldOnScroll(state, y, past, false);
 }
 
@@ -69,17 +67,18 @@ export function useTopRowAway(row: RefObject<HTMLElement | null>, on: boolean, a
       setAway(isAway(next));
     };
     let frame = 0;
-    // The app's own move is marked just before it is made; the reading of the frame after it counts it as the app's.
-    // The mark lasts a short while, so a move that scrolled nothing is not charged to the person's next scroll.
-    let ownUntil = 0;
+    // The app's own move is marked once it is made, with where it put the page: the next reading that finds the page
+    // there counts it as the app's. One that finds it elsewhere (the person scrolled since, or the move moved nothing)
+    // is read as a person's scroll.
+    let ownAt: number | null = null;
     const onOwn = () => {
-      ownUntil = performance.now() + OWN_MOVE_MS;
+      ownAt = window.scrollY;
     };
     const read = () => {
       frame = 0;
       const el = row.current;
-      const own = performance.now() < ownUntil;
-      ownUntil = 0;
+      const own = ownAt !== null && window.scrollY === ownAt;
+      ownAt = null;
       if (el) apply(awayOnScroll(state.current, window.scrollY, el.getBoundingClientRect().height, heldOpen(el), own));
     };
     const onScroll = () => {

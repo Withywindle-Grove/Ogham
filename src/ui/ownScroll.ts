@@ -3,9 +3,12 @@
 // comes back over what the app just brought into view nor slides away.
 export const OWN_SCROLL = 'grimoire:own-scroll';
 
-/** `el.scrollIntoView(options)`, marked as the app's own move of the page. */
-export function scrollIntoViewOwn(el: Element | undefined, options: ScrollIntoViewOptions): void {
+/**
+ * `el.scrollIntoView(options)`, marked as the app's own move of the page. The mark is sent once the page has moved (an
+ * instant scroll moves it at once), so the row reads where the app put it; a scroll that ends anywhere else is a person's.
+ */
+export function scrollIntoViewOwn(el: Element | null | undefined, options: ScrollIntoViewOptions): void {
   if (!el?.scrollIntoView) return;
-  window.dispatchEvent(new Event(OWN_SCROLL));
   el.scrollIntoView(options);
+  window.dispatchEvent(new Event(OWN_SCROLL));
 }
