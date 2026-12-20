@@ -356,14 +356,16 @@ describe('the reminder card (M5 step 6)', () => {
     expect(await screen.findByRole('dialog', { name: 'Table library' })).toBeTruthy();
   });
 
-  // Purpose (S7, S18; page 16, T1 and T2): the GM's Scene in a turn mode shows the strip of the procedure in force and
-  // no hour track (its pips went); the procedure still opens by tapping the mode and turn.
-  it("the GM's turn shows the strip and no hour track, and the heading opens the procedure", async () => {
+  // Purpose (S18; page 16, T1 and T2; gpp-5, #1385): the GM's Scene in a turn mode shows no strip (it left the band
+  // during an expedition, 93-18C) and no hour track (its pips went); the procedure still opens by tapping the mode and
+  // turn.
+  it("the GM's turn shows no strip and no hour track, and the heading opens the procedure", async () => {
     const { gm, campaign } = table();
     await madeReminder(campaign, gm);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    expect(await screen.findByRole('group', { name: 'Sequence of play' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Dungeon, turn 1' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Sequence of play' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
     // B5, B14: the procedure opens by tapping the mode and turn (no Procedure button).
     expect(screen.queryByRole('button', { name: 'Procedure' })).toBeNull();

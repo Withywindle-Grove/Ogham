@@ -1,0 +1,1 @@
+- 2026-12-20 — [ui] `gpp-18` In daylight with nothing lit (not dark by the Scene's rule) the GM's Light tile takes a quiet plain look with an outline flame, not the blue no-light look; the blue look is kept for darkness — Francis, card, 20 Dec 2026, 02:02 UTC

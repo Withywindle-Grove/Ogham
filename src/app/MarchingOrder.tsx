@@ -29,8 +29,7 @@
 // turn tile, shown only while rest is due.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
-import type { Json } from '../core/database.types.ts';
+import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { arrange, joinRow, moveRow, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
@@ -64,6 +63,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { CharacterOverview } from './CharacterOverview.tsx';
 import { PartyCircle, type CircleLight } from './PartyCircle.tsx';
 import { CallerBanner } from './CallerBanner.tsx';
+import { changeCaller } from './callerChange.ts';
 import { callerOf, circleInitials, elsewhereLine, litSummary } from './partyCircles.ts';
 import { statusWordsOf, useStatusBook } from './Statuses.tsx';
 import { registry } from './services.ts';
@@ -93,6 +93,7 @@ export function MarchingOrder({
   tiles = false,
   beside,
   across: acrossWanted = false,
+  callerApart = false,
 }: {
   db: Db;
   user: CurrentUser;
@@ -127,6 +128,11 @@ export function MarchingOrder({
    * the title line, a column a rank. The players' card is across whatever this says.
    */
   across?: boolean;
+  /**
+   * The caller stands apart from the card (the GM's place page: its Caller tile heads the right column; pp93-1, GP4
+   * #1388): no banner in the card.
+   */
+  callerApart?: boolean;
 }) {
   const blocked = useBlockedSheet();
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
@@ -274,13 +280,10 @@ export function MarchingOrder({
     setChoosing(false);
     // The caller picked again: nothing to write.
     if (id === caller) return;
-    // Read the settings fresh, so a switch changed elsewhere since this loaded is kept.
-    const latest = await loadCampaignSettings(db, campaign.id);
-    if (!latest) return refusal.failed("Couldn't change the caller. Check your connection and try again.");
-    const result = await runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: { ...latest, caller: id } as Json });
+    const failed = await changeCaller(db, user, campaign.id, caller, id);
     reread();
     // The banner shows the caller (92-7): no toast, its Undo in the log (#1342).
-    if (!result.ok) refusal.failed(result.message);
+    if (failed) refusal.failed(failed);
   }
 
   /**
@@ -357,7 +360,7 @@ export function MarchingOrder({
   );
   const titleId = `marching-title-${group}`;
   const inTiles = tiles && across;
-  const callerBanner = group === 1 && (
+  const callerBanner = group === 1 && !callerApart && (
     <CallerBanner
       db={db}
       campaignId={campaign.id}

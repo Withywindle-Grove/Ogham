@@ -515,8 +515,10 @@ describe('Leave the dungeon, three cases (st-4, st-9)', () => {
 });
 
 describe("the band's menu (S3)", () => {
-  // Purpose: on an expedition by the day the menu holds Encounter tables first (sf-3, ⚑ 4), then Travelling in darkness as a toggle, then Advance by,
-  // Reminders, End expedition and End session, each with its icon; Make camp, Quick camp and Encounter check are not in it.
+  // Purpose: on an expedition by the day the menu holds Encounter tables first (sf-3, ⚑ 4), then Procedure (gpp-12,
+  // #1416: the place's strip, here the app's own; no Weather or Rest, as this setting has neither), then Travelling in
+  // darkness as a toggle, then Advance by, Reminders, End expedition and End session, each with its icon; Make camp,
+  // Quick camp and Encounter check are not in it.
   it('lists what the band does not hold, each with its icon', async () => {
     const t = table({ quick: true });
     await underWay(t.gm, t.campaign, 'road');
@@ -526,7 +528,7 @@ describe("the band's menu (S3)", () => {
     expect(within(panel).getByRole('switch', { name: /Travelling in darkness/ }).getAttribute('aria-checked')).toBe('false');
     // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A); "Exploration method" (EB7, elb-13 A);
     // "Give XP or a level" last, always (lu-28, LU6), with no "…" (06, words rule 20; #1330).
-    expect(menuWords(panel)).toEqual(['Encounter tables', 'Travelling in darkness', 'Exploration method', 'Advance by', 'Reminders', 'End expedition', 'End session', 'Give XP or a level']);
+    expect(menuWords(panel)).toEqual(['Encounter tables', 'Procedure', 'Travelling in darkness', 'Exploration method', 'Advance by', 'Reminders', 'End expedition', 'End session', 'Give XP or a level']);
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });
 

@@ -127,13 +127,15 @@ describe("the town's top (S5, T4)", () => {
   });
 
   // Purpose: the town's step reads "Advance time" for a two-part step too ("Next 2 parts of the day" goes), and moves
-  // two parts; the date line then names the part of the day where the light would be (T4).
+  // two parts; the Menu bar's date then names the part of the day where the light would be (T4, gpp-3), and the band
+  // no longer does.
   it('reads Advance time for a two-part step, and moves two parts', async () => {
     const { gm } = table({ parts: 2 });
     const user = await openGm(gm);
     await user.click(await band().findByRole('button', { name: 'Advance time' }));
     expect(screen.queryByRole('button', { name: 'Next 2 parts of the day' })).toBeNull();
-    await waitFor(() => expect(band().getByText('Night.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(', Night.')).toBeTruthy());
+    expect(band().queryByText(/Night\./)).toBeNull();
     expect(within(facts()!).getByText('Morning comes next.')).toBeTruthy();
   });
 

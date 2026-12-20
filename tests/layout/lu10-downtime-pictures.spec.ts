@@ -38,7 +38,8 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name} ${size.width}, ${scheme}`, () => {
       // Purpose (75-D4): in downtime with the party back at a safe place, the GM's place page shows, and the Mentors
-      // list (Dame Orrin among them) stands under the party tile: its top at or below the tile's foot.
+      // list (Dame Orrin among them) stands under the Caller tile (the Party tile's place, GP4 #1388): its top at or below
+      // the tile's foot.
       test('the GM’s place page in downtime, with the Mentors list', async ({ page }) => {
         await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
@@ -47,10 +48,10 @@ for (const size of SIZES) {
         const mentors = page.locator('.place-page').getByRole('region', { name: 'Mentors' });
         await expect(mentors).toBeVisible();
         await expect(mentors).toContainText('Dame Orrin');
-        const party = await page.locator('.place-page .place-page__party-tile').boundingBox();
+        const caller = await page.locator('.place-page .caller-tile').boundingBox();
         const list = await mentors.boundingBox();
-        expect(party).not.toBeNull();
-        expect(list!.y).toBeGreaterThanOrEqual(party!.y + party!.height);
+        expect(caller).not.toBeNull();
+        expect(list!.y).toBeGreaterThanOrEqual(caller!.y + caller!.height);
         await mentors.scrollIntoViewIfNeeded();
         await checked(page, `75-D4-gm-place-mentors-${shot(size.width)}-${scheme}`);
       });

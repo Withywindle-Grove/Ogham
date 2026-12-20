@@ -132,6 +132,10 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       ['.scene-band__date-line--tap', "the band's unset date line, the tap that sets it (st-2, drawn on page 16 T3a)"],
       // fx2-2 (2026-12-07, page 72, 72-G2): the GM's "Session 4." is a quiet link, underlined as "Set the date" is.
       ['.scene-band__over-link', "the GM's session number, the tap that sets it (fx2-2, drawn on page 72, 72-G2)"],
+      // gpp-3 (#1385; 93-18C, 93-22, 93-P8): the same two taps, moved out of the GM's band to the Menu bar (or the
+      // band's top line on a phone), underlined as they were.
+      ['.scene-bar__link', "the GM's session number in the Menu bar, the tap that sets it (fx2-2, gpp-3; 93-22)"],
+      ['.scene-bar__date--tap', "the Menu bar's unset date, the tap that sets it (st-2, gpp-3; 93-22)"],
       // fl-5: the toast's Undo is the toast's own control, not a link.
       ['.toast__undo', "the toast's own control (Undo), allowed by fl-5"],
       // dec-10 F-b: a stock row's name goes to the thing's entry (fl-1 allows underlined text that goes somewhere).

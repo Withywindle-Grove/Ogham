@@ -51,6 +51,7 @@
 //               title (#842); tests/layout/ruleSourcesPictures.spec.ts
 //   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
 //   &lights=rule       Wren's rushlight lit, its type with the rule in its `notes` (pp-15, frames 64-B2 and 64-B4)
+//   &lights=party|out|ten  the GM's Light tile's lights (GP5 #1389; frames 93-21 to 93-22b): see the block that builds them
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
 //               onto her six as well (his Add item, which joins the stack); `many` six things (the card's "and N
 //               more"); `hundred` a hundred things (the Pack's count past 99, "99+", K19b); `long` one long name;
@@ -2617,6 +2618,7 @@ if (p1Page && p1Head) {
 //   &strip=long  the harbour's own procedure of seven long-named steps (S7; see the harbour).
 //   &strip=words  the harbour's own procedure of seven steps, one named in two words and one in a single 14-letter word
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
+//   &stripAt=setting  with &strip: the same steps as the setting's procedure too, for the players' strip (#1385).
 //   &name=long|word  the harbour's name at length, or with one over-long word (the place card's head, 5b's round).
 //   &kinds=p2p  the places typed as p2p-1 names them (an Area holding Locations), for the trail's panel (B2; see below).
 //   &dropped=1  with spots or spot (#969): the reads of the places' lines, the pack's tables and the watch's stat block
@@ -2624,6 +2626,7 @@ if (p1Page && p1Head) {
 //              (Not `&unread=1`: that is #844's, the hidden part never kept; gmHiddenFacts.spec.ts uses it on this page.)
 //   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
 //               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
+//   &aheadBook=1  with &kinds=p2p: the breakwater has book text of its own (reading it ahead shows the book button).
 //   ?placePage=wreck  the party at the wreck (B15, page 30, HM1 to HM5; approved 2026-11-20): a hoard with its own words
 //                (the Strongbox, as page 30 draws it: 240 herons, moon opals ×2, swords ×4, daggers ×5 and a hooded
 //                lantern) and the lantern's truth as a piece of its own (Lantern of the Drowned); the description shown,
@@ -2765,6 +2768,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       identity: 'A drowned wall with a gap a boat can thread.',
       // Read ahead with &kinds=p2p (B2, LA3): its own pieces.
       ...(p2pKinds ? { playerView: { text: 'A drowned wall of fitted stone, awash at high water; a boat can thread the gap at its middle.', aspects: [{ lead: 'Gap', text: 'Two oars wide. The tide runs hard through it on the ebb.' }, { lead: 'Iron rings', text: 'Six of them; the fourth is new iron.' }] } } : {}),
+      // &aheadBook=1 with &kinds=p2p (review of PR 1405, finding 2): the breakwater has book text of its own, so reading it
+      // ahead draws the book button (on a phone, in the fixed bar beside Back to the party).
+      ...(p2pKinds && new URLSearchParams(window.location.search).get('aheadBook') === '1'
+        ? { gm: { text: { blocks: [{ p: 'The gap silts a little more each winter; by spring only a skiff gets through, and only at the top of the tide.' }] } } }
+        : {}),
     },
     { id: 'customs-shed', key: '4', name: 'The customs shed', identity: 'Stilted, shuttered, a light some nights.' },
     { id: 'sea-cave', key: '5', name: 'The sea cave', identity: 'Only at low water, and only through the gap.' },
@@ -3158,7 +3166,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   }
   // &party=six (LA-T7 #899; la-13, frame 79-12): the usual table of six in three ranks, Wren and Tam at the front, Ash
   // alone, then Pell, Orrin and Briar; Wren's rushlight lit. &ranks=single puts each of the six in a rank of their own
-  // (the phone's wrap, a departure the frame did not draw).
+  // (the phone's wrap, a departure the frame did not draw); &ranks=four, four ranks (93-P9: one line at 375).
   if (new URLSearchParams(window.location.search).get('party') === 'six') {
     const more = [
       ['Tam', 9, 9],
@@ -3174,7 +3182,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 14, hp_max: 18 });
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 12, hp_max: 12 });
     const [tam, orrin, pell, briar] = ids as [string, string, string, string];
-    const rows = new URLSearchParams(window.location.search).get('ranks') === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
+    const ranksFlag = new URLSearchParams(window.location.search).get('ranks');
+    const rows = ranksFlag === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : ranksFlag === 'four' ? [[wren, tam], [ash], [pell, orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
     world.tables.marching_orders.push({ id: 'marching-six', campaign_id: campaign, group_number: 1, rows, presets: [], last_preset: null, locked: false, version: 1 });
     world.tables.inventory_lines.push({ id: 'line-six-rush', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: wren, line: 'line-six-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
@@ -3199,6 +3208,42 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     status('status-names-tam', { actor_id: ids[1], name: 'Exhausted', icon: 'stone', stacks: 2, stacking: true });
     world.tables.inventory_lines.push({ id: 'line-names-rush', campaign_id: campaign, actor_id: ids[0], location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: ids[0], line: 'line-names-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
+  }
+  // The GM's Light tile (GP5 #1389; frames 93-21 to 93-22b, 93-P8; tests/layout/gp5Light.spec.ts), each light's row
+  // written as the database keeps it, at the clock now (a turn is 10 minutes):
+  //   &lights=party (with &party=six, 93-21p): Wren's rushlight as &party=six lights it, Tam's reed lamp 22 turns left
+  //               of 30, Ash's rushlight on its last turn (of 5), Orrin's rushlight burnt out (invented lights and lengths);
+  //   &lights=out (93-21pb): nothing lit, Wren's reed lamp put out with 3 turns kept, Ash's rushlight burnt out;
+  //   &lights=ten (messy data): ten more in the party, each with a lit rushlight, one with a 45-letter name.
+  const lightsFlag = new URLSearchParams(window.location.search).get('lights');
+  if (lightsFlag === 'party' || lightsFlag === 'out' || lightsFlag === 'ten') {
+    const at = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
+    const turn = 600;
+    const idOf = (name: string) => world.tables.actors.find((a) => a.campaign_id === campaign && a.name === name)?.id as string | undefined;
+    const lightRow = (actor: string | undefined, name: string, row: Record<string, unknown>) => {
+      if (!actor) return;
+      // One light row a character (the database's): one already there takes these values.
+      const kept = world.tables.character_lights.findIndex((l) => l.actor_id === actor);
+      if (kept >= 0) world.tables.character_lights.splice(kept, 1);
+      world.tables.character_lights.push({
+        id: `light-gp5-${actor}`, actor_id: actor, campaign_id: campaign, line_id: null, type_id: 'rushlight', name, lit_at: null, burn_seconds: null, full_seconds: null,
+        warn_seconds: turn, left_seconds: null, consumed: name === 'Rushlight', fuel_item: null, keep_lit: false, out_at: null, spell_id: null, before_cast: null, version: 1, ...row,
+      });
+    };
+    if (lightsFlag === 'party') {
+      lightRow(idOf('Tam'), 'Reed lamp', { lit_at: at, burn_seconds: 22 * turn, full_seconds: 30 * turn });
+      lightRow(ash, 'Rushlight', { lit_at: at, burn_seconds: turn, full_seconds: 5 * turn });
+      lightRow(idOf('Orrin'), 'Rushlight', { out_at: at });
+    } else if (lightsFlag === 'out') {
+      lightRow(wren, 'Reed lamp', { left_seconds: 3 * turn, full_seconds: 30 * turn });
+      lightRow(ash, 'Rushlight', { out_at: at });
+    } else {
+      const names = ['Bartholomew Reedwater-Finch of the Lower Fens', 'Tam', 'Orrin', 'Pell', 'Briar', 'Mossa', 'Fen', 'Bram', 'Ide', 'Corr'];
+      names.forEach((name, i) => {
+        const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
+        lightRow(id, 'Rushlight', { lit_at: at, burn_seconds: (i + 1) * turn, full_seconds: 10 * turn });
+      });
+    }
   }
   // &hurt=none (LA-T8 #903; review of #1280, Important 6): Wren at her most hit points, so nobody in the party is hurt
   // and the GM's party tile has no line.
@@ -3244,6 +3289,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         },
       ],
     };
+  // &stripAt=setting with &strip=long or words (#1385): the same seven steps as the setting's own procedure too, so the
+  // players' strip, which never reads the GM's place (S7), draws them; the GM's band has no strip during an expedition
+  // since gpp-5, so the strip's checks are made on the players' Scene.
+  if (new URLSearchParams(window.location.search).get('stripAt') === 'setting' && 'procedure' in harbour)
+    world.tables.library_entries.push({ id: 'entry-fen-strip', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-strip', name: 'Fen strip', data: { id: 'fen-strip', name: 'Fen strip', procedure: harbour.procedure } });
   // &weather=due (B12, p2p-20; the review of #1048): outdoors, the setting has a weather rule and today's weather is not
   // rolled yet, so the Weather fact is due ("To roll") and the folded band shows its one line.
   if (outdoors && daylightRules && new URLSearchParams(window.location.search).get('weather') === 'due')
