@@ -9,7 +9,7 @@
 // The canaries: each sequence gets its own entry, so every hidden value holds the sequence's own number (#### below).
 //   an item's true name            "Lantern rod Q7N####"     told by "tell" (its true name), hidden again by "hide"
 //   its true category              "magic-q7c####"           told with the name (a magic item's tell tells the spark)
-//   its copy (what it does)        "Q7D#### hums at dusk."   never told here (only "everything" tells it)
+//   its copy (what it does)        "Q7D#### hums at dusk."   told with the name (the item then reads as identified)
 //   its GM-only notes              "Q7G#### marks the maker." never told
 //   a secret condition's true name "Marsh lure Q7S####"      shown by "show", hidden again by "hide"
 //   its secret effect              "Q7T#### follows the lights." never shown
@@ -34,8 +34,8 @@
 // Adding a secret or an action: add one row to ITEM_ACTIONS or STATUS_ACTIONS (its step and its check), or one
 // canary to CANARIES (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
 //
-// The full set (every order up to three) runs in the night run; by day the short set: every order up to two, and the
-// three-step orders that found leaks before (HIDDEN_CANARY_FULL, set by .github/workflows/check.yml at night).
+// The whole set runs in the database check: about 40 s on CI's machines (20 Dec 2026: 30 s of steps, 8 s of sweep), under
+// the ticket's 60 s, so no shorter set by day. Past 60 s, keep a short set here and the full one for the night run.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -54,7 +54,6 @@ import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
-const FULL = String(import.meta.env.HIDDEN_CANARY_FULL ?? '').trim() !== '0';
 
 let world: World;
 const registry = createAppRegistry();
@@ -84,7 +83,8 @@ const num = (i: number) => String(i).padStart(4, '0');
 const CANARIES = {
   N: { what: "an item's true name", told: 'item' },
   C: { what: "an item's true category", told: 'item' },
-  D: { what: "an item's copy (what it does)", told: 'never' },
+  // Its true name told, the item reads as identified, and its copy comes with it (B15: a truth is a name and its words).
+  D: { what: "an item's copy (what it does)", told: 'item' },
   G: { what: "an item's GM-only notes", told: 'never' },
   S: { what: "a secret condition's true name", told: 'status' },
   T: { what: "a secret condition's secret effect", told: 'never' },
@@ -174,20 +174,8 @@ function statusOrders(most: number): StatusAction[][] {
   grow([], [true]);
   return out;
 }
-/** The three-step orders the day's run keeps: the paths that leaked before (Pack 10b's delta reviews 2 to 4, KG-2). */
-const KNOWN_PATHS: ItemAction[][] = [
-  ['tell', 'split', 'hide'],
-  ['tell', 'hide', 'split'],
-  ['tell', 'split', 'undo'],
-  ['split', 'tell', 'back'],
-  ['tell', 'give', 'hide'],
-  ['tell', 'hide', 'undo'],
-  ['tell', 'remove', 'undo'],
-  ['split', 'hide', 'back'],
-  ['tell', 'charge', 'hide'],
-];
-const ITEM_ORDERS = FULL ? itemOrders(3) : [...itemOrders(2), ...KNOWN_PATHS];
-const STATUS_ORDERS = statusOrders(FULL ? 3 : 2);
+const ITEM_ORDERS = itemOrders(3);
+const STATUS_ORDERS = statusOrders(3);
 
 // ---- The world -------------------------------------------------------------------------------------------------------
 
@@ -259,10 +247,16 @@ interface Outcome {
 const ran = new Map<string, number>();
 const count = (action: string) => ran.set(action, (ran.get(action) ?? 0) + 1);
 
-type LineState = { id: string; actor_id: string | null; qty: number; revealed_fields: string[] | null };
-async function linesOf(entryId: string): Promise<LineState[]> {
-  return must(await world.admin.from('inventory_lines').select('id, actor_id, qty, revealed_fields').eq('library_entry_id', entryId)) as LineState[];
+type LineState = { id: string; actor_id: string | null; qty: number; identified: boolean | null; revealed_fields: string[] | null };
+/** The sequence's lines as the GM's table holds them: those from its entry, and every line a step answered with. */
+async function linesOf(entryId: string, known: ReadonlySet<string>): Promise<LineState[]> {
+  const ids = [...known].join(',');
+  return must(await world.admin.from('inventory_lines').select('id, actor_id, qty, identified, revealed_fields').or(`library_entry_id.eq.${entryId},id.in.(${ids})`)) as LineState[];
 }
+/** A line whose true name players read: identified, or its true name told. */
+const isTold = (line: LineState) => line.identified === true || (line.revealed_fields ?? []).includes('name');
+/** Lines identified with their true name not among the told facts: a later hide finds nothing to take back. */
+const oddLines: string[] = [];
 /** The newest log line of a request on one row, as the GM's table holds it: what the log's Undo is tapped on. */
 async function eventOf(requestId: string, targetId: string, table?: string) {
   let query = world.admin.from('events').select('id, actor_user_id, target_table').eq('request_id', requestId).eq('target_id', targetId);
@@ -277,17 +271,26 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
   const outcome: Outcome = { index, kind: 'item', order: order.join(' > ') || '(added only)', told: false, stoppedAt: null };
   const added = await as(world.gm, addItem, { carrier: carrier('W'), item: { libraryEntryId: entryId, name: 'Whatever the device says', category: 'junk', weightCoin: null, slots: null, stack: 1 }, qty: 6, howGot: 'found' }, crypto.randomUUID());
   if (!added.ok) throw new Error(`adding sequence ${index}'s item: ${added.message}`);
-  const stackId = (added.value as InventoryLine).id;
+  let stackId = (added.value as InventoryLine).id;
   let partId: string | null = null;
+  const known = new Set([stackId]);
   /** Each line's told state as last read: a removed line keeps what it held when it went. */
   const told = new Map<string, boolean>();
   const read = async () => {
-    for (const line of await linesOf(entryId)) told.set(line.id, (line.revealed_fields ?? []).includes('name'));
+    for (const line of await linesOf(entryId, known)) {
+      told.set(line.id, isTold(line));
+      if (line.identified === true && !(line.revealed_fields ?? []).includes('name')) oddLines.push(outcome.order);
+    }
   };
   await read();
   let last: { requestId: string; target: string } | null = null;
   for (const action of order) {
-    const lines = new Map((await linesOf(entryId)).map((l) => [l.id, l]));
+    const lines = new Map((await linesOf(entryId, known)).map((l) => [l.id, l]));
+    // A whole stack given onto its own part joins it (a same-name stack takes it): the part is the stack from then on.
+    if (!lines.has(stackId) && partId && lines.has(partId)) {
+      stackId = partId;
+      partId = null;
+    }
     const stack = lines.get(stackId);
     const requestId = crypto.randomUUID();
     let done: { ok: boolean; message?: string };
@@ -311,7 +314,11 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
       else if (action === 'give') done = await as(holder(at), moveItem, { line, to: carrier(other(at)), qty: stack.qty, of: stack.qty }, requestId);
       else if (action === 'split') {
         const made = await as(holder(at), moveItem, { line, to: carrier(other(at)), qty: 2, of: stack.qty }, requestId);
-        if (made.ok) partId = (made.value as InventoryLine).id;
+        if (made.ok) {
+          partId = (made.value as InventoryLine).id;
+          known.add(partId);
+          if (partId === stackId) oddLines.push(`${outcome.order}: the split answered the stack, not its part`);
+        }
         done = made;
       } else if (action === 'back') {
         const part = partId ? lines.get(partId) : undefined;
@@ -420,9 +427,17 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   actor: (reader) => (reader === world.playerB ? world.ashId : world.wrenId),
   actor_id: (reader) => (reader === world.playerB ? world.ashId : world.wrenId),
   character_id: (reader) => (reader === world.playerB ? world.ashId : world.wrenId),
+  // A players' read asked as the reader themself: what that player reads (c15f).
+  as_player: (reader) => reader.id,
 };
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
-const NOT_SWEPT: Record<string, string> = {};
+const NOT_SWEPT: Record<string, string> = {
+  level_for_players: 'reads one dungeon level grid by its id; this world has none, and no item or status is on one',
+  town_parts_shown: "reads one town visit's shown parts by the visit's id; this world has no town",
+  shop_stock_in: "reads a shop's stock by its service or day; this world has no shop, and stock holds no line or status",
+  weather_die: "reads a weather table's die by the table's id; holds no item or status",
+  peek_invite: "reads an invitation by its code, before joining; holds no campaign's items or statuses",
+};
 
 interface ReadFunction {
   name: string;
@@ -551,11 +566,12 @@ beforeAll(async () => {
   }
   seconds.sweep = (Date.now() - swept) / 1000;
   console.log(
-    `hidden canary (${FULL ? 'full' : 'short'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s; ` +
+    `hidden canary: ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s; ` +
       `swept ${readables.length} tables and views and ${reads.length} read functions for 2 players in ${seconds.sweep.toFixed(1)} s. ` +
       `Steps run: ${[...ran].map(([a, n]) => `${a} ${n}`).join(', ')}. ` +
       `Stopped early: ${outcomes.filter((o) => o.stoppedAt).map((o) => `[${o.kind} ${o.order}: ${o.stoppedAt}]`).join(' ') || 'none'}. ` +
-      `Tables a player could not read: ${unreadable.length}.`,
+      `Tables a player could not read: ${unreadable.length}. ` +
+      `Lines identified with the true name not among their told facts: ${[...new Set(oddLines)].map((o) => `[${o}]`).join(' ') || 'none'}.`,
   );
 }, 1_800_000);
 
