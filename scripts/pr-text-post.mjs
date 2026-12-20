@@ -202,7 +202,7 @@ function appendParts(body, heading, text, shown = text) {
 }
 
 /**
- * The sections a ticket's summary keeps (a heading, other than the title, whose words name one). Not done, Manual
+ * The sections a ticket's summary keeps (a heading, other than the title, whose words name one). Not done, Frames (the review brief copies it), Manual
  * checks and Migrations stay because REVIEW.md, docs/testing.md (rvw-12) and the driver read them in the pull
  * request's own text; what goes is the long middle: What's built, Tests, One number and the commit message.
  */
