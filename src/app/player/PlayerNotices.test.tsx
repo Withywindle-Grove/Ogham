@@ -23,6 +23,7 @@ import fixture from '../../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import type { CurrentUser } from '../../core/commands.ts';
 import { forgetFileLinks } from '../../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
+import { Icon } from '../../ui/icons.tsx';
 import { addP1Character, P1_CAMPAIGN } from '../../testing/layoutP1Character.ts';
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
@@ -184,6 +185,9 @@ describe('the notices sheet, one at a time', () => {
     const group = sheet.getByRole('button', { name: 'Next' }).closest('.notices__foot > .button-group');
     expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual(['Back', 'Next']);
     expect(sheet.getByRole('button', { name: 'Back' }).querySelector('svg')).toBeTruthy();
+    // #1133 C-29 (Francis, 2026-12-19): Next carries the chevron at the left of its word.
+    const chevron = render(<Icon name="chevron" size={20} />).container.querySelector('svg')!.innerHTML;
+    expect(sheet.getByRole('button', { name: 'Next' }).firstElementChild!.innerHTML).toBe(chevron);
     await user.click(sheet.getByRole('button', { name: 'Next' }));
     expect(sheet.getByText('Notice c')).toBeTruthy();
     expect(sheet.queryByRole('button', { name: 'Next' })).toBeNull();

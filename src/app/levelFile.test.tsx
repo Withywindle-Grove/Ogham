@@ -117,16 +117,22 @@ describe("adding a level's map file (82-7)", () => {
   });
 
   // Purpose: a picture with no grid says so (82-7's second pop-up) and "Use it as a picture" keeps it as today's map,
-  // with no grid.
-  it('keeps a picture with no grid as today’s map', async () => {
+  // with no grid. #1133 C-58 (Francis, 2026-12-19): the "picture only" line is off the pop-up's face, behind an ⓘ that
+  // opens it.
+  it('keeps a picture with no grid as today’s map; its line opens from an ⓘ', async () => {
     const user = userEvent.setup();
     show();
     await screen.findByText('This level’s map file');
     await user.upload(picker(), new File(['a cellar'], 'gull-cellar.png', { type: 'image/png' }));
     const dialog = await screen.findByRole('dialog');
+    const line = 'It is a picture only. It shows as today’s map, with no squares, walls or marker.';
     expect(within(dialog).getByText('gull-cellar.png')).toBeTruthy();
     expect(within(dialog).getByText('This file has no grid')).toBeTruthy();
-    expect(within(dialog).getByText('It is a picture only. It shows as today’s map, with no squares, walls or marker.')).toBeTruthy();
+    expect(within(dialog).queryByText(line)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: line }));
+    const info = await screen.findByRole('dialog', { name: 'Use it as a picture' });
+    expect(within(info).getByText(line)).toBeTruthy();
+    await user.click(within(info).getByRole('button', { name: 'Got it' }));
     await user.click(within(dialog).getByRole('button', { name: 'Use it as a picture' }));
     await screen.findByText('Map added (hidden): Ground floor');
     expect(world.tables.places[0]?.map_asset_id).toBeTruthy();

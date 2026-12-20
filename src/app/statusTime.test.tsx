@@ -5,7 +5,7 @@
 //   (the ring's arc and the words change) with no toast, and the log's Undo puts the time back.
 //   At 1 the step down stays tappable and says why (ending it is End it now); nothing changes.
 //   A secret timer is stepped in the GM's own table: the status row itself never gets the time.
-//   A player (even the character's own) gets no stepper, only the line "Only the GM changes the time left.".
+//   A player (even the character's own) gets no stepper, only an ⓘ that opens "Only the GM changes the time left." (#1133 C-66).
 //   A status with no timer has no stepper.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -204,12 +204,18 @@ describe("the GM's time-left stepper", () => {
     expect(within(sheet).getByRole('button', { name: 'End it now' })).toBeTruthy();
   });
 
-  it("the character's own player gets no stepper, only the line saying the GM changes the time left", async () => {
+  // Purpose (#1133 C-66; Francis, 2026-12-19): the player's sheet has no stepper; who changes the time left is off its
+  // face, behind an ⓘ beside the time, and the ⓘ opens it.
+  it("the character's own player gets no stepper, only an ⓘ saying the GM changes the time left", async () => {
     const t = table();
     status(t, 'status-boots');
     marching(t, 'sam');
     const { sheet } = await openSheet(/^Muddy boots, 3 turns left/);
-    expect(within(sheet).getByText('Only the GM changes the time left.')).toBeTruthy();
+    expect(within(sheet).queryByText('Only the GM changes the time left.')).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Only the GM changes the time left.' }));
+    const info = await screen.findByRole('dialog', { name: 'Time left' });
+    expect(within(info).getByText('Only the GM changes the time left.')).toBeTruthy();
+    await userEvent.click(within(info).getByRole('button', { name: 'Got it' }));
     expect(within(sheet).queryByRole('group', { name: 'turns left' })).toBeNull();
     expect(within(sheet).queryByRole('button', { name: 'More turns left' })).toBeNull();
     expect(within(sheet).getByRole('button', { name: 'Remove' })).toBeTruthy();
