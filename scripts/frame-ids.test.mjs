@@ -5,8 +5,9 @@
 //      the id is written in it or in a script beside it.
 //   4. Only the lines a change adds to a spec are read.
 //   5. Line ranges, decimals, times and dates that read like ids are not ids; sections are exact; a line can opt out.
+//   6. A table id its page marks with `data-table` (`92-T`, the toast table) passes, as a marked frame does.
 import { describe, expect, it } from 'vitest';
-import { addedLines, frameIds, run, unmarked } from './frame-ids.mjs';
+import { addedLines, frameIds, isMarkedFrame, run, unmarked } from './frame-ids.mjs';
 
 const page = (path, text, scripts = '') => ({ path, text, scripts });
 const pages = new Map([
@@ -65,5 +66,13 @@ describe('the frame id check', () => {
   it('reads only the lines a diff adds', () => {
     const diff = '--- a/docs/specs/magic.md\n+++ b/docs/specs/magic.md\n@@ -1 +1 @@\n-Old 84-H1 line.\n+New 84-Q1 line.\n';
     expect(addedLines(diff)).toBe('New 84-Q1 line.');
+  });
+
+  // Purpose 6 (retro of Magic 9b, finding 7): 92-T is page 92's toast table, not a frame, and the check flagged it.
+  it('passes a table id its page marks with data-table, and still fails an id the page marks neither way', () => {
+    const tables = new Map([['92', [page('docs/design/mockups/december/92-notices.html', '<div data-frame="92-1"></div><table data-table="92-T"></table>')]]]);
+    expect(unmarked(frameIds('Sort each toast by 92-T, as 92-1 shows.'), tables)).toEqual([]);
+    expect(isMarkedFrame('92-T', tables)).toBe(true);
+    expect(unmarked(frameIds('As 92-U draws it.'), tables).map(({ id }) => id)).toEqual(['92-U']);
   });
 });

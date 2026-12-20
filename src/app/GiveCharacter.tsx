@@ -112,7 +112,8 @@ export function GiveCharacter({
           )}
           {empty && !sheet.gmRow ? (
             <div className="give__empty">
-              <p className="gm__meta">No players yet. Invite someone to get started.</p>
+              {/* #1133 R4-38 (Francis, 2026-12-19): the fact only; Invite a player says the rest. */}
+              <p className="gm__meta">No players yet.</p>
               <button
                 type="button"
                 className="button-secondary"
