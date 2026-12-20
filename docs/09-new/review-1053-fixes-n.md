@@ -1,1 +1,0 @@
-- 2026-12-16 — [ui] A thing's sheet on the Pack tab sets its section labels in the folio's body face at 14 px, its own words in the folio's body face, the Move to and leaving buttons' icons at 24 px, and the packs sheet's pack name in bold — 85-B1 and 85-G3 draw them so, "Whole sheet as drawn" (final review of PR 1053, Important 1)
