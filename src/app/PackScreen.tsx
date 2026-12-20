@@ -70,6 +70,7 @@ import type { EquipSheet } from './EquipWarning.tsx';
 import type { CharacterLightView } from './LightSection.tsx';
 import { registry } from './services.ts';
 import { usePlayerView, useViewer } from './playerView.ts';
+import { asPlayerSees } from '../modules/inventory/playerFace.ts';
 import { markFindsSeen, type FindEntry } from '../modules/characters/findsSeen.ts';
 import { anchorIn, FINDS_NOT_MARKED, packFindsOf, readPackFinds, type PackFinds } from './packFinds.ts';
 import { FindCard } from './FindCard.tsx';
@@ -305,7 +306,13 @@ function PackTab({
     if (!outside) return null;
     return { lines: [...stored.lines], carriers: [...stored.carriers], ...outside, hidden: new Map(), treasure: new Map(stored.treasure), finds: stored.pack?.finds ?? null };
   }, [stored, outside]);
-  const loaded = stored !== undefined ? storeLoaded : ownLoaded;
+  // The GM's view as the player shows the player's face of a hidden magic thing (third delta review of PR 1060, finding 3).
+  const asPlayer = usePlayerView() !== null;
+  const shownLoaded = stored !== undefined ? storeLoaded : ownLoaded;
+  const loaded = useMemo(
+    () => (asPlayer && shownLoaded && shownLoaded !== 'error' ? { ...shownLoaded, lines: shownLoaded.lines.map(asPlayerSees) } : shownLoaded),
+    [asPlayer, shownLoaded],
+  );
   const answered = loaded !== null;
   useEffect(() => {
     if (answered) onRead?.();
@@ -316,7 +323,7 @@ function PackTab({
   // A thing's sheet opened from its container's sheet (LR-7b, #1263; 85-B2): the container's sheet stays under it, and
   // closing the thing's comes back to it. Holds only while `open` is that thing, so any other change of `open` ends it.
   const [openFrom, setOpenFrom] = useTabState<{ container: string; thing: string } | null>(null);
-  // Add item's sheet (85-C1), and whether it opened on the built one-off from Make an item (85-A1).
+  // Add item's sheet (85-C1), and whether it opened on the make sheet from Make an item (85-A1, 85-D1).
   const [adding, setAdding] = useTabState<NamedCarrier | null>(null);
   const [making, setMaking] = useTabState(false);
   const openAdding = (carrier: NamedCarrier, make = false) => {
@@ -913,6 +920,7 @@ function PackTab({
           sort,
           stashLines,
           purse: coinOf(mine.actorId),
+          gm: isGm(user, campaign.id) && playerView === null,
         })
       : null;
   // The stash's coin on its tile (85-A1, "5 things, 412 gold"): as the campaign store holds it; off the store, none.
@@ -1371,7 +1379,7 @@ function PackTab({
         </Dialog>
       )}
 
-      {/* The foot (85-A1): Make an item (the built one-off until loop 10b), then Add item, the accent. */}
+      {/* The foot (85-A1): Make an item (the make sheet, 85-D1, MG-2), then Add item, the accent. */}
       <PackFoot onAdd={mayChangeCarrier(user, main) ? () => openAdding(main) : null} onMake={mayChangeCarrier(user, main) ? () => openAdding(main, true) : null} />
       </div>
       {addItem}

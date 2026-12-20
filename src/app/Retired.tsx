@@ -7,7 +7,7 @@ import { registry } from './services.ts';
 import './Retired.css';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { StatusIcon } from '../ui/icons.tsx';
+import { Icon, StatusIcon } from '../ui/icons.tsx';
 import { StackedButton } from '../ui/parts.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
@@ -179,10 +179,13 @@ export function RetireCampaign({
           <div className="retire__actions">
             <ButtonGroup>
               {/* Never disabled (06): a second tap while it saves does nothing. */}
+              {/* #1133 R3-42 (Francis, 2026-12-19): Retire takes the Retired mark's lock; Cancel its cross. */}
               <button type="button" className="button-secondary" onClick={() => !busy && void retire()}>
+                <StatusIcon name="lock" size={20} />
                 {busy ? 'Retiring…' : 'Retire'}
               </button>
               <button type="button" className="button-secondary button-secondary--small" onClick={() => !busy && setConfirming(false)}>
+                <Icon name="cancel" size={20} />
                 Cancel
               </button>
             </ButtonGroup>

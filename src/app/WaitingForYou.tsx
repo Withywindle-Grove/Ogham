@@ -1,5 +1,6 @@
 // "Waiting for you" on the GM console (ruled 2026-10-23): players' one-off items waiting for the GM's approval,
-// with Approve (and "Also add to the campaign homebrew") or Decline, both logged. Part of the GM inbox from M8.
+// with Approve (and "Also add to the campaign homebrew") or Decline, both logged. Part of the GM inbox from M8. Since MG-3 (#1033) a
+// made thing stands as its card (92-2) and opens the GM's made-thing sheet (85-D2, `MadeThingSheet.tsx`): Edit, Send back, Approve.
 // M5 step 12 (ruled 2026-10-31, Q6): the same list holds players' Requests (the escape rolls Leave the dungeon asked
 // for; lines sent with Describe… before it was removed, A5), each a Request card with its answer kind's buttons;
 // never a second list.
@@ -20,12 +21,17 @@ import type { Db } from '../core/supabase.ts';
 import { readOnceThisMoment } from './Statuses.tsx';
 import { readDungeonExit } from '../modules/expedition/dungeonExit.ts';
 import { readTable, type ReadTable } from '../modules/expedition/tables.ts';
-import { approveItem, declineItem, loadCarriers, loadInventory, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import { approveItem, declineItem, loadCarriers, loadInventory, loadLineDays, onLine, type ApproveEdits, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import type { MakeRules } from '../modules/inventory/makeItem.ts';
+import { undoLatest } from '../core/undo.ts';
+import { useToast } from '../ui/ToastHost.tsx';
+import { whyNotUndone } from './undoWords.ts';
+import { APPROVE_OFFLINE_WHY, loadMadeRules, MADE_OFFLINE_TITLE, MadeThingCard, MadeThingSheet, SEND_BACK_OFFLINE_WHY } from './MadeThingSheet.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { loadRequestNames, loadHirelingsByPlayer, loadRequests, readSecretActivityPrompt, type Request } from '../modules/requests/requests.ts';
 import { loadSecretViews, type SecretView } from './secretActivity.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { homebrewItem } from './PackScreen.tsx';
+import { madeHomebrewItem } from './packHelpers.ts';
 import { registry } from './services.ts';
 import './PackScreen.css';
 import './WaitingForYou.css';
@@ -46,7 +52,8 @@ import { Icon, StepIcon, type IconName } from '../ui/icons.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { isSetIconName } from '../ui/iconSet.ts';
 import { StackedButton } from '../ui/parts.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { useOnline } from '../ui/creation.tsx';
 import type { WaitingKind, WaitingMark, WaitingRow } from '../modules/expedition/waitingModel.ts';
 import { CardHost, SceneWaitingProvider, useHasWaitingProvider, useWaitingFeed, useWaitingPanel, useWaitingSource, useWaitingState, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { possessive } from '../core/nameWords.ts';
@@ -133,10 +140,15 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
   // Worn magic armour waiting for its base (bq3-8), and the setting's item names for the bases.
   const [bases, setBases] = useState<{ list: { line: InventoryLine; carrier: NamedCarrier; choices: string[] }[]; names: Map<string, string> } | null>(null);
   const [also, setAlso] = useState<string[]>([]);
-  // The one-off the GM is editing before approving it, with what's typed.
-  const [editing, setEditing] = useState<{ id: string; name: string; weight: string; slots: string } | null>(null);
+  // The made thing open in the GM's sheet (85-D2, MG-3), with Edit's form open or not, and what the sheet reads it with.
+  const [open, setOpen] = useState<{ id: string; editing: boolean } | null>(null);
+  const [made, setMade] = useState<{ rules: MakeRules | null; madeAt: Map<string, string> }>({ rules: null, madeAt: new Map() });
+  const show = useToast();
   const [busy, setBusy] = useState(false);
   const { tip, refuse, failed } = useRefusal();
+  // Offline, Approve and Send back stay buttons and say why they wait, as Send and Divide do (MG-3; review of PR 1060, 7).
+  const online = useOnline();
+  const blocked = useBlockedSheet();
   // Requests (M5 step 12): those waiting, whose they are, and the setting's tables (a failed escape roll's doom table).
   const [requests, setRequests] = useState<{
     list: Request[];
@@ -211,6 +223,20 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
     return { list, names, doomTable, hirelings, secrets: secret.views, budget: secret.budget, trades, units, coins: denominationsOf(setting?.rulesSets ?? []) };
   }, [db, user.id, campaign.id]);
 
+  // What the made things' cards and sheet read them with, once one waits: the setting's coins and the weight mode, and
+  // the day each was made (one read of the waiting lines' days; nothing is read while none waits).
+  const waitingIds = (waiting ?? []).map((w) => w.line.id).join(',');
+  useEffect(() => {
+    if (!waitingIds) return;
+    let current = true;
+    void Promise.all([loadMadeRules(db, user.id, campaign.id), loadLineDays(db, waitingIds.split(','))]).then(([rules, madeAt]) => {
+      if (current) setMade({ rules, madeAt });
+    });
+    return () => {
+      current = false;
+    };
+  }, [db, user.id, campaign.id, waitingIds]);
+
   useEffect(() => {
     let current = true;
     void load().then((found) => current && setWaiting(found ?? []));
@@ -223,32 +249,23 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
 
   // Table 92-T: a refusal (known at once, or back while the tapped button is on screen) is the pop-up from that button;
   // an error back after the card has gone is an error toast.
-  async function decide(line: InventoryLine, carrier: NamedCarrier, approve: boolean) {
+  // Approve and Send back (MG-3): the card's and the sheet's. Each has its toast with Undo, the log's (85-D2: "Undo on
+  // each"; 06, Toasts with Undo: the thing leaves the list).
+  async function decide(line: InventoryLine, carrier: NamedCarrier, approve: boolean, edits?: ApproveEdits) {
     const button = tappedButton();
+    if (!online) return blocked.explain(MADE_OFFLINE_TITLE, approve ? APPROVE_OFFLINE_WHY : SEND_BACK_OFFLINE_WHY, button);
     setBusy(true);
     const ref = { id: line.id, carrier, version: line.version };
     if (approve && also.includes(line.id)) {
-      const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: homebrewItem(line) });
+      const saved = await runCommand(registry, db, user, saveHomebrewEntry, { campaignId: campaign.id, campaignName: campaign.name, kind: 'item', data: madeHomebrewItem(line, edits) });
       if (!saved.ok) {
         setBusy(false);
         return failed(saved.message, button);
       }
     }
-    let edits: { name: string; weightCoin: number | null; slots: number | null } | undefined;
-    if (approve && editing?.id === line.id) {
-      const number = (text: string) => (text.trim() === '' ? null : /^\d+$/.test(text.trim()) ? Number(text.trim()) : NaN);
-      const weightCoin = number(editing.weight);
-      const slots = number(editing.slots);
-      if (Number.isNaN(weightCoin) || Number.isNaN(slots)) {
-        setBusy(false);
-        return refuse('Weight and slots must be whole numbers.', button);
-      }
-      edits = { name: editing.name, weightCoin, slots };
-    }
     const result = approve
       ? await runCommand(registry, db, user, approveItem, { line: ref, edits })
       : await runCommand(registry, db, user, declineItem, { line: ref });
-    if (result.ok) setEditing(null);
     setBusy(false);
     if (!result.ok) {
       failed(result.message, button);
@@ -256,6 +273,19 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
       if (result.reason === 'stale') setWaiting((await load()) ?? []);
       return;
     }
+    setOpen(null);
+    const name = edits ? edits.name.trim() : line.name;
+    const kind = approve ? approveItem.name : declineItem.name;
+    show({
+      text: `${approve ? 'Approved' : 'Sent back'} ${name}`,
+      onUndo: () =>
+        void undoLatest(registry, db, user, campaign.id, kind, result.target ?? onLine(line.id)).then((undone) => {
+          const why = whyNotUndone(undone);
+          if (why) show({ text: why, error: true });
+          void load().then((found) => setWaiting(found ?? []));
+          onChanged();
+        }),
+    });
     setWaiting((await load()) ?? []);
     onChanged();
   }
@@ -276,75 +306,19 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
     setReading?.(loading);
   }, [setReading, loading]);
   useEffect(() => () => setReading?.(false), [setReading]);
-  // Each of its own items, whole, as it always was: a one-off with its words, a base to pick, a request's card.
+  // Each of its own items, whole, as it always was: a made thing's card (92-2, MG-3), a base to pick, a request's card.
   const oneOff = (line: InventoryLine, carrier: NamedCarrier) => (
-    <ul className="pack__rows">
-          <li className="pack__item">
-            <p className="auth__meta">Items players made up. They count for nothing until you approve them.</p>
-            <p className="pack__name">
-              {line.name}
-              {line.qty > 1 && <span className="pack__qty"> ×{line.qty}</span>}
-              <span className="auth__meta">
-                , {carrier.name}
-                {line.weightCoin !== null ? `, ${line.weightCoin} coins` : ''}
-              </span>
-            </p>
-            <div className="pack__actions" role="group" aria-label={`${line.name} for ${carrier.name}`}>
-              <label className="pack__check">
-                <input
-                  type="checkbox"
-                  checked={also.includes(line.id)}
-                  onChange={(event) => setAlso(event.target.checked ? [...also, line.id] : also.filter((id) => id !== line.id))}
-                />
-                Also add to the campaign homebrew
-              </label>
-              {/* Approve, Edit first and Decline: one group, one size (la-4; page 79, 79-4 G2), the checkbox above it. */}
-              <ButtonGroup>
-                <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, true)}>
-                  Approve
-                </button>
-                {editing?.id !== line.id && (
-                  <button
-                    type="button"
-                    className="button-secondary button-secondary--small"
-                    aria-busy={busy}
-                    onClick={() => setEditing({ id: line.id, name: line.name, weight: line.weightCoin === null ? '' : String(line.weightCoin), slots: line.slots === null ? '' : String(line.slots) })}
-                  >
-                    <Icon name="edit" size={20} />
-                    Edit first
-                  </button>
-                )}
-                <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={() => void decide(line, carrier, false)}>
-                  Decline
-                </button>
-              </ButtonGroup>
-            </div>
-            {editing?.id === line.id && (
-              <div className="pack__sheet" role="group" aria-label={`Edit ${line.name}`}>
-                <div className="field">
-                  <label className="label" htmlFor={`edit-${line.id}-name`}>
-                    Name
-                  </label>
-                  <input id={`edit-${line.id}-name`} className="field__input" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-                </div>
-                <div className="field">
-                  <label className="label" htmlFor={`edit-${line.id}-weight`}>
-                    Weight in coins
-                  </label>
-                  <input id={`edit-${line.id}-weight`} className="field__input field__input--short" inputMode="numeric" value={editing.weight} onChange={(e) => setEditing({ ...editing, weight: e.target.value })} />
-                </div>
-                <div className="field">
-                  <label className="label" htmlFor={`edit-${line.id}-slots`}>
-                    Slots
-                  </label>
-                  <input id={`edit-${line.id}-slots`} className="field__input field__input--short" inputMode="numeric" value={editing.slots} onChange={(e) => setEditing({ ...editing, slots: e.target.value })} />
-                </div>
-                <p className="auth__meta">Approve saves these changes.</p>
-              </div>
-            )}
-          </li>
-    </ul>
+    <MadeThingCard
+      line={line}
+      carrier={carrier}
+      rules={made.rules}
+      busy={busy}
+      onOpen={(editing) => setOpen({ id: line.id, editing })}
+      onSendBack={() => void decide(line, carrier, false)}
+      onApprove={() => void decide(line, carrier, true)}
+    />
   );
+  const opened = open && made.rules ? waiting?.find((w) => w.line.id === open.id) : undefined;
   const items: WaitingSourceItem[] = loading
     ? []
     : [
@@ -352,7 +326,7 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
           id: `oneOff:${line.id}`,
           kind: 'playerItem',
           player: carrier.name,
-          title: `${line.name}${line.qty > 1 ? ` ×${line.qty}` : ''}, ${carrier.name}`,
+          title: `Made: ${line.name}${line.qty > 1 ? ` ×${line.qty}` : ''}, ${carrier.name}`,
           actions: [],
           card: oneOff(line, carrier),
         })),
@@ -422,6 +396,24 @@ export function PlayersWaitingSource({ db, user, campaign, onChanged }: Omit<Wai
     <>
       {cards}
       {tip}
+      {blocked.sheet}
+      {opened && made.rules && (
+        <MadeThingSheet
+          key={`${opened.line.id}:${open?.editing ? 'edit' : 'view'}`}
+          line={opened.line}
+          carrier={opened.carrier}
+          rules={made.rules}
+          madeAt={made.madeAt.get(opened.line.id) ?? null}
+          editing={open?.editing ?? false}
+          busy={busy}
+          also={also.includes(opened.line.id)}
+          onAlso={(on) => setAlso(on ? [...also, opened.line.id] : also.filter((id) => id !== opened.line.id))}
+          onSendBack={() => void decide(opened.line, opened.carrier, false)}
+          onApprove={(edits) => void decide(opened.line, opened.carrier, true, edits)}
+          onProblem={(problem) => refuse(problem, tappedButton())}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {lost && <LostBelowDialog table={lost.table} who={lost.who} onClose={() => setLost(null)} />}
       {tableOpen && <TableDialog table={tableOpen.table} title={tableOpen.table.name} intro={`For ${possessive(tableOpen.who)} secret activity. Roll on the pack's table; tell them what comes of it.`} onClose={() => setTableOpen(null)} />}
     </>

@@ -766,7 +766,25 @@ export function createFakeDb(): FakeWorld {
     // made it: its request id, no reversal in it, every line on a purse and of one type, a spend, add or remove one line,
     // a give or take exactly two lines on two purses balancing coin by coin. Like private.undo_coin_checked, its
     // reversal lines are filed under an id of the database's own, never the device's.
-    if (picked.target_table === 'purses' || changes.some((e) => e.target_table === 'purses')) {
+    // Like private.divide_action_lines (MG-1): a division goes back whole, only exactly as public.divide_stash made it
+    // (every line a stash.divide change to a purse or a line, none a reversal, the coin balancing); for a player, while
+    // every character it reached is still open to coin. Its reversal lines go under an id of the database's own.
+    if (picked.type === 'stash.divide' && !picked.reverts_event_id) {
+      tag = { type: tag?.type ?? 'event.undo', level: tag?.level ?? 'simple', requestId: crypto.randomUUID() };
+      const totals = new Map<string, number>();
+      for (const e of changes.filter((c) => c.target_table === 'purses')) {
+        const was = ((e.before as Row | null)?.coins ?? {}) as Record<string, number>;
+        const now = ((e.after as Row | null)?.coins ?? {}) as Record<string, number>;
+        for (const k of new Set([...Object.keys(was), ...Object.keys(now)])) totals.set(k, (totals.get(k) ?? 0) + Number(now[k] ?? 0) - Number(was[k] ?? 0));
+      }
+      const shaped =
+        !!picked.request_id && [...totals.values()].every((n) => n === 0) &&
+        changes.every((e) => e.type === 'stash.divide' && ['purses', 'inventory_lines'].includes(String(e.target_table)) && e.before && e.after && !e.reverts_event_id);
+      if (!shaped) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+      if (!gm && changes.some((e) => e.target_table === 'purses' && !mayReceiveCoin(tables.purses.find((p) => p.id === e.target_id) ?? {}))) {
+        return { data: null, error: { message: "That's changed since. Undo the later change first." } };
+      }
+    } else if (picked.target_table === 'purses' || changes.some((e) => e.target_table === 'purses')) {
       tag = { type: tag?.type ?? 'event.undo', level: tag?.level ?? 'simple', requestId: crypto.randomUUID() };
       const coinTypes = ['purse.add', 'purse.remove', 'purse.spend', 'purse.give', 'purse.take'];
       const single = ['purse.add', 'purse.remove', 'purse.spend'].includes(String(picked.type));
@@ -1021,8 +1039,10 @@ export function createFakeDb(): FakeWorld {
     // Like the database (private.undo_put_back is security invoker, so row-level security decides each put-back; review
     // of #1337, Important 5; supabase/tests/magic-loop-cast-undo.test.ts, "handed on with the time the cast kept on
     // it"): a player's Undo that would change a line another now carries is refused. A move's put-back goes through
-    // private.unmove_line instead, so it is left to the move's own rules above.
-    if (!gm && picked.type !== 'inventory.move') {
+    // private.unmove_line instead, so it is left to the move's own rules above. A division's put-back runs as the
+    // database (private.undo_divide, MG-1), so its divider undoes it though another player's character now holds a
+    // thing it gave (supabase/tests/mg1-divide-hide.test.ts, "a division of things only").
+    if (!gm && picked.type !== 'inventory.move' && picked.type !== 'stash.divide') {
       for (const change of changes.filter((e) => e.before && e.after && e.target_table === 'inventory_lines')) {
         const row = rowOf(change);
         if (!row?.actor_id) continue;
@@ -3829,6 +3849,31 @@ export function createFakeDb(): FakeWorld {
     const tidy = category.replace(/[-_]+/g, ' ').trim();
     return tidy ? `${tidy.charAt(0).toUpperCase()}${tidy.slice(1)}` : 'Item';
   };
+  // Like private.face_category, private.line_true_category and private.shown_category (MG-4 ⚑ 1, #1034;
+  // …_pack10b_1034_1033_category_and_sent_back_word.sql): while "magic" is hidden a line carries its category's face
+  // ("magic-ring" → "ring"); its true category is its entry's when the line carries that category's face.
+  // Send back's words (MG-3 #1033, B1; private.sent_back_words): kept apart from the line and its log lines.
+  const sentBackWords: { event_id: unknown; campaign_id: unknown; owner_user_id: unknown; word: string }[] = [];
+  const faceCategory = (category: string) => category.split('-').filter((w) => w !== '' && w !== 'magic').join('-');
+  const wholeOfEntry = (entry: Row | undefined): Row | null =>
+    entry ? { ...((entry.data as Row) ?? {}), ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined) ?? {}) } : null;
+  const trueCategoryOf = (l: Row): string => {
+    const own = String(l.category ?? '');
+    const theirs = wholeOfEntry(entryOfLine(l))?.category;
+    const entryCategory = typeof theirs === 'string' ? theirs.slice(0, 60) : null;
+    return entryCategory !== null && entryCategory !== own && faceCategory(entryCategory) === own ? entryCategory : own;
+  };
+  const lineFacts = (line: Row, whole: Row | null) =>
+    hiddenFacts(
+      { identified: line.identified !== false, revealedFields: (line.revealed_fields as string[] | undefined) ?? [], details: (line.item_data as Row) ?? {}, chargesHidden: line.charges_hidden === true, category: String(line.category) },
+      whole,
+    ).map((f) => f.id as string);
+  /** The category the line's copy carries after a change (column and copy alike): the face's while "magic" stays hidden. */
+  const shownCategory = (data: Row, trueCategory: string, left: string[]): string => {
+    const category = left.includes('magic') ? faceCategory(trueCategory) : trueCategory;
+    if ('category' in data) data.category = category;
+    return category;
+  };
   const k22Rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     tell_item: (args, tag) => {
       const l = tables.inventory_lines.find((x) => x.id === args.line);
@@ -3889,8 +3934,11 @@ export function createFakeDb(): FakeWorld {
       }
       const revealed = [...((l.revealed_fields as string[] | undefined) ?? []), ...told.filter((t) => !((l.revealed_fields as string[] | undefined) ?? []).includes(t))];
       const after = { ...l, ...patch, item_data: data, revealed_fields: revealed };
-      if (facts(after).length === 0 && whole) for (const key of ['description', 'source']) if (key in whole) data[key] = whole[key];
-      changeRow('inventory_lines', l, { ...patch, item_data: data, revealed_fields: revealed }, tag);
+      const left = facts(after);
+      if (left.length === 0 && whole) for (const key of ['description', 'source']) if (key in whole) data[key] = whole[key];
+      // MG-4 ⚑ 1 (#1034): the true category once "magic" is told; the face's while it stays hidden.
+      const category = shownCategory(data, trueCategoryOf(l), left);
+      changeRow('inventory_lines', l, { ...patch, category, item_data: data, revealed_fields: revealed }, tag);
       return { data: told.length, error: null };
     },
     edit_item_look: (args, tag) => {
@@ -3899,8 +3947,104 @@ export function createFakeDb(): FakeWorld {
       if (isStale(l, args.seen_version)) return staleResult;
       const appears = String(args.appears_as ?? '').trim().slice(0, 200);
       const noticed = String(args.noticed ?? '').trim().slice(0, 2000);
-      changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, String(l.category)) } : {}) }, tag);
+      // …_pack10b_fix3_1034_face_word_and_hidden_lines.sql: with no "appears as", the word of the category the line shows.
+      changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, String(l.category ?? '')) } : {}) }, tag);
       return { data: null, error: null };
+    },
+    // Like public.untell_item (MG-1, B3; MG-1b, B5; newest body …_pack10b_1066_hidden_facts_both_rules.sql), in short: the GM takes told facts
+    // off the line ("everything": every told one; "magic": only the spark), and what each tell laid on the copy comes off it again (the
+    // stand-in has no item face, so a key comes off unless the entry's visible part holds it). Not told: nothing changes.
+    untell_item: (args, tag) => {
+      const l = tables.inventory_lines.find((x) => x.id === args.line);
+      if (!l || !isGmOf(l.campaign_id)) return refused("You don't have permission to do that.");
+      if (isStale(l, args.seen_version)) return staleResult;
+      const asked = Array.isArray(args.facts) ? (args.facts as string[]) : [];
+      const told = (l.revealed_fields as string[] | undefined) ?? [];
+      const hiding = asked.includes('everything') ? [...told] : told.filter((f) => asked.includes(f));
+      if (hiding.length === 0) return { data: 0, error: null };
+      const entry = entryOfLine(l);
+      if (!entry) return raised("Its setting rules are gone, so what was told can't be hidden again.");
+      const visible = (entry.data as Row) ?? {};
+      const data: Row = { ...((l.item_data as Row) ?? {}) };
+      const back = (key: string) => (key in visible ? (data[key] = visible[key]) : delete data[key]);
+      const patch: Row = {};
+      const trueCategory = trueCategoryOf(l);
+      if (hiding.includes('name')) {
+        Object.assign(patch, { identified: false, name: String(l.appears_as ?? '') || singularOf(l.campaign_id, trueCategory) });
+        ['unitName', 'pluralName', 'value'].forEach(back);
+      }
+      if (hiding.includes('bonus')) {
+        back('bonus');
+        for (const block of ['weapon', 'armour']) if (data[block] && typeof data[block] === 'object') data[block] = Object.fromEntries(Object.entries(data[block] as Row).filter(([k]) => !['magicBonus', 'bonusVs'].includes(k)));
+      }
+      if (hiding.includes('cursed')) back('cursed');
+      if (hiding.some((h) => h.startsWith('power:'))) back('properties');
+      // …_pack10b_1066_hidden_facts_both_rules.sql: a hidden ability comes off the copy, and only that one (the entry's
+      // visible part here may hold every ability, so `back` would lay them all on); the list goes once empty.
+      if (hiding.some((h) => h.startsWith('ability:')) && Array.isArray(data.abilities)) {
+        const whole: Row = { ...visible, ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined) ?? {}) };
+        const all = Array.isArray(whole.abilities) ? (whole.abilities as unknown[]) : [];
+        const gone = all.filter((_, i) => hiding.includes(`ability:${i}`)).map((a) => JSON.stringify(a));
+        data.abilities = (data.abilities as unknown[]).filter((a) => !gone.includes(JSON.stringify(a)));
+        if ((data.abilities as unknown[]).length === 0) delete data.abilities;
+      }
+      for (const h of hiding.filter((x) => x.startsWith('fields.'))) if (data.fields && typeof data.fields === 'object') delete (data.fields as Row)[h.slice(7)];
+      if (hiding.includes('charges')) {
+        const total = tables.inventory_line_secrets.find((s) => s.id === l.id)?.charges_total;
+        Object.assign(patch, { charges_hidden: true, charges_left: null, ...(total != null && l.charges_left != null ? { charges_used: Math.max(0, Number(total) - Number(l.charges_left)) } : {}) });
+      }
+      ['description', 'source', 'notes'].forEach(back);
+      const revealedAfter = told.filter((f) => !hiding.includes(f));
+      // MG-4 ⚑ 1 (#1034): "magic" hidden again puts the face's category back.
+      const category = shownCategory(data, trueCategory, lineFacts({ ...l, ...patch, item_data: data, revealed_fields: revealedAfter }, wholeOfEntry(entry)));
+      // …_pack10b_fix3_1034_face_word_and_hidden_lines.sql: with no "appears as", the hidden name is the word of the
+      // category the line shows after the hide (the face's while "magic" is hidden).
+      if (hiding.includes('name') && !String(l.appears_as ?? '')) patch.name = singularOf(l.campaign_id, category);
+      changeRow('inventory_lines', l, { ...patch, category, item_data: data, revealed_fields: revealedAfter }, tag);
+      return { data: hiding.length, error: null };
+    },
+    // Like public.line_true_categories (MG-4 ⚑ 1, #1034): the GM's own read of the true category of each line whose copy
+    // carries a face's category; anyone else gets no row.
+    line_true_categories: (args) => {
+      if (!isGmOf(args.campaign)) return { data: [], error: null };
+      const rows = tables.inventory_lines
+        .filter((l) => l.campaign_id === args.campaign && (l.identified === false || ((l.revealed_fields as string[] | undefined) ?? []).includes('name')))
+        .map((l) => ({ line_id: l.id, category: trueCategoryOf(l), own: String(l.category ?? '') }))
+        .filter((r) => r.category !== r.own)
+        .map(({ line_id, category }) => ({ line_id, category }));
+      return { data: rows, error: null };
+    },
+    // Like public.decline_item (MG-3 #1033, B1): the GM sends a line back in one step, logged as inventory.decline with its
+    // full copy; a word (trimmed, at most 200 letters) is kept apart under that log line, never on the line; a retry of
+    // the same request changes nothing twice.
+    decline_item: (args, tag) => {
+      const l = tables.inventory_lines.find((x) => x.id === args.line);
+      if (!l) {
+        const gone = tables.events.filter((e) => e.target_table === 'inventory_lines' && e.target_id === args.line && e.after === null);
+        if (tag?.requestId && gone.some((e) => e.request_id === tag.requestId && e.actor_user_id === me())) return { data: null, error: null };
+        return gone.length > 0 ? staleResult : refused("You don't have permission to do that.");
+      }
+      if (!isGmOf(l.campaign_id)) return refused("You don't have permission to do that.");
+      if (isStale(l, args.seen_version)) return staleResult;
+      const said = String(args.word ?? '').trim().slice(0, 200);
+      tables.inventory_lines.splice(tables.inventory_lines.indexOf(l), 1);
+      log('inventory_lines', structuredClone(l), null, { type: 'inventory.decline', level: 'simple', requestId: tag?.requestId ?? crypto.randomUUID(), ...(tag?.part !== undefined ? { part: tag.part } : {}) });
+      if (said) {
+        const event = tables.events[tables.events.length - 1]!;
+        const owner = tables.actors.find((a) => a.id === l.actor_id && a.campaign_id === l.campaign_id)?.owner_user_id ?? null;
+        sentBackWords.push({ event_id: event.id, campaign_id: l.campaign_id, owner_user_id: owner, word: said });
+      }
+      return { data: null, error: null };
+    },
+    // Like public.sent_back_words (B1): the words the reader may read (the line's owner, the GM), oldest first, leaving
+    // out a decline that was undone.
+    sent_back_words: (args) => {
+      const undone = (id: unknown) =>
+        tables.events.some((r) => r.reverts_event_id === id && !tables.events.some((rr) => rr.reverts_event_id === r.id));
+      const rows = sentBackWords
+        .filter((w) => w.campaign_id === args.campaign && (isGmOf(w.campaign_id) || (w.owner_user_id !== null && w.owner_user_id === me())) && !undone(w.event_id))
+        .map((w) => ({ event_id: w.event_id, word: w.word }));
+      return { data: rows, error: null };
     },
   };
   // Like the database (supabase/migrations/…_m5b_weather_roll.sql): today's weather. The weather tables the campaign's
@@ -6125,6 +6269,43 @@ export function createFakeDb(): FakeWorld {
       movePurse(from, out.coins, action.tag, to);
       movePurse(to, into.coins, action.tag, from);
       return { data: null, error: null };
+    },
+    // Like public.divide_stash (MG-1, …_mg1_1031_divide_and_hide_again.sql): the GM or any member divides the stash
+    // among approved, unarchived characters (each once): each coin divided and rounded down, the rest left; each thing
+    // named goes loose to one of them. All checked first, so a refusal changes nothing. Answers the stash's purse.
+    divide_stash: (args, header) => {
+      const pot = purseOf(args.campaign, null, args.stash);
+      const isStash = tables.locations.some((l) => l.id === args.stash && l.campaign_id === args.campaign && l.kind === 'stash');
+      if (!pot || !isStash || !(isGmOf(args.campaign) || isMemberOf(args.campaign))) return refused("You don't have permission to do that.");
+      const sharers = Array.isArray(args.sharers) ? (args.sharers as string[]) : [];
+      if (sharers.length === 0) return plain('Choose who shares.');
+      const openPc = (id: string) => tables.actors.some((a) => a.id === id && a.campaign_id === args.campaign && a.kind === 'pc' && a.approval === 'approved' && a.status !== 'archived');
+      if (new Set(sharers).size !== sharers.length || !sharers.every(openPc)) return refused("You don't have permission to do that.");
+      const things = Array.isArray(args.things) ? (args.things as Row[]) : [];
+      if (new Set(things.map((t) => t.line)).size !== things.length) return plain("That can't be divided.");
+      if (things.some((t) => !sharers.includes(String(t.to)))) return refused("You don't have permission to do that.");
+      const receivers = sharers.map((id) => purseOf(args.campaign, id, null));
+      if (receivers.some((p) => !p)) return refused("You don't have permission to do that.");
+      const action = coinAction(header, 'stash.divide');
+      if ('refusal' in action) return action.refusal;
+      if (repeated(action.tag, pot.id) || things.some((t) => repeated(action.tag, t.line))) return { data: pot.id, error: null };
+      const coinList = (coins: unknown) => JSON.stringify(Object.entries((coins ?? {}) as Row).sort(([a], [b]) => a.localeCompare(b)));
+      if (args.seen_coins != null && coinList(pot.coins) !== coinList(args.seen_coins)) return staleResult;
+      const lines = things.map((t) => tables.inventory_lines.find((l) => l.id === t.line && l.campaign_id === args.campaign && l.location_id === args.stash));
+      if (lines.some((l) => !l)) return staleResult;
+      const held = (pot.coins ?? {}) as Record<string, number>;
+      const share = Object.fromEntries(Object.entries(held).filter(([, n]) => n >= sharers.length).map(([k, n]) => [k, Math.floor(n / sharers.length)]));
+      if (Object.keys(share).length > 0) {
+        const out = changedCoins(pot, Object.fromEntries(Object.entries(share).map(([k, n]) => [k, n * sharers.length])), -1);
+        if ('refusal' in out) return out.refusal;
+        const into = receivers.map((p) => changedCoins(p!, share, 1));
+        const over = into.find((r) => 'refusal' in r);
+        if (over && 'refusal' in over) return over.refusal;
+        writePurse(pot, out.coins, action.tag, null);
+        receivers.forEach((p, i) => writePurse(p!, (into[i] as { coins: Row }).coins, action.tag, 'with:stash'));
+      }
+      things.forEach((t, i) => changeRow('inventory_lines', lines[i]!, { actor_id: t.to, location_id: null, container_line_id: null, equipped: false }, action.tag));
+      return { data: pot.id, error: null };
     },
   };
   const rpcs: Record<string, (args: Row) => Result> = {

@@ -8,6 +8,7 @@ import { registry } from './services.ts';
 import './RemoveCharacter.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 
 type Kind = 'delete' | 'archive' | 'permanent';
 
@@ -145,7 +146,9 @@ export function RemoveCharacter({
       </p>
       <div className="remove-panel__actions">
         <ButtonGroup>
+          {/* #1133 R3-41 (Francis, 2026-12-19): icon left of each word. */}
           <button type="button" className="button-secondary" aria-busy={busy} onClick={() => void download()}>
+            <Icon name="export" size={20} />
             Download a copy
           </button>
           <button
@@ -154,6 +157,7 @@ export function RemoveCharacter({
             aria-busy={busy}
             onClick={() => void confirm()}
           >
+            <Icon name="delete" size={20} />
             {busy ? 'Working…' : CONFIRM_LABEL[kind]}
           </button>
           <button
@@ -165,6 +169,7 @@ export function RemoveCharacter({
               setError(null);
             }}
           >
+            <Icon name="cancel" size={20} />
             Cancel
           </button>
         </ButtonGroup>

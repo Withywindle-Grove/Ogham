@@ -1,0 +1,1 @@
+- 2026-12-20 — [ui] `gpp-19` The Lights pop-up names each carrier by the character's full name, with a comma before the turns ("Wren of the Lantern Wardens, 6 turns left"), not the short name and middle dot frames 93-21p and 93-21pb draw — Francis, card, 20 Dec 2026, 02:03 UTC

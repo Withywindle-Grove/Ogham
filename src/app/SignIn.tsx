@@ -5,6 +5,7 @@ import type { Db } from '../core/supabase.ts';
 import { pendingInvite } from './pendingInvite.ts';
 import './SignIn.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Icon } from '../ui/icons.tsx';
 
 // Sign in by email code: enter email → enter the 6-digit code. Matches the approved SignIn design.
 export function SignIn({ db }: { db: Db }) {
@@ -199,9 +200,12 @@ export function SignIn({ db }: { db: Db }) {
             aria-busy={busy}
             onClick={() => (secondsLeft > 0 ? blocked.explain('Wait a moment', 'A new code can be sent when the countdown on the button ends. The last code still works until then.') : void emailMeACode())}
           >
+            {/* #1133 R3-46 (Francis, 2026-12-19): icon left of each word. */}
+            <Icon name="refresh" size={20} />
             {secondsLeft > 0 ? `Send a new code (${secondsLeft}s)` : 'Send a new code'}
           </button>
           <button type="button" className="button-secondary button-secondary--small" aria-busy={busy} onClick={useDifferentEmail}>
+            <Icon name="back" size={20} />
             Use a different email
           </button>
         </ButtonGroup>

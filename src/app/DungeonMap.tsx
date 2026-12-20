@@ -49,6 +49,7 @@ import { COPY_FAILED_WORDS, PlayersViewSwitch, RevealTool, usePlayersCopies, use
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
 import { useLevelWays } from './DungeonMapWays.tsx';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
+import { countTreasureOnArrival } from './partyXpFeed.ts';
 
 const sameSquare = (a: Square, b: Square) => a[0] === b[0] && a[1] === b[1];
 
@@ -228,6 +229,8 @@ export function DungeonMap({
     const entry = placeEntryId && loaded.levels.packId ? await loadReadablePlaceEntry(db, loaded.levels.packId, placeEntryId) : null;
     const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry }) : null;
     busy.current = false;
+    // Arrived: the group's treasure counts there, as Move on and Where now? count it (LU3, lu-3; #1417 item 1).
+    if (moved?.ok && moved.value.placeId) void countTreasureOnArrival(registry, db, user, { campaignId, placeId: moved.value.placeId, group: g });
     setWalked(g === group ? [from, ...squares] : null);
     again();
     logChanged();

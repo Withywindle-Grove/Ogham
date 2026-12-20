@@ -375,6 +375,29 @@ describe('marching order', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  // Purpose (pp93-2, 93-23; GP4 #1388; seam 3): on the GM's place page the card reads across with "Front → Rear" on
+  // its title line and no rank numbers, and has no caller banner (the Caller tile heads the column); a player's card
+  // keeps its banner.
+  it("the GM's place page card: across, no numbers and no caller banner; a player's keeps the banner", async () => {
+    const t = table();
+    world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { caller: t.wren };
+    world.signInAs(t.gm);
+    const campaign = { id: t.campaign, name: 'The Ash Barrows', role: 'gm' as const, line: null };
+    const { container } = render(
+      <ToastHost>
+        <MarchingOrder db={world.db} user={t.users.gm} campaign={campaign} across callerApart />
+      </ToastHost>,
+    );
+    await screen.findByRole('button', { name: /^Wren/ });
+    expect(screen.getByRole('heading', { name: 'Marching order' }).parentElement?.textContent).toContain('Front →to Rear');
+    expect(container.querySelector('.marching__place')).toBeNull();
+    expect(screen.queryByText(/^\d$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Caller:/ })).toBeNull();
+    cleanup();
+    show(t, 'sam');
+    expect(await screen.findByRole('button', { name: 'Caller: Wren. Change the caller' })).toBeTruthy();
+  });
+
   it("a player sees the same banner; their press says the GM changes the caller, and nothing is written", async () => {
     const t = table();
     world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { caller: t.wren };

@@ -1,8 +1,8 @@
 // The Scene's quick fixes, batch B, the place card (docs/plans/dec-scene-quickfix.md, Q6 and Q7), in a real browser on
 // the layout page's invented harbour (`?placePage=spot`, the jetty). What it checks, in plain words:
-//   * Q6 (F17): the GM's row "From the book, for the GM" carries no crossed eye and no "never sent" name; the chevron
-//     stays at the row's right; the row is still one target at least 44 px tall, folded and open;
-//   * Q6 (F18): opened, the whole text shows, its list and boxed aside included;
+//   * Q6 (F17; the fold became the book button in pp93-1, 93-16): the GM's book button carries no crossed eye and no
+//     "never sent" name; it is one target at least 44 px tall, up and pressed;
+//   * Q6 (F18): in book mode the whole text shows, its list and boxed aside included;
 //   * Q7 (F20 c, F21 b; `&ids=1`): the GM's small line on a piece names the pack's item, creature and character, never
 //     their ids; an unknown id is left out; a long name wraps whole;
 //   * nothing scrolls sideways and axe finds no serious problem, on a phone and a tablet, light and dark.
@@ -10,11 +10,11 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-// The jetty with no pieces (`&bare=1`), so its fold keeps the book's words (fx3-10; a place with pieces drops them).
+// The jetty with no pieces (`&bare=1`), so book mode keeps the book's words (fx3-10; a place with pieces drops them).
 async function openJetty(page: Page) {
   await page.goto('/layout.html?as=gm&placePage=spot&bare=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('button', { name: /From the book, for the GM/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'From the book', exact: true })).toBeVisible();
 }
 
 for (const size of [
@@ -22,28 +22,25 @@ for (const size of [
   { name: 'tablet', width: 1180, height: 820 },
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`the book's text row (${size.name}, ${scheme})`, () => {
+    test.describe(`the book button (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose: the row has no eye, keeps its chevron at the right and its 44 px target, folded and open, and opened it
-      // shows the whole text with its list and boxed aside; the page passes the layout and accessibility checks.
-      test('no crossed eye; the chevron at the right; the whole text opens', async ({ page }) => {
+      // Purpose: the book button has no crossed eye and keeps its 44 px target, up and pressed, and pressed it shows the
+      // whole text with its list and boxed aside; the page passes the layout and accessibility checks.
+      test('no crossed eye; a 44 px target; the whole text in book mode', async ({ page }) => {
         await openJetty(page);
-        const row = page.getByRole('button', { name: /From the book, for the GM/ });
-        await expect(row.getByRole('img')).toHaveCount(0);
-        await expect(row.getByLabel(/never sent/)).toHaveCount(0);
-        const chevron = row.locator('.book-text__chevron');
-        for (const state of ['folded', 'open'] as const) {
-          if (state === 'open') await row.click();
-          const rowBox = (await row.boundingBox())!;
-          const chevronBox = (await chevron.boundingBox())!;
-          expect(rowBox.height).toBeGreaterThanOrEqual(44);
-          // The chevron is the row's last mark, at its right edge.
-          expect(Math.round(rowBox.x + rowBox.width - (chevronBox.x + chevronBox.width))).toBeLessThanOrEqual(1);
+        const button = page.getByRole('button', { name: 'From the book', exact: true });
+        await expect(button.getByLabel(/never sent/)).toHaveCount(0);
+        await expect(button.locator('.icon')).toHaveCount(1);
+        for (const state of ['up', 'pressed'] as const) {
+          if (state === 'pressed') await button.click();
+          const b = (await button.boundingBox())!;
+          expect(b.height).toBeGreaterThanOrEqual(44);
+          expect(b.width).toBeGreaterThanOrEqual(44);
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);
         }
-        const text = page.getByRole('region', { name: 'From the book, for the GM' });
+        const text = page.getByRole('region', { name: 'From the book', exact: true });
         await expect(text.getByRole('listitem').first()).toBeVisible();
         await expect(text.getByText('If the party asks the ferrymen about the ring.')).toBeVisible();
       });

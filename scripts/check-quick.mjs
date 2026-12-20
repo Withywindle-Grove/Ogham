@@ -190,6 +190,14 @@ function gitLines(args) {
   return execFileSync('git', args, { encoding: 'utf8' });
 }
 
+/** Lint's heap: the full lint's (`HEAP_MB`, scripts/lint.mjs), since eslint on many files outgrows node's default (#1417 item 3, #1423). */
+export const LINT_HEAP = `--max-old-space-size=${HEAP_MB}`;
+
+/** The env the quick check's eslint runs in: the given env with `LINT_HEAP` added to its NODE_OPTIONS, which npx hands on to eslint's node. */
+export function lintEnv(env) {
+  return { ...env, NODE_OPTIONS: `${env.NODE_OPTIONS ?? ''} ${LINT_HEAP}`.trim() };
+}
+
 function step(name, command, args, env = {}) {
   console.log(`\ncheck:quick: ${name}`);
   return spawnSync(command, args, { stdio: 'inherit', shell: WINDOWS, env: { ...process.env, ...env } }).status === 0;
@@ -266,11 +274,10 @@ async function main() {
   if (lint.length === 0) console.log('\ncheck:quick: lint: no changed file to lint');
   // Group by group, each in its own process under the lint's 4 GB heap, as `npm run lint` does (scripts/lint.mjs).
   const lintArgs = ['eslint', '--no-warn-ignored'];
-  const heap = { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=${HEAP_MB}`.trim() };
   for (const { group, paths: groupPaths } of byGroup(lint)) {
     const title = `lint (${groupPaths.length} of ${lint.length} changed files: ${group.name})`;
     for (const { part, name } of inParts(title, groupPaths, pathChars(limit, lintArgs))) {
-      if (!step(name, 'npx', [...lintArgs, ...part], heap)) fail('lint');
+      if (!step(name, 'npx', [...lintArgs, ...part], lintEnv(process.env))) fail('lint');
     }
   }
   const unitTests = [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)];

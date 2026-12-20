@@ -118,7 +118,8 @@ describe('the spell list at the top of the first spells step (cl-4)', () => {
     expect(listGroup().getByText('Old prayers of the fen: mending, warding, calm water.')).toBeTruthy();
     expect(listGroup().getByText('3 spells at level 1')).toBeTruthy();
     expect(listGroup().getByText('2 spells at level 1')).toBeTruthy();
-    expect(screen.getByText('The spells follow once a list is picked.')).toBeTruthy();
+    // #1133 R4-56: no "The spells follow once a list is picked." line; the foot's hint says it.
+    expect(screen.queryByText('The spells follow once a list is picked.')).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Pick Mend the Net' })).toBeNull();
     expect(hint()).toBe('Pick a spell list first');
     // Next stays a button and says why (never disabled).

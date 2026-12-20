@@ -227,7 +227,13 @@ export function itemFields(item: { name: string; data: Record<string, unknown> }
   const price = options.cost ?? (priceWords(denominationsOf(rulesSets), d.value) || priceText(d.value));
   const ownWeight = [whole(d.weightCoin) ? plural(d.weightCoin, 'coin', 'coins') : '', whole(d.slots) ? plural(d.slots, 'slot', 'slots') : ''].filter(Boolean).join(', ');
   const weight = options.weight ?? ownWeight;
-  const figures: Line[] = [...(price && !hidden.has('value') ? [{ label: kind === 'treasure' ? 'Value' : 'Cost', value: price }] : []), ...(weight ? [{ label: 'Weight', value: weight }] : [])];
+  // A made thing's value (MG-2, B2): kept apart from `value` so no total counts it; its sheet says "Value".
+  const made = price ? '' : priceWords(denominationsOf(rulesSets), d.madeValue) || priceText(d.madeValue);
+  const figures: Line[] = [
+    ...(price && !hidden.has('value') ? [{ label: kind === 'treasure' ? 'Value' : 'Cost', value: price }] : []),
+    ...(made ? [{ label: 'Value', value: made }] : []),
+    ...(weight ? [{ label: 'Weight', value: weight }] : []),
+  ];
 
   return { kind, paragraphs, lines, qualities, ammunition, figures, source: sourceWords(d.source) };
 }

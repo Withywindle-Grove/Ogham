@@ -585,8 +585,6 @@
 
 .pack--two > .pack__summary {
   grid-area: summary;
-  position: sticky;
-  top: calc(var(--top-row-h, 0px) + var(--pad));
 }
 
 .pack--two > .pack__list {
@@ -625,17 +623,6 @@
 
 .pack--inventory > .pack__list {
   grid-area: list;
-}
-
-/* Beside the Player screen, the load sits in the right-hand column (moved there by the screen). The column runs the
-   list's height, so the tiles stay in view while the list scrolls (85-A1, critique 1; LR-6). */
-.player__aside:has(.pack-tiles) {
-  align-self: stretch;
-}
-
-.player__aside .pack__summary {
-  position: sticky;
-  top: calc(var(--top-row-h, 0px) + var(--pad));
 }
 
 /* Something worn or held against the rules (ruled 2026-10-25): the reason, marked in the warning colour and "!". */
@@ -987,6 +974,13 @@
   flex: none;
   min-block-size: var(--tap);
   min-inline-size: var(--tap);
+}
+
+/* The foot's Divide and Put in (MG-6): one button group at the right of the count, as 85-A1's foot draws its pair; it
+   takes the whole row only when the count and the pair don't fit beside each other. */
+.pack__foot > .stash__foot-actions {
+  flex: 0 1 auto;
+  inline-size: auto;
 }
 
 

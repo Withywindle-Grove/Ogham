@@ -12,6 +12,9 @@
 //      says the device is offline.
 //   4. With &slow=1, the database's answers wait long enough that creation's loading state shows its line (the
 //      review's "Opening the review…", whose loads are never kept from earlier), and the walk still reaches the review.
+//   5. #1133 group c: the Not sent sheet's Try again and Save and leave, and Start over?'s Start over, draw their icons
+//      left of the words (R3-9, R3-10); the steppers, the foot, the class pick's Undo toast and the Looks sheet's Take it
+//      do too (R3-11, R3-50, R3-51, R3-13), pictured at 375 and 1180 (1133c-c-creation-<at>-<width>-light.png, 1133c-c-not-sent-<375|1180>-light.png).
 // Every name is invented (hard rule 2).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -42,7 +45,7 @@ async function openSheet(page: Page, button: RegExp, sheet: RegExp) {
 }
 
 /** From the campaign list to the review, through every step; each step's heading checked as it opens. */
-async function walkToReview(page: Page, { slow = false } = {}) {
+async function walkToReview(page: Page, { slow = false, snap }: { slow?: boolean; snap?: (at: 'scores' | 'toast-undo' | 'who' | 'looks') => Promise<void> } = {}) {
   await page.getByRole('button', { name: /The Fen Census/ }).click();
   await page.getByRole('button', { name: 'Create your character' }).click();
   await page.getByRole('button', { name: /^Guided/ }).click();
@@ -58,6 +61,7 @@ async function walkToReview(page: Page, { slow = false } = {}) {
   await expect(h1(page)).toHaveText(/^Scores/);
   await page.getByLabel('Wit', { exact: true }).fill('10');
   await page.getByLabel('Lore', { exact: true }).fill('13');
+  await snap?.('scores');
   await next(page);
 
   await expect(h1(page)).toHaveText('Kindred');
@@ -65,6 +69,7 @@ async function walkToReview(page: Page, { slow = false } = {}) {
   await expect(h1(page)).toHaveText('Class');
   await pick(page, 'Reed Witch', 'Patron');
   await expect(h1(page)).toHaveText('Patron');
+  await snap?.('toast-undo');
   // Patron: the pick stays on the step with an Undo toast, and Next moves on.
   await page.getByRole('checkbox', { name: 'Pick The Drowned Lamp' }).click();
   await next(page);
@@ -74,6 +79,7 @@ async function walkToReview(page: Page, { slow = false } = {}) {
   // Who they are: the hit points row, and Roll for a name opening the kindred's name table.
   await expect(h1(page)).toHaveText('Who they are');
   await expect(page.getByRole('button', { name: 'Raise Hit points' })).toBeVisible();
+  await snap?.('who');
   await openSheet(page, /^Roll for a name$/, /^Stone kin names$/);
   await page.getByLabel('Name', { exact: true }).fill('Tam');
   await page.getByRole('checkbox', { name: 'Pick Reed' }).click();
@@ -110,7 +116,15 @@ async function walkToReview(page: Page, { slow = false } = {}) {
 
   // Details: one of its tables as a sheet.
   await expect(h1(page)).toHaveText('Details');
-  await openSheet(page, /^Open Looks/, /Looks/);
+  if (snap) {
+    // The Looks table's sheet, open for its picture (#1133 R3-13), then closed as openSheet closes it.
+    await page.getByRole('button', { name: /^Open Looks/ }).click();
+    const looks = page.getByRole('dialog', { name: /Looks/ });
+    await expect(looks).toBeVisible();
+    await snap('looks');
+    await looks.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(looks).toHaveCount(0);
+  } else await openSheet(page, /^Open Looks/, /Looks/);
   await next(page);
   // With &slow=1 the review's four loads each wait 600 ms: past 300 ms, its loading line shows first.
   if (slow) await expect(page.locator('.creation-loading__line')).toHaveText('Opening the review…');
@@ -141,6 +155,9 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
     await page.getByRole('button', { name: 'Start over' }).click();
     const sheet = page.getByRole('dialog', { name: 'Start over?' });
     await expect(sheet).toBeVisible();
+    // #1133 R3-10 (Francis, 2026-12-19): Start over draws the turned-back arrow left of its word; Keep going has none.
+    await expect(sheet.getByRole('button', { name: 'Start over' }).locator('svg.icon:first-child')).toHaveCount(1);
+    await expect(sheet.getByRole('button', { name: 'Keep going' }).locator('svg')).toHaveCount(0);
     for (const size of [
       { name: '375', width: 375, height: 812 },
       { name: '1180', width: 1180, height: 820 },
@@ -180,12 +197,97 @@ test.describe('the creation world (?creation=full) and the send and slow flags',
       const sheet = page.getByRole('dialog', { name: 'Not sent' });
       await expect(sheet).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'Try again' })).toBeVisible();
+      // #1133 R3-9 (Francis, 2026-12-19): Try again and Save and leave each draw their icon left of the word.
+      for (const name of ['Try again', 'Save and leave']) await expect(sheet.getByRole('button', { name, exact: true }).locator('svg.icon:first-child')).toHaveCount(1);
+      if (flag === 'refuse') {
+        await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+        await page.screenshot({ path: 'test-results/layout-screens/1133c-c-not-sent-375-light.png' });
+        // The same sheet on the tablet held sideways (review 5, nit 5).
+        const phone = page.viewportSize()!;
+        await page.setViewportSize({ width: 1180, height: 820 });
+        await expect(sheet).toBeVisible();
+        await page.screenshot({ path: 'test-results/layout-screens/1133c-c-not-sent-1180-light.png' });
+        await page.setViewportSize(phone);
+      }
       await sheet.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(sheet).toHaveCount(0);
       // Still on the review, its foot saying why.
       await expect(h1(page)).toHaveText('Tam');
       await expect(page.getByText(foot)).toBeVisible();
       await expect(page.getByText(notFoot)).toHaveCount(0);
+    });
+  }
+
+  // #1133 group c (review of PR 1439, finding 1): the walk's faces that group c changed, pictured at 375 and 1180, light.
+  // Scores: each score's − and + are icons (R3-51), and the foot's Back and Next draw their icons left of the words
+  // (R3-11). The class pick's Undo toast: Undo draws its icon left of the word (R3-50). Who they are: the hit points
+  // stepper's − and + are icons (R3-51). The Looks table's sheet: Take it draws its icon left of the word (R3-13).
+  for (const width of [375, 1180] as const) {
+    test(`#1133 group c: the steppers, the foot and the toast's Undo draw their icons (${width} px, light)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 820 });
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.goto('/layout.html?as=new&creation=full');
+      const shot = (at: string) => page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-${at}-${width}-light.png` });
+      const iconFirst = (name: string) => expect(page.getByRole('button', { name, exact: true }).locator('svg.icon:first-child')).toHaveCount(1);
+      await walkToReview(page, {
+        snap: async (at) => {
+          if (at === 'scores') {
+            for (const name of ['Lower Muscle', 'Raise Muscle']) {
+              await iconFirst(name);
+              await expect(page.getByRole('button', { name, exact: true })).not.toContainText(/[−+]/);
+            }
+            await iconFirst('Next');
+            await iconFirst('Back to the step before');
+          }
+          if (at === 'toast-undo') await expect(page.locator('.toast').getByRole('button', { name: 'Undo' }).locator('svg.icon:first-child')).toHaveCount(1);
+          if (at === 'who') for (const name of ['Lower Hit points', 'Raise Hit points']) await iconFirst(name);
+          if (at === 'looks') await iconFirst('Take it');
+          await shot(at);
+        },
+      });
+    });
+  }
+
+  // #1133 R3-11 on a phone (review 14 of PR 1439, the driver's ruling): a step opened from the review says where its
+  // Back goes (P22). At 820 and 1180 the Back reads "Back to review". Under 700 px, in a foot with Decide later, its
+  // arrow shows alone (even "Review" overflowed the 343 px foot by 20 px), its name stays "Back to review", and "From
+  // the review" stands where the step counter would be. Pictured at 375 and 1180, light: the step's top
+  // (1133c-c-creation-from-review-top-<width>) and its foot (1133c-c-creation-from-review-<width>).
+  for (const width of [375, 820, 1180] as const) {
+    test(`#1133 group c: a step opened from the review says where its Back goes (${width} px, light)`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await page.setViewportSize({ width, height: width === 375 ? 812 : 820 });
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.goto('/layout.html?as=new&creation=full');
+      await walkToReview(page);
+      await page.getByRole('button', { name: 'Change Gear' }).click();
+      await expect(h1(page)).toHaveText('Gear');
+      // A change on the step: the foot's Back comes back beside the forward button (while nothing changed, the forward
+      // button alone reads "Back to review", 22-G4).
+      await page.getByRole('button', { name: 'Raise Starting coin' }).click();
+      const foot = page.locator('.creation-step__foot');
+      await expect(foot.getByRole('button', { name: /^Decide later/ })).toBeVisible();
+      const back = foot.locator('.creation-step__foot-back');
+      await expect(back).toHaveAccessibleName('Back to review');
+      await expect(back.locator('svg.icon:first-child')).toHaveCount(1);
+      // What the Back shows: the arrow alone on a phone, the whole words wider; "From the review" at the top either way.
+      const word = back.locator('.creation-step__foot-word');
+      if (width === 375) await expect(word).toBeHidden();
+      else {
+        await expect(word).toBeVisible();
+        await expect(word).toHaveText('Back to review');
+      }
+      const fromReview = page.getByText('From the review', { exact: true });
+      await expect(fromReview).toBeVisible();
+      // The step's top, "From the review" where the step counter would be.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      if (width !== 820) await page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-from-review-top-${width}-light.png` });
+      // Decide later, Back and the forward button on one line through their middles.
+      const middles = await foot.locator(':scope > .creation-step__later, .creation-step__actions > button').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return (r.top + r.bottom) / 2; }));
+      expect(middles.length).toBe(3);
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(2);
+      await foot.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      if (width !== 820) await page.screenshot({ path: `test-results/layout-screens/1133c-c-creation-from-review-${width}-light.png` });
     });
   }
 

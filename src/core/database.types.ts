@@ -7602,6 +7602,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      divide_stash: {
+        Args: {
+          campaign: string
+          seen_coins?: Json
+          sharers: string[]
+          stash: string
+          things?: Json
+        }
+        Returns: string
+      }
       douse_light: {
         Args: { actor: string; seen_version?: number }
         Returns: {
@@ -7663,6 +7673,24 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      decline_item: {
+        Args: { line: string; seen_version?: number; word?: string }
+        Returns: undefined
+      }
+      line_true_categories: {
+        Args: { campaign: string }
+        Returns: {
+          category: string
+          line_id: string
+        }[]
+      }
+      sent_back_words: {
+        Args: { campaign: string }
+        Returns: {
+          event_id: string
+          word: string
+        }[]
       }
       edit_item_look: {
         Args: {
@@ -10699,6 +10727,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      untell_item: {
+        Args: { facts: string[]; line: string; seen_version?: number }
+        Returns: number
       }
       use_ability: {
         Args: { ability: string; actor: string; spent: number }
