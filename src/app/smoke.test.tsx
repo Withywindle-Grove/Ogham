@@ -2997,6 +2997,8 @@ describe('companies', () => {
     await joUser.click(screen.getByRole('button', { name: 'Party' }));
     const invitation = within(await screen.findByRole('group', { name: 'Invitation from The Reed Cutters' }));
     expect(invitation.getByText(/as a co-founder/)).toBeTruthy();
+    // Accept and Decline each draw their icon left of the word (#1133 rule 3, R3-6).
+    for (const name of ['Accept', 'Decline']) expect(invitation.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await joUser.click(invitation.getByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(screen.getAllByText('Ash').filter((el) => !el.closest('.top-row'))).not.toHaveLength(0));
     expect(world.tables.companies.find((c) => c.name === 'The Reed Cutters')?.founder_ids).toHaveLength(2);
@@ -3095,12 +3097,16 @@ describe('companies', () => {
 
     await user.click(screen.getByRole('button', { name: 'Parties options' }));
     await user.click(screen.getByRole('button', { name: 'New party (GM)' }));
+    // Create party and Cancel each draw their icon left of the word (#1133 rule 3, R3-5).
+    for (const name of ['Create party', 'Cancel']) expect(screen.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(screen.getByRole('button', { name: 'Create party' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Give the party a name.');
     await user.type(screen.getByLabelText('Party name'), 'The Sluice Gate Company');
     await user.click(screen.getByRole('button', { name: 'Create party' }));
     // Each change says itself in place, with no toast (review Important 4).
     expect(await screen.findByRole('button', { name: 'Rename The Sluice Gate Company' })).toBeTruthy();
+    // Rename and Delete each draw their icon left of the word (#1133 rule 3, R3-4).
+    for (const name of ['Rename The Sluice Gate Company', 'Delete The Sluice Gate Company']) expect(screen.getByRole('button', { name }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
 
     await user.selectOptions(await screen.findByLabelText('Party for Wren'), 'The Sluice Gate Company');
     await waitFor(() => expect(world.tables.actors.find((a) => a.name === 'Wren')!.company_id).toBeTruthy());

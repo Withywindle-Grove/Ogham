@@ -3656,6 +3656,10 @@ if (shareFlag === '1') {
     return 'ok';
   };
 }
+// #1133 group d's pictures (reviews of PR 1436): their scenes are in layoutGroupD.ts.
+if ((await import('./layoutGroupD.ts')).wantsGroupD(new URLSearchParams(window.location.search))) {
+  (await import('./layoutGroupD.ts')).addGroupDScenes(world, { campaign, gm, sam, wren }, new URLSearchParams(window.location.search));
+}
 // &share=capped (LU5, #828; frame 75-M1): a big share-out under the one-level limit. 28,000 party XP (6,000 from foes,
 // 22,000 from treasure); the setting caps a share-out at one level (Fen XP: `maxOneLevelPerSession`) and the Lantern
 // Warden has an XP table; Wren, a level 3 warden with 6,380 XP, is capped; Odo and a 45-letter character take full
