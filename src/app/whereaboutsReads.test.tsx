@@ -77,7 +77,7 @@ async function endAtMossford(viewer: string) {
 
 describe('where everyone is, read again only when it can change (#1464)', () => {
   // Purpose: a Next turn tap moves no character, so it does not ask again where everyone is.
-  it.fails('does not read where everyone is again after a Next turn', async () => {
+  it('does not read where everyone is again after a Next turn', async () => {
     const rpc = vi.spyOn(world.db, 'rpc');
     const user = await open(gm);
     const next = await screen.findByRole('button', { name: 'Next turn' });

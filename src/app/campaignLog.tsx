@@ -41,6 +41,29 @@ const PARTY_XP_TABLES = new Set(['party_xp_lines']);
 // session starting or ending moves the mode). The notice reads again only after one of these (`useLevelVersion`).
 const LEVEL_TABLES = new Set(['given_levels', 'trainings', 'level_ups', 'mentors', 'requests', 'campaigns', 'campaign_clocks', 'expeditions', 'sessions']);
 
+/**
+ * Can this log line change where the characters are (public.campaign_whereabouts) or whether an expedition is open
+ * (STL27, #1464)? A character put into a settlement or out of one (End expedition at a place, staying behind, an
+ * expedition setting out); an expedition started, ended or undone; a character leaving play; a place renamed; each
+ * Undo of these. A changed row's line keeps only the values that changed (…_m2_events.sql), so a Next turn's line
+ * about the expedition says nothing of its end. Exported for its test.
+ */
+export function movesWhereabouts(event: LoggedChange | undefined): boolean {
+  const changed = (key: string) => Boolean(event?.after && key in event.after);
+  switch (event?.targetTable) {
+    case 'character_settlements':
+      return true;
+    case 'expeditions':
+      return !event.before || changed('ended_at') || changed('undone');
+    case 'actors':
+      return changed('status') || changed('undone');
+    case 'places':
+      return changed('name') || changed('undone');
+    default:
+      return false;
+  }
+}
+
 /** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
 export interface HeardShare {
   id: string;
@@ -62,6 +85,7 @@ type CampaignLogValue = {
   version: number;
   xpVersion: number;
   levelVersion: number;
+  whereaboutsVersion: number;
   heardShares: readonly HeardShare[];
   /** The share-outs whose "+N XP" this visit has shown (review of #1049 delta, Important 4): once per visit, not per mount. */
   shownShares: Set<string>;
@@ -74,6 +98,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
   const [version, setVersion] = useState(0);
   const [xpVersion, setXpVersion] = useState(0);
   const [levelVersion, setLevelVersion] = useState(0);
+  const [whereaboutsVersion, setWhereaboutsVersion] = useState(0);
   const [heardShares, setHeardShares] = useState<readonly HeardShare[]>([]);
   const [shownShares] = useState(() => new Set<string>());
   const userId = user.id;
@@ -85,6 +110,11 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let xpTimer: ReturnType<typeof setTimeout> | null = null;
     let levelTimer: ReturnType<typeof setTimeout> | null = null;
+    let whereaboutsTimer: ReturnType<typeof setTimeout> | null = null;
+    const bumpWhereabouts = () => {
+      if (whereaboutsTimer) clearTimeout(whereaboutsTimer);
+      whereaboutsTimer = setTimeout(() => setWhereaboutsVersion((v) => v + 1), SETTLE);
+    };
     const bumpLevel = () => {
       if (levelTimer) clearTimeout(levelTimer);
       levelTimer = setTimeout(() => setLevelVersion((v) => v + 1), SETTLE);
@@ -105,6 +135,8 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
         if (event?.targetTable && PARTY_XP_TABLES.has(event.targetTable)) bumpXp();
         if (event?.targetTable && LEVEL_TABLES.has(event.targetTable)) bumpLevel();
+        // This device's own lines too, as for party XP: a command's answer says nothing of which rows it wrote.
+        if (movesWhereabouts(event)) bumpWhereabouts();
         const share = heardShareOf(event);
         if (share) setHeardShares((heard) => [...heard.slice(-19), share]);
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
@@ -137,6 +169,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       setVersion((v) => v + 1);
       setXpVersion((v) => v + 1);
       setLevelVersion((v) => v + 1);
+      setWhereaboutsVersion((v) => v + 1);
     };
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
@@ -147,14 +180,15 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       if (timer) clearTimeout(timer);
       if (xpTimer) clearTimeout(xpTimer);
       if (levelTimer) clearTimeout(levelTimer);
+      if (whereaboutsTimer) clearTimeout(whereaboutsTimer);
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
       window.removeEventListener('online', back);
     };
   }, [db, userId, campaignId, player]);
   const value = useMemo(
-    () => ({ db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed }),
-    [db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed],
+    () => ({ db, user, campaignId, version, xpVersion, levelVersion, whereaboutsVersion, heardShares, shownShares, changed }),
+    [db, user, campaignId, version, xpVersion, levelVersion, whereaboutsVersion, heardShares, shownShares, changed],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -178,6 +212,14 @@ export function usePartyXpVersion(): number {
  */
 export function useLevelVersion(): number {
   return useContext(Context)?.levelVersion ?? 0;
+}
+
+/**
+ * Goes up by one after a log line that can move a character or open or close an expedition (`movesWhereabouts`, from
+ * any device), or on coming back to the page: when the play tab reads again where everyone is (STL27, #1464).
+ */
+export function useWhereaboutsVersion(): number {
+  return useContext(Context)?.whereaboutsVersion ?? 0;
 }
 
 /**
