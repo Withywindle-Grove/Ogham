@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
-// Start downtime's "read after" (RC-10 #988; review fixes B on PR 1009, nit 2; delta review 1, unlisted nit): the
-// lines of every character the scene knows are read beside the party, and a character in play the scene does not know
-// yet has its lines read after. Clicked through like a person would, against the stand-in database. Invented rules only.
+// What became of Start downtime's "read after" (RC-10 #988; review fixes B on PR 1009, nit 2) once Start downtime left
+// every screen (STL5 #1143, ts-2): the full rest after an expedition is the end card's Full rest (sb-2), for the
+// characters who went. Clicked through like a person would, against the stand-in database. Invented rules only.
 //   Purpose, as a plain sentence:
-//   A character approved after the scene last read its characters still gets its items' powers back at Start downtime,
-//   as the characters the scene knew do.
-import { cleanup, render, screen, within } from '@testing-library/react';
+//   The end card's Full rest gives the items' powers back to a character who went; one approved after the expedition
+//   ended did not go, gets no rest from it, and no screen offers Start downtime to rest the whole party.
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { departModes, startExpedition } from '../testing/depart.ts';
+import { endExpeditionAt } from '../testing/endExpedition.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -74,8 +75,8 @@ function lampFor(campaign: string, actor: string) {
   world.tables.character_play.push({ actor_id: actor, campaign_id: campaign, prepared: [], uses_spent: { [GLOW]: 1 } });
 }
 
-describe('Start downtime reads a character the scene does not know yet', () => {
-  it('gives the items’ powers back to a character approved after the scene read its characters', async () => {
+describe('the full rest after an expedition, now that Start downtime is gone', () => {
+  it('gives the items’ powers back to who went, and offers no Start downtime for a character approved since', async () => {
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const sam = world.addPerson('sam@lantern.example', 'Sam');
     const kit = world.addPerson('kit@lantern.example', 'Kit');
@@ -107,6 +108,7 @@ describe('Start downtime reads a character the scene does not know yet', () => {
     await screen.findByRole('heading', { name: 'Market town, morning' });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
+    await endExpeditionAt(user);
     await screen.findByText('Expedition ended');
 
     // Ash joins now: approved and in play, but the scene has not read its characters since.
@@ -115,10 +117,17 @@ describe('Start downtime reads a character the scene does not know yet', () => {
     lampFor(campaign, ash);
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'Start downtime' }));
-    expect(await screen.findByText('Downtime began')).toBeTruthy();
+    const menu = within(document.querySelector('.more-menu__panel') as HTMLElement);
+    expect(menu.queryByRole('button', { name: /Start downtime/ })).toBeNull();
+    await user.keyboard('{Escape}');
+    const summary = within(screen.getByRole('region', { name: 'Expedition ended' }));
+    await user.click(summary.getByRole('button', { name: 'Full rest' }));
+    // A night's rest asks who gets their magic back: only Wren went, so only Wren is offered.
+    const night = within(await screen.findByRole('dialog', { name: "A night's rest" }));
+    expect(night.queryByText('Ash')).toBeNull();
+    await user.click(night.getByRole('button', { name: 'Apply rest' }));
     const spent = (actor: string) => world.tables.character_play.find((p) => p.actor_id === actor)!.uses_spent;
-    expect(spent(wren)).toEqual({});
-    expect(spent(ash)).toEqual({});
+    await waitFor(() => expect(spent(wren)).toEqual({}));
+    expect(spent(ash)).toEqual({ [GLOW]: 1 });
   });
 });

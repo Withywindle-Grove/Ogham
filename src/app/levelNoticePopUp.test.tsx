@@ -48,6 +48,8 @@ function world({ xp, mode = 'adventure', given }: { xp: number; mode?: 'adventur
   const wren = fake.addCharacter(camp, 'Wren', { ownerId: playerId });
   fake.addMember(camp, playerId, 'player', wren);
   Object.assign(fake.tables.campaigns.find((c) => c.id === camp)!, { mode });
+  // An adventure is an expedition open (STL26, #1462): the gate no longer reads the stored mode alone.
+  if (mode === 'adventure') fake.tables.expeditions.push({ id: 'trip', campaign_id: camp, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gmId, undone: false, version: 1 });
   if (given) fake.tables.given_levels.push({ id: 'g1', campaign_id: camp, actor_id: wren, class_index: 0, level: 4, reason: given, undone: false, version: 1 });
   fake.signInAs(playerId);
   const from = vi.spyOn(fake.db as unknown as { from: (t: string) => unknown }, 'from');

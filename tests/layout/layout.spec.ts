@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
+import { endExpeditionAt } from './endExpedition.ts';
 import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -469,13 +470,15 @@ const SCENES: Scene[] = [
       await departStart(page);
       await page.getByRole('button', { name: 'Time options' }).click();
       await page.getByRole('button', { name: 'End expedition' }).click();
+      await endExpeditionAt(page);
       await page.getByRole('button', { name: 'Full rest' }).click();
       await expect(page.getByText('Rest and day abilities are back.')).toBeVisible();
     },
   },
   {
     // The end card just after End expedition, answered Yes (S19; page 16, T11b, T11d): the two-sided switch at the
-    // row's right, Staying a while? with Start downtime and Not yet, Full rest the accent, Done; Undo in the card's head.
+    // row's right, Full rest the accent, Done; Undo in the card's head. Staying a while? with Start downtime and Not yet
+    // went with Start downtime (STL5, ts-2); the page keeps its name.
     name: 'gm-scene-end-card-staying',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
@@ -486,9 +489,10 @@ const SCENES: Scene[] = [
       await departStart(page);
       await page.getByRole('button', { name: 'Time options' }).click();
       await page.getByRole('button', { name: 'End expedition' }).click();
+      await endExpeditionAt(page);
       const card = page.getByRole('region', { name: 'Expedition ended' });
       await card.getByRole('group', { name: 'In a safe place?' }).getByRole('button', { name: 'Yes' }).click();
-      await expect(card.getByRole('button', { name: 'Not yet' })).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Full rest' })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Undo ending the expedition' })).toBeVisible();
     },
   },

@@ -1,0 +1,13 @@
+/* The Settlement tab (STL5, SM3; page 87, 87-A1, 87-B1, 87-P1): the tile grid (its name and size are in the top bar, ⚑1 of #1143). */
+.settlement-tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+/* The GM's Start expedition fills its tile's width. */
+.settlement-tab__start .scene-band__depart {
+  inline-size: 100%;
+  min-block-size: var(--tap);
+}

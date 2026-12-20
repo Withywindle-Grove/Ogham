@@ -1,17 +1,17 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { loadCampaignHeading } from '../core/myCampaigns.ts';
 import type { Db } from '../core/supabase.ts';
 import { MenuItem, MenuItems, MoreMenu, MoreSheet } from '../ui/MoreMenu.tsx';
-import { LogButton, useLogVersion } from './campaignLog.tsx';
+import { LogButton } from './campaignLog.tsx';
 import { ReferenceButton, useReferenceMenuItem } from './GmReference.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { MenuBarStart } from './MenuBarStart.tsx';
 import { MenuBarTitle } from './MenuBarTitle.tsx';
 import { MessagesButton, useMessaging } from './Messages.tsx';
 import { usePlayerView } from './playerView.ts';
-import { Portrait } from './Portrait.tsx';
+import { CampaignBack, type StoredHeading } from './CampaignBack.tsx';
 import { ShellMenuItems } from './shellMenu.tsx';
 import { DrawerStart } from './DrawerStart.tsx';
+export type { StoredHeading };
 import { Icon } from '../ui/icons.tsx';
 import { OfflinePill } from '../ui/parts.tsx';
 import './TopRow.css';
@@ -43,6 +43,7 @@ export function TopRow({
   actions,
   drawer,
   title,
+  titleAside,
   logTab = false,
   standard = false,
   named = false,
@@ -77,6 +78,11 @@ export function TopRow({
   drawer?: string;
   /** Beside ≡, when not the campaign's name: the Player tab's character (Design on #549, mockup 17). */
   title?: string;
+  /**
+   * Variant **"Settlement head"** (STL5, ⚑1 of #1143, ruled 2026-12-20; frames 87-A1, 87-B1): muted words after the
+   * title in the Menu bar, the settlement's size ("Small town"). Not on a phone (87-P1 draws the name alone).
+   */
+  titleAside?: string | null;
   /** Log is one of this screen's tabs on a phone (the player's tab bar, slice E), so the row leaves its Log out there. */
   logTab?: boolean;
   /**
@@ -233,6 +239,7 @@ export function TopRow({
             {/* The GM's view (`named`) puts focus on the title as it opens (audit fix 3), on the Menu bar too. */}
             <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
               {shownTitle}
+              {titleAside && <span className="top-row__title-aside"> {titleAside}</span>}
             </span>
           </MenuBarTitle>
         ) : (
@@ -359,42 +366,5 @@ export function TopRow({
       {below && <div className="top-row__below">{below}</div>}
       {fold?.band}
     </div>
-  );
-}
-
-/** The heading from the campaign store (perf P3b, #727): the name and the sigil's id; null until its first read. */
-export type StoredHeading = { name: string; sigilAssetId: string | null } | null;
-
-// "‹ [sigil] The Ash Barrows": the sigil only when the campaign has a picture; a long name ends in "…" on
-// screen (the whole name stays in the text, for screen readers). The sigil's picture is read by `Portrait`, outside
-// the store (⚑ 14).
-function CampaignBack({ db, campaign, version = 0, heading: stored }: { db: Db; campaign: OpenCampaign; version?: number; heading?: StoredHeading }) {
-  const logVersion = useLogVersion();
-  const onStore = stored !== undefined;
-  const [ownHeading, setHeading] = useState<{ name: string; sigilAssetId: string | null }>({ name: campaign.name, sigilAssetId: null });
-  const heading = onStore ? (stored ?? { name: campaign.name, sigilAssetId: null }) : ownHeading;
-
-  useEffect(() => {
-    if (onStore) return;
-    let current = true;
-    loadCampaignHeading(db, campaign.id).then(
-      (found) => current && found && setHeading(found),
-      () => undefined,
-    );
-    return () => {
-      current = false;
-    };
-  }, [db, campaign.id, version, logVersion, onStore]);
-
-  return (
-    <>
-      ‹{' '}
-      {heading.sigilAssetId && (
-        <span className="top-row__sigil">
-          <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" />{' '}
-        </span>
-      )}
-      {heading.name}
-    </>
   );
 }

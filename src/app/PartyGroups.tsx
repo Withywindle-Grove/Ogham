@@ -120,7 +120,6 @@ interface Loaded {
   townsHere: ReadonlySet<number>;
   switches: TownSwitches | null;
   townMode: string | null;
-  adventure: boolean;
   /** The campaign's time units (M5b step 6e: the overnight card's morning). */
   units: TimeUnits | null;
   /**
@@ -227,7 +226,6 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
         townsHere: here ?? new Set(towns?.keys() ?? []),
         switches,
         townMode: expedition?.mode ?? scene.lastMode ?? null,
-        adventure: scene.campaignMode !== 'downtime',
         units: setting ? campaignUnits(settings ?? null, setting.rulesSets) : null,
         // The campaign's settings: the caller, for the players' Move on (sl-1).
         settings: settings ?? null,
@@ -414,7 +412,7 @@ export function PartyGroups({
     );
   }
 
-  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
+  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, units, settings, turnTravellers } = loaded;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -450,7 +448,8 @@ export function PartyGroups({
         rules={townRules}
         checks={townChecks}
         switches={switches}
-        offerSwitches={adventure}
+        // The switches are offered between expeditions too: no campaign is in Downtime any more (STL5, SM3).
+        offerSwitches
         underWay={expedition !== null}
         phone={phone}
         onChanged={() => setVersion((v) => v + 1)}
@@ -579,9 +578,10 @@ export function PartyGroups({
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
   // the party stayed, its town's parts in the page's card (GmTownParts). The marching order is the last thing in its
   // right column.
-  // The GM's Mentors list (LU10, #832; 75-D4): in downtime, once, under the party on the first group's place page
-  // (Waiting for you left the place page, 92-1), else under its marching order.
-  const mentorsOf = (n: number) => (gm && !adventure && n === shown[0] ? <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} /> : null);
+  // The GM's Mentors list (LU10, #832; 75-D4): between expeditions (no screen reads Downtime any more, STL5), once,
+  // under the party on the first group's place page (Waiting for you left the place page, 92-1), else under its
+  // marching order.
+  const mentorsOf = (n: number) => (gm && !expedition && n === shown[0] ? <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} /> : null);
   const pageOf = (n: number) => {
     if (!gm) return null;
     const last = lastPlaces.get(n) ?? null;
@@ -646,7 +646,7 @@ export function PartyGroups({
       {mentorsOf(n)}
       {expedition && !gm && <PlaceLine place={scene.get(n) ?? null} db={db} campaignId={campaign.id} phone={sheet} rules={placeRules.filter((r) => r.group === n)} />}
       {!gm && <TownLine town={towns.get(n) ?? null} rules={townRules} named={!expedition || !placeLineShows(scene.get(n))} />}
-      {!gm && actor && adventure && towns.get(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) && (
+      {!gm && actor && towns.get(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) && (
         <TownActions
           db={db}
           user={user}
@@ -796,7 +796,7 @@ export function PartyGroups({
           <PlayersSceneFacts view={pageFacts} rest={pageFacts?.restDue ? restButton?.(mine[0]?.number ?? shown[0] ?? 1, true) : null} turn={turnActions} />
           {/* "In town" (K2, l5b-4; 54-1, 54-7): a card under the town's card, its three tiles the town's actions. */}
           {shown.map((n) =>
-            actor && adventure && townsHere.has(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (
+            actor && townsHere.has(n) && mine.some((g) => g.number === n && g.ids.includes(actor.id)) ? (
               <PlayersSceneCard key={`town-${n}`} group={cardGroup(n)}>
                 <h3 className="players-page__heading">In town</h3>
                 <TownActions

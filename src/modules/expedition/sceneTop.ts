@@ -369,22 +369,16 @@ export function checkRule(mode: Pick<Mode, 'procedure'>, checkId: string, player
   return step ? settingRule([step.note], step.source) : [];
 }
 
-// The town's and downtime's top (S5; page 16, T4 and T5; st-1, st-8, mc-69) ------------------------------------------
-
-type SceneMode = { expedition: unknown; campaignMode: 'adventure' | 'downtime' };
+// The town's top (S5; page 16, T4; st-1, st-8, mc-69) --------------------------------------------------------------
 
 /**
- * Whether the Scene shows the town's top (T4): no expedition open, the campaign in adventure time (dt-2: End
- * expedition leaves the party in town; End downtime comes back to it). The one place this is decided: a ruling that
- * the town's top also shows while an expedition is open at a settlement changes this function only.
+ * Whether the Scene shows the town's top (T4): no expedition open. The campaign's mode is no longer read (STL5, SM3):
+ * the app sets Downtime no more (ts-2), so a campaign stored in Downtime reads as between expeditions, as any other.
+ * The one place this is decided: a ruling that the town's top also shows while an expedition is open at a settlement
+ * changes this function only.
  */
-export function showsTownTop(scene: SceneMode): boolean {
-  return !scene.expedition && scene.campaignMode === 'adventure';
-}
-
-/** Downtime's top (T5): no expedition open, the campaign in downtime. A placeholder until downtime's own design (dw-1). */
-export function showsDowntimeTop(scene: SceneMode): boolean {
-  return !scene.expedition && scene.campaignMode === 'downtime';
+export function showsTownTop(scene: { expedition: unknown }): boolean {
+  return !scene.expedition;
 }
 
 /**

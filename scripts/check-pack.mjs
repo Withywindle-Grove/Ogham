@@ -42,6 +42,7 @@ import { ruleTextErrors } from './pack-rule-text.mjs';
 import { rollsErrors } from './pack-rolls.mjs';
 import { abilityRollErrors } from './pack-ability-rolls.mjs';
 import { shopPlaceErrors } from './pack-town.mjs';
+import { betweenAdventuresFindings } from './pack-between-adventures.mjs';
 import { groupReplacesErrors, replacesErrors } from '../src/modules/library/replaces.ts';
 import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from './pack-built-shapes.mjs';
 import { tableRowErrors } from './pack-stack.mjs';
@@ -162,6 +163,8 @@ async function checkOne(path) {
   notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));
   // A kit line's `added` that is not a plain true (cl-5, #610).
   notes.push(...kitAddedNotes(file));
+  const betweenAdventures = betweenAdventuresFindings(file); // SM1 (#1140): its notes here, its errors among the Errors below.
+  notes.push(...betweenAdventures.notes);
   const shownNotes = accepts.fold(notes);
   if (shownNotes.length > 0)
     console.log(
@@ -204,10 +207,7 @@ async function checkOne(path) {
 
   // Abilities an option switches (F2, plf-11): a list, not a fault, so a gate on the wrong ability shows.
   const switched = abilityOptionList(entries);
-  if (switched.length > 0)
-    console.log(
-      `\nAbilities shown only under an option (${switched.length}):\n${switched.map((m) => `  - ${m}`).join("\n")}`,
-    );
+  if (switched.length > 0) console.log(`\nAbilities shown only under an option (${switched.length}):\n${switched.map((m) => `  - ${m}`).join("\n")}`);
 
   // Armour that carries as another category than it's worn as (al-1): a list, not a fault, so a typo shows.
   const carriesAs = carriesAsList([file]);
@@ -257,7 +257,7 @@ async function checkOne(path) {
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
   // two entries claim. A group's `replaces` the same (07 groups[].replaces).
   // A table whose rows the app can't all show (T9), named by pack and table id.
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file)]);
+  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...betweenAdventures.errors, ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file)]);
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);

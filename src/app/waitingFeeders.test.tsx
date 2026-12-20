@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { notWaiting, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
+import { endExpeditionAt } from '../testing/endExpedition.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog, useLogChanged } from './campaignLog.tsx';
@@ -589,6 +590,8 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await revealedHit(user);
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+    // Its pop-up asks where the party is (STL4, 87-D1).
+    await endExpeditionAt(user);
     await screen.findByRole('region', { name: 'Expedition ended' });
     await waitFor(() => expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(0));
     expect(world.tables.events.filter((e) => e.type === 'check.takeBackWords' && e.audience === 'gm')).toHaveLength(1);

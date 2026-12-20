@@ -70,6 +70,8 @@ import {
   advanceTime,
   advanceTimeBy,
   endExpedition,
+  endExpeditionAt,
+  setAsynchronous,
   endDowntime,
   nextPartOfDay,
   startDowntime,
@@ -874,6 +876,17 @@ export const permissionCases: PermissionCase[] = [
     return { campaignId, expedition: await w.freshExpedition(campaignId) };
   }, true),
   rule("a player can't end the expedition", 'playerB', endExpedition, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId) }), false),
+  // STL3 (SM2; ts-5, ts-7): End expedition at a place, who goes, and Asynchronous are the GM's.
+  rule('the GM can end the expedition at a place', 'gm', endExpeditionAt, async (w) => {
+    const campaignId = await w.freshCampaign(false);
+    return { campaignId, expedition: await w.freshExpedition(campaignId), place: 'Mossford', transitSeconds: 3600 };
+  }, true),
+  rule("a player can't end the expedition at a place", 'playerA', endExpeditionAt, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId), place: 'Mossford', transitSeconds: 0 }), false),
+  rule("an outsider can't end the expedition at a place", 'outsider', endExpeditionAt, async (w) => ({ campaignId: w.campaignId, expedition: await w.freshExpedition(w.campaignId), place: 'Mossford', transitSeconds: 0 }), false),
+  rule("a player can't start an expedition taking only some characters", 'playerA', startExpedition, (w) => ({ campaignId: w.campaignId, mode: 'dungeon', who: [w.wren.id] }), false),
+  rule('the GM can switch Asynchronous on', 'gm', setAsynchronous, async (w) => ({ campaignId: await w.freshCampaign(false), on: true }), true),
+  rule("a player can't switch Asynchronous on", 'playerA', setAsynchronous, (w) => ({ campaignId: w.campaignId, on: true }), false),
+  rule("an outsider can't switch Asynchronous on", 'outsider', setAsynchronous, (w) => ({ campaignId: w.campaignId, on: true }), false),
   // Start and End downtime (M5b step 6a; ST10, ST11 as split by dt-2): the GM's.
   rule('the GM can start downtime', 'gm', startDowntime, async (w) => ({ campaignId: await w.freshTownCampaign(), refills: {} }), true),
   rule("a player can't start downtime", 'playerA', startDowntime, (w) => ({ campaignId: w.campaignId, refills: {} }), false),

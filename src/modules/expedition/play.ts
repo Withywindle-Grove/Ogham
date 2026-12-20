@@ -6,7 +6,7 @@
 // its end keeps how long it took; a full rest gives back the ability uses that come back on a rest or a day.
 // Each command is an intent with a request id, and names the copy it was made from, so two devices can't
 // overwrite each other (supabase/migrations/…_m5_clock.sql). Every one undoes from the log.
-import { defineCommand, failed, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, fromWrite, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser, type RunMeta } from '../../core/commands.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import { DEFAULT_TIME } from '../../core/campaignSettings.ts';
 import { taggedDb } from '../../core/eventTags.ts';
@@ -87,11 +87,6 @@ export interface SceneState {
   played?: boolean;
   /** The newest session's number (running or not, never undone): the paused band's "Session N." (S9). */
   lastSession?: number | null;
-  /**
-   * Adventure or Downtime (dt-2, M5b step 6a): End expedition leaves the campaign in Adventure, with no expedition
-   * running ("in town"); Start downtime and End downtime are their own taps. Missing: read as Downtime (as before).
-   */
-  campaignMode?: 'adventure' | 'downtime';
   /** The newest expedition's mode (ended or under way, not undone): the current mode between expeditions; null if none. */
   lastMode?: string | null;
 }
@@ -152,7 +147,7 @@ export async function loadScene(db: Db, campaignId: string): Promise<SceneState 
     db.from('campaign_clocks').select('*').eq('campaign_id', campaignId).maybeSingle(),
     db.from('sessions').select('*').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),
     db.from('expeditions').select('*').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),
-    db.from('campaigns').select('season_not_now_at, mode').eq('id', campaignId).maybeSingle(),
+    db.from('campaigns').select('season_not_now_at').eq('id', campaignId).maybeSingle(),
     db.from('sessions').select('started_at, number').eq('campaign_id', campaignId).eq('undone', false).order('started_at', { ascending: false }).limit(1),
     db.from('expeditions').select('mode').eq('campaign_id', campaignId).eq('undone', false).order('created_at', { ascending: false }).limit(1),
   ]);
@@ -178,13 +173,12 @@ export async function readGmClock(db: Db, campaignId: string): Promise<{ value: 
 
 /**
  * The scene from its rows (each null when there is none): the clock, the running session and the expedition under way,
- * the campaign's mode and "Not now", the newest session and the newest expedition. Pure: `loadScene` and the players'
+ * "Not now", the newest session and the newest expedition. Pure: `loadScene` and the players'
  * Scene on the campaign store (perf P3a, public.scene_for_players) read the same rows through it.
  */
 export function readScene(rows: { clock: unknown; session: unknown; expedition: unknown; campaign: unknown; latest: unknown; lastTrip: unknown }): SceneState {
   const record = (value: unknown) => (isRecord(value) ? value : null);
   const [clock, session, expedition, campaign, latest, lastTrip] = [rows.clock, rows.session, rows.expedition, rows.campaign, rows.latest, rows.lastTrip].map(record);
-  const campaignMode = campaign?.mode === 'adventure' ? 'adventure' : 'downtime';
   const lastMode = typeof lastTrip?.mode === 'string' ? lastTrip.mode : null;
   const saidAt = typeof campaign?.season_not_now_at === 'string' ? campaign.season_not_now_at : null;
   const latestStart = typeof latest?.started_at === 'string' ? latest.started_at : null;
@@ -195,7 +189,6 @@ export function readScene(rows: { clock: unknown; session: unknown; expedition: 
     seasonNotNow: seasonNotNowHolds(saidAt, latestStart),
     played: latestStart !== null,
     lastSession: typeof latest?.number === 'number' ? latest.number : null,
-    campaignMode,
     lastMode,
   };
 }
@@ -547,7 +540,8 @@ export function shownAgainWords(count: number): string {
  */
 export const startExpedition = defineCommand({
   name: 'expedition.start',
-  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
+  // `who` (STL3, SM2): the characters taken; the others stay in their settlement. Absent: everyone in play goes.
+  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; who?: readonly string[] | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, started: Started) => expeditionRow(started),
   run: async (db, user, input): Promise<CommandResult<Started>> => {
@@ -558,7 +552,9 @@ export const startExpedition = defineCommand({
     const placeId = made ? made.value.id : input.placeId;
     // With a place id (M8b slice 0: a place picked from a pack, which may share its name with another), that place.
     const started = await rpcRow(
-      placeId
+      input.who
+        ? db.rpc('start_expedition_taking', { campaign: input.campaignId, mode_id: input.mode, who: [...input.who], ...(placeId ? { place: placeId } : place ? { place_name: place } : {}) })
+        : placeId
         ? db.rpc('start_expedition_at', { campaign: input.campaignId, mode_id: input.mode, place: placeId })
         : db.rpc('start_expedition', { campaign: input.campaignId, mode_id: input.mode, ...(place ? { place_name: place } : {}) }),
       toExpedition,
@@ -599,6 +595,102 @@ export const endExpedition = defineCommand({
   wrote: (_input, ended: Expedition) => expeditionRow(ended),
   run: (db, _user, input) => rpcRow(db.rpc('end_expedition', { expedition: input.expedition.id, seen_version: input.expedition.version }), toExpedition),
 });
+
+/**
+ * End expedition at a place (STL3, SM2; ts-5): the GM's. The place picked (`placeId`) or a typed name (`place`, made
+ * when new: "Other"), the transit time (0: the travel skipped) and Asynchronous (off unless set, ts-7). In one request
+ * the database moves the clock by the transit time, ends the expedition, puts each character who went into that
+ * settlement and sets Asynchronous: one line, one Undo.
+ */
+export const endExpeditionAt = defineCommand({
+  name: 'expedition.endAt',
+  target: (input: { campaignId: string; expedition: Expedition; placeId?: string | null; place?: string | null; transitSeconds: number; asynchronous?: boolean }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  wrote: (_input, ended: Expedition) => expeditionRow(ended),
+  run: (db, _user, input) => {
+    const place = input.place?.trim() ?? '';
+    return rpcRow(
+      db.rpc('end_expedition_at', {
+        expedition: input.expedition.id,
+        ...(input.placeId ? { place: input.placeId } : place ? { place_name: place } : {}),
+        transit_seconds: Math.max(0, Math.floor(input.transitSeconds)),
+        asynchronous_on: input.asynchronous === true,
+        seen_version: input.expedition.version,
+      }),
+      toExpedition,
+    );
+  },
+});
+
+/** Asynchronous (STL3, SM2; ts-7, ts-45): the GM's toggle, kept with the campaign. Its own Simple line, with Undo. */
+export const setAsynchronous = defineCommand({
+  name: 'settlement.asynchronous',
+  target: (input: { campaignId: string; on: boolean }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnly,
+  wrote: (input) => campaignRow(input),
+  run: async (db, _user, input) => fromWrite(await db.from('campaigns').update({ asynchronous: input.on }).eq('id', input.campaignId).select('id')),
+});
+
+/** Where each character of the campaign is (STL3, SM2; ts-14), as every member reads it (public.campaign_whereabouts). */
+export interface Whereabouts {
+  actorId: string;
+  placeId: string;
+  placeName: string;
+  spot: string | null;
+  arrivedSeconds: number;
+}
+
+/** Where each character is; null when it can't be read. */
+export async function loadWhereabouts(db: Db, campaignId: string): Promise<Whereabouts[] | null> {
+  const { data, error } = await db.rpc('campaign_whereabouts', { campaign: campaignId });
+  if (error) return null;
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    actorId: String(r.actor_id),
+    placeId: String(r.place_id),
+    placeName: String(r.place_name ?? ''),
+    spot: typeof r.spot === 'string' ? r.spot : null,
+    arrivedSeconds: Number(r.arrived_seconds ?? 0),
+  }));
+}
+
+/**
+ * Whether the GM's Asynchronous toggle is on (STL5, SM3; ts-45): the campaign's own field, which every member reads.
+ * Null when it can't be read.
+ */
+export async function loadAsynchronous(db: Db, campaignId: string): Promise<boolean | null> {
+  const { data, error } = await db.from('campaigns').select('asynchronous').eq('id', campaignId).maybeSingle();
+  if (error) return null;
+  return isRecord(data) && data.asynchronous === true;
+}
+
+/**
+ * Where the party plays (STL5, SM3; ts-3): whether an expedition is under way, and where each character is. The GM's
+ * tab follows it; null when either can't be read.
+ */
+export interface PartyPlace {
+  expedition: boolean;
+  whereabouts: Whereabouts[];
+}
+
+/**
+ * A settlement's size in the pack's words ("Small town": `places.settlement.size`; STL5, SM3, the tab's head). The GM
+ * reads it; a player reads no place row before it is shown (hard rule 5), so null for them, as for a place with none.
+ */
+export async function loadSettlementSize(db: Db, placeId: string): Promise<string | null> {
+  const { data, error } = await db.from('places').select('settlement').eq('id', placeId).maybeSingle();
+  if (error || !isRecord(data) || !isRecord(data.settlement)) return null;
+  const size = data.settlement.size;
+  return typeof size === 'string' && size.trim() ? size.trim() : null;
+}
+
+export async function loadPartyPlace(db: Db, campaignId: string): Promise<PartyPlace | null> {
+  const [expedition, whereabouts] = await Promise.all([
+    db.from('expeditions').select('id').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),
+    loadWhereabouts(db, campaignId),
+  ]);
+  if (expedition.error || whereabouts === null) return null;
+  return { expedition: isRecord(expedition.data), whereabouts };
+}
 
 /** Full rest (D23), a one-tap line in the end summary: the named ability uses come back for each character who went. */
 export const fullRest = defineCommand({
@@ -871,7 +963,7 @@ export const setStartTime = defineCommand({
   },
 });
 
-export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
+export const EXPEDITION_COMMANDS = [seasonNotNow, startSession, endSession, setSessionNumber, startExpedition, endExpedition, endExpeditionAt, setAsynchronous, fullRest, leaveBySafePaths, changeMethod, answerSafePlace, advanceTime, advanceTimeBy, nextPartOfDay, passDowntime, setTime, setStartTime, startDowntime, endDowntime] as const;
 
 // Reading the time ---------------------------------------------------------------------------------------------------
 

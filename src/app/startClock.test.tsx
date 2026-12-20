@@ -28,6 +28,7 @@ import { setPlace } from '../modules/expedition/placePlay.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { endExpeditionAt, viewSceneTab } from '../testing/endExpedition.ts';
 import { departModes, openDepart, startExpedition } from '../testing/depart.ts';
 
 vi.mock('./services.ts', async () => {
@@ -130,8 +131,11 @@ describe('Where? (DG1)', () => {
     expect(placeEvent?.audience).toBe('gm');
 
     await menuItem(user, 'End expedition');
+    await endExpeditionAt(user);
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Done' }));
+    // The party is in a settlement now (STL4), so the GM's tab is Settlement; Depart is on the Scene.
+    await viewSceneTab(user);
     // Through the picker (pull request 2): the place is under Recently visited, and Where? names it (B7: no Clear,
     // as Where? is required and DP1 draws none).
     await pickListedPlace(user, 'The Drowned Stair', /^Where\?:/, await openDepart(user));
@@ -155,7 +159,9 @@ describe('Where? (DG1)', () => {
     expect(await screen.findByRole('heading', { name: 'Roaming, day 1' })).toBeTruthy();
     expect(world.tables.expeditions.at(-1)!.mode).toBe('roam');
     await menuItem(user, 'End expedition');
+    await endExpeditionAt(user);
     await user.click(await screen.findByRole('button', { name: 'Done' }));
+    await viewSceneTab(user);
     await user.click((await modes()).getByRole('button', { name: 'Creeping' }));
     await pickListedPlace(user, 'Reed Hollow', /^Where\?:/, await openDepart(user));
     expect((await modes()).getByRole('button', { name: 'Roaming' }).getAttribute('aria-pressed')).toBe('true');

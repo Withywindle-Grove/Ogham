@@ -116,6 +116,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // The dungeon turn (DT-A, #944): a Player Action, the turn's familiar mark, a hidden way's reveal and a door's first
   // change each make a row (Undo marks it undone; a later change to the same row is put back).
   'turnAction.set', 'turn.setFamiliar', 'way.reveal', 'door.setState',
+  // STL3 (#1141): End expedition at a place makes each character's settlement row, and for "Other" the place (Undo
+  // marks them undone).
+  'expedition.endAt',
   // The level-up loop (LU2, #824): a party XP line added, a level or XP given, and a share-out's records (Undo marks
   // each undone; 20261211050000 lists them too).
   'xp.addToParty', 'xp.give', 'xp.shareOut',

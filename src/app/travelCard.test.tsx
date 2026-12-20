@@ -439,32 +439,8 @@ describe('The travel card (M5b step 1)', () => {
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1, total: 9, spent: 0, forced: 0 }));
   });
 
-  // Purpose (review of #617, finding 1): Undo of a day passed in Downtime, with a trek started since, puts the clock back
-  // but keeps the trek's first travel day (a first day is made, not moved on, so it isn't the move's to take back).
-  it("Undo of a Downtime day keeps a trek's first travel day started after it", async () => {
-    const { gm, campaign, wren, ash } = table();
-    withRules(campaign, gm);
-    carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
-    const user = await openScene(gm, true);
-    const clockAt = () => Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
-    // Downtime's one band button is Next day (st-1), which does what "+1 day" did; it needs a running session.
-    await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
-    await waitFor(() => expect(clockAt()).toBeGreaterThan(0));
-    await startTrip(user);
-    const firstDay = world.tables.events.find((e) => e.type === 'travel.dayStart' && e.target_table === 'travel_groups')!;
-
-    await openLog(user);
-    const log = within(await screen.findByRole('dialog', { name: 'Log' }));
-    // The strip has no Undo of its own now and the passing day's toast is long gone: the log line's Undo takes it back.
-    const line = 'You let 1 day pass in downtime.';
-    await user.click(await log.findByRole('button', { name: new RegExp(`^${line.replace(/[.+]/g, '\\$&')}`) }));
-    await user.click(await log.findByRole('button', { name: `Undo: ${line}` }));
-    await waitFor(() => expect(clockAt()).toBe(0));
-    expect(world.tables.events.some((e) => e.reverts_event_id === firstDay.id)).toBe(false);
-    expect(world.tables.travel_groups.filter((t) => !t.undone)).toHaveLength(1);
-    expect(world.tables.travel_groups[0]).toMatchObject({ day: 0, undone: false });
-  });
+  // (Review of #617, finding 1, "Undo of a Downtime day keeps a trek's first travel day": the Downtime day it passed
+  // left the screens with Start downtime, STL5 #1143, so no screen can make that move; the test went with it.)
 
   // Purpose (review of #617, finding 4; ruled ud-1, 2026-11-12): Next day starts the travel day in its own request, so
   // when that day can't go back (a move was made on it since) the Undo is refused whole: the clock and the day both
