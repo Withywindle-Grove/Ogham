@@ -7,7 +7,8 @@
 //   code blocks left out) and each "## #<n>" heading, as `npm run pr-text:post -- <pr> <file> --append "#<n>"`
 //   writes it (appendedSections, scripts/pr-text-post.mjs).
 // - Each closed issue with no section is listed, unless its title starts "Spec:": that is the spec's parent, which
-//   has no section. Only the titles of the issues with no section are read.
+//   has no section. Only the titles of the issues with no section are read; an issue GitHub does not hold (404) is
+//   listed too. A ticket the text neither closes nor has a section for is not seen.
 // Exit 0: every closed ticket has its section. Exit 1: one or more have none (each named), or the text closes
 // nothing. Exit 2: not checked (a wrong call, or GitHub could not be read).
 // The driver runs it before the review brief and before the `ready` label; CI's `local-review` job runs it
@@ -51,13 +52,14 @@ export function ticketSections(text) {
   return new Set(appendedSections(text).flatMap((heading) => /^##\s+#(\d+)/.exec(heading)?.[1] ?? []).map(Number));
 }
 
-/** The closed issues with no section, the `parents` left out, in order. */
-export function missingSections(text, parents = []) {
+/** The closed issues with no section, in order (the parent among them: `run` leaves it out by its title). */
+export function missingSections(text) {
   const sections = ticketSections(text);
-  const left = new Set(parents.map(Number));
-  return closedIssues(text).filter((n) => !sections.has(n) && !left.has(n));
+  return closedIssues(text).filter((n) => !sections.has(n));
 }
 
+/** A `gh` failure saying GitHub holds no such issue (HTTP 404), as against one that could not reach it. */
+const notFound = (failure) => /\b404\b|Not Found/.test(String(failure?.stderr || failure?.message || failure));
 const why = (failure) => String(failure?.stderr || failure?.message || failure).trim().split('\n')[0];
 
 /**
@@ -89,6 +91,11 @@ export function run(argv, deps = {}) {
     try {
       title = gh(['api', `repos/{owner}/{repo}/issues/${n}`, '--jq', '.title']).trim();
     } catch (failure) {
+      // A mistyped number must not make every run "not checked" (exit 2, a warning in CI): it is a finding.
+      if (notFound(failure)) {
+        missing.push({ n, title: 'GitHub holds no such issue' });
+        continue;
+      }
       error(`Not checked: the title of #${n} could not be read (${why(failure)}).`);
       return 2;
     }
@@ -96,7 +103,7 @@ export function run(argv, deps = {}) {
   }
   if (missing.length > 0) {
     for (const { n, title } of missing) error(`- #${n} (${title}): the text of #${pr} closes it, but holds no "## #${n}" section.`);
-    error(`Add each with npm run pr-text:post -- ${pr} <its pr-text file> --append "#<n>".`);
+    error(`Add each with npm run pr-text:post -- ${pr} <its pr-text file> --append "#<n>", or reword a line that does not mean to close it.`);
     return 1;
   }
   const tickets = [...ticketSections(body)].filter((n) => closed.includes(n)).sort((a, b) => a - b);

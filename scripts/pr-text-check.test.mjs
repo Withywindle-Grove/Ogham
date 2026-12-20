@@ -63,9 +63,10 @@ describe('the ticket sections of a pull request text', () => {
 });
 
 describe('the missing ticket sections', () => {
-  // A closed ticket with no section is listed, the parent named apart is not, and a ticket with one is not.
-  it('lists a closed ticket with no section, leaving the parent out', () => {
-    expect(missingSections(TEXT, [500])).toEqual([502]);
+  // A closed issue with no section is listed, the parent among them (the command leaves it out by its title), and a
+  // ticket with one is not.
+  it('lists each closed issue with no section', () => {
+    expect(missingSections(TEXT)).toEqual([500, 502]);
   });
 });
 
@@ -106,16 +107,40 @@ describe('pr-text:check', () => {
     expect(err).toContain('no "Closes #<n>" line');
   });
 
-  // When GitHub cannot be read (the body or a title), nothing is judged: exit 2, saying why.
+  // A text that closes only the parent passes: the check knows a ticket by its closing line, so this case is stated on
+  // purpose (a ticket with neither a closing line nor a section is not seen).
+  it('exits 0 when the text closes only the parent', () => {
+    const { gh } = fakeGh('Spec: lantern-ward.\n\nCloses #500\n', { 500: 'Spec: lantern-ward' });
+    const { code, out } = runWith(['600'], gh);
+    expect(code).toBe(0);
+    expect(out).toContain('none besides the parent');
+  });
+
+  // When GitHub cannot be reached (the body, or a title with a failure other than a 404), nothing is judged: exit 2,
+  // saying why.
   it('exits 2 when GitHub cannot be read', () => {
     const failing = () => {
       throw new Error('HTTP 502');
     };
     expect(runWith(['600'], failing).code).toBe(2);
-    const { gh } = fakeGh(TEXT, {});
-    const { code, err } = runWith(['600'], gh);
+    const titleFails = (args) => {
+      if (args.includes('.body // ""')) return TEXT;
+      throw new Error('HTTP 502: Bad Gateway');
+    };
+    const { code, err } = runWith(['600'], titleFails);
     expect(code).toBe(2);
     expect(err).toContain('could not be read');
+  });
+
+  // A closed number GitHub does not hold (a 404, a mistyped number) is a finding, not "not checked": with one such
+  // number and one ticket with no section, both are named and the exit is 1, where stopping at the first unread title
+  // would give 2.
+  it('names a closed number GitHub does not hold, with the other missing ticket, and exits 1', () => {
+    const { gh } = fakeGh(TEXT.replace('Closes #500', 'Closes #5000'), { 502: 'LW-2: the ward pop-up' });
+    const { code, err } = runWith(['600'], gh);
+    expect(code).toBe(1);
+    expect(err).toContain('#5000 (GitHub holds no such issue)');
+    expect(err).toContain('#502 (LW-2: the ward pop-up)');
   });
 
   // A wrong call prints the usage and exits 2, reading nothing.

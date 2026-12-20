@@ -109,7 +109,9 @@ jobs:
   # `Pictures: none, no frame named` (dungeon turn retro, finding 2) (scripts/review-covers.mjs --local-review). It also
   # fails when the newest automatic review comment says the review didn't run, unless the pull request's text holds the line
   # `Automatic review: not run, Francis said go (<date>)` (retro of the speed batch, finding 2: PR 906 merged after its
-  # review stopped at the turn limit). A comment posted or replaced after the label: re-run this job.
+  # review stopped at the turn limit). It also fails when a ticket the text closes has no `## #<n>` section (npm run
+  # pr-text:check; retro of Magic 9b, finding 6). A comment posted or replaced, or the text fixed, after the label: re-run
+  # this job (it does not run on an edit of the text).
   local-review:
     needs: pick
     if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'Spec:') && contains(github.event.pull_request.labels.*.name, 'ready')
