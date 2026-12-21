@@ -16,7 +16,8 @@
     { "id": "sl-npc-wren", "name": "Wren", "role": "Lantern warden", "locationId": "sl-arrival" }
   ],
   "items": [
-    { "id": "sl-tin-whistle", "name": "Tin whistle", "category": "gear", "weight": 0 }
+    { "id": "sl-tin-whistle", "name": "Tin whistle", "category": "gear", "weight": 0 },
+    { "id": "sl-glass-dagger", "name": "Green glass dagger", "category": "weapon", "weight": 1 }
   ],
   "locations": [
     { "id": "sl-fen", "name": "The Grey Fen", "type": "region" },
@@ -25,7 +26,9 @@
       "id": "sl-arrival", "name": "Arrival", "key": "0", "type": "location", "parentId": "sl-hut",
       "playerView": { "name": "Arrival" },
       "contents": [ { "statBlockId": "sl-bog-lurker", "count": "2" } ],
-      "treasure": [ { "text": "Tin whistle", "itemId": "sl-tin-whistle", "hoard": "Under the straw" } ],
+      "treasure": [ { "text": "Tin whistle", "itemId": "sl-tin-whistle", "hoard": "Under the straw" },
+        { "text": "Green glass dagger", "itemId": "sl-glass-dagger", "magicItem": { "name": "Sliver of the Slate Mere", "noticed": "Cold, and wet though the hut is dry.",
+          "properties": [ { "id": "sl-sliver-keen", "lead": "Keen", "text": "Its edge never dulls." }, { "id": "sl-sliver-glow", "text": "Held under water, it glows green." } ] } } ],
       "hoards": [ { "name": "Under the straw", "text": "A tin whistle, green with damp." } ],
       "rules": [ { "id": "sl-slick", "name": "Slick slates", "text": "Anyone crossing the wet slates slips on a 1 in 6." } ],
       "gm": { "text": { "blocks": [
@@ -45,6 +48,10 @@
     {
       "id": "sl-loft", "name": "The Loft", "key": "1", "type": "location", "parentId": "sl-hut",
       "playerView": { "name": "A low loft" },
+      "treasure": [ { "text": "A bone ring", "magicItem": { "name": "Ring of the Heron Keeper", "properties": "Sees in the dark." } },
+        { "text": "A reed flute", "magicItem": { "name": "Flute of the Fen", "properties": [ { "id": "sl-flute-calm", "text": "Calms a beast that hears it." },
+          { "id": "sl-flute-calm", "text": "Calms a second beast." }, { "text": "Calls the rain." }, { "id": "sl-flute-mute" },
+          { "id": "sl-flute-heron", "lead": "Heron call", "text": "Calls herons to the player's hand." } ] } } ],
       "gm": {
         "sections": [ { "heading": "Loft lore", "text": { "blocks": [ { "id": "sl-lore", "aloud": true, "p": "The loft was a heron keeper's." } ] } } ],
         "text": { "blocks": [
