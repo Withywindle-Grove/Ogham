@@ -741,7 +741,7 @@ export function encounterAnswerLine(type: string, after: Record<string, unknown>
 
 /**
  * Core's helpers a command's log sentence words its line with (LW2, arch1-5), made once per entry by describeEntry so a
- * module reads in the app's voice without a copy. Only what a moved sentence uses is here; more come as modules need them.
+ * module reads in the app's voice without a copy: the five parts the trial gave, and the shared helpers (LW4).
  */
 export interface LogWords {
   /** The names the reader may read. */
@@ -754,6 +754,42 @@ export interface LogWords {
   gm: 'You' | 'Your GM';
   /** A name from one of the names' maps by id, or the fallback when it is not there. */
   named(map: Map<string, string>, id: unknown, fallback: string): string;
+  // LW4: the helpers the cases of more than one module use, or core's own and a module's (the count is in the ticket's
+  // pr-text.md). A helper only one module's cases use moves with that module instead.
+  /** The entry's character, by name: "Wren", the row's own name, or "a character". */
+  character(): string;
+  /** A party by id: its name, or "a party". */
+  company(id: unknown): string;
+  /** The entry's field, by its label: the row's, the names', or "a field". */
+  field(): string;
+  /** The entry's setting rules, by name, even when its main event is the campaign's settings; else "setting rules". */
+  pack(): string;
+  /** A homebrew entry's name: its own, or the one inside its data; else "an entry". */
+  entryName(): string;
+  /** An inventory line's item, by name (the row's, else the names' by id, else "an item"); the main event's by default. */
+  item(row?: Record<string, unknown>, id?: unknown): string;
+  /** "Rope ×3" for more than one, else the name. */
+  counted(name: string, qty: unknown): string;
+  /** A count in the item's own words: its unitName for one, "2 torches" with its pluralName, else "Torch ×2". */
+  pieces(name: string, details: unknown, qty: unknown): string;
+  /** A light, as "Ash's torch", else "a torch"; the main event's by default. */
+  lightName(e?: LogEvent): string;
+  /** A status, as "Weary on Ash" (the joiner is "on" by default), the GM's by its truth; the main event's by default. */
+  statusName(e?: LogEvent, joiner?: string): string;
+  /** The text with its first letter a capital. */
+  capital(text: string): string;
+  /** How much coin the entry's first purse change moved, in the setting's words when the names carry them; else "some coin". */
+  coinAmount(): string;
+  /** The words for a character's changed columns ("HP", "notes"), in the record's order. */
+  changedWords(values: Record<string, unknown>): string[];
+  /** "a, b and c"; one word alone; "details" for none. */
+  listWords(words: string[]): string;
+  /** A plain object (not null, not an array). */
+  isObj(value: unknown): value is Record<string, unknown>;
+  /** The facts in `more` and not in `less`. */
+  factsBetween(more: unknown, less: unknown): string[];
+  /** The ruleKey group picks that changed in an entry's campaign settings write, as topics. */
+  ruleGroupsChanged(entry: LogEntry): { added: string[]; removed: string[]; changed: string[] };
 }
 
 /** A command's own log sentence (LW2): the line in words, or null for "not mine, ask core" (an Undo's line, say). */
@@ -781,23 +817,83 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
   const by = (sentence: string) => `${who ?? 'Someone'} ${sentence}.`;
   // The GM's own lines on her own screen say "You" (dg-16; dgc-8 and sb4-14, #229); everyone else reads "Your GM".
   const gm = who === 'You' ? 'You' : 'Your GM';
-  const own = sentences?.sentenceOf(main.type)?.(entry, { names, who, by, gm, named });
-  if (typeof own === 'string') return own;
-  const thing = (map: Map<string, string>, fallback: string) =>
-    String(after.name ?? before.name ?? '') || named(map, main.targetId, fallback);
-  const character = () => named(names.characters, main.targetId, '') || String(after.name ?? before.name ?? 'a character');
-  const company = (id: unknown) => named(names.companies, id, 'a party');
-  const field = () => String(after.label ?? before.label ?? '') || named(names.fields, main.targetId, 'a field');
   // The pack's link, even when the entry's main event is the campaign's settings (a ruleKey pick pinned or cleared).
   const packEvent = main.targetTable === 'campaign_packs' ? main : (entry.events.find((e) => e.targetTable === 'campaign_packs') ?? main);
-  const pack = () =>
-    String(packEvent.after?.pack_name ?? packEvent.before?.pack_name ?? '') || named(names.packs, packEvent.targetId, 'setting rules');
-  // A homebrew entry's name: its own, or the one inside its data (a change logs only what changed).
-  const entryName = () => {
-    const inData = (row: Record<string, unknown>) => (row.data && typeof row.data === 'object' ? (row.data as Record<string, unknown>).name : undefined);
-    const fallback = main.targetTable === 'library_entry_secrets' ? 'the hidden details of an entry' : 'an entry';
-    return String(after.name ?? inData(after) ?? before.name ?? inData(before) ?? fallback);
+  // Purses (December step 6b): how much each purse line moved. The coin in the setting's words when the screen passes
+  // them in (names.coinAmount, from the coin-words helpers), else by its key.
+  const purseLines = entry.events.filter((e) => e.targetTable === 'purses');
+  const coinChange = (e: LogEvent) => {
+    const was = (e.before?.coins ?? {}) as Record<string, unknown>;
+    const now = (e.after?.coins ?? {}) as Record<string, unknown>;
+    return [...new Set([...Object.keys(was), ...Object.keys(now)])]
+      .sort()
+      .map((key) => ({ key, n: Number(now[key] ?? 0) - Number(was[key] ?? 0) }))
+      .filter((c) => Number.isFinite(c.n) && c.n !== 0);
   };
+  // LW4: the helpers the cases of more than one module (or core's and a module's) use, made once per entry. A command's
+  // sentence gets them, and core's own cases read them from here too, so there is one of each.
+  const words: LogWords = {
+    names,
+    who,
+    by,
+    gm,
+    named,
+    character: () => named(names.characters, main.targetId, '') || String(after.name ?? before.name ?? 'a character'),
+    company: (id: unknown) => named(names.companies, id, 'a party'),
+    field: () => String(after.label ?? before.label ?? '') || named(names.fields, main.targetId, 'a field'),
+    pack: () =>
+      String(packEvent.after?.pack_name ?? packEvent.before?.pack_name ?? '') || named(names.packs, packEvent.targetId, 'setting rules'),
+    // A homebrew entry's name: its own, or the one inside its data (a change logs only what changed).
+    entryName: () => {
+      const inData = (row: Record<string, unknown>) => (row.data && typeof row.data === 'object' ? (row.data as Record<string, unknown>).name : undefined);
+      const fallback = main.targetTable === 'library_entry_secrets' ? 'the hidden details of an entry' : 'an entry';
+      return String(after.name ?? inData(after) ?? before.name ?? inData(before) ?? fallback);
+    },
+    // An inventory line: its item's name.
+    item: (row: Record<string, unknown> = after, id: unknown = main.targetId) => String(row.name ?? '') || named(names.items, id, 'an item'),
+    counted: (name: string, qty: unknown) => (typeof qty === 'number' && qty > 1 ? `${name} ×${qty}` : name),
+    // A count in the item's own words (K28; as the Pack's countWords says it, kept here as core imports no module): its
+    // `unitName` for one and `pluralName` for more ("2 torches"), else "Torch ×2".
+    pieces: (name: string, details: unknown, qty: unknown) => {
+      const data = (details && typeof details === 'object' ? details : {}) as Record<string, unknown>;
+      const word = (key: string) => (typeof data[key] === 'string' && String(data[key]).trim() ? String(data[key]).trim() : null);
+      const n = typeof qty === 'number' && qty > 1 ? qty : 1;
+      if (n === 1) return word('unitName') ?? name;
+      const many = word('pluralName');
+      return many ? `${n} ${many}` : `${name} ×${n}`;
+    },
+    // A light, as "Ash's torch": its character's, and its name (the one the change gave it, else the one it has now).
+    lightName: (e: LogEvent = main) => {
+      const known = typeof e.targetId === 'string' ? names.lights?.get(e.targetId) : undefined;
+      const what = String(e.after?.name ?? e.before?.name ?? known?.name ?? '').trim().toLowerCase() || 'light';
+      return known?.who ? `${possessive(known.who)} ${what}` : `a ${what}`;
+    },
+    // A status, as "Weary on Ash" (M5 step 9): its name (what the change gave it, else what it has now) and whose.
+    statusName: (e: LogEvent = main, joiner = 'on') => {
+      const known = typeof e.targetId === 'string' ? names.statuses?.get(e.targetId) : undefined;
+      const made = e.before === null && e.after ? statusRowName(e.after) : '';
+      const whose = known?.who || (typeof e.after?.actor_id === 'string' ? (names.characters.get(e.after.actor_id) ?? '') : '');
+      // KG-2: the GM's line names a secret status's truth; a player's names it as players see it (the row's own words).
+      const truth = typeof e.targetId === 'string' ? names.statusTruths?.get(e.targetId) : undefined;
+      const what = truth || made || known?.name || 'a status';
+      return whose ? `${what} ${joiner} ${whose}` : what;
+    },
+    capital: (text: string) => text.charAt(0).toUpperCase() + text.slice(1),
+    coinAmount: () => {
+      const first = purseLines.map(coinChange).find((c) => c.length > 0) ?? [];
+      return first.map((c) => names.coinAmount?.(c.key, Math.abs(c.n)) ?? `${Math.abs(c.n)} ${c.key}`).join(', ') || 'some coin';
+    },
+    changedWords,
+    listWords,
+    isObj,
+    factsBetween,
+    ruleGroupsChanged,
+  };
+  const own = sentences?.sentenceOf(main.type)?.(entry, words);
+  if (typeof own === 'string') return own;
+  const { character, company, field, pack, entryName, item, counted, pieces, lightName, statusName, capital, coinAmount } = words;
+  const thing = (map: Map<string, string>, fallback: string) =>
+    String(after.name ?? before.name ?? '') || named(map, main.targetId, fallback);
   // Travel (M5b step 1): the group a travel row is for, and the pack's unit word ("points" unless the row says). A
   // change's values don't repeat the group, so the line's own group (fm-1) says which it was.
   const travelGroup = (row: Record<string, unknown>, event?: LogEvent) => {
@@ -826,49 +922,19 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     const placeId = typeof id === 'string' ? names.groupPlaces?.get(id) : undefined;
     return named(names.placeNames ?? new Map(), placeId, 'the place');
   };
-  // An inventory line: its item's name, "×3" when there's more than one, and where it's carried.
-  const item = (row: Record<string, unknown> = after, id: unknown = main.targetId) =>
-    String(row.name ?? '') || named(names.items, id, 'an item');
   // The lines a put-on took out of hand in the same request (fx3-11, sc-4): "; Boat hook put away", else nothing.
   const putAwayWords = () => {
     const away = entry.events.filter((e) => e !== main && e.targetTable === 'inventory_lines' && e.before?.equipped === true && e.after?.equipped === false);
     return away.length === 0 ? '' : `; ${listWords(away.map((e) => item(e.after ?? {}, e.targetId)))} put away`;
-  };
-  const counted = (name: string, qty: unknown) => (typeof qty === 'number' && qty > 1 ? `${name} ×${qty}` : name);
-  // A count in the item's own words (K28; as the Pack's countWords says it, kept here as core imports no module): its
-  // `unitName` for one and `pluralName` for more ("2 torches"), else "Torch ×2".
-  const pieces = (name: string, details: unknown, qty: unknown) => {
-    const data = (details && typeof details === 'object' ? details : {}) as Record<string, unknown>;
-    const word = (key: string) => (typeof data[key] === 'string' && String(data[key]).trim() ? String(data[key]).trim() : null);
-    const n = typeof qty === 'number' && qty > 1 ? qty : 1;
-    if (n === 1) return word('unitName') ?? name;
-    const many = word('pluralName');
-    return many ? `${n} ${many}` : `${name} ×${n}`;
   };
   const carrier = (row: Record<string, unknown>) =>
     row.location_id ? withThe(named(names.places, row.location_id, STASH_NAME)) : named(names.characters, row.actor_id, 'a character');
   // Where a line was or is: "Wren's pack", or "the Party stash".
   const packOf = (row: Record<string, unknown>) => (row.location_id ? carrier(row) : `${possessive(carrier(row))} pack`);
   const backWith = (row: Record<string, unknown>) => (row.location_id ? `back in ${carrier(row)}` : `back with ${carrier(row)}`);
-  // A light, as "Ash's torch": its character's, and its name (the one the change gave it, else the one it has now).
-  const lightName = (e: LogEvent = main) => {
-    const known = typeof e.targetId === 'string' ? names.lights?.get(e.targetId) : undefined;
-    const what = String(e.after?.name ?? e.before?.name ?? known?.name ?? '').trim().toLowerCase() || 'light';
-    return known?.who ? `${possessive(known.who)} ${what}` : `a ${what}`;
-  };
   // The lights a time move burnt out (not those Keep lit lit again), for "Ran out with the clock: …".
   const burntOut = () =>
     entry.events.filter((e) => e.targetTable === 'character_lights' && e.type === 'light.burnOut' && e.after?.out_at != null && e.after?.lit_at == null).map((e) => lightName(e));
-  // A status, as "Weary on Ash" (M5 step 9): its name (what the change gave it, else what it has now) and whose.
-  const statusName = (e: LogEvent = main, joiner = 'on') => {
-    const known = typeof e.targetId === 'string' ? names.statuses?.get(e.targetId) : undefined;
-    const made = e.before === null && e.after ? statusRowName(e.after) : '';
-    const who = known?.who || (typeof e.after?.actor_id === 'string' ? (names.characters.get(e.after.actor_id) ?? '') : '');
-    // KG-2: the GM's line names a secret status's truth; a player's names it as players see it (the row's own words).
-    const truth = typeof e.targetId === 'string' ? names.statusTruths?.get(e.targetId) : undefined;
-    const what = truth || made || known?.name || 'a status';
-    return who ? `${what} ${joiner} ${who}` : what;
-  };
   // KG-4: "showed the party what Wren's Restless does": which part of a status was shown or hidden, the status named
   // as this reader sees it now (the GM's by its truth).
   const statusPartWords = (showing: boolean) => {
@@ -942,7 +1008,6 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     const record = restRecord();
     return `${out.length > 0 ? ` Ran out with the clock: ${out.join(', ')}.` : ''}${rested.length > 0 ? ` Rested: ${rested.join(', ')}.` : ''}${record ? ` ${record}.` : ''}`;
   };
-  const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   // Next turn's Player Actions (#948, DT2): each line the clock closed, as the page read it; one the reader can't read is left out.
   const turnWords = () => {
     const done = entry.events.flatMap((e) => {
@@ -954,21 +1019,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     });
     return done.length > 0 ? ` This turn: ${done.join('; ')}.` : '';
   };
-  // Purses (December step 6b): whose purse each line touched, how much moved, and which way. The coin in the setting's
-  // words when the screen passes them in (names.coinAmount, from the coin-words helpers), else by its key.
-  const purseLines = entry.events.filter((e) => e.targetTable === 'purses');
-  const coinChange = (e: LogEvent) => {
-    const was = (e.before?.coins ?? {}) as Record<string, unknown>;
-    const now = (e.after?.coins ?? {}) as Record<string, unknown>;
-    return [...new Set([...Object.keys(was), ...Object.keys(now)])]
-      .sort()
-      .map((key) => ({ key, n: Number(now[key] ?? 0) - Number(was[key] ?? 0) }))
-      .filter((c) => Number.isFinite(c.n) && c.n !== 0);
-  };
-  const coinAmount = () => {
-    const first = purseLines.map(coinChange).find((c) => c.length > 0) ?? [];
-    return first.map((c) => names.coinAmount?.(c.key, Math.abs(c.n)) ?? `${Math.abs(c.n)} ${c.key}`).join(', ') || 'some coin';
-  };
+  // Purses: whose purse each line touched, and which way (how much moved: coinAmount, above).
   const purseWhose = (e: LogEvent | undefined) => {
     const purse = e && typeof e.targetId === 'string' ? names.purses?.get(e.targetId) : undefined;
     if (!purse) return null;
@@ -1055,7 +1106,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     case 'event.undo': {
       // A command's own words for an Undo of its change (describeUndo; review of #1049, nit 7), before core's cases.
       for (const sentence of sentences?.undoSentences?.() ?? []) {
-        const said = sentence(entry, { names, who, by, gm, named });
+        const said = sentence(entry, words);
         if (typeof said === 'string') return said;
       }
       // A move between linked places undone (Move on; ruled by the lead, 2026-11-11): the line says the party is back,
