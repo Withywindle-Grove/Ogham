@@ -1,1 +1,0 @@
-- 2026-12-21 — [tooling] The stand-in's events read rule is one function (`eventReadable`, `src/testing/fakeDb/eventsRead.ts`) for a select of `events` and for a live channel's new line — Realtime reads the same policy, so a copy of the rule in each place would drift (spec shared-scenarios, SC-F; Claude's, technical)
