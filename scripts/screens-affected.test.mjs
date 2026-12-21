@@ -1,6 +1,6 @@
 // Tests for the screens a change reaches (scripts/screens-affected.mjs). The files here are invented.
 import { describe, expect, it } from 'vitest';
-import { affectedScreens, FOLD_AT, importers, isScreen, section } from './screens-affected.mjs';
+import { ADDS_MARK, affectedScreens, diffLines, FOLD_AT, importers, isScreen, section, visibleAdds } from './screens-affected.mjs';
 
 /** A small app: a shared picker drawn by a card and, through a helper, by a page; a style sheet only the root draws. */
 const FILES = {
@@ -94,5 +94,54 @@ describe('the screens a change reaches', () => {
     expect(folded.filter((l) => l.startsWith('- Fen'))).toHaveLength(FOLD_AT);
     expect(folded.some((l) => l.startsWith('- Bog'))).toBe(false);
     expect(section(screens, { all: true }).split('\n').filter((l) => l.startsWith('- Bog'))).toHaveLength(FOLD_AT + 1);
+  });
+});
+
+/** Fix E of the level-up loop (d8861211), cut down: a toast became a tip from the tapped button, and a button glows. */
+const FIX_E_PREVIEW = [
+  '--- a/src/app/LevelUpPreview.tsx',
+  '+++ b/src/app/LevelUpPreview.tsx',
+  "+import { useRefusal } from '../ui/refusal.tsx';",
+  '-  const toast = useToast();',
+  '+  const { tip, refuse } = useRefusal();',
+  '-              if (next < range.min || next > range.max) return toast({ text: `${hp.rule.dice} gives ${range.min}–${range.max}.` });',
+  '+              if (next < range.min || next > range.max) return refuse(`${hp.rule.dice} gives ${range.min}–${range.max}.`);',
+].join('\n');
+const FIX_E_MENTORS = [
+  '-                className="button-secondary"',
+  "+                className={glowClass('button-secondary', item.key)}",
+  '+  const { glow, glowClass } = useTapGlow();',
+  '+    glow(item.key);',
+].join('\n');
+
+describe('what a change adds that a tap shows', () => {
+  // Purpose (retro of the level-up loop, finding 1): fix E's diff adds a refusal tip and a glow, and its text said
+  // "no visible change"; the walk names both, so the screens they reach are marked.
+  it('finds the tip and the glow fix E added', () => {
+    expect(visibleAdds('src/app/LevelUpPreview.tsx', diffLines(FIX_E_PREVIEW))).toEqual(['a refusal tip']);
+    expect(visibleAdds('src/app/GmMentors.tsx', diffLines(FIX_E_MENTORS))).toEqual(['a glow']);
+  });
+
+  // A class a component sets that its removed lines did not set is new; one moved into a call is not; a style sheet's
+  // new selector is new. A removed toast alone, or a reworded comment, adds nothing.
+  it('finds a new class in a component or a style sheet, and nothing in a removal', () => {
+    expect(visibleAdds('src/app/BogCard.tsx', diffLines('-  <p className="bog">\n+  <p className="bog bog--lit">'))).toEqual(['a new class']);
+    expect(visibleAdds('src/app/BogCard.tsx', diffLines('-  <p className="bog">\n+  <p className={join(\'bog\', lit)}>'))).toEqual([]);
+    expect(visibleAdds('src/app/BogCard.css', diffLines('+.bog--lit { outline: var(--line); }'))).toEqual(['a new class']);
+    expect(visibleAdds('src/app/BogCard.css', diffLines('+/* .bog--lit is drawn above */'))).toEqual([]);
+    expect(visibleAdds('src/app/BogCard.tsx', diffLines('-  show({ text: "Saved" });\n+  // the toast is gone'))).toEqual([]);
+    expect(visibleAdds('src/app/BogCard.tsx', diffLines('+  show({ text: "Saved" });\n+  <p role="alert">'))).toEqual(['a toast', 'an alert line']);
+  });
+
+  // A screen reached from a file that adds what a tap shows says so, still waits for its "?", and its words do not
+  // read as "no visible change" to the scan; a screen reached only from another file stays plain.
+  it('marks the lines of the screens such a file reaches', () => {
+    const adds = new Map([['src/app/BogPicker.tsx', ['a refusal tip', 'a glow']]]);
+    const lines = section(affectedScreens(['src/app/BogPicker.tsx', 'src/ui/Button.css'], FILES), { adds }).split('\n');
+    expect(lines).toContain(
+      `- WardenCard (through BogPicker, Button.css): ? (${ADDS_MARK}: a refusal tip, a glow in BogPicker; it needs a picture)`,
+    );
+    expect(lines.every((l) => !/no visible change/i.test(l))).toBe(true);
+    expect(section(affectedScreens(['src/ui/Button.css'], FILES), { adds }).split('\n')).toContain('- WardenCard (through Button.css): ?');
   });
 });

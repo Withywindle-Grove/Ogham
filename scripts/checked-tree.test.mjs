@@ -1,7 +1,7 @@
 // Tests for the checked tree (scripts/checked-tree.mjs) through the real git hooks (.githooks/), in a throwaway
 // repository whose other hook scripts and `npm run check` are stand-ins that only note that they ran.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,8 @@ function repo() {
   cpSync(here('../.githooks'), join(dir, '.githooks'), { recursive: true });
   for (const hook of ['pre-commit', 'pre-merge-commit', 'commit-msg']) chmodSync(join(dir, '.githooks', hook), 0o755);
   cpSync(here('./checked-tree.mjs'), join(dir, 'scripts', 'checked-tree.mjs'));
+  // The repository's own .gitignore: what it leaves untracked decides whether a commit gets its trailer.
+  cpSync(here('../.gitignore'), join(dir, '.gitignore'));
   for (const name of ['check-names.mjs', 'guard-fix-commit.mjs']) writeFileSync(join(dir, 'scripts', name), '');
   // The three migration checks run on a skipped merge too: they note that they ran.
   for (const name of ['migration-stamp-order.mjs', 'migration-realtime-writes.mjs', 'migration-btrim.mjs'])
@@ -39,7 +41,9 @@ function repo() {
   writeFileSync(join(dir, 'scripts', 'docs-only.mjs'), "console.log(process.env.DOCS_ONLY ? 'docs' : 'code');\n");
   const note = (what) => `node -e "require('fs').appendFileSync(process.env.CHECK_LOG, '${what}\\n')"`;
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { check: note('check'), 'docs:check': note('docs') } }));
-  const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8' }).trim();
+  // stderr is kept: a hook's "No Checked-tree trailer…" line must not reach the full check's output, where the check
+  // slot takes a lost trailer's reason from the first such line.
+  const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   git('init', '-q', '-b', 'int');
   git('add', '.');
   git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'start');
@@ -138,6 +142,30 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     write('a.txt', 'a');
     git('add', 'a.txt');
     expect(run({}, 'commit', '-qm', 'a')).toMatch(/No Checked-tree trailer for this commit: an untracked file \(docs\/new-spec\.md\)/);
+    expect(trailer('HEAD')).toBe('');
+  });
+
+  // A builder in a second worktree links node_modules into it: that link is ignored like the folder, so the commit
+  // keeps its trailer and its merge skips the full check (log words, the rest retro, finding 2: LW8 and LW9 lost it).
+  it('writes the trailer when node_modules is a linked folder', () => {
+    const { git, run, write, trailer } = repo();
+    mkdirSync(join(root, 'modules'));
+    symlinkSync(join(root, 'modules'), join(root, 'repo', 'node_modules'));
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    expect(run({}, 'commit', '-qm', 'a')).not.toMatch(/No Checked-tree trailer/);
+    expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
+  });
+
+  // The linked node_modules does not hide another untracked file: that one still withholds the trailer.
+  it('writes no trailer when another untracked file sits beside a linked node_modules', () => {
+    const { git, run, write, trailer } = repo();
+    mkdirSync(join(root, 'modules'));
+    symlinkSync(join(root, 'modules'), join(root, 'repo', 'node_modules'));
+    write('stray.txt', 'not added');
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    expect(run({}, 'commit', '-qm', 'a')).toMatch(/No Checked-tree trailer for this commit: an untracked file \(stray\.txt\)/);
     expect(trailer('HEAD')).toBe('');
   });
 

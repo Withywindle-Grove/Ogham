@@ -11,7 +11,9 @@
 // test that drew it (retro of the kindred abilities line, finding 4). And a line under a "Screens affected" heading
 // (printed by `npm run screens:affected`) that names no picture and does not say "no visible change": a shared part
 // reached screens nobody took a picture of (retro of encounter loop B, finding 2). And a line under a "Departures"
-// heading that names a frame id no ⚑ or Open flags line names (retro of the Scene loop, finding 3).
+// heading that names a frame id no ⚑ or Open flags line names (retro of the Scene loop, finding 3). And a "Screens
+// affected" line that screens:affected marked as adding what a tap shows (a tip, a toast, a glow) but that says "no
+// visible change": a state a tap opens is a visible change (retro of the level-up loop, finding 1).
 //
 // Usage: npm run pr-text:scan -- <file>
 // The list is the private-names scan's own (scripts/check-names.mjs): GRIMOIRE_NAMES, else the denylist file.
@@ -23,7 +25,7 @@ import { pathToFileURL } from 'node:url';
 import { findDenylist, findNames, parseDenylist } from './check-names.mjs';
 import { ANNOUNCE_LINE } from './ci-redraws.mjs';
 import { frameIds, isMarkedFrame, loadPages } from './frame-ids.mjs';
-import { SECTION as SCREENS_SECTION } from './screens-affected.mjs';
+import { ADDS_MARK, SECTION as SCREENS_SECTION } from './screens-affected.mjs';
 
 /** What counts as a local path: a Linux home or temp folder, a Windows drive path, a Windows user folder. */
 const LOCAL_PATH = /\/home\/|\/tmp\/|[A-Za-z]:\\|\\Users\\/;
@@ -55,6 +57,7 @@ export const ADVICE = {
   'unfiled ticket': 'file the issue and write its number first: "[ticket] #<n>: …" (.claude/agents/builder.md, Status report)',
   'built picture name': 'post the picture under its layout-screens name (layout-screens/<the name the test gave it>.png)',
   'screen without picture': 'name the picture (layout-screens/<name>.png) or write "no visible change" (npm run screens:affected)',
+  'visible change called none': 'this screen gains what a tap shows (a tip, a toast, a glow): take its picture into layout-screens/',
   'departure without flag': 'a departure from a frame is a ⚑ for Francis: add an Open flags (or ⚑) line naming the same frame id',
 };
 
@@ -67,6 +70,10 @@ const SCREEN_ANSWERED = /\.(?:png|jpe?g|webp)\b|\bno visible change\b/i;
 const SCREEN_OPEN = /[\s:]\?\s*$/;
 const SCREENS_HEADING = new RegExp(`\\b${SCREENS_SECTION}\\b`, 'i');
 const unansweredScreen = (line) => SCREEN_ITEM.test(line) && (!SCREEN_ANSWERED.test(line) || SCREEN_OPEN.test(line));
+const PICTURE = /\.(?:png|jpe?g|webp)\b/i;
+/** A line screens:affected marked as adding what a tap shows, answered "no visible change" with no picture. */
+const markedAsNone = (line) =>
+  SCREEN_ITEM.test(line) && line.toLowerCase().includes(ADDS_MARK) && /\bno visible change\b/i.test(line) && !PICTURE.test(line);
 
 /** A heading line: a Markdown heading, a numbered item that opens in bold ("4. **Not done**"), or a bold line alone. */
 const HEADING = /^(?:#{1,6}\s|\d+\.\s+\*\*|\*\*[^*]+\*\*:?\s*$)/;
@@ -90,7 +97,8 @@ export const isFooterLine = (line) => FOOTER.test(line);
 
 /**
  * Finds the paperwork errors of a text. Returns { line, kind } entries, kind "no picture", "second gallery line",
- * "second footer", "untagged Not done", "built picture name", "screen without picture" or "departure without flag".
+ * "second footer", "untagged Not done", "built picture name", "screen without picture", "visible change called none" or
+ * "departure without flag".
  */
 export function findPaperworkErrors(text) {
   const hits = [];
@@ -103,7 +111,8 @@ export function findPaperworkErrors(text) {
     if (HEADING.test(line)) {
       notDone = /\bnot done\b/i.test(line);
       screens = SCREENS_HEADING.test(line);
-    } else if (screens && unansweredScreen(line)) hits.push({ line: index + 1, kind: 'screen without picture' });
+    } else if (screens && markedAsNone(line)) hits.push({ line: index + 1, kind: 'visible change called none' });
+    else if (screens && unansweredScreen(line)) hits.push({ line: index + 1, kind: 'screen without picture' });
     else if (notDone && BULLET.test(line) && !TAGGED.test(BULLET.exec(line)[1])) hits.push({ line: index + 1, kind: 'untagged Not done' });
     if (NO_PICTURE.test(line)) hits.push({ line: index + 1, kind: 'no picture' });
     if (line.toLowerCase().includes(ANNOUNCE_LINE.toLowerCase()) && ++galleryLines > 1) {
@@ -169,6 +178,14 @@ export function findUnfiledTickets(text) {
   });
   return hits;
 }
+
+/**
+ * The kinds that hold for a whole body, whenever its sections were written: a local path, a private name, and a second
+ * gallery line or footer (the CI reads one). The other kinds are rules of a section's shape, and a rule added later
+ * holds only for what is appended from then on (retro of the level-up loop, finding 4: PR 1295's departure rule
+ * refused 40 departures of 11 Dec when a ticket's text was appended to PR 1049 on 17 Dec).
+ */
+export const BODY_WIDE_KINDS = new Set(['local path', 'private name', 'second gallery line', 'second footer']);
 
 /**
  * Scans a text. Returns the problems as { line, kind } entries in line order: "local path", "private name", "no
