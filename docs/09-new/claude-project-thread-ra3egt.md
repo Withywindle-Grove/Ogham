@@ -1,0 +1,1 @@
+- 2026-12-21 — [process] The review handover names the fix worker's branch, `<loop>-review-nits` or `review-<pr>-fixes`, never `fix-…` — a `fix-` name turns on the bug-fix guard, which refused a test edit and cost Francis a card (retro of log words, the rest, finding 5; ticket #1569)
