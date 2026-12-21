@@ -40,4 +40,4 @@ Source: the architecture review of 20 Dec 2026 (grimoire-notes `scratch/architec
 
 ## Links (filled in later)
 
-Ruling: `docs/design/rulings/arch-pass-6-2026-12-20.md` (ap6-3, ap6-11) · Spec: `docs/specs/log-words-rest.md` · Pull request: — · Status report: —
+Ruling: `docs/design/rulings/arch-pass-6-2026-12-20.md` (ap6-3, ap6-11) · Spec: `docs/specs/log-words-rest.md` · Pull request: #1514 · Status report: —
