@@ -4,7 +4,11 @@
 // for a line on a status: ./statuses.ts). The same rule answers a select of `events` and a live channel's new line, as
 // Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
 // private.gm_only_event is copied below (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
-// and src/testing/scenarios/hiddenLines.scenario.ts.
+// and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
+// mirrors: private.event_readable from 20261111100000_fm1_group_log_audience.sql
+// mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
+// mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
+// mirrors: private.gm_only_event from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;

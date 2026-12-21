@@ -1,10 +1,12 @@
 // The stand-in's copy of who reads a pack's entry, a patch above all (spec docs/specs/shared-scenarios.md, SC-F;
-// arch3-1's split of fakeDb.ts, one file per module). Mirrors private.patch_hides_target_field, newest in
-// supabase/migrations/20261212234500_kpg_old_id_whole_entry.sql (its old-id reach from 20261212130000_kpg_patch_old_id.sql
-// and 20261212220000_kpg_patch_old_id_per_pack.sql), with private.replaces_of and private.patch_ids
-// (20261213030000_kpg_old_id_blanks.sql). Caught by src/testing/scenarios/secretPatch.scenario.ts: the stand-in let
-// every player read a patch that named a secret condition, by its id or an old id, and changed no hidden part of it (a
-// symbol), where the real read keeps it the GM's whatever it changes (review of #1062, Important 3).
+// arch3-1's split of fakeDb.ts, one file per module). The patch rule's old-id reach came in
+// 20261212130000_kpg_patch_old_id.sql and 20261212220000_kpg_patch_old_id_per_pack.sql. Caught by
+// src/testing/scenarios/secretPatch.scenario.ts: the stand-in let every player read a patch that named a secret
+// condition, by its id or an old id, and changed no hidden part of it (a symbol), where the real read keeps it the GM's
+// whatever it changes (review of #1062, Important 3). The copies, checked by the function-lineage check (#1546):
+// mirrors: private.patch_hides_target_field from 20261212234500_kpg_old_id_whole_entry.sql
+// mirrors: private.replaces_of from 20261213030000_kpg_old_id_blanks.sql
+// mirrors: private.patch_ids from 20261213030000_kpg_old_id_blanks.sql
 import { patchIds, playerFacingEntry, type PatchTargets } from '../../modules/library/packFile.ts';
 
 type Row = Record<string, unknown>;

@@ -1,11 +1,17 @@
 // The stand-in's copy of how a line is made from a pack entry (spec docs/specs/shared-scenarios.md, SC-F; arch3-1's split
-// of fakeDb.ts, one file per module). Mirrors the trigger private.copy_item_details, newest in
-// supabase/migrations/20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql, with private.item_face_data and
-// private.face_category (…_pack10b_1034_1033_category_and_sent_back_word.sql), private.is_magic (…_pack10b_fix3_…),
-// private.visible_part, private.starts_unidentified, private.is_masked (…_af_375_starts_unidentified.sql),
-// private.face_name and private.category_singular (…_k22_unidentified_face.sql). Caught by
-// src/testing/scenarios/itemFace.scenario.ts: the stand-in copied the entry whole and left the line identified, where
-// the real rule makes a line that starts unidentified its face at its making (K22a; MG-4 ⚑ 1, #1034).
+// of fakeDb.ts, one file per module). Caught by src/testing/scenarios/itemFace.scenario.ts: the stand-in copied the entry
+// whole and left the line identified, where the real rule makes a line that starts unidentified its face at its making
+// (K22a; MG-4 ⚑ 1, #1034). The copies, the trigger private.copy_item_details and what it calls, checked by the
+// function-lineage check (#1546):
+// mirrors: private.copy_item_details from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
+// mirrors: private.item_face_data from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
+// mirrors: private.face_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
+// mirrors: private.is_magic from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
+// mirrors: private.visible_part from 20261202150000_af_375_starts_unidentified.sql
+// mirrors: private.starts_unidentified from 20261122100000_k22_unidentified_face.sql
+// mirrors: private.is_masked from 20261202150000_af_375_starts_unidentified.sql
+// mirrors: private.face_name from 20261122100000_k22_unidentified_face.sql
+// mirrors: private.category_singular from 20261122100000_k22_unidentified_face.sql
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
 import { oneHiddenLabels } from './library.ts';

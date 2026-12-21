@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkLineage, readMigrations } from './check-function-lineage.mjs';
+import { checkLineage, checkMirrors, readMarkers, readMigrations, readSources } from './check-function-lineage.mjs';
 
 const CUT = '20260101000000_cutoff.sql';
 const OLD = '20250101000000_old.sql';
@@ -55,5 +55,103 @@ describe('the function-lineage check', () => {
   it('the real migrations pass', () => {
     const dir = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'supabase', 'migrations');
     expect(checkLineage(readMigrations(dir))).toEqual([]);
+  });
+});
+
+// The stand-in's copies (#1546, shared scenarios retro finding 2): a copy of a database function in src/testing/ says
+// which migration it copies, and goes stale with no warning when a newer migration redefines that function.
+const A = '20261201000000_a.sql';
+const B = '20261202000000_b.sql';
+const src = (text) => ({ path: 'src/testing/fakeDb/x.ts', text });
+const marker = (fn, from, tail = '') => `// mirrors: ${fn} from ${from}${tail}\n`;
+
+describe('the stand-in mirrors check', () => {
+  // Purpose: a marker that names the newest migration defining its function is current, and passes.
+  it('passes a copy whose marker names the newest migration that defines the function', () => {
+    const migs = [f(A, def('private.lines_absorbing')), f(B, def('private.lines_absorbing'))];
+    expect(checkMirrors([src(marker('private.lines_absorbing', B))], migs)).toEqual({ problems: [], notes: [] });
+  });
+
+  // Purpose: the fault the retro found: a newer migration redefines the function and the copy was not brought up.
+  it('fails a copy when a newer migration redefines its function, and names the newer file', () => {
+    const migs = [f(A, def('private.lines_absorbing')), f(B, def('private.lines_absorbing'))];
+    const { problems } = checkMirrors([src(marker('private.lines_absorbing', A))], migs);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('src/testing/fakeDb/x.ts:1 copies private.lines_absorbing from ' + A);
+    expect(problems[0]).toContain(`the newest version is in ${B}`);
+    expect(problems[0]).toContain('behind: #');
+  });
+
+  // Purpose: a copy known to be behind, with its ticket, passes with a note instead of failing.
+  it('passes a copy marked behind with a ticket, and notes it', () => {
+    const migs = [f(A, def('private.lines_absorbing')), f(B, def('private.lines_absorbing'))];
+    const { problems, notes } = checkMirrors([src(marker('private.lines_absorbing', A, ' behind: #1542'))], migs);
+    expect(problems).toEqual([]);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toContain('#1542');
+    expect(notes[0]).toContain(B);
+  });
+
+  // Purpose: a "behind" left on a copy that has caught up would hide the next real drift's ticket, so it fails.
+  it('fails a copy marked behind when it already names the newest migration', () => {
+    const migs = [f(A, def('private.lines_absorbing'))];
+    const { problems } = checkMirrors([src(marker('private.lines_absorbing', A, ' behind: #1542'))], migs);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/remove "behind: #1542"/);
+  });
+
+  // Purpose: a marker that names a file which does not define the function (a typo, or the wrong file) fails.
+  it('fails a marker whose file does not define the function', () => {
+    const migs = [f(A, def('private.other_fn')), f(B, def('private.lines_absorbing'))];
+    const { problems } = checkMirrors([src(marker('private.lines_absorbing', A))], migs);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(`${A} does not define private.lines_absorbing`);
+  });
+
+  // Purpose: a marker for a function no migration defines (a misspelt name) fails instead of passing unchecked.
+  it('fails a marker for a function no migration defines', () => {
+    const migs = [f(A, def('private.lines_absorbing'))];
+    const { problems } = checkMirrors([src(marker('private.lines_absorbin', A))], migs);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('no migration defines private.lines_absorbin');
+  });
+
+  // Purpose: a "mirrors:" comment that is not in the one form fails, so a marker is never skipped by a misspelling.
+  it('fails a mirrors comment that is not in the one form', () => {
+    const migs = [f(A, def('private.lines_absorbing'))];
+    const { problems } = checkMirrors([src('// mirrors: private.lines_absorbing in ' + A + '\n')], migs);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('src/testing/fakeDb/x.ts:1');
+    expect(problems[0]).toContain('// mirrors: <function> from <migration file>');
+  });
+
+  // Purpose: a function defined in a comment of a newer migration (a "builds on" note, prose) is not a definition.
+  it('ignores a function named only in a newer migration\'s comment', () => {
+    const migs = [f(A, def('private.lines_absorbing')), f(B, '-- create or replace function private.lines_absorbing(a int)\nselect 1;\n')];
+    expect(checkMirrors([src(marker('private.lines_absorbing', A))], migs).problems).toEqual([]);
+  });
+
+  // Purpose: one source may hold several markers; each is checked, and the problem names its line.
+  it('checks each marker in a file and names its line', () => {
+    const migs = [f(A, def('private.is_magic') + def('private.face_name')), f(B, def('private.is_magic'))];
+    const text = '// header\n' + marker('private.face_name', A) + marker('private.is_magic', A);
+    const { problems } = checkMirrors([src(text)], migs);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('src/testing/fakeDb/x.ts:3');
+    expect(problems[0]).toContain('private.is_magic');
+  });
+
+  // Purpose: the real stand-in's markers are all current or marked behind, with the real migrations.
+  it('the real stand-in passes', () => {
+    const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
+    const { problems } = checkMirrors(readSources(join(root, 'src', 'testing'), root), readMigrations(join(root, 'supabase', 'migrations')));
+    expect(problems).toEqual([]);
+  });
+
+  // Purpose: the markers this ticket wrote are found, so the real-stand-in test above is not passing on none.
+  it('finds the real stand-in\'s markers', () => {
+    const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
+    const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
+    expect(found.map((m) => m.fn)).toEqual(expect.arrayContaining(['private.lines_absorbing', 'private.copy_item_details', 'private.status_line_hidden', 'private.patch_hides_target_field']));
   });
 });
