@@ -11,58 +11,16 @@ import { dropUndo, undoGone } from './tapUndo.ts';
 import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type ChangeTarget, type CommandRegistry, type CommandResult, type CurrentUser, type UndoKinds } from './commands.ts';
 import type { Db } from './supabase.ts';
 
-// Core's hand lists below shrink as each module names its commands' undo kind on their definitions (`Command.undo`,
-// LW5 of docs/specs/log-words-rest.md; LW6 to LW11 move the rest), and go at LW12. Until then the registry's
-// `undoKinds()` answers both together.
-// LW6 moved the expedition module's clock and party names (the clock's moves, a light burnt out or refilled, sessions,
-// expeditions, reminders, checks, statuses, groups, table pins, encounters and the dungeon turn) to their definitions;
-// the comments below still say why each kind of name is undoable. LW7 moved the rest of the expedition module's names
-// (places, travel, camp, weather, ways and doors, the dungeon maps). LW8 moved the inventory module's (Drop, Use one up,
-// Empty… → Drop all, Give to → Other…, the GM declining a one-off, and the split). LW9 moved the characters module's (a
-// sheet change asked for, a draft's race or class changed, party XP and the level-up loop's records).
-// LW10 moved the library module's (a call to adventure sent, a rumour given). LW11 moved the requests module's (a
-// request sent, answered or replied to, escape rolls asked for, a lodging picked, a shop's stock set): core's lists are
-// empty, and go at LW12.
-
-/**
- * The deletions that can be undone (ruled 2026-10-25): Drop, Empty… → Drop all, Give to → Other…, and the GM
- * declining a one-off; and (M5 step 7, ruled M5-9) a light used up as the clock moves (any of the clock's moves, and
- * the burnout line itself, which is part of that move) or the last fuel item a Refill used. The database keeps the
- * same list (public.undoable_deletions; a test checks they match). None in core's list now: each module names its own
- * on its commands' definitions (LW6 to LW11).
- */
-export const UNDOABLE_DELETIONS: readonly string[] = [];
-
-/**
- * The move whose split-off part Undo merges back (part of a stack given inside the party or put somewhere; ruled
- * 2026-10-26, a named exception to hard rule 4): none in core's list now. The inventory module's `inventory.move` names
- * it on its definition (`undo: ['split']`; LW8); the database names the same command in private.undo_body.
- */
-export const UNDOABLE_SPLIT: string | null = null;
-
-/**
- * The actions whose made record undo marks undone instead of removing it (M5 step 5; hard rule 4): starting a
- * session or an expedition, making a reminder or recording a check (M5 step 6), checking again (M5 small fixes),
- * entering the weather (M5b), or adding a status (+ Status, and Push on's rest condition; M5 step 9); moving a group
- * to a place, a split or a Join up (which can give a group its place; M5 step 11); a request
- * sent or asked (M5 step 12); the shows a return visit brings back (M5b g2b, place.backAt: Undo hides them all).
- * The database keeps the same list (public.undoable_makings; a test checks they match). None in core's list now: each
- * module names its own on its commands' definitions (LW6 to LW11).
- */
-export const UNDOABLE_MAKINGS: readonly string[] = [];
-
-/**
- * Core's lists alone, the default of `mayUndo` and `isJoin` until LW12 (tests that call them with two parts). The app
- * passes the registry's (`registry.undoKinds()`), which hold these too while they last.
- */
-const CORE_UNDO_KINDS: UndoKinds = { makings: UNDOABLE_MAKINGS, deletions: UNDOABLE_DELETIONS, split: UNDOABLE_SPLIT };
+// Which kinds Undo may mark undone, put back or merge back is each command's own (`Command.undo`, LW5 to LW11 of
+// docs/specs/log-words-rest.md): the registry builds the lists (`registry.undoKinds()`), and core keeps none (LW12).
+// The database keeps the same lists (public.undoable_makings, public.undoable_deletions; a test checks they match).
 
 /**
  * Whether a log line's changes can be undone: nothing made in it and nothing deleted, except in one of those,
  * where a line made and removed at once (part of a stack given away) is fine, and a move's split-off part; and a
  * session or an expedition started (marked undone, never removed). `kinds`: the undo lists (the registry's).
  */
-export const mayUndo = (type: string, events: readonly { before: unknown; after: unknown; targetId?: string | null }[], kinds: UndoKinds = CORE_UNDO_KINDS) => {
+export const mayUndo = (type: string, events: readonly { before: unknown; after: unknown; targetId?: string | null }[], kinds: UndoKinds) => {
   const deletion = kinds.deletions.includes(type);
   const removed = new Set(events.filter((e) => e.after === null).map((e) => e.targetId));
   const made = kinds.split === type || kinds.makings.includes(type);
@@ -77,7 +35,7 @@ export const undoOffered = (actorUserId: string | null, viewer: { gm: boolean; u
   actorUserId !== null && (viewer.gm || actorUserId === viewer.userId);
 
 /** A join's change (Q2): an add's or a move's raise of a same-name stack's count. `kinds`: the undo lists (the split's). */
-export function isJoin(type: string, event: { before: unknown; after: unknown }, kinds: UndoKinds = CORE_UNDO_KINDS): boolean {
+export function isJoin(type: string, event: { before: unknown; after: unknown }, kinds: UndoKinds): boolean {
   const count = (row: unknown) => (row && typeof row === 'object' && typeof (row as { qty?: unknown }).qty === 'number' ? (row as { qty: number }).qty : null);
   const was = count(event.before);
   const now = count(event.after);

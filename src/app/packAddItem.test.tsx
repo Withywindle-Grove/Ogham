@@ -19,6 +19,7 @@ import { mayUndo } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { registry } from './services.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -232,7 +233,7 @@ describe('Add item (85-C1)', () => {
     expect(adds.map((e) => e.target_id)).toEqual([made!.id]);
     expect(new Set(world.tables.events.filter((e) => e.request_id === adds[0]!.request_id).map((e) => e.type))).toEqual(new Set(['inventory.add']));
     // The log's door: its rule offers no Undo on a line the add made. The toast's door: none either.
-    expect(mayUndo('inventory.add', adds.map((e) => ({ before: e.before, after: e.after, targetId: String(e.target_id) })))).toBe(false);
+    expect(mayUndo('inventory.add', adds.map((e) => ({ before: e.before, after: e.after, targetId: String(e.target_id) })), registry.undoKinds())).toBe(false);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add item' })).toBeNull());
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });

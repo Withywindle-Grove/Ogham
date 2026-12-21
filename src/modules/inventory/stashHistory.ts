@@ -88,8 +88,8 @@ export interface StashContext {
   clock: { seconds: number; units: TimeUnits } | null;
   /** Now (ISO), for "today" by date. */
   now: string;
-  /** The undo lists (`registry.undoKinds()`, from the screen); left out, core's own (until LW12). */
-  undoKinds?: UndoKinds;
+  /** The undo lists (`registry.undoKinds()`, from the screen). */
+  undoKinds: UndoKinds;
 }
 
 /** The division's command (`stashDivide.ts`): its things leave the stash in one request, given by the one who divided. */

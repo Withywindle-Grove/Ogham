@@ -110,8 +110,6 @@ describe('the shared log words a command’s sentence gets (LW4)', () => {
     expect(words.listWords([])).toBe('details');
     expect(words.capital('wren')).toBe('Wren');
     expect(words.changedWords({ notes: 'x', hp_current: 3 })).toEqual(['HP', 'notes']);
-    expect(words.isObj({})).toBe(true);
-    expect(words.isObj([])).toBe(false);
     expect(words.factsBetween(['magic', 'cursed'], ['magic'])).toEqual(['cursed']);
     const pick = ev({ targetTable: 'campaigns', before: { settings: { ruleGroups: { 'light-rules': 'a' } } }, after: { settings: { ruleGroups: { 'light-rules': 'b', rest_rules: 'c' } } } });
     expect(words.ruleGroupsChanged({ main: pick, events: [pick] })).toEqual({ added: ['rest rules'], removed: [], changed: ['light rules'] });

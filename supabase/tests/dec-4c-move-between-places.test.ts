@@ -207,7 +207,7 @@ describe('one request moves the place and the clock', () => {
   });
 
   // Purpose (LW5, #1520; the one comparison of the undo lists, those of m5-clock, m8b-0 and m4b-undo-drop folded in):
-  // the app registry's makings and deletions (each command's undo kind, with the names core's lists still hold) are
+  // the app registry's makings and deletions (each command's undo kind; core keeps no lists since LW12) are
   // the database's public.undoable_makings and public.undoable_deletions, name for name.
   it('the logged command and the Undo lists match the app', async () => {
     expect(must(await world.playerA.db.from('logged_commands').select('name, level, gm_only').eq('name', 'place.moveOn'))).toEqual([{ name: 'place.moveOn', level: 'simple', gm_only: true }]);

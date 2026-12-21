@@ -210,7 +210,7 @@ describe('what a reveal stores, and what players read (sf-7a)', () => {
     const shown = await show(WORDS);
     await takeBack(shown.data!.id);
     for (const entry of groupEntries((await loadLog(db, campaign))!.events).filter((e) => e.main.type.startsWith('check.showWords') || e.main.type === 'check.takeBackWords')) {
-      expect(mayUndo(entry.main.type, entry.events)).toBe(false);
+      expect(mayUndo(entry.main.type, entry.events, registry.undoKinds())).toBe(false);
     }
   });
 });
