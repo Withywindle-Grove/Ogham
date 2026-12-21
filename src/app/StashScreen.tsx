@@ -188,6 +188,7 @@ export function StashScreen({
           lineIds: lineIds ? lineIds.split(',') : [],
           clock: seconds === null ? null : { seconds, units: campaignUnits(settings, setting.rulesSets) },
           now: new Date().toISOString(),
+          undoKinds: registry.undoKinds(),
           ...(gmUserIds ? { gmUserIds } : {}),
         }),
       )

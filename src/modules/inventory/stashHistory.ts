@@ -18,6 +18,7 @@ import { allRows } from '../library/allRows.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { LogEvent } from '../../core/events.ts';
 import { mayUndo } from '../../core/undo.ts';
+import type { UndoKinds } from '../../core/commands.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
@@ -87,6 +88,8 @@ export interface StashContext {
   clock: { seconds: number; units: TimeUnits } | null;
   /** Now (ISO), for "today" by date. */
   now: string;
+  /** The undo lists (`registry.undoKinds()`, from the screen); left out, core's own (until LW12). */
+  undoKinds?: UndoKinds;
 }
 
 /** The division's command (`stashDivide.ts`): its things leave the stash in one request, given by the one who divided. */
@@ -109,7 +112,7 @@ export function stashHistory(events: readonly LogEvent[], ctx: StashContext): St
   // The event's type, and whether its request may be undone (the request's own changes, as the log groups them).
   const about = (e: LogEvent) => {
     const request = e.requestId === null ? [e] : events.filter((r) => r.requestId === e.requestId);
-    return { type: e.type, requestId: e.requestId, undoable: mayUndo(e.type, request) };
+    return { type: e.type, requestId: e.requestId, undoable: mayUndo(e.type, request, ctx.undoKinds) };
   };
   const moves: StashMove[] = [];
   for (const e of lines) {
