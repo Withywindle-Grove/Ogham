@@ -103,6 +103,67 @@ describe('the pop-up from the button', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  // Purpose (#1537): a tap that closes it leaves no timer behind, while the pop-up is open, after it closes and after
+  // it is unmounted, so nothing of it can run once the page is gone.
+  it('leaves no timer behind when a tap closes it or it is unmounted', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Camp />);
+      fireEvent.click(screen.getByRole('button', { name: 'Cook' }));
+      expect(screen.getByRole('status')).not.toBeNull();
+      // The opening click's own turn ends (`tappedButton()` forgets it), so only timers set from here are counted.
+      vi.runOnlyPendingTimers();
+      expect(vi.getTimerCount()).toBe(0);
+      const rest = screen.getByRole('button', { name: 'Rest' });
+      act(() => {
+        fireEvent.pointerDown(rest);
+      });
+      fireEvent.pointerUp(rest);
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      cleanup();
+      expect(vi.getTimerCount()).toBe(0);
+      // Its click comes after the unmount and takes the swallow down, so it does not reach the next test.
+      fireEvent.click(document.body);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Purpose (#1537): with no timer, the wait still holds: a touch screen's late click within the wait is taken, and the
+  // first tap after the wait acts.
+  it('takes a late click within the wait, and lets the first tap after the wait act', () => {
+    vi.useFakeTimers();
+    try {
+      rested = 0;
+      render(<Camp />);
+      fireEvent.click(screen.getByRole('button', { name: 'Cook' }));
+      const rest = screen.getByRole('button', { name: 'Rest' });
+      act(() => {
+        fireEvent.pointerDown(rest);
+      });
+      fireEvent.pointerUp(rest);
+      vi.advanceTimersByTime(300);
+      fireEvent.mouseDown(rest);
+      fireEvent.mouseUp(rest);
+      fireEvent.click(rest);
+      expect(rested).toBe(0);
+      // A press the browser took over (a scroll) brought no click: after the wait, the next tap acts.
+      fireEvent.click(screen.getByRole('button', { name: 'Cook' }));
+      act(() => {
+        fireEvent.pointerDown(rest);
+      });
+      fireEvent.pointerCancel(rest);
+      vi.advanceTimersByTime(700);
+      fireEvent.mouseDown(rest);
+      fireEvent.mouseUp(rest);
+      fireEvent.click(rest);
+      expect(rested).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // Purpose: a reason with no second line is the bold reason alone, with no empty line under it.
   it('draws the reason alone when there is no second line', () => {
     const one = document.createElement('button');
