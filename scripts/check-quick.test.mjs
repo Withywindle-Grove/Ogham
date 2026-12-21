@@ -206,7 +206,7 @@ function runQuickCheck(extraEnv = {}, setup = () => {}) {
     join(bin, 'npx'),
     [
       '#!/bin/sh',
-      'echo "$*" >> "$NPX_LOG"',
+      'case "$1" in eslint) echo "$* [$NODE_OPTIONS]" >> "$NPX_LOG";; *) echo "$*" >> "$NPX_LOG";; esac',
       'case "$*" in *"vitest related"*)',
       '  if [ -n "$SLOW" ]; then printf "total 5\\ndone one\\n" > "$OGHAM_QUICK_PROGRESS"; sleep 30; fi;;',
       'esac',
@@ -259,13 +259,31 @@ describe.skipIf(process.platform === 'win32')('the quick check, run end to end',
     expect(calls).toEqual(['tsc --noEmit']);
   });
 
-  // A long list of paths goes to eslint in parts, so Windows' command line is never too long.
+  // A long list of paths goes to eslint in parts, so Windows' command line is never too long. Each part runs under the
+  // lint's 4 GB heap.
   it('lints the changed files in parts when they pass the limit', () => {
-    const { result, calls } = runQuickCheck({ OGHAM_QUICK_ARG_CHARS: '10' }, (repo) => {
+    const { result, calls } = runQuickCheck({ OGHAM_QUICK_ARG_CHARS: '10', NODE_OPTIONS: '' }, (repo) => {
       writeFileSync(join(repo, 'src', 'b.ts'), 'export const b = 1;\n');
     });
     expect(result.status).toBe(0);
-    expect(calls.filter((call) => call.startsWith('eslint'))).toEqual(['eslint --no-warn-ignored src/a.ts', 'eslint --no-warn-ignored src/b.ts']);
+    expect(calls.filter((call) => call.startsWith('eslint'))).toEqual([
+      'eslint --no-warn-ignored src/a.ts [--max-old-space-size=4096]',
+      'eslint --no-warn-ignored src/b.ts [--max-old-space-size=4096]',
+    ]);
+  });
+
+  // Changed files in two lint groups go to two eslint runs, one per group, in the groups' order (scripts/lint.mjs), so
+  // no run holds more than one group's memory.
+  it('lints the changed files group by group', () => {
+    const { result, calls } = runQuickCheck({ NODE_OPTIONS: '' }, (repo) => {
+      mkdirSync(join(repo, 'src', 'modules'), { recursive: true });
+      writeFileSync(join(repo, 'src', 'modules', 'lantern.ts'), 'export const lantern = 1;\n');
+    });
+    expect(result.status).toBe(0);
+    expect(calls.filter((call) => call.startsWith('eslint'))).toEqual([
+      'eslint --no-warn-ignored src/modules/lantern.ts [--max-old-space-size=4096]',
+      'eslint --no-warn-ignored src/a.ts [--max-old-space-size=4096]',
+    ]);
   });
 
   // When the budget stops the related tests, the last line says how many of them did not run.

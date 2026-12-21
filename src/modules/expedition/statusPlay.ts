@@ -16,6 +16,7 @@ import type { Mode } from './modes.ts';
 import { durationFigures, readDuration, type DurationFigure } from './effects.ts';
 import { STATUS_TONES } from './statusLook.ts';
 import { showTimer, type StatusTimer, type TimerShown } from './statusTimer.ts';
+import { addStatusSentence, chooseRestSentence, removeStatusSentence, statusPartSentence, statusTimeSentence, stepStatusSentence } from './clockLog.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const numOrNull = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -853,6 +854,9 @@ const addArgs = (input: { target: StatusTarget; status: NewStatus }, source: Sta
  */
 export const addStatus = defineCommand({
   name: 'status.add',
+  describe: addStatusSentence,
+  // Undo marks the status it put on undone (M5 step 9); the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: { target: StatusTarget; status: NewStatus }) => input.target,
   allowed: mayAdd,
   // The first status it put on or added to (FX3-15, #941): one request, so Undo there takes back every character's.
@@ -886,6 +890,9 @@ export const addStatus = defineCommand({
  */
 export const pushOn = defineCommand({
   name: 'rest.pushOn',
+  describe: addStatusSentence,
+  // Undo marks the rest condition it put on undone (M5 step 9); the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: { target: StatusTarget; status: NewStatus }) => input.target,
   allowed: (user: CurrentUser, target: StatusTarget) => isGm(user, target.campaignId) && mayAdd(user, target),
   run: (db, _user, input) => statusRows(db.rpc('add_status', addArgs(input, 'rest'))),
@@ -930,6 +937,7 @@ const seenStatusVersion = (status: CharacterStatus, meta?: { seenVersion?: numbe
 /** Remove: the status ends now. Logged (Simple); Undo puts it back. */
 export const removeStatus = defineCommand({
   name: 'status.remove',
+  describe: removeStatusSentence,
   target: (input: StatusChange) => input.character,
   allowed: mayChangeStatus,
   change: (input) => statusStoreChange('status.remove', input, { statusId: input.status.id, step: null }),
@@ -941,6 +949,7 @@ export const removeStatus = defineCommand({
 /** Step up / Step down a status with levels; down from its first level ends it. Logged (Simple); Undo steps back. */
 export const stepStatus = defineCommand({
   name: 'status.step',
+  describe: stepStatusSentence,
   target: (input: StatusChange & { step: 1 | -1 }) => input.character,
   allowed: mayChangeStatus,
   change: (input) => statusStoreChange('status.step', input, { statusId: input.status.id, step: input.step }),
@@ -956,6 +965,7 @@ export const stepStatus = defineCommand({
  */
 export const setStatusTime = defineCommand({
   name: 'status.setTime',
+  describe: statusTimeSentence,
   target: (input: StatusChange & { secondsLeft: number }) => input.character,
   allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
   // A secret timer's time is kept in the GM's table (…_m5b_status_time.sql): its row, of the same id, holds the change.
@@ -972,6 +982,7 @@ type StatusPartChange = StatusChange & { part: StatusPart };
  */
 export const showStatusPart = defineCommand({
   name: 'status.show',
+  describe: statusPartSentence,
   target: (input: StatusPartChange) => input.character,
   allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
   // KG-5: every show and hide changes the GM's row of the status's truth (status_hidden_parts, of the same id), so its
@@ -983,6 +994,7 @@ export const showStatusPart = defineCommand({
 /** Hide a part again (KG-2, P-6): a shown part taken back off the status players read. The GM's only. Logged (Simple); Undo shows it again. */
 export const hideStatusPart = defineCommand({
   name: 'status.hide',
+  describe: statusPartSentence,
   target: (input: StatusPartChange) => input.character,
   allowed: (user: CurrentUser, character: Character) => isGm(user, character.campaignId),
   // KG-5: every show and hide changes the GM's row of the status's truth (status_hidden_parts, of the same id), so its
@@ -1022,6 +1034,7 @@ export function restStoreChange(kind: string, target: { campaignId: string }, pa
  */
 export const chooseRest = defineCommand({
   name: 'rest.choose',
+  describe: chooseRestSentence,
   target: (input: { target: RestTarget; resting: boolean }) => input.target,
   allowed: (user: CurrentUser, target: RestTarget) => target.characters.length > 0 && target.characters.every((c) => c.campaignId === target.campaignId && mayChangeStatus(user, c)),
   // The rest's target by name, not as `input.target`: a call beside `.target` reads as an answered row's (undoNamesItsRow.test.ts).

@@ -17,7 +17,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { UNDOABLE_MAKINGS, undoChange } from '../../src/core/undo.ts';
+import { undoChange } from '../../src/core/undo.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../../src/modules/expedition/dungeonTurn.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
@@ -309,7 +309,7 @@ describe('the dungeon turn (DT-A)', () => {
 
   it('the logged commands and their makings match the app’s', async () => {
     // Purpose: each command is logged Simple, the GM's where it is the GM's alone, and its Undo marks its row undone, as
-    // src/core/undo.ts says.
+    // the registry's lists say.
     expect(must(await world.admin.from('logged_commands').select('name, level, gm_only').in('name', ['turnAction.set', 'turnAction.clear', 'turn.setFamiliar', 'way.reveal', 'door.setState']).order('name'))).toEqual([
       { name: 'door.setState', level: 'simple', gm_only: true },
       { name: 'turn.setFamiliar', level: 'simple', gm_only: true },
@@ -319,6 +319,6 @@ describe('the dungeon turn (DT-A)', () => {
     ]);
     const makings = must(await world.admin.from('undoable_makings').select('name').in('name', ['turnAction.set', 'turnAction.clear', 'turn.setFamiliar', 'way.reveal', 'door.setState'])).map((r) => r.name).sort();
     expect(makings).toEqual(['door.setState', 'turn.setFamiliar', 'turnAction.set', 'way.reveal']);
-    for (const name of makings) expect(UNDOABLE_MAKINGS).toContain(name);
+    for (const name of makings) expect(registry.undoKinds().makings).toContain(name);
   });
 });

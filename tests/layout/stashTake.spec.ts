@@ -32,7 +32,7 @@ async function openStash(page: Page) {
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Pack');
   await expect(page.getByRole('heading', { name: 'Wren of the Lantern Wardens’ pack' })).toBeAttached();
-  await page.getByRole('button', { name: /^Party stash/ }).click();
+  await page.getByRole('button', { name: /^Party Stash/ }).click();
   await expect(page.getByRole('heading', { name: 'Loose' })).toBeVisible();
 }
 

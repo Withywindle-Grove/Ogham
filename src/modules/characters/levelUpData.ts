@@ -209,6 +209,8 @@ export interface LevellingCharacter {
 export const giveLevel = defineCommand({
   name: 'level.give',
   describe: giveLevelWords,
+  // LU7 (#830): Undo marks the level given undone. The database lists it in public.undoable_makings (20261211200000).
+  undo: ['making'],
   target: (input: { character: LevellingCharacter; classIndex: number; level: number; reason: string; gains: number[] }) => ({ campaignId: input.character.campaignId }),
   allowed: gmOnly,
   fiat: () => true,
@@ -279,6 +281,8 @@ export interface TrainingAsk {
 /** training.ask (lu-17): the owner asks the GM to train their character for a level. */
 export const askTraining = defineCommand({
   name: 'training.ask', describe: askTrainingWords, // #1353
+  // LU7 (#830): Undo marks the training asked (and its request) undone. The database lists it in public.undoable_makings (20261211200000).
+  undo: ['making'],
   target: (input: TrainingAsk) => ({ campaignId: input.character.campaignId, ownerUserId: input.character.ownerUserId }),
   allowed: ownerOnly,
   run: (db, _user, input) =>
@@ -330,6 +334,8 @@ const mentorJson = (person: MentorPerson, words: MentorWords): Json => ({
 /** mentor.mark (lu-19): the GM marks a person a mentor, with the classes they train and their level. */
 export const markMentor = defineCommand({
   name: 'mentor.mark', describe: MENTOR_WORDS.mark, // #1353
+  // LU7 (#830): Undo marks the mentor marked undone. The database lists it in public.undoable_makings (20261211200000).
+  undo: ['making'],
   target: (input: { campaignId: string; person: MentorPerson; words: MentorWords }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => firstRow(db.rpc('mark_mentor', { campaign: input.campaignId, mentor: mentorJson(input.person, input.words) }), toMentor),
@@ -346,6 +352,8 @@ export const unmarkMentor = defineCommand({
 /** mentor.show (lu-16): the GM shows a mentor (a pack's, or one marked) to players, with where to find them. */
 export const showMentor = defineCommand({
   name: 'mentor.show', describe: MENTOR_WORDS.show, // #1353
+  // LU7 (#830): Undo marks a mentor shown that was not on the list undone. The database lists it in public.undoable_makings (20261211200000).
+  undo: ['making'],
   target: (input: { campaignId: string; person: MentorPerson; words: MentorWords }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => firstRow(db.rpc('show_mentor', { campaign: input.campaignId, mentor: mentorJson(input.person, input.words) }), toMentor),
@@ -363,6 +371,10 @@ export const hideMentor = defineCommand({
 export const confirmLevel = defineCommand({
   name: 'level.confirm',
   describe: confirmLevelWords, describeUndo: confirmLevelUndoWords, wrote: (_input, taken: LevelUpRecord) => ({ table: 'level_ups', id: taken.id }), // LU12b, #834; lu-26, 75-F1, 75-F2; review of #1049, nit 7
+  // LU7 (#830): Undo marks the level's record undone. A level's garb lines (LU12a, #1329; deletion exception 5) are
+  // removed by its Undo while untouched (private.undo_body's level.confirm branch, 20261217180000), and refuse it once
+  // used. The database lists it in public.undoable_makings (20261211200000).
+  undo: ['making'],
   target: (input: LevelConfirm) => ({ campaignId: input.character.campaignId, ownerUserId: input.character.ownerUserId }),
   allowed: gmOrOwner,
   run: (db, _user, input): Promise<CommandResult<LevelUpRecord>> => {

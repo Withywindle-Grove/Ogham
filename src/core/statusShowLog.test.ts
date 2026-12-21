@@ -8,6 +8,10 @@
 //   Hiding a part says it was hidden again.
 import { describe, expect, it } from 'vitest';
 import { describeEntry, groupEntries, type LogEvent, type LogNames } from './events.ts';
+import { createAppRegistry } from '../app/commandRegistry.ts';
+
+// The app's registry, as the log screen reads with it: these lines are the expedition module's words (LW6, #1521).
+const registry = createAppRegistry();
 
 const names = (statusName: string, truth?: string): LogNames => ({
   me: 'user-sam',
@@ -45,6 +49,7 @@ const line = (type: 'status.show' | 'status.hide', changes: { before: Record<str
       })) as LogEvent[],
     )[0]!,
     readerNames,
+    registry,
   );
 
 describe('the log of showing and hiding a part of a secret status (KG-4)', () => {

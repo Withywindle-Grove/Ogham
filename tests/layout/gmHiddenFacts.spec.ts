@@ -63,31 +63,43 @@ interface Screen {
 const screens: Screen[] = [
   {
     picture: 'place-page-harbour',
-    title: "the GM's place page: Locations' one lines and the harbour's own check",
-    url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:identity,location:encounterCheck',
+    // The harbour's own check and the jetty's stand-in check left the card with "Checks here" (pp93-1); their pack
+    // sentence's home is the Rules sheet since gpp-7 (rules-sheet-check, below).
+    title: "the GM's place page: Locations' one lines",
+    url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:identity',
     part: 'main',
     fact: (page) => page.getByText('Where the bog road gives out.'),
-    // The pack's sentence is behind the check's ⓘ since #1133 B, G1: the ⓘ stands only where the sentence is read.
-    more: [(page) => page.locator('.place-page__check').getByRole('button', { name: /^About / })],
     ready: (page) => page.getByText('What the tide left').first(),
   },
   {
-    picture: 'place-page-jetty',
-    title: "the GM's place page at the jetty: the check of the place it sits in",
-    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:identity,location:encounterCheck',
-    part: 'main',
-    // The pack's sentence is behind the check's ⓘ since #1133 B, G1: the ⓘ stands only where the sentence is read.
-    fact: (page) => page.locator('.place-page__check').getByRole('button', { name: /^About / }),
-    ready: (page) => page.locator('.place-page__name'),
+    // gpp-7 (#1416): the place's own check sentence, from the hidden part, behind the ⓘ under the check's switch on
+    // the Rules sheet (its home since the card's "Checks here" went, pp93-1). Hard rule 5: a player's Rules has none.
+    picture: 'rules-sheet-check',
+    title: "the GM's Rules sheet at the jetty: the harbour's check sentence behind its ⓘ",
+    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:encounterCheck',
+    open: async (page) => {
+      // The place card's own Rules button, not a tab: the open-tab rule's name match is a false positive here.
+      // eslint-disable-next-line tome/layout-open-tab
+      await page.locator('.place-page__card').getByRole('button', { name: 'Rules', exact: true }).click();
+    },
+    part: '[role="dialog"]',
+    fact: (page) => page.getByRole('dialog', { name: 'Rules' }).getByRole('button', { name: 'About Encounter check' }),
+    ready: (page) => page.getByRole('dialog', { name: 'Rules' }).getByText('Falling into the harbour'),
   },
   {
-    picture: 'rules-strip',
-    title: "the place's rules strip: its own procedure and its rule's button",
-    url: '/layout.html?as=gm&placePage=spots&session=running&strip=long&hidden=location:procedure,location:rules',
-    part: 'main',
-    fact: (page) => page.getByText('Look across the water'),
-    more: [(page) => page.getByRole('button', { name: /Someone fell in/ })],
-    ready: (page) => page.locator('.place-page__name'),
+    // gpp-12 (#1416): the place's own procedure, from the hidden part, in the pop-up the band's ⋯ opens during an
+    // expedition (the strip's home since it left the GM's band, gpp-5). Without the hidden part the pop-up shows the
+    // procedure the setting gives, else the app's own.
+    picture: 'procedure-menu',
+    title: "the band's ⋯ Procedure: the harbour's own procedure",
+    url: '/layout.html?as=gm&placePage=spots&session=running&strip=long&hidden=location:procedure',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Time options' }).click();
+      await page.getByRole('button', { name: 'Procedure' }).click();
+    },
+    part: '[role="dialog"]',
+    fact: (page) => page.getByRole('dialog', { name: 'Procedure' }).getByRole('img', { name: 'Look across the water' }),
+    ready: (page) => page.getByRole('dialog', { name: 'Procedure' }).getByRole('group', { name: 'Sequence of play' }),
   },
   {
     picture: 'move-on',

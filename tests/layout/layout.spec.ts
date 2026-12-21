@@ -179,9 +179,9 @@ const SCENES: Scene[] = [
     name: 'pack',
     open: async (page) => {
       await openPack(page);
-      // The Party stash is its own screen (K11, pk-4), opened from its tile on the Pack (LR-6): its things under
+      // The Party Stash is its own screen (K11, pk-4), opened from its tile on the Pack (LR-6): its things under
       // "Loose", with no other groups (N18).
-      await page.getByRole('button', { name: /^Party stash/ }).click();
+      await page.getByRole('button', { name: /^Party Stash/ }).click();
       await expect(page.getByRole('heading', { name: 'Loose' })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Silver ewer/ })).toBeVisible();
       // Every row ends in Take (K12, pk-3).
@@ -514,18 +514,6 @@ const SCENES: Scene[] = [
       const overview = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' });
       await expect(overview.getByText(/^Rushlight, /)).toBeVisible();
       await expect(overview.getByText('Keep lit')).toHaveCount(0);
-    },
-  },
-  {
-    // The player's Scene: the marching order's Saved orders, with Save as… (M5 step 8, DG8; circles since S12, with
-    // Saved orders on the card itself).
-    name: 'player-scene-saved-orders',
-    open: async (page) => {
-      await page.goto('/layout.html?as=player');
-      await campaignRow(page).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('button', { name: 'Saved orders' }).click();
-      await expect(page.getByRole('dialog', { name: 'Saved orders' }).getByRole('textbox', { name: 'Save as…' })).toBeVisible();
     },
   },
   {
@@ -1030,7 +1018,8 @@ const SCENES: Scene[] = [
       await form.getByLabel('Name', { exact: true }).fill('Mire hag');
       await form.getByRole('button', { name: '+ Add a line' }).click();
       await form.getByRole('button', { name: '+ Add a row' }).click();
-      await form.getByRole('button', { name: 'Save' }).click();
+      // Exact: the ⓘ beside Save is spoken "Saved in this campaign’s homebrew." (#1133 c, R4-25).
+      await form.getByRole('button', { name: 'Save', exact: true }).click();
       await expect(form.getByRole('alert')).toBeVisible();
     },
   },
@@ -1356,16 +1345,8 @@ const SCENES: Scene[] = [
       await expect(page.getByRole('dialog', { name: /Weather$/ }).getByText('Mired.', { exact: true })).toBeVisible();
     },
   },
-  {
-    // The GM's weather while it's due: the players roll it, the GM can enter it instead (S10: in the Weather fact's sheet).
-    name: 'weather-gm',
-    open: async (page) => {
-      await page.goto('/layout.html?as=gm');
-      await page.getByRole('button', { name: /The Wet Road/ }).click();
-      await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Weather/ }).click();
-      await expect(page.getByText('The players roll it; you can enter it instead.')).toBeVisible();
-    },
-  },
+  // (weather-gm, the GM's Weather sheet from his band's Weather fact, went with that fact: since gpp-5 (#1385; 93-18C)
+  // the GM's band has no facts during an expedition; ⚑ 1 of #1385's pr-text. The gallery's weather-sheet draws it.)
   // The wilderness (M5b gate, plan m5b-5 build order 2), on the fixture pack's Fen trek (layoutHarness.tsx).
   ...(['light', 'dark'] as const).flatMap((theme): Scene[] => [
     {
@@ -1488,15 +1469,15 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The jetty's book text for the GM opened in place (gt-1; page 15 BT1, home B; the whole Scene's S14): its list and
-    // its boxed aside, under the row, above Knowledge and Rules; the jetty with no pieces (`&bare=1`), as a place with
-    // pieces drops the book's words (fx3-10).
+    // The jetty's book text for the GM in book mode (gt-1; page 15 BT1, home B; the whole Scene's S14; pp93-1, 93-16):
+    // its list and its boxed aside in place of the place rows, above Knowledge and Rules; the jetty with no pieces
+    // (`&bare=1`), as a place with pieces drops the book's words (fx3-10).
     name: 'gm-place-page-book-text',
     open: async (page) => {
       await page.goto('/layout.html?as=gm&placePage=spot&bare=1');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await page.getByRole('button', { name: /From the book, for the GM/ }).click();
-      await expect(page.getByRole('region', { name: 'From the book, for the GM' }).getByText('If the party asks the ferrymen about the ring.')).toBeVisible();
+      await page.getByRole('button', { name: 'From the book', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'From the book', exact: true }).getByText('If the party asks the ferrymen about the ring.')).toBeVisible();
     },
   },
   {
@@ -1871,15 +1852,31 @@ for (const size of [{ name: 'short phone', width: 375, height: 667 }]) {
   });
 }
 
-// The sticky top row (ruled 2026-10-23), at the largest text: scroll a long page and the row stays at the top with
-// the back link, Log and ⋯, whole and uncovered; the screen's title has scrolled away; Log and ⋯ work from it and
-// the page keeps its place. Phone landscape too, the shortest screen.
+// The sticky top row (ruled 2026-10-23; slides away on a scroll down since #1461, Francis 2026-12-20), at the largest
+// text: scroll a long page and the row slides away; a scroll up of about 150 px brings it back at the top with the
+// back link, Log and ⋯, whole and uncovered; the screen's title has scrolled away; Log and ⋯ work from it and the
+// page keeps its place. Phone landscape too, the shortest screen.
 // A tap where the button is on screen. (Playwright's click scrolls a button "into view" first, and treats one in the
 // sticky row as needing it; a finger doesn't.)
 const tap = async (page: Page, button: ReturnType<Page['locator']>) => {
   const box = (await button.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 };
+
+/** Scrolled down a long page, the top row has slid away (#1461); a scroll up of 200 px brings it back at the top. */
+async function rowBack(page: Page) {
+  const row = page.locator('.top-row').first();
+  await expect(row).toHaveClass(/top-row--away/);
+  await page.evaluate(async () => {
+    for (let i = 1; i <= 4; i++) {
+      window.scrollBy(0, -50);
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    }
+  });
+  await expect(row).not.toHaveClass(/top-row--away/);
+  // Its slide back (150 ms) has ended.
+  await expect.poll(async () => Math.round((await row.boundingBox())!.y)).toBe(0);
+}
 
 for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390 }]) {
   test.describe(`${size.name} (${size.width}×${size.height})`, () => {
@@ -1891,14 +1888,15 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
     // on its side keeps the back link, Log and ⋯.
     const phone = size.width < 600;
     const menuBar = !phone && size.height > 500;
-    test(`the top row stays at the top of a long page, with ${phone ? '≡ (Log in the tab bar, no ⋯)' : menuBar ? '≡ and Notices (Log in the drawer, no ⋯)' : 'the back link, Log and ⋯'}`, async ({ page }) => {
+    test(`the top row comes back at the top of a long page on a scroll up, with ${phone ? '≡ (Log in the tab bar, no ⋯)' : menuBar ? '≡ and Notices (Log in the drawer, no ⋯)' : 'the back link, Log and ⋯'}`, async ({ page }) => {
       await larger(page);
       await openPack(page);
       // A long Pack: room below to scroll on a tall iPad.
       await page.evaluate(() => document.querySelector('.player')!.append(Object.assign(document.createElement('div'), { style: 'height: 1500px' })));
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await rowBack(page);
       const scrolled = await page.evaluate(() => window.scrollY);
-      expect(scrolled).toBeGreaterThan(0);
 
       const row = page.locator('.top-row');
       const bar = (await row.boundingBox())!;
@@ -2048,7 +2046,7 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
     });
 
     if (size.width >= WIDE) {
-      test('neither the player nor the GM has a side column; the GM’s Menu bar stays at the top (mpd-1, #1169)', async ({ page }) => {
+      test('neither the player nor the GM has a side column; the GM’s Menu bar comes back at the top on a scroll up (mpd-1, #1169, #1461)', async ({ page }) => {
         await openPack(page);
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 
@@ -2059,11 +2057,13 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
         await expect(page.locator('.gm__side')).toHaveCount(0);
         await longer(page, '.gm');
         await page.evaluate(() => window.scrollTo(0, 900));
+        await rowBack(page);
+        await expect(page.locator('.top-row--menu-bar')).toHaveCount(1);
         expect(Math.round((await page.locator('.top-row--menu-bar').boundingBox())!.y)).toBe(0);
       });
     } else {
       // Plan m5b-players-screens-standard D: Edit moved to the sheet's foot, beside Back; the bar keeps Log and ⋯.
-      test('on the full sheet, the bar stays at the top and Edit sits in the foot beside Back', async ({ page }) => {
+      test('on the full sheet, the bar comes back at the top on a scroll up and Edit sits in the foot beside Back', async ({ page }) => {
         await larger(page);
         await page.goto('/layout.html?as=player');
         await campaignRow(page).click();
@@ -2071,8 +2071,8 @@ for (const size of [...SIZES, { name: 'phone-landscape', width: 844, height: 390
         await page.getByRole('dialog').getByRole('button', { name: 'Full character sheet', exact: true }).click();
         await longer(page, '.sheet');
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await rowBack(page);
         const row = page.locator('.top-row');
-        expect(Math.round((await row.boundingBox())!.y)).toBe(0);
         await expect(row.getByRole('button', { name: 'Edit' })).toHaveCount(0);
         const foot = page.locator('.sheet__foot');
         const edit = (await foot.getByRole('button', { name: 'Edit' }).boundingBox())!;
@@ -2125,15 +2125,15 @@ test.describe('landscape tablet (1180×820): the Pack', () => {
     expect(summary.x).toBeGreaterThanOrEqual(list.x + list.width);
   });
 
-  test("the GM's Inventory lists whose pack on the left (the Party stash first) and shows that pack on the right", async ({ page }) => {
+  test("the GM's Inventory lists whose pack on the left (the Party Stash first) and shows that pack on the right", async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
     await gmPlayers(page);
     await page.getByRole('button', { name: 'Inventory' }).click();
     const whose = page.getByRole('group', { name: 'Whose pack' });
-    await expect(whose.getByRole('button').first()).toHaveText('Party stash');
+    await expect(whose.getByRole('button').first()).toHaveText('Party Stash');
     const list = (await whose.boundingBox())!;
-    const title = (await page.getByRole('heading', { name: 'Party stash' }).boundingBox())!;
+    const title = (await page.getByRole('heading', { name: 'Party Stash' }).boundingBox())!;
     expect(list.width).toBeGreaterThan(1180 / 6);
     expect(title.x).toBeGreaterThan(list.x + list.width);
   });
@@ -2228,7 +2228,7 @@ test.describe('landscape tablet (1024×768): what the GM’s Menu bar keeps', ()
   }
 });
 
-// M5 gate fix (gate items 7, 8): on the iPad in landscape the Player screen's column scrolls on its own; a pop-up
+// M5 gate fix (gate items 7, 8): on the iPad in landscape the Player screen's column scrolled on its own then; a pop-up
 // opened from it (+ Status, a skill's details) opens over the whole screen, centred and uncovered, not inside the column.
 // Since plan m5b-players-screens-standard D the skills sit in the sheet beside the column (folded), so the skill's
 // details are opened from there.
@@ -2439,14 +2439,14 @@ test.describe('phone (390px): Rules tab consistency', () => {
     await openTab(page, 'Rules');
     await expect(page.getByRole('button', { name: 'Browse these rules' })).toBeVisible();
     // A pack's row (What's in it, Optional rules, Update from a new file, Sheet layout, Remove) and the list's
-    // foot (Browse these rules, + New homebrew entry).
+    // foot (Browse these rules, New homebrew entry: its plus is an icon since #1133 C, R3-27).
     const sizes = await page.locator('.setting-rules__actions').evaluateAll((rows) =>
       rows
         .filter((row) => row.querySelector('[aria-label^="Remove "]') || /Browse these rules|New homebrew entry/.test(row.textContent ?? ''))
         .flatMap((row) => [...row.querySelectorAll('button, label')].map((el) => `${el.textContent?.trim()}: ${getComputedStyle(el).fontSize}`)),
     );
     expect(sizes.some((s) => s.startsWith('Browse these rules'))).toBe(true);
-    expect(sizes.some((s) => s.startsWith('+ New homebrew entry'))).toBe(true);
+    expect(sizes.some((s) => s.startsWith('New homebrew entry'))).toBe(true);
     for (const size of sizes) expect(size).toMatch(/: 16px$/);
   });
 
@@ -2772,6 +2772,37 @@ for (const size of [
         return !!top && !el.contains(top) && top !== el;
       });
       expect(covered).toBe(false);
+    });
+  });
+}
+
+// #1430: the GM's Attach pop-up and its Handouts refusal, pictured for Francis. The note names no plan, and the
+// refusal reads only "No handouts yet. Attach a file for now."; both whole on screen, nothing overflows.
+for (const size of [
+  { width: 1180, height: 820 },
+  { width: 375, height: 812 },
+]) {
+  test.describe(`the GM's Attach pop-up at ${size.width}px`, () => {
+    test.use({ viewport: size, colorScheme: 'light' });
+
+    test('the note names no plan, and Handouts refuses in plain words', async ({ page }) => {
+      await page.goto('/layout.html?as=gm');
+      await campaignRow(page).click();
+      await page.getByRole('button', { name: /^Messages/ }).first().click();
+      await page.getByRole('button', { name: 'New message' }).click();
+      await page.getByRole('button', { name: 'Attach' }).click();
+      const attach = page.getByRole('dialog', { name: 'Attach' });
+      await expect(attach.getByText('A picture from this device, up to 10 MB.', { exact: true })).toBeVisible();
+      await expect(attach).not.toContainText('M8b');
+      await page.screenshot({ path: `test-results/layout-screens/lu-1430-attach-${size.width}-light.png` });
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+
+      await attach.getByRole('button', { name: 'Handouts' }).click();
+      await expect(page.getByText('No handouts yet. Attach a file for now.', { exact: true })).toBeVisible();
+      await expect(page.getByText(/M8b/)).toHaveCount(0);
+      await page.screenshot({ path: `test-results/layout-screens/lu-1430-handouts-${size.width}-light.png` });
+      expect(await layoutProblems(page)).toEqual([]);
     });
   });
 }

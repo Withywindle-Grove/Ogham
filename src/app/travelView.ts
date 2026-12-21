@@ -96,8 +96,9 @@ export function bandSpeedsOf(
   const speeds = new Map<string, number | null>();
   for (const m of marchers) {
     const readable = !viewer || viewer.gm || m.ownerUserId === viewer.userId;
-    // Slot mode: the GM's Carrying treasure switch counts only in armour mode (eq-3), so none is loaded here.
-    speeds.set(m.id, lines && readable ? speedOf(carrierLoad(lines, m.id, rules, 'slot', null)) : null);
+    // Slot mode: the GM's Carrying treasure switch counts only in armour mode (eq-3), and coin only in coin and armour
+    // modes (FB-11), so neither is loaded here.
+    speeds.set(m.id, lines && readable ? speedOf(carrierLoad(lines, m.id, rules, 'slot', null, null)) : null);
   }
   return speeds;
 }

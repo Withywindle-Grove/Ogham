@@ -157,7 +157,7 @@ describe('Ask for… answered at once (TC12)', () => {
     const after = lines[0]!.after as Record<string, unknown>;
     const main: LogEvent = { id: 'e1', seq: 1, type: 'town.askFor', level: 'simple', actorUserId: w.playerId, targetTable: 'requests', targetId: String(after.id), before: null, after, fiat: false, reason: null, revertsEventId: null, requestId: null, createdAt: '' };
     const none = new Map<string, string>();
-    const said = describeEntry({ main, events: [main] }, { me: w.playerId, people: none, characters: new Map([[w.character.id, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none });
+    const said = describeEntry({ main, events: [main] }, { me: w.playerId, people: none, characters: new Map([[w.character.id, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none }, registry);
     expect(said).toContain('Not here');
     expect(said).toContain('Wren');
   });
@@ -189,7 +189,7 @@ describe('Ask for… answered at once (TC12)', () => {
     const after = line.after as Record<string, unknown>;
     const main: LogEvent = { id: 'e1', seq: 1, type: 'town.askFor', level: 'simple', actorUserId: w.playerId, targetTable: 'requests', targetId: String(after.id), before: null, after, fiat: false, reason: null, revertsEventId: null, requestId: null, createdAt: '' };
     const none = new Map<string, string>();
-    const said = describeEntry({ main, events: [main] }, { me: w.playerId, people: none, characters: new Map([[w.character.id, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none });
+    const said = describeEntry({ main, events: [main] }, { me: w.playerId, people: none, characters: new Map([[w.character.id, 'Wren']]), companies: none, fields: none, packs: none, items: none, places: none }, registry);
     expect(said).toContain('In stock: 2 herons');
     expect(said).not.toContain('0 herons');
   });

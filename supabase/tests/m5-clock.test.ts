@@ -13,7 +13,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, STALE, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { UNDOABLE_MAKINGS, undoChange } from '../../src/core/undo.ts';
+import { undoChange } from '../../src/core/undo.ts';
 import {
   advanceTime,
   endExpedition,
@@ -184,11 +184,6 @@ describe('sessions', () => {
     const again = await undo(world.gm, campaignId, await latestEvent(campaignId, 'session.start'));
     expect(again.ok ? 'undone twice' : again.message).toBe('That was already undone.');
     expect((await ok(as(world.gm, startSession, { campaignId }))).number).toBe(1);
-  });
-
-  it('the app and the database list the same actions whose record undo marks undone', async () => {
-    const rows = must(await world.playerA.db.from('undoable_makings').select('name'));
-    expect(rows.map((r) => r.name as string).sort()).toEqual([...UNDOABLE_MAKINGS].sort());
   });
 
   it('a repeat of Start session gives back the session it started', async () => {

@@ -53,11 +53,15 @@ import { markCallSeen, type CallSendRef } from '../modules/library/callCards.ts'
 import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { giveRumour } from '../modules/library/rumours.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
-import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
+import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
 import { arrangeScreen } from '../modules/characters/screenLayout.ts';
 import { movePin, pinToAtHand } from '../modules/characters/pins.ts';
 import { prepareSpells, setAc, setForm, useAbility } from '../modules/characters/playState.ts';
 import { castSpell, chooseSpells, sameAsYesterday, setSpells, uncastSpell } from '../modules/characters/magicState.ts';
+import { setPatronStanding, type StandingSet } from '../modules/characters/patronStanding.ts';
+
+/** An invented disfavour (MP-1): −1 to rolls, level 2 withheld, and the GM's words. */
+const STANDING: StandingSet = { favoured: false, rolls: 1, spellsADay: [{ level: 2, count: 0 }], other: null, why: 'Left the lantern unlit', atone: 'Carry it to the far shrine' };
 import { recordRoll } from '../core/rolls.ts';
 import { DEFAULT_TIME } from '../core/campaignSettings.ts';
 import { timeUnits } from '../modules/expedition/clock.ts';
@@ -130,6 +134,7 @@ import { setCheckInForce, setRuleEye } from '../modules/expedition/placeRules.ts
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
+import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../modules/expedition/dungeonMaps.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
@@ -142,6 +147,7 @@ import { setSpellBook } from '../modules/characters/spellBook.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { showItemTruth } from '../modules/expedition/itemTruth.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type TakeFrom } from '../modules/inventory/purse.ts';
+import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
 
 /** An invented re-walk's end (follow-up C): the same class as before, two scores typed. */
@@ -184,6 +190,16 @@ const gatherInput = (w: CaseWorld, group: number) => ({
 
 /** A tiny invented picture for the portrait and sigil cases. */
 const picture = () => new Blob(['an invented picture'], { type: 'image/jpeg' });
+
+/** An invented level's grid (DM3): 10 by 8 squares of 5 ft, one wall and one closed door, each with the squares it touches. */
+const SMALL_GRID = {
+  width: 10,
+  height: 8,
+  feet: 5,
+  pixels: 70,
+  walls: [{ line: [[0, 3], [4, 3]] as [number, number][], squares: [[0, 2], [1, 2], [2, 2], [3, 2]] as [number, number][] }],
+  doors: [{ line: [[4, 3], [5, 3]] as [number, number][], squares: [[4, 2], [4, 3]] as [number, number][], closed: true }],
+};
 
 export type Who = 'gm' | 'playerA' | 'playerB' | 'outsider' | 'newcomer';
 
@@ -336,6 +352,17 @@ export interface CaseWorld {
   freshPackPlace(): Promise<PackPlaceEntry>;
   /** A route of a pack attached to the campaign that waits for the GM to open it (EB8, `onlyAfter`), not opened yet. */
   freshClosedWay(): Promise<{ packId: string; route: string }>;
+  /** A place of the campaign with the GM's copy of its map (kind `map`, not shown to players) and no grid (DM3). */
+  freshMapCopy(): Promise<{ placeId: string; assetId: string }>;
+  /**
+   * A live 10 by 8 grid on a fresh place's map copy (DM3), and a players' copy of its picture (kind `mapView`, shown to
+   * every member, not tied yet; sb-1).
+   */
+  freshLevelGrid(): Promise<{ campaignId: string; gridId: string; viewAssetId: string }>;
+  /** A room of a fresh grid revealed to the players (DM6), not hidden. */
+  freshGridReveal(): Promise<{ campaignId: string; revealId: string }>;
+  /** As freshCaller, with a live 10 by 8 grid in that campaign (DM8, the caller's path). */
+  freshCallerGrid(): Promise<{ caller: CharacterRef; other: CharacterRef; gridId: string }>;
   /** A `hidden` route of a pack attached to the campaign (DT3, way.reveal), never revealed. */
   freshHiddenWay(): Promise<{ packId: string; route: string }>;
   /** A route of `type` "door" of a pack attached to the campaign (DT4, door.setState), its state never set. */
@@ -405,6 +432,26 @@ export interface CaseWorld {
    */
   freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived', coins: Coins): Promise<TakeFrom>;
 }
+
+/**
+ * The commands whose allowed cases are not logged under their own name (supabase/tests/commands.test.ts, "the app and
+ * the database agree"; checked without a database by src/testing/eventNames.test.ts, #1419).
+ * Account-level changes (your own name) aren't campaign events, nor is a pack's own change (library.update). Nor is the
+ * players' copy of a level's picture (map.sendView, log 'none', as library.addPicture): the GM's device sends it again
+ * after each move or reveal, which the log already holds; its asset row's line is the table's own (`assets.insert`),
+ * not the command's (fix-959-db-red).
+ */
+export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
+  'profile.rename',
+  'library.import',
+  'library.update',
+  'library.copyHomebrew',
+  'library.editEntry',
+  'roll.record',
+  'rule.skipped',
+  'library.addPicture',
+  'map.sendView',
+]);
 
 export interface PermissionCase {
   says: string;
@@ -690,6 +737,10 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't take stash coin into their archived character's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('stash', { heron: 10 }), to: await w.freshCoins('archived', {}), coins: { heron: 1 } }), false),
   rule("the GM can take coin out of an archived character's purse", 'gm', removeCoin, async (w) => ({ from: await w.freshCoins('archived', { heron: 6 }), coins: { heron: 6 } }), true),
   rule("the GM can move coin from an archived character's purse to another character's", 'gm', takeCoin, async (w) => ({ from: await w.freshCoins('archived', { heron: 6 }), to: await w.freshCoins('wren', {}), coins: { heron: 6 } }), true),
+  // MG-1 (#1031): divide the stash in one step: any member of the party, as Take (pk-2), and the GM; nobody else.
+  rule('a player can divide the Party stash among the party', 'playerA', divideStash, async (w) => ({ stash: await w.freshCoins('stash', { heron: 10 }), sharers: [w.wren.id, w.ash.id], things: [{ lineId: (await w.freshLine('stash')).id, to: w.ash.id }], seenCoins: { heron: 10 } }), true),
+  rule('the GM can divide the Party stash', 'gm', divideStash, async (w) => ({ stash: await w.freshCoins('stash', { heron: 9 }), sharers: [w.wren.id, w.ash.id], things: [], seenCoins: { heron: 9 } }), true),
+  rule("an outsider can't divide the Party stash", 'outsider', divideStash, async (w) => ({ stash: await w.freshCoins('stash', { heron: 10 }), sharers: [w.wren.id, w.ash.id], things: [], seenCoins: { heron: 10 } }), false),
 
   rule('a player can use up their own items', 'playerA', removeItem, async (w) => ({ line: await w.freshLine('wren'), qty: 1, of: 3 }), true),
   rule("a player can't take items off someone else's character", 'playerA', removeItem, async (w) => ({ line: await w.freshLine('ash'), qty: 3, of: 3 }), false),
@@ -721,6 +772,9 @@ export const permissionCases: PermissionCase[] = [
   quiet(rule('the GM can tell the players what is hidden on an item', 'gm', tellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'everything' as const }), true)),
   rule("a player can't tell a hidden fact, even on their own item", 'playerA', tellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'everything' as const }), false),
   rule("a player can't tell a hidden fact on someone else's item", 'playerB', tellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'cursed' as const }), false),
+  // MG-1 (B3): only the GM hides a told fact again. A plain line has nothing told, so the GM's hide changes nothing.
+  quiet(rule('the GM can hide a told fact again', 'gm', untellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'everything' as const }), true)),
+  rule("a player can't hide a told fact, even on their own item", 'playerA', untellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'everything' as const }), false),
   rule('the GM can change what players see of an item', 'gm', editItemLook, async (w) => ({ line: await w.freshLine('ash'), appearsAs: 'Grey stones', noticed: `Warm, today ${crypto.randomUUID().slice(0, 8)}.` }), true),
   rule("a player can't change what players see of an item, even their own", 'playerA', editItemLook, async (w) => ({ line: await w.freshLine('wren'), appearsAs: 'Gold stones', noticed: '' }), false),
   rule('a player can set the visible charges of their own item, from the roll', 'playerA', setCharges, async (w) => ({ line: await w.freshLine('wren'), value: 12, hidden: false }), true),
@@ -779,6 +833,11 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can set any character's spells", 'gm', setSpells, (w) => ({ character: w.wren, ready: [{ spell: crypto.randomUUID(), level: 1 }], chosen: null, spellsCast: {} }), true),
   rule("a player can't set their own character's spells the GM's way", 'playerA', setSpells, (w) => ({ character: w.wren, ready: [{ spell: 'mire-lamp', level: 1 }] }), false),
   rule("a player can't set someone else's spells", 'playerB', setSpells, (w) => ({ character: w.wren, ready: [] }), false),
+  // The patron's standing (MP-1, #989; hard rule 5): the GM alone sets it; the owner, another player and an outsider can't.
+  rule("the GM can set a character's standing with its patron", 'gm', setPatronStanding, (w) => ({ character: w.wren, ...STANDING, why: crypto.randomUUID() }), true),
+  rule("a player can't set their own character's standing with its patron", 'playerA', setPatronStanding, (w) => ({ character: w.wren, ...STANDING }), false),
+  rule("a player can't set someone else's standing with its patron", 'playerB', setPatronStanding, (w) => ({ character: w.wren, ...STANDING }), false),
+  rule("an outsider can't set a standing with a patron", 'outsider', setPatronStanding, (w) => ({ character: w.wren, ...STANDING }), false),
   // Pins for spells and traits (dec-13 C8, pin-2): the owner of an approved character or the GM, nobody else.
   rule('a player can pin a spell of their own character to At hand', 'playerA', pinToAtHand, (w) => ({ character: w.wren, kind: 'spell' as const, key: crypto.randomUUID(), pinned: true }), true),
   rule('a player can pin a trait of their own character to At hand', 'playerA', pinToAtHand, (w) => ({ character: w.wren, kind: 'trait' as const, key: crypto.randomUUID(), pinned: true }), true),
@@ -1378,6 +1437,32 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can open a way that waits for an event', 'gm', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), true),
   rule("a player can't open a way", 'playerA', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
   rule("an outsider can't open a way", 'outsider', openWay, async (w) => ({ campaignId: w.campaignId, ...(await w.freshClosedWay()), label: '5. The Reed Gate' }), false),
+  // The dungeon maps (DM-C, #955; docs/specs/dungeon-maps.md, Seam 2): a level's grid, its players' copy, the party's
+  // moves on it and what is revealed are the GM's alone.
+  rule("the GM can keep a map file's grid", 'gm', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), true),
+  rule("a player can't keep a map file's grid", 'playerA', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
+  rule("an outsider can't keep a map file's grid", 'outsider', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
+  rule("the GM can send a group a level's fogged view", 'gm', setLevelView, async (w) => {
+    const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
+    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+  }, true),
+  rule("a player can't change a level's fogged view", 'playerA', setLevelView, async (w) => {
+    const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
+    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+  }, false),
+  // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
+  rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
+  rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
+  rule('the GM can move the party along a path on the map', 'gm', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1], [2, 1], [3, 2]] as const, explored: [[4, 2]] as const }), true),
+  rule("a player can't move the party on the map", 'playerA', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
+  rule("an outsider can't move the party on the map", 'outsider', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
+  rule('the GM can place the party on any square', 'gm', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), true),
+  rule("a player can't place the party on the map", 'playerB', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), false),
+  rule('the GM can reveal a room to the players', 'gm', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '3. The Lamp Cellar', squares: [[1, 1], [2, 1]] as const }), true),
+  rule("a player can't reveal part of the map", 'playerA', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
+  rule("an outsider can't reveal part of the map", 'outsider', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
+  rule('the GM can hide a reveal again', 'gm', hideGridReveal, async (w) => w.freshGridReveal(), true),
+  rule("a player can't hide a reveal", 'playerB', hideGridReveal, async (w) => w.freshGridReveal(), false),
   // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the
   // GM for any character (Set for); never another player, never an outsider (sb-2: every player reads every line, and
   // writes only their own).
@@ -1611,6 +1696,15 @@ export const permissionCases: PermissionCase[] = [
     const { caller } = await w.freshCaller();
     return { character: caller, kind: 'moveOn' as const, text: '3. Unexplored', prompt: { to: 'route-mill', place: '3. Unexplored', way: 'route-mill:boat', word: 'Rowing', time: '2 turns', by: 'boat' }, callerId: caller.id };
   }, true),
+  // The caller's path (DM-C, sb-2): the same ask, carrying a path on a level's grid; still the caller's player's alone.
+  rule("the caller's player can ask the GM to move along a path", 'playerA', sendRequest, async (w) => {
+    const { caller, gridId } = await w.freshCallerGrid();
+    return { character: caller, kind: 'moveOn' as const, text: 'Along the passage', prompt: { place: '3. Unexplored', grid: gridId, path: [[1, 1], [2, 2]], doors: [[2, 2]] }, callerId: caller.id };
+  }, true),
+  rule("a player whose character isn't the caller can't ask to move along a path", 'playerB', sendRequest, async (w) => {
+    const { caller, other, gridId } = await w.freshCallerGrid();
+    return { character: other, kind: 'moveOn' as const, text: 'Along the passage', prompt: { grid: gridId, path: [[1, 1]] }, callerId: caller.id };
+  }, false),
   rule("a player whose character isn't the caller can't ask the GM to move on", 'playerB', sendRequest, async (w) => {
     const { caller, other } = await w.freshCaller();
     return { character: other, kind: 'moveOn' as const, text: '3. Unexplored', callerId: caller.id };

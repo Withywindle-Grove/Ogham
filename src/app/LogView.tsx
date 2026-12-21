@@ -7,7 +7,7 @@ import {
   loadLogNames,
   loadTurnLineNames,
   turnLineIds,
-  packUpdateLists,
+  shownInLog,
   undoTarget,
   watchLog,
   type LogEntry,
@@ -15,6 +15,7 @@ import {
   type LogNames,
 } from '../core/events.ts';
 import { addNote, editNote, loadNotes, type Note } from '../core/notes.ts';
+import { packUpdateLists } from '../modules/library/libraryLog.ts';
 import { loadParty, type PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { cameBackText, mayUndo, undoChange, undoOffered, type CameBack } from '../core/undo.ts';
@@ -205,14 +206,16 @@ export function LogView({
   const gm = isGm(user, campaignId);
   const loaded = Array.isArray(events) ? events : [];
   const eventIds = new Set(loaded.map((e) => e.id));
+  const eventTypes = new Map(loaded.map((e) => [e.id, e.type]));
   // What each undo undid, for its line ("You undid a drop: …").
-  const named = names && { ...names, eventTypes: new Map(loaded.map((e) => [e.id, e.type])), turnLines };
+  const named = names && { ...names, eventTypes, turnLines };
   const undone = new Set(loaded.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
   const noteById = new Map(notes.map((n) => [n.id, n]));
   const mayEdit = (note: Note) => gm || note.authorUserId === user.id;
   // A note added to an entry on this page shows under that entry, not as a line of its own.
+  // Saved marching orders' lines, and their Undos, are left out (FB-9).
   const entries = groupEntries(loaded).filter(
-    (entry) => !(entry.main.type === 'note.add' && eventIds.has(String(entry.main.after?.annotates_event_id ?? ''))),
+    (entry) => !(entry.main.type === 'note.add' && eventIds.has(String(entry.main.after?.annotates_event_id ?? ''))) && shownInLog(entry, eventTypes),
   );
 
   if (recent !== undefined) {
@@ -314,7 +317,7 @@ export function LogView({
               canUndo={
                 undoOffered(entry.main.actorUserId, { gm, userId: user.id }) &&
                 (gm || !GM_UNDOES_ONLY.has(entry.main.type)) &&
-                (mayUndo(entry.main.type, entry.events) || activityRunOf(entry) !== null)
+                (mayUndo(entry.main.type, entry.events, registry.undoKinds()) || activityRunOf(entry) !== null)
               }
               mayEdit={mayEdit}
               busy={busy}

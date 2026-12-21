@@ -5,6 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Db } from './supabase.ts';
 import { describeEntry, groupEntries, loadLogNames, type LogEvent, type LogNames } from './events.ts';
+import { createAppRegistry } from '../app/commandRegistry.ts';
+
+// The app's registry, as the log screen reads with it: a status's put-on line is the expedition module's (LW6, #1521).
+const registry = createAppRegistry();
 
 const base: LogNames = {
   me: 'user-sam',
@@ -34,7 +38,7 @@ const putOn: LogEvent = {
   requestId: 'request-1',
   createdAt: '2026-12-11T18:30:00Z',
 };
-const say = (names: LogNames) => describeEntry(groupEntries([putOn])[0]!, names);
+const say = (names: LogNames) => describeEntry(groupEntries([putOn])[0]!, names, registry);
 
 /** A stand-in for public.log_names' one read. */
 const dbAnswering = (data: Record<string, unknown>) => ({ rpc: async () => ({ data, error: null }) }) as unknown as Db;

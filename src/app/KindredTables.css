@@ -1,0 +1,7 @@
+/* Creation's Details step, this file's own looks (#1133 c). */
+
+/* Body's Roll row when its words are behind an ⓘ (R4-54): the die and the ⓘ on one centre line (review 10 of PR 1446,
+   nit 3; its own class, so no other Roll row changes). */
+.details-roll--info > .roll-row {
+  align-items: center;
+}

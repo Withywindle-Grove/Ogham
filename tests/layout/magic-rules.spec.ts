@@ -5,7 +5,8 @@
 //      right, beside them, never under; the section named is the one open; every contents entry and ✕ is a 44 px target;
 //      the long heading and the long pack name wrap inside the card; nothing spills sideways and the layout and
 //      accessibility checks find nothing.
-//   2. On a phone (375 px), light and dark, the sheet opens on the section named, with "‹ Back" (44 px) to the contents;
+//   2. On a phone (375 px), light and dark, the sheet opens on the section named, with Back (44 px; the back icon left
+//      of the word since #1133 R3-52, Francis 2026-12-19, in place of "‹") to the contents;
 //      the contents are 44 px entries; nothing spills sideways, and the checks find nothing on either screen.
 // The pictures go to test-results/layout-screens/magic-rules-* for sitting C, beside 84-G1.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -75,6 +76,8 @@ for (const scheme of ['light', 'dark'] as const) {
         const sheet = await openSheet(page, scheme);
         await expect(sheet.getByRole('article', { name: LONG })).toBeVisible();
         await expectTargets(sheet.getByRole('button', { name: 'Back to Contents' }), 'Back');
+        await expect(sheet.getByRole('button', { name: 'Back to Contents' }).locator('svg.icon:first-child')).toHaveCount(1);
+        await expect(sheet.getByRole('button', { name: 'Back to Contents' })).not.toContainText('‹');
         await expectTargets(sheet.getByRole('button', { name: 'Close' }), '✕');
         await expectFits(page, sheet, 375);
         await page.screenshot({ path: `test-results/layout-screens/magic-rules-375-${scheme}-section.png` });

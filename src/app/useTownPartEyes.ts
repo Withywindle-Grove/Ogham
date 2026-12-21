@@ -42,7 +42,8 @@ export function useTownPartEyes({ db, user, campaignId, town, visit, packId, tow
     setVersion((n) => n + 1);
     onChanged();
   };
-  // One tap at a time: a second before the first lands would be saved from an old copy (and refused).
+  // One tap at a time: a second before the first lands would be saved from an old copy (and refused). A tap ignored so
+  // answers false, as a refused one does: the sheet glows only a row whose change landed (#1393).
   const once = useOneAtATime();
 
   function flip(entry: TownPlace, visitId: string, part: EyePart, on: boolean) {
@@ -51,12 +52,15 @@ export function useTownPartEyes({ db, user, campaignId, town, visit, packId, tow
         const done = await runCommand(registry, db, user, hideTownPiece, { campaignId, visitId, pieceId: part.id });
         changed();
         if (!done.ok) show({ text: done.message, error: true });
-        return;
+        return done.ok;
       }
       const done = await showTownPart(registry, db, user, { campaignId, town, visitId, entry, packId, pieceId: part.id, index: part.index, townShown, townDescriptionId });
       changed();
-      if (!done.ok) return show({ text: done.message, error: true });
-      if (!done.withTown && !done.rowOpened) return;
+      if (!done.ok) {
+        show({ text: done.message, error: true });
+        return false;
+      }
+      if (!done.withTown && !done.rowOpened) return true;
       const name = townPlaceName(entry);
       show({
         text: done.withTown ? `Shown: ${town.name}, ${name} and ${partOfPlace(part)}` : `Shown: ${name} and ${partOfPlace(part)}`,
@@ -66,8 +70,9 @@ export function useTownPartEyes({ db, user, campaignId, town, visit, packId, tow
             if (notUndone) show({ text: notUndone, error: true });
           }),
       });
+      return true;
     });
   }
 
-  return (entry) => (visit && entry.key.startsWith('place:') ? { visitId: visit.id, between: !underWay, version, onFlip: (part, on) => void flip(entry, visit.id, part, on) } : null);
+  return (entry) => (visit && entry.key.startsWith('place:') ? { visitId: visit.id, between: !underWay, version, onFlip: (part, on) => flip(entry, visit.id, part, on).then((landed) => landed === true) } : null);
 }

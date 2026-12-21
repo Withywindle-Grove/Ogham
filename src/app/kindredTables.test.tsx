@@ -325,18 +325,21 @@ describe('the Details step (cs-1)', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     // Purpose (cs-11 as the lead ruled, dec-10 D; a Departure from 2026-11-06's B ⚑1, where Skip saved nothing): with
-    // "Skip, leave blank" gone, Next on an untouched step saves the kindred's average age, height and weight, and the
-    // review says each is the average, not rolled.
-    expect(screen.getAllByText(/the average, not rolled/).length).toBeGreaterThan(0);
-    expect(screen.queryByText('Left blank (optional)')).toBeNull();
+    // "Skip, leave blank" gone, Next on an untouched step saves the kindred's average age, height and weight, flagged
+    // as the average; the review shows none of them (F-076, FB-2: not rolled is not shown), so Details reads as left blank.
+    const detailsSection = screen.getByRole('region', { name: 'Details' });
+    expect(within(detailsSection).queryByText(/the average, not rolled/)).toBeNull();
+    expect(within(detailsSection).queryByText(/^Age:/)).toBeNull();
+    expect(within(detailsSection).getByText('Left blank (optional)')).toBeTruthy();
     expect(((tam().fields as { _details?: { averaged?: string[] } })._details?.averaged ?? []).length).toBeGreaterThan(0);
     await user.click(screen.getAllByRole('button', { name: 'Send to the GM' })[0]!);
     await waitFor(() => expect(tam().approval).toBe('pending'));
   });
 
   // Purpose: age, height and weight step by the ruled steps from the kindred's usual (age by the formula's × 10, weight
-  // by 5), a height typed "5 7" reads 5 ft 7 in once the box is left, and the describing tables sit under "Describe them".
-  it('steps age, height and weight from the usual and reads a typed height', async () => {
+  // by 5), a height typed "5 7" reads 5 ft 7 in once the box is left, and the describing tables sit under "Describe them";
+  // Body's roll line opens from the ⓘ after the Roll row's die (#1133 c, R4-54).
+  it('steps age, height and weight from the usual, reads a typed height, and keeps the roll line behind an ⓘ', async () => {
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -356,7 +359,15 @@ describe('the Details step (cs-1)', () => {
     // Body and Looks and manner (final drafts D); each Body card names its dice, from the pack's usual.
     expect(screen.getByRole('heading', { name: 'Body' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Looks and manner' })).toBeTruthy();
-    expect(screen.getByText('Roll for each at the table, or type them.')).toBeTruthy();
+    // #1133 c, R4-54 (the driver's ruling on PR 1446): the roll line is gone from the face; it opens from the ⓘ right
+    // after the die on Body's Roll row, in 06's reading pop-up.
+    expect(screen.queryByText('Roll for each at the table, or type them.')).toBeNull();
+    const roll = screen.getByRole('button', { name: 'Roll for each at the table, or type them.' });
+    expect(roll.closest('.roll-row')).toBeTruthy();
+    await user.click(roll);
+    const about = await screen.findByRole('dialog', { name: 'Rolling at the table' });
+    expect(within(about).getByText('Roll for each at the table, or type them.')).toBeTruthy();
+    await user.click(within(about).getByRole('button', { name: 'Got it' }));
     await next(user);
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect((tam().fields as { _details?: unknown })._details).toEqual({ tables: {}, age: '120', height: '67', weight: '165' });
@@ -413,9 +424,9 @@ describe('the Details step (cs-1)', () => {
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect(screen.getByText('Looks: Webbed fingers')).toBeTruthy();
     expect(screen.getByText('Age: 140 years')).toBeTruthy();
-    // Left at the average: said in words, as information (final drafts D).
-    expect(screen.getByText('Height: 4 ft 4 in, the average, not rolled')).toBeTruthy();
-    expect(screen.getByText('Weight: 165 lb, the average, not rolled')).toBeTruthy();
+    // Left at the average, not rolled: not shown (F-076, FB-2; was said in words under final drafts D), though saved.
+    expect(screen.queryByText(/^Height:/)).toBeNull();
+    expect(screen.queryByText(/^Weight:/)).toBeNull();
     expect(screen.getByText('Moss: Lichen along the knuckles')).toBeTruthy();
     expect((tam().fields as { _details?: unknown })._details).toEqual({ tables: { 'stone-kin-looks': 'Webbed fingers' }, age: '140', height: '52', weight: '165', growth: ['Lichen along the knuckles'], averaged: ['height', 'weight'] });
     // Change › on the review: the step again with what was saved, Next back to the review.
@@ -603,13 +614,31 @@ describe('Details shows every describing table (T1b; Francis, 2026-11-18, in #99
     expect(screen.getByRole('status', { name: 'Step status' }).textContent).toBe('1 of 12 filled');
   });
 
-  // Purpose: with no describing table the step reads as before: its one line, no Looks and manner, nothing folded.
-  it('no table: the step says so, with no rows and no fold', () => {
+  // Purpose: with no describing table the step reads as before: its one line (without "Next goes on.", #1133 c, R4-54),
+  // no Looks and manner, nothing folded.
+  it('no table: the step says so in one sentence, with no rows and no fold', () => {
     renderDetails([]);
-    expect(screen.getByText('Your setting has no detail tables for stone kin. Next goes on.')).toBeTruthy();
+    expect(screen.getByText('Your setting has no detail tables for stone kin.')).toBeTruthy();
+    expect(screen.queryByText(/Next goes on/)).toBeNull();
     expect(screen.queryByRole('group', { name: 'Detail tables' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Looks and manner' })).toBeNull();
     expect(document.querySelector('details')).toBeNull();
+  });
+
+  // Purpose: when Body's measures come only as words (no usual, so no die the app draws), Body's Roll row shows 06's
+  // words alone, never a lone ⓘ (#1133 c, R4-54; the driver's ruling on review 10 of PR 1446).
+  it('Body with no die: the Roll row is its words, with no ⓘ', () => {
+    render(
+      <ToastHost>
+        <CreationLeave onLeave={() => {}}>
+          <DetailsStep tables={{ names: null, trinket: null, details: [], growth: null }} kindred="Stone kin" physical={[{ key: 'age', label: 'Age', dice: '2d6 + 10 years' }]} details={{ tables: {} }} title="Details" why="None of this changes the rules." help={null} counter={{ at: 8, of: 9 }} onBack={() => {}} onSave={() => {}} />
+        </CreationLeave>
+      </ToastHost>,
+    );
+    const row = screen.getByText('Roll for each at the table, or type them.').closest('.roll-row')!;
+    expect(row).toBeTruthy();
+    expect(row.querySelector('svg')).toBeNull();
+    expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
   });
 });
 

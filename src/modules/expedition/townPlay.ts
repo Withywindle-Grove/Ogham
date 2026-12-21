@@ -9,6 +9,7 @@ import { defineCommand, failed, fromWrite, isGm, ok, requestIdOf, type ChangeTar
 import { taggedDb } from '../../core/eventTags.ts';
 import type { Db } from '../../core/supabase.ts';
 import { SWITCHES_OFF, type TownSwitches } from './townSwitches.ts';
+import { activeNightSentence, outDaySentence, townResetSentence } from './clockLog.ts';
 
 type Flip = { campaignId: string; on: boolean };
 
@@ -40,6 +41,7 @@ export function flipWrite(which: 'outDay' | 'activeNight', on: boolean): { out_d
 /** Out and about today (sw-1, sm-1): the GM's, on (Active tonight off) or off. */
 export const setOutDay = defineCommand({
   name: 'town.outDay',
+  describe: outDaySentence,
   target: (input: Flip) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (input) => campaignRow(input),
@@ -49,6 +51,7 @@ export const setOutDay = defineCommand({
 /** Active tonight (sw-1, sm-1): the GM's, on (Out and about today off) or off. */
 export const setActiveNight = defineCommand({
   name: 'town.activeNight',
+  describe: activeNightSentence,
   target: (input: Flip) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (input) => campaignRow(input),
@@ -61,6 +64,7 @@ export const setActiveNight = defineCommand({
  */
 export const resetTownSwitches = defineCommand({
   name: 'town.reset',
+  describe: townResetSentence,
   target: (input: { campaignId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   // Nothing on: nothing changed, and no line (nor a row).

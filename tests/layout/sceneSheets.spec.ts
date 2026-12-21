@@ -1,8 +1,9 @@
 // The band's sheets (plan dec-9-the-whole-scene S10; page 16, T6; st-3, wr-1), in a real browser on the layout page's
 // invented campaigns. What it checks, in plain words:
-//   * the Weather fact opens the Weather sheet: for the GM, the weather table in the book's style with "Roll d6, then
-//     tap the row.", every row a 44 px tap and no accent in the sheet; once the weather is in, it says the weather and
-//     its effects in plain words, who entered it, and marks its row;
+//   * (the GM's Weather sheet, to roll and once in, opened from the band's Weather fact, left with that fact: since
+//     gpp-5 (#1385; 93-18C) the GM's band has no facts during an expedition, and the sheet has no other door there, ⚑ 1
+//     of #1385's pr-text; the sheet itself is the gallery's weather-sheet specimen, and the players' sheet once in is
+//     layout.spec.ts's weather-in;)
 //   * the date line, while the date is unset, opens Set the date: the day, the month as a field that opens the
 //     calendar's months in order (a long month's name wraps), and the hour play starts, with "Set the date" as the
 //     sheet's one accent;
@@ -18,44 +19,10 @@ import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 /** The visible accent buttons inside the open sheet (sa-1: one a surface you can act on). */
 const sheetAccents = (page: Page) => page.getByRole('dialog').last().locator('.button-primary:visible');
 
-async function openWeather(page: Page, campaign: RegExp) {
-  await page.goto('/layout.html?as=gm');
-  await page.getByRole('button', { name: campaign }).click();
-  await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Weather/ }).click();
-  const sheet = page.getByRole('dialog', { name: /Weather$/ });
-  await expect(sheet).toBeVisible();
-  return sheet;
-}
-
 for (const width of [375, 680, 834, 1024] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`the band's sheets (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1200 }, colorScheme: scheme, reducedMotion: 'reduce' });
-
-      // Purpose (st-3): the GM's weather roll is a tap on the table's row, in the book's style; the sheet has no accent.
-      test('the Weather sheet, to roll', async ({ page }) => {
-        const sheet = await openWeather(page, /The Wet Road/);
-        await expect(sheet.getByText('Roll d6, then tap the row.')).toBeVisible();
-        await expect(sheet.getByRole('group', { name: 'Fen sky' }).getByRole('radio')).toHaveCount(1);
-        await expect(sheetAccents(page)).toHaveCount(0);
-        await page.screenshot({ path: `test-results/layout-screens/scene-sheets-weather-${width}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-      });
-
-      // Purpose (T6): once in, the sheet says the weather and each effect in plain words, who entered it, and marks its row.
-      test('the Weather sheet, once in', async ({ page }) => {
-        const sheet = await openWeather(page, /The Dry Ford/);
-        // T6's labelled lines: the weather's name, then each effect as its name and a full stop, then its words.
-        const lines = sheet.locator('.weather-sheet__now .book-line');
-        await expect(lines.first().locator('.book-label')).toHaveText(/^A grey, drowning rain .*\.$/);
-        await expect(lines.filter({ hasText: 'Mired' })).toHaveText('Mired. −2 travel points.');
-        await expect(sheet.getByText('Rolled by Sam.')).toBeVisible();
-        await expect(sheet.getByRole('radio', { checked: true })).toHaveCount(1);
-        await page.screenshot({ path: `test-results/layout-screens/scene-sheets-weather-in-${width}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-      });
 
       // Purpose (st-3, T6): Reminders, from the menu, lists what is to come, each with when it next falls due, and the
       // stacked + Reminder; nothing in the sheet is the accent.

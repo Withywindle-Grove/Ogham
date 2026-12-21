@@ -48,3 +48,8 @@ export const BRAND = {
   dictionaryEntry: 'tome, noun, from the Greek tomos, one volume of a work: a large and weighty book. What the table remembers.',
   dictionaryItalic: 'tomos',
 } as const;
+
+/** The page (index.html) with every %APP_NAME% and %APP_TAGLINE% filled in: the title and the link preview both name the app. */
+export function brandPage(html: string): string {
+  return html.replaceAll('%APP_NAME%', BRAND.appName).replaceAll('%APP_TAGLINE%', BRAND.tagline);
+}

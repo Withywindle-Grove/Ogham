@@ -51,25 +51,8 @@ describe('a patch by a secret condition’s old id, in the stand-in', () => {
     expect(await patchesRead(ola, 'pack-chills')).not.toContain('bog-cold');
   });
 
-  // Purpose: an old id two secret conditions of one pack both claim could name either secret, so the patch is the GM's.
-  it('an old id two secret conditions both claim leaves the patch the GM’s', async () => {
-    const { world, wharf, sam, attach, patchesRead } = table();
-    secretCondition(world, 'pack-chills', 'bog-chill', ['marsh-ague']);
-    secretCondition(world, 'pack-chills', 'fen-shade', ['marsh-ague']);
-    patch(world, 'pack-chills', 'ague-mark', ['marsh-ague']);
-    attach(wharf, 'pack-chills');
-    expect(await patchesRead(sam, 'pack-chills')).not.toContain('marsh-ague');
-  });
-
-  // Purpose: an id a plain condition of the same pack still has is that condition, so a patch on it stays the players'.
-  it('a plain condition of the same pack holding the id keeps the patch the players’', async () => {
-    const { world, wharf, sam, attach, patchesRead } = table();
-    secretCondition(world, 'pack-chills', 'bog-chill', ['reed-itch']);
-    world.tables.library_entries.push({ id: 'entry-reed-itch', pack_id: 'pack-chills', kind: 'condition', pack_entry_id: 'reed-itch', name: 'Reed itch', data: { id: 'reed-itch', name: 'Reed itch' } });
-    patch(world, 'pack-chills', 'itch-mark', ['reed-itch']);
-    attach(wharf, 'pack-chills');
-    expect(await patchesRead(sam, 'pack-chills')).toContain('reed-itch');
-  });
+  // Two claimants of one old id, and a plain condition holding an id a secret one's `replaces` lists, are checked on
+  // both databases by src/testing/scenarios/secretPatch.scenario.ts (SS4, #1531).
 
   // Purpose (local review 3 of PR 1062, Important 1): a secret condition whose gmOnly list keeps its `replaces` apart is
   // still reached by a patch naming its old id, so no player reads the patch.

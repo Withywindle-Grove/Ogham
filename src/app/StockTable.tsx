@@ -32,6 +32,7 @@ import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
 import { useOneAtATime } from './useOneAtATime.ts';
 import { StockChance } from './TownRequestCards.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 import './StockTable.css';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -203,7 +204,7 @@ export function StockTable({ db, user, campaignId, shop, townSize }: StockTableP
           <label className="visually-hidden" htmlFor={findId}>
             Find something by name
           </label>
-          <input id={findId} className="field__input" type="search" autoComplete="off" placeholder="Find something by name" value={find} onChange={(e) => setFind(e.target.value)} />
+          <input id={findId} className="field__input" type="search" {...searchDone} autoComplete="off" placeholder="Find something by name" value={find} onChange={(e) => setFind(e.target.value)} />
         </div>
       )}
       <div className="stock-table__head">

@@ -39,6 +39,14 @@ describe("a level's line (75-F2)", () => {
     expect(levelLineSub(taken)).toBe('Hit points 22 → 25; Beacon call; Fen knack: Reed-step');
   });
 
+  // Purpose (#1378; review of PR 1440, nit 3): a level that brought a garb tier says it under the line as the record
+  // kept it, "The Heron Mother’s tier 2 garb", one gain between the semicolons.
+  it('says a garb gain under the line as “The Heron Mother’s tier 2 garb”', () => {
+    const garbed = { ...record, picks: { words: ['Beacon call', 'The Heron Mother’s tier 2 garb', 'Fen knack: Reed-step'] } };
+    const withGarb: LogEntry = { main: { ...taken.main, after: garbed }, events: [taken.events[0]!, { ...taken.events[1]!, after: garbed }] };
+    expect(levelLineSub(withGarb)).toBe('Hit points 22 → 25; Beacon call; The Heron Mother’s tier 2 garb; Fen knack: Reed-step');
+  });
+
   // Purpose (story 70; lu-26): the line names the character, the level and the mentor; with no mentor, none.
   it('names the level and any mentor', () => {
     const names = { me: 'gm', people: new Map([['player', 'Sam']]), characters: new Map([['wren', 'Wren']]), companies: new Map(), fields: new Map(), packs: new Map(), items: new Map(), places: new Map() } as LogNames;

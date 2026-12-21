@@ -12,6 +12,7 @@ import type { Db } from '../../core/supabase.ts';
 import { rowKey } from './findSend.ts';
 import type { HoardRow } from './hoard.ts';
 import { pieceShowOf } from './placePlay.ts';
+import { itemTruthSentence } from './placeLog.ts';
 
 /**
  * place.showItemTruth: show the magic item's piece to the group's visit, and name the item on these lines. Answers how
@@ -20,6 +21,9 @@ import { pieceShowOf } from './placePlay.ts';
  */
 export const showItemTruth = defineCommand({
   name: 'place.showItemTruth',
+  describe: itemTruthSentence,
+  // Undo marks the piece's show undone, as place.showPiece (B15, p2p-29); the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: { campaignId: string; row: { id: string }; piece: { id: string }; lines: readonly string[] }) => ({ campaignId: input.campaignId }),
   allowed: (user, target: { campaignId: string }) => isMember(user, target.campaignId) && isGm(user, target.campaignId),
   wrote: (_input, shown: { named: number; row: string | null }) => (shown.row ? { table: 'piece_shows', id: shown.row } : null),

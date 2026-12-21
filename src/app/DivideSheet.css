@@ -1,0 +1,112 @@
+/* Divide the stash (MG-6, #1036; page 85, frame 85-E1, approved 2026-12-10). Tokens only. */
+
+.divide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+/* Each part's label: "Who shares", "Coin · 412 gold, 30 silver", "Things · 5" (85-E1's small bold labels). */
+.divide__label {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+/* The coin box (pt-46): each share and what stays at the left, the small table at the right; under it on a phone. */
+.divide__coin {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-8) * 4)), 1fr));
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid var(--rule);
+  border-inline-start: var(--line-strong) solid var(--ink);
+  border-radius: var(--radius-card);
+}
+
+.divide__shares {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.divide__each {
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+}
+
+.divide__left {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.divide__table {
+  margin: 0;
+}
+
+/* The things: one row a thing, its words at the left, who gets it at the right; stacked on a narrow sheet. */
+.divide__things {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.divide__thing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-8) * 3)), 1fr));
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding-block: var(--space-2);
+  border-block-end: var(--line-hair) dotted var(--rule);
+}
+
+.divide__thing-words {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.divide__thing-name {
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+}
+
+.divide__thing-meta {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* The group of who gets it takes the wider share of the row (85-E1 draws it at about half the sheet). */
+.divide__thing-to {
+  min-inline-size: 0;
+}
+
+@media (min-width: 600px) {
+  .divide__thing {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}
+
+/* "2 more things below" at the left of the foot, the accent at the right (85-E1). */
+.divide__foot {
+  align-items: center;
+}
+
+.divide__more {
+  margin-inline-end: auto;
+  color: var(--muted);
+  font-size: var(--text-14);
+}

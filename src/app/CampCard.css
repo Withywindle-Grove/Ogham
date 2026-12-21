@@ -86,6 +86,16 @@
   align-self: stretch;
 }
 
+/* With their icons (#1133 C-3), "It didn't work" filled its half at 375 px to the pixel in Chromium and overflowed in
+   WebKit, which turned the pair into the list: on a phone, a closer icon and a narrower edge leave the words about
+   10 px to spare. A wider screen keeps the buttons' own 8 px gap and edges. */
+@media (max-width: 719.98px) {
+  .camp__talk .button-group > .button-secondary {
+    column-gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+}
+
 .camp__sheet {
   display: flex;
   flex-direction: column;
@@ -189,4 +199,10 @@
   align-items: flex-start;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* A step's name with its ⓘ beside it (#1133 C-34, C-35): the ⓘ's 44 px reach kept out of the name's line. */
+.camp__name .info-button {
+  margin-block: calc(var(--space-3) * -1);
+  vertical-align: middle;
 }

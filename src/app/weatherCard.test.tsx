@@ -90,13 +90,6 @@ const card = () => screen.findByRole('region', { name: /weather/i });
 const NOTICES = /, open it$|^Notices, \d+ new$/;
 /** The GM's Weather fact (S4), which opens the Weather sheet (S10). */
 const weatherFact = async () => within(await screen.findByRole('group', { name: 'Scene facts' })).findByRole('button', { name: /^Weather/ });
-/** The GM's Scene with a session running (the facts row comes with the session), the Weather sheet opened from its fact. */
-async function openGmSheet(gm: string) {
-  const user = await open(gm, 'Scene');
-  await user.click(await screen.findByRole('button', { name: 'Start session' }));
-  await user.click(await weatherFact());
-  return user;
-}
 const weatherOf = () => world.tables.weather_rolls.filter((w) => !w.undone);
 
 describe("the players' weather roll (M5b)", () => {
@@ -106,6 +99,8 @@ describe("the players' weather roll (M5b)", () => {
     const due = within(await card());
     expect(due.getByText('Weather due')).toBeTruthy();
     await user.type(due.getByLabelText('Roll d6 for the weather'), '5');
+    // Enter roll draws the dice at the left of its word (#1133 C-15).
+    expect(due.getByRole('button', { name: 'Enter roll' }).firstElementChild?.tagName.toLowerCase()).toBe('svg');
     await user.click(due.getByRole('button', { name: 'Enter roll' }));
     const shown = within(await screen.findByRole('region', { name: "Today's weather" }));
     expect(shown.getByText("Today's weather: Sucking mud")).toBeTruthy();
@@ -188,46 +183,36 @@ describe("the players' weather roll (M5b)", () => {
     expect(screen.getByRole('region', { name: "Today's weather" })).toBeTruthy();
   });
 
-  // S10 (st-3): the GM's weather is the Weather fact's sheet, the roll entered by a tap on the table's row. The change
-  // shows in the sheet and on the band, so no toast tells it; its Undo is in the log (#1342).
-  it('the GM sees that the players roll it, can enter it instead from the table, and can change it later, logged as a correction with no toast', async () => {
-    const { gm } = await table();
-    const user = await openGmSheet(gm);
-    const due = within(await screen.findByRole('dialog', { name: /Weather$/ }));
-    expect(due.getByText('The players roll it; you can enter it instead.')).toBeTruthy();
-    await user.click(due.getByRole('radio', { name: /Drizzle/ }));
-    await user.click(await weatherFact());
-    const shown = within(await screen.findByRole('dialog', { name: /Weather$/ }));
-    expect(shown.getByText('Entered by Priya.')).toBeTruthy();
-    expect(shown.getByText('Logged as a correction.')).toBeTruthy();
-    await user.click(shown.getByRole('radio', { name: /Sucking mud/ }));
-    await waitFor(() => expect(weatherOf()).toMatchObject([{ result: 'Sucking mud', corrected_by: gm }]));
-    expect(screen.queryByText("Changed today's weather to Sucking mud")).toBeNull();
-    expect(world.tables.events.find((e) => e.type === 'weather.correct')).toMatchObject({ fiat: true, audience: 'all' });
-  });
-
-  // Purpose (st-2, the lead's ruling on #873): a paused Scene stays as it was left, so the facts row and its Weather
-  // tile stay, and the tile's tap opens the Weather sheet exactly as during play.
-  it('while the session is paused, the Weather tile stays and opens the Weather sheet', async () => {
+  // Purpose (pp93-1, gpp-5; #1385): during an expedition, running or paused, the GM's band has no facts row, so no
+  // Weather fact stands on the GM's Scene. The door to the GM's Weather sheet is the band's ⋯ since gpp-12 (#1416;
+  // sceneBandMenu.test.tsx). Before #1385 these were two tests: the GM entering and changing the weather from the
+  // Weather fact, and the fact staying while paused.
+  it("during an expedition, running or paused, the GM's band has no Weather fact", async () => {
     const { gm } = await table();
     const user = await open(gm, 'Scene');
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
-    await weatherFact();
+    expect(await screen.findByRole('button', { name: 'Next day' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Weather/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(await screen.findByRole('button', { name: /^End session/ }));
     expect(await screen.findByRole('button', { name: 'Resume session' })).toBeTruthy();
-    await user.click(await weatherFact());
-    const sheet = within(await screen.findByRole('dialog', { name: /Weather$/ }));
-    expect(sheet.getByText('Roll d6, then tap the row.')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Weather/ })).toBeNull();
   });
 
-  it('until the season is known players read "Waiting for the GM to set the season"; the GM\'s Which season? ends it', async () => {
+  // Purpose (gpp-3, #1385): until the season is known the players wait for the GM; the GM sets the date from the Menu
+  // bar's "Day 1. Set the date" (the Weather fact left his band), and the players then roll the season's table.
+  it('until the season is known players read "Waiting for the GM to set the season"; the GM\'s Set the date in the Menu bar ends it', async () => {
     const { gm, sam } = await table({ start: false });
-    const user = await openGmSheet(gm);
-    const waiting = within(await screen.findByRole('dialog', { name: /Weather$/ }));
-    expect(waiting.getByText('No season yet: say which season it is, or pick the weather table for today.')).toBeTruthy();
-    await user.click(waiting.getByRole('button', { name: 'Which season?' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Summer' }));
+    const user = await open(gm, 'Scene');
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
+    const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
+    await user.click(form.getByRole('button', { name: /^Month: / }));
+    await user.click(within(await screen.findByRole('dialog', { name: /Month$/ })).getByRole('radio', { name: /^Highsun/ }));
+    await user.click(form.getByRole('button', { name: 'Set the date' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Set the date$/ })).toBeNull());
     cleanup();
     forgetCampaignSetting();
     await open(sam, 'Scene');

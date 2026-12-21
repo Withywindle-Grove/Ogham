@@ -1,1 +1,0 @@
-- 2026-12-12 — [process] The Chromium layout config empties `test-results/layout-screens/` once at the start of a run (`scripts/empty-layout-screens.mjs`, #1242) — So a reviewer never sees a stale picture (the second delta review on PR 1182 had only stale pictures). CI (WebKit config) is unchanged; `gallery:changed` shares the Chromium config and so also empties the folder.

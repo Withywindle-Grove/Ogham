@@ -28,6 +28,7 @@ import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../librar
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
 import { pickColumns, readTable, resultOf, rowLabel, rowText, type ReadTable } from './tables.ts';
+import { placeRuleSentence } from './placeLog.ts';
 
 /**
  * One block of a rule's text, as the book sets it out (rt-1, pf-18): a paragraph (with its bold lead-in), a sub-heading,
@@ -350,14 +351,13 @@ export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly Ru
 }
 
 /**
- * A "none" check's card (G-27, dg-3; dg-17 findings 2 and 4), on the place page's "Checks here" and the Rules sheet:
- * in force, "No encounters here." over the pack's sentence and whose rule it is only; switched off, "Encounters as usual
- * here." over the setting's check applying again. `setting` is "the setting's <check>", as the built toasts say it.
+ * A "none" check's card (G-27, dg-3; dg-17 findings 2 and 4), in the Rules sheet (the place page's "Checks here" went in pp93-1):
+ * in force, "No encounters here." over whose rule it is only, the pack's sentence behind an ⓘ (gpp-15); switched off,
+ * "Encounters as usual here." over the setting's check applying again. `setting` is "the setting's <check>", as the built toasts say it.
  */
-export function noEncountersWords(check: Pick<PlaceCheck, 'owner' | 'inForce' | 'sentence'>, setting: string): { title: string; line: string } {
+export function noEncountersWords(check: Pick<PlaceCheck, 'owner' | 'inForce'>, setting: string): { title: string; line: string } {
   if (!check.inForce) return { title: 'Encounters as usual here.', line: `${capitalised(setting)} applies here again, until you switch this back.` };
-  const own = `${possessive(check.owner.name)} own rule.`;
-  return { title: 'No encounters here.', line: check.sentence ? `${check.sentence} ${own}` : own };
+  return { title: 'No encounters here.', line: `${possessive(check.owner.name)} own rule.` };
 }
 
 /**
@@ -467,14 +467,17 @@ export function toRuleSwitch(r: Record<string, unknown>): RuleSwitch {
  * own, where it loads more than one chain.
  */
 export async function loadPlaceChain(db: Db, packId: string, entryId: string, oldIdsReads: PackLocationReads = new Map()): Promise<ChainEntry[] | null> {
+  const location = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
+  // The pack's format version and the place itself are asked for at once (FB-3, #1369: one round trip fewer).
+  let first: ReturnType<typeof location> | null = entryId ? location(entryId) : null;
   const versions = await loadFormatVersions(db, [packId]);
   if (!versions) return null;
   const version = versions.get(packId) ?? 1;
   const chain: ChainEntry[] = [];
-  const location = (id: string) => readEntry(db, { packId, kind: 'location', entryId: id, hidden: true });
   let next = entryId;
   while (next && chain.length < CHAIN_MAX && !chain.some((c) => c.entryId === next)) {
-    let read = await location(next);
+    let read = await (first ?? location(next));
+    first = null;
     if (read.kind === 'couldNotRead') return null;
     if (read.kind === 'nothing') {
       // An id the pack no longer has: the entry that replaced it, when one did (#315 part c; the stored id stays).
@@ -575,6 +578,9 @@ const switchRow = (id: string | null): ChangeTarget | null => (id ? { table: 'pl
 /** The GM's eye on a place's rule (mc-51): open to the players, or closed. At once, logged, with Undo. */
 export const setRuleEye = defineCommand({
   name: 'placeRule.eye',
+  describe: placeRuleSentence(true),
+  // The GM's first switch on a place's rule makes its row (December dec-7 piece 3); Undo marks it undone; a later switch is an update and goes back the usual way; the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: SwitchInput & { ruleId: string; open: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnlyRule,
   wrote: (_input, switchId: string | null) => switchRow(switchId),
@@ -587,6 +593,9 @@ export const setRuleEye = defineCommand({
 /** The stand-in check's toggle (rg-5): on, the place's check stands in; off, the setting's is back in force there. Logged, with Undo. */
 export const setCheckInForce = defineCommand({
   name: 'placeRule.inForce',
+  describe: placeRuleSentence(false),
+  // The GM's first switch of the stand-in check makes its row (December dec-7 piece 3); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: SwitchInput & { on: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnlyRule,
   wrote: (_input, switchId: string | null) => switchRow(switchId),

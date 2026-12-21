@@ -1,29 +1,13 @@
-// The Reveal pop-up (K22d; ruling k22-4 to k22-8, picks 4 to 10, 14; page 33, frames K22d, K22e, K22f, K22i 3 and 4,
-// K22j, approved 2026-11-21): what is still hidden on one item, one row per fact (hiddenFacts), the whole row a tap
-// that tells that fact at once; a told row turns to "Told" and is no longer a button, the pop-up stays open, and the
-// toast carries Undo (the log's Undo of the tell). "Tell them everything" is its one accent; with everything told the
-// foot reads "Nothing is left hidden.". Opened from inside the item's sheet: its own form, the Sheet, centred on a tablet
-// and from the foot on a phone (K22i), with the toast placed above it (ToastHost, `data-toast-above`).
-// Charges hidden but never set (no count in the secret) can't be told yet (public.tell_item refuses): their row keeps the
-// told row's plain look, "Not set yet", with no Tell (⚑ 3, approved from pictures 25 Nov), and stays a tap that opens the
-// blocked-action pop-up saying where the count is rolled (Home Two's audit of #50, findings 4 and 5; Francis, 26 Nov);
-// "Tell them everything" tells every other fact (review of #50).
-import { useState } from 'react';
+// The reveal's words and facts (K22d; ruling k22-4 to k22-8, picks 4 to 10, 14; page 33, approved 2026-11-21). The Reveal
+// pop-up itself is gone: MG-5 (#1035, 85-F2) put the GM's reveal on the item's sheet as eye rows (`RevealEyeRows`), and
+// the pop-up had no other reader (the hoard sheet tells through `showItemTruth`, the scene's "Reveal to players" is its
+// own part). Kept here: the facts as the GM's copy has them (`factsOf`), the count never set (`countNotSet`, with its
+// blocked-action words: public.tell_item refuses it, ⚑ 3 of #50), where the item is, and the told words.
 import { capitalised, gmChargeUnitOf, type ChargeUnit } from '../core/chargeUnit.ts';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
-import type { Db } from '../core/supabase.ts';
 import { hiddenFacts, type HiddenFact } from '../modules/inventory/hiddenFacts.ts';
-import { tellItem, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { possessive, shownName, withThe } from '../modules/inventory/packView.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
-import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { Icon } from '../ui/icons.tsx';
-import { WarningSign } from '../ui/parts.tsx';
-import type { OpenCampaign } from './Campaigns.tsx';
-import type { Run } from './packHelpers.ts';
-import { registry } from './services.ts';
-import './RevealPopup.css';
 
 /** The facts still hidden on a line, as the GM's copy of its entry has them; charges with their count from the secret. */
 export function factsOf(line: InventoryLine, entry: ResolvedEntry | null, secret: { total: number | null } | null): HiddenFact[] {
@@ -47,7 +31,20 @@ export const notSetWhy = (unit: ChargeUnit) => `Its count isn’t rolled yet. Ro
 const whoOf = (carrier: NamedCarrier) => (carrier.locationId !== null ? 'the party' : carrier.name);
 
 /** Where the item is, under the pop-up's title: "in Wren’s pack", or "in the Party stash". */
-export const whereOf = (carrier: NamedCarrier) => (carrier.locationId !== null ? 'in the Party stash' : `in ${possessive(carrier.name)} pack`);
+export const whereOf = (carrier: NamedCarrier) => (carrier.locationId !== null ? 'in the Party Stash' : `in ${possessive(carrier.name)} pack`);
+
+/**
+ * Whose it is and where, under the GM's sheet's name above the eye rows (85-F2: "Wenna Rook, worn."; spec 10b, The GM's
+ * reveal; review of PR 1060, finding 6): the holder and worn, in hand, in its container or carried; the stash's own words
+ * from `whereOf` ("In the Party Stash.").
+ */
+export function whoseAndWhere(carrier: NamedCarrier, line: Pick<InventoryLine, 'equipped' | 'details'>, containerName: string | null): string {
+  if (carrier.locationId !== null) return `${capitalised(whereOf(carrier))}${containerName ? `, in ${withThe(containerName)}` : ''}.`;
+  // Held is a hand's or a shield's slot; any other worn slot (a ring, a cloak, armour) is worn, as 85-F2 draws the ring.
+  const held = typeof line.details.slot === 'string' && /hand|shield/i.test(line.details.slot);
+  const where = line.equipped ? (held ? 'in hand' : 'worn') : containerName ? `in ${withThe(containerName)}` : 'carried';
+  return `${carrier.name}, ${where}.`;
+}
 
 /**
  * The toast after a tell (pick 10; K22e, K22f): "Told Wren: the Bronze ring is cursed.", the true name's (pg30-5),
@@ -84,125 +81,4 @@ export function toldWords(fact: HiddenFact | 'everything' | 'all but charges', l
               ? `${the} has a power${fact.detail ? `: ${fact.detail}` : ''}`
               : `${possessive(the)} ${fact.label}${fact.detail ? `: ${fact.detail}` : ''}`;
   return `Told ${who}: ${said}.`;
-}
-
-export function RevealPopup({
-  line,
-  entry,
-  secret,
-  carrier,
-  db,
-  user,
-  run,
-  busy,
-  onClose,
-}: {
-  line: InventoryLine;
-  entry: ResolvedEntry | null;
-  secret: { total: number | null } | null;
-  carrier: NamedCarrier;
-  db: Db;
-  user: CurrentUser;
-  campaign: OpenCampaign;
-  run: Run;
-  busy: boolean;
-  onClose: () => void;
-}) {
-  const blocked = useBlockedSheet();
-  const now = factsOf(line, entry, secret);
-  // The list as it was opened (k22-5): a told row stays, as "Told"; opened again later, only what is still hidden.
-  const [listed] = useState(now);
-  // A failed tell: the database's words when it refused, '' when no answer came back ("Try again"); null: none.
-  const [failed, setFailed] = useState<string | null>(null);
-  const hiddenNow = new Set(now.map((f) => f.id));
-  const left = listed.filter((f) => hiddenNow.has(f.id));
-  const tellable = left.filter((f) => !countNotSet(f, secret));
-  const waiting = left.length > tellable.length;
-  const where = whereOf(carrier);
-  // The GM's pop-up: the unit of the GM's copy, else the line's (piece C).
-  const unit = gmChargeUnitOf(entry?.data, line.details);
-
-  function tell(fact: HiddenFact | 'everything') {
-    if (busy) return;
-    // "Everything" with a count never set tells the rest, as one act, and leaves the count hidden.
-    const skip = fact === 'everything' && waiting;
-    void run(async () => {
-      const told = await runCommand(registry, db, user, tellItem, {
-        line: { id: line.id, carrier, version: line.version },
-        fact: fact !== 'everything' ? fact.id : skip ? tellable.map((f) => f.id) : 'everything',
-      });
-      setFailed(told.ok ? null : told.message);
-      // A failed tell says so in the pop-up, above the foot (pick 14), not in a second toast; the Pack still reads again.
-      return told.ok ? told : { ok: true as const, value: null };
-    });
-    // No toast (page 92 part 2, nfg-7g, 92-7): the fact's eye opens in the list; the tell's Undo is the log's.
-  }
-
-  return (
-    <SheetScope.Provider value>
-      <Dialog label="Reveal" onClose={onClose}>
-        <p className="auth__meta reveal-popup__where" data-toast-above>
-          {shownName(line.name)}, {where}
-        </p>
-        {/* Focusable by itself (Home Two's audit of #50, finding 2): with everything told it holds no button, and a long
-            list must still scroll from the keyboard (axe's scrollable-region-focusable). */}
-        <ul className="reveal-popup__list" aria-label="What is hidden" tabIndex={0}>
-          {listed.map((fact) => {
-            const told = !hiddenNow.has(fact.id);
-            const notYet = !told && countNotSet(fact, secret);
-            const words = (
-              <>
-                <span className="reveal-popup__eye" aria-hidden="true">
-                  <Icon name={told ? 'eye' : 'eye-shut'} size={24} />
-                </span>
-                <span className="reveal-popup__fact">
-                  <span className="reveal-popup__label">{fact.label}</span>
-                  {(notYet || fact.detail) && <span className="reveal-popup__detail">{notYet ? 'Not set yet' : fact.detail}</span>}
-                </span>
-              </>
-            );
-            return (
-              <li key={fact.id}>
-                {told ? (
-                  <div className="reveal-popup__row">
-                    {words}
-                    <span className="reveal-popup__told">
-                      <Icon name="tick" size={18} /> Told
-                    </span>
-                  </div>
-                ) : notYet ? (
-                  // Blocked, so it stays tappable and says why (CLAUDE.md), in the plain look approved (⚑ 3).
-                  <button type="button" className="reveal-popup__row" aria-label={`${fact.label}: Not set yet`} onClick={() => blocked.explain(notSetTitle(unit), notSetWhy(unit))}>
-                    {words}
-                  </button>
-                ) : (
-                  <button type="button" className="reveal-popup__row" aria-busy={busy} aria-label={`Tell ${fact.label}${fact.detail ? `: ${fact.detail}` : ''}`} onClick={() => tell(fact)}>
-                    {words}
-                    <span className="reveal-popup__tell" aria-hidden="true">
-                      Tell
-                    </span>
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {failed !== null && (
-          <p className="pack__problem reveal-popup__error" role="alert">
-            <WarningSign /> {failed || `Couldn’t tell ${whoOf(carrier)}. Try again.`}
-          </p>
-        )}
-        {tellable.length > 0 ? (
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" aria-busy={busy} onClick={() => tell('everything')}>
-              Tell them everything
-            </button>
-          </div>
-        ) : (
-          <p className="auth__meta">{waiting ? `${notSetTitle(unit)}, then tell them.` : 'Nothing is left hidden.'}</p>
-        )}
-      </Dialog>
-      {blocked.sheet}
-    </SheetScope.Provider>
-  );
 }

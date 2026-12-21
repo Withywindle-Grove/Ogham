@@ -15,7 +15,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { UNDOABLE_MAKINGS, undoChange } from '../../src/core/undo.ts';
+import { undoChange } from '../../src/core/undo.ts';
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
@@ -131,10 +131,11 @@ describe('the link', () => {
     expect(after.map((p) => p.body)).toEqual(['Smoke and eel stew.', 'A door to the yard', 'A silver lantern']);
   });
 
+  // The whole lists are compared once, in dec-4c-move-between-places (LW5): here, the pick's own command.
   it('the log has the command row and the app and the database agree on what Undo marks undone', async () => {
     expect(must(await world.playerA.db.from('logged_commands').select('name, level, gm_only').eq('name', 'place.fromPack'))).toEqual([{ name: 'place.fromPack', level: 'simple', gm_only: true }]);
-    const rows = must(await world.playerA.db.from('undoable_makings').select('name'));
-    expect(rows.map((r) => r.name as string).sort()).toEqual([...UNDOABLE_MAKINGS].sort());
+    expect(must(await world.playerA.db.from('undoable_makings').select('name').eq('name', 'place.fromPack'))).toEqual([{ name: 'place.fromPack' }]);
+    expect(registry.undoKinds().makings).toContain('place.fromPack');
   });
 });
 

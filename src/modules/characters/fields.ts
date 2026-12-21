@@ -6,6 +6,7 @@ import type { Db } from '../../core/supabase.ts';
 import type { Tables } from '../../core/database.types.ts';
 import { ALIGNMENT_KEY, loadCampaignAlignments } from '../../core/alignments.ts';
 import { layoutKey } from '../library/optionGate.ts';
+import { createFieldSentence, deleteFieldSentence, reorderFieldsSentence, updateFieldSentence, useLayoutSentence } from './characterLog.ts';
 
 export const FIELD_TYPES = ['number', 'text', 'longtext', 'checkbox', 'list'] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
@@ -262,6 +263,7 @@ type FieldRef = { id: string; campaignId: string };
 
 export const createField = defineCommand({
   name: 'field.create',
+  describe: createFieldSentence,
   target: (input: {
     campaignId: string;
     label: string;
@@ -326,6 +328,7 @@ const LAYOUT_TYPES: Record<string, FieldType> = { number: 'number', text: 'text'
  */
 export const applySheetLayout = defineCommand({
   name: 'field.useLayout',
+  describe: useLayoutSentence,
   target: (input: { campaignId: string; fields: LayoutField[] }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<number>> => {
@@ -395,6 +398,7 @@ export interface FieldChanges {
 /** Changes a field's name, choices, group, card setting, or hides/shows it. Its key and type never change. */
 export const updateField = defineCommand({
   name: 'field.update',
+  describe: updateFieldSentence,
   target: (input: { field: FieldRef & { type?: FieldType }; changes: FieldChanges }) => ({
     campaignId: input.field.campaignId,
   }),
@@ -425,6 +429,7 @@ export const updateField = defineCommand({
 /** Puts the campaign's fields in this order (ids first to last). */
 export const reorderFields = defineCommand({
   name: 'field.reorder',
+  describe: reorderFieldsSentence,
   log: 'verbose',
   target: (input: { campaignId: string; ids: string[] }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
@@ -447,6 +452,7 @@ export const reorderFields = defineCommand({
 /** Deletes a field nobody has filled in (otherwise hide it: values are never erased). */
 export const deleteField = defineCommand({
   name: 'field.delete',
+  describe: deleteFieldSentence,
   target: (input: { field: FieldRef & { key: string } }) => ({ campaignId: input.field.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<FieldRef>> => {

@@ -18,6 +18,7 @@ import { allRows } from '../library/allRows.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { LogEvent } from '../../core/events.ts';
 import { mayUndo } from '../../core/undo.ts';
+import type { UndoKinds } from '../../core/commands.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
@@ -55,8 +56,10 @@ export interface StashMove {
   eventId: string;
   /** The person who did it (null when the log can't say): a player's line made straight on the stash names no character. */
   userId: string | null;
-  /** The log event's type ("inventory.move", "inventory.add"). */
+  /** The log event's type ("inventory.move", "inventory.add", "stash.divide"). */
   type: string;
+  /** The request the event was part of: a division's things share one (one line in "Recently", #1437). */
+  requestId: string | null;
   /**
    * Whether the log's Undo may undo it, by the app's one rule (`mayUndo`, as the log's own lines): a give or a take
    * (inventory.move) may; a line made straight on the stash (inventory.add, Put in) may not.
@@ -85,7 +88,12 @@ export interface StashContext {
   clock: { seconds: number; units: TimeUnits } | null;
   /** Now (ISO), for "today" by date. */
   now: string;
+  /** The undo lists (`registry.undoKinds()`, from the screen). */
+  undoKinds: UndoKinds;
 }
+
+/** The division's command (`stashDivide.ts`): its things leave the stash in one request, given by the one who divided. */
+export const DIVIDE = 'stash.divide';
 
 const carrierOf = (row: Record<string, unknown> | null) => ({ actorId: text(row?.actor_id), locationId: text(row?.location_id) });
 
@@ -104,7 +112,7 @@ export function stashHistory(events: readonly LogEvent[], ctx: StashContext): St
   // The event's type, and whether its request may be undone (the request's own changes, as the log groups them).
   const about = (e: LogEvent) => {
     const request = e.requestId === null ? [e] : events.filter((r) => r.requestId === e.requestId);
-    return { type: e.type, undoable: mayUndo(e.type, request) };
+    return { type: e.type, requestId: e.requestId, undoable: mayUndo(e.type, request, ctx.undoKinds) };
   };
   const moves: StashMove[] = [];
   for (const e of lines) {
@@ -142,7 +150,9 @@ export function stashHistory(events: readonly LogEvent[], ctx: StashContext): St
       moves.push({ lineId, direction: 'in', who: whoOf(e, made ? null : before.actorId), when: whenOf(e), qty, name: text(madeRow?.name), seq: e.seq, leftPlay: false, eventId: e.id, userId: e.actorUserId, ...about(e) });
     } else if (outOfStash) {
       const madeRow = lines.find((m) => m.targetId === lineId && m.before === null && m.seq < e.seq && splitTakenAway(m, lines))?.after;
-      moves.push({ lineId, direction: 'out', who: whoOf(e, after.actorId), when: whenOf(e), qty: madeRow && typeof madeRow.qty === 'number' ? madeRow.qty : null, name: text(madeRow?.name), seq: e.seq, leftPlay: false, eventId: e.id, userId: e.actorUserId, ...about(e) });
+      // A division's thing is given by the one who divided, not taken by the one it went to (#1437).
+      const division = e.type === DIVIDE;
+      moves.push({ lineId, direction: 'out', who: whoOf(e, division ? null : after.actorId), when: whenOf(e), qty: madeRow && typeof madeRow.qty === 'number' ? madeRow.qty : null, name: text(madeRow?.name), seq: e.seq, leftPlay: false, eventId: e.id, userId: e.actorUserId, ...about(e) });
     }
   }
 

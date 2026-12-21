@@ -31,7 +31,7 @@ async function lines(t: ReturnType<typeof table>, reader: string) {
   t.world.signInAs(reader);
   const page = await loadLog(t.world.db, t.campaign, { verbose: true });
   const names = await loadLogNames(t.world.db, t.campaign, reader);
-  return groupEntries(page!.events).map((entry) => ({ type: entry.main.type, words: describeEntry(entry, names) }));
+  return groupEntries(page!.events).map((entry) => ({ type: entry.main.type, words: describeEntry(entry, names, registry) }));
 }
 
 describe('item lines that are gone keep their names in the log', () => {

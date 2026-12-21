@@ -2,6 +2,7 @@
 // slots and powers, and their spells and spent uses (character_play). The app's NightRest.tsx works out the rest.
 import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from './commands.ts';
+import { readStanding, type PatronStanding } from './patronStanding.ts';
 import { readPlay, type CharacterPlay } from './playState.ts';
 
 /** One character as read for the rest prompt. */
@@ -16,17 +17,21 @@ export interface RestActor {
   play: CharacterPlay;
   /** The lines they carry, for their items' powers (RC-10, #988). */
   items: HeldItem[];
+  /** Their patron's standing (MP-1; no row: favoured), whose penalty cuts the spells the rest makes ready (MP-2). */
+  standing: PatronStanding;
 }
 
 /** The characters in the order given (those no longer readable left out); null if unreadable. */
 export async function loadRestActors(db: Db, ids: readonly string[]): Promise<RestActor[] | null> {
   if (ids.length === 0) return [];
-  const [actors, plays, held] = await Promise.all([
+  const [actors, plays, held, standings] = await Promise.all([
     db.from('actors').select('id, campaign_id, owner_type, owner_user_id, approval, status, name, level, classes, race_ref, fields, creation').in('id', [...ids]),
     db.from('character_play').select('actor_id, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').in('actor_id', [...ids]),
     loadHeldItems(db, ids),
+    db.from('patron_standings').select('actor_id, favoured, since, rolls, spells_a_day, other, why, atone').in('actor_id', [...ids]),
   ]);
-  if (actors.error || plays.error || held === null) return null;
+  if (actors.error || plays.error || held === null || standings.error) return null;
+  const standingRows = (standings.data ?? []) as Record<string, unknown>[];
   const rows = (actors.data ?? []) as Record<string, unknown>[];
   const playRows = (plays.data ?? []) as Record<string, unknown>[];
   return ids.flatMap((id) => {
@@ -44,6 +49,7 @@ export async function loadRestActors(db: Db, ids: readonly string[]): Promise<Re
         creation: r.creation,
         play: readPlay(playRows.find((p) => p.actor_id === id) ?? null),
         items: held.get(id) ?? [],
+        standing: readStanding(standingRows.find((s) => s.actor_id === id) ?? null),
       },
     ];
   });

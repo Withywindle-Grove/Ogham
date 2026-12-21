@@ -1,7 +1,8 @@
 // The town's and downtime's top (plan dec-9-the-whole-scene S5; page 16 T4, T5 and T6's Start sheet), in a real browser
 // on the layout page's invented quay (`?town=town|downtime`). What it checks, in plain words:
-//   * in town the band's step reads "Advance time" and is plain, "Depart" is the page's one accent, the date line names
-//     the part of the day, and the facts row holds "Part of the day" with no Light fact;
+//   * in town the band's step reads "Advance time" and is plain, "Depart" is the page's one accent, the date names the
+//     part of the day (in the Menu bar, or the band's top line on a phone, since #1385), and the facts row holds "Part of
+//     the day" with no Light fact;
 //   * Depart opens the Depart sheet: Where?, "Exploration method" as the switch (B7), and Start as the sheet's accent;
 //   * in downtime "Next day" and "Depart" stand plain, nothing is the accent, and no fact shows (no weather yet);
 //   * Depart only while a session runs (p2p-4; page 24, DP2, approved 2026-11-18; B6): with no session yet (the layout
@@ -19,8 +20,9 @@ async function openQuay(page: Page, town: 'town' | 'downtime') {
   await expect(page.getByRole('button', { name: 'Depart' })).toBeVisible();
   // The page below the band has loaded (its loading rows gone), so the picture is the page at rest.
   await expect(page.locator('.skeleton')).toHaveCount(0);
-  // The band's buttons never cover the date line (on a phone they take a row of their own under it).
-  const date = await page.locator('.scene-band__date-line').boundingBox();
+  // The band's buttons never cover the date (since #1385 in the Menu bar from 600 px, and on a phone in the small line
+  // at the band's top; gpp-3).
+  const date = await page.locator('.scene-bar__date').boundingBox();
   for (const button of await allOf(page.locator('.scene-band__next'), { atLeast: 1 })) {
     const box = (await button.boundingBox())!;
     const apart = box.y >= date!.y + date!.height || box.y + box.height <= date!.y || box.x >= date!.x + date!.width || box.x + box.width <= date!.x;
@@ -46,7 +48,9 @@ for (const width of [375, 680, 834, 1024] as const) {
         await expect(band.getByRole('button', { name: 'Depart' })).toHaveClass(/button-primary/);
         await expect(bandButtons(page)).toHaveCount(3);
         await expect(accents(page)).toHaveCount(1);
-        await expect(band.getByText('Afternoon.')).toBeVisible();
+        // The part of the day beside the date: in the Menu bar, or the band's top line on a phone (gpp-3, #1385).
+        await expect(page.locator('.scene-bar__light')).toHaveText(/, Afternoon\.$/);
+        await expect(page.locator('.scene-bar__light')).toBeVisible();
         const facts = page.getByRole('group', { name: 'Scene facts' });
         await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance by' })).toBeVisible();
         await expect(facts.locator('.scene-fact--light')).toHaveCount(0);

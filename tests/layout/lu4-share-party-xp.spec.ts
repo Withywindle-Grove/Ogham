@@ -99,11 +99,14 @@ for (const size of SIZES) {
     });
 
     // Purpose (75-M2, the frame's own state; review of #1049, nit 14): with every waiting line taken out while the
-    // sheet is open, it says "Nothing waiting…" and what fills it, keeps XP from the GM, has no accent, and fits.
+    // sheet is open, it says "Nothing waiting." with an ⓘ that holds what fills it (#1133 rule 4, R4-42), keeps XP from
+    // the GM, has no accent, and fits.
     test(`the Share party XP sheet with nothing waiting (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
       const sheet = await openSheet(page, size.width, size.height, scheme);
       expect(await page.evaluate(() => (window as unknown as { __partyXpTakenOut: () => Promise<string> }).__partyXpTakenOut())).toBe('ok');
-      await expect(sheet.getByText(/^Nothing waiting\. XP from foes, finds and treasure gathers here/)).toBeVisible();
+      await expect(sheet.locator('.share-xp__nothing')).toContainText('Nothing waiting.');
+      await expect(sheet.getByText(/gathers here/)).toHaveCount(0);
+      await expect(sheet.getByRole('button', { name: 'XP from foes, finds and treasure gathers here until the party is back in a safe place.' })).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'XP from the GM' })).toBeVisible();
       expect(await sheet.locator('.button-primary').count()).toBe(0);
       await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });

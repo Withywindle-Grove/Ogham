@@ -11,6 +11,7 @@
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readsAs, showIdOf } from './placePlay.ts';
+import { townPieceSentence } from './placeLog.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
@@ -30,6 +31,10 @@ export interface TownPartInput {
 const partShowing = (name: string, show: boolean) =>
   defineCommand({
     name,
+    describe: townPieceSentence(show),
+    // A piece of a place in town shown (W4c, ge-1): its first show on a visit makes the store's row; Undo marks it undone.
+    // The database lists town.showPiece in public.undoable_makings; a hide is an update and goes back the usual way.
+    ...(show ? { undo: ['making'] as const } : {}),
     log: 'verbose',
     target: (input: TownPartInput) => ({ campaignId: input.campaignId }),
     allowed: gmOnly,

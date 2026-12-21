@@ -8,129 +8,24 @@
 // is made again (sw-9).
 import { showUndo, whenQueueEmpty, type StoreChange } from './commandQueue.ts';
 import { dropUndo, undoGone } from './tapUndo.ts';
-import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type ChangeTarget, type CommandRegistry, type CommandResult, type CurrentUser } from './commands.ts';
+import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type ChangeTarget, type CommandRegistry, type CommandResult, type CurrentUser, type UndoKinds } from './commands.ts';
 import type { Db } from './supabase.ts';
 
-/**
- * The deletions that can be undone (ruled 2026-10-25): Drop, Empty… → Drop all, Give to → Other…, and the GM
- * declining a one-off; and (M5 step 7, ruled M5-9) a light used up as the clock moves (any of the clock's moves, and
- * the burnout line itself, which is part of that move) or the last fuel item a Refill used. The database keeps the
- * same list (public.undoable_deletions; a test checks they match).
- */
-export const UNDOABLE_DELETIONS: readonly string[] = [
-  'inventory.remove',
-  // Use one up from At hand (Design on #552): the last one leaves play; Undo puts it back.
-  'item.use',
-  'inventory.empty',
-  'inventory.giveAway',
-  'inventory.decline',
-  'time.advance',
-  'time.advanceBy',
-  'time.set',
-  'time.start',
-  'time.downtime',
-  'light.burnOut',
-  'light.refill',
-  // The GM's answer to a request may move the clock (a Describe… with a cost in turns; M5 step 12).
-  'request.answer',
-  // M5b step 6e: a sale accepted takes the item out of the pack in the same request.
-  'request.reply',
-  // A draft's race or class changed from the review (M5b step 0c follow-up C, cf-7): the kit, shop and trait gear
-  // leaves the pack (the money refunded on the record); Undo puts it back with the row.
-  'creation.redo',
-  // M5b step 4 (camp): firewood, ingredients and food used up; Undo puts the line back.
-  'camp.fuel',
-  'camp.cook',
-  'camp.eat',
-  // December step 4 (Move on): the move's clock burns lights out as Advance by… does; Undo puts the line back.
-  'place.moveOn',
-];
-
-/**
- * The move whose split-off part Undo merges back (part of a stack given inside the party or put somewhere; ruled
- * 2026-10-26, a named exception to hard rule 4). The database names the same command in private.undo_body.
- */
-export const UNDOABLE_SPLIT = 'inventory.move';
-
-/**
- * The actions whose made record undo marks undone instead of removing it (M5 step 5; hard rule 4): starting a
- * session or an expedition, making a reminder or recording a check (M5 step 6), checking again (M5 small fixes),
- * entering the weather (M5b), or adding a status (+ Status, and Push on's rest condition; M5 step 9); moving a group
- * to a place, a split or a Join up (which can give a group its place), or sending a message (M5 step 11; M5b g4); a request
- * sent or asked (M5 step 12); the shows a return visit brings back (M5b g2b, place.backAt: Undo hides them all).
- * The database keeps the same list (public.undoable_makings; a test checks they match).
- */
-export const UNDOABLE_MAKINGS: readonly string[] = [
-  'session.start', 'expedition.start', 'reminder.add', 'check.record', 'check.again', 'check.now', 'weather.enter', 'status.add', 'rest.pushOn',
-  'place.set', 'party.chooseGroup', 'party.joinUp', 'message.send', 'request.send', 'request.ask', 'place.addPiece', 'place.showPiece',
-  'place.backAt', 'tables.pin', 'tables.readByHand', 'encounter.queue',
-  // M5b step 1 follow-up (ruled B): setting a place's picture makes its picture piece (Undo marks it undone).
-  'place.setPicture',
-  // M5b g6 (B5): Next turn's applied rest marks the pack's condition on those who pushed on.
-  'time.advance', 'time.advanceBy',
-  // M5b step 1: a day's first travel row, a move's or forced march's arrival (its place row), and a Lost mark.
-  'travel.dayStart', 'travel.move', 'travel.forceMarch', 'travel.lost.set',
-  // M5b step 4: a camp and what's done in it (marked undone; a camp with steps done, or eaten portions, refuse).
-  'camp.open', 'camp.fuel', 'camp.cook', 'camp.talk', 'camp.eat',
-  // M5b step 4, part 2: the watch order and the sleep results (20261103170000 lists them too).
-  'camp.watches', 'camp.sleep',
-  // M5b step 6c follow-up (review finding 2, ruled B): showing the first place in town shows the town too (its
-  // description piece's show row, in the same request).
-  'town.showPlace',
-  // M5b step 6e: a lodging from the town's list picked (its request row, answered at once).
-  'town.stay',
-  // M8b slice 0: a place picked from a pack (the place, its notes and its unshown pieces, in one request).
-  'place.fromPack',
-  // The full sheet revised (B6): a sheet change asked for (Undo marks the request undone).
-  'sheet.requestChange',
-  // December step 4 (Move on): the visit, the move's record and the shows a return visit brings back.
-  'place.moveOn',
-  // December dec-7 piece 3: the GM's first switch on a place's rule (its eye, or the stand-in check's toggle) makes
-  // its row (Undo marks it undone; a later switch is an update and goes back the usual way).
-  'placeRule.eye', 'placeRule.inForce',
-  // The players' place card (P4, p4s-2): the GM's first share of a Knowledge section makes its row (Undo marks it
-  // undone; sharing again or taking it back is an update and goes back the usual way).
-  'placeKnowledge.eye',
-  // Calls to adventure (dec-12 piece B): a hook sent to a character or the party (Undo marks the send undone).
-  'hook.send',
-  // A rumour (dec-12 piece E): a row's words given to a character or the party (Undo marks the give undone).
-  'rumour.give',
-  // A piece of a place in town shown (W4c, ge-1): its first show on a visit makes the store's row (Undo marks it undone).
-  'town.showPiece',
-  // A shop's stock (W12): a first answer for a thing that day makes its row (Undo marks it undone; it reads as its default).
-  'stock.set',
-  // B15 (p2p-29): the GM's eye on a magic item's piece makes the piece's show (as place.showPiece; Undo marks it undone).
-  'place.showItemTruth',
-  // The encounter loop (EN2): a card made at a place, each step's answer (Back uses the same Undo), and a due check
-  // dismissed (G-225); each marked undone, never removed.
-  'encounter.meet', 'encounter.surprise', 'encounter.distance', 'encounter.initiative', 'encounter.reaction', 'check.dismiss',
-  // EB8 (elb-7 A): Open the way makes the way's state row (Undo marks it undone, and the way closes again). A lock's
-  // Yes makes its row inside place.moveOn, listed above.
-  'way.open',
-  // The dungeon turn (DT-A, #944): a Player Action, the turn's familiar mark, a hidden way's reveal and a door's first
-  // change each make a row (Undo marks it undone; a later change to the same row is put back).
-  'turnAction.set', 'turn.setFamiliar', 'way.reveal', 'door.setState',
-  // The level-up loop (LU2, #824): a party XP line added, a level or XP given, and a share-out's records (Undo marks
-  // each undone; 20261211050000 lists them too).
-  'xp.addToParty', 'xp.give', 'xp.shareOut',
-  // LU7 (#830): a given level, a training asked (and its request), a mentor marked or shown that was not on the list, and
-  // a level's record (Undo marks each undone; 20261211200000 lists them too). A level's garb lines (LU12a, #1329;
-  // deletion exception 5) are removed by its Undo while untouched (private.undo_body's level.confirm branch,
-  // 20261217180000), and refuse it once used.
-  'level.give', 'training.ask', 'mentor.mark', 'mentor.show', 'level.confirm',
-];
+// Which kinds Undo may mark undone, put back or merge back is each command's own (`Command.undo`, LW5 to LW11 of
+// docs/specs/log-words-rest.md): the registry builds the lists (`registry.undoKinds()`), and core keeps none (LW12).
+// The database keeps the same lists (public.undoable_makings, public.undoable_deletions; a test checks they match).
 
 /**
  * Whether a log line's changes can be undone: nothing made in it and nothing deleted, except in one of those,
  * where a line made and removed at once (part of a stack given away) is fine, and a move's split-off part; and a
- * session or an expedition started (marked undone, never removed).
+ * session or an expedition started (marked undone, never removed). `kinds`: the undo lists (the registry's).
  */
-export const mayUndo = (type: string, events: readonly { before: unknown; after: unknown; targetId?: string | null }[]) => {
-  const deletion = UNDOABLE_DELETIONS.includes(type);
+export const mayUndo = (type: string, events: readonly { before: unknown; after: unknown; targetId?: string | null }[], kinds: UndoKinds) => {
+  const deletion = kinds.deletions.includes(type);
   const removed = new Set(events.filter((e) => e.after === null).map((e) => e.targetId));
-  const made = UNDOABLE_SPLIT === type || UNDOABLE_MAKINGS.includes(type);
+  const made = kinds.split === type || kinds.makings.includes(type);
   // A whole line a move merged into a same-name stack (Q2, sw-9): Undo makes it again, with what's left of it.
-  const merged = type === UNDOABLE_SPLIT && events.some((e) => isJoin(type, e));
+  const merged = type === kinds.split && events.some((e) => isJoin(type, e, kinds));
   return events.every((e) => (e.before !== null || made || (deletion && removed.has(e.targetId))) && (e.after !== null || deletion || merged));
 };
 
@@ -139,12 +34,12 @@ export const mayUndo = (type: string, events: readonly { before: unknown; after:
 export const undoOffered = (actorUserId: string | null, viewer: { gm: boolean; userId: string }) =>
   actorUserId !== null && (viewer.gm || actorUserId === viewer.userId);
 
-/** A join's change (Q2): an add's or a move's raise of a same-name stack's count. */
-export function isJoin(type: string, event: { before: unknown; after: unknown }): boolean {
+/** A join's change (Q2): an add's or a move's raise of a same-name stack's count. `kinds`: the undo lists (the split's). */
+export function isJoin(type: string, event: { before: unknown; after: unknown }, kinds: UndoKinds): boolean {
   const count = (row: unknown) => (row && typeof row === 'object' && typeof (row as { qty?: unknown }).qty === 'number' ? (row as { qty: number }).qty : null);
   const was = count(event.before);
   const now = count(event.after);
-  return (type === 'inventory.add' || type === UNDOABLE_SPLIT) && was !== null && now !== null && now > was;
+  return (type === 'inventory.add' || type === kinds.split) && was !== null && now !== null && now > was;
 }
 
 /** The one row a change is on (commands.ts, where a command answers it). */

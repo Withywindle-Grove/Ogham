@@ -23,7 +23,9 @@ import { changedCountWords } from '../modules/library/updateNames.ts';
 import { FoldedGroup } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import type { Preview } from './PackPreview.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 
 /** A kind of more than this many changes has a find field over its list (58-4, critique 3). */
 const FIND_OVER = 50;
@@ -80,7 +82,7 @@ function KindList({ group, users }: { group: KindChanges; users: ReadonlyMap<str
           <label className="visually-hidden" htmlFor={findId}>
             {findKindWords(group.words)}
           </label>
-          <input id={findId} className="field__input" type="search" autoComplete="off" placeholder={findKindWords(group.words)} value={find} onChange={(e) => setFind(e.target.value)} />
+          <input id={findId} className="field__input" type="search" {...searchDone} autoComplete="off" placeholder={findKindWords(group.words)} value={find} onChange={(e) => setFind(e.target.value)} />
         </div>
       )}
       {/* sdq-3 (frames 74-B1, 74-B2): one quiet line, no list headings. The status is there, empty, while the find
@@ -120,14 +122,19 @@ function NotesList({ notes }: { notes: readonly ChangelogEntry[] }) {
 
 /** Compare (58-6; D-2 A: it only shows): the GM's words beside the book's new words, the book's changed words underlined. */
 function ComparePlace({ place }: { place: KeptPlaceLine }) {
+  const underlined = <InfoWords title="The book’s new words" words="The book’s changed words are underlined." />;
   return (
     <>
       <p className="auth__meta">{place.campaignName}</p>
-      <p className="auth__meta">The book’s changed words are underlined.</p>
+      {/* #1133 C, R4-14 (Francis, 2026-12-19: "take your advice"): the underline's meaning, behind the ⓘ beside the
+          book's head (the top one on a wide screen, the first part's on a narrow one). */}
       <div className="library__compare">
         <p className="library__compare-head library__compare-head--top">Your words</p>
-        <p className="library__compare-head library__compare-head--top">The book’s new words</p>
-        {place.compare.map((part) => (
+        <p className="library__compare-head library__compare-head--top">
+          The book’s new words
+          {underlined}
+        </p>
+        {place.compare.map((part, i) => (
           <section key={part.label} className="library__compare-part" aria-label={part.label}>
             <p className="label library__compare-label">{part.label}</p>
             <div>
@@ -135,7 +142,10 @@ function ComparePlace({ place }: { place: KeptPlaceLine }) {
               <p className="library__compare-text">{part.mine}</p>
             </div>
             <div>
-              <p className="library__compare-head library__compare-head--each">The book’s new words</p>
+              <p className="library__compare-head library__compare-head--each">
+                The book’s new words
+                {i === 0 && underlined}
+              </p>
               <p className="library__compare-text">
                 {part.book.map((run, i) =>
                   run.changed ? (
