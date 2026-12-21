@@ -5,3 +5,4 @@
 - 2026-12-21 — [expedition] Travelling in darkness (S2-7) goes with the new Scene; its stored setting stays, unread, with no migration — Francis, 21 Dec 13:35 UTC; spec `scene-build.md`
 - 2026-12-21 — [expedition] The way of exploring (Dungeon, Wilderness, Waterborne) comes from the pack's mark on the place; where no mark covers it, the GM has a switch (scn-2) — Francis, "Pack identifies but when it cannot, gm should have the switch", spec `scene-build.md`
 - 2026-12-21 — [perm] A player's Notes on the Scene can be read by that player and the GM, and written by the player only (scn-3) — Francis, "The player and the GM", spec `scene-build.md`
+- 2026-12-21 — [hirelings] Hire on a person's sheet adds them to the party at once as a hireling, with their stats and gear and one Undo; the wage is typed later (scn-4) — Francis, "Joins the party at once", spec `scene-build.md`

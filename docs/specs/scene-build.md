@@ -198,7 +198,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### SB4: what a box opens
 - One tap, one action, by the block's `tap` mark: danger → the encounter panel with that creature and number; rule → "Who slipped?"; table → its rows; person → the person sheet; item → the item sheet; a row that hides treasure → Treasure here.
 - **"Who slipped?"** takes its title and its button's words from the rule. Several people can be picked. The tap applies the rule's effect to each (a status, a hit point change) in one logged change with one Undo. A rule with no effect the app can apply logs who it hit, and the button says the same.
-- **Creature sheet:** the picture with its eye, the pack's box word for word, one Fight. **Person sheet:** the pack's box, Carries rows with Give, Fight and Hire (question 3). **Item sheet:** the pack's box, Destroy and Give.
+- **Creature sheet:** the picture with its eye, the pack's box word for word, one Fight. **Person sheet:** the pack's box, Carries rows with Give, Fight and Hire. **Hire** (scn-4): one tap adds the person to the party as a hireling, with their stats and what they carry, as one logged change with one Undo. It asks nothing; the GM types the wage later on their sheet. What they carry then leaves the place's treasure. A tap on Hire for someone already hired changes nothing and says so. It uses the built way of making a hireling; if the stats or the gear cannot go in with it as one change, the ticket adds that to M5. **Item sheet:** the pack's box, Destroy and Give.
 - **Magic item:** a row for the name and for each property, each with its eye. Until the name is shown, players see the plain face name everywhere the item shows: their Pack, the place card, toasts and the log. The spark stands before the title once any row is shown. **Migration M2** stores each shown row for the item, and copies the words as M1 does. It extends the built item truth (`show_item_truth`), which shows the whole truth at once: an item already shown in full stays shown in full. When the last property is shown and the name is not, nothing else opens by itself.
 - **Picture. Migration M3:** showing copies the picture from the pack's files into the campaign's, with its alternative text, because players may not read a pack's files. Players get a tile with the picture only. One tap puts it away, for that player. Hiding it removes the tile for all.
 - A shown picture's file name must not name the creature.
@@ -297,7 +297,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | M2 | Shown rows of a magic item | SB4 |
 | M3 | A shown picture, copied to the campaign, and who put it away | SB4 |
 | M4 | The Region's two switches; the GM's way of exploring for a place | SB1, SB8 |
-| M5 | Give part of a stack, to an animal; destroy at a place | SB9 |
+| M5 | Give part of a stack, to an animal; destroy at a place; Hire as one change, if it needs it | SB4, SB9 |
 | M6 | One rest answer for the group | SB11 |
 | M7 | Put-away and archive marks; place and day on a send; a player's Notes | SB13, SB14, SB17 |
 | M8 | Votes and ballots; suggestions; `mode` on the players' ways | SB15, SB16 |
@@ -333,7 +333,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### Questions for sitting B
 1. **Answered** (Francis, 2026-12-21 23:36 UTC, scn-2): "Pack identifies but when it cannot, gm should have the switch". In SB1.
 2. **Answered** (Francis, 2026-12-21 23:43 UTC, scn-3): "The player and the GM". In SB14.
-3. **What does Hire do?** It was drawn, but not what follows. Recommended: one tap adds the person to the party as a hireling, with their box and what they carry, with Undo. You type the wage later on their sheet.
+3. **Answered** (Francis, 2026-12-21 23:54 UTC, scn-4): "Joins the party at once". In SB4.
 4. **What does the Scene look like in a town?** It was not drawn. Recommended: the new header, tiles and place card, with today's town parts under the card, until the town loop.
 5. **A player is away: how does a vote end?** Recommended: while a vote is open, the caller's Vote tile closes it, and the votes given count.
 
