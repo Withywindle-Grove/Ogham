@@ -6,12 +6,14 @@
 // settlement (m8b-0, pull request 2). Players never read the column (places is the GM's).
 import { defineCommand, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { toPlace, type Place, type Safety } from './placePlay.ts';
+import { safetySentence } from './placeLog.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
 /** Safe / Hostile on a place (place.setSafety, Verbose; Undo puts the old value back). Log only: nothing calls it. */
 export const setPlaceSafety = defineCommand({
   name: 'place.setSafety',
+  describe: safetySentence,
   log: 'verbose',
   target: (input: { campaignId: string; place: Place; safety: Safety }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

@@ -29,6 +29,7 @@ import { TOWN_PART_COMMANDS } from './townParts.ts';
 import { DUNGEON_MAP_COMMANDS } from './dungeonMaps.ts';
 import { DUNGEON_TURN_COMMANDS } from './dungeonTurn.ts';
 import { burnOutSentence, restAppliedSentence, restTakenSentence, timerEndSentence } from './clockLog.ts';
+import { hidePlaceSentence, showPlaceSentence } from './placeLog.ts';
 
 export function registerExpedition(registry: CommandRegistry): void {
   for (const command of [...EXPEDITION_COMMANDS, ...REMINDER_COMMANDS, ...LIGHT_COMMANDS, ...MARCHING_COMMANDS, ...GROUP_COMMANDS, ...PLACE_COMMANDS, ...WEATHER_COMMANDS, ...STATUS_COMMANDS, ...REST_COMMANDS, ...TABLE_COMMANDS, ...ENCOUNTER_COMMANDS, ...TRAVEL_COMMANDS, ...ACTIVITY_COMMANDS, ...CAMP_COMMANDS, ...TOWN_COMMANDS, ...PLACE_SAFETY_COMMANDS, ...TOWN_PLACE_COMMANDS, ...PACK_PLACE_COMMANDS, ...PLACE_RULE_COMMANDS, ...PLACE_KNOWLEDGE_COMMANDS, ...PLACE_MOVE_COMMANDS, ...PLACE_MAP_COMMANDS, ...FIND_COMMANDS, ...TOWN_PART_COMMANDS, ...ITEM_TRUTH_COMMANDS, ...DUNGEON_TURN_COMMANDS, ...DUNGEON_MAP_COMMANDS]) registry.register(command);
@@ -39,4 +40,7 @@ export function registerExpedition(registry: CommandRegistry): void {
   registry.registerKind('status.timerEnd', { describe: timerEndSentence });
   registry.registerKind('rest.applied', { describe: restAppliedSentence });
   registry.registerKind('rest.taken', { describe: restTakenSentence });
+  // Retired in M5b g2b (gp-6; LW7): no command writes these any more; their earlier lines still read as before.
+  registry.registerKind('place.show', { describe: showPlaceSentence });
+  registry.registerKind('place.hide', { describe: hidePlaceSentence });
 }

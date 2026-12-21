@@ -157,6 +157,8 @@ export function mayEnterWeather(user: CurrentUser, target: { campaignId: string;
 /** Enter today's weather (the first entry counts); the database reads the row. */
 export const enterWeather = defineCommand({
   name: 'weather.enter',
+  // Undo marks the weather entered undone (M5b); the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: WeatherEntry) => ({ campaignId: input.campaignId, rolledBy: input.rolledBy }),
   allowed: mayEnterWeather,
   // Its row (FX3-15, #849): the weather roll it made, as enter_weather gives it back.

@@ -11,6 +11,7 @@
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { isOwner, type CharacterRef } from '../characters/commands.ts';
 import { clearTurnActionSentence, familiarSentence, turnActionSentence } from './clockLog.ts';
+import { doorSentence, revealWaySentence } from './placeLog.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
@@ -108,6 +109,9 @@ export interface RevealWayInput {
 /** way.reveal: the GM's alone. The players' ways on gain the route while it is shown, never before (hard rule 5). */
 export const revealWay = defineCommand({
   name: 'way.reveal',
+  describe: revealWaySentence,
+  // A hidden way's reveal makes a row (DT-A, #944); Undo marks it undone; a later change to the same row is put back; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: RevealWayInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -136,6 +140,9 @@ export interface DoorStateInput {
 /** door.setState: the GM's alone (Opens / Stays shut, Spike). */
 export const setDoorState = defineCommand({
   name: 'door.setState',
+  describe: doorSentence,
+  // A door's first change makes a row (DT-A, #944); Undo marks it undone; a later change to the same row is put back; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: DoorStateInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

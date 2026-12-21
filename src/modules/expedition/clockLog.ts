@@ -8,6 +8,7 @@ import { METHOD_WORDS } from '../../core/moveWords.ts';
 import { possessive } from '../../core/nameWords.ts';
 import { groupWords } from '../../core/partyGroups.ts';
 import { timeWords } from '../../core/timeWords.ts';
+import { burntOut, ranOutWords, restedNames, restRecord, timerEnds } from './ranOutLog.ts';
 import { endedWords } from './townSwitches.ts';
 
 /** The entry's main change, and its values before and after (an empty object for none). */
@@ -70,27 +71,27 @@ const restWhose = (entry: LogEntry, { names }: LogWords) =>
   entry.events.filter((e) => e.targetTable === 'character_rests').map((e) => (typeof e.targetId === 'string' ? names.rests?.get(e.targetId) : undefined) || 'someone');
 
 // The clock (M5 step 7, 9; M5b step 6a, ST1; B13): each move says how far, and what ran out with it.
-export const advanceSentence: LogSentence = (entry, words) => `${words.by(`moved the clock on ${moved(entry)}`)}${words.ranOutWords()}${turnWords(entry, words)}`;
+export const advanceSentence: LogSentence = (entry, words) => `${words.by(`moved the clock on ${moved(entry)}`)}${ranOutWords(entry, words)}${turnWords(entry, words)}`;
 
 // Next part of day (M5b step 6a, ST1): Simple, a third of the day.
-export const partOfDaySentence: LogSentence = (entry, { by, ranOutWords }) => `${by(`moved on to the next part of the day (${moved(entry)})`)}${ranOutWords()}`;
+export const partOfDaySentence: LogSentence = (entry, words) => `${words.by(`moved on to the next part of the day (${moved(entry)})`)}${ranOutWords(entry, words)}`;
 
-export const passDowntimeSentence: LogSentence = (entry, { by, ranOutWords }) => `${by(`let ${moved(entry)} pass in downtime`)}${ranOutWords()}`;
+export const passDowntimeSentence: LogSentence = (entry, words) => `${words.by(`let ${moved(entry)} pass in downtime`)}${ranOutWords(entry, words)}`;
 
-export const setTimeSentence: LogSentence = (entry, { by, ranOutWords }) => {
+export const setTimeSentence: LogSentence = (entry, words) => {
   const { before, after } = changeOf(entry);
   const back = Number(after.seconds ?? 0) - Number(before.seconds ?? 0) < 0;
-  return `${by(`set the clock ${back ? 'back' : 'on'} ${moved(entry)} (a correction)`)}${ranOutWords()}`;
+  return `${words.by(`set the clock ${back ? 'back' : 'on'} ${moved(entry)} (a correction)`)}${ranOutWords(entry, words)}`;
 };
 
 // The first day's start time (B13, ruled 2026-11-01): the setting and, on a clock that hadn't moved, the clock.
-export const startTimeSentence: LogSentence = (entry, { by, ranOutWords }) => {
+export const startTimeSentence: LogSentence = (entry, words) => {
   const setting = entry.events.find((e) => e.targetTable === 'campaigns')?.after?.settings;
   const start = setting && typeof setting === 'object' && !Array.isArray(setting) ? (setting as Record<string, unknown>).startTime : null;
   const hm = start && typeof start === 'object' && !Array.isArray(start) ? (start as Record<string, unknown>) : null;
   const at = hm && Number.isInteger(hm.hour) && Number.isInteger(hm.minute) ? ` to ${String(hm.hour).padStart(2, '0')}:${String(hm.minute).padStart(2, '0')}` : '';
   const clock = entry.events.find((e) => e.targetTable === 'campaign_clocks');
-  return `${by(`set the first day's start time${at}${clock ? ', and the clock with it' : ''}`)}${ranOutWords()}`;
+  return `${words.by(`set the first day's start time${at}${clock ? ', and the clock with it' : ''}`)}${ranOutWords(entry, words)}`;
 };
 
 // Lights (M5 step 7): lit, put out, Keep lit, refilled; and burnt out with the clock (in the Simple log, where the
@@ -99,8 +100,9 @@ export const lightSentence: LogSentence = (_entry, { by, lightName }) => by(`lit
 export const douseSentence: LogSentence = (_entry, { by, lightName }) => by(`put out ${lightName()}`);
 export const keepLitSentence: LogSentence = (entry, { by, lightName }) => by(`switched Keep lit ${changeOf(entry).after.keep_lit === true ? 'on' : 'off'} for ${lightName()}`);
 export const refillSentence: LogSentence = (_entry, { by, lightName }) => by(`refilled ${lightName()}`);
-export const burnOutSentence: LogSentence = (entry, { burntOut, lightName, capital }) => {
-  const out = burntOut();
+export const burnOutSentence: LogSentence = (entry, words) => {
+  const { lightName, capital } = words;
+  const out = burntOut(entry, words);
   const relit = entry.events.filter((e) => e.targetTable === 'character_lights' && e.type === 'light.burnOut' && e.after?.lit_at != null).map((e) => lightName(e));
   const parts = [out.length === 1 ? `${capital(out[0]!)} burnt out` : out.length > 1 ? `Burnt out: ${out.join(', ')}` : '', relit.length > 0 ? `Keep lit lit another: ${relit.join(', ')}` : ''];
   return `${parts.filter(Boolean).join('. ') || 'A light burnt out'}.`;
@@ -167,15 +169,15 @@ export const statusTimeSentence: LogSentence = (_entry, { by, statusName }) => b
 // length (`secret`) or a level; else, on the GM's line, from the record of the parts shown. A players' line holds only
 // what that row held.
 export const statusPartSentence: LogSentence = (entry, words) => words.by(statusPartWords(entry, words, entry.main.type === 'status.show'));
-export const timerEndSentence: LogSentence = (_entry, { timerEnds }) => {
-  const ended = timerEnds();
+export const timerEndSentence: LogSentence = (entry, words) => {
+  const ended = timerEnds(entry, words);
   return ended.length > 0 ? `Ended with the clock: ${ended.join(', ')}.` : 'A status ended with the clock.';
 };
 export const chooseRestSentence: LogSentence = (entry, words) => {
   const list = restWhose(entry, words).join(', ') || 'someone';
   return changeOf(entry).after.chosen_at == null ? words.by(`said ${list} won't rest after all`) : words.by(`chose rest for ${list}`);
 };
-export const restAppliedSentence: LogSentence = (_entry, { restRecord }) => restRecord() ?? 'A rest was applied.';
+export const restAppliedSentence: LogSentence = (entry, words) => restRecord(entry, words) ?? 'A rest was applied.';
 export const callRestSentence: LogSentence = (entry, { by, named, names }) =>
   by(`called a rest for ${possessive(named(names.characters, String(entry.events.find((e) => e.targetTable === 'character_rests')?.after?.called_by ?? ''), 'the group'))} group`);
 export const answerRestSentence: LogSentence = (entry, words) => {
@@ -183,8 +185,8 @@ export const answerRestSentence: LogSentence = (entry, words) => {
   const list = restWhose(entry, words).join(', ') || 'someone';
   return after.chosen_at != null ? words.by(`answered Rest for ${list}`) : after.pushing_at != null ? words.by(`answered Push on for ${list}`) : words.by(`took back the rest answer for ${list}`);
 };
-export const restTakenSentence: LogSentence = (_entry, { restedNames }) => {
-  const rested = restedNames();
+export const restTakenSentence: LogSentence = (entry, words) => {
+  const rested = restedNames(entry, words);
   return rested.length > 0 ? `Rested: ${rested.join(', ')}.` : 'They rested.';
 };
 

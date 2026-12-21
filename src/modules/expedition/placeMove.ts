@@ -12,6 +12,7 @@ import type { Db } from '../../core/supabase.ts';
 import { closeWaitingAsks } from './moveOnAsks.ts';
 import { toClock, type Clock } from './play.ts';
 import { resetInStep } from './townPlay.ts';
+import { moveOnSentence, openWaySentence } from './placeLog.ts';
 
 /** The way of moving the GM picked on a link (07 `routes`, `travel`): its short id and its words. */
 export interface WayTaken {
@@ -82,6 +83,9 @@ async function withTownReset(db: Db, input: MoveOnInput, meta: RunMeta | undefin
  */
 export const moveOn = defineCommand({
   name: 'place.moveOn',
+  describe: moveOnSentence,
+  // Undo marks the visit, the move's record and the shows a return visit brings back undone, and puts back the lights the move's clock burnt out (December step 4); the database lists it in public.undoable_makings and public.undoable_deletions.
+  undo: ['making', 'deletion'],
   log: 'simple',
   target: (input: MoveOnInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -136,6 +140,9 @@ export interface OpenWayInput {
  */
 export const openWay = defineCommand({
   name: 'way.open',
+  describe: openWaySentence,
+  // Undo marks the way's state row undone, and the way closes again (EB8, elb-7 A); the database lists it in public.undoable_makings. A lock's Yes makes its row inside place.moveOn.
+  undo: ['making'],
   log: 'simple',
   target: (input: OpenWayInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

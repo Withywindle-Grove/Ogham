@@ -28,6 +28,7 @@ import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../librar
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
 import { pickColumns, readTable, resultOf, rowLabel, rowText, type ReadTable } from './tables.ts';
+import { placeRuleSentence } from './placeLog.ts';
 
 /**
  * One block of a rule's text, as the book sets it out (rt-1, pf-18): a paragraph (with its bold lead-in), a sub-heading,
@@ -577,6 +578,9 @@ const switchRow = (id: string | null): ChangeTarget | null => (id ? { table: 'pl
 /** The GM's eye on a place's rule (mc-51): open to the players, or closed. At once, logged, with Undo. */
 export const setRuleEye = defineCommand({
   name: 'placeRule.eye',
+  describe: placeRuleSentence(true),
+  // The GM's first switch on a place's rule makes its row (December dec-7 piece 3); Undo marks it undone; a later switch is an update and goes back the usual way; the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: SwitchInput & { ruleId: string; open: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnlyRule,
   wrote: (_input, switchId: string | null) => switchRow(switchId),
@@ -589,6 +593,9 @@ export const setRuleEye = defineCommand({
 /** The stand-in check's toggle (rg-5): on, the place's check stands in; off, the setting's is back in force there. Logged, with Undo. */
 export const setCheckInForce = defineCommand({
   name: 'placeRule.inForce',
+  describe: placeRuleSentence(false),
+  // The GM's first switch of the stand-in check makes its row (December dec-7 piece 3); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: SwitchInput & { on: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnlyRule,
   wrote: (_input, switchId: string | null) => switchRow(switchId),
