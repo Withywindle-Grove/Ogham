@@ -17,6 +17,7 @@ import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
 import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
+import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 
 type Row = Record<string, unknown>;
 
@@ -7153,6 +7154,19 @@ export function createFakeDb(): FakeWorld {
 
   // A read of one table, as the database's read rules let the signed-in person make it. The fake's own reads (a read
   // function made of others) call it directly, so a test watching `db.from` sees only the requests the app sends.
+  // Who reads a campaign file, its row and its link (src/testing/fakeDb/assets.ts): the reader as this stand-in knows them.
+  // A place's picture: while the place is shown to the reader's group, or while it is a place in town's shown picture.
+  const assetReader = (): AssetReader => ({
+    me: me(),
+    isGm: isGmOf,
+    isMember: isMemberOf,
+    groupCopyMine: (asset) =>
+      tables.level_grid_views.some((v) => v.asset_id === asset.id && !v.undone && inMyGroup(v.campaign_id, Number(v.group_number)) && tables.level_grids.some((g) => g.id === v.grid_id && !g.replaced && !g.undone)),
+    placePictureShown: (asset) =>
+      shownPlacePictures(asset.campaign_id).some((p) => p.assetId === asset.id) ||
+      townPartsFor(asset.campaign_id, null).some((t) => t.piece.kind === 'picture' && t.piece.asset_id === asset.id),
+  });
+
   const fromTable = (table: keyof FakeWorld['tables']) => {
     if (table === 'campaign_pack_secrets') withSecretsRows();
     if (table === 'character_lights') withLightRows();
@@ -7160,7 +7174,7 @@ export function createFakeDb(): FakeWorld {
     if (table === 'marching_orders') withMarchingRows();
     if (table === 'party_groups' || table === 'party_group_members') withGroupRows();
     if (table === 'character_rests') withRestRows();
-    const query = new Query(tables, table, me, newInvite, log, splitHidden);
+    const query = new Query(tables, table, me, newInvite, log, splitHidden, (asset) => mayReadAsset(asset, assetReader()));
     const failing = failingTables.get(table);
     return failing === undefined ? query : query.failing({ message: failing });
   };
@@ -7412,23 +7426,8 @@ export function createFakeDb(): FakeWorld {
           return {
             data: paths.map((path) => {
               const asset = assetAt(path);
-              // A place's picture: the GM's, and a player's only while the place is shown to their group, or while it is
-              // a place in town's shown picture (private.place_picture_shown_to_me, …_dec_3_w4b_w4c_place_in_town.sql).
-              const visible =
-                !!asset &&
-                files.has(path) &&
-                (isGmOf(asset.campaign_id) ||
-                  (isMemberOf(asset.campaign_id) &&
-                    // Like private.can_read_file: any other asset by its visibility (#959: a gridded map stays the GM's).
-                    ((asset.kind !== 'place' && asset.kind !== 'mapView' && asset.visibility !== 'gm' && (asset.visibility !== 'users' || ((asset.visible_to as unknown[] | undefined) ?? []).includes(me()))) ||
-                      // HO-2: a players' copy while shown and tied, on a live grid, to a group the reader is in now.
-                      (asset.kind === 'mapView' &&
-                        asset.visibility !== 'gm' &&
-                        tables.level_grid_views.some(
-                          (v) => v.asset_id === asset.id && !v.undone && inMyGroup(v.campaign_id, Number(v.group_number)) && tables.level_grids.some((g) => g.id === v.grid_id && !g.replaced && !g.undone),
-                        )) ||
-                      shownPlacePictures(asset.campaign_id).some((p) => p.assetId === asset.id) ||
-                      townPartsFor(asset.campaign_id, null).some((t) => t.piece.kind === 'picture' && t.piece.asset_id === asset.id))));
+              // Like private.can_read_file: the asset's own read rule, and its file kept (src/testing/fakeDb/assets.ts).
+              const visible = !!asset && files.has(path) && mayReadAsset(asset, assetReader());
               return visible
                 ? { path, signedUrl: `https://files.example/${path}?signed`, error: null }
                 : { path, signedUrl: '', error: 'Object not found' };
@@ -7645,6 +7644,7 @@ class Query implements PromiseLike<Result> {
     private newInvite: (row: Row) => Row,
     private log: EventLog,
     private splitHidden: (entry: Row, dataChanged: boolean) => void,
+    private mayReadAsset: (asset: Row) => boolean,
   ) {}
 
   /** Set by taggedDb (src/core/eventTags.ts): the command's name and log level. */
@@ -8179,6 +8179,8 @@ class Query implements PromiseLike<Result> {
       return { data: made, error: null };
     }
     let rows = this.tables[this.table].filter((row) => this.filters.every((keep) => keep(row)));
+    // Like the policy "assets: read by visibility" (src/testing/fakeDb/assets.ts).
+    if (this.table === 'assets') rows = rows.filter((asset) => this.mayReadAsset(asset));
     // Like the access rule: the GM reads every event; members read what's for everyone, or for them as owner.
     if (this.table === 'notes') rows = rows.filter((note) => this.mayReadNoteOrEvent(note));
     // Like the access rules: packs and their entries are their owner's only.

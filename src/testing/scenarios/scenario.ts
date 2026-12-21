@@ -1,0 +1,110 @@
+// The shared scenarios (spec docs/specs/shared-scenarios.md, SC-A; ap6-1): one rule, said in one sentence, written once
+// and run on both databases. src/testing/scenarios/standIn.test.ts runs every scenario on the stand-in (`npm test`);
+// supabase/tests/scenarios.test.ts runs the same ones on the real database (`npm run test:db`). A scenario that passes on
+// one side and fails on the other is the alarm: the stand-in no longer copies the real rule.
+//
+// A scenario meets a database only through its `ScenarioContext`: it makes its given rows with the builder
+// (sceneBuilder.ts), runs the app's commands and reads the app's read functions as a named person, and reads the stored
+// rows past the access rules. It never branches on `side`, and never compares ids (the stand-in's differ from the real ones).
+import { expect } from 'vitest';
+import { createAppRegistry } from '../../app/commandRegistry.ts';
+import { runCommand, type Command, type CurrentUser } from '../../core/commands.ts';
+import { loadCurrentUser } from '../../core/currentUser.ts';
+import { forgetFileLinks } from '../../core/files.ts';
+import type { Db } from '../../core/supabase.ts';
+import { undoEvent } from '../../core/undo.ts';
+import type { Who } from '../permissionCases.ts';
+import type { Row, SceneBuilder, TableName } from './sceneBuilder.ts';
+
+export type { Who };
+export type Side = 'stand-in' | 'database';
+
+/** The one seam between a scenario and a database. */
+export interface ScenarioContext {
+  /** Makes the scenario's given rows (a campaign, a character, an item, a place, a status, a file). */
+  build: SceneBuilder;
+  /** A named person's user id. */
+  who(who: Who): { userId: string };
+  /** Runs an app command as that person (`runCommand`); a refusal or failure fails the scenario. */
+  as<I, T, O>(who: Who, command: Command<I, T, O>, input: I): Promise<O>;
+  /** Runs an app command as that person and expects it refused as not allowed. */
+  refused<I, T, O>(who: Who, command: Command<I, T, O>, input: I): Promise<void>;
+  /** An app read function, run as that person on their own device. */
+  read<T>(who: Who, load: (db: Db, user: CurrentUser) => Promise<T>): Promise<T>;
+  /** The stored rows that match, past the access rules (what the database keeps). */
+  stored(table: TableName, match: Row): Promise<Row[]>;
+  /** Undoes a logged change as that person, as the log's Undo does (`event.undo` needs the change's campaign). */
+  undo(who: Who, change: { campaignId: string; eventId: string }): Promise<void>;
+  /** Which database this run is on: for the failure message only. A scenario never branches on it. */
+  side: Side;
+}
+
+export interface Scenario {
+  /** The rule, in one plain sentence: the test's name on both sides. */
+  says: string;
+  /** The database rule the stand-in copies (a `private.*` function, a policy or a migration file), and the database test that proves it. */
+  mirrors: { rule: string; test: string };
+  run(ctx: ScenarioContext): Promise<void>;
+}
+
+/** A scenario file's exports: one group's list. */
+export interface ScenarioFile {
+  scenarios: Scenario[];
+}
+
+/** Every scenario of the files a runner's `import.meta.glob` found, in file order, each named by its file and sentence. */
+export function collectScenarios(files: Record<string, ScenarioFile>): Array<[string, Scenario]> {
+  return Object.keys(files)
+    .sort()
+    .flatMap((path) => files[path]!.scenarios.map((scenario) => [`${path.split('/').pop()!.replace('.scenario.ts', '')}: ${scenario.says}`, scenario] as [string, Scenario]));
+}
+
+/** What a runner gives the context: its people, each person's own signed-in database, the stored rows, and its builder. */
+export interface ScenarioDatabase {
+  side: Side;
+  userId(who: Who): string;
+  /** The person's own client, signed in as them. */
+  signIn(who: Who): Db;
+  stored(table: TableName, match: Row): Promise<Row[]>;
+  build: SceneBuilder;
+}
+
+const registry = createAppRegistry();
+
+/** The context both runners hand a scenario: only how a person signs in and how rows are kept differ by side. */
+export function scenarioContext(database: ScenarioDatabase): ScenarioContext {
+  // Each person reads on their own device: no signed link one person's read cached reaches another's (src/core/files.ts).
+  const person = async (who: Who) => {
+    forgetFileLinks();
+    const db = database.signIn(who);
+    const user = await loadCurrentUser(db);
+    if (!user) throw new Error(`${who} isn't signed in (${database.side})`);
+    return { db, user };
+  };
+  return {
+    build: database.build,
+    who: (who) => ({ userId: database.userId(who) }),
+    async as(who, command, input) {
+      const { db, user } = await person(who);
+      const done = await runCommand(registry, db, user, command, input);
+      if (!done.ok) throw new Error(`${who} could not run ${command.name} (${database.side}): ${done.reason}, ${done.message}`);
+      return done.value;
+    },
+    async refused(who, command, input) {
+      const { db, user } = await person(who);
+      const done = await runCommand(registry, db, user, command, input);
+      expect(done.ok ? 'allowed' : done.reason, `${who} running ${command.name} (${database.side})`).toBe('not-allowed');
+    },
+    async read(who, load) {
+      const { db, user } = await person(who);
+      return load(db, user);
+    },
+    stored: (table, match) => database.stored(table, match),
+    async undo(who, change) {
+      const { db, user } = await person(who);
+      const done = await undoEvent(registry, db, user, change.campaignId, change.eventId, null);
+      if (!done.ok) throw new Error(`${who} could not undo (${database.side}): ${done.message}`);
+    },
+    side: database.side,
+  };
+}
