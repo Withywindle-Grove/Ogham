@@ -307,6 +307,41 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(readFileSync(out, 'utf8')).toBe('a real test failed\nto stderr\n');
   });
 
+  // A commit can land with no Checked-tree trailer, said at the start of a run of about 20 minutes, so no builder read
+  // it (log words, the rest retro, finding 2). The slot says it again as the output's last line, and in the times log
+  // after the `out` line, and leaves the `end` and `out` lines as they were.
+  it('repeats a lost trailer as the last line and in the log after the out line', () => {
+    const { repo, env, run, log } = setUp();
+    mkdirSync(join(repo, 'hooks'));
+    const said = 'No Checked-tree trailer for this commit: an untracked file (stray.txt) took part in its check. A merge of it will run the full check.';
+    writeFileSync(join(repo, 'hooks', 'pre-commit'), `#!/bin/sh\necho "${said}" >&2\necho "check: passed"\n`);
+    chmodSync(join(repo, 'hooks', 'pre-commit'), 0o755);
+    execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
+    writeFileSync(join(repo, 'a.txt'), 'a');
+    execFileSync('git', ['add', 'a.txt'], { cwd: repo, env });
+    const result = run('git', 'commit', '-qm', 'a');
+    expect(result.status).toBe(0);
+    expect(result.stdout.trimEnd().split('\n').at(-1)).toBe(`check-slot: ${said}`);
+    const lines = log().trim().split('\n');
+    const end = lines.findIndex((line) => / end .* rc=0 secs=\d+ /.test(line));
+    expect(lines[end]).toMatch(new RegExp(` end ogham-check.lock rc=0 secs=[0-9]+ ${repo}$`));
+    expect(lines[end + 1]).toMatch(/^\S+ out ogham-check.lock \S+$/);
+    expect(lines[end + 2]).toMatch(new RegExp(`^\\S+ note ogham-check.lock ${said.replace(/[().]/g, '\\$&')} ${repo}$`));
+  });
+
+  // A commit that keeps its trailer gets no such line.
+  it('adds no trailer line when the commit kept its trailer', () => {
+    const { repo, env, run, log } = setUp();
+    mkdirSync(join(repo, 'hooks'));
+    writeFileSync(join(repo, 'hooks', 'pre-commit'), '#!/bin/sh\necho "check: passed"\n');
+    chmodSync(join(repo, 'hooks', 'pre-commit'), 0o755);
+    execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
+    const result = run('git', 'commit', '--allow-empty', '-qm', 'a');
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('No Checked-tree trailer');
+    expect(log()).not.toContain(' note ');
+  });
+
   // A command can leave a child running that still holds its output (a test worker, a watcher): the slot must not wait
   // for it, or the end line never comes and the lock stays held, blocking every other worker. The run ends when the
   // command does, with its end line written and the lock free.

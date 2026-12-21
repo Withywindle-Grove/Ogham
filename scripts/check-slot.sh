@@ -138,6 +138,18 @@ run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with it
   local now
   now=$(date -u +%T)
   printf '%s\n%s\n' "$now end ${s##*/} rc=$rc secs=$(($(date +%s) - start)) $PWD" "$now out ${s##*/} $out" >>"$LOG"
+  # A commit or merge that landed with no Checked-tree trailer says so at the start of a long run, where no builder
+  # reads it (log words, the rest retro, finding 2): say it again as the last line, and on a `note` line after the
+  # `out` line. The `end` and `out` lines keep their form: builders wait on them. A docs-only commit never gets a
+  # trailer, so it gets no note.
+  if [ "$rc" = 0 ] && [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; } && [ "${s##*/}" != "docs-only" ]; then
+    local lost
+    lost=$(grep -m1 -o 'No Checked-tree trailer.*' "$out" 2>/dev/null)
+    if [ -n "$lost" ]; then
+      echo "check-slot: $lost"
+      echo "$now note ${s##*/} $lost $PWD" >>"$LOG"
+    fi
+  fi
   exit $rc
 }
 

@@ -1,5 +1,7 @@
 # Dependencies and builds
-node_modules/
+# No slash: a linked node_modules (a second worktree) must be ignored like the folder, or a commit loses its
+# Checked-tree trailer (scripts/checked-tree.mjs; log words, the rest retro, finding 2).
+node_modules
 dist/
 .vite/
 
