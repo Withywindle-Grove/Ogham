@@ -1,7 +1,7 @@
 # Intent: update the packs for the new Scene
 
 Author: Francis, compiled by Claude · Date: 2026-12-21 · Status: accepted ("We'll update the packs when usage resets", 2026-12-21 17:30 UTC; "Intents now", 20:54 UTC)
-Loop 3 of 3 in Francis's plan of 21 Dec: (1) the Scene build, (2) the pack format for the Scene, (3) the pack updates.
+Loop 3 of 3 in Francis's order of 21 Dec (21:00 UTC: "Pack format then scene build then pack updates"): (1) the pack format for the Scene, (2) the Scene build, (3) the pack updates.
 
 ## Francis's words
 
@@ -15,7 +15,7 @@ The packs in use were built before the new Scene. They hold none of the new fiel
 
 ## Outcome
 
-- Each pack in use is rebuilt with the pack creator of loop 2, passes the checker with the new fields, and is imported again.
+- Each pack in use is rebuilt with the pack creator of loop 1, passes the checker with the new fields, and is imported again.
 - The notes that the old import wrote (a quote or a source) are taken out of stored places; the GM's own words stay.
 - The table plays its next session on the new Scene with rebuilt packs.
 
@@ -26,14 +26,14 @@ The packs in use were built before the new Scene. They hold none of the new fiel
 
 ## Constraints
 
-- **Order.** Starts after loop 2's fields, checker and import are on `main`. The notes clean-up runs only after the import has stopped writing notes (loop 2), or it is refilled at the next import.
+- **Order.** Starts after the Scene build (loop 2) is on `main`; the pack format (loop 1) is on `main` before it. The notes clean-up runs only after the import has stopped writing notes (loop 1), or it is refilled at the next import.
 - **Migration (Home One).** The notes clean-up changes stored data. CLAUDE.md asks for Francis's explicit OK, with what it removes said in plain words: the spec says which notes it removes and how it tells a pack's text from the GM's own words; Francis confirms at the spec's sitting. Then TEST first, then his MAIN push.
 - **Usage.** A rebuild is a large job; it starts when Francis's usage allows (his words above). One pack at a time; the first one's result goes to him before the next.
 - Hard rule 2: nothing from a book enters Ogham. Hard rule 4: the clean-up is a recorded change, not a silent erase; the spec says how (a reversing event, or a named deletion exception ruled by the design agent).
 
 ## Out of scope
 
-- The pack format, the checker and the import (loop 2). The Scene's screens (loop 1).
+- The pack format, the checker and the import (loop 1). The Scene's screens (loop 2).
 - New packs from new books.
 
 ## Open questions

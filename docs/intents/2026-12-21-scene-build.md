@@ -1,7 +1,7 @@
 # Intent: build the new Scene (GM, player, phone)
 
 Author: Francis, compiled by Claude · Date: 2026-12-21 · Status: accepted (Francis approved the whole wireframe, 2026-12-21 20:52 UTC; "Intents now", 20:54 UTC)
-Loop 1 of 3 in Francis's plan of 21 Dec: (1) the Scene build, (2) the pack format for the Scene, (3) the pack updates.
+Loop 2 of 3 in Francis's order of 21 Dec (21:00 UTC: "Pack format then scene build then pack updates"): (1) the pack format for the Scene, (2) the Scene build, (3) the pack updates.
 
 ## Francis's words
 
@@ -29,12 +29,12 @@ At the table the Scene asked too much reading and too many taps. The GM read a r
 
 - Hard rules 3 (every tap is a command with `can()`), 4 (Destroy and roll back are reversing events), 5 (row-level security hides every unshown row, picture and true/false mark), 7 (tokens only), 10 (undo over confirm; no disabled button).
 - **Migrations (Home One).** Likely new stored state: what the GM has shown (book rows, magic item rows, pictures), votes, notifications and their put-away state, suggestions to the caller, hooks archived and rumours heard, the Region's Encounters and Resting switches. Removing travelling in darkness (S2-7) needs a check of stored values first. The spec lists each migration; each goes to Home One.
-- **Order.** The pieces that read new pack fields (the anchored book text, Region Knowledge and Rules, encounter rules by level, ways on with times, stacks, NPC gear, magic item rows, pictures) wait for loop 2's fields in 07 on `main`. The rest (header, tiles, sheets, votes, notifications, Give, phone) can build first. The Scene advance loop (`2026-12-20-arch-scene-advance.md`) also rewrites `SceneTime.tsx`: the Scene build's tickets on that file start after it merges.
+- **Order.** This loop starts after loop 1 (the pack format) is on `main`, so every piece reads the new fields (the anchored book text, Region Knowledge and Rules, encounter rules by level, ways on with times, stacks, NPC gear, magic item rows, pictures). The Scene advance loop (`2026-12-20-arch-scene-advance.md`) also rewrites `SceneTime.tsx`: the Scene build's tickets on that file start after it merges.
 - **Known build fixes from the phone audit** (true at all sizes): breadcrumb links 44 px tall; creature stat labels 4.37:1 in light mode; "Party here" 2.89:1 in light mode; the selected "Hooks · N" pill 2.96:1 in dark mode; the Move on tile's words use `--on-accent` in dark mode. The tile row "Roll for weather" must shrink before it wraps.
 
 ## Out of scope
 
-- The pack format and the pack checker (loop 2). Rebuilding the packs and cleaning stored place notes (loop 3).
+- The pack format and the pack checker (loop 1). Rebuilding the packs and cleaning stored place notes (loop 3).
 - Ad-hoc encounters ("Under construction" in the wireframe). The Messages button (hidden until Francis says).
 
 ## Open questions

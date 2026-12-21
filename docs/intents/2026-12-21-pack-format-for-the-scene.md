@@ -1,7 +1,7 @@
 # Intent: the pack format for the new Scene (pack creator changes)
 
 Author: Francis, compiled by Claude · Date: 2026-12-21 · Status: accepted (Francis approved the pack needs, 2026-12-21 17:30 UTC, and the whole wireframe, 20:52 UTC; "Intents now", 20:54 UTC)
-Loop 2 of 3 in Francis's plan of 21 Dec: (1) the Scene build, (2) the pack format for the Scene, (3) the pack updates.
+Loop 1 of 3 in Francis's order of 21 Dec (21:00 UTC: "Pack format then scene build then pack updates"): (1) the pack format for the Scene, (2) the Scene build, (3) the pack updates.
 
 ## Francis's words
 
@@ -22,7 +22,7 @@ The new Scene shows the book's own words and acts on its rows, boxes and tables.
 ## Touches
 
 - `docs/07-content-packs.md`, `docs/pack-checker.md`, `docs/11-modelling-gaps.md` (G-304 to G-312 closed), the pack checker, the import (`src/modules/expedition/placeFromPack.ts` and its neighbours), `.claude/skills/pack-creation/` and its roles.
-- No screen: the Scene build (loop 1) draws these fields.
+- No screen: the Scene build (loop 2) draws these fields.
 
 ## Constraints
 
@@ -30,12 +30,12 @@ The new Scene shows the book's own words and acts on its rows, boxes and tables.
 - Hard rule 5: a hidden row, a magic item's true name, a rumour's true/false mark and the "may suit" line never reach a player.
 - Old packs still pass the checker and still import: each new field is optional, and its absence is a warning where the Scene needs it.
 - **Migrations (Home One).** If the import keeps a new field in its own column or table (for example area and region Knowledge and Rules, or the shown state of anchored rows), the spec lists the migration and it goes to Home One. The spec states which.
-- **Order.** This loop's spec comes first: it sets the field names that loop 1 reads and loop 3 builds. Mockup: none (data and logic only).
+- **Order.** This loop comes first: it sets the field names that loop 2 reads and loop 3 builds. Mockup: none (data and logic only).
 
 ## Out of scope
 
 - Rebuilding any pack, and cleaning the place notes already stored (loop 3).
-- Any screen (loop 1).
+- Any screen (loop 2).
 
 ## Open questions
 
