@@ -85,6 +85,7 @@ function patchTargetsIn(tables: LibraryTables, packId: unknown, counts: (campaig
     new Set([packId, ...tables.campaign_packs.filter((cp) => campaigns.includes(cp.campaign_id) && keep(cp.campaign_id)).map((cp) => cp.pack_id)]);
   // Like private.item_readable since hd-2 (…_dec_hd2_ways_on_read.sql): every campaign that counts must have the item,
   // not any one of them (a campaign's own answer, campaign_library, counts only itself).
+  // mirrors: private.item_readable from 20261111190000_dec_hd2_ways_on_read.sql
   const counted = campaigns.filter(counts);
   const hasItem = (campaignId: unknown, id: string) =>
     tables.library_entries.some((e) => e.kind === 'item' && e.pack_entry_id === id && tables.campaign_packs.some((cp) => cp.campaign_id === campaignId && cp.pack_id === e.pack_id));
