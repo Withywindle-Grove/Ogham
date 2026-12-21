@@ -2,7 +2,7 @@
 // own ids of the same blanks as the database (…_kpg_old_id_blanks.sql), and those are every blank the app's .trim()
 // takes, so a padded id the app reads as a claim is one in the database and in the stand-in.
 import { describe, expect, it } from 'vitest';
-import { SQL_BLANKS, trimBlanks } from './fakeDb.ts';
+import { SQL_BLANKS, trimBlanks } from './fakeDb/library.ts';
 
 /** The migration that sets the blanks, as text (none yet before it is written). */
 const migrations = import.meta.glob<string>('../../supabase/migrations/*_kpg_old_id_blanks.sql', { query: '?raw', import: 'default', eager: true });
