@@ -137,7 +137,7 @@ import {
 import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { lightDueIn, lightItemTitle, loadPartyLightRows, type CharacterLight, type PartyLight } from '../modules/expedition/lightPlay.ts';
 import { engineStatuses, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
-import { answerOf, answerRest, callRest, flipped, forcedRestGroups, pushedOn, restArg, restFlows, type RestFlow } from '../modules/expedition/restFlow.ts';
+import { answerOf, answerRest, callRest, flipped, forcedRestGroups, pushedOn, restArg, restAwaitsAnswers, restFlows, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { RestPanel, RestPrompt, RestRule, type RestLine } from './RestPrompt.tsx';
 import { PromptSlot } from './PromptSlot.tsx';
@@ -2908,8 +2908,9 @@ export function SceneTime({
         };
       })
     : [];
+  // A rest everyone has answered waits for no one (#1505): its item leaves; an open sheet stays (restSheetFlow).
   const restItems: WaitingSourceItem[] = waitingOn
-    ? restViews.map((flow): WaitingSourceItem => {
+    ? restViews.filter(restAwaitsAnswers).map((flow): WaitingSourceItem => {
         const id = `rest:${flow.group}`;
         const title = `${splitFlows ? `${groupName(flow.group)}: ` : ''}Rest is due`;
         const words = `${restDay ? 'A rest day. ' : ''}${flow.answered} of ${flow.members.length} answered.`;
