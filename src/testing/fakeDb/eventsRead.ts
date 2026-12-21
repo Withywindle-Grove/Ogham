@@ -68,7 +68,10 @@ const isJoinEvent = (e: Row) =>
 
 /**
  * Like private.lines_absorbing: the line, then each stack it was merged into. A whole line moved onto a same-name stack
- * is removed in the same request that raises the stack's count, and the stack may itself be merged on.
+ * is removed in the same request that raises the stack's count, and the stack may itself be merged on. This copies its
+ * fix 3 (…_pack10b_fix3_1034_face_word_and_hidden_lines.sql); the newest is fix 4,
+ * 20261220090000_pack10b_fix4_1034_undone_split_and_partial_undo.sql (a part put back by the Undo of its split), not yet
+ * copied here (#1542).
  */
 export function linesAbsorbing(events: Row[], line: unknown): Set<unknown> {
   const found = new Set<unknown>([line]);

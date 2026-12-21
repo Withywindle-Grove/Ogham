@@ -1,15 +1,16 @@
 // SC-5, a hidden item's earlier log lines (spec docs/specs/shared-scenarios.md; #1034 and #1033, review of PR 1060
 // finding 2; #1062; hard rule 5): once the GM hides what was told of an item, or undoes the tell, the log lines that held
 // it then are the GM's. Both directions: no player's read holds the true name, the GM reads every line, and a line made
-// after the hide stays the players'. The item is made with the app's `addItem` command after the GM imports and
+// after the hide stays the players'. A tell's Undo makes its own line and every line on the item after it (a removal,
+// that removal's Undo, a tell made again) the GM's. The item is made with the app's `addItem` command after the GM imports and
 // attaches the invented pack, never by the builder, so the database's own copy rule runs; Undo goes through `ctx.undo`.
 import { expect } from 'vitest';
-import { loadLog, loadLogNames, type LogEvent } from '../../core/events.ts';
+import type { LogEvent } from '../../core/events.ts';
 import { addItem, moveItem, removeItem, tellItem, untellItem, type CarrierRef, type LineRef } from '../../modules/inventory/inventory.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { STILLED_HERON_RING, inventedPack } from './inventedPack.ts';
-import type { Scenario, ScenarioContext, Who } from './scenario.ts';
+import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
   rule: 'private.gm_only_event, last in supabase/migrations/20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql, read by the policy "events: read what you may see"',
@@ -52,29 +53,15 @@ async function toldRemovedAndBack(ctx: ScenarioContext): Promise<Ring> {
   const ring: Ring = { campaignId: campaign.id, lineId: line.id, wren, ash };
   await ctx.as('gm', tellItem, { line: refOf(ring), fact: 'name' });
   await ctx.as('playerA', removeItem, { line: refOf(ring), qty: 1, of: 1 });
-  await ctx.undo('gm', { campaignId: ring.campaignId, eventId: await newestLine(ctx, ring, 'inventory.remove') });
+  await ctx.undo('gm', { campaignId: ring.campaignId, eventId: await ringLine(ctx, ring, 'inventory.remove') });
   return ring;
 }
 
 /** The ring as a command names it, on Wren (no version: the change does not depend on a copy). */
 const refOf = (ring: Ring, carrier: CarrierRef = ring.wren): LineRef => ({ id: ring.lineId, carrier });
 
-/** The newest log line of one type on the ring, as the GM's table keeps it (the line Undo from the log takes back). */
-async function newestLine(ctx: ScenarioContext, ring: Ring, type: string): Promise<string> {
-  const lines = await ctx.stored('events', { campaign_id: ring.campaignId, target_table: 'inventory_lines', target_id: ring.lineId, type });
-  const newest = [...lines].sort((a, b) => Number(b.seq) - Number(a.seq))[0];
-  if (!newest) throw new Error(`No ${type} line (${ctx.side})`);
-  return String(newest.id);
-}
-
-/** The person's log (every level) and the log's names, as their device reads them. */
-async function logRead(ctx: ScenarioContext, who: Who, campaignId: string): Promise<{ events: LogEvent[]; all: string }> {
-  const read = await ctx.read(who, async (db, user) => ({ log: await loadLog(db, campaignId, { verbose: true }), names: await loadLogNames(db, campaignId, user.id) }));
-  const all = JSON.stringify(read, (_key, value: unknown) => (value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value] : value));
-  return { events: read.log?.events ?? [], all };
-}
-
-const leaksIn = (read: string, secrets: readonly string[]) => secrets.filter((word) => read.includes(word));
+/** The newest log line of one type on the ring (the line Undo from the log takes back). */
+const ringLine = (ctx: ScenarioContext, ring: Ring, type: string) => newestLine(ctx, { campaignId: ring.campaignId, table: 'inventory_lines', id: ring.lineId }, type);
 
 /** The types of the person's log lines on the ring. */
 const typesOn = (events: LogEvent[], ring: Ring) => events.filter((e) => e.targetTable === 'inventory_lines' && e.targetId === ring.lineId).map((e) => e.type);
@@ -104,16 +91,27 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "once the GM undoes a tell, the lines made between the tell and its Undo (the removal and its Undo) hold the true name for no player, and the GM reads them",
+    says: "once the GM undoes a tell, its line and the lines made after it (the removal, its Undo, a tell made again) hold the true name for no player, and the GM reads them",
     mirrors,
     async run(ctx) {
       const ring = await toldRemovedAndBack(ctx);
+      const firstTell = await ringLine(ctx, ring, 'inventory.tell');
+      // On the real database, the removal's Undo puts the line back with a new insert (`undo_restore_drops`), and the copy
+      // trigger, `private.copy_item_details`, runs on that insert: a line from an entry that starts unidentified comes back
+      // as its face (identified false), as if never told. The first tell's Undo would then be refused ("That's changed
+      // since": the line is no longer as the tell left it), so the GM tells the name again first, and the first tell's
+      // Undo finds the line told. The stand-in's Undo puts the line back as the log kept it, told (drift line 2026-12-21,
+      // #1542), so it needs no second tell; the branch reads the stored line, never the side.
+      const [back] = await ctx.stored('inventory_lines', { id: ring.lineId });
+      if (back?.identified === false) await ctx.as('gm', tellItem, { line: refOf(ring), fact: 'name' });
       expect(leaksIn((await logRead(ctx, 'playerA', ring.campaignId)).all, TRUE_NAME), `before the tell's Undo, Player A's log holds the true name told then (${ctx.side})`).toEqual(TRUE_NAME);
-      await ctx.undo('gm', { campaignId: ring.campaignId, eventId: await newestLine(ctx, ring, 'inventory.tell') });
+      await ctx.undo('gm', { campaignId: ring.campaignId, eventId: firstTell });
       for (const who of PLAYERS) {
         const { events, all } = await logRead(ctx, who, ring.campaignId);
         expect(leaksIn(all, TRUE_NAME), `${who} reads no true name after the tell's Undo (${ctx.side})`).toEqual([]);
-        expect(typesOn(events, ring), `${who} reads none of the lines between the tell and its Undo (${ctx.side})`).not.toContain('inventory.remove');
+        const types = typesOn(events, ring);
+        expect(types, `${who} reads not the undone tell, nor a tell made after it (${ctx.side})`).not.toContain('inventory.tell');
+        expect(types, `${who} reads not the removal made after the tell (${ctx.side})`).not.toContain('inventory.remove');
       }
       const gm = await logRead(ctx, 'gm', ring.campaignId);
       expect(typesOn(gm.events, ring), `the GM reads the tell and the removal (${ctx.side})`).toEqual(expect.arrayContaining(['inventory.tell', 'inventory.remove']));

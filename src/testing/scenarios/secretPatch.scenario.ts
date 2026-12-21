@@ -12,7 +12,7 @@ import { readEntries, rowsOf } from '../../modules/library/entryRead.ts';
 import { importPack, updatePack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import { INVENTED_PACK } from './inventedPack.ts';
-import type { Scenario, ScenarioContext, Who } from './scenario.ts';
+import { leaksIn, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
   rule: 'private.patch_hides_target_field and the policy on library_entries (supabase/migrations/20261212130000_kpg_patch_old_id.sql, 20261212220000_kpg_patch_old_id_per_pack.sql, newest in 20261212234500_kpg_old_id_whole_entry.sql; ids trimmed in 20261213030000_kpg_old_id_blanks.sql)',
@@ -92,8 +92,6 @@ async function patchesRead(ctx: ScenarioContext, who: Who, put: Patched): Promis
   const read = await packRead(ctx, who, put);
   return read.entries.map((e) => JSON.stringify(e.data)).filter((data) => data.includes('"match"'));
 }
-
-const leaksIn = (read: string, words: readonly string[]) => words.filter((word) => read.includes(word));
 
 export const scenarios: Scenario[] = [
   {
