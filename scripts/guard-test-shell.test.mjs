@@ -10,9 +10,12 @@
 //      other move stays blocked, and so does any move git can't answer for (log words rest retro, finding 3).
 //   7. `rm` of a test file that git does not track and that no commit of any branch holds goes through; a file git
 //      tracks or once held, a folder, a wildcard, `-r`, a `cd`, or no answer from git stays blocked (the same finding).
-//   8. With real git in a throwaway repository, the two new cases read git's answers as the fake ones say.
+//   8. With real git in a throwaway repository, the two new cases read git's answers as the fake ones say, a name in
+//      another case counts as the same name, and a linked file or folder is not let through.
+//   9. The two cases go through only as the whole command on one line, with plain paths that resolve to themselves:
+//      each command shape the review of PR 1572 found (findings 1-5) is blocked.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -21,9 +24,10 @@ import { withoutGitVariables } from './git-test-env.mjs';
 
 /**
  * A made-up disk and git for the move and rm cases: `files` on disk, `tracked` in the index, `committed` in some
- * branch, `ignored` by git, all repo-relative under /w. A git answer given as null stands for git failing.
+ * branch, `ignored` by git, all repo-relative under /w. `links` maps a linked path to where it leads; `configs` is the
+ * runners' config text. `git: false` stands for git failing.
  */
-function fakeWorld({ files = [], tracked = files, committed = tracked, ignored = [], branch = 'claude/x', git = true } = {}) {
+function fakeWorld({ files = [], tracked = files, committed = tracked, ignored = [], branch = 'claude/x', git = true, links = {}, configs = '' } = {}) {
   const top = resolve('/w');
   const rel = (path) => relative(top, resolve(top, path)).split('\\').join('/');
   const inside = (path) => !rel(path).startsWith('..');
@@ -34,6 +38,12 @@ function fakeWorld({ files = [], tracked = files, committed = tracked, ignored =
     read: () => '',
     isFile: (path) => files.includes(rel(path)),
     top: (path) => (git && inside(path) ? top : undefined),
+    canonical: (path) => {
+      const at = rel(path);
+      const link = Object.keys(links).find((from) => at === from || at.startsWith(`${from}/`));
+      return link ? resolve(top, links[link] + at.slice(link.length)) : resolve(path);
+    },
+    runnerConfigs: () => (git ? configs : undefined),
     repoPath: (path) => (git && inside(path) ? rel(path) : undefined),
     branch: () => (git ? branch : undefined),
     tracked: answer(tracked),
@@ -42,7 +52,8 @@ function fakeWorld({ files = [], tracked = files, committed = tracked, ignored =
   };
 }
 
-const run = (command) => decide({ tool_name: 'Bash', tool_input: { command } });
+// Review of PR 1572, nit 9: the older cases ask a made-up, empty world, not the real disk and git.
+const run = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, fakeWorld());
 
 describe('the test files by shell guard', () => {
   // Purpose 1.
@@ -148,8 +159,7 @@ describe('the test files by shell guard', () => {
   it.each([
     'git mv src/log/a.test.ts src/words/a.test.ts',
     'git mv ./src/log/a.test.ts src/log/kept.test.ts',
-    'git -C /w mv src/log/a.test.ts src/words/a.test.ts',
-    'npm run check:quick && git mv src/log/a.test.ts src/words/a.test.ts',
+    'git mv  src/log/a.test.ts  src/words/a.test.ts ',
   ])('lets the test move %s through', (command) => {
     expect(moved(command)).toBeNull();
   });
@@ -176,8 +186,16 @@ describe('the test files by shell guard', () => {
     ['a cd in the command', 'cd /other && git mv src/log/a.test.ts src/words/a.test.ts'],
     ['a later write in the chain', "git mv src/log/a.test.ts src/words/a.test.ts && sed -i 's/a/b/' src/words/a.test.ts"],
     ['a source outside the repo', 'git mv /elsewhere/src/a.test.ts src/words/a.test.ts'],
-  ])('blocks a test move with %s', (_name, command) => {
-    expect(moved(command)).toBe(MESSAGE);
+    ['-C before mv', 'git -C /w mv src/log/a.test.ts src/words/a.test.ts'],
+    ['a harmless command before it', 'npm run check:quick && git mv src/log/a.test.ts src/words/a.test.ts'],
+    ['a name a runner config names', 'git mv src/log/a.test.ts src/words/a.test.ts', { configs: "testMatch: /a\\.test\\.ts$/" }],
+  ])('blocks a test move with %s', (_name, command, options = {}) => {
+    expect(moved(command, moveWorld(options))).toBe(MESSAGE);
+  });
+
+  it('lets a move through when the runner configs name only other files (nit 6, the other side)', () => {
+    const world = moveWorld({ configs: "testMatch: /saveBonusTile\\.spec\\.ts$/ // alpha.test.ts, data" });
+    expect(moved('git mv src/log/a.test.ts src/words/a.test.ts', world)).toBeNull();
   });
 
   it('blocks a test move on a fix branch, a detached HEAD, a target git tracks in another case, and when git fails', () => {
@@ -203,9 +221,7 @@ describe('the test files by shell guard', () => {
   it.each([
     'rm src/log/tmp.test.ts',
     'rm -f src/log/tmp.test.ts src/log/tmp2.test.ts',
-    'rm -- src/log/tmp.test.ts',
     'rm src/log/tmp.test.ts /tmp/notes.txt',
-    'npx vitest run src/log/tmp.test.ts; rm src/log/tmp.test.ts',
   ])('lets %s through', (command) => {
     expect(removed(command)).toBeNull();
   });
@@ -223,12 +239,59 @@ describe('the test files by shell guard', () => {
     ['a name Windows reads without its last dot', 'rm src/log/a.test.ts.'],
     ['a cd in the command', 'cd ../other && rm src/log/tmp.test.ts'],
     ['git rm of a live test', 'git rm src/log/a.test.ts'],
+    ['--', 'rm -- src/log/tmp.test.ts'],
+    ['-v', 'rm -v src/log/tmp.test.ts'],
+    ['a command before it', 'npx vitest run src/log/tmp.test.ts; rm src/log/tmp.test.ts'],
   ])('blocks rm of %s', (_name, command) => {
     expect(removed(command)).toBe(MESSAGE);
   });
 
   it('blocks rm of a throwaway test when git gives no answer', () => {
     expect(removed('rm src/log/tmp.test.ts', rmWorld({ git: false }))).toBe(MESSAGE);
+  });
+
+  // Purpose 9 (review of PR 1572, findings 1-5): src/log/tmp.test.ts is a throwaway the guard would let rm take, and
+  // src/log/a.test.ts a live test it would let git mv move; src/zz is a linked folder that leads to src/log, and
+  // src/zz/a.test.ts is how git, asked by the written path, sees the live test: on disk, never tracked.
+  const holeWorld = () =>
+    fakeWorld({
+      files: ['src/log/a.test.ts', 'src/log/tmp.test.ts', 'src/zz/a.test.ts', 'src/log/x/a.test.ts'],
+      tracked: ['src/log/a.test.ts'],
+      links: { 'src/zz': 'src/log', 'src/dz': 'docs' },
+    });
+  it.each([
+    ['1, an rm continued over lines', 'rm -f src/log/tmp.test.ts \\\n src/log/a.test.ts'],
+    ['1, a second line', 'rm src/log/tmp.test.ts\nrm src/log/a.test.ts'],
+    ['2, a backslash in a move target', 'git mv src/log/a.test.ts src/.\\./docs/a.test.ts'],
+    ['2, a backslash in an rm path', 'rm src/log/x/.\\./tmp.test.ts'],
+    ['2, a Windows path', 'rm src\\log\\tmp.test.ts'],
+    ['3, a new fix branch before the move', 'git switch -c fix-1234-zz && git mv src/log/a.test.ts src/log/a2.test.ts'],
+    ['3, a checkout to a fix branch before the move', 'git checkout -b fix-9-zz && git mv src/log/a.test.ts src/log/a2.test.ts'],
+    ['3, a fix branch after the move', 'git mv src/log/a.test.ts src/log/a2.test.ts && git switch -c fix-9-zz'],
+    ['4, a cd inside braces', '{ cd .claude/worktrees/w1; rm src/log/tmp.test.ts; }'],
+    ['4, a cd inside an if', 'if [ -d sub ]; then cd sub; fi; rm src/log/tmp.test.ts'],
+    ['4, a cd after a background job', 'true & cd sub && rm src/log/tmp.test.ts'],
+    ['4, command cd', 'command cd sub && rm src/log/tmp.test.ts'],
+    ['4, builtin cd', 'builtin cd docs && git mv src/log/a.test.ts src/words/a.test.ts'],
+    ['4, Set-Location', 'Set-Location sub; rm src/log/tmp.test.ts'],
+    ['4, sl', 'sl docs; git mv src/log/a.test.ts src/words/a.test.ts'],
+    ['4, chdir', 'chdir docs; rm src/log/tmp.test.ts'],
+    ['4, git variables before the verb', 'GIT_DIR=/elsewhere/.git GIT_WORK_TREE=/elsewhere git mv src/log/a.test.ts src/words/a.test.ts'],
+    ['4, env -C', 'env -C docs git mv src/log/a.test.ts src/words/a.test.ts'],
+    ['4, a redirect after it', 'rm src/log/tmp.test.ts 2>/dev/null'],
+    ['5, an rm through a linked folder', 'rm src/zz/a.test.ts'],
+    ['5, a parent step after a linked folder', 'rm src/zz/../a.test.ts'],
+    ['5, a move into a linked folder', 'git mv src/log/a.test.ts src/dz/a.test.ts'],
+  ])('blocks the review finding %s', (_name, command) => {
+    for (const tool_name of ['Bash', 'PowerShell']) {
+      expect(decide({ tool_name, tool_input: { command } }, holeWorld())).toBe(MESSAGE);
+    }
+  });
+
+  it('lets the plain forms of the same commands through, so each block above comes from its own shape', () => {
+    expect(decide({ tool_name: 'Bash', tool_input: { command: 'rm -f src/log/tmp.test.ts' } }, holeWorld())).toBeNull();
+    expect(decide({ tool_name: 'Bash', tool_input: { command: 'git mv src/log/a.test.ts src/log/a2.test.ts' } }, holeWorld())).toBeNull();
+    expect(decide({ tool_name: 'Bash', tool_input: { command: 'git mv src/log/a.test.ts src/words/a.test.ts' } }, holeWorld())).toBeNull();
   });
 
   // Purpose 8: the same two cases against real git, in a throwaway repository (GIT_* variables left out).
@@ -239,6 +302,7 @@ describe('the test files by shell guard', () => {
     mkdirSync(join(dir, 'src/log'), { recursive: true });
     writeFileSync(join(dir, 'src/log/a.test.ts'), "it('a', () => {});\n");
     writeFileSync(join(dir, 'src/log/old.test.ts'), "it('o', () => {});\n");
+    writeFileSync(join(dir, 'src/log/b.test.ts'), "it('b', () => {});\n");
     writeFileSync(join(dir, '.gitignore'), 'src/tmp/\n');
     git('init', '-q', '-b', 'main');
     git('add', '.');
@@ -259,6 +323,24 @@ describe('the test files by shell guard', () => {
       expect(real('git mv src/log/a.test.ts src/tmp/a.test.ts')).toBe(MESSAGE);
       git('checkout', '-q', '-b', 'fix-1-log');
       expect(real('git mv src/log/a.test.ts src/words/a.test.ts')).toBe(MESSAGE);
+      git('checkout', '-q', 'other');
+    });
+
+    // Review of PR 1572, nit 7: git is asked in any case, and a link is not a file.
+    it('blocks a target git tracks in another case, and rm of a name some commit held in another case', () => {
+      expect(real('git mv src/log/a.test.ts src/log/B.test.ts')).toBe(MESSAGE);
+      writeFileSync(join(dir, 'src/log/Old.test.ts'), "it('o', () => {});\n");
+      expect(real('rm src/log/Old.test.ts')).toBe(MESSAGE);
+      rmSync(join(dir, 'src/log/Old.test.ts'));
+    });
+
+    // Links need admin rights on Windows.
+    it.skipIf(process.platform === 'win32')('blocks rm of a linked test file and of a test through a linked folder', () => {
+      symlinkSync('tmp.test.ts', join(dir, 'src/log/link.test.ts'));
+      symlinkSync('log', join(dir, 'src/zz'));
+      expect(real('rm src/log/link.test.ts')).toBe(MESSAGE);
+      expect(real('rm src/zz/tmp.test.ts')).toBe(MESSAGE);
+      expect(real('rm src/log/tmp.test.ts')).toBeNull();
     });
   });
 });

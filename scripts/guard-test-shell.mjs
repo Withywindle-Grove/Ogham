@@ -16,27 +16,32 @@
 // (`isDeadTestFile`, scripts/guard-tests.mjs: every test names what a gone module exported), so dead code and its
 // tests leave in one commit.
 // And (log words rest retro, finding 3): two safe shapes go through, so a cloud thread can move a test beside its module
-// and clear away a throwaway test file it made itself:
-//   - `git mv <test file> <test file>` (only `-C <dir>` before `mv`): both names test files of the same kind (same
-//     folder group, same `.test.`/`.spec.` ending, letter for letter, so the runner still finds it), the target neither
-//     on disk, nor tracked in any case, nor ignored by git, and the branch not a fix branch. On a fix branch the move
-//     stays blocked: `guard-tests.mjs` would read the moved file as in no commit yet (gd-1) and let any edit through,
-//     and `guard-fix-commit.mjs` would read its tests as new plain ones. Later edits still go through Edit or Write.
-//   - `rm <file> …` (only `-f`, `-v`, `--`) where each test file named is a file on disk, untracked now, and in no commit
-//     of any branch, local or remote (`git log --all`, any case).
-// Neither holds with a wildcard, a variable, a folder, other options, or a `cd` anywhere in the command (the paths are
-// read from the hook's folder). When git gives no answer, the command is blocked.
+// and clear away a throwaway test file it made itself. Each goes through only as the whole command, on one line, with
+// nothing before the verb (review of PR 1572: a chain, a backslash, a `cd`, a word before the verb or a link each let a
+// live test through):
+//   - `git mv <a> <b>`: both names test files of the same kind (same folder group, same `.test.`/`.spec.` ending, letter
+//     for letter, so the runner still finds it), the source's name not named by a runner's config (Chromium runs one spec
+//     by name), the target neither on disk, nor tracked in any case, nor ignored by git, and the branch not a fix branch.
+//     On a fix branch the move stays blocked: `guard-tests.mjs` would read the moved file as in no commit yet (gd-1) and
+//     let any edit through, and `guard-fix-commit.mjs` would read its tests as new plain ones. Later edits still go
+//     through Edit or Write.
+//   - `rm [-f] <file> …`: each test file named is a file on disk (not a link), untracked now, and in no commit of any
+//     ref git holds here (`git log --all`, any case).
+// Each path is only letters, digits, `.`, `_`, `-` and `/`, does not start with `-`, has no `..` part, and resolves to
+// itself (no linked folder on the way: `canonicalPath`). When git gives no answer, the command is blocked.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { dirname, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { isDeadTestFile, isTestFile, runGit } from './guard-tests.mjs';
+import { canonicalPath, isDeadTestFile, isTestFile, runGit } from './guard-tests.mjs';
 
 export const MESSAGE =
   'Blocked: this command writes to a test file. Test files are changed only with the Edit or Write tool, so the test ' +
   'guard sees the change (CLAUDE.md, hard rules of every brief; retro of device copy two, finding 2). Use Edit or Write; ' +
-  'to put a test file back as the last commit holds it, Edit it back. To change a test any other way, stop and report ' +
-  'to the driver.';
+  'to put a test file back as the last commit holds it, Edit it back. Two shapes go through, each alone as the whole ' +
+  'command on one line, plain paths only: `git mv <test file> <new test file>` (same folder group and ending, not on a ' +
+  'fix branch) and `rm [-f] <file> …` of a test file you made that no branch holds. To change a test any other way, ' +
+  'stop and report to the driver.';
 
 /** The words of one command segment, quotes taken off; `quoted` lists the words that were in quotes. */
 function words(segment) {
@@ -93,18 +98,38 @@ function isDeadWord(word, world) {
   }
 }
 
-/** A path word with no wildcard, variable, quote-only character or Windows-dropped ending: read as written. */
-const isPlainWord = (word) => /^(?:[A-Za-z]:)?[\w./\\@+,-]+$/.test(word) && !/[. ]$/.test(word);
-
-/** The absolute path of a plain word, read from `base`. */
-const absolute = (base, word) => resolve(base, word.replace(/\\/g, '/'));
+/** A path of the one-line shape: letters, digits, `.`, `_`, `-` and `/` only, no leading `-`, no `..` part. */
+const isShapePath = (word) => /^(?!-)[A-Za-z0-9._/-]+$/.test(word) && !word.split('/').includes('..');
 
 /**
- * Whether `rm` may take this test file (log words rest retro, finding 3): a plain word naming a file on disk that git
- * does not track now and that no commit of any branch holds. Any question git can't answer blocks.
+ * The one-line shape the two safe cases need (review of PR 1572, findings 1-5), or null: the whole command is
+ * `git mv <a> <b>` or `rm [-f] <file> …`, words split by spaces, each path a shape path that resolves to itself from
+ * the real folder (no linked folder on the way). Anything else (a chain, a new line, a backslash, a `cd`, a word before
+ * the verb, a redirect, another option) is null, and the guard blocks as it did before.
+ */
+function shapeOf(command, world) {
+  const line = command.replace(/^ +| +$/g, '');
+  if (!/^[ A-Za-z0-9._/-]+$/.test(line)) return null;
+  const w = line.split(/ +/);
+  let shape = null;
+  if (w.length === 4 && w[0] === 'git' && w[1] === 'mv') shape = { verb: 'mv', paths: w.slice(2) };
+  else if (w[0] === 'rm') shape = { verb: 'rm', paths: w.slice(w[1] === '-f' ? 2 : 1) };
+  if (!shape || shape.paths.length === 0 || !shape.paths.every(isShapePath)) return null;
+  const cwd = world.cwd ?? process.cwd();
+  const real = world.canonical?.(cwd);
+  if (typeof real !== 'string') return null;
+  return shape.paths.every((path) => world.canonical(absolute(cwd, path)) === resolve(real, path)) ? shape : null;
+}
+
+/** The absolute path of a word, read from `base`. */
+const absolute = (base, word) => resolve(base, word);
+
+/**
+ * Whether `rm` may take this test file (log words rest retro, finding 3): a path of the one-line shape naming a file on
+ * disk that git does not track now and that no commit of any ref holds. Any question git can't answer blocks.
  */
 function isUnheldWord(word, world) {
-  if (!isPlainWord(word) || !isTestFile(word.replace(/\\/g, '/'))) return false;
+  if (!isTestFile(word)) return false;
   const path = absolute(world.cwd ?? process.cwd(), word);
   return world.isFile?.(path) === true && world.tracked?.(path) === false && world.committed?.(path) === false;
 }
@@ -116,25 +141,25 @@ const groupOf = (repoPath) => GROUPS.find((group) => repoPath.startsWith(group))
 const endingOf = (repoPath) => /\.(?:test|spec)\.[^/.]+$/.exec(repoPath)?.[0];
 
 /**
- * Whether `git <options> mv <args>` is a safe move of one test file (log words rest retro, finding 3): only `-C <dir>`
- * as git's own option; two plain words and no option after `mv`; both test files of the same group and ending; the
+ * Whether `git mv <from> <to>`, already of the one-line shape, is a safe move of one test file (log words rest retro,
+ * finding 3): both test files of the same group and ending; the source's name not named by a runner's config; the
  * target not on disk, not tracked in any case, not ignored, not under node_modules; the source a file git tracks; the
  * same repository; the branch not a fix branch. Any question git can't answer blocks.
  */
-function isSafeMove(options, args, world) {
-  let base = world.cwd ?? process.cwd();
-  for (let i = 0; i < options.length; i += 2) {
-    if (options[i] !== '-C' || !isPlainWord(options[i + 1] ?? '')) return false;
-    base = absolute(base, options[i + 1]);
-  }
-  if (args.length !== 2 || !args.every(isPlainWord)) return false;
-  const [from, to] = args.map((word) => absolute(base, word));
+function isSafeMove([fromWord, toWord], world) {
+  const base = world.cwd ?? process.cwd();
+  const [from, to] = [absolute(base, fromWord), absolute(base, toWord)];
   const [fromRepo, toRepo] = [world.repoPath?.(from), world.repoPath?.(to)];
   if (typeof fromRepo !== 'string' || typeof toRepo !== 'string') return false;
   if (world.top?.(from) !== world.top?.(to)) return false;
   if (!isTestFile(fromRepo) || !isTestFile(toRepo) || /(?:^|\/)node_modules\//.test(toRepo)) return false;
   const group = groupOf(fromRepo);
   if (!group || group !== groupOf(toRepo) || !endingOf(fromRepo) || endingOf(fromRepo) !== endingOf(toRepo)) return false;
+  // Review of PR 1572, nit 6: Chromium runs `saveBonusTile.spec.ts` by name; a renamed one would run nowhere.
+  const name = fromRepo.split('/').pop().slice(0, -endingOf(fromRepo).length);
+  const configs = world.runnerConfigs?.(from);
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (typeof configs !== 'string' || new RegExp(`(?<![\\w-])${escaped}(?![\\w-])`).test(configs)) return false;
   const branch = world.branch?.(from);
   if (typeof branch !== 'string' || branch === '' || branch === 'HEAD' || /^fix-/i.test(branch)) return false;
   if (world.isFile?.(from) !== true || world.tracked?.(from) !== true) return false;
@@ -163,7 +188,7 @@ function writesTest(segment, world, context) {
   const rest = w.slice(verb + 1);
   const removesOnlyDead = (list) => list.filter(isTestWord).every((word) => isDeadWord(word, world));
   if (command === 'rm') {
-    const free = !context.cd && rest.every((x) => (x.startsWith('-') ? /^(?:-[fv]+|--)$/.test(x) : isPlainWord(x)));
+    const free = context.shape?.verb === 'rm';
     return !rest.filter(isTestWord).every((word) => isDeadWord(word, world) || (free && isUnheldWord(word, world)));
   }
   if (command === 'mv') return true;
@@ -179,13 +204,16 @@ function writesTest(segment, world, context) {
       else at += 1;
     }
     const sub = w[at];
-    if (sub === 'mv') return context.cd || !isSafeMove(w.slice(verb + 1, at), w.slice(at + 1), world);
+    if (sub === 'mv') return context.shape?.verb !== 'mv' || !isSafeMove(context.shape.paths, world);
     if (sub === 'checkout' || sub === 'restore') return true;
     if (sub === 'rm') return !removesOnlyDead(w.slice(at + 1));
     return false;
   }
   return false;
 }
+
+// The config files that can name one test file to run (review of PR 1572, nit 6).
+const RUNNER_CONFIGS = ['playwright.config.ts', 'playwright.chromium.config.ts', 'vite.config.ts', 'vitest.db.config.ts'];
 
 /** The repository's top folder for a path (its nearest folder on disk), or undefined when git can't tell. */
 function topOf(path, git) {
@@ -231,6 +259,17 @@ export function realWorld(cwd = process.cwd(), git = runGit) {
       }
     },
     top: (path) => topOf(path, git),
+    canonical: canonicalPath,
+    // The runners' config files at the top, as one text ('' when none is there); undefined when git can't tell the top.
+    runnerConfigs: (path) => {
+      const top = topOf(path, git);
+      if (!top) return undefined;
+      try {
+        return RUNNER_CONFIGS.map((name) => resolve(top, name)).filter(existsSync).map((file) => readFileSync(file, 'utf8')).join('\n');
+      } catch {
+        return undefined;
+      }
+    },
     repoPath,
     branch: (path) => {
       try {
@@ -254,15 +293,12 @@ export function realWorld(cwd = process.cwd(), git = runGit) {
   };
 }
 
-/** Whether a segment changes folder (`cd`, `pushd`, `popd`), so later paths are not read from the hook's folder. */
-const changesFolder = (segment) => /^\s*\(?\s*(?:cd|pushd|popd)(?:\s|$)/.test(segment);
-
 /** The block message, or null to let the call through. */
 export function decide(input, world = realWorld(typeof input?.cwd === 'string' ? input.cwd : process.cwd())) {
   const command = input?.tool_input?.command;
   if (typeof command !== 'string') return null;
   const parts = segments(command);
-  const context = { cd: parts.some(changesFolder) };
+  const context = { shape: shapeOf(command, world) };
   return parts.some((segment) => writesTest(segment, world, context)) ? MESSAGE : null;
 }
 
