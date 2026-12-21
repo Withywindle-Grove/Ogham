@@ -396,9 +396,10 @@ export function createFakeDb(): FakeWorld {
   };
   // TC12: the answer ask_for_thing gives the request it is making (the database's `grimoire.stock_answer`).
   let stockAnswer: { campaign: string; actor: string; item: string; answer: Row } | null = null;
-  // Like the trigger private.hide_players_copy (HO-1, …_ho1_dm_copy_take_back.sql): a change that shrinks what players
+  // Like the trigger private.hide_players_copy (HO-1; per group since HO-2, …_ho2_dm_copy_per_group.sql): a change that shrinks what players
   // see on a grid (a move undone, a reveal hidden or undone, a grid replaced or undone) holds the grid's players' copy
   // back (visibility `gm`), unlogged. Every write of those rows passes through the log, so it is watched here.
+  // mirrors: private.hide_players_copy from 20261218110000_ho2_dm_copy_per_group.sql
   const holdCopyOnTakeBack = (table: string, before: Row, after: Row) => {
     const hold = (asset: unknown) => {
       const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
@@ -615,6 +616,7 @@ export function createFakeDb(): FakeWorld {
       // Like the database's private.tick_place_rule_switch (dec-7 piece 3): a switch on a place's rule ticks every
       // group's signal, so players' screens read again though the line itself is the GM's. So does a piece of a place in
       // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
+      // mirrors: private.tick_town_piece_show from 20261115130000_dec_3_w4b_w4c_place_in_town.sql
       if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows')) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
     }
   };
@@ -1164,8 +1166,10 @@ export function createFakeDb(): FakeWorld {
     }
     return row;
   };
+  // mirrors: private.learn_item from 20261028100000_m4b_known_items.sql
+  // mirrors: private.stamp_known_items from 20261213010000_st2_1199_known_items_read.sql
   /**
-   * Like private.learn_item with private.stamp_known_items (…_st2_1199_known_items_read.sql): the party knows the item
+   * Like private.learn_item (…_m4b_known_items.sql) with private.stamp_known_items (…_st2_1199_known_items_read.sql): the party knows the item
    * from now on, at the next known-items stamp; the seen stamp does not move. Answers whether it was new.
    */
   const learnItem = (campaign: unknown, itemId: string): boolean => {
@@ -1665,12 +1669,14 @@ export function createFakeDb(): FakeWorld {
   // Like private.plain_link_text (…_players_never_get_link_ids.sql): the app's plainLinks, then anything still starting
   // a mark is dropped up to its `]]` or the next space, so no id is left.
   // As private.is_rumours_table (20261114220000_dec_12e_rumours.sql).
+  // mirrors: private.is_rumours_table from 20261114220000_dec_12e_rumours.sql
   const isRumoursTable = (data: Row): boolean => {
     const uses = (value: unknown): unknown[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value : []);
     return [...uses(data.uses), ...uses(data.use)].includes('world.rumours') || data.kind === 'rumours';
   };
   // A place's name as players read it goes through it too (#1302: …_fix_1302_place_names_plain.sql, part A, and
   // …_fix_1302b_more_place_names_plain.sql, part B); the GM's reads, and town_parts_for, keep the name as typed.
+  // mirrors: private.plain_link_text from 20261113200000_players_never_get_link_ids.sql
   const plainText = (value: string): string => plainLinks(value).replace(/\[\[[A-Za-z]+:[^\]\s]*(\]\])?/g, '');
   // A place's or Area's activity as players get it (#915; fix round of PR 1056, finding 1): an entry keeps only
   // id, name, group, text, source and chance, so no other key a writer added reaches a player.
@@ -1678,6 +1684,7 @@ export function createFakeDb(): FakeWorld {
   // Null for an entry that is not an object (the read sends none).
   const playersActionOf = (entry: unknown): Row | null =>
     entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.fromEntries(Object.entries(entry).filter(([k]) => PLAYERS_ACTION_KEYS.includes(k))) : null;
+  // mirrors: private.plain_link_marks from 20261113200000_players_never_get_link_ids.sql
   const plainDeep = (value: unknown): unknown =>
     typeof value === 'string' ? plainText(value) : Array.isArray(value) ? value.map(plainDeep) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plainDeep(v)])) : value;
   // A rule's button as `r.value ->> 'button'` gives it, put into words: a string as it is, an object as its JSON text
@@ -1696,6 +1703,7 @@ export function createFakeDb(): FakeWorld {
   const oldIdsOf = (entry: Row): string[] => idsOfEntry({ packEntryId: String(entry.pack_entry_id), data: entry.data }).slice(1);
   // A pack's location by a stored id, like private.location_now (…_supplement_315c_renamed_places.sql): the entry with
   // that id, else the one entry whose `replaces` lists it (two claiming it: neither), by `resolveReplaced`.
+  // mirrors: private.location_now from 20261202180000_supplement_315c_renamed_places.sql
   const fakeLocationNow = (pack: unknown, entryId: unknown): Row | undefined =>
     typeof entryId === 'string' ? resolveReplaced(locationsOf(pack), 'location', entryId)?.row : undefined;
   // The id a stored id's entry has now; one nothing replaced, or two entries claim, as stored (…_renamed_place_reads_465.sql).
@@ -2638,6 +2646,7 @@ export function createFakeDb(): FakeWorld {
     // A player's read of a place in town's shown pieces and pictures (W4b, W4c), like private.town_parts_for in
     // …_c15f_reads_as_player.sql: a live piece (never a person) of a place one level under the group's shown town, shown
     // on the visit, while the place's row in the town's list is shown (tri-2).
+    // mirrors: private.town_parts_for from 20261122150000_c15f_reads_as_player.sql
     scene_town_pieces: ({ campaign, as_player }) => ({
       data: townPartsFor(campaign, as_player).map((t) => ({ group_number: t.group, place_name: plainText(t.placeName), piece_id: t.piece.id, kind: t.piece.kind, body: t.piece.body ?? '', lead: t.piece.lead ?? '', entry_key: t.entryKey })),
       error: null,
@@ -3290,6 +3299,7 @@ export function createFakeDb(): FakeWorld {
   };
   // Like private.stock_price_for (…_pp1_value_off_face.sql, pp-3): the winning version's readable price in words; none
   // for a thing that starts unidentified in the campaign (its value is the GM's until its name is told).
+  // mirrors: private.stock_price_for from 20261205210000_pp1_value_off_face.sql
   const stockPriceOf = (campaign: unknown, whole: Row): string => (startsUnidentifiedIn(campaign, whole) ? '' : priceWords(visiblePart(whole).value));
   // A group's town (M5b step 6e): its current visit's place in the newest expedition, when marked Safe or Hostile.
   function townPlaceOf(campaign: unknown, group: number): Row | undefined {
@@ -3694,6 +3704,7 @@ export function createFakeDb(): FakeWorld {
       return copy(row);
     },
     // KG-5, as private.set_status_part (…_kg2_968_secret_statuses.sql): the GM shows or hides one secret part.
+    // mirrors: private.set_status_part from 20261211080000_kg2_968_secret_statuses.sql
     show_status_part: (args, tag) => setStatusPart(args, tag, true),
     hide_status_part: (args, tag) => setStatusPart(args, tag, false),
     choose_rest: (args, tag) => {
@@ -3857,6 +3868,9 @@ export function createFakeDb(): FakeWorld {
   // Like private.face_category, private.line_true_category and private.shown_category (MG-4 ⚑ 1, #1034;
   // …_pack10b_1034_1033_category_and_sent_back_word.sql): while "magic" is hidden a line carries its category's face
   // ("magic-ring" → "ring"); its true category is its entry's when the line carries that category's face.
+  // mirrors: private.face_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
+  // mirrors: private.line_true_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql behind: #1550
+  // mirrors: private.shown_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
   // Send back's words (MG-3 #1033, B1; private.sent_back_words): kept apart from the line and its log lines.
   const sentBackWords: { event_id: unknown; campaign_id: unknown; owner_user_id: unknown; word: string }[] = [];
   const faceCategory = (category: string) => category.split('-').filter((w) => w !== '' && w !== 'magic').join('-');
@@ -6714,6 +6728,7 @@ export function createFakeDb(): FakeWorld {
   // Like the database's private.light_given_back (…_magic_loop_cast_undo.sql): the light a cast put out, as the cast's
   // Undo gives it back (the toast's and the log's alike): relit from now with the time it had left at the cast; or,
   // when its line is no longer the character's (handed on, not approved, none left), no light at all.
+  // mirrors: private.light_given_back from 20261206130000_magic_loop_cast_undo.sql
   function lightGivenBack(row: Row, back: Row): Row {
     const lineId = (back.line_id ?? null) as string | null;
     const carried = lineId === null || tables.inventory_lines.some((l) => l.id === lineId && l.actor_id === row.actor_id && (l.approval ?? 'approved') === 'approved' && Number(l.qty) >= 1);
@@ -7511,7 +7526,8 @@ function overridesForPlayers(data: Row, seasonsForPlayers: (seasons: unknown) =>
   );
 }
 
-/** Like private.patch_ids with its kind (…_st2_1199_known_items_read.sql): the item ids a patch of items names, trimmed. */
+// mirrors: private.patch_ids from 20261213030000_kpg_old_id_blanks.sql
+/** Like private.patch_ids (…_kpg_old_id_blanks.sql) with its kind, as …_st2_1199_known_items_read.sql reads it: the item ids a patch of items names, trimmed. */
 function patchItemIds(data: Row): string[] {
   const match = data.match as Row | undefined;
   if (match?.kind !== 'item' || !Array.isArray(match.ids)) return [];
@@ -8470,6 +8486,7 @@ class Query implements PromiseLike<Result> {
         }
         // Like the database: a pin goes away when its item is handed on, only when its holder or place really changes
         // (private.unpin_when_handed_on, 20261109130000_m5b_weapon_mode_characters_only.sql: `is distinct from`).
+        // mirrors: private.unpin_when_handed_on from 20261109130000_m5b_weapon_mode_characters_only.sql
         if (handedOn) {
           row.pinned = false;
           row.at_hand_hidden = false;

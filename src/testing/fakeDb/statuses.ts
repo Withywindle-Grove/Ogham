@@ -1,9 +1,10 @@
 // The stand-in's copy of when a log line on a status holds a hidden part (spec docs/specs/shared-scenarios.md, SC-F;
-// arch3-1's split of fakeDb.ts, one file per module). Mirrors private.status_line_hidden, in
-// supabase/migrations/20261212050000_kpg_review_secret_fixes.sql, with private.status_all_shown
-// (…_kg2_968_secret_statuses.sql). Caught by src/testing/scenarios/secretStatus.scenario.ts: the stand-in let every
-// player read a line holding a hidden part of a secret condition's status (a show's line, after a hide or an Undo of
-// the show), where the real read rule keeps it from players while that part is hidden (review of #1062, nit 2).
+// arch3-1's split of fakeDb.ts, one file per module). Caught by src/testing/scenarios/secretStatus.scenario.ts: the
+// stand-in let every player read a line holding a hidden part of a secret condition's status (a show's line, after a
+// hide or an Undo of the show), where the real read rule keeps it from players while that part is hidden (review of
+// #1062, nit 2). The copies, checked by the function-lineage check (#1546):
+// mirrors: private.status_line_hidden from 20261212050000_kpg_review_secret_fixes.sql
+// mirrors: private.status_all_shown from 20261211080000_kg2_968_secret_statuses.sql
 type Row = Record<string, unknown>;
 
 /** The stand-in's table the test reads: the GM's truth of each status from a secret condition. */
