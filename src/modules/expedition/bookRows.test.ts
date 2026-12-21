@@ -1,0 +1,98 @@
+// PF1 of spec pack-format-for-the-scene (#1558; G-304; srp-1 to srp-4): the rows of a place's book text, read through
+// the import (the test seam, pfs-1): the invented test pack scripts/fixtures/pack-format-for-the-scene.fixture.json is
+// read by the importer's own reader, and bookRowsOf reads the place entries it keeps. Every name is invented.
+import { describe, expect, it } from 'vitest';
+import type { PackEntry } from '../library/packFile.ts';
+import { readPackFile } from '../library/packMarkdown.ts';
+import fixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
+import { bookRowsOf } from './bookRows.ts';
+
+function imported(): PackEntry[] {
+  const read = readPackFile('pack-format-for-the-scene.pack.json', fixture);
+  if (!read.ok) throw new Error(read.message);
+  return read.pack.entries;
+}
+const placeOf = (entries: PackEntry[], id: string) => entries.find((e) => e.kind === 'location' && e.packEntryId === id)!.data;
+
+describe('the import keeps the marks on the place entry', () => {
+  // Purpose: the importer keeps a place's book text whole, marks and stat lines included, on the GM's place entry, and
+  // says nothing about them (the new Scene reads them from there).
+  it('keeps id, aloud, tap and the statLine block as written, with no import note', () => {
+    const read = readPackFile('pack-format-for-the-scene.pack.json', fixture);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.pack.warnings.filter((w) => /statLine|aloud|tap/.test(w))).toEqual([]);
+    const blocks = (placeOf(read.pack.entries, 'sl-arrival').gm as { text: { blocks: Record<string, unknown>[] } }).text.blocks;
+    expect(blocks[0]).toEqual({ id: 'sl-arrive', aloud: true, p: 'Rain drums on a slate roof. A lantern swings over a bolted door.' });
+    expect(blocks[3]!.tap).toEqual({ fight: ['sl-bog-lurker'] });
+    expect((blocks[3]!.box as Record<string, unknown>[])[1]).toEqual({ statLine: "Bog lurker: armour 7, 2 hit dice, 1 bite, moves 30'", statBlockId: 'sl-bog-lurker' });
+  });
+});
+
+describe('the rows of a place whose marks are right', () => {
+  // Purpose: each block comes back in the book's order with its id, its read-aloud mark and its tap resolved to the
+  // entry it names: the danger box's stat block with its count from the place's contents line, the person, the item,
+  // the place's own rule and its hoard; the place's source line comes last.
+  it('returns every block with its id, aloud and resolved tap, and the source last', () => {
+    const entries = imported();
+    const rows = bookRowsOf(placeOf(entries, 'sl-arrival'), entries);
+    expect(rows.map((r) => r.id)).toEqual(['sl-arrive', 'sl-door', 'sl-straw', null, 'sl-wren', 'sl-whistle', null, 'sl-pegs', null]);
+    expect(rows.map((r) => r.aloud)).toEqual([true, false, false, false, false, false, false, false, false]);
+    expect(rows.map((r) => r.block.kind)).toEqual(['p', 'lead', 'lead', 'box', 'box', 'p', 'box', 'list', 'source']);
+    expect(rows[8]!.block).toEqual({ kind: 'source', text: 'p. 4' });
+    expect(rows[2]!.tap).toEqual({ kind: 'hoard', name: 'Under the straw', found: true });
+    const fight = rows[3]!.tap;
+    expect(fight?.kind === 'fight' && fight.foes.map((f) => [f.statBlockId, f.count, f.entry?.name])).toEqual([['sl-bog-lurker', '2', 'Bog lurker']]);
+    expect(rows[4]!.tap?.kind === 'npc' && rows[4]!.tap.entry?.name).toBe('Wren');
+    expect(rows[5]!.tap?.kind === 'item' && rows[5]!.tap.entry?.name).toBe('Tin whistle');
+    expect(rows[6]!.tap?.kind === 'rule' && rows[6]!.tap.rule?.name).toBe('Slick slates');
+  });
+
+  // Purpose: the stat line inside the danger box is read as a block of its own, its words and its stat block's id kept.
+  it('keeps the stat line inside the danger box', () => {
+    const entries = imported();
+    const box = bookRowsOf(placeOf(entries, 'sl-arrival'), entries)[3]!.block;
+    expect(box.kind === 'box' && box.blocks[1]).toEqual({ kind: 'statLine', text: "Bog lurker: armour 7, 2 hit dice, 1 bite, moves 30'", statBlockId: 'sl-bog-lurker' });
+  });
+});
+
+describe('the rows of a place whose marks are wrong', () => {
+  // Purpose: a mark where it is not read gives nothing: a repeated id, an id not in lower case, an id on a source or on
+  // a danger box, aloud or tap on a heading, aloud on a lead, a tap with no key, two keys or an unknown one. A tap that
+  // names nothing still comes back, marked as naming nothing, so the Scene can say so.
+  it('reads no row, aloud or tap where the format does not allow one', () => {
+    const entries = imported();
+    const rows = bookRowsOf(placeOf(entries, 'sl-loft'), entries);
+    expect(rows.map((r) => r.id)).toEqual(['sl-beam', null, null, 'sl-dark', null, null, null, null, null, null, null, null, null, null, null]);
+    expect(rows.some((r) => r.aloud)).toBe(false);
+    expect(rows.slice(3, 8).map((r) => r.tap)).toEqual([null, null, null, null, null]);
+    expect(rows[9]!.tap).toEqual({ kind: 'npc', id: 'sl-npc-nobody', entry: null });
+    expect(rows[10]!.tap).toEqual({ kind: 'item', id: 'sl-no-such-item', entry: null });
+    expect(rows[11]!.tap).toEqual({ kind: 'rule', id: 'sl-no-rule', rule: null });
+    expect(rows[12]!.tap).toEqual({ kind: 'hoard', name: 'No such hoard', found: false });
+    const fight = rows[8]!.tap;
+    expect(fight?.kind === 'fight' && fight.foes.map((f) => [f.statBlockId, f.count, f.entry?.name ?? null])).toEqual([
+      ['sl-bog-lurker', '1', 'Bog lurker'],
+      ['sl-ghost-lurker', '1', null],
+    ]);
+  });
+
+  // Purpose: a place whose book text has its own source block gets no second source line from its `source` field.
+  it('adds no source line when the text has its own', () => {
+    const entries = imported();
+    const rows = bookRowsOf({ ...placeOf(entries, 'sl-loft'), source: 'p. 99' }, entries);
+    expect(rows.filter((r) => r.block.kind === 'source').map((r) => r.block)).toEqual([{ kind: 'source', text: 'p. 5' }]);
+  });
+});
+
+describe('book text with no marks', () => {
+  // Purpose: a plain-string book text is one paragraph with no row, its place's source line after it; a place with no
+  // book text has no rows, its source alone included.
+  it('reads plain words as one paragraph and no text as no rows', () => {
+    expect(bookRowsOf({ gm: { text: 'A damp hut.' }, source: 'p. 2' }, [])).toEqual([
+      { block: { kind: 'p', text: 'A damp hut.' }, id: null, aloud: false, tap: null },
+      { block: { kind: 'source', text: 'p. 2' }, id: null, aloud: false, tap: null },
+    ]);
+    expect(bookRowsOf({ source: 'p. 2' }, [])).toEqual([]);
+  });
+});

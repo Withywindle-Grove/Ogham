@@ -1,0 +1,42 @@
+// The pack checker's notes on the new Scene's pack format (spec pack-format-for-the-scene, PF1 to PF7), gathered in one
+// place so scripts/check-pack.mjs, which stays at 400 lines (cs-10), calls this module once per file and once per
+// stack: a later row adds its own module's notes to `sceneFormatNotes` (and to `printSceneStack` when a stack shows
+// more), never another call in check-pack.mjs. Also the checker's arguments: `--stack` and `--previous <file>` (PF1:
+// the pack's earlier version, whose book-text row ids this one must keep). Notes only: the exit code stays.
+//
+// Used by scripts/check-pack.mjs; each row's notes are tested in its own module's test (PF1: pack-book-marks.test.mjs).
+import { readFileSync } from 'node:fs';
+import { bookMarkNotes, bookMarkStackNotes } from './pack-book-marks.mjs';
+import { packPaths } from './pack-paths.mjs';
+
+/** One file's notes on the new Scene's format. `stacked`: one of a stack; `previous`: its earlier version, as JSON. */
+export function sceneFormatNotes(file, { stacked = false, previous = null } = {}) {
+  return [...bookMarkNotes(file, { stacked, previous })];
+}
+
+/** Prints what only the stack shows (`--stack`) under its own heading; notes, the exit code stays. */
+export function printSceneStack(packs, accepts) {
+  const notes = accepts.fold(bookMarkStackNotes(packs.map((p) => p.file)));
+  if (notes.length > 0) console.log(`\nBook-text marks across the stack (${notes.length}):\n${notes.map((n) => `  - ${n}`).join('\n')}`);
+}
+
+/**
+ * The checker's arguments: `--stack` (T4), `--previous <file>` (PF1; read as JSON, null when not given; exit 2 when
+ * it can't be read) and the files or folders given (pack-paths.mjs).
+ */
+export function checkerArgs(args) {
+  const stacked = args.includes('--stack');
+  const at = args.indexOf('--previous');
+  const rest = args.filter((arg, i) => arg !== '--stack' && (at < 0 || (i !== at && i !== at + 1)));
+  let previousFile = null;
+  if (at >= 0) {
+    const [found] = packPaths([args[at + 1] ?? '']);
+    try {
+      previousFile = JSON.parse(readFileSync(found.path, 'utf8'));
+    } catch {
+      console.error(`--previous: can't read ${args[at + 1] ?? '(no file named)'} as a pack file in JSON.`);
+      process.exit(2);
+    }
+  }
+  return { stacked, previousFile, given: packPaths(rest) };
+}
