@@ -43,4 +43,4 @@ At the table the Scene asked too much reading and too many taps. The GM read a r
 
 ## Links (filled in later)
 
-Ruling: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11) and the notes write-up above · Mockup: "Scene wireframe" 1797886178-006c · Spec: — · Pull request: —
+Ruling: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11) and the notes write-up above · Mockup: "Scene wireframe" 1797886178-006c, copied to `docs/design/mockups/december/97-scene-wireframe.html` (pictures: `97-scene-sitting-a.html`) · Spec: `docs/specs/scene-build.md` · Pull request: —
