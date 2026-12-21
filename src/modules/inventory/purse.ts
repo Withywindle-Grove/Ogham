@@ -12,6 +12,7 @@
 // The coin line and its sheets are piece (c): src/app/PurseSheet.tsx, on the Pack tab (K9, K10).
 import { defineCommand, failed, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
+import { addCoinSentence, giveCoinSentence, removeCoinSentence, spendSentence, takeCoinSentence } from './purseLog.ts';
 import type { Db } from '../../core/supabase.ts';
 import { amountWords, type Denomination } from './coinWords.ts';
 import type { CarrierRef } from './inventory.ts';
@@ -167,6 +168,7 @@ const owns = (user: CurrentUser, purse: PurseRef) =>
 
 export const addCoin = defineCommand({
   name: 'purse.add',
+  describe: addCoinSentence,
   target: (input: { to: PurseRef; coins: Coins; names?: CoinNames }) => input.to,
   allowed: (user, to) => isGm(user, to.campaignId) && !othersDraft(user, to),
   wrote: onPurse,
@@ -184,6 +186,7 @@ export const addCoin = defineCommand({
 
 export const removeCoin = defineCommand({
   name: 'purse.remove',
+  describe: removeCoinSentence,
   target: (input: { from: PurseRef; coins: Coins; names?: CoinNames }) => input.from,
   allowed: (user, from) => isGm(user, from.campaignId) && !othersDraft(user, from),
   wrote: onPurse,
@@ -230,6 +233,7 @@ function coinMove(kind: string, from: CoinHolder, to: CoinHolder, campaignId: st
 
 export const spendCoin = defineCommand({
   name: 'purse.spend',
+  describe: spendSentence,
   target: (input: { from: PurseRef; coins: Coins; whatFor?: string; names?: CoinNames }) => input.from,
   allowed: owns,
   wrote: onPurse,
@@ -255,6 +259,7 @@ export const spendCoin = defineCommand({
 
 export const giveCoin = defineCommand({
   name: 'purse.give',
+  describe: giveCoinSentence,
   target: (input: { from: PurseRef; to: PurseRef; coins: Coins; names?: CoinNames }) => ({ campaignId: input.from.campaignId, from: input.from, to: input.to }),
   allowed: (user, t) =>
     owns(user, t.from) &&
@@ -280,6 +285,7 @@ export const giveCoin = defineCommand({
 
 export const takeCoin = defineCommand({
   name: 'purse.take',
+  describe: takeCoinSentence,
   target: (input: { from: TakeFrom; to: PurseRef; coins: Coins; names?: CoinNames }) => ({ campaignId: input.to.campaignId, from: input.from, to: input.to }),
   allowed: (user, t) =>
     t.from.campaignId === t.to.campaignId &&

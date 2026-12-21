@@ -214,7 +214,7 @@ describe('the log lines (approved words, plan dec-6-purse; the coin by its key u
     world.signInAs(user.id);
     const log = await loadLog(world.db, campaign, { verbose: true });
     const logNames = await loadLogNames(world.db, campaign, user.id);
-    return describeEntry(groupEntries(log!.events)[0]!, { ...logNames, ...(coinAmount ? { coinAmount } : {}) });
+    return describeEntry(groupEntries(log!.events)[0]!, { ...logNames, ...(coinAmount ? { coinAmount } : {}) }, registry);
   }
 
   it("names the coin in the setting's words when the screen passes them in (the coin-words helpers)", async () => {

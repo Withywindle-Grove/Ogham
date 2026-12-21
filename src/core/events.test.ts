@@ -356,93 +356,9 @@ describe('log lines in plain words', () => {
   });
 });
 
-describe('inventory lines in the log (M4)', () => {
-  const line = (type: string, extra: Partial<LogEvent>) => describeEntry(groupEntries([event(type, { targetTable: 'inventory_lines', targetId: 'line-lantern', ...extra })])[0]!, names);
-
-  // K7: the purchase's line says what was paid, and no longer "Cost noted; purses arrive later." (purses exist; the
-  // toast offers Spend).
-  it('says what was got, for whom, and how; a purchase notes its cost', () => {
-    expect(line('inventory.add', { after: { name: 'Hooded lantern', qty: 1, how_got: 'bought', cost: '10 herons', actor_id: 'actor-wren', location_id: null } })).toBe(
-      'Priya bought Hooded lantern for Wren (10 herons).',
-    );
-    expect(line('inventory.add', { after: { name: 'Rope', qty: 2, how_got: 'found', approval: 'approved', actor_id: null, location_id: 'place-stash' } })).toBe('Priya added Rope ×2 to the Party stash (no cost).');
-    expect(line('inventory.add', { after: { name: 'Glow wand', qty: 1, how_got: 'given', notes: 'From the drowned shrine', actor_id: 'actor-wren', location_id: null } })).toBe('Priya gave Wren Glow wand: From the drowned shrine.');
-    expect(line('inventory.add', { after: { name: 'Lucky pebble', qty: 1, how_got: 'found', approval: 'pending', actor_id: 'actor-wren', location_id: null } })).toBe('Priya made Lucky pebble for Wren, waiting for the GM.');
-  });
-
-  // Purpose: picking magic armour's base reads as a plain line, and when the base took the armour off (bq3-8) the
-  // same line says it came off, is carried, and why.
-  it('says a base was picked, and when the armour came off with it, why', () => {
-    expect(line('inventory.setBaseArmour', { before: { base_armour_id: null }, after: { base_armour_id: 'reed-coat' } })).toBe('Priya picked the base armour for Hooded lantern.');
-    expect(line('inventory.setBaseArmour', { before: { base_armour_id: null, equipped: true }, after: { base_armour_id: 'reed-coat', equipped: false } })).toBe(
-      "Priya picked the base armour for Hooded lantern. It came off and is carried: the class can't wear that base.",
-    );
-  });
-
-  // Purpose (Design on #552): use one up says what happened, by the item's kind, never "dropped" for a drink: the last
-  // one from the log's copy of the line, a count down from the line as it is now.
-  it('says what item.use did: drank the last one, fired one of a stack, used one of an unknown kind', () => {
-    expect(line('item.use', { before: { name: 'Moss draught', qty: 1, category: 'potion', item_data: {}, stack: 1 }, after: null })).toBe('Priya drank the last Moss draught.');
-    const kinds = { ...names, itemKinds: new Map([['line-lantern', { category: 'ammunition', details: { unitName: 'reed arrow' }, stack: 20 }]]) };
-    const said = (extra: Partial<LogEvent>, n = names) => describeEntry(groupEntries([event('item.use', { targetTable: 'inventory_lines', targetId: 'line-lantern', ...extra })])[0]!, n);
-    expect(said({ before: { qty: 18 }, after: { qty: 17 } }, kinds)).toBe('Priya fired a reed arrow, 17 left.');
-    expect(said({ before: { qty: 3 }, after: { qty: 2 } })).toBe('Priya used Hooded lantern, 2 left.');
-    expect(said({ before: { qty: 3 }, after: { qty: 2 } })).not.toContain('dropped');
-  });
-
-  // Purpose (Design on #569): a weapon's chosen mode reads "Short bow: silver arrows" by the mode's name in the pack (or
-  // "Priya changed how Hooded lantern is used." when the item doesn't list it, never the id; Design, 2026-11-10), and a
-  // last use that cleared the mode says so.
-  it('says which mode a weapon was set to, and when a last use cleared it', () => {
-    const bow = { weapon: { modes: { button: 'quiver', list: [{ id: 'bone', name: 'Bone-tipped arrows' }] } } };
-    const kinds = { ...names, itemKinds: new Map([['line-lantern', { category: 'weapon', details: bow, stack: 1 }]]) };
-    const chose = (after: Record<string, unknown>) =>
-      describeEntry(groupEntries([event('item.setMode', { targetTable: 'inventory_lines', targetId: 'line-lantern', before: { mode_id: null }, after })])[0]!, kinds);
-    expect(chose({ mode_id: 'bone' })).toBe('Priya chose Hooded lantern: bone-tipped arrows.');
-    // A mode the line's copy doesn't list (one that came from the pack entry only) never shows its id (Design, 2026-11-10).
-    expect(chose({ mode_id: 'ember' })).toBe('Priya changed how Hooded lantern is used.');
-    const entryOnly = { ...names, itemKinds: new Map([['line-lantern', { category: 'weapon', details: {}, stack: 1 }]]) };
-    const fromEntry = describeEntry(groupEntries([event('item.setMode', { targetTable: 'inventory_lines', targetId: 'line-lantern', before: { mode_id: null }, after: { mode_id: 'thrown-far' } })])[0]!, entryOnly);
-    expect(fromEntry).toBe('Priya changed how Hooded lantern is used.');
-    expect(fromEntry).not.toContain('thrown-far');
-    expect(chose({ mode_id: null })).toBe('Priya chose Hooded lantern: nothing.');
-    // The Thrown grip the app adds (#1174) is in no pack's list, and still logs by its name.
-    expect(chose({ mode_id: 'app-thrown' })).toBe('Priya chose Hooded lantern: thrown.');
-    expect(chose({ mode_id: 'app-held' })).toBe('Priya chose Hooded lantern: held.');
-    const lastUse = describeEntry(
-      groupEntries([
-        event('item.use', { id: 'e1', seq: 1, requestId: 'r1', targetTable: 'inventory_lines', targetId: 'line-arrows', before: { name: 'Bone-tipped arrows', qty: 1, category: 'ammunition', item_data: {}, stack: 20 }, after: null }),
-        event('item.use', { id: 'e2', seq: 2, requestId: 'r1', targetTable: 'inventory_lines', targetId: 'line-bow', before: { mode_id: 'bone' }, after: { name: 'Reed bow', mode_id: null } }),
-      ])[0]!,
-      names,
-    );
-    expect(lastUse).toBe('Priya fired the last Bone-tipped arrows. Reed bow: nothing chosen.');
-  });
-
-  it('says what was used up, counted, equipped and moved, by the item’s name', () => {
-    expect(line('inventory.remove', { before: { name: 'Hooded lantern', qty: 1, actor_id: 'actor-wren', location_id: null }, after: null })).toBe("Priya dropped Hooded lantern from Wren’s pack.");
-    expect(line('inventory.remove', { before: { qty: 6 }, after: { qty: 4 } })).toBe('Priya dropped 2 of Hooded lantern (4 left).');
-    expect(line('inventory.setQty', { level: 'verbose', before: { qty: 3 }, after: { qty: 2 } })).toBe('Priya set Hooded lantern to 2 (was 3).');
-    expect(line('inventory.equip', { before: { equipped: false }, after: { equipped: true } })).toBe('Priya equipped Hooded lantern.');
-    expect(line('inventory.pin', { before: { pinned: false }, after: { pinned: true } })).toBe('Priya pinned Hooded lantern to At hand.');
-    expect(line('inventory.atHand', { level: 'verbose', before: { at_hand_hidden: false }, after: { at_hand_hidden: true } })).toBe('Priya hid Hooded lantern from At hand.');
-    expect(line('inventory.atHand', { level: 'verbose', before: { at_hand_hidden: true }, after: { at_hand_hidden: false } })).toBe('Priya showed Hooded lantern in At hand again.');
-    expect(line('inventory.move', { before: { actor_id: 'actor-wren' }, after: { actor_id: 'actor-ash' } })).toBe('Priya moved Hooded lantern to Ash.');
-    expect(line('inventory.move', { before: { container_line_id: null }, after: { container_line_id: 'line-sack' } })).toBe('Priya put Hooded lantern in Sack.');
-  });
-
-  it('moving part of a stack reads as one line, with the count that moved', () => {
-    const request = { requestId: 'request-split' };
-    const entries = groupEntries([
-      event('inventory.move', { ...request, targetTable: 'inventory_lines', targetId: 'line-torch', before: { qty: 6 }, after: { qty: 4 } }),
-      event('inventory.move', { ...request, targetTable: 'inventory_lines', targetId: 'line-new', before: null, after: { name: 'Torch', qty: 2, actor_id: 'actor-wren' } }),
-      event('inventory.move', { ...request, targetTable: 'inventory_lines', targetId: 'line-new', before: { actor_id: 'actor-wren' }, after: { actor_id: 'actor-ash' } }),
-    ]);
-    expect(entries).toHaveLength(1);
-    expect(describeEntry(entries[0]!, names)).toBe('Priya moved Torch ×2 to Ash.');
-  });
-});
-
+// The inventory module's item lines (adds, uses, modes, counts, moves, a told fact, a look edit, a count's unit) and
+// purse lines moved with their cases (LW8, #1523): src/modules/inventory/itemLog.test.ts and purseLog.test.ts. Core
+// still words an Undo.
 // The clock, lights, town switches, expeditions, marching order, party groups and statuses moved with their cases to
 // the expedition module (LW6, #1521): src/modules/expedition/clockLog.test.ts. Core still words an Undo.
 describe('statuses in an Undo’s line (M5 step 9)', () => {
@@ -509,164 +425,20 @@ describe('sheet changes in plain words (plan m5b-sheet-revised B)', () => {
   });
 });
 
-// December step 6b: the purse lines in the approved words (pu-7; the lead's ruling on the GM's moves, 2026-11-13).
-describe('purse lines', () => {
-  const purseNames: LogNames = {
+// The tells and the look edit moved with the inventory module's cases (LW8, #1523): src/modules/inventory/itemLog.test.ts.
+// Core still words their Undo.
+describe('a told fact’s Undo (K22b; K22h picture 6)', () => {
+  // The GM is Priya. Wren holds the Bronze ring (line-ring).
+  const gm: LogNames = {
     ...names,
-    characters: new Map([
-      ['actor-wren', 'Wren'],
-      ['actor-moss', 'Moss'],
-    ]),
-    gms: new Set(['user-priya']),
-    purses: new Map([
-      ['purse-wren', { actorId: 'actor-wren' }],
-      ['purse-moss', { actorId: 'actor-moss' }],
-      ['purse-stash', { actorId: null }],
-    ]),
-    coinAmount: (key, n) => `${n} ${key === 'heron' ? 'herons' : key}`,
-  };
-  const line = (type: string, actorUserId: string, purse: string, was: number, now: number, requestId: string, reason: string | null = null) =>
-    event(type, { actorUserId, targetTable: 'purses', targetId: purse, before: { coins: { heron: was } }, after: { coins: { heron: now } }, requestId, reason });
-  const read = (lines: LogEvent[], who: Partial<LogNames> = {}) => describeEntry(groupEntries(lines)[0]!, { ...purseNames, ...who });
-
-  // Purpose: the GM's move between two characters reads as the GM's, never a character's, and the same for both players.
-  it('the GM moving coin between two characters: "Your GM moved 10 herons from Wren to Moss."', () => {
-    const from = line('purse.take', 'user-priya', 'purse-wren', 30, 20, 'req-gm-move', 'with:actor-moss');
-    const to = line('purse.take', 'user-priya', 'purse-moss', 0, 10, 'req-gm-move', 'with:actor-wren');
-    expect(read([from, to])).toBe('Your GM moved 10 herons from Wren to Moss.');
-    // Wren’s player reads only Wren’s side, Moss’s player only Moss’s: the same line.
-    expect(read([from], { purses: new Map([['purse-wren', { actorId: 'actor-wren' }]]) })).toBe('Your GM moved 10 herons from Wren to Moss.');
-    expect(read([to], { purses: new Map([['purse-moss', { actorId: 'actor-moss' }]]) })).toBe('Your GM moved 10 herons from Wren to Moss.');
-  });
-
-  // Purpose: the GM taking from the stash for a character reads as the GM's gift from the stash.
-  it('the GM from the stash to a character: "Your GM gave Moss 10 herons from the stash."', () => {
-    const from = line('purse.take', 'user-priya', 'purse-stash', 10, 0, 'req-gm-stash', 'with:actor-moss');
-    const to = line('purse.take', 'user-priya', 'purse-moss', 0, 10, 'req-gm-stash', 'with:stash');
-    expect(read([from, to])).toBe('Your GM gave Moss 10 herons from the stash.');
-  });
-
-  // Purpose: "<Name> took … from <Other>" stays only for a player's own take from a Down or dead character.
-  it('a player taking from a dead character: "Moss took 10 herons from Wren"', () => {
-    const from = line('purse.take', 'user-jo', 'purse-wren', 10, 0, 'req-take', 'with:actor-moss');
-    const to = line('purse.take', 'user-jo', 'purse-moss', 0, 10, 'req-take', 'with:actor-wren');
-    expect(read([from, to])).toBe('Moss took 10 herons from Wren');
-  });
-
-  // Purpose: pu-7's other lines read as written.
-  it("the GM's take and the GM at the stash, in pu-7's words", () => {
-    expect(read([line('purse.remove', 'user-priya', 'purse-wren', 30, 20, 'req-r1')])).toBe('Your GM took 10 herons from Wren');
-    expect(read([line('purse.add', 'user-priya', 'purse-stash', 0, 20, 'req-r2')])).toBe('Your GM put 20 herons in the stash');
-    expect(read([line('purse.remove', 'user-priya', 'purse-stash', 20, 10, 'req-r3')])).toBe('Your GM took 10 herons from the stash');
-  });
-
-  // Purpose (sitting C of loop 4, ⚑ 11): on the GM's own log her take and her move say "You": "You took 10 herons from
-  // Wren", "You moved 10 herons from Wren to Moss."; a player reads "Your GM …" for the same events.
-  it('the GM reads "You" for her own take and move; a player reads "Your GM"', () => {
-    const gmReads = { me: 'user-priya' };
-    const take = line('purse.remove', 'user-priya', 'purse-wren', 30, 20, 'req-c11-take');
-    expect(read([take], gmReads)).toBe('You took 10 herons from Wren');
-    expect(read([take])).toBe('Your GM took 10 herons from Wren');
-    const from = line('purse.take', 'user-priya', 'purse-wren', 30, 20, 'req-c11-move', 'with:actor-moss');
-    const to = line('purse.take', 'user-priya', 'purse-moss', 0, 10, 'req-c11-move', 'with:actor-wren');
-    expect(read([from, to], gmReads)).toBe('You moved 10 herons from Wren to Moss.');
-    expect(read([from, to])).toBe('Your GM moved 10 herons from Wren to Moss.');
-  });
-
-  // Purpose (#229, sb4-14): on the GM's own log her coin lines that are not finds say "You": "You gave Wren 40 herons",
-  // "You put 20 herons in the stash", "You gave Moss 10 herons from the stash."; a player reads "Your GM …" for the
-  // same events. Only the subject changes.
-  it('the GM reads "You" for her own coin lines; a player reads "Your GM"', () => {
-    const gm = { me: 'user-priya' };
-    const gave = [line('purse.add', 'user-priya', 'purse-wren', 0, 40, 'req-q1')];
-    const put = [line('purse.add', 'user-priya', 'purse-stash', 0, 20, 'req-q2')];
-    const fromStash = [
-      line('purse.take', 'user-priya', 'purse-stash', 10, 0, 'req-q3', 'with:actor-moss'),
-      line('purse.take', 'user-priya', 'purse-moss', 0, 10, 'req-q3', 'with:stash'),
-    ];
-    expect(read(gave, gm)).toBe('You gave Wren 40 herons');
-    expect(read(put, gm)).toBe('You put 20 herons in the stash');
-    expect(read(fromStash, gm)).toBe('You gave Moss 10 herons from the stash.');
-    expect(read(gave)).toBe('Your GM gave Wren 40 herons');
-    expect(read(put)).toBe('Your GM put 20 herons in the stash');
-    expect(read(fromStash)).toBe('Your GM gave Moss 10 herons from the stash.');
-  });
-});
-
-describe('a told fact, by reader (K22b; K22h picture 6, K22c picture 4)', () => {
-  // The GM is Priya; Sam reads as a player. Wren holds the Bronze ring (line-ring); the Hooded lantern is in the stash.
-  const withRing = (me: string): LogNames => ({
-    ...names,
-    me,
+    me: 'user-priya',
     gms: new Set(['user-priya']),
     items: new Map([...names.items, ['line-ring', 'Bronze ring']]),
-    itemPlaces: new Map([
-      ['line-ring', { actor_id: 'actor-wren', location_id: null, container_line_id: null }],
-      ['line-lantern', { actor_id: null, location_id: 'place-stash', container_line_id: null }],
-    ]),
-  });
-  const gm = withRing('user-priya');
-  const sam = withRing('user-sam');
+    itemPlaces: new Map([['line-ring', { actor_id: 'actor-wren', location_id: null, container_line_id: null }]]),
+  };
   const ring = { targetTable: 'inventory_lines', targetId: 'line-ring' };
   const FACE = { slot: 'worn' };
-  const tell = (before: Record<string, unknown>, after: Record<string, unknown>) => event('inventory.tell', { ...ring, before, after });
   const read = (who: LogNames, e: LogEvent) => describeEntry(groupEntries([e])[0]!, who);
-
-  // Purpose: a tell reads "You told Wren …" to the GM and "Wren learned …" to the players, naming the fact (k22-7);
-  // "That it's magic" told with it (pick 6) is not said twice.
-  it('the curse and the bonus: "You told Wren …" for the GM, "Wren learned …" for the players', () => {
-    const cursed = tell({ revealed_fields: [], item_data: FACE }, { revealed_fields: ['magic', 'cursed'], item_data: { ...FACE, cursed: true } });
-    expect(read(gm, cursed)).toBe('You told Wren the Bronze ring is cursed.');
-    expect(read(sam, cursed)).toBe('Wren learned the Bronze ring is cursed.');
-    const bonus = tell(
-      { revealed_fields: ['magic', 'cursed'], item_data: { ...FACE, cursed: true } },
-      { revealed_fields: ['magic', 'cursed', 'bonus'], item_data: { ...FACE, cursed: true, bonus: '+1 to saves' } },
-    );
-    expect(read(gm, bonus)).toBe('You told Wren the Bronze ring gives +1 to saves.');
-    expect(read(sam, bonus)).toBe('Wren learned the Bronze ring gives +1 to saves.');
-    const magic = tell({ revealed_fields: [], item_data: FACE }, { revealed_fields: ['magic'], item_data: FACE });
-    expect(read(sam, magic)).toBe('Wren learned the Bronze ring is magic.');
-  });
-
-  // Purpose: an item's ability with uses told (RC-10, #988) reads as a told power does, by its name, and its Undo names
-  // "a power of" the item, never the raw fact id.
-  it('an ability: "has a power: …", and its Undo "a power of …"', () => {
-    const geese = { name: 'Call the geese', note: 'Three geese come', uses: { count: 1, per: 'day' } };
-    const told = tell({ revealed_fields: ['magic'], item_data: FACE }, { revealed_fields: ['magic', 'ability:0'], item_data: { ...FACE, abilities: [geese] } });
-    expect(read(gm, told)).toBe('You told Wren the Bronze ring has a power: Call the geese.');
-    expect(read(sam, told)).toBe('Wren learned the Bronze ring has a power: Call the geese.');
-    const undone = event('event.undo', { ...ring, revertsEventId: 'event-told', before: { revealed_fields: ['magic', 'ability:0'], item_data: { ...FACE, abilities: [geese] } }, after: { revealed_fields: ['magic'], item_data: FACE } });
-    expect(read(gm, undone)).toBe('You undid a reveal: a power of the Bronze ring is hidden again.');
-  });
-
-  // Purpose: the true name's line: the GM "showed the players", every player "learned the … true name".
-  it('the true name', () => {
-    const named = tell({ revealed_fields: ['magic', 'cursed'], name: 'Bronze ring', identified: false }, { revealed_fields: ['magic', 'cursed', 'name'], name: 'Ring of the Drowned Bell', identified: true });
-    expect(read(gm, named)).toBe('You showed the players the Bronze ring’s true name: Ring of the Drowned Bell.');
-    expect(read(sam, named)).toBe('Wren learned the Bronze ring’s true name: Ring of the Drowned Bell.');
-  });
-
-  // Purpose: "Tell them everything" is one line: the GM's "everything about", the players' what it is, all at once.
-  it('everything at once', () => {
-    const all = tell(
-      { revealed_fields: [], name: 'Bronze ring', identified: false, item_data: FACE },
-      { revealed_fields: ['magic', 'name', 'bonus', 'cursed'], name: 'Ring of the Drowned Bell', identified: true, item_data: { ...FACE, cursed: true, bonus: '+1 to saves' } },
-    );
-    expect(read(gm, all)).toBe('You told Wren everything about the Ring of the Drowned Bell.');
-    expect(read(sam, all)).toBe('Wren learned what the Bronze ring is: the Ring of the Drowned Bell, magic and cursed, +1 to saves.');
-  });
-
-  // Purpose: an item in the Party stash has no holder: the lines say "the party" (K22f picture 3).
-  it('in the Party stash: "the party"', () => {
-    const charges = event('inventory.tell', {
-      targetTable: 'inventory_lines',
-      targetId: 'line-lantern',
-      before: { revealed_fields: [], charges_hidden: true, charges_left: null },
-      after: { revealed_fields: ['charges'], charges_hidden: false, charges_left: 999 },
-    });
-    expect(read(gm, charges)).toBe('You told the party the Hooded lantern has 999 charges left.');
-    expect(read(sam, charges)).toBe('The party learned the Hooded lantern has 999 charges left.');
-  });
 
   // Purpose: the GM's Undo line (the players never read it, k22-10): "You undid a reveal: … is hidden again."
   it('the GM’s Undo of a tell', () => {
@@ -678,12 +450,6 @@ describe('a told fact, by reader (K22b; K22h picture 6, K22c picture 4)', () => 
   it('the GM’s Undo of the Undo: told again', () => {
     const redo = event('event.undo', { ...ring, revertsEventId: 'event-undo', before: { revealed_fields: [], item_data: FACE }, after: { revealed_fields: ['magic', 'cursed'], item_data: { ...FACE, cursed: true } } });
     expect(read(gm, redo)).toBe('You undid an Undo: that the Bronze ring is cursed is told again.');
-  });
-
-  // Purpose: the look edit is the GM's line alone (pick 3): "You changed what players see of Wren’s Bronze ring."
-  it('a look edit', () => {
-    const edit = event('inventory.editLook', { ...ring, before: { appears_as: 'Bronze ring', noticed: '' }, after: { appears_as: 'Green ring', noticed: 'Cold.', name: 'Green ring' } });
-    expect(read(gm, { ...edit, before: { ...edit.before, name: 'Bronze ring' } })).toBe('You changed what players see of Wren’s Bronze ring.');
   });
 });
 
@@ -700,44 +466,5 @@ describe('a deleted player’s Got it line', () => {
   // Purpose: a Got it line whose author is still there but whose name the log hasn't loaded reads as today, "Someone marked a call as seen."
   it('a name not loaded still reads “Someone”', () => {
     expect(say(seen({ actorUserId: 'user-not-loaded' }))).toBe('Someone marked a call as seen.');
-  });
-});
-
-// G-233 (piece C of docs/specs/dec5-gaps.md; dg-6): the log says a count in the unit the reader's copy of the line names
-// ("used a portion of Rum bottle"), and "charge" where it names none.
-describe('a count’s unit in the log', () => {
-  const rum = { targetTable: 'inventory_lines', targetId: 'line-rum' };
-  const withRum = (details: Record<string, unknown>): LogNames => ({
-    ...names,
-    items: new Map([...names.items, ['line-rum', 'Rum bottle']]),
-    itemKinds: new Map([['line-rum', { category: 'gear', details, stack: 1 }]]),
-  });
-  const portions = withRum({ charges: { initial: 3, unit: 'portion' } });
-  const plain = withRum({ charges: { initial: 3 } });
-  const read = (who: LogNames, ...e: LogEvent[]) => describeEntry(groupEntries(e)[0]!, who);
-
-  // Purpose: Use a charge's line names the unit, with "an" before a vowel, and "a charge" with no unit.
-  it('used a portion, an ounce, a charge', () => {
-    const used = event('inventory.useCharge', { ...rum, before: { charges_left: 3 }, after: { charges_left: 2 } });
-    expect(read(portions, used)).toBe('Priya used a portion of Rum bottle (2 left).');
-    expect(read(withRum({ charges: { initial: 4, unit: 'ounce' } }), used)).toBe('Priya used an ounce of Rum bottle (2 left).');
-    expect(read(plain, used)).toBe('Priya used a charge of Rum bottle (2 left).');
-  });
-
-  // Purpose: setting the count, and showing it, name the unit's plural.
-  it('set the portions, showed how many portions', () => {
-    expect(read(portions, event('inventory.setCharges', { ...rum, before: { charges_left: null }, after: { charges_left: 3, last_roll: '' } }))).toBe('Priya set the portions of Rum bottle to 3.');
-    expect(read(portions, event('inventory.revealCharges', { ...rum, before: { charges_left: null }, after: { charges_left: 2 } }))).toBe('Priya showed how many portions Rum bottle has left (2).');
-    expect(read(plain, event('inventory.setCharges', { ...rum, before: { charges_left: null }, after: { charges_left: 3, last_roll: '' } }))).toBe('Priya set the charges of Rum bottle to 3.');
-  });
-
-  // Purpose: a tell of the count says it in the unit the line's copy names after the tell.
-  it('a tell: "has 2 portions left"', () => {
-    const told = event('inventory.tell', {
-      ...rum,
-      before: { revealed_fields: [], charges_hidden: true, charges_left: null, item_data: { charges: { initial: 3, unit: 'portion' } } },
-      after: { revealed_fields: ['charges'], charges_hidden: false, charges_left: 2, item_data: { charges: { initial: 3, unit: 'portion' } } },
-    });
-    expect(read({ ...portions, itemPlaces: new Map([['line-rum', { actor_id: 'actor-wren', location_id: null, container_line_id: null }]]) }, told)).toBe('Wren learned the Rum bottle has 2 portions left.');
   });
 });
