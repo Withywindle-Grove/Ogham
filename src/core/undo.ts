@@ -16,7 +16,8 @@ import type { Db } from './supabase.ts';
 // `undoKinds()` answers both together.
 // LW6 moved the expedition module's clock and party names (the clock's moves, a light burnt out or refilled, sessions,
 // expeditions, reminders, checks, statuses, groups, table pins, encounters and the dungeon turn) to their definitions;
-// the comments below still say why each kind of name is undoable.
+// the comments below still say why each kind of name is undoable. LW7 moved the rest of the expedition module's names
+// (places, travel, camp, weather, ways and doors, the dungeon maps).
 
 /**
  * The deletions that can be undone (ruled 2026-10-25): Drop, Empty… → Drop all, Give to → Other…, and the GM
@@ -38,12 +39,6 @@ export const UNDOABLE_DELETIONS: readonly string[] = [
   // A draft's race or class changed from the review (M5b step 0c follow-up C, cf-7): the kit, shop and trait gear
   // leaves the pack (the money refunded on the record); Undo puts it back with the row.
   'creation.redo',
-  // M5b step 4 (camp): firewood, ingredients and food used up; Undo puts the line back.
-  'camp.fuel',
-  'camp.cook',
-  'camp.eat',
-  // December step 4 (Move on): the move's clock burns lights out as Advance by… does; Undo puts the line back.
-  'place.moveOn',
 ];
 
 /**
@@ -61,56 +56,17 @@ export const UNDOABLE_SPLIT: string | null = 'inventory.move';
  * The database keeps the same list (public.undoable_makings; a test checks they match).
  */
 export const UNDOABLE_MAKINGS: readonly string[] = [
-  'weather.enter',
-  'place.set', 'request.send', 'request.ask', 'place.addPiece', 'place.showPiece',
-  'place.backAt',
-  // M5b step 1 follow-up (ruled B): setting a place's picture makes its picture piece (Undo marks it undone).
-  'place.setPicture',
-  // M5b step 1: a day's first travel row, a move's or forced march's arrival (its place row), and a Lost mark.
-  'travel.dayStart', 'travel.move', 'travel.forceMarch', 'travel.lost.set',
-  // M5b step 4: a camp and what's done in it (marked undone; a camp with steps done, or eaten portions, refuse).
-  'camp.open', 'camp.fuel', 'camp.cook', 'camp.talk', 'camp.eat',
-  // M5b step 4, part 2: the watch order and the sleep results (20261103170000 lists them too).
-  'camp.watches', 'camp.sleep',
-  // M5b step 6c follow-up (review finding 2, ruled B): showing the first place in town shows the town too (its
-  // description piece's show row, in the same request).
-  'town.showPlace',
+  'request.send', 'request.ask',
   // M5b step 6e: a lodging from the town's list picked (its request row, answered at once).
   'town.stay',
-  // M8b slice 0: a place picked from a pack (the place, its notes and its unshown pieces, in one request).
-  'place.fromPack',
   // The full sheet revised (B6): a sheet change asked for (Undo marks the request undone).
   'sheet.requestChange',
-  // December step 4 (Move on): the visit, the move's record and the shows a return visit brings back.
-  'place.moveOn',
-  // December dec-7 piece 3: the GM's first switch on a place's rule (its eye, or the stand-in check's toggle) makes
-  // its row (Undo marks it undone; a later switch is an update and goes back the usual way).
-  'placeRule.eye', 'placeRule.inForce',
-  // The players' place card (P4, p4s-2): the GM's first share of a Knowledge section makes its row (Undo marks it
-  // undone; sharing again or taking it back is an update and goes back the usual way).
-  'placeKnowledge.eye',
   // Calls to adventure (dec-12 piece B): a hook sent to a character or the party (Undo marks the send undone).
   'hook.send',
   // A rumour (dec-12 piece E): a row's words given to a character or the party (Undo marks the give undone).
   'rumour.give',
-  // A piece of a place in town shown (W4c, ge-1): its first show on a visit makes the store's row (Undo marks it undone).
-  'town.showPiece',
   // A shop's stock (W12): a first answer for a thing that day makes its row (Undo marks it undone; it reads as its default).
   'stock.set',
-  // B15 (p2p-29): the GM's eye on a magic item's piece makes the piece's show (as place.showPiece; Undo marks it undone).
-  'place.showItemTruth',
-  // EB8 (elb-7 A): Open the way makes the way's state row (Undo marks it undone, and the way closes again). A lock's
-  // Yes makes its row inside place.moveOn, listed above.
-  'way.open',
-  // The dungeon maps (DM-C, #955): a level's grid, a group's move on it and a reveal each make a row (Undo marks it
-  // undone: the old grid back, the marker back and only that move's explored squares gone, the reveal hidden).
-  'place.addGrid', 'party.step', 'party.place', 'map.reveal',
-  // HO-2: map.setView's first tie for a grid and group makes the group's row (Undo marks it undone, the copy held back;
-  // a later tie is an update and goes back the usual way).
-  'map.setView',
-  // The dungeon turn (DT-A, #944): a hidden way's reveal and a door's first change each make a row (Undo marks it
-  // undone; a later change to the same row is put back).
-  'way.reveal', 'door.setState',
   // The level-up loop (LU2, #824): a party XP line added, a level or XP given, and a share-out's records (Undo marks
   // each undone; 20261211050000 lists them too).
   'xp.addToParty', 'xp.give', 'xp.shareOut',

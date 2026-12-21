@@ -10,6 +10,7 @@ import type { Json } from '../../core/database.types.ts';
 import { loadTargetLog, type LogEvent } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import { thingPieces, type Coins, type HoardRow } from './hoard.ts';
+import { giveFindSentence, undoFindSentence } from './findLog.ts';
 
 /** One thing to send: an item of the setting rules by its library entry, or a one-off by its words. */
 export type FindThing = { libraryEntryId: string; qty: number } | { name: string; qty: number };
@@ -104,6 +105,7 @@ export const TOO_MANY_WORDS = `Too many to send: one send carries at most ${MAX_
 /** find.give: the GM sends things and coin, in one request. Answers the send's first log line (for its Undo). */
 export const giveFind = defineCommand({
   name: 'find.give',
+  describe: giveFindSentence,
   target: (input: GiveFindInput) => ({ campaignId: input.campaignId }),
   allowed: (user, target: { campaignId: string }) => isMember(user, target.campaignId) && isGm(user, target.campaignId),
   run: async (db, _user, input, meta): Promise<CommandResult<GiveFindResult>> => {
@@ -148,6 +150,7 @@ export const giveFind = defineCommand({
 /** find.undo: the GM's Undo of a send, whole (things and coin back in one step), while nothing it made has changed. */
 export const undoFind = defineCommand({
   name: 'find.undo',
+  describe: undoFindSentence,
   target: (input: { campaignId: string; eventId: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target: { campaignId: string }) => isMember(user, target.campaignId) && isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<null>> => {

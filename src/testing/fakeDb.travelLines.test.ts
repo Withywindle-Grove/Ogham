@@ -4,6 +4,7 @@
 // written, and the GM; the one who forced a march can undo it. The database's own proof is
 // supabase/tests/fm1-group-log-audience.test.ts. Invented names only.
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../app/commandRegistry.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames } from '../core/events.ts';
 import { encodeEventTag } from '../core/eventTags.ts';
 import type { Db } from '../core/supabase.ts';
@@ -170,7 +171,7 @@ describe("a travel line's words for the place being entered (fm-1)", () => {
     world.signInAs(who);
     const db = world.db as unknown as Db;
     const [log, names] = await Promise.all([loadLog(db, campaign, { verbose: true }), loadLogNames(db, campaign, who)]);
-    return describeEntry(groupEntries(log!.events).find((entry) => entry.main.type === 'travel.move')!, names);
+    return describeEntry(groupEntries(log!.events).find((entry) => entry.main.type === 'travel.move')!, names, createAppRegistry());
   };
 
   // Purpose: a place's name waits for the GM's Show players. A player's line says "the next place" for a place not yet
@@ -201,7 +202,7 @@ describe("a travel line's words for the place being entered (fm-1)", () => {
     const db = world.db as unknown as Db;
     const [log, names] = await Promise.all([loadLog(db, campaign, { verbose: true }), loadLogNames(db, campaign, sam)]);
     const moves = groupEntries(log!.events).filter((entry) => entry.main.type === 'travel.move');
-    expect(describeEntry(moves[moves.length - 1]!, names)).toBe('Priya moved the party on: 2 more tomorrow to enter the next place.');
+    expect(describeEntry(moves[moves.length - 1]!, names, createAppRegistry())).toBe('Priya moved the party on: 2 more tomorrow to enter the next place.');
   });
 
   // Purpose (#1302, part C): as the database, a shown place whose whole players' name is a link mark no label can be

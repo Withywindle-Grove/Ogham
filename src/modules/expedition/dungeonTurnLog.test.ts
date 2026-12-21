@@ -114,3 +114,18 @@ describe("the GM's familiar mark (DT1)", () => {
     expect(say([event('turn.setFamiliar', 'turn_states', { familiar: true }, { familiar: false }, gm)])).toBe('You took off the familiar ground mark for this turn.');
   });
 });
+
+// Moved from src/core/events.dungeonTurn.test.ts with their cases (LW7, #1522).
+describe("the GM's dungeon lines (DT3, DT4)", () => {
+  const gm = { actorUserId: 'user-gm' };
+
+  it('a hidden way shown, by where it leads, and hidden again', () => {
+    expect(say([event('way.reveal', 'way_reveals', null, { route_entry_id: 'bolt-way', label: '11. The Bolt Hole', shown: true }, gm)])).toBe('You showed players the way to 11. The Bolt Hole.');
+    expect(say([event('way.reveal', 'way_reveals', { shown: true }, { shown: false }, gm)])).toBe('You hid a hidden way from players again.');
+  });
+
+  it("a door's new state, by the door's name on its first change", () => {
+    expect(say([event('door.setState', 'door_states', null, { route_entry_id: 'strongroom-door', label: 'The strongroom door', state: 'open' }, gm)])).toBe('You set The strongroom door to open.');
+    expect(say([event('door.setState', 'door_states', { state: 'open' }, { state: 'spiked' }, gm)])).toBe('You set a door to spiked.');
+  });
+});

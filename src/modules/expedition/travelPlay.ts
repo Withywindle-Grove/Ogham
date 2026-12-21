@@ -19,6 +19,7 @@ import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type C
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { Pace, Pending, TravelDay } from './travel.ts';
+import { dayStartSentence, forceMarchSentence, lostResolveSentence, lostRollSentence, lostSetSentence, setBudgetSentence, spendDaySentence, travelMoveSentence } from './travelLog.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -187,6 +188,9 @@ export const mayActForGroup = (user: CurrentUser, target: GroupTarget): boolean 
 /** The morning (S3, S4): today's budget for a group; yesterday's shortfall is paid first and the group arrives when it's paid. */
 export const startTravelDay = defineCommand({
   name: 'travel.dayStart',
+  describe: dayStartSentence,
+  // A day's first travel row (M5b step 1); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { campaignId: string; group: number; day: number; total: number; pace: Pace; gmPerDay: number | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -200,6 +204,9 @@ export const startTravelDay = defineCommand({
 /** Move… (S1, S4): the cost comes off what's left; the rest is owed and the group is entering the place. */
 export const travelMove = defineCommand({
   name: 'travel.move',
+  describe: travelMoveSentence,
+  // A move's arrival makes its place row (M5b step 1); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { campaignId: string; row: TravelGroup; cost: number; terrainId: string | null; routeId: string | null; placeName: string | null; placeId: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({
     campaignId: input.campaignId,
@@ -230,6 +237,7 @@ export const travelMove = defineCommand({
 /** The budget card's number (S3): the pace, the GM's own number, or a recount after the weather. */
 export const setTravelBudget = defineCommand({
   name: 'travel.setBudget',
+  describe: setBudgetSentence,
   log: 'verbose',
   target: (input: { campaignId: string; row: TravelGroup; total: number; pace: Pace; gmPerDay: number | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -244,6 +252,9 @@ export const setTravelBudget = defineCommand({
 /** Force march (D4): the players' choice, applied at once; `added` is what the pack gives today (travel.ts forceMarch). */
 export const forceMarch = defineCommand({
   name: 'travel.forceMarch',
+  describe: forceMarchSentence,
+  // A forced march's arrival makes its place row (M5b step 1); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { target: GroupTarget; row: TravelGroup; added: number }) => input.target,
   allowed: mayActForGroup,
@@ -255,6 +266,7 @@ export const forceMarch = defineCommand({
 /** Spend the day looking (D8): what's left today is used up. */
 export const spendTravelDay = defineCommand({
   name: 'travel.spendDay',
+  describe: spendDaySentence,
   log: 'simple',
   target: (input: { campaignId: string; row: TravelGroup }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -265,6 +277,9 @@ export const spendTravelDay = defineCommand({
 /** Lost (D7): the group is lost from today (the lost check's hit, or by hand). */
 export const setLost = defineCommand({
   name: 'travel.lost.set',
+  describe: lostSetSentence,
+  // A Lost mark makes its row (M5b step 1); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { campaignId: string; group: number; day: number; note?: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -283,6 +298,7 @@ export const mayEnterLostRoll = (user: CurrentUser, target: LostTarget): boolean
 /** The recovery roll (S4-6): the GM, or a member of the group while Getting lost is Open. */
 export const enterLostRoll = defineCommand({
   name: 'travel.lost.roll',
+  describe: lostRollSentence,
   log: 'verbose',
   target: (input: { target: LostTarget; lost: GroupLost; roll: string }) => input.target,
   allowed: mayEnterLostRoll,
@@ -292,6 +308,7 @@ export const enterLostRoll = defineCommand({
 /** Found the way / Still lost (S2-5): the GM's taps. */
 export const resolveLost = defineCommand({
   name: 'travel.lost.resolve',
+  describe: lostResolveSentence,
   log: 'simple',
   target: (input: { campaignId: string; lost: GroupLost; outcome: 'found' | 'still'; day: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
