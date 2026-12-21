@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-20 from Francis's "Go" (architecture pass 6, ap6-3) in the project thread "Write spec for remaining log wording". Seams: A, B and C proposed to Francis on a card (20 Dec, 23:5x UTC); his answer is recorded here when it comes. Parent issue #1513; draft pull request #1514. Tickets: none yet (`/to-tickets`)
+status: written 2026-12-20 from Francis's "Go" (architecture pass 6, ap6-3) in the project thread "Write spec for remaining log wording". Seams: A, B and C agreed by Francis (card, 21 Dec 00:39 UTC). Parent issue #1513; draft pull request #1514. Tickets: none yet (`/to-tickets`)
 loop: architecture pass 6, candidate 1: the second log-words spec (arch1-6) and the undo kind (ap5-14)
 rulings: docs/design/rulings/arch-pass-6-2026-12-20.md (ap6-3, ap6-8, ap6-11); docs/design/rulings/arch-pass-5-2026-12-11.md (ap5-14); docs/design/rulings/arch-pass-1-2026-11-28.md (arch1-5, arch1-6, arch1-7). Technical changes to ap6-11 and ap6-3: 09-new, this branch
 intents: docs/intents/2026-12-20-arch-log-words-rest.md
@@ -147,7 +147,7 @@ Nothing a person sees changes: every sentence reads word for word as today, and 
 
 ## Further Notes
 
-**Seams** (proposed to Francis on a card, 20 Dec): A, the record and a test for each untested sentence before it moves; B, the registry's own tests; C, one database test for the undo lists. A carries every module ticket; B and C only LW5.
+**Seams** (agreed by Francis, card, 21 Dec): A, the record and a test for each untested sentence before it moves; B, the registry's own tests; C, one database test for the undo lists. A carries every module ticket; B and C only LW5.
 
 **Sitting B questions:** none expected. The words do not change and nothing is drawn. Claude's technical choices are in Implementation Decisions.
 
