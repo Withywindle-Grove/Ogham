@@ -17,7 +17,7 @@ The packs in use were built before the new Scene. They hold none of the new fiel
 
 - Each pack in use is rebuilt with the pack creator of loop 1, passes the checker with the new fields, and is imported again.
 - The notes that the old import wrote (a quote or a source) are taken out of stored places; the GM's own words stay.
-- The table plays its next session on the new Scene with rebuilt packs.
+- The table plays its next session on the new Scene with rebuilt packs. The new Scene goes live with the rebuilt packs, not before (Francis, 2026-12-21 21:02 UTC).
 
 ## Touches
 

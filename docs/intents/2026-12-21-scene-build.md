@@ -29,7 +29,7 @@ At the table the Scene asked too much reading and too many taps. The GM read a r
 
 - Hard rules 3 (every tap is a command with `can()`), 4 (Destroy and roll back are reversing events), 5 (row-level security hides every unshown row, picture and true/false mark), 7 (tokens only), 10 (undo over confirm; no disabled button).
 - **Migrations (Home One).** Likely new stored state: what the GM has shown (book rows, magic item rows, pictures), votes, notifications and their put-away state, suggestions to the caller, hooks archived and rumours heard, the Region's Encounters and Resting switches. Removing travelling in darkness (S2-7) needs a check of stored values first. The spec lists each migration; each goes to Home One.
-- **Order.** This loop starts after loop 1 (the pack format) is on `main`, so every piece reads the new fields (the anchored book text, Region Knowledge and Rules, encounter rules by level, ways on with times, stacks, NPC gear, magic item rows, pictures). The Scene advance loop (`2026-12-20-arch-scene-advance.md`) also rewrites `SceneTime.tsx`: the Scene build's tickets on that file start after it merges.
+- **Order.** This loop starts after loop 1 (the pack format) is on `main`, so every piece reads the new fields (the anchored book text, Region Knowledge and Rules, encounter rules by level, ways on with times, stacks, NPC gear, magic item rows, pictures). **Going live** waits for the rebuilt packs (loop 3): the new Scene and the rebuilt packs go live together, so the app needs no fallback for an old pack (Francis, 2026-12-21 21:02 UTC). The Scene advance loop (`2026-12-20-arch-scene-advance.md`) also rewrites `SceneTime.tsx`: the Scene build's tickets on that file start after it merges.
 - **Known build fixes from the phone audit** (true at all sizes): breadcrumb links 44 px tall; creature stat labels 4.37:1 in light mode; "Party here" 2.89:1 in light mode; the selected "Hooks · N" pill 2.96:1 in dark mode; the Move on tile's words use `--on-accent` in dark mode. The tile row "Roll for weather" must shrink before it wraps.
 
 ## Out of scope
@@ -39,7 +39,6 @@ At the table the Scene asked too much reading and too many taps. The GM read a r
 
 ## Open questions
 
-- ⚑ Does the new Scene go live before the packs in use are rebuilt (loop 3)? If yes, an old pack's place card shows its book words with no anchored actions.
 - The write-up's "Readings stated, not confirmed" (sunrise side, P45 suggestions, hoard leftovers, several adventuring chapters) are confirmed at the spec.
 
 ## Links (filled in later)
