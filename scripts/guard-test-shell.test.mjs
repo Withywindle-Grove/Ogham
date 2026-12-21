@@ -15,7 +15,7 @@
 //   9. The two cases go through only as the whole command on one line, with plain paths that resolve to themselves:
 //      each command shape the review of PR 1572 found (findings 1-5) is blocked.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -27,7 +27,7 @@ import { withoutGitVariables } from './git-test-env.mjs';
  * branch, `ignored` by git, all repo-relative under /w. `links` maps a linked path to where it leads; `configs` is the
  * runners' config text. `git: false` stands for git failing.
  */
-function fakeWorld({ files = [], tracked = files, committed = tracked, ignored = [], branch = 'claude/x', git = true, links = {}, configs = '' } = {}) {
+function fakeWorld({ files = [], tracked = files, committed = tracked, ignored = [], branch = 'claude/x', git = true, links = {}, configs = '', missing = [] } = {}) {
   const top = resolve('/w');
   const rel = (path) => relative(top, resolve(top, path)).split('\\').join('/');
   const inside = (path) => !rel(path).startsWith('..');
@@ -44,6 +44,7 @@ function fakeWorld({ files = [], tracked = files, committed = tracked, ignored =
       return link ? resolve(top, links[link] + at.slice(link.length)) : resolve(path);
     },
     runnerConfigs: () => (git ? configs : undefined),
+    missing: () => (git ? missing : undefined),
     repoPath: (path) => (git && inside(path) ? rel(path) : undefined),
     branch: () => (git ? branch : undefined),
     tracked: answer(tracked),
@@ -250,6 +251,12 @@ describe('the test files by shell guard', () => {
     expect(removed('rm src/log/tmp.test.ts', rmWorld({ git: false }))).toBe(MESSAGE);
   });
 
+  // Second review of PR 1572, finding 1: after a move whose staging was dropped, git lists the old name as missing.
+  it('blocks rm of an untracked test while git lists a tracked test file as missing from disk', () => {
+    expect(removed('rm src/log/tmp.test.ts', rmWorld({ missing: ['src/log/gone.test.ts'] }))).toBe(MESSAGE);
+    expect(removed('rm src/log/tmp.test.ts', rmWorld({ missing: ['src/log/gone.ts'] }))).toBeNull();
+  });
+
   // Purpose 9 (review of PR 1572, findings 1-5): src/log/tmp.test.ts is a throwaway the guard would let rm take, and
   // src/log/a.test.ts a live test it would let git mv move; src/zz is a linked folder that leads to src/log, and
   // src/zz/a.test.ts is how git, asked by the written path, sees the live test: on disk, never tracked.
@@ -281,6 +288,9 @@ describe('the test files by shell guard', () => {
     ['4, a redirect after it', 'rm src/log/tmp.test.ts 2>/dev/null'],
     ['5, an rm through a linked folder', 'rm src/zz/a.test.ts'],
     ['5, a parent step after a linked folder', 'rm src/zz/../a.test.ts'],
+    ['delta nit 2, a parent step with no link', 'rm src/log/x/../tmp.test.ts'],
+    ['delta nit 3, a move to a dot name', 'git mv src/log/a.test.ts src/log/.a.test.ts'],
+    ['delta nit 3, a move into a dot folder', 'git mv src/log/a.test.ts src/.old/a.test.ts'],
     ['5, a move into a linked folder', 'git mv src/log/a.test.ts src/dz/a.test.ts'],
   ])('blocks the review finding %s', (_name, command) => {
     for (const tool_name of ['Bash', 'PowerShell']) {
@@ -332,6 +342,16 @@ describe('the test files by shell guard', () => {
       writeFileSync(join(dir, 'src/log/Old.test.ts'), "it('o', () => {});\n");
       expect(real('rm src/log/Old.test.ts')).toBe(MESSAGE);
       rmSync(join(dir, 'src/log/Old.test.ts'));
+    });
+
+    // Second review of PR 1572, finding 1: move, unstage, then rm the new name would delete a live test.
+    it('blocks rm of a moved test whose staging was dropped', () => {
+      git('mv', 'src/log/b.test.ts', 'src/log/b2.test.ts');
+      git('reset', '-q');
+      expect(real('rm src/log/b2.test.ts')).toBe(MESSAGE);
+      expect(real('rm src/log/tmp.test.ts')).toBe(MESSAGE);
+      renameSync(join(dir, 'src/log/b2.test.ts'), join(dir, 'src/log/b.test.ts'));
+      expect(real('rm src/log/tmp.test.ts')).toBeNull();
     });
 
     // Links need admin rights on Windows.

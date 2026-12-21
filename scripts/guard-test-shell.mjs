@@ -26,9 +26,10 @@
 //     let any edit through, and `guard-fix-commit.mjs` would read its tests as new plain ones. Later edits still go
 //     through Edit or Write.
 //   - `rm [-f] <file> …`: each test file named is a file on disk (not a link), untracked now, and in no commit of any
-//     ref git holds here (`git log --all`, any case).
-// Each path is only letters, digits, `.`, `_`, `-` and `/`, does not start with `-`, has no `..` part, and resolves to
-// itself (no linked folder on the way: `canonicalPath`). When git gives no answer, the command is blocked.
+//     ref git holds here (`git log --all`, any case), while git lists no tracked test file as missing from disk.
+// Each path is only letters, digits, `.`, `_`, `-` and `/`, does not start with `-`, has no part but `.` that starts
+// with a dot (no `..`, no dot name or folder), and resolves to itself (no linked folder on the way: `canonicalPath`).
+// When git gives no answer, the command is blocked.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { dirname, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -98,8 +99,11 @@ function isDeadWord(word, world) {
   }
 }
 
-/** A path of the one-line shape: letters, digits, `.`, `_`, `-` and `/` only, no leading `-`, no `..` part. */
-const isShapePath = (word) => /^(?!-)[A-Za-z0-9._/-]+$/.test(word) && !word.split('/').includes('..');
+/**
+ * A path of the one-line shape: letters, digits, `.`, `_`, `-` and `/` only, no leading `-`, and no part but `.` that
+ * starts with a dot (second review of PR 1572, nit 3: TypeScript skips dot names).
+ */
+const isShapePath = (word) => /^(?!-)[A-Za-z0-9._/-]+$/.test(word) && word.split('/').every((part) => part === '.' || !part.startsWith('.'));
 
 /**
  * The one-line shape the two safe cases need (review of PR 1572, findings 1-5), or null: the whole command is
@@ -126,11 +130,15 @@ const absolute = (base, word) => resolve(base, word);
 
 /**
  * Whether `rm` may take this test file (log words rest retro, finding 3): a path of the one-line shape naming a file on
- * disk that git does not track now and that no commit of any ref holds. Any question git can't answer blocks.
+ * disk that git does not track now and that no commit of any ref holds, while git lists no tracked test file as missing
+ * from disk (second review of PR 1572, finding 1: a `git mv` whose staging was dropped leaves the old name missing and
+ * the new one untracked). Any question git can't answer blocks.
  */
 function isUnheldWord(word, world) {
   if (!isTestFile(word)) return false;
   const path = absolute(world.cwd ?? process.cwd(), word);
+  const missing = world.missing?.(path);
+  if (!Array.isArray(missing) || missing.some((file) => isTestFile(file))) return false;
   return world.isFile?.(path) === true && world.tracked?.(path) === false && world.committed?.(path) === false;
 }
 
@@ -260,6 +268,16 @@ export function realWorld(cwd = process.cwd(), git = runGit) {
     },
     top: (path) => topOf(path, git),
     canonical: canonicalPath,
+    // The tracked files git lists as missing from disk, from the top; undefined when git can't answer.
+    missing: (path) => {
+      const top = topOf(path, git);
+      if (!top) return undefined;
+      try {
+        return git(['ls-files', '--deleted', '-z'], top).split('\0').filter(Boolean);
+      } catch {
+        return undefined;
+      }
+    },
     // The runners' config files at the top, as one text ('' when none is there); undefined when git can't tell the top.
     runnerConfigs: (path) => {
       const top = topOf(path, git);
