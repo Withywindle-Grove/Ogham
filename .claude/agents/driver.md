@@ -122,7 +122,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - **Auto mode refuses** a push relayed to another session and a merge under the standing yes. Francis does those: give him the one command.
 - **The build's rulings, at the spec's merge**: within the hour of merging a spec's pull request, list every `09` line dated inside the loop (in `09` and in `docs/09-new/`) (from sitting A to the merge) and hand the list to the design agent's `docs-sync`, so the spec, `05` and `06` catch up with what was ruled during the build (lc-3).
 - Commit through the check slot in the background, never in the foreground: the slot can wait past the 10-minute tool limit. Every background `check-slot.sh` call gets the 2-hour limit (`timeout` 7200000): a queued merge killed by the default limit had to be queued again.
-- A Stop-hook 'uncommitted changes' while your commit waits in the slot: check `/tmp/ogham-check-times.log`, then end your turn.
+- A Stop-hook 'uncommitted changes' while your commit waits in the slot: do not end your turn and do not commit again; wait for the run's end line in `/tmp/ogham-check-times.log` (`.claude/README.md`, Waiting for a check in a cloud thread).
 - If `main` goes red, fix it before you merge anything else.
 - **A pull request that adds a lint rule:** before it merges, run the new lint on every open integration branch. A branch with hits gets a fresh worker, who fixes them on that branch first.
 

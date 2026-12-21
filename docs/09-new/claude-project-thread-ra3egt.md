@@ -1,1 +1,2 @@
 - 2026-12-21 — [process] The review handover names the fix worker's branch, `<loop>-review-nits` or `review-<pr>-fixes`, never `fix-…` — a `fix-` name turns on the bug-fix guard, which refused a test edit and cost Francis a card (retro of log words, the rest, finding 5; ticket #1569)
+- 2026-12-21 — [process] A cloud thread keeps its turn open until its check's end line is there — a background run stopped about 4 minutes after the turn ended (one timed test, #1569); `.claude/README.md` holds the rule, `driver.md` and `builder-brief.md` now agree
