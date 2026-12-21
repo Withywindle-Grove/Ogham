@@ -387,7 +387,7 @@ export function createFakeDb(): FakeWorld {
   };
   // TC12: the answer ask_for_thing gives the request it is making (the database's `grimoire.stock_answer`).
   let stockAnswer: { campaign: string; actor: string; item: string; answer: Row } | null = null;
-  // Like the trigger private.hide_players_copy (HO-1, …_ho1_dm_copy_take_back.sql): a change that shrinks what players
+  // Like the trigger private.hide_players_copy (HO-1; per group since HO-2, …_ho2_dm_copy_per_group.sql): a change that shrinks what players
   // see on a grid (a move undone, a reveal hidden or undone, a grid replaced or undone) holds the grid's players' copy
   // back (visibility `gm`), unlogged. Every write of those rows passes through the log, so it is watched here.
   // mirrors: private.hide_players_copy from 20261218110000_ho2_dm_copy_per_group.sql
@@ -1159,7 +1159,7 @@ export function createFakeDb(): FakeWorld {
   // mirrors: private.learn_item from 20261028100000_m4b_known_items.sql
   // mirrors: private.stamp_known_items from 20261213010000_st2_1199_known_items_read.sql
   /**
-   * Like private.learn_item with private.stamp_known_items (…_st2_1199_known_items_read.sql): the party knows the item
+   * Like private.learn_item (…_m4b_known_items.sql) with private.stamp_known_items (…_st2_1199_known_items_read.sql): the party knows the item
    * from now on, at the next known-items stamp; the seen stamp does not move. Answers whether it was new.
    */
   const learnItem = (campaign: unknown, itemId: string): boolean => {
@@ -7517,7 +7517,7 @@ function overridesForPlayers(data: Row, seasonsForPlayers: (seasons: unknown) =>
 }
 
 // mirrors: private.patch_ids from 20261213030000_kpg_old_id_blanks.sql
-/** Like private.patch_ids with its kind (…_st2_1199_known_items_read.sql): the item ids a patch of items names, trimmed. */
+/** Like private.patch_ids (…_kpg_old_id_blanks.sql) with its kind, as …_st2_1199_known_items_read.sql reads it: the item ids a patch of items names, trimmed. */
 function patchItemIds(data: Row): string[] {
   const match = data.match as Row | undefined;
   if (match?.kind !== 'item' || !Array.isArray(match.ids)) return [];

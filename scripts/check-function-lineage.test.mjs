@@ -108,6 +108,14 @@ describe('the stand-in mirrors check', () => {
     expect(problems[0]).toContain(`${A} does not define private.lines_absorbing`);
   });
 
+  // Purpose: a marker that names a migration file which does not exist fails with its own message (ticket item 3).
+  it('fails a marker whose migration file does not exist, saying so', () => {
+    const migs = [f(A, def('private.lines_absorbing'))];
+    const { problems } = checkMirrors([src(marker('private.lines_absorbing', '20261231000000_gone.sql'))], migs);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('20261231000000_gone.sql is not in supabase/migrations/');
+  });
+
   // Purpose: a marker for a function no migration defines (a misspelt name) fails instead of passing unchecked.
   it('fails a marker for a function no migration defines', () => {
     const migs = [f(A, def('private.lines_absorbing'))];
@@ -123,6 +131,18 @@ describe('the stand-in mirrors check', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('src/testing/fakeDb/x.ts:1');
     expect(problems[0]).toContain('// mirrors: <function> from <migration file>');
+  });
+
+  // Purpose: a marker written in another comment form (a doc comment's line, three slashes, after code) is not skipped
+  // with no warning: it fails, so every copy that names its migration is checked.
+  it('fails a marker in another comment form', () => {
+    const migs = [f(A, def('private.lines_absorbing'))];
+    const forms = [` * mirrors: private.lines_absorbing from ${A}`, `/// mirrors: private.lines_absorbing from ${A}`, `const x = 1; // mirrors: private.lines_absorbing from ${A}`];
+    for (const text of forms) {
+      const { problems } = checkMirrors([src(text + '\n')], migs);
+      expect(problems, text).toHaveLength(1);
+      expect(problems[0]).toContain('// mirrors: <function> from <migration file>');
+    }
   });
 
   // Purpose: a function defined in a comment of a newer migration (a "builds on" note, prose) is not a definition.
@@ -148,10 +168,12 @@ describe('the stand-in mirrors check', () => {
     expect(problems).toEqual([]);
   });
 
-  // Purpose: the markers this ticket wrote are found, so the real-stand-in test above is not passing on none.
-  it('finds the real stand-in\'s markers', () => {
+  // Purpose: all 39 markers this ticket wrote are found, so the real-stand-in test above is not passing on fewer; a
+  // marker added or taken away changes this count on purpose.
+  it('finds all 39 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
-    expect(found.map((m) => m.fn)).toEqual(expect.arrayContaining(['private.lines_absorbing', 'private.copy_item_details', 'private.status_line_hidden', 'private.patch_hides_target_field']));
+    expect(found.filter((m) => m.bad)).toEqual([]);
+    expect(found).toHaveLength(39);
   });
 });

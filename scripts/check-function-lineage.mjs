@@ -62,7 +62,9 @@ export function readMigrations(dir) {
 //   // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
 // The check fails when a newer migration defines that function, unless the line ends "behind: #<ticket>" (a copy known
 // to be behind, with the ticket that brings it up): that passes with a note.
-const MARKER_START = /^[ \t]*\/\/[ \t]*mirrors:/i;
+// A line that starts a "// mirrors:" comment, or holds "mirrors: <schema>.<function> from" anywhere (a doc comment's
+// line, three slashes, after code): each must be the one form, so no marker is skipped by its form.
+const MARKER_START = /^[ \t]*\/\/[ \t]*mirrors:|mirrors:[ \t]*[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*[ \t]+from\b/i;
 const MARKER = /^[ \t]*\/\/[ \t]*mirrors:[ \t]+([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)[ \t]+from[ \t]+(\S+\.sql)(?:[ \t]+behind:[ \t]*#(\d+))?[ \t]*$/i;
 
 // Every schema-qualified function a migration defines, comments ignored.
@@ -101,7 +103,9 @@ export function checkMirrors(sources, migrations) {
       const latest = newest.get(mk.fn);
       if (!latest) {
         problems.push(`${at}: no migration defines ${mk.fn}. Check the function's name.`);
-      } else if (!defines.get(mk.from)?.has(mk.fn)) {
+      } else if (!defines.has(mk.from)) {
+        problems.push(`${at}: ${mk.from} is not in supabase/migrations/; the newest version of ${mk.fn} is in ${latest}. Name the migration the copy was made from.`);
+      } else if (!defines.get(mk.from).has(mk.fn)) {
         problems.push(`${at}: ${mk.from} does not define ${mk.fn}; the newest version is in ${latest}. Name the migration the copy was made from.`);
       } else if (mk.from !== latest && mk.behind) {
         notes.push(`${at} copies ${mk.fn} from ${mk.from}, behind ${latest} (#${mk.behind}).`);
