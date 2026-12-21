@@ -7,7 +7,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { UNDOABLE_DELETIONS, undoChange } from '../../src/core/undo.ts';
+import { undoChange } from '../../src/core/undo.ts';
 import { setCharges } from '../../src/modules/inventory/charges.ts';
 import { addItem, declineItem, emptyContainer, giveAway, removeItem, type CarrierRef, type ItemCopy } from '../../src/modules/inventory/inventory.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -133,11 +133,6 @@ describe('undoing a drop', () => {
     expect(await undo(world.playerA, await eventFor(world.playerA, 'inventory.giveAway', ropes.id), world.playerA)).toMatchObject({ ok: true });
     expect((await line(ropes.id))[0]).toMatchObject({ qty: 6 });
     expect(must(await world.admin.from('inventory_lines').select('id').eq('actor_id', world.wrenId).eq('name', 'Reed torch'))).toHaveLength(1);
-  });
-
-  it('the app and the database list the same deletions that can be undone', async () => {
-    const rows = must(await world.playerA.db.from('undoable_deletions').select('name'));
-    expect(rows.map((r) => r.name as string).sort()).toEqual([...UNDOABLE_DELETIONS].sort());
   });
 
   it("other players can't undo it; the GM's decline of a one-off can be undone, and it waits for the GM again", async () => {

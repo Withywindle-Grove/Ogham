@@ -118,7 +118,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Type check: `npm run typecheck`
 - Lint: `npm run lint`
 - Database tests (test project only): `npm run test:db`; apply migrations with `npm run db:push:test` (it lists them and asks at a terminal, or applies nothing from an agent's shell; `-- --yes` applies the list), then `npm run db:push`, then `npm run db:types` (see `docs/testing.md`)
-- New command: register it in its module, write its log sentence there (`describe`), not in `describeEntry`, and add allowed/not-allowed cases to `src/testing/permissionCases.ts`; if it's logged, add its row to `public.logged_commands` in a new migration (`supabase/tests/m3-health.test.ts` checks they match)
+- New command: register it in its module, write its log sentence there (`describe`), not in `describeEntry`, its undo kind on its definition (`undo`), and its row in the database's list in a new migration (if Undo makes or puts back a row), and add allowed/not-allowed cases to `src/testing/permissionCases.ts`; if it's logged, add its row to `public.logged_commands` in a new migration (`supabase/tests/m3-health.test.ts` checks they match)
 - Layout and accessibility checks (real browser): `npm run test:layout`
 - Security advisor (main project): `npx supabase db advisors --linked`
 - Check a setting-rules pack: `npm run pack:check -- <file>`

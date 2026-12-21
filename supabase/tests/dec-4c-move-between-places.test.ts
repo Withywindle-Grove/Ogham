@@ -28,7 +28,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../src/core/events.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { UNDOABLE_DELETIONS, UNDOABLE_MAKINGS, undoChange } from '../../src/core/undo.ts';
+import { undoChange } from '../../src/core/undo.ts';
 import { toCharacterRef } from '../../src/modules/characters/commands.ts';
 import { lightLight, toCharacterLight, type CharacterLight, type LightOption } from '../../src/modules/expedition/lightPlay.ts';
 import { moveOn, type MoveOnInput } from '../../src/modules/expedition/placeMove.ts';
@@ -206,12 +206,16 @@ describe('one request moves the place and the clock', () => {
     expect(lines.find((line) => line.includes('moved the party'))).toMatch(new RegExp(`^You moved the party to ${THERE}: ${WAY}, 3 turns\\. Ran out with the clock: `));
   });
 
+  // Purpose (LW5, #1520; the one comparison of the undo lists, those of m5-clock, m8b-0 and m4b-undo-drop folded in):
+  // the app registry's makings and deletions (each command's undo kind, with the names core's lists still hold) are
+  // the database's public.undoable_makings and public.undoable_deletions, name for name.
   it('the logged command and the Undo lists match the app', async () => {
     expect(must(await world.playerA.db.from('logged_commands').select('name, level, gm_only').eq('name', 'place.moveOn'))).toEqual([{ name: 'place.moveOn', level: 'simple', gm_only: true }]);
+    const { makings: appMakings, deletions: appDeletions } = registry.undoKinds();
     const makings = must(await world.playerA.db.from('undoable_makings').select('name'));
-    expect(makings.map((r) => r.name as string).sort()).toEqual([...UNDOABLE_MAKINGS].sort());
+    expect(makings.map((r) => r.name as string).sort()).toEqual([...appMakings]);
     const deletions = must(await world.playerA.db.from('undoable_deletions').select('name'));
-    expect(deletions.map((r) => r.name as string).sort()).toEqual([...UNDOABLE_DELETIONS].sort());
+    expect(deletions.map((r) => r.name as string).sort()).toEqual([...appDeletions]);
     expect(must(await world.playerA.db.from('undoable_tables').select('name').eq('name', 'place_moves'))).toEqual([{ name: 'place_moves' }]);
   });
 });

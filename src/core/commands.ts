@@ -9,6 +9,8 @@ import { taggedDb, type LogLevel } from './eventTags.ts';
 import type { Db } from './supabase.ts';
 import type { Database } from './database.types.ts';
 import type { LogSentence, LogSentences } from './events.ts';
+// Core's undo lists, read only in undoKinds(), never at load: undo.ts imports this file too (safe; gone at LW12).
+import { UNDOABLE_DELETIONS, UNDOABLE_MAKINGS, UNDOABLE_SPLIT } from './undo.ts';
 
 export type BaseRole = 'gm' | 'player';
 
@@ -114,6 +116,22 @@ export interface Command<Input, Target, Output> {
    * cases, in the order the commands were registered.
    */
   describeUndo?: LogSentence;
+  /**
+   * Its undo kinds (ap5-14, LW5): `making`, Undo marks the record it made undone; `deletion`, Undo puts back what it
+   * removed; `split`, Undo merges back the part it split off (one command only). Left out: none. The database keeps
+   * the same lists (public.undoable_makings, public.undoable_deletions; a database test checks they match).
+   */
+  undo?: readonly UndoKind[];
+}
+
+/** What a command's Undo does with the rows it makes or removes (`Command.undo`). */
+export type UndoKind = 'making' | 'deletion' | 'split';
+
+/** The undo lists the registry answers (`undoKinds()`), each sorted; `split`: the one kind, or null for none. */
+export interface UndoKinds {
+  makings: readonly string[];
+  deletions: readonly string[];
+  split: string | null;
 }
 
 /** Helps TypeScript infer a command's types from its definition. */
@@ -133,7 +151,12 @@ export interface CommandRegistry extends LogSentences {
    * another name, such as light.burnOut), with its parts: its log sentence (LW2; ap5-14). Throws for a registered
    * command's name: a command's parts sit on its definition.
    */
-  registerKind(kind: string, parts: { describe?: LogSentence }): void;
+  registerKind(kind: string, parts: { describe?: LogSentence; undo?: readonly UndoKind[] }): void;
+  /**
+   * The undo lists (LW5): the commands' and kinds' own `undo`, with the names core's lists (src/core/undo.ts) still
+   * hold until LW12. Throws for a name given both ways, or for a second split.
+   */
+  undoKinds(): UndoKinds;
   has(name: string): boolean;
   names(): string[];
   /** A command's log level ("simple" unless it says otherwise); undefined if there's no such command. */
@@ -148,6 +171,7 @@ export interface CommandRegistry extends LogSentences {
  */
 interface KindParts {
   sentence?: LogSentence;
+  undo?: readonly UndoKind[];
 }
 
 export function createRegistry(): CommandRegistry {
@@ -162,11 +186,30 @@ export function createRegistry(): CommandRegistry {
     if (parts.sentence) throw new Error(`The kind "${kind}" already has a log sentence.`);
     kinds.set(kind, { ...parts, sentence });
   };
+  // The one kind Undo merges back (a second throws: Undo's merge-back names one command).
+  let split: string | null = null;
+  const claimUndo = (kind: string, undo: readonly UndoKind[]) => {
+    const parts = kinds.get(kind) ?? {};
+    if (parts.undo) throw new Error(`The kind "${kind}" already has an undo kind.`);
+    if (undo.includes('split')) {
+      if (split !== null) throw new Error(`"${kind}" and "${split}" both split a stack: Undo merges back only one.`);
+      split = kind;
+    }
+    kinds.set(kind, { ...parts, undo });
+  };
+  const withUndo = (kind: UndoKind) => [...kinds].flatMap(([name, parts]) => (parts.undo?.includes(kind) ? [name] : []));
+  // The registry's own names together with those still in core's list; a name in both is a move left half done.
+  const joined = (own: readonly string[], core: readonly string[]) => {
+    const twice = own.find((name) => core.includes(name));
+    if (twice) throw new Error(`"${twice}" names its undo kind on its definition and is still in core's undo lists.`);
+    return [...own, ...core].sort();
+  };
   return {
     register(command) {
       if (commands.has(command.name)) throw new Error(`Command "${command.name}" is already registered.`);
       if (namedKinds.has(command.name)) throw new Error(`The kind "${command.name}" was registered as one no command is named for.`);
       if (command.describe) claimSentence(command.name, command.describe);
+      if (command.undo) claimUndo(command.name, command.undo);
       if (command.describeUndo) undoSentences.push(command.describeUndo);
       commands.set(command.name, command);
     },
@@ -174,6 +217,15 @@ export function createRegistry(): CommandRegistry {
       if (commands.has(kind)) throw new Error(`"${kind}" is a command: its parts go on its definition, not registerKind.`);
       namedKinds.add(kind);
       if (parts.describe) claimSentence(kind, parts.describe);
+      if (parts.undo) claimUndo(kind, parts.undo);
+    },
+    undoKinds() {
+      if (split !== null && UNDOABLE_SPLIT !== null) throw new Error(`"${split}" and "${UNDOABLE_SPLIT}" both split a stack: Undo merges back only one.`);
+      return {
+        makings: joined(withUndo('making'), UNDOABLE_MAKINGS),
+        deletions: joined(withUndo('deletion'), UNDOABLE_DELETIONS),
+        split: split ?? UNDOABLE_SPLIT,
+      };
     },
     sentenceOf: (kind) => kinds.get(kind)?.sentence,
     undoSentences: () => undoSentences,

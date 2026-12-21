@@ -317,7 +317,7 @@ export function LogView({
               canUndo={
                 undoOffered(entry.main.actorUserId, { gm, userId: user.id }) &&
                 (gm || !GM_UNDOES_ONLY.has(entry.main.type)) &&
-                (mayUndo(entry.main.type, entry.events) || activityRunOf(entry) !== null)
+                (mayUndo(entry.main.type, entry.events, registry.undoKinds()) || activityRunOf(entry) !== null)
               }
               mayEdit={mayEdit}
               busy={busy}

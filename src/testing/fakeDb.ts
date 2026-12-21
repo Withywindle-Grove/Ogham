@@ -1,8 +1,9 @@
 // An in-memory stand-in for Supabase, for click-through smoke tests of the screens.
 // It answers only the calls the sign-in and campaign screens make, and mimics the database's
 // behaviour for them. The real access rules are checked separately in supabase/tests.
-import { RETIRED, STALE, STALE_CODE } from '../core/commands.ts';
-import { isJoin, UNDOABLE_DELETIONS, UNDOABLE_MAKINGS, UNDOABLE_SPLIT } from '../core/undo.ts';
+import { RETIRED, STALE, STALE_CODE, type UndoKinds } from '../core/commands.ts';
+import { isJoin } from '../core/undo.ts';
+import { createAppRegistry } from '../app/commandRegistry.ts';
 import { isRumoursTable as rumoursTable } from '../modules/library/rumours.ts';
 import { joinsAtOnce, partyLowest, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
@@ -22,6 +23,13 @@ type Row = Record<string, unknown>;
 
 /** The most rows one read sends, like the database's max_rows (supabase/config.toml). */
 const MAX_ROWS = 1000;
+
+/**
+ * Like the database's undo lists (public.undoable_makings, public.undoable_deletions): the app registry's (LW5), made at
+ * the first Undo, not when this file loads (a test that watches the registries made sees only its own).
+ */
+let undoLists: UndoKinds | null = null;
+const undoListsNow = () => (undoLists ??= createAppRegistry().undoKinds());
 
 // Like the database (fm-1): the travel commands whose lines are their group's.
 const TRAVEL_GROUP_LINES = ['travel.dayStart', 'travel.move', 'travel.setBudget', 'travel.forceMarch', 'travel.spendDay'];
@@ -832,7 +840,8 @@ export function createFakeDb(): FakeWorld {
     }
     // Like the database: a drop or a gift outside the party are the deletions that can be undone (ruled
     // 2026-10-25); a line the action both made and removed (part of a stack given away) is left out.
-    const drop = UNDOABLE_DELETIONS.includes(String(picked.type));
+    const lists = undoListsNow();
+    const drop = lists.deletions.includes(String(picked.type));
     const removed = new Set(changes.filter((e) => !e.after && e.target_table === 'inventory_lines').map((e) => e.target_id));
     const passing = new Set(changes.filter((e) => !e.before && e.target_table === 'inventory_lines' && removed.has(e.target_id)).map((e) => e.target_id));
     if (drop) changes = changes.filter((e) => !(['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && passing.has(e.target_id)));
@@ -840,7 +849,7 @@ export function createFakeDb(): FakeWorld {
     const refused = (message: string): Result => ({ data: null, error: { message } });
     // Like the database: part of a stack moved (ruled 2026-10-26) merges back while it's as the move left it.
     const splits = new Set(
-      picked.type === UNDOABLE_SPLIT ? changes.filter((e) => !e.before && e.after && e.target_table === 'inventory_lines').map((e) => e.target_id) : [],
+      picked.type === lists.split ? changes.filter((e) => !e.before && e.after && e.target_table === 'inventory_lines').map((e) => e.target_id) : [],
     );
     // Like private.given_left (5b): what's left of a moved line, refused if some was passed on or there's more of it.
     const givenLeft = (moved: Row): { back?: { left: number; of: number; name: string; by: string }; refusal?: string } => {
@@ -875,7 +884,7 @@ export function createFakeDb(): FakeWorld {
     // Like private.undo_check_join and private.undo_unjoin (Q2, sw-4, sw-9): a joined stack gives back what's left of the
     // added part, never going below what it had; a whole line a move merged in is made again with it.
     const joinChanges = changes.filter((e) => e.target_table === 'inventory_lines' && isJoin(String(picked.type), { before: e.before, after: e.after }));
-    const mergedChanges = joinChanges.length > 0 && picked.type === UNDOABLE_SPLIT ? changes.filter((e) => e.target_table === 'inventory_lines' && !e.after) : [];
+    const mergedChanges = joinChanges.length > 0 && picked.type === lists.split ? changes.filter((e) => e.target_table === 'inventory_lines' && !e.after) : [];
     const unjoins: { row: Row; change: Row; left: number }[] = [];
     for (const change of joinChanges) {
       if (tables.events.some((e) => e.reverts_event_id === change.id)) return refused('That was already undone.');
@@ -930,7 +939,7 @@ export function createFakeDb(): FakeWorld {
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
-    const madeRows = UNDOABLE_MAKINGS.includes(String(picked.type))
+    const madeRows = lists.makings.includes(String(picked.type))
       ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
@@ -1006,7 +1015,7 @@ export function createFakeDb(): FakeWorld {
       // A change to a line the action then removed comes back with it.
       if (change.target_table === 'inventory_lines' && dropped.some((e) => e.target_id === change.target_id)) continue;
       const after = change.after as Row;
-      if (!row && picked.type === UNDOABLE_SPLIT && change.target_table === 'inventory_lines') return refused('None of it is left, so nothing can come back.');
+      if (!row && picked.type === lists.split && change.target_table === 'inventory_lines') return refused('None of it is left, so nothing can come back.');
       if (!row || Object.keys(after).some((key) => JSON.stringify(row[key]) !== JSON.stringify(after[key]))) {
         return refused("That's changed since. Undo the later change first.");
       }
@@ -1022,7 +1031,7 @@ export function createFakeDb(): FakeWorld {
         return refused("That's changed since. Undo the later change first.");
       }
       // A whole line moved: what's left of it comes back (5b).
-      if (picked.type === UNDOABLE_SPLIT && change.target_table === 'inventory_lines' && !('qty' in after)) {
+      if (picked.type === lists.split && change.target_table === 'inventory_lines' && !('qty' in after)) {
         const left = givenLeft(change);
         if (left.refusal) return refused(left.refusal);
         cameBack = left.back!;
