@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-20 from Francis's "Go" (architecture pass 6, the spec stage of the shared scenarios loop). Seams: one new seam, A (the scenario list and its two runners); asked of Francis at the spec's pull request. Tickets: not yet (a separate stage, on Francis's word)
+status: written 2026-12-20 from Francis's "Go" (architecture pass 6, the spec stage of the shared scenarios loop). Seams: one new seam, A (the scenario list and its two runners), agreed by Francis (card, 21 Dec 00:39 UTC: "Seam A only"). Tickets: not yet (a separate stage, on Francis's word)
 loop: architecture pass 6, candidates 2 and 4: the shared scenarios, started with the hidden-data rules, and the typed test-scene builder (arch3-1, started by ap6-1; ap6-2)
 rulings: docs/design/rulings/arch-pass-6-2026-12-20.md (ap6-1, ap6-2, ap6-9, ap6-10); docs/design/rulings/arch-pass-3-2026-12-06.md (arch3-1)
 intents: docs/intents/2026-12-20-arch-shared-scenarios-start.md; docs/intents/2026-12-06-arch-shared-scenarios.md
@@ -178,9 +178,9 @@ Each group holds both directions of its rule: what a player must not read, and w
 
 ## Further Notes
 
-**Seams.** One new seam, A. No existing seam fits a rule that must run on both databases: the permission cases come closest, but they run a command once and check allowed or not, never a read. So A is new, and it is the only one.
+**Seams.** One new seam, A, agreed by Francis (card, 21 Dec: "Seam A only"). No existing seam fits a rule that must run on both databases: the permission cases come closest, but they run a command once and check allowed or not, never a read. So A is new, and it is the only one.
 
-**Sitting B questions.** Only the seam (A, above). The rest is technical (Claude's).
+**Sitting B questions.** None left: the seam is agreed. The rest is technical (Claude's).
 
 **Proposed tickets** (for `/to-tickets`). All: mockup none: data and logic only; no migration; cloud threads (Opus, medium). Each edits `src/testing/fakeDb.ts` except the first, so they run one after another:
 1. **SS1, the runners, the builder and SC-1** (no blocker). `ctx`, both runners, the builder's six kinds on both writers, the invented pack fixture, SC-1, and the docs (SC-D). Expected to need no stand-in fix.
