@@ -1040,6 +1040,13 @@ if (divideFlag) {
   if (divideFlag === 'empty') world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.location_id !== `location-stash-${campaign}`);
 }
 void ash;
+// A long Give list (#1535; page 96, 96-1B and 96-P1), only with ?give=crowd: six more people in Wren's party, as at the
+// table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its stacked foot.
+if (new URLSearchParams(window.location.search).get('give') === 'crowd') {
+  for (const name of ['Bram', 'Odile', 'Marisol Thistlewick-Fenhallow of the Lower Saltmarsh', 'Pell', 'Tamsin', 'Hob']) {
+    world.addCharacter(campaign, name, { ownerId: gm, approval: 'approved' });
+  }
+}
 // New until Got it (K20b), only with ?finds=…: what the GM sends to Wren from an invented place (K16b's send, a road
 // p45-21 names), each a log line the player's device reads; then helpers to send one or undo the last send while the
 // page is open, signed back in as whoever the page is.
