@@ -85,3 +85,4 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - Test files change only through the Edit or Write tool (the tools the t … — retro of encounter loop B, finding 7: #801 and #802 logged a breach for it
 - Sitting C waits for the loop's Pack Creator ticket … — retro of the dungeon maps loop, finding 4: PR 972 added pack fields and no step asked which packs needed them
 - A paste for Francis's PC is posted in full in the thread … — retro of the dungeon maps loop: Francis's MAIN push paste sat in the notes only
+- A brief names the part the other loop owns, not a line count; the handover tracks each retro ticket's pull request to merge … — retro of shared scenarios, finding 1 (#1547)
