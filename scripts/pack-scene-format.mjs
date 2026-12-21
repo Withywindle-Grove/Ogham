@@ -7,11 +7,15 @@
 // Used by scripts/check-pack.mjs; each row's notes are tested in its own module's test (PF1: pack-book-marks.test.mjs).
 import { readFileSync } from 'node:fs';
 import { bookMarkNotes, bookMarkStackNotes } from './pack-book-marks.mjs';
+import { levelNotes } from './pack-levels.mjs';
 import { packPaths } from './pack-paths.mjs';
 
 /** One file's notes on the new Scene's format. `stacked`: one of a stack; `previous`: its earlier version, as JSON. */
 export function sceneFormatNotes(file, { stacked = false, previous = null } = {}) {
-  return [...bookMarkNotes(file, { stacked, previous })];
+  return [
+    ...bookMarkNotes(file, { stacked, previous }),
+    ...levelNotes(file),
+  ];
 }
 
 /** Prints what only the stack shows (`--stack`) under its own heading; notes, the exit code stays. */

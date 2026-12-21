@@ -19,8 +19,16 @@
     { "id": "sl-tin-whistle", "name": "Tin whistle", "category": "gear", "weight": 0 }
   ],
   "locations": [
-    { "id": "sl-fen", "name": "The Grey Fen", "type": "region" },
-    { "id": "sl-hut", "name": "The Slate Hut", "type": "area", "parentId": "sl-fen", "mode": "pointToPoint", "arrivalId": "sl-arrival" },
+    { "id": "sl-fen", "name": "The Grey Fen", "type": "region",
+      "gm": { "sections": [ { "heading": "The fen", "text": { "blocks": [ { "p": "Reed beds and black pools for a day's walk." } ] } } ] },
+      "rules": [ { "id": "sl-fen-wander", "name": "Fen wanderers", "encounter": true, "text": { "blocks": [ { "p": "Roll for wanderers each morning: a 1 in 6." } ] } } ],
+      "encounterCheck": { "every": { "value": 1, "unit": "day" }, "chance": { "die": "d6", "on": [1] } } },
+    { "id": "sl-hut", "name": "The Slate Hut", "type": "area", "parentId": "sl-fen", "mode": "pointToPoint", "arrivalId": "sl-arrival",
+      "gm": { "sections": [ { "heading": "The hut", "text": { "blocks": [ { "p": "A warden's hut on a stone island." } ] } } ] },
+      "rules": [
+        { "id": "sl-hut-noise", "name": "Noise in the hut", "encounter": true, "text": { "blocks": [ { "p": "Roll for wanderers every two turns: a 1 in 6." } ] } },
+        { "id": "sl-hut-damp", "name": "Damp", "text": "Tinder kindles on a 1 in 6." } ],
+      "encounterCheck": { "every": { "value": 2, "unit": "turn" }, "chance": { "die": "d6", "on": [1] } } },
     {
       "id": "sl-arrival", "name": "Arrival", "key": "0", "type": "location", "parentId": "sl-hut",
       "playerView": { "name": "Arrival" },
@@ -45,6 +53,10 @@
     {
       "id": "sl-loft", "name": "The Loft", "key": "1", "type": "location", "parentId": "sl-hut",
       "playerView": { "name": "A low loft" },
+      "rules": [
+        { "id": "sl-loft-creak", "name": "Creaking boards", "encounter": true, "text": "Roll for wanderers when the boards creak." },
+        { "id": "sl-loft-owl", "name": "The owl", "encounter": true, "text": "Roll for wanderers when the owl calls." },
+        { "id": "sl-loft-draught", "name": "Draught", "encounter": "yes", "text": "Candles gutter here." } ],
       "gm": {
         "sections": [ { "heading": "Loft lore", "text": { "blocks": [ { "id": "sl-lore", "aloud": true, "p": "The loft was a heron keeper's." } ] } } ],
         "text": { "blocks": [
@@ -68,6 +80,7 @@
           { "source": "p. 5", "id": "sl-source" }
         ] }
       }
-    }
+    },
+    { "id": "sl-reedbed", "name": "The Reed Bed", "type": "area", "parentId": "sl-fen" }
   ]
 }
