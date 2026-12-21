@@ -4,12 +4,12 @@
 // the app's `addStatus` command after the GM imports and attaches the invented pack, never by the builder, so the
 // database's own add_status keeps the truth in the GM's table.
 import { expect } from 'vitest';
-import { loadLog, loadLogNames, type LogEvent } from '../../core/events.ts';
+import type { LogEvent } from '../../core/events.ts';
 import { addStatus, hideStatusPart, showStatusPart, type CharacterStatus, type Condition, type StatusPart } from '../../modules/expedition/statusPlay.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { HERON_FEVER, SECRETS, inventedPack } from './inventedPack.ts';
-import type { Scenario, ScenarioContext, Who } from './scenario.ts';
+import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
 
 const mirrors = {
@@ -56,21 +56,8 @@ const showing = (ctx: ScenarioContext, put: PutOn, status: CharacterStatus, part
   ctx.as('gm', show ? showStatusPart : hideStatusPart, { character: put.wren, status, part });
 
 /** The newest line of a show or hide on the GM's table of the status's truth (the line Undo from the log takes back). */
-async function newestLine(ctx: ScenarioContext, put: PutOn, type: 'status.show' | 'status.hide'): Promise<string> {
-  const lines = await ctx.stored('events', { campaign_id: put.campaignId, target_table: 'status_hidden_parts', target_id: put.status.id, type });
-  const newest = [...lines].sort((a, b) => Number(b.seq) - Number(a.seq))[0];
-  if (!newest) throw new Error(`No ${type} line (${ctx.side})`);
-  return String(newest.id);
-}
-
-/** The person's log (every level) and the log's names, as their device reads them. */
-async function logRead(ctx: ScenarioContext, who: Who, campaignId: string): Promise<{ events: LogEvent[]; all: string }> {
-  const read = await ctx.read(who, async (db, user) => ({ log: await loadLog(db, campaignId, { verbose: true }), names: await loadLogNames(db, campaignId, user.id) }));
-  const all = JSON.stringify(read, (_key, value: unknown) => (value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value] : value));
-  return { events: read.log?.events ?? [], all };
-}
-
-const leaksIn = (read: string, secrets: readonly string[]) => secrets.filter((word) => read.includes(word));
+const statusLine = (ctx: ScenarioContext, put: PutOn, type: 'status.show' | 'status.hide') =>
+  newestLine(ctx, { campaignId: put.campaignId, table: 'status_hidden_parts', id: put.status.id }, type);
 
 /** The lines on the status a person reads: whether one put it on, and whether one names it by its true name. */
 const onStatus = (events: LogEvent[], statusId: string) => {
@@ -88,7 +75,7 @@ export const scenarios: Scenario[] = [
         expect(leaksIn((await logRead(ctx, who, put.campaignId)).all, SECRETS.heronFever), `${who} reads nothing hidden once it is on (${ctx.side})`).toEqual([]);
       }
       await showing(ctx, put, put.status, 'name');
-      await ctx.undo('gm', { campaignId: put.campaignId, eventId: await newestLine(ctx, put, 'status.show') });
+      await ctx.undo('gm', { campaignId: put.campaignId, eventId: await statusLine(ctx, put, 'status.show') });
       for (const who of PLAYERS) {
         expect(leaksIn((await logRead(ctx, who, put.campaignId)).all, SECRETS.heronFever), `${who} reads nothing hidden after the show's Undo (${ctx.side})`).toEqual([]);
       }
@@ -118,7 +105,7 @@ export const scenarios: Scenario[] = [
         expect(leaksIn(all, SECRETS.heronFever), `${who} reads nothing hidden after the hide (${ctx.side})`).toEqual([]);
         expect(onStatus(events, put.status.id), `${who} still reads the put-on line (${ctx.side})`).toEqual({ putOn: true, named: false });
       }
-      await ctx.undo('gm', { campaignId: put.campaignId, eventId: await newestLine(ctx, put, 'status.hide') });
+      await ctx.undo('gm', { campaignId: put.campaignId, eventId: await statusLine(ctx, put, 'status.hide') });
       for (const who of PLAYERS) {
         const { events } = await logRead(ctx, who, put.campaignId);
         expect(onStatus(events, put.status.id).named, `${who} reads the show's line again after the hide's Undo (${ctx.side})`).toBe(true);

@@ -10,6 +10,7 @@ import { expect } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../core/commands.ts';
 import { loadCurrentUser } from '../../core/currentUser.ts';
+import { loadLog, loadLogNames, type LogEvent } from '../../core/events.ts';
 import { forgetFileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { undoEvent } from '../../core/undo.ts';
@@ -107,4 +108,25 @@ export function scenarioContext(database: ScenarioDatabase): ScenarioContext {
     },
     side: database.side,
   };
+}
+
+/** The words of `secrets` that a read (as text) holds: `[]` when nothing leaks. */
+export const leaksIn = (read: string, secrets: readonly string[]) => secrets.filter((word) => read.includes(word));
+
+/** A read as one text, its Maps and Sets spelled out (JSON.stringify would write them as `{}`). */
+export const readText = (read: unknown): string =>
+  JSON.stringify(read, (_key, value: unknown) => (value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value] : value));
+
+/** The person's log (every level) and the log's names, as their device reads them. */
+export async function logRead(ctx: ScenarioContext, who: Who, campaignId: string): Promise<{ events: LogEvent[]; all: string }> {
+  const read = await ctx.read(who, async (db, user) => ({ log: await loadLog(db, campaignId, { verbose: true }), names: await loadLogNames(db, campaignId, user.id) }));
+  return { events: read.log?.events ?? [], all: readText(read) };
+}
+
+/** The newest log line of one type on one row, as the GM's table keeps it (the line Undo from the log takes back). */
+export async function newestLine(ctx: ScenarioContext, on: { campaignId: string; table: string; id: string }, type: string): Promise<string> {
+  const lines = await ctx.stored('events', { campaign_id: on.campaignId, target_table: on.table, target_id: on.id, type });
+  const newest = [...lines].sort((a, b) => Number(b.seq) - Number(a.seq))[0];
+  if (!newest) throw new Error(`No ${type} line (${ctx.side})`);
+  return String(newest.id);
 }

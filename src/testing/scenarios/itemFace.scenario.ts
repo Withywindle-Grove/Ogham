@@ -9,7 +9,7 @@ import { addItem, loadInventory, type CarrierRef } from '../../modules/inventory
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { HOODED_LANTERN, REED_WARBLER_RING, SECRETS, STILLED_HERON_RING, inventedPack } from './inventedPack.ts';
-import type { Scenario, ScenarioContext, Who } from './scenario.ts';
+import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
   rule: 'private.copy_item_details (supabase/migrations/20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql; K22a, 20261122100000_k22_unidentified_face.sql)',
@@ -46,7 +46,7 @@ async function everythingRead(ctx: ScenarioContext, who: Who, campaignId: string
     log: await loadLog(db, campaignId, { verbose: true }),
     names: await loadLogNames(db, campaignId, user.id),
   }));
-  return JSON.stringify(read, (_key, value: unknown) => (value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value] : value));
+  return readText(read);
 }
 
 /** The name each player reads on the Player tab for the line. */
@@ -54,8 +54,6 @@ async function playerLineName(ctx: ScenarioContext, who: Who, campaignId: string
   const inventory = await ctx.read(who, (db) => loadInventory(db, campaignId));
   return inventory?.lines.find((line) => line.id === lineId)?.name;
 }
-
-const leaksIn = (read: string, secrets: readonly string[]) => secrets.filter((word) => read.includes(word));
 
 export const scenarios: Scenario[] = [
   {

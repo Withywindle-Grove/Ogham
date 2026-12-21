@@ -27,5 +27,5 @@ export function mayReadAsset(asset: Row, reader: AssetReader): boolean {
     asset.kind !== 'place' &&
     asset.kind !== 'mapView' &&
     (asset.visibility === 'all' || (asset.visibility === 'users' && ((asset.visible_to as unknown[] | undefined) ?? []).includes(reader.me)));
-  return byVisibility || (asset.kind === 'mapView' && asset.visibility !== 'gm' && reader.groupCopyMine(asset)) || reader.placePictureShown(asset);
+  return byVisibility || (asset.kind === 'mapView' && asset.visibility !== 'gm' && reader.groupCopyMine(asset)) || (asset.kind === 'place' && reader.placePictureShown(asset));
 }

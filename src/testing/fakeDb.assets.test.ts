@@ -11,7 +11,7 @@ const player: AssetReader = { me: 'player-a', isGm: () => false, isMember: () =>
 describe('the stand-in reads a shown place picture only for a place asset', () => {
   // Purpose: a GM-only handout that a place's picture also names stays the GM's, as the real rule keeps it; only a
   // place asset is opened by being shown.
-  it.fails("a GM-only handout stays hidden from a player, though a shown place's picture names it", () => {
+  it("a GM-only handout stays hidden from a player, though a shown place's picture names it", () => {
     expect(mayReadAsset({ id: 'ferry', campaign_id: 'c', kind: 'handout', visibility: 'gm', name: 'Reedmouth ferry' }, player)).toBe(false);
   });
 

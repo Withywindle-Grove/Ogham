@@ -8,6 +8,7 @@
 // the real rule makes a line that starts unidentified its face at its making (K22a; MG-4 ⚑ 1, #1034).
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
+import { oneHiddenLabels } from './library.ts';
 
 type Row = Record<string, unknown>;
 
@@ -22,14 +23,6 @@ const isObject = (value: unknown): value is Row => value !== null && typeof valu
 /** SQL's btrim with no characters: spaces only. */
 const btrim = (text: string) => text.replace(/^ +| +$/g, '');
 const without = (row: Row, keys: readonly string[]): Row => Object.fromEntries(Object.entries(row).filter(([key]) => !keys.includes(key)));
-
-/** private.one_hidden_labels: the labels gmOnly hides one by one, only those `fields` holds, none when all of `fields` is hidden. */
-function oneHiddenLabels(data: Row): string[] {
-  const gmOnly = Array.isArray(data.gmOnly) ? (data.gmOnly as unknown[]).filter((g): g is string => typeof g === 'string') : [];
-  if (!isObject(data.fields) || gmOnly.includes('fields')) return [];
-  const fields = data.fields;
-  return [...new Set(gmOnly.filter((g) => g.startsWith('fields.') && g.length > 7 && g.slice(7) in fields).map((g) => g.slice(7)))].sort();
-}
 
 /** private.visible_part: the entry with its gmOnly keys, gmOnly itself and startsUnidentified taken off. */
 function visiblePart(data: Row): Row {

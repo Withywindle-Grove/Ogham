@@ -7146,8 +7146,6 @@ export function createFakeDb(): FakeWorld {
     }
   };
 
-  // A read of one table, as the database's read rules let the signed-in person make it. The fake's own reads (a read
-  // function made of others) call it directly, so a test watching `db.from` sees only the requests the app sends.
   // Who reads a campaign file, its row and its link (src/testing/fakeDb/assets.ts): the reader as this stand-in knows them.
   // A place's picture: while the place is shown to the reader's group, or while it is a place in town's shown picture.
   const assetReader = (): AssetReader => ({
@@ -7161,6 +7159,8 @@ export function createFakeDb(): FakeWorld {
       townPartsFor(asset.campaign_id, null).some((t) => t.piece.kind === 'picture' && t.piece.asset_id === asset.id),
   });
 
+  // A read of one table, as the database's read rules let the signed-in person make it. The fake's own reads (a read
+  // function made of others) call it directly, so a test watching `db.from` sees only the requests the app sends.
   const fromTable = (table: keyof FakeWorld['tables']) => {
     if (table === 'campaign_pack_secrets') withSecretsRows();
     if (table === 'character_lights') withLightRows();

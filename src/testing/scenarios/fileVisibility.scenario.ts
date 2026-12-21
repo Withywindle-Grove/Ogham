@@ -7,7 +7,7 @@ import type { Scenario, ScenarioContext, Who } from './scenario.ts';
 import type { CampaignHandle, FileHandle, FileValues } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'private.can_read_file and the policy "assets: read by visibility" (supabase/migrations/20261103200000_m5b_1b_place_picture.sql)',
+  rule: 'private.can_read_file and the policy "assets: read by visibility" (newest in supabase/migrations/20261218110000_ho2_dm_copy_per_group.sql)',
   test: 'supabase/tests/access-rules.test.ts, "assets and files"',
 };
 
