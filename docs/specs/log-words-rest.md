@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-20 from Francis's "Go" (architecture pass 6, ap6-3) in the project thread "Write spec for remaining log wording". Seams: A, B and C agreed by Francis (card, 21 Dec 00:39 UTC). Parent issue #1513; draft pull request #1514. Tickets: none yet (`/to-tickets`)
+status: written 2026-12-20 from Francis's "Go" (architecture pass 6, ap6-3) in the project thread "Write spec for remaining log wording". Seams: A, B and C agreed by Francis (card, 21 Dec 00:39 UTC). Parent issue #1513; draft pull request #1514. Tickets (Francis's `/to-tickets`, 21 Dec): LW4 #1519, LW5 #1520, LW6 #1521 (blocked by #1519, #1520), LW7 #1522, LW8 #1523, LW9 #1524, LW10 #1525, LW11 #1526, LW12 #1527, each blocked by the one before
 loop: architecture pass 6, candidate 1: the second log-words spec (arch1-6) and the undo kind (ap5-14)
 rulings: docs/design/rulings/arch-pass-6-2026-12-20.md (ap6-3, ap6-8, ap6-11); docs/design/rulings/arch-pass-5-2026-12-11.md (ap5-14); docs/design/rulings/arch-pass-1-2026-11-28.md (arch1-5, arch1-6, arch1-7). Technical changes to ap6-11 and ap6-3: 09-new, this branch
 intents: docs/intents/2026-12-20-arch-log-words-rest.md
