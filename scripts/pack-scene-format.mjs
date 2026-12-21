@@ -9,12 +9,14 @@ import { readFileSync } from 'node:fs';
 import { bookMarkNotes, bookMarkStackNotes } from './pack-book-marks.mjs';
 import { levelNotes } from './pack-levels.mjs';
 import { packPaths } from './pack-paths.mjs';
+import { waysStacksGearNotes } from './pack-ways-stacks-gear.mjs';
 
 /** One file's notes on the new Scene's format. `stacked`: one of a stack; `previous`: its earlier version, as JSON. */
 export function sceneFormatNotes(file, { stacked = false, previous = null } = {}) {
   return [
     ...bookMarkNotes(file, { stacked, previous }),
     ...levelNotes(file),
+    ...waysStacksGearNotes(file), // PF3, PF4 (#1560)
   ];
 }
 

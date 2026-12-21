@@ -10,10 +10,11 @@
     "notes": "Invented test pack for spec pack-format-for-the-scene (pfs-1). One region, one area, two places. The arrival holds every new field written right; the loft holds each one written wrong."
   },
   "statBlocks": [
-    { "id": "sl-bog-lurker", "name": "Bog lurker", "text": "A grey thing of reeds and mud that waits under wet straw." }
+    { "id": "sl-bog-lurker", "name": "Bog lurker", "text": "A grey thing of reeds and mud that waits under wet straw." },
+    { "id": "sl-wren-stats", "name": "Lantern warden", "fields": { "Armour": "9", "Gear": "Hooded lantern, hooked pole" } }
   ],
   "npcs": [
-    { "id": "sl-npc-wren", "name": "Wren", "role": "Lantern warden", "locationId": "sl-arrival" }
+    { "id": "sl-npc-wren", "name": "Wren", "role": "Lantern warden", "locationId": "sl-arrival", "statBlockId": "sl-wren-stats" }
   ],
   "items": [
     { "id": "sl-tin-whistle", "name": "Tin whistle", "category": "gear", "weight": 0 }
@@ -33,7 +34,10 @@
       "id": "sl-arrival", "name": "Arrival", "key": "0", "type": "location", "parentId": "sl-hut",
       "playerView": { "name": "Arrival" },
       "contents": [ { "statBlockId": "sl-bog-lurker", "count": "2" } ],
-      "treasure": [ { "text": "Tin whistle", "itemId": "sl-tin-whistle", "hoard": "Under the straw" } ],
+      "treasure": [ { "text": "Tin whistle", "itemId": "sl-tin-whistle", "hoard": "Under the straw" },
+                    { "text": "Rusty sickles", "qty": 3, "hoard": "Under the straw" },
+                    { "text": "Four reed baskets", "hoard": "Under the straw" },
+                    { "text": "2 clay jugs and 5 tallow stubs", "qty": 1, "hoard": "Under the straw" } ],
       "hoards": [ { "name": "Under the straw", "text": "A tin whistle, green with damp." } ],
       "rules": [ { "id": "sl-slick", "name": "Slick slates", "text": "Anyone crossing the wet slates slips on a 1 in 6." } ],
       "hazards": [ { "name": "Rotten rafter", "trigger": "Climbed", "effect": "It snaps" } ],
@@ -86,5 +90,16 @@
       }
     },
     { "id": "sl-reedbed", "name": "The Reed Bed", "type": "area", "parentId": "sl-fen" }
+  ],
+  "routes": [
+    { "id": "sl-ladder", "from": "sl-arrival", "to": "sl-loft", "type": "stairs",
+      "travel": [ { "mode": "dungeon", "by": "climb", "name": "Climbing", "value": 1, "unit": "turn" },
+                  { "mode": "wilderness", "by": "walk", "name": "Walking", "value": 2, "unit": "turn" } ] },
+    { "id": "sl-hatch", "from": "sl-loft", "to": "sl-arrival", "oneWay": true,
+      "travel": [ { "by": "drop", "name": "Dropping", "value": 1, "unit": "round" },
+                  { "mode": "dungeon", "by": "lower", "name": "Lowering on a rope", "value": 1, "unit": "turn" },
+                  { "mode": "dungeon", "by": "jump", "name": "Jumping", "value": 1, "unit": "round" },
+                  { "mode": "underwater", "by": "swim", "name": "Swimming", "value": 3, "unit": "turn" } ] },
+    { "id": "sl-gap", "from": "sl-arrival", "to": "sl-loft", "travel": { "value": 2, "unit": "turn" } }
   ]
 }
