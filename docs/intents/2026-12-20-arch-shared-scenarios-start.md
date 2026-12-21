@@ -45,4 +45,4 @@ The stand-in database (`src/testing/fakeDb.ts`, 8,763 lines on 20 Dec; called by
 
 ## Links (filled in later)
 
-Ruling: `docs/design/rulings/arch-pass-6-2026-12-20.md` (ap6-1, ap6-2, ap6-9) · Spec: — · Pull request: — · Status report: —
+Ruling: `docs/design/rulings/arch-pass-6-2026-12-20.md` (ap6-1, ap6-2, ap6-9) · Spec: `docs/specs/shared-scenarios.md` · Pull request: — · Status report: —
