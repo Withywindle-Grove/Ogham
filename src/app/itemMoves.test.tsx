@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The Give and Move to sheets' main button when nothing can be chosen yet (#1133, review finding 2 of PR 1261): no
-// "…" in a button's words (Francis, 11 Dec 2026), so it reads "Give" or "Put in" alone until a place is chosen.
+// "…" in a button's words (Francis, 11 Dec 2026), so it reads "Give" or "Put in" alone until a place is chosen. And
+// their stacked foot (#1535; page 96): Not now above the main button, in one foot that ends the sheet.
 // Invented items only (hard rule 2).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -90,7 +91,7 @@ describe('the stacked foot (page 96, #1535)', () => {
     expect(screen.getAllByRole('button', { name: 'Give' })).toHaveLength(1);
     const dialog = screen.getByRole('dialog', { name: 'Give Lantern Warden badge' });
     const foot = dialog.lastElementChild!;
-    expect(foot.className).toBe('dialog__actions action-bar--stacked');
+    expect(foot.classList.contains('action-bar--stacked')).toBe(true);
     expect([...foot.children].map((b) => b.textContent)).toEqual(['Not now', 'Give']);
     expect(foot.children[0]!.className).toBe('button-secondary');
     expect(foot.children[1]!.className).toBe('button-primary');

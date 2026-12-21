@@ -96,6 +96,8 @@ function expectStacked(m: Awaited<ReturnType<typeof footOf>>, accent: string) {
     expect(b.bottom).toBeLessThanOrEqual(m.card.bottom + 0.5);
     expect(b.bottom).toBeLessThanOrEqual(m.screen + 0.5);
   }
+  // One height, where the accent's words fit one line (a long name on a phone makes it taller, as 96-P1 draws it).
+  if (main!.height < 60) expect(Math.abs(notNow!.height - main!.height)).toBeLessThan(0.5);
 }
 
 const toEnd = (sheet: Locator) => sheet.evaluate((card) => card.scrollTo({ top: card.scrollHeight }));
@@ -150,18 +152,42 @@ for (const size of SIZES) {
     });
   }
 
-  // Purpose: Drop on a stack (the same part, asking how many) takes the same foot, its main button "Drop 18".
-  test(`Drop: the same stacked foot (${size.name}, ${size.width} px)`, async ({ page }) => {
-    await page.setViewportSize({ width: size.width, height: size.height });
-    await page.goto('/layout.html?as=player&give=crowd');
-    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-    await openTab(page, 'Pack');
-    await page.getByRole('button', { name: /^Reed arrows/ }).click();
-    await page.getByRole('button', { name: 'Drop' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Drop Reed arrows' });
-    await expect(sheet).toBeVisible();
-    await settled(page);
-    expectStacked(await footOf(sheet), 'Drop 18');
-    expect(await layoutProblems(page)).toEqual([]);
-  });
+  for (const scheme of ['light', 'dark'] as const) {
+    // Purpose: Drop on a stack (the same part, asking how many, from the Pack tab) takes the same foot, its main button
+    // "Drop 18".
+    test(`Drop: the same stacked foot (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto('/layout.html?as=player&give=crowd');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+      await openTab(page, 'Pack');
+      await page.getByRole('button', { name: /^Reed arrows/ }).click();
+      await page.getByRole('button', { name: 'Drop' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Drop Reed arrows' });
+      await expect(sheet).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await settled(page);
+      expectStacked(await footOf(sheet), 'Drop 18');
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, `drop-${size.frame}`, size.width, scheme);
+    });
+
+    // Purpose: Move (the same part, from an At hand thing's "Put in" on the Player tab) takes the same foot, its main
+    // button naming the container, "Put in Sack".
+    test(`Move: the same stacked foot (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto('/layout.html?as=player&give=crowd');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+      await page.getByRole('button', { name: 'Rushlights ×4' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Put in' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Move Rushlights' });
+      await expect(sheet).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await settled(page);
+      expectStacked(await footOf(sheet), 'Put in Sack');
+      expect(await layoutProblems(page)).toEqual([]);
+      await shot(page, `move-${size.frame}`, size.width, scheme);
+    });
+  }
 }
