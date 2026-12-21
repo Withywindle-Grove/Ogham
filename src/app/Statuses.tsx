@@ -704,7 +704,7 @@ function useStatusLog(db: Db, user: CurrentUser, campaignId: string, status: Cha
       if (!live || !entries || entries.length === 0) return;
       const first = entries.at(-1)!.main.actorUserId;
       const setBy = !first ? null : first === user.id ? 'You' : (names.people.get(first) ?? null);
-      setLog({ setBy, line: describeEntry(entries[0]!, names) });
+      setLog({ setBy, line: describeEntry(entries[0]!, names, registry) });
     });
     return () => {
       live = false;

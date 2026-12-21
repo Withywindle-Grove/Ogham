@@ -122,7 +122,7 @@ describe('the seen mark, on the stand-in database (K20, pk-13)', () => {
       world.signInAs(who.id);
       const log = await loadLog(world.db, campaign, { verbose: true });
       const names = await loadLogNames(world.db, campaign, who.id);
-      const words = groupEntries(log!.events).map((e) => describeEntry(e, names));
+      const words = groupEntries(log!.events).map((e) => describeEntry(e, names, registry));
       expect(words.includes('Wren saw the new finds.')).toBe(sees);
     }
   });

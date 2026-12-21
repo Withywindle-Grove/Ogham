@@ -11,6 +11,7 @@ import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { loadGroupPlaces, readsAs, toPlace, type GroupPlace, type Place } from './placePlay.ts';
 import { withEntry, type TownPlaceRef, type TownState } from './town.ts';
+import { townPlaceSentence } from './placeLog.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 const PLACE_COLUMNS = 'id, campaign_id, name, description, version, safety, town';
@@ -65,6 +66,9 @@ async function writeTown(db: Db, input: Change & { others?: readonly Change['ent
  */
 export const showTownPlace = defineCommand({
   name: 'town.showPlace',
+  describe: townPlaceSentence('shown'),
+  // Showing the first place in town shows the town too, its description piece's show row in the same request (M5b step 6c follow-up, review finding 2, ruled B); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'verbose',
   target: (input: Change & { shown: boolean; others?: readonly Change['entry'][]; alsoShow?: { visitId: string; pieceId: string } | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -83,6 +87,7 @@ export const showTownPlace = defineCommand({
 /** Open / Closed on a place in town (ST3): the GM's. */
 export const openTownPlace = defineCommand({
   name: 'town.openPlace',
+  describe: townPlaceSentence('open'),
   log: 'verbose',
   target: (input: Change & { open: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

@@ -138,7 +138,7 @@ describe('session.setNumber (seam 1)', () => {
       await sessions(4);
       expect((await run(setSessionNumber, { campaignId, number: 2 })).ok).toBe(true);
       const event = world.tables.events.find((e) => e.type === 'session.setNumber')!;
-      expect(describeEntry(groupEntries([toLog(event)])[0]!, names)).toBe('You set session 4 to session 2.');
+      expect(describeEntry(groupEntries([toLog(event)])[0]!, names, registry)).toBe('You set session 4 to session 2.');
       if (door === 'toast') expect(await undoLatest(registry, world.db, asGm(), campaignId, 'session.setNumber', null)).toMatchObject({ kind: 'undone' });
       else expect((await run(undoChange, { campaignId, eventId: String(event.id), authorUserId: gm })).ok).toBe(true);
       const back = world.tables.events.find((e) => e.reverts_event_id === event.id)!;

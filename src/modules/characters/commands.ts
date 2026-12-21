@@ -14,8 +14,8 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { cleanFieldValues, loadFieldDefinitions, type FieldValues } from './fields.ts';
 import { removeAssetFile } from '../../core/files.ts';
-import { ALLOWED_PREFIX } from '../../core/events.ts';
 import { cleanDetails, DETAILS_KEY, detailsEmpty, type CharacterDetails } from './kindredTables.ts';
+import { ALLOWED_PREFIX, archiveSentence, assignCompanySentence, createSentence, deleteSentence, editSentence, reassignSentence, restoreSentence, resubmitSentence, reviewSentence, sendSentence } from './characterLog.ts';
 
 export const ACTOR_KINDS = ['pc', 'hireling', 'animal', 'vehicle', 'npc', 'monster'] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
@@ -84,6 +84,7 @@ const asRecord = (value: unknown): Record<string, Json> =>
  */
 export const createCharacter = defineCommand({
   name: 'character.create',
+  describe: createSentence,
   target: (input: {
     campaignId: string;
     kind: ActorKind;
@@ -230,6 +231,7 @@ function expertiseProblem(value: unknown): string | null {
 
 export const editCharacter = defineCommand({
   name: 'character.edit',
+  describe: editSentence,
   target: (input: { character: CharacterRef; changes: CharacterChanges; scoreKeys?: readonly string[] }) => ({
     ...input.character,
     rulesFigures: touchesRulesFigures(input.changes, input.scoreKeys),
@@ -350,6 +352,7 @@ const ticked = (sections: string[] | undefined) => [...new Set((sections ?? []).
  */
 export const reviewCharacter = defineCommand({
   name: 'character.review',
+  describe: reviewSentence,
   target: (input: Review) => input.character,
   allowed: (user, character) => isGm(user, character.campaignId),
   run: (db, _user, input) => {
@@ -390,6 +393,7 @@ export const reviewCharacter = defineCommand({
 /** A player sends a rejected character back to the GM. */
 export const resubmitCharacter = defineCommand({
   name: 'character.resubmit',
+  describe: resubmitSentence,
   target: (input: { character: CharacterRef }) => input.character,
   allowed: (user, character) => isOwner(user, character) && character.approval === 'rejected',
   run: (db, _user, input) =>
@@ -402,6 +406,7 @@ export const resubmitCharacter = defineCommand({
  */
 export const sendCharacter = defineCommand({
   name: 'character.send',
+  describe: sendSentence,
   target: (input: { character: CharacterRef }) => input.character,
   allowed: (user, character) => isOwner(user, character) && character.approval === 'draft',
   run: (db, _user, input) =>
@@ -410,6 +415,7 @@ export const sendCharacter = defineCommand({
 
 export const assignCompany = defineCommand({
   name: 'character.assignCompany',
+  describe: assignCompanySentence,
   target: (input: { character: CharacterRef; companyId: string | null }) => input.character,
   // Any current character, approved or not; an archived one keeps its company.
   allowed: (user, character) => !character.archived && isGm(user, character.campaignId),
@@ -425,6 +431,7 @@ export const assignCompany = defineCommand({
  */
 export const deleteCharacter = defineCommand({
   name: 'character.delete',
+  describe: deleteSentence,
   target: (input: { character: CharacterRef }) => input.character,
   allowed: (user, character) =>
     (character.approval !== 'approved' || character.archived) &&
@@ -441,6 +448,7 @@ export const deleteCharacter = defineCommand({
 
 export const archiveCharacter = defineCommand({
   name: 'character.archive',
+  describe: archiveSentence,
   target: (input: { character: CharacterRef }) => input.character,
   allowed: (user, character) =>
     character.approval === 'approved' &&
@@ -452,6 +460,7 @@ export const archiveCharacter = defineCommand({
 
 export const restoreCharacter = defineCommand({
   name: 'character.restore',
+  describe: restoreSentence,
   target: (input: { character: CharacterRef }) => input.character,
   allowed: (user, character) => character.archived && isGm(user, character.campaignId),
   run: (db, _user, input) =>
@@ -488,6 +497,7 @@ export function mayGiveTo(character: CharacterRef, to: GiveTo): boolean {
  */
 export const reassignCharacter = defineCommand({
   name: 'character.reassign',
+  describe: reassignSentence,
   target: (input: { character: CharacterRef; to: GiveTo }) => ({ ...input.character, to: input.to }),
   allowed: (user, target: CharacterRef & { to: GiveTo }) =>
     isGm(user, target.campaignId) && target.approval === 'approved' && !target.archived && mayGiveTo(target, target.to),

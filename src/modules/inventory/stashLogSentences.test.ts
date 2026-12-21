@@ -6,7 +6,7 @@
 //      for a thing in the stash.
 //   3. Through the registry, describeEntry asks each command's own sentence, not core's default.
 import { describe, expect, it } from 'vitest';
-import { describeEntry, type LogEntry, type LogEvent, type LogNames } from '../../core/events.ts';
+import { describeEntry, type LogEntry, type LogEvent, type LogNames, type LogWords } from '../../core/events.ts';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { untellSentence } from './inventory.ts';
 import { divideSentence } from './stashDivide.ts';
@@ -56,7 +56,7 @@ describe('a division’s log line (#1438)', () => {
     expect(describeEntry(entry([purse, ewer, opal]), names(), registry)).toBe('Sam divided the party stash and gave out 2 things.');
     expect(describeEntry(entry([purse, ewer]), names(), registry)).toBe('Sam divided the party stash and gave out 1 thing.');
     expect(describeEntry(entry([purse]), names(), registry)).toBe('Sam divided the party stash.');
-    expect(divideSentence(entry([purse]), { names: names(), who: 'You', by: (s) => `You ${s}.`, gm: 'You', named: () => '' })).toBe('You divided the party stash.');
+    expect(divideSentence(entry([purse]), { names: names(), who: 'You', by: (s: string) => `You ${s}.`, gm: 'You', named: () => '' } as unknown as LogWords)).toBe('You divided the party stash.');
   });
 
   // Purpose (delta review of PR 1060, nit): a chest given with three things in it, which follow it in the same change,
@@ -92,6 +92,6 @@ describe('a hide’s log line (the GM’s alone)', () => {
   it('says the party for a thing in the stash, and a name ending in s takes the mark alone', () => {
     const stash = at({ actor_id: null, location_id: 'stash' });
     expect(describeEntry(entry([hide(['magic', 'name'], ['magic'], 'Lantern of the Reeds')]), stash, registry)).toBe('You hid the Lantern of the Reeds’ true name from the party again.');
-    expect(untellSentence(entry([hide(['magic'], [])]), { names: names(), who: 'You', by: (s) => `You ${s}.`, gm: 'You', named: (_m, _id, f) => f })).toBe('You hid the spark on the Ring of the still pool from the players again.');
+    expect(untellSentence(entry([hide(['magic'], [])]), { names: names(), who: 'You', by: (s: string) => `You ${s}.`, gm: 'You', named: (_m: Map<string, string>, _id: unknown, f: string) => f } as unknown as LogWords)).toBe('You hid the spark on the Ring of the still pool from the players again.');
   });
 });

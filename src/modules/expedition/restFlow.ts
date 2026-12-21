@@ -10,6 +10,7 @@ import { defineCommand, fromError, ok, type ChangeTarget, type CommandResult, ty
 import type { Json } from '../../core/database.types.ts';
 import { mayChangeStatus, restStoreChange, toCharacterRest, type CharacterRest, type Condition } from './statusPlay.ts';
 import { dueStep } from './clock.ts';
+import { answerRestSentence, callRestSentence } from './clockLog.ts';
 
 /** What a character answered for the rest under way. */
 export type RestAnswer = 'resting' | 'pushing' | 'waiting';
@@ -194,6 +195,7 @@ export interface RestAnswerTarget {
  */
 export const answerRest = defineCommand({
   name: 'rest.answer',
+  describe: answerRestSentence,
   log: 'verbose',
   target: (input: { target: RestAnswerTarget; answer: 'rest' | 'push' | 'wait' }) => input.target,
   allowed: (user: CurrentUser, target: RestAnswerTarget) =>
@@ -209,6 +211,7 @@ export const answerRest = defineCommand({
  */
 export const callRest = defineCommand({
   name: 'rest.call',
+  describe: callRestSentence,
   log: 'simple',
   target: (input: { character: Character }) => input.character,
   allowed: mayChangeStatus,

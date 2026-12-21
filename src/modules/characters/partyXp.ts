@@ -196,6 +196,9 @@ const addLine = (db: Db, input: NewLine) =>
 export const addToPartyXp = defineCommand({
   name: 'xp.addToParty',
   describe: addSentence,
+  // The level-up loop (LU2, #824): Undo marks the party XP line, the XP given or the share-out's records undone. The
+  // database lists it in public.undoable_makings (20261211050000).
+  undo: ['making'],
   target: (input: NewLine) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   // Its toast's Undo (LU13, the foes' XP at a card's close): the line it made, taken out by the Undo.
@@ -238,6 +241,9 @@ export interface ShareInput extends XpGain {
 export const shareOutPartyXp = defineCommand({
   name: 'xp.shareOut',
   describe: shareOutSentence,
+  // The level-up loop (LU2, #824): Undo marks the party XP line, the XP given or the share-out's records undone. The
+  // database lists it in public.undoable_makings (20261211050000).
+  undo: ['making'],
   target: (input: { campaignId: string; lineIds: string[]; shares: ShareInput[] }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   // Its toast's Undo (LU4): the first record it wrote; the Undo takes the whole request back.
@@ -270,6 +276,9 @@ export type GiveXpInput =
 export const giveXp = defineCommand({
   name: 'xp.give',
   describe: giveSentence,
+  // The level-up loop (LU2, #824): Undo marks the party XP line, the XP given or the share-out's records undone. The
+  // database lists it in public.undoable_makings (20261211050000).
+  undo: ['making'],
   target: (input: GiveXpInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   fiat: () => true,

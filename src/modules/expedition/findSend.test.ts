@@ -49,7 +49,7 @@ async function logLines(t: Table, user: CurrentUser): Promise<string[]> {
   t.world.signInAs(user.id);
   const log = await loadLog(t.world.db, t.campaign, { verbose: true });
   const names = { ...(await loadLogNames(t.world.db, t.campaign, user.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])) };
-  return groupEntries(log!.events).map((entry) => describeEntry(entry, names));
+  return groupEntries(log!.events).map((entry) => describeEntry(entry, names, registry));
 }
 
 describe('what a hoard sends (K16a rows to K16b)', () => {

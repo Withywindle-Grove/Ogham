@@ -66,6 +66,8 @@ const moveGroup = (entry: LogEntry): string => {
 
 export const addLevelGrid = defineCommand({
   name: 'place.addGrid',
+  // A level's grid makes a row (DM-C, #955); Undo marks it undone and the old grid is back; the database lists it in public.undoable_makings.
+  undo: ['making'],
   describe: (entry, { by, names, named }) => {
     const made = entry.events.find((e) => e.targetTable === 'level_grids' && e.before === null)?.after ?? entry.main.after ?? {};
     return by(`added the map file’s grid to ${named(names.placeNames ?? new Map(), made.place_id, 'a place')}`);
@@ -96,6 +98,8 @@ export const addLevelGrid = defineCommand({
  */
 export const setLevelView = defineCommand({
   name: 'map.setView',
+  // Its first tie for a grid and group makes the group's row (HO-2); Undo marks it undone, the copy held back; a later tie is an update and goes back the usual way; the database lists it in public.undoable_makings.
+  undo: ['making'],
   // A line before HO-2 changed the grid's one copy (`view_asset_id`); after it, a group's (`asset_id`).
   describe: (entry, { by }) => {
     const after = entry.main.after ?? {};
@@ -160,6 +164,8 @@ export interface GridMoveBase {
 /** party.step: along a path of squares, the start left out; the database logs its feet (squares × a square's feet). */
 export const stepParty = defineCommand({
   name: 'party.step',
+  // A group's move on the grid makes a row (DM-C, #955); Undo marks it undone: the marker back and only that move's explored squares gone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   describe: (entry, { by }) => by(`moved ${moveGroup(entry)} ${typeof entry.main.after?.feet === 'number' ? entry.main.after.feet : 0} ft on the map`),
   log: 'simple',
   target: (input: GridMoveBase & { path: readonly Square[] }) => ({ campaignId: input.campaignId }),
@@ -180,6 +186,8 @@ export const stepParty = defineCommand({
 /** party.place: the group set down on any square of any level (no feet, no time). */
 export const placeParty = defineCommand({
   name: 'party.place',
+  // A group placed on the grid makes a row (DM-C, #955); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   describe: (entry, { by }) => by(`placed ${moveGroup(entry)} on the map`),
   log: 'simple',
   target: (input: GridMoveBase & { at: Square }) => ({ campaignId: input.campaignId }),
@@ -201,6 +209,8 @@ export const placeParty = defineCommand({
 /** map.reveal: a room's outline (its squares) or, with no squares, the whole level, to every player. */
 export const revealGrid = defineCommand({
   name: 'map.reveal',
+  // A reveal makes a row (DM-C, #955); Undo marks it undone, the reveal hidden; the database lists it in public.undoable_makings.
+  undo: ['making'],
   describe: (entry, { by }) => {
     const after = entry.main.after ?? {};
     const what = typeof after.label === 'string' && after.label ? after.label : after.squares == null ? 'a whole level' : 'a room';

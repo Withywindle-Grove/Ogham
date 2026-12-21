@@ -47,6 +47,8 @@ export const addPlacePicture = defineCommand({
  */
 export const setPlacePicture = defineCommand({
   name: 'place.setPicture',
+  // Setting a place's picture makes its picture piece (M5b step 1 follow-up, ruled B); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'verbose',
   target: (input: { campaignId: string; place: Pick<Place, 'id'>; assetId: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

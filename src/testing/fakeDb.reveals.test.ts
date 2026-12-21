@@ -9,6 +9,10 @@ import type { Db } from '../core/supabase.ts';
 import { mayUndo } from '../core/undo.ts';
 import { loadCheckReveals, loadCheckResults, loadRevealedWords } from '../modules/expedition/reminderPlay.ts';
 import { createFakeDb, type FakeWorld } from './fakeDb.ts';
+import { createAppRegistry } from '../app/commandRegistry.ts';
+
+// The app's registry, as the log screen reads with it: the check lines' words are the expedition module's (LW6).
+const registry = createAppRegistry();
 
 type Row = Record<string, unknown>;
 type Answer = { data: Row | null; error: { message: string; code?: string } | null };
@@ -38,7 +42,7 @@ const takeBack = (reveal: unknown) => send('take_back_check_words', { reveal }, 
 /** The log as the signed-in person reads it, in the app's words, newest first. */
 const logLines = async (me: string) => {
   const names = await loadLogNames(db, campaign, me);
-  return groupEntries((await loadLog(db, campaign))!.events).map((entry) => describeEntry(entry, names));
+  return groupEntries((await loadLog(db, campaign))!.events).map((entry) => describeEntry(entry, names, registry));
 };
 /** Every log event the signed-in person may read, as one string, to search for what must not be there. */
 const everyLine = async () => JSON.stringify((await world.db.from('events').select('*').eq('campaign_id', campaign)).data);
@@ -206,7 +210,7 @@ describe('what a reveal stores, and what players read (sf-7a)', () => {
     const shown = await show(WORDS);
     await takeBack(shown.data!.id);
     for (const entry of groupEntries((await loadLog(db, campaign))!.events).filter((e) => e.main.type.startsWith('check.showWords') || e.main.type === 'check.takeBackWords')) {
-      expect(mayUndo(entry.main.type, entry.events)).toBe(false);
+      expect(mayUndo(entry.main.type, entry.events, registry.undoKinds())).toBe(false);
     }
   });
 });

@@ -32,7 +32,7 @@ const stockRow = (w: RowWorld, itemId: string, answer: 'in' | 'out' | 'undecided
 };
 
 export const INVENTORY_ROW_CASES: RowCase[] = [
-  // Making a line can't be undone (hard rule 4: inventory.add is not in UNDOABLE_MAKINGS); its row still holds the event.
+  // Making a line can't be undone (hard rule 4: inventory.add names no undo kind); its row still holds the event.
   rowCase('a player adds a thing to their pack', addItem, 'player', (w) => ({ carrier: w.wren, item: rope, qty: 2, howGot: 'found' as const }), { noUndo: true }),
   // A thing that joins a same-name stack (Q2, sw-4): the stack holds the event, and Undo takes the added count back off.
   rowCase('a player adds a thing that joins a stack in their pack', addItem, 'player', (w) => {

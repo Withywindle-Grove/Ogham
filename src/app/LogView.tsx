@@ -7,7 +7,6 @@ import {
   loadLogNames,
   loadTurnLineNames,
   turnLineIds,
-  packUpdateLists,
   shownInLog,
   undoTarget,
   watchLog,
@@ -16,6 +15,7 @@ import {
   type LogNames,
 } from '../core/events.ts';
 import { addNote, editNote, loadNotes, type Note } from '../core/notes.ts';
+import { packUpdateLists } from '../modules/library/libraryLog.ts';
 import { loadParty, type PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { cameBackText, mayUndo, undoChange, undoOffered, type CameBack } from '../core/undo.ts';
@@ -317,7 +317,7 @@ export function LogView({
               canUndo={
                 undoOffered(entry.main.actorUserId, { gm, userId: user.id }) &&
                 (gm || !GM_UNDOES_ONLY.has(entry.main.type)) &&
-                (mayUndo(entry.main.type, entry.events) || activityRunOf(entry) !== null)
+                (mayUndo(entry.main.type, entry.events, registry.undoKinds()) || activityRunOf(entry) !== null)
               }
               mayEdit={mayEdit}
               busy={busy}
