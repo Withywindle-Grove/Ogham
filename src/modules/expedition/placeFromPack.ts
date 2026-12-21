@@ -169,6 +169,18 @@ export function chunksOf(value: string, max: number): string[] {
   return parts;
 }
 
+/**
+ * Whether making a place from a pack writes the pack's lines into the place's notes (PF8, srp-11). True keeps today's
+ * Scene as it is; the Scene build (loop 2 of the pack format, pfs-2) sets it to false, so it goes live with the new
+ * Scene and the rebuilt packs.
+ */
+export const PACK_NOTES_WRITTEN = true;
+
+/** How `composePackPlace` makes a place: `packNotes` false leaves the notes empty (PF8); left out, `PACK_NOTES_WRITTEN`. */
+export interface ComposeOptions {
+  packNotes?: boolean;
+}
+
 /** The GM's notes under the five headings, in order, each at most 4000 characters: the lines fill one heading, then the next (⚑ 11). */
 export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes: PlaceNotes } | { ok: false; message: string } {
   const notes = Object.fromEntries(NOTE_HEADINGS.map((h) => [h, ''])) as PlaceNotes;
@@ -196,8 +208,11 @@ export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes
  * points to, a treasure's value and item, a creature's stat block and count, a hazard's trigger and effect). The GM
  * notes, the secrets, the creatures and hazards with no appearance, the quotes, the encounter check and the page go
  * into the notes, in the pack's order, split across the headings when long (⚑ 11), never cut.
+ *
+ * PF8 (srp-11, pfs-2): asked with `packNotes: false`, the notes are left empty under every heading: they hold the GM's
+ * own words only, and the book's lines stay in the place's book text. The default is `PACK_NOTES_WRITTEN`.
  */
-export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<string, unknown>): { ok: true; parts: PackPlaceParts } | { ok: false; message: string } {
+export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<string, unknown>, options: ComposeOptions = {}): { ok: true; parts: PackPlaceParts } | { ok: false; message: string } {
   // A place is made from the part players may read (review of #848, I1): the place's details reach players (its number,
   // its parent), and the read-ahead and the Update's refresh must agree with what was made. The type takes the readable
   // part only (#965); cutting it again here keeps a hand-built entry with a gmOnly list from leaking.
@@ -302,7 +317,7 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
   if (data.hiddenUntilSearched === true) lines.push('Hidden until searched.');
   if (text(data.source)) lines.push(`Source: ${text(data.source)}`);
   lines.push(...noteLines);
-  const notes = notesAcrossHeadings(lines.map(plainLinks));
+  const notes = (options.packNotes ?? PACK_NOTES_WRITTEN) ? notesAcrossHeadings(lines.map(plainLinks)) : notesAcrossHeadings([]);
   if (!notes.ok) return notes;
 
   const type = text(data.type);

@@ -28,7 +28,11 @@
       "treasure": [ { "text": "Tin whistle", "itemId": "sl-tin-whistle", "hoard": "Under the straw" } ],
       "hoards": [ { "name": "Under the straw", "text": "A tin whistle, green with damp." } ],
       "rules": [ { "id": "sl-slick", "name": "Slick slates", "text": "Anyone crossing the wet slates slips on a 1 in 6." } ],
-      "gm": { "text": { "blocks": [
+      "hazards": [ { "name": "Rotten rafter", "trigger": "Climbed", "effect": "It snaps" } ],
+      "quotes": [ { "text": "Keep the lamp lit for the herons.", "kind": "inscription" } ],
+      "hiddenUntilSearched": true,
+      "gm": { "notes": "Wren lies about the bolt.", "secrets": [ "The bolt was drawn from inside." ],
+        "text": { "blocks": [
         { "id": "sl-arrive", "aloud": true, "p": "Rain drums on a slate roof. A lantern swings over a bolted door." },
         { "id": "sl-door", "lead": "Bolted door", "text": "Iron-banded; the bolt is on this side." },
         { "id": "sl-straw", "lead": "Straw", "text": "Heaped in the corner, damp and sour.", "tap": { "hoard": "Under the straw" } },
