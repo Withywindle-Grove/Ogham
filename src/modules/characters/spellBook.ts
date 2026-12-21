@@ -7,6 +7,7 @@
 import { defineCommand, failed, fromWrite, isGm, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { gmRuling, isOwner, toCharacterRef, type CharacterRef } from './commands.ts';
+import { spellBookSentence } from './characterLog.ts';
 
 /** The most spells a book holds, and the longest id (the database's limits). */
 export const SPELL_BOOK_MAX = 200;
@@ -31,6 +32,7 @@ export function cleanSpellBook(spellIds: readonly string[]): { ok: true; ids: st
 /** Set the spell book (creation.spellBook.set): the whole list, as First spells leaves it. */
 export const setSpellBook = defineCommand({
   name: 'creation.spellBook.set',
+  describe: spellBookSentence,
   log: 'simple',
   target: (input: { character: SpellBookCharacter; spellIds: readonly string[] }) => input.character,
   allowed: (user, character: SpellBookCharacter) => !character.archived && (isGm(user, character.campaignId) || (isOwner(user, character) && ownerMayWriteSpellBook(character))),

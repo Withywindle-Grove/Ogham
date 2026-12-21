@@ -54,106 +54,8 @@ describe('log lines in plain words', () => {
     ).toBe('Setting rules updated: River Rules 1 → 2 (1 changed, 0 removed).');
   });
 
-  it('HP changes say the new value and the old one, and "You" for the person reading', () => {
-    expect(say(event('character.setHp', { actorUserId: 'user-sam', before: { hp_current: 11 }, after: { hp_current: 9 } }))).toBe(
-      "You set Wren’s HP to 9 (was 11).",
-    );
-    expect(say(event('character.setHp', { before: { hp_current: null }, after: { hp_current: 13 } }))).toBe(
-      "Priya set Wren’s HP to 13 (was full).",
-    );
-  });
-
-  // Purpose (pp-32): HP and bonus HP changed in one write read as one line; a blow the bonus took whole names only the
-  // bonus (the log keeps only what changed); a grant names the amount, its source and what it replaced. A blow the bonus
-  // took ends with the split, as the toast's second line says it (pp-33, page 66 R7; a comma, never a middle dot).
-  it('bonus hit points: the HP write with the bonus left, and a grant', () => {
-    expect(say(event('character.setHp', { before: { hp_current: 8, bonus_hp: 3 }, after: { hp_current: 6, bonus_hp: null } }))).toBe(
-      'Priya set Wren’s HP to 6 (was 8) and bonus HP to 0 (was 3): 3 from bonus HP, 2 from HP.',
-    );
-    expect(say(event('character.setHp', { before: { bonus_hp: 4 }, after: { bonus_hp: 2 } }))).toBe('Priya set Wren’s bonus HP to 2 (was 4): 2 from bonus HP, 0 from HP.');
-    // An Undo's write that raises the bonus again is no blow: no split.
-    expect(say(event('character.setHp', { before: { bonus_hp: 2 }, after: { bonus_hp: 4 } }))).toBe('Priya set Wren’s bonus HP to 4 (was 2).');
-    expect(say(event('character.grantBonusHp', { before: { bonus_hp: null, bonus_hp_source: null, bonus_hp_until_rest: false }, after: { bonus_hp: 4, bonus_hp_source: { id: 'reed-luck', name: 'Reed luck' }, bonus_hp_until_rest: true } }))).toBe(
-      'Priya gave Wren 4 bonus HP from Reed luck.',
-    );
-    expect(say(event('character.grantBonusHp', { before: { bonus_hp: 1 }, after: { bonus_hp: 5 } }))).toBe('Priya gave Wren 5 bonus HP (was 1).');
-  });
-
-  // Purpose (eq-8): a form switch names the form, and the gear the switch took off in the same change (the request's
-  // inventory events), by name when the log kept it, else by count; clearing the switch reads "the first form".
-  it('a form switch names the form and what came off with it', () => {
-    const play = { targetTable: 'character_play', requestId: 'req-form' };
-    expect(say(event('character.setForm', { ...play, before: { form_id: null }, after: { form_id: 'dusk-phase', form_name: 'Dusk phase' } }))).toBe('Priya switched Wren to Dusk phase.');
-    expect(
-      say(
-        event('character.setForm', { ...play, seq: 1, before: { form_id: null }, after: { form_id: 'dusk-phase', form_name: 'Dusk phase' } }),
-        event('character.setForm', { ...play, seq: 2, targetTable: 'inventory_lines', targetId: 'line-1', before: { equipped: true, name: 'Iron coat' }, after: { equipped: false, name: 'Iron coat' } }),
-        event('character.setForm', { ...play, seq: 3, targetTable: 'inventory_lines', targetId: 'line-2', before: { equipped: true, name: 'Reed shield' }, after: { equipped: false, name: 'Reed shield' } }),
-      ),
-    ).toBe('Priya switched Wren to Dusk phase (Iron coat and Reed shield came off and are carried).');
-    expect(
-      say(
-        event('character.setForm', { ...play, seq: 1, before: { form_id: null }, after: { form_id: 'dusk-phase', form_name: 'Dusk phase' } }),
-        event('character.setForm', { ...play, seq: 2, targetTable: 'inventory_lines', targetId: 'line-1', before: { equipped: true }, after: { equipped: false } }),
-      ),
-    ).toBe('Priya switched Wren to Dusk phase (1 item came off and is carried).');
-    expect(say(event('character.setForm', { ...play, before: { form_id: 'dusk-phase', form_name: 'Dusk phase' }, after: { form_id: null, form_name: null } }))).toBe('Priya switched Wren to the first form.');
-  });
-
-  it('an AC set by hand says the number, and clearing it says what it was (ruled 2026-10-29)', () => {
-    const play = { targetTable: 'character_play' };
-    expect(say(event('character.setAc', { ...play, before: { ac_override: null }, after: { ac_override: -2 } }))).toBe("Priya set Wren’s AC to −2 by hand.");
-    expect(say(event('character.setAc', { ...play, before: { ac_override: 14 }, after: { ac_override: null } }))).toBe("Priya cleared Wren’s AC set by hand (was 14).");
-    expect(say(event('character.setAc', { ...play, before: null, after: { ac_override: 0 } }))).toBe("Priya set Wren’s AC to 0 by hand.");
-  });
-
-  // Purpose: the magic state's log lines (dec-8 piece A) say what was chosen for the next rest, which spell was cast or
-  // given back (by name when the reader's screen knows it, by level when not), and that the GM changed the spells.
-  it("magic: choosing for the next rest, Same as yesterday, a cast, its Undo and the GM's change each say what happened", () => {
-    const play = { targetTable: 'character_play' };
-    const withSpells: LogNames = { ...names, spells: new Map([['mire-lamp', 'Mire lamp']]) };
-    const sayS = (...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, withSpells);
-    expect(say(event('character.chooseSpells', { ...play, before: { chosen: null }, after: { chosen: [{ spell: 'a', level: 1 }, { spell: 'b', level: 1 }] } }))).toBe(
-      "Priya chose 2 spells for Wren’s next rest.",
-    );
-    expect(say(event('character.chooseSpells', { ...play, before: { chosen: [] }, after: { chosen: null } }))).toBe("Priya cleared Wren’s spells chosen for the next rest.");
-    // The log says which it was (fsr-10): a choice made while the first spells are open became ready, and says so;
-    // on a new row too; a clear that made the row is still a clear.
-    expect(say(event('character.chooseSpells', { ...play, before: { prepared: [] }, after: { prepared: [{ spell: 'a', level: 1 }, { spell: 'b', level: 1 }] } }))).toBe(
-      'Priya chose 2 spells for Wren, ready at once.',
-    );
-    expect(say(event('character.chooseSpells', { ...play, before: null, after: { prepared: [{ spell: 'a', level: 1 }], chosen: null } }))).toBe('Priya chose 1 spell for Wren, ready at once.');
-    expect(say(event('character.chooseSpells', { ...play, before: null, after: { prepared: [], chosen: null } }))).toBe("Priya cleared Wren’s spells chosen for the next rest.");
-    // Taking out the last ready spell while they are open empties the list: the line says so, never "chose 0 spells".
-    expect(say(event('character.chooseSpells', { ...play, before: { prepared: [{ spell: 'a', level: 1 }] }, after: { prepared: [] } }))).toBe(
-      'Priya left Wren with no spells ready.',
-    );
-    expect(say(event('character.sameAsYesterday', { ...play, before: { chosen: null }, after: { chosen: [] } }))).toBe("Priya chose the same spells as yesterday for Wren’s next rest.");
-    expect(sayS(event('character.castSpell', { ...play, before: { spells_cast: {} }, after: { spells_cast: { '1:mire-lamp': 1 } } }))).toBe('Priya cast Mire lamp for Wren.');
-    expect(say(event('character.castSpell', { ...play, before: { spells_cast: { '2:fog-ring': 1 } }, after: { spells_cast: { '2:fog-ring': 2 } } }))).toBe('Priya cast a level 2 spell for Wren.');
-    expect(sayS(event('character.uncastSpell', { ...play, before: { spells_cast: { '1:mire-lamp': 1 } }, after: { spells_cast: {} } }))).toBe('Priya took back a cast of Mire lamp for Wren.');
-    // A cast that lights the caster's light (MG6) changes the light in the same request: the line still names the
-    // spell and the caster, from the play row, not the light.
-    const lit = (type: string, castBefore: Record<string, number>, castAfter: Record<string, number>) => [
-      event(type, { ...play, requestId: 'req-light', before: { spells_cast: castBefore }, after: { spells_cast: castAfter } }),
-      event(type, { targetTable: 'character_lights', targetId: 'light-wren', requestId: 'req-light', before: { name: 'Rushlight', line_id: 'line-1' }, after: { name: 'Spark of the Fen', line_id: null } }),
-    ];
-    expect(sayS(...lit('character.castSpell', {}, { '1:mire-lamp': 1 }))).toBe('Priya cast Mire lamp for Wren.');
-    expect(sayS(...lit('character.uncastSpell', { '1:mire-lamp': 1 }, {}))).toBe('Priya took back a cast of Mire lamp for Wren.');
-    expect(sayS(event('character.pin', { ...play, before: { pins: [] }, after: { pins: [{ kind: 'spell', key: 'mire-lamp' }] } }))).toBe('Priya pinned Mire lamp to At hand for Wren.');
-    // An ability or a trait is pinned to the Player tab's list, not At hand (euf-2, euf-3), and its key is its name.
-    expect(say(event('character.pin', { ...play, before: { pins: [] }, after: { pins: [{ kind: 'trait', key: 'Night eyes' }] } }))).toBe('Priya pinned Night eyes for Wren.');
-    expect(say(event('character.pin', { ...play, before: { pins: [{ kind: 'trait', key: 'Night eyes' }] }, after: { pins: [] } }))).toBe('Priya unpinned Night eyes for Wren.');
-    // A move in the player's order (euf-4; its own command, the detailed log) names the pin that was moved, and which
-    // way, the review's finding 1 on #23: never a neighbour it passed.
-    const three = [{ kind: 'trait', key: 'Night eyes' }, { kind: 'trait', key: 'Fen sight' }, { kind: 'trait', key: 'Horn charge' }];
-    expect(say(event('character.movePin', { ...play, before: { pins: three }, after: { pins: [three[2], three[0], three[1]] } }))).toBe("Priya moved Horn charge up in Wren’s pins.");
-    expect(say(event('character.movePin', { ...play, before: { pins: three }, after: { pins: [three[1], three[2], three[0]] } }))).toBe("Priya moved Night eyes down in Wren’s pins.");
-    // Moved by one place it and its neighbour swap, and the lists can't say which was moved: both are named.
-    expect(say(event('character.movePin', { ...play, before: { pins: three }, after: { pins: [three[0], three[2], three[1]] } }))).toBe("Priya swapped Horn charge and Fen sight in Wren’s pins.");
-    expect(say(event('character.setSpells', { ...play, before: { prepared: [] }, after: { prepared: [{ spell: 'a', level: 1 }] } }))).toBe("Priya changed Wren’s spells.");
-  });
-
+  // The character lines (HP, forms, AC, magic, pins, approving and editing) moved with the characters module's cases
+  // (LW9, #1524): src/modules/characters/characterLog.test.ts. Core still words their Undo.
   it('an undo says what was put back', () => {
     expect(say(event('event.undo', { actorUserId: 'user-sam', before: { hp_current: 10 }, after: { hp_current: 11 }, revertsEventId: 'event-x' }))).toBe(
       "You undid a change to Wren’s HP (back to 11).",
@@ -181,54 +83,15 @@ describe('log lines in plain words', () => {
     expect(say(event('note.edit', { targetTable: 'notes', targetId: 'note-2', before: { text: 'Hi' }, after: { text: 'Hello' } }))).toBe('Priya edited a note.');
   });
 
-  it('a name ending in s takes just an apostrophe', () => {
-    const wardens = { ...names, characters: new Map([['actor-wren', 'Wren of the Wardens']]) };
-    const line = groupEntries([event('character.setHp', { before: { hp_current: 2 }, after: { hp_current: 1 } })])[0]!;
-    expect(describeEntry(line, wardens)).toBe("Priya set Wren of the Wardens’ HP to 1 (was 2).");
-  });
-
-  it('approving, sending back and editing a character', () => {
-    expect(say(event('character.review', { before: { approval: 'pending' }, after: { approval: 'approved' } }))).toBe('Priya approved Wren.');
-    // Purpose (final drafts D): an approval that allowed exceptions says which, in its log line.
-    expect(say(event('character.review', { before: { approval: 'pending' }, after: { approval: 'approved', review_note: 'Allowed: Croak and Starting coin 190' } }))).toBe('Priya approved Wren, allowing Croak and Starting coin 190.');
-    expect(say(event('character.review', { before: { approval: 'pending' }, after: { approval: 'rejected', review_note: 'More backstory' } }))).toBe(
-      'Priya sent Wren back.',
-    );
-    expect(say(event('character.edit', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { notes: '', level: 2 }, after: { notes: 'Hi', level: 3 } }))).toBe(
-      "Jo edited Ash’s level and notes.",
-    );
-  });
-
-  // M5b step 0c: an alignment change is its own row (the character's line still), the spell book, and Ask the GM to allow it.
-  it('words an alignment change and a spell book set', () => {
-    expect(say(event('character.edit', { actorUserId: 'user-jo', targetTable: 'character_alignments', targetId: 'actor-ash', before: { alignment: 'Reed' }, after: { alignment: 'Mire' } }))).toBe(
-      "Jo edited Ash’s alignment.",
-    );
-    expect(say(event('creation.spellBook.set', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { spell_book: [] }, after: { spell_book: ['glimmer'] } }))).toBe("Jo set Ash’s spell book.");
-  });
-
-  // G-208: a change to the expertise points names them in the log, not a bare "edited".
-  it('words an expertise change', () => {
-    expect(say(event('character.edit', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { expertise: {} }, after: { expertise: { 'work-locks': 1 } } }))).toBe("Jo edited Ash’s expertise.");
-  });
-
-  it("uses the name kept in a deleted or renamed thing's record", () => {
-    expect(say(event('character.delete', { targetId: 'actor-gone', before: { name: 'Old Tobin' }, after: null }))).toBe('Priya deleted Old Tobin for good.');
+  // A deleted character's kept name, and the party and field lines below, moved with the characters module's cases
+  // (LW9, #1524): src/modules/characters/characterLog.test.ts.
+  it("uses the name kept in a renamed thing's record", () => {
     expect(say(event('company.rename', { targetTable: 'companies', targetId: 'company-reed', before: { name: 'The Reeds' }, after: { name: 'The Reed Cutters' } }))).toBe(
       'Priya renamed the party The Reeds to The Reed Cutters.',
     );
   });
 
-  it('companies, fields and the campaign', () => {
-    expect(say(event('character.assignCompany', { before: { company_id: null }, after: { company_id: 'company-reed' } }))).toBe(
-      'Priya put Wren in The Reed Cutters.',
-    );
-    expect(say(event('character.assignCompany', { before: { company_id: 'company-reed' }, after: { company_id: null } }))).toBe(
-      'Priya took Wren out of The Reed Cutters.',
-    );
-    expect(say(event('field.update', { targetTable: 'field_definitions', targetId: 'field-might', before: { hidden: false }, after: { hidden: true } }))).toBe(
-      'Priya hid the field Might.',
-    );
+  it('the campaign', () => {
     expect(say(event('campaign.update', { targetTable: 'campaigns', before: { name: 'The Ash Barrows' }, after: { name: 'The Drowned Marches' } }))).toBe(
       'Priya renamed the campaign to The Drowned Marches.',
     );
@@ -239,17 +102,6 @@ describe('log lines in plain words', () => {
       'Priya brought the campaign back.',
     );
     expect(say(event('invite.redeem', { actorUserId: 'user-jo', targetTable: 'invites' }))).toBe('Jo joined the campaign.');
-  });
-
-  it('everything one action did reads as one line, led by its main change', () => {
-    // Approving a first character also makes it the player's active one.
-    const request = 'request-approve';
-    const lines = groupEntries([
-      event('character.review', { requestId: request, before: { approval: 'pending' }, after: { approval: 'approved' } }),
-      event('character.review', { requestId: request, targetTable: 'members', targetId: 'member-1', before: { active_actor_id: null }, after: { active_actor_id: 'actor-wren' } }),
-    ]);
-    expect(lines).toHaveLength(1);
-    expect(describeEntry(lines[0]!, names)).toBe('Priya approved Wren.');
   });
 
   // The ruleKey group words (07). An attach or detach that also pins or clears a pick writes two events with one
@@ -386,44 +238,8 @@ describe('statuses in an Undo’s line (M5 step 9)', () => {
 // The places' lines (M5 step 11 on) moved to the expedition module with their cases
 // (src/modules/expedition/placeLog.test.ts; LW7, #1522), and the Send line's to the messages module's (LW3).
 
-describe('sheet changes in plain words (plan m5b-sheet-revised B)', () => {
-  // The row a request makes: the figure, its words, before and after (an insert logs the whole row).
-  const asked = { actor_id: 'actor-wren', requester_id: 'user-sam', field: 'MUS', label: 'Muscle', from_value: 16, to_value: 17, status: 'waiting', reason: '' };
-  const change = (type: string, before: Record<string, unknown> | null, after: Record<string, unknown> | null, extra: Partial<LogEvent> = {}) =>
-    event(type, { targetTable: 'sheet_changes', targetId: 'change-1', actorUserId: 'user-sam', before, after, ...extra });
-
-  // Purpose: asking reads as the player asking the GM, with both figures.
-  it('sheet.requestChange says who asked the GM for what, from and to', () => {
-    expect(say(change('sheet.requestChange', null, asked))).toBe("You asked the GM to change Wren’s Muscle from 16 to 17.");
-    expect(say(change('sheet.requestChange', null, { ...asked, field: 'hpMax', label: 'Max HP', from_value: 6, to_value: 8 }, { actorUserId: 'user-jo' }))).toBe("Jo asked the GM to change Wren’s Max HP from 6 to 8.");
-  });
-
-  // Purpose: a new ask for a figure that already waits takes the old one back in the same request; the line is the ask.
-  it('a repeat ask reads as the new ask, not the figure it withdrew', () => {
-    const request = 'request-again';
-    const withdrawn = change('sheet.requestChange', { status: 'waiting' }, { status: 'withdrawn' }, { requestId: request });
-    const again = change('sheet.requestChange', null, { ...asked, to_value: 18 }, { targetId: 'change-2', requestId: request });
-    expect(say(withdrawn, again)).toBe("You asked the GM to change Wren’s Muscle from 16 to 18.");
-  });
-
-  // Purpose: taking back, approving and refusing each read as the act, with the figure and (for a refusal) the reason.
-  it('take back, approve and refuse name the figure; a refusal keeps the reason', () => {
-    expect(say(change('sheet.takeBackChange', { status: 'waiting' }, { ...asked, status: 'withdrawn' }))).toBe("You took back the change to Wren’s Muscle.");
-    expect(say(change('sheet.approveChange', { status: 'waiting' }, { ...asked, status: 'approved' }, { actorUserId: 'user-priya' }))).toBe("Priya approved Wren’s Muscle 17.");
-    expect(say(change('sheet.refuseChange', { status: 'waiting' }, { ...asked, status: 'refused', reason: 'Not yet, you have not levelled.' }, { actorUserId: 'user-priya' }))).toBe(
-      "Priya refused Wren’s Muscle 17: “Not yet, you have not levelled.”.",
-    );
-    expect(say(change('sheet.refuseChange', { status: 'waiting' }, { ...asked, status: 'refused' }, { actorUserId: 'user-priya' }))).toBe("Priya refused Wren’s Muscle 17.");
-  });
-
-  // Purpose: the database logs only the columns an update changes, so an answer's event carries the status and no
-  // label or figures; the line still names them, from the sheet changes the log loads (names.sheetChanges).
-  it('an answer logged as the database logs it (changed columns only) still names the figure', () => {
-    const answered = change('sheet.approveChange', { status: 'waiting' }, { status: 'approved' }, { actorUserId: 'user-priya' });
-    const withChanges: LogNames = { ...names, sheetChanges: new Map([['change-1', { actorId: 'actor-wren', label: 'Muscle', to: 17 }]]) };
-    expect(describeEntry(groupEntries([answered])[0]!, withChanges)).toBe("Priya approved Wren’s Muscle 17.");
-  });
-});
+// The sheet changes' lines moved with the characters module's cases (LW9, #1524):
+// src/modules/characters/characterLog.test.ts.
 
 // The tells and the look edit moved with the inventory module's cases (LW8, #1523): src/modules/inventory/itemLog.test.ts.
 // Core still words their Undo.

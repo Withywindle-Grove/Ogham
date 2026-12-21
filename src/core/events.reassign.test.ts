@@ -3,8 +3,13 @@
 //   Purpose: the line is worded for its reader: the GM ("You gave Ash to Sam."), the player who has it now ("Your GM
 //   gave you Ash."), the player who had it ("Your GM gave Wren to Robin.", "Your GM took Wren back."), anyone else
 //   by the GM's name; the active-character line the give wrote in the same request does not take over the line.
+// The line is the characters module's now (LW9, #1524), read through the app's registry; this file moves beside it
+// when a test file can be removed (LW12).
 import { describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../app/commandRegistry.ts';
 import { describeEntry, groupEntries, type LogEvent, type LogNames } from './events.ts';
+
+const registry = createAppRegistry();
 
 const names = (me: string): LogNames => ({
   me,
@@ -45,7 +50,7 @@ const line = (extra: Partial<LogEvent>): LogEvent => {
     ...extra,
   };
 };
-const say = (me: string, ...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, names(me));
+const say = (me: string, ...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, names(me), registry);
 
 const giveAsh = line({ before: { owner_type: 'gm', owner_user_id: null }, after: { owner_type: 'user', owner_user_id: 'user-sam' } });
 const wrenOn = line({ targetId: 'actor-wren', before: { owner_user_id: 'user-sam' }, after: { owner_user_id: 'user-robin' } });

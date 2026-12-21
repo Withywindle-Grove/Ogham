@@ -9,6 +9,7 @@
 import { defineCommand, failed, fromError, fromWrite, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { playKey, preparedProblem, readPlay, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
+import { castSentence, chooseSpellsSentence, sameAsYesterdaySentence, setSpellsSentence } from './characterLog.ts';
 
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
 
@@ -162,6 +163,7 @@ function listProblem(list: PreparedSpell[]): string | null {
  */
 export const chooseSpells = defineCommand({
   name: 'character.chooseSpells',
+  describe: chooseSpellsSentence,
   log: 'simple',
   /** `glimmers`: a prepared cantrip group's room (`cantripGroupOf`), so its level-0 choices fit (SB-3); none without one. */
   target: (input: { character: Target; chosen: PreparedSpell[] | null; slots: number[]; glimmers?: GroupRoom | null }) => input.character,
@@ -192,6 +194,7 @@ export const chooseSpells = defineCommand({
  */
 export const sameAsYesterday = defineCommand({
   name: 'character.sameAsYesterday',
+  describe: sameAsYesterdaySentence,
   log: 'simple',
   target: (input: { character: Target }) => input.character,
   allowed: (user, character) => mayChange(user, character),
@@ -287,6 +290,7 @@ const castChange = (input: CastInput, by: 1 | -1) => {
  */
 export const castSpell = defineCommand({
   name: 'character.castSpell',
+  describe: castSentence,
   log: 'simple',
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
@@ -298,6 +302,7 @@ export const castSpell = defineCommand({
 /** Undo a cast (the toast's Undo; the simple log): one casting of that spell comes back. Shown at once (DC5, #889). */
 export const uncastSpell = defineCommand({
   name: 'character.uncastSpell',
+  describe: castSentence,
   log: 'simple',
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
@@ -321,6 +326,7 @@ export interface SpellsSet {
  */
 export const setSpells = defineCommand({
   name: 'character.setSpells',
+  describe: setSpellsSentence,
   log: 'simple',
   target: (input: { character: Target } & SpellsSet) => input.character,
   allowed: (user, character) => isGm(user, character.campaignId),

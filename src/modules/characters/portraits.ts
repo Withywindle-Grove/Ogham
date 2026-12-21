@@ -3,9 +3,11 @@
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import { gmRuling, isOwner, type CharacterRef } from './commands.ts';
 import { assetPath, FILES_BUCKET, removeAssetFile } from '../../core/files.ts';
+import { clearPortraitSentence, setPortraitSentence } from './characterLog.ts';
 
 export const setPortrait = defineCommand({
   name: 'character.setPortrait',
+  describe: setPortraitSentence,
   target: (input: { character: CharacterRef; image: Blob }) => input.character,
   allowed: (user, character) => !character.archived && (isGm(user, character.campaignId) || isOwner(user, character)),
   fiat: gmRuling,
@@ -64,6 +66,7 @@ export const setPortrait = defineCommand({
 
 export const clearPortrait = defineCommand({
   name: 'character.clearPortrait',
+  describe: clearPortraitSentence,
   target: (input: { character: CharacterRef }) => input.character,
   allowed: (user, character) => !character.archived && (isGm(user, character.campaignId) || isOwner(user, character)),
   fiat: gmRuling,

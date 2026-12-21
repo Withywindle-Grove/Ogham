@@ -17,6 +17,7 @@ import type { Json } from '../../core/database.types.ts';
 import { gmRuling, isOwner, toCharacterRef, type CharacterRef } from './commands.ts';
 import { cleanFieldValues, loadFieldDefinitions, type FieldValues } from './fields.ts';
 import { withSpellList } from './spellListPick.ts';
+import { redoSentence } from './characterLog.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -136,6 +137,11 @@ const firstClass = (classes: unknown): { classRef: string | null; xp: number } =
 
 export const redoCreation = defineCommand({
   name: 'creation.redo',
+  describe: redoSentence,
+  // A draft's race or class changed from the review (M5b step 0c follow-up C, cf-7): the kit, shop and trait gear
+  // leaves the pack (the money refunded on the record); Undo puts it back with the row. The database lists it in
+  // public.undoable_deletions.
+  undo: ['deletion'],
   log: 'simple',
   target: (input: RedoInput) => input.character,
   // The draft's own row (FX3-15, #941); the lines it takes out are part of the same change.
