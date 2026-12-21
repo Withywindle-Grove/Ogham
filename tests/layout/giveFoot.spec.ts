@@ -10,8 +10,10 @@
 //   "Someone outside the party": chosen at the list's end and a name typed, the field and the foot are both in view
 //        and the main button reads "Give 18 away". (A phone's on-screen keyboard can't be opened here: unchecked.)
 //   Messy: the 52-letter name chosen, the main button names it whole, and nothing overflows.
-//   Drop on a stack: the same foot, the main button "Drop 18".
-// Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
+//   Drop on a stack (Pack tab): the same foot, the main button "Drop 18". Move (an At hand thing's Put in, Player
+//        tab): the same foot, "Put in Sack".
+// Each: nothing scrolls sideways, no tap target under 44 px and no text under 14 px; axe finds no serious problem in
+// each sheet as it opens.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
@@ -80,7 +82,7 @@ async function footOf(sheet: Locator) {
 }
 
 /** The 96-1B and 96-P1 rules: Not now above the accent, both full width and one height, 8 px apart, all in view. */
-function expectStacked(m: Awaited<ReturnType<typeof footOf>>, accent: string) {
+function expectStacked(m: Awaited<ReturnType<typeof footOf>>, accent: string, oneHeight = true) {
   expect(m.className).toContain('action-bar--stacked');
   expect(m.words).toEqual(['Not now', accent]);
   expect(m.tops).toBe(0);
@@ -96,8 +98,8 @@ function expectStacked(m: Awaited<ReturnType<typeof footOf>>, accent: string) {
     expect(b.bottom).toBeLessThanOrEqual(m.card.bottom + 0.5);
     expect(b.bottom).toBeLessThanOrEqual(m.screen + 0.5);
   }
-  // One height, where the accent's words fit one line (a long name on a phone makes it taller, as 96-P1 draws it).
-  if (main!.height < 60) expect(Math.abs(notNow!.height - main!.height)).toBeLessThan(0.5);
+  // One height; the caller turns it off only for the long name on a phone, a taller accent as 96-P1 draws it.
+  if (oneHeight) expect(Math.abs(notNow!.height - main!.height)).toBeLessThan(0.5);
 }
 
 const toEnd = (sheet: Locator) => sheet.evaluate((card) => card.scrollTo({ top: card.scrollHeight }));
@@ -145,7 +147,7 @@ for (const size of SIZES) {
       test('a long name: the main button names it whole', async ({ page }) => {
         const sheet = await openGive(page, scheme);
         await sheet.getByRole('radio', { name: new RegExp(`^${LONG}`) }).click();
-        expectStacked(await footOf(sheet), `Give 18 to ${LONG}`);
+        expectStacked(await footOf(sheet), `Give 18 to ${LONG}`, size.width > 600);
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, `${size.frame}-long`, size.width, scheme);
       });
@@ -169,6 +171,7 @@ for (const size of SIZES) {
       await settled(page);
       expectStacked(await footOf(sheet), 'Drop 18');
       expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
       await shot(page, `drop-${size.frame}`, size.width, scheme);
     });
 
@@ -187,6 +190,7 @@ for (const size of SIZES) {
       await settled(page);
       expectStacked(await footOf(sheet), 'Put in Sack');
       expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
       await shot(page, `move-${size.frame}`, size.width, scheme);
     });
   }

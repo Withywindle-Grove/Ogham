@@ -93,8 +93,8 @@ describe('the stacked foot (page 96, #1535)', () => {
     const foot = dialog.lastElementChild!;
     expect(foot.classList.contains('action-bar--stacked')).toBe(true);
     expect([...foot.children].map((b) => b.textContent)).toEqual(['Not now', 'Give']);
-    expect(foot.children[0]!.className).toBe('button-secondary');
-    expect(foot.children[1]!.className).toBe('button-primary');
+    expect(foot.children[0]!.classList.contains('button-secondary')).toBe(true);
+    expect(foot.children[1]!.classList.contains('button-primary')).toBe(true);
     expect(dialog.querySelector('.top-action, .bottom-action, .action-bar')).toBeNull();
   });
 
