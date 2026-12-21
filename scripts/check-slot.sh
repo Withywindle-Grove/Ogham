@@ -141,10 +141,14 @@ run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with it
   # A commit or merge that landed with no Checked-tree trailer says so at the start of a long run, where no builder
   # reads it (log words, the rest retro, finding 2): say it again as the last line, and on a `note` line after the
   # `out` line. The `end` and `out` lines keep their form: builders wait on them. A docs-only commit never gets a
-  # trailer, so it gets no note.
-  if [ "$rc" = 0 ] && [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; } && [ "${s##*/}" != "docs-only" ]; then
+  # trailer, so it gets no note. Whether the trailer is lost is read from the new commit itself: the full check's own
+  # tests print the same sentence from their throwaway repositories. The reason is the output's first such line, which
+  # the hook prints before the check starts.
+  if [ "$rc" = 0 ] && [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; } && [ "${s##*/}" != "docs-only" ] &&
+    [ "$(git log -1 --format='%(trailers:key=Checked-tree,valueonly)' HEAD 2>/dev/null | tr -d '[:space:]')" != "$(git rev-parse HEAD^{tree} 2>/dev/null)" ]; then
     local lost
     lost=$(grep -m1 -o 'No Checked-tree trailer.*' "$out" 2>/dev/null)
+    [ -n "$lost" ] || lost="No Checked-tree trailer for this commit. A merge of it will run the full check."
     if [ -n "$lost" ]; then
       echo "check-slot: $lost"
       echo "$now note ${s##*/} $lost $PWD" >>"$LOG"

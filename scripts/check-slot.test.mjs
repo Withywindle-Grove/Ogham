@@ -329,16 +329,20 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(lines[end + 2]).toMatch(new RegExp(`^\\S+ note ogham-check.lock ${said.replace(/[().]/g, '\\$&')} ${repo}$`));
   });
 
-  // A commit that keeps its trailer gets no such line.
-  it('adds no trailer line when the commit kept its trailer', () => {
+  // A commit that keeps its trailer gets no such line, even when its check's own tests print the sentence from their
+  // throwaway repositories (as scripts/checked-tree.test.mjs does inside the full check): the commit decides.
+  it('adds no trailer line when the commit kept its trailer, whatever its check printed', () => {
     const { repo, env, run, log } = setUp();
     mkdirSync(join(repo, 'hooks'));
-    writeFileSync(join(repo, 'hooks', 'pre-commit'), '#!/bin/sh\necho "check: passed"\n');
-    chmodSync(join(repo, 'hooks', 'pre-commit'), 0o755);
+    writeFileSync(join(repo, 'hooks', 'pre-commit'), '#!/bin/sh\necho "check: passed"\necho "No Checked-tree trailer for this commit: an unstaged change took part in its check." >&2\n');
+    writeFileSync(join(repo, 'hooks', 'commit-msg'), '#!/bin/sh\ngit interpret-trailers --in-place --trailer "Checked-tree: $(git write-tree)" "$1"\n');
+    for (const hook of ['pre-commit', 'commit-msg']) chmodSync(join(repo, 'hooks', hook), 0o755);
     execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
-    const result = run('git', 'commit', '--allow-empty', '-qm', 'a');
+    writeFileSync(join(repo, 'a.txt'), 'a');
+    execFileSync('git', ['add', 'a.txt'], { cwd: repo, env });
+    const result = run('git', 'commit', '-qm', 'a');
     expect(result.status).toBe(0);
-    expect(result.stdout).not.toContain('No Checked-tree trailer');
+    expect(result.stdout).not.toContain('check-slot: No Checked-tree trailer');
     expect(log()).not.toContain(' note ');
   });
 
