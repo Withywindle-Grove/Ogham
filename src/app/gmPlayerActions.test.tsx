@@ -241,6 +241,6 @@ describe('Next turn logs the turn (story 28)', () => {
     const entries = groupEntries(page!.events).filter((e) => e.main.type === 'time.advance');
     expect(entries).toHaveLength(1);
     const names = { ...(await loadLogNames(db(), campaign, gmId)), placeNames: new Map([['gate-hall', '1. Gate hall']]), turnLines: await loadTurnLineNames(db(), turnLineIds(page!.events)) };
-    expect(describeEntry(entries[0]!, names)).toBe('You moved the clock on 10 minutes. This turn: Wenna (Search, 1. Gate hall); Tamsin (Hark at a door, 1. Gate hall).');
+    expect(describeEntry(entries[0]!, names, registry)).toBe('You moved the clock on 10 minutes. This turn: Wenna (Search, 1. Gate hall); Tamsin (Hark at a door, 1. Gate hall).');
   });
 });

@@ -89,7 +89,7 @@ const undoNewest = async (t: Table, type: string) => {
 async function logLines(person: Person, campaignId: string): Promise<string[]> {
   const log = await loadLog(asDb(person), campaignId);
   const names = { ...(await loadLogNames(asDb(person), campaignId, person.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])), modeNames: new Map([['delve', 'Delving'], ['trek', 'Trekking']]) };
-  return groupEntries(log!.events).map((entry) => describeEntry(entry, names));
+  return groupEntries(log!.events).map((entry) => describeEntry(entry, names, registry));
 }
 
 beforeAll(async () => {

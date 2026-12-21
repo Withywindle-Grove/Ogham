@@ -89,6 +89,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
 import { registry } from './services.ts';
 import { DOWN_RING, headStatusList, ringView } from './statusRings.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './Statuses.css';
 
 /** The lines behind a status's ⓘ (#1133 C-66, C-69; Francis, 2026-12-19). */
@@ -703,7 +704,7 @@ function useStatusLog(db: Db, user: CurrentUser, campaignId: string, status: Cha
       if (!live || !entries || entries.length === 0) return;
       const first = entries.at(-1)!.main.actorUserId;
       const setBy = !first ? null : first === user.id ? 'You' : (names.people.get(first) ?? null);
-      setLog({ setBy, line: describeEntry(entries[0]!, names) });
+      setLog({ setBy, line: describeEntry(entries[0]!, names, registry) });
     });
     return () => {
       live = false;
@@ -1418,7 +1419,7 @@ function AddStatus({
           <span className="label">Find a status</span>
           <input
             className="field__input"
-            type="search"
+            type="search" {...searchDone}
             value={typed}
             maxLength={80}
             placeholder="Search statuses…"

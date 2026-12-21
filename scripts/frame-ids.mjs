@@ -24,7 +24,7 @@ const MOCKUPS = 'docs/design/mockups';
 // have a second such part (`79-9-B`). Not after a word, a dot, a colon or a dash (`Foo.tsx:41-56`, `0.26-0.6 s`), and
 // not before a word, a dash or a decimal (review of PR 1295, finding 7): `16-Dec` is not a name.
 const NAME = '(?:\\d{1,2}[a-z]?|[A-Z]{1,2}(?:\\d+[a-z]{0,2})?)';
-const ID = new RegExp(`(?<![\\w.:-])(\\d{2,3})-(${NAME}(?:-${NAME})?)(?![\\w-]|\\.\\d)`, 'g');
+export const ID = new RegExp(`(?<![\\w.:-])(\\d{2,3})-(${NAME}(?:-${NAME})?)(?![\\w-]|\\.\\d)`, 'g');
 /** A line holding this is not read for frame ids (a time range or a line range that still reads as one). */
 const IGNORE = 'frame-ids: ignore';
 // A `data-table` mark (`92-T`, page 92's toast table) counts as a frame's: a table a spec builds from is named as a

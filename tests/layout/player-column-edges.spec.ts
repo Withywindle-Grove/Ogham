@@ -3,12 +3,14 @@
 // 1. From mpa2 (#1168, ruling mpd-1) the left rail is gone: the ≡ Menu bar opens a drawer with the tabs. Item 29's aim
 //    is kept: the drawer does not scroll at these sizes, and every row in it is on screen and is what a tap at its
 //    centre lands on.
-// 2. The play column scrolls on its own (m4b retest; 06, Player), so it clips what reaches its edge. Every box in it
-//    keeps its left and right borders inside that edge, with room to spare, so no rounding or scroll bar cuts them
-//    (fb-6: "right border is cut off").
+// 2. The play column scrolls with the page, as one with the right column (ps-scroll-1, Francis 20 Dec 2026; it scrolled
+//    on its own from the m4b retest, which clipped its boxes' borders, fb-6). It neither scrolls inside itself nor
+//    sticks, so nothing clips its boxes, and a wheel over it moves the page and both columns together.
+// 3. Sideways a tab change opens the new tab at the page's top (SB-5).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { allOf } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const P1_CAMPAIGN = /The Storm Lantern Road/;
 
@@ -63,67 +65,66 @@ const COLUMN_SIZES = [
 ] as const;
 
 for (const size of COLUMN_SIZES) {
-  // Every box in the play column (hit points, the armour class and attack tiles, At hand's rows, the buttons) keeps
-  // its left and right borders at least 2 px inside the column's clipping edge, so none is cut off.
-  test(`every box in the play column keeps its borders inside the column (${size.name}, ${size.width}×${size.height})`, async ({ page }) => {
+  // The play column is as tall as what is in it: no scroll of its own and no stuck place, so nothing clips its boxes.
+  test(`the play column neither scrolls inside itself nor sticks (${size.name}, ${size.width}×${size.height})`, async ({ page }) => {
     await openPlayer(page, size, size.larger);
     await expect(page.locator('.player__pane--play .hp-box')).toBeVisible();
-    await expect(page.locator('.player__pane--play .vitals .stat-tile').first()).toBeVisible();
-    const cut = await page.evaluate(() => {
-      const pane = document.querySelector<HTMLElement>('.player--wide > .player__pane--play')!;
-      const outer = pane.getBoundingClientRect();
-      // The clipping edge: the column's padding box, without its scroll bar.
-      const left = outer.left + pane.clientLeft;
-      const right = left + pane.clientWidth;
-      const problems: string[] = [];
-      for (const el of Array.from(pane.querySelectorAll<HTMLElement>('*'))) {
-        const style = getComputedStyle(el);
-        const box = el.getBoundingClientRect();
-        if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') continue;
-        const name = `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}`;
-        if (parseFloat(style.borderRightWidth) > 0 && right - box.right < 2) problems.push(`${name}'s right border has ${(right - box.right).toFixed(2)} px`);
-        if (parseFloat(style.borderLeftWidth) > 0 && box.left - left < 2) problems.push(`${name}'s left border has ${(box.left - left).toFixed(2)} px`);
-      }
-      return problems.slice(0, 10);
+    const style = await page.locator('.player--wide > .player__pane--play').evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { position: s.position, overflowY: s.overflowY, maxHeight: s.maxHeight, whole: el.scrollHeight <= el.clientHeight + 1 };
     });
-    expect(cut).toEqual([]);
+    expect(style).toEqual({ position: 'static', overflowY: 'visible', maxHeight: 'none', whole: true });
   });
 }
 
-// The play column's own scroll bar, between the two columns, is fully transparent (Francis, 20 Nov, on H3's ⚑ 1: "It
-// should be fully transparent"), and the column still scrolls under the wheel.
-test('the play column scrolls with a fully transparent scroll bar (short-window, 1024×500)', async ({ page }) => {
+// A wheel over the play column on a short window moves the page, and both columns go up together.
+test('a wheel over the play column scrolls the page and both columns (short-window, 1024×500)', async ({ page }) => {
   await openPlayer(page, { width: 1024, height: 500 }, true);
-  const pane = page.locator('.player--wide > .player__pane--play');
-  const bar = await pane.evaluate((el) => {
-    const clear = /^(transparent|rgba\(0, 0, 0, 0\))$/;
-    if (CSS.supports('scrollbar-color', 'transparent transparent')) {
-      const parts = getComputedStyle(el).scrollbarColor.trim().split(/\s+(?![^(]*\))/);
-      return { how: 'scrollbar-color', value: parts.join(' '), clear: parts.length === 2 && parts.every((p) => clear.test(p)) };
-    }
-    // A browser without `scrollbar-color` (Safari before it, older Chromium) draws the bar from `::-webkit-scrollbar`
-    // rules: the column's thumb and track must both be transparent.
-    const rules = Array.from(document.styleSheets).flatMap((sheet) => {
-      try {
-        return Array.from(sheet.cssRules);
-      } catch {
-        return []; // another site's sheet can't be read
-      }
-    });
-    // A style rule has `cssRules` too (for nested rules), so it is checked first, then any group (`@supports`, `@media`).
-    const flat = (list: CSSRule[]): CSSStyleRule[] =>
-      list.flatMap((r) => (r instanceof CSSStyleRule ? [r] : 'cssRules' in r ? flat(Array.from((r as CSSGroupingRule).cssRules)) : []));
-    const parts = ['thumb', 'track'].map((part) =>
-      flat(rules).some((r) => r.selectorText.includes(`.player__pane--play::-webkit-scrollbar-${part}`) && clear.test(r.style.backgroundColor)),
-    );
-    return { how: '::-webkit-scrollbar', value: parts.join(' '), clear: parts.every(Boolean) };
-  });
-  expect(bar.clear, `${bar.how}: ${bar.value}`).toBe(true);
-
-  const room = await pane.evaluate((el) => el.scrollHeight - el.clientHeight);
-  expect(room).toBeGreaterThan(0);
-  const box = (await pane.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const left = page.locator('.player--wide > .player__pane--play');
+  const right = page.locator('.player--wide > .player__right');
+  const leftBefore = (await left.boundingBox())!;
+  const rightBefore = (await right.boundingBox())!;
+  await page.mouse.move(leftBefore.x + leftBefore.width / 2, 300);
   await page.mouse.wheel(0, 300);
-  await expect.poll(() => pane.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  // WebKit eases a wheel scroll over several frames: wait until the page holds still, then read the scroll and both
+  // columns' places in the same frame.
+  const settled = () =>
+    page.evaluate(
+      () =>
+        new Promise<{ moved: number; left: number; right: number }>((done) => {
+          let last = -1;
+          const look = () => {
+            const y = window.scrollY;
+            if (y === last) {
+              const top = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().top;
+              done({ moved: y, left: top('.player--wide > .player__pane--play'), right: top('.player--wide > .player__right') });
+              return;
+            }
+            last = y;
+            setTimeout(() => requestAnimationFrame(look), 100);
+          };
+          look();
+        }),
+    );
+  const after = await settled();
+  expect(Math.abs(leftBefore.y - after.left - after.moved)).toBeLessThanOrEqual(1);
+  expect(Math.abs(rightBefore.y - after.right - after.moved)).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: 'test-results/layout-screens/ps-scroll-1-player-scrolled.png' });
+});
+
+// On a tablet held sideways a tab change opens the new tab at the page's top (SB-5): scrolled down on the Player tab,
+// the Pack opens at its top, and back on the Player tab, the Player tab does too.
+test('sideways, a tab change opens the new tab at the top of the page (1180×600)', async ({ page }) => {
+  await openPlayer(page, { width: 1180, height: 600 }, false);
+  await page.evaluate(() => window.scrollTo(0, 300));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await openTab(page, 'Pack');
+  await expect(page.getByRole('group', { name: 'Pack at a glance' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await openTab(page, 'Player');
+  await expect(page.locator('.player__pane--play .hp-box')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });

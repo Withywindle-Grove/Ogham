@@ -107,7 +107,8 @@ Rules data lives in **content packs** (items, classes, XP tables, rules settings
 A module registers:
 - data tables and actor fields
 - commands and event types (with log levels)
-- a command's log sentence (`describe` on the command; a kind of entry no command is named for uses `registerKind(kind, { describe })`): core's `describeEntry` asks the registry first, so a new command's line is worded in its module; the cases written before stay in core's `describeEntry` until the second log-words spec (arch1-5, arch1-6) (LW2)
+- a command's log sentence (`describe` on the command; a kind of entry no command is named for uses `registerKind(kind, { describe })`): the log's words are each command's. Core's `describeEntry` asks the registry first, and its own switch words only the kinds of commands defined in core (`campaign.*`, `company.*`, `invite.*`, `member.*`, `note.*`) and the Undo line (`event.undo`); a test fails on any other kind there, and on an app file that calls `describeEntry` without the registry (arch1-5, arch1-6, LW2, LW12)
+- a command's undo kind (`undo` on the command: `making`, `deletion` or `split`, more than one where it does more than one; a kind of entry no command is named for uses `registerKind(kind, { undo })`), and its row in the database's list (`public.undoable_makings` or `public.undoable_deletions`) in a new migration: the undo kinds are each command's. The registry answers the undo lists (`undoKinds()`), which the log, the stash history and the stand-in database read and pass to `mayUndo` and `isJoin` (a required part); core keeps no list of its own (ap5-14, LW5, LW12)
 - screens/tabs for Adventure and/or Downtime mode
 - time triggers (things that happen when time advances)
 - settings panels

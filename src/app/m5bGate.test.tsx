@@ -131,8 +131,9 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // 19. The GM moves on the causeway into the sedge, to Heron Rise: the causeway costs 1, and no lost check is set
   // off. Undo takes the move back; then the GM moves again.
   user = await open(gm, true);
-  // The head's folded weather icon is the Weather fact in the facts row now (st-1).
-  expect(await screen.findByRole('button', { name: /^Weather:\s*Clear/ })).toBeTruthy();
+  // The GM's band has no Weather fact during an expedition since gpp-5 (#1385; 93-18C): the players' card above says it.
+  expect(await travelCard()).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Weather:/ })).toBeNull();
   const moveTo = async (choice: { route?: RegExp; terrain?: RegExp; place?: string; cost?: string }) => {
     await user.click((await travelCard()).getByRole('button', { name: 'Move' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Move the party' }));

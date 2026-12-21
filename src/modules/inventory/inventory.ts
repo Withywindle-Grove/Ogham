@@ -29,8 +29,10 @@ import {
 } from '../../core/commands.ts';
 import { encumbranceModeOf, rechargeDefaultOf, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { Json } from '../../core/database.types.ts';
+import { addItemSentence, approveSentence, atHandSentence, declineSentence, editLookSentence, emptySentence, equipAnywaySentence, equipSentence, giveAwaySentence, moveItemSentence, pinSentence, removeItemSentence, revealSentence, ruleSkippedSentence, setBaseArmourSentence, setModeSentence, setQtySentence, tellSentence, useItemSentence } from './itemLog.ts';
 import type { Db } from '../../core/supabase.ts';
-import { shownPlaceName } from '../../core/nameWords.ts';
+import { possessive, shownPlaceName, withThe } from '../../core/nameWords.ts';
+import type { LogSentence } from '../../core/events.ts';
 import type { FactId } from './hiddenFacts.ts';
 import { equipPlan } from './wieldHands.ts';
 
@@ -290,6 +292,7 @@ async function joinedLine(call: PromiseLike<{ data: unknown; error: { code?: str
  */
 export const addItem = defineCommand({
   name: 'inventory.add',
+  describe: addItemSentence,
   target: (input: {
     carrier: CarrierRef;
     item: ItemCopy;
@@ -383,6 +386,9 @@ export const addItem = defineCommand({
 /** Take some or all of a line away (used up, lost, sold). Taking all of it removes the line. */
 export const removeItem = defineCommand({
   name: 'inventory.remove',
+  describe: removeItemSentence,
+  // Undo puts back a drop (ruled 2026-10-25): the log keeps a copy. The database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { line: LineRef; qty: number; of: number }) => input.line.carrier,
   allowed: mayChangeCarrier,
   wrote: (input) => onLine(input.line.id),
@@ -456,6 +462,10 @@ function atSend<I extends { line: LineRef }>(given: I, meta?: RunMeta): I {
  */
 export const useItem = defineCommand({
   name: 'item.use',
+  describe: useItemSentence,
+  // Use one up from At hand (Design on #552): the last one leaves play; Undo puts it back. The database lists it in
+  // public.undoable_deletions.
+  undo: ['deletion'],
   log: 'simple',
   target: (input: { line: LineRef; of: number; verb: 'Fire' | 'Drink' | 'Eat' | 'Use'; keepModeOf?: { id: string; modeId: string } }) => input.line.carrier,
   allowed: mayChangeCarrier,
@@ -494,6 +504,7 @@ export const useItem = defineCommand({
  */
 export const setWeaponMode = defineCommand({
   name: 'item.setMode',
+  describe: setModeSentence,
   log: 'simple',
   target: (input: { line: LineRef; modeId: string | null }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
@@ -508,6 +519,7 @@ export const setWeaponMode = defineCommand({
 /** A stack's count, typed or with − and + (arrows, rations). */
 export const setItemQty = defineCommand({
   name: 'inventory.setQty',
+  describe: setQtySentence,
   log: 'verbose',
   target: (input: { line: LineRef; qty: number }) => input.line.carrier,
   allowed: mayChangeCarrier,
@@ -548,6 +560,7 @@ function putAwayOf(input: { line: LineRef; equipped?: boolean } & EquipBeside): 
  */
 export const equipItem = defineCommand({
   name: 'inventory.equip',
+  describe: equipSentence,
   target: (input: { line: LineRef; equipped: boolean } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
   change: (input) => {
@@ -585,6 +598,7 @@ async function putAwayAll(db: Db, line: LineRef, putAway: readonly { id: string;
  */
 export const equipAnyway = defineCommand({
   name: 'inventory.equipAnyway',
+  describe: equipAnywaySentence,
   target: (input: { line: LineRef } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
   wrote: (input) => onLine(input.line.id),
@@ -600,6 +614,7 @@ export const equipAnyway = defineCommand({
 /** Tells the GM a setting's rule couldn't be checked (docs/07: skipped, never guessed); the database writes the line. */
 export const noteRuleSkipped = defineCommand({
   name: 'rule.skipped',
+  describe: ruleSkippedSentence,
   log: 'none',
   target: (input: { campaignId: string; hookId: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isMember(user, target.campaignId),
@@ -650,6 +665,11 @@ const carrierKeys = (carrier: CarrierRef): string[] => (carrier.actorId === null
  */
 export const moveItem = defineCommand({
   name: 'inventory.move',
+  describe: moveItemSentence,
+  // Moving part of a stack (ruled 2026-10-26, a named exception to hard rule 4): Undo merges the split-off part back,
+  // and makes again a whole line the move merged into a same-name stack (Q2, sw-9). The database names the same
+  // command in private.undo_body.
+  undo: ['split'],
   target: (input: { line: LineRef; to: CarrierRef; containerLineId?: string | null; qty: number; of: number }) => ({
     from: input.line.carrier,
     to: input.to,
@@ -707,6 +727,9 @@ export const moveItem = defineCommand({
  */
 export const giveAway = defineCommand({
   name: 'inventory.giveAway',
+  describe: giveAwaySentence,
+  // Give to → Other… (ruled 2026-10-25): Undo puts the item back. The database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { line: LineRef; qty: number; of: number; to: string }) => input.line.carrier,
   allowed: mayChangeCarrier,
   change: (input) => {
@@ -737,30 +760,62 @@ export const giveAway = defineCommand({
   },
 });
 
+/**
+ * What the GM may change in a waiting one-off as they approve it (ruled 2026-10-24): its name and weight, and from MG-3
+ * (#1033) the make form's other fields: its category, how many and its item data (the type's block, the words, the
+ * made value), as `madeEdits` (makeItem.ts) gives them.
+ */
+export interface ApproveEdits {
+  name: string;
+  weightCoin: number | null;
+  slots: number | null;
+  category?: string;
+  qty?: number;
+  details?: Record<string, unknown>;
+}
+
 /** The GM approves a player's one-off: it counts from now on (logged). The GM may edit it first (ruled 2026-10-24). */
 export const approveItem = defineCommand({
   name: 'inventory.approve',
-  target: (input: { line: LineRef; edits?: { name: string; weightCoin: number | null; slots: number | null } }) => input.line.carrier,
+  describe: approveSentence,
+  target: (input: { line: LineRef; edits?: ApproveEdits }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  // The line approved: its toast's Undo (MG-3).
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<InventoryLine>> => {
-    const patch: { approval: 'approved'; name?: string; weight_coin?: number | null; slots?: number | null } = { approval: 'approved' };
+    const patch: { approval: 'approved'; name?: string; weight_coin?: number | null; slots?: number | null; category?: string; qty?: number; item_data?: Json } = { approval: 'approved' };
     if (input.edits) {
-      const name = input.edits.name.trim();
+      const edits = input.edits;
+      const name = edits.name.trim();
       if (!name) return failed('The item needs a name.');
       const whole = (n: number | null) => n === null || (Number.isInteger(n) && n >= 0);
-      if (!whole(input.edits.weightCoin) || !whole(input.edits.slots)) return failed('Weight and slots must be whole numbers.');
-      Object.assign(patch, { name, weight_coin: input.edits.weightCoin, slots: input.edits.slots });
+      if (!whole(edits.weightCoin) || !whole(edits.slots)) return failed('Weight and slots must be whole numbers.');
+      if (edits.qty !== undefined && !isWholeCount(edits.qty)) return failed('How many must be a whole number, 1 or more.');
+      if (edits.details !== undefined && (typeof edits.details !== 'object' || edits.details === null || Array.isArray(edits.details))) return failed('That item can’t be saved.');
+      Object.assign(patch, {
+        name,
+        weight_coin: edits.weightCoin,
+        slots: edits.slots,
+        ...(edits.category !== undefined ? { category: edits.category } : {}),
+        ...(edits.qty !== undefined ? { qty: edits.qty } : {}),
+        ...(edits.details !== undefined ? { item_data: edits.details as Json } : {}),
+      });
     }
     const saved = await changeLine<LineRow>(db, input.line, patch, COLUMNS, requestIdOf(meta));
     return saved.ok ? ok(toLine(saved.value)) : saved;
   },
 });
 
-/** The GM declines a player's one-off: it goes (logged, with a full copy in the log). */
+/** The GM declines a player's one-off (Send back, B1): it goes (logged, with a full copy in the log). */
 export const declineItem = defineCommand({
   name: 'inventory.decline',
+  describe: declineSentence,
+  // The GM declining a one-off (ruled 2026-10-25): Undo puts it back. The database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { line: LineRef }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  // The line sent back: its toast's Undo (MG-3).
+  wrote: (input) => onLine(input.line.id),
   run: async (db, _user, input, meta): Promise<CommandResult<null>> => removeLine(db, input.line, requestIdOf(meta)),
 });
 
@@ -776,6 +831,9 @@ export interface Emptied {
  */
 export const emptyContainer = defineCommand({
   name: 'inventory.empty',
+  describe: emptySentence,
+  // Empty… → Drop all (ruled 2026-10-25): Undo puts back what was in it. The database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { line: LineRef; to: 'carried' | 'drop' | CarrierRef }) => ({ from: input.line.carrier, to: typeof input.to === 'object' ? input.to : input.line.carrier }),
   allowed: (user, target: { from: CarrierRef; to: CarrierRef }) => mayChangeCarrier(user, target.from) && mayReceive(user, target.from, target.to),
   // One of the things that were inside (the container itself does not change); none when it was empty.
@@ -813,6 +871,7 @@ export const emptyContainer = defineCommand({
  */
 export const setBaseArmour = defineCommand({
   name: 'inventory.setBaseArmour',
+  describe: setBaseArmourSentence,
   target: (input: { line: LineRef & { baseArmourId: string | null }; baseArmourId: string; takeOff?: boolean }) => ({
     ...input.line.carrier,
     picked: input.line.baseArmourId !== null,
@@ -830,6 +889,7 @@ export const setBaseArmour = defineCommand({
 /** Pin an item to At hand on its character's Player screen, or unpin it (logged). Pins leave with the item. */
 export const pinItem = defineCommand({
   name: 'inventory.pin',
+  describe: pinSentence,
   target: (input: { line: LineRef; pinned: boolean }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
   // The line it pinned, for a toast's Undo (cs-40).
@@ -846,6 +906,7 @@ export const pinItem = defineCommand({
  */
 export const hideFromAtHand = defineCommand({
   name: 'inventory.atHand',
+  describe: atHandSentence,
   log: 'verbose',
   target: (input: { line: LineRef; hidden: boolean }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
@@ -882,6 +943,7 @@ function factsOfField(field: string, value: unknown): FactId[] | null {
  */
 export const revealItemField = defineCommand({
   name: 'inventory.reveal',
+  describe: revealSentence,
   target: (input: { line: LineRef; field: string; value: unknown }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   run: async (db, _user, input, meta): Promise<CommandResult<InventoryLine>> => {
@@ -929,7 +991,30 @@ export function withTruths(lines: readonly InventoryLine[], truths: readonly Ite
 /** The line as this person now sees it, read back after a database function changed it. */
 async function lineNow(db: Db, lineId: string): Promise<CommandResult<InventoryLine>> {
   const read = fromWrite(await db.from('inventory_lines').select(COLUMNS).eq('id', lineId));
-  return read.ok ? ok(toLine(read.value as unknown as LineRow)) : read;
+  if (!read.ok) return read;
+  const line = toLine(read.value as unknown as LineRow);
+  return ok((await withTrueCategories(db, line.campaignId, [line]))[0] ?? line);
+}
+
+/** A line whose copy may carry a face's category (MG-4 ⚑ 1, #1034): not identified, or its true name told. */
+const mayCarryFace = (line: InventoryLine) => line.identified === false || (line.revealedFields ?? []).includes('name');
+
+/**
+ * The GM's own read of the true category (public.line_true_categories; MG-4 ⚑ 1, #1034): while "That it's magic" is
+ * hidden, a line's copy carries its category's face ("ring" for "magic-ring") for everyone, and the GM's device lays the
+ * true one back over it. Anyone else's read gets no row, so their lines stay as the database sent them. A failed read
+ * changes nothing.
+ */
+export async function withTrueCategories(db: Db, campaignId: string, lines: InventoryLine[]): Promise<InventoryLine[]> {
+  if (!lines.some(mayCarryFace)) return lines;
+  const read = await db.rpc('line_true_categories', { campaign: campaignId });
+  if (read.error || !Array.isArray(read.data) || read.data.length === 0) return lines;
+  const byLine = new Map((read.data as { line_id: unknown; category: unknown }[]).map((r) => [String(r.line_id), String(r.category ?? '')]));
+  return lines.map((line) => {
+    const category = byLine.get(line.id);
+    if (category === undefined) return line;
+    return { ...line, category, details: 'category' in line.details ? { ...line.details, category } : line.details };
+  });
 }
 
 /** The version the person's copy showed, as the database functions take it. */
@@ -943,6 +1028,7 @@ const seenVersion = (line: { version?: number }) => (line.version !== undefined 
  */
 export const tellItem = defineCommand({
   name: 'inventory.tell',
+  describe: tellSentence,
   // `fact`: one fact, "everything", or a list of facts told as one act (the Reveal pop-up's "Tell them everything" when
   // a hidden count was never set: every fact but that one, review of #50).
   target: (input: { line: LineRef; fact: FactId | 'everything' | FactId[] }) => input.line.carrier,
@@ -959,11 +1045,53 @@ export const tellItem = defineCommand({
 });
 
 /**
+ * The GM hides told facts again (B3; the twin of inventory.tell): the database takes each fact asked that is told off the
+ * line, and puts the line's copy back to what it holds with that fact untold (public.untell_item); "That it's magic" hides
+ * only the spark (B5), "everything" every told fact. A fact not told changes nothing. Undone by the log's Undo, which tells it again.
+ * Its log line, and the tells it takes back while it stands, are the GM's alone (hard rule 5).
+ */
+/**
+ * A hide's log line, the GM's alone (review of PR 1060, nit; cs-42): "You hid the spark on the Ring of the still pool
+ * from Wren again.", "… hid the Ring of the still pool's true name from the party again.", "… hid 2 facts about …".
+ * The item by the name it had before the hide (the GM reads the truth), else the item's name now.
+ */
+export const untellSentence: LogSentence = (entry, { by, names, named }) => {
+  const { main } = entry;
+  const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+  const now = new Set(listOf(main.after?.revealed_fields));
+  const hidden = listOf(main.before?.revealed_fields).filter((f) => !now.has(f));
+  const thing = String(main.before?.name ?? '') || String(main.after?.name ?? '') || named(names.items, main.targetId, 'an item');
+  const place = names.itemPlaces?.get(String(main.targetId));
+  const from = typeof place?.location_id === 'string' ? 'the party' : named(names.characters, place?.actor_id, 'the players');
+  const item = withThe(thing);
+  if (hidden.length === 1 && hidden[0] === 'magic') return by(`hid the spark on ${item} from ${from} again`);
+  if (hidden.length === 1 && hidden[0] === 'name') return by(`hid ${possessive(item)} true name from ${from} again`);
+  if (hidden.length > 1) return by(`hid ${hidden.length.toLocaleString('en')} facts about ${item} from ${from} again`);
+  return by(`hid a fact about ${item} from ${from} again`);
+};
+
+export const untellItem = defineCommand({
+  name: 'inventory.untell',
+  describe: untellSentence,
+  target: (input: { line: LineRef; fact: FactId | 'everything' | FactId[] }) => input.line.carrier,
+  allowed: (user, carrier) => isGm(user, carrier.campaignId),
+  wrote: (input) => onLine(input.line.id),
+  run: async (db, _user, input): Promise<CommandResult<InventoryLine>> => {
+    const facts = Array.isArray(input.fact) ? input.fact : [input.fact];
+    const { error } = await db.rpc('untell_item', { line: input.line.id, facts, ...seenVersion(input.line) });
+    // As the tell: a refusal carries a code and its own words; none means no answer came back.
+    if (error) return error.code ? fromError(error) : failed('');
+    return lineNow(db, input.line.id);
+  },
+});
+
+/**
  * The GM changes what players see of an item (K22b, k22-1, k22-3): what it appears as and "What you notice"; while it is
  * unidentified its name follows (an empty one reads as its category's singular name). Logged for the GM alone (pick 3).
  */
 export const editItemLook = defineCommand({
   name: 'inventory.editLook',
+  describe: editLookSentence,
   target: (input: { line: LineRef; appearsAs: string; noticed: string }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   wrote: (input) => onLine(input.line.id),
@@ -979,13 +1107,21 @@ export const editItemLook = defineCommand({
 });
 
 /** Everything carried in a campaign that this person may see, and the campaign's Party stash. */
+/** When each of these lines was made (`created_at`), by id: the GM's made-thing sheet's "today" (MG-3). Empty if unread. */
+export async function loadLineDays(db: Db, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db.from('inventory_lines').select('id, created_at').in('id', [...ids]);
+  if (error) return new Map();
+  return new Map((data ?? []).map((row) => [String(row.id), String(row.created_at)] as const));
+}
+
 export async function loadInventory(db: Db, campaignId: string): Promise<{ lines: InventoryLine[]; stashId: string | null } | null> {
   const [lines, stash] = await Promise.all([
     db.from('inventory_lines').select(COLUMNS).eq('campaign_id', campaignId).order('created_at'),
     db.from('locations').select('id').eq('campaign_id', campaignId).eq('kind', 'stash').maybeSingle(),
   ]);
   if (lines.error || stash.error) return null;
-  const read = (lines.data as LineRow[]).map(toLine);
+  const read = await withTrueCategories(db, campaignId, (lines.data as LineRow[]).map(toLine));
   // B15: only a line a truth was shown for carries the pointer (itemData.truthPiece); without one, nothing more is read.
   // No truths read (the read failed): every item as its plain self, never an error for the Pack.
   let shown: ItemTruth[] = [];

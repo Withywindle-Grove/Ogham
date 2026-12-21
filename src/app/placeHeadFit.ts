@@ -1,4 +1,4 @@
-// The place page's head (5b; the lead's ruling of 2026-11-14 on #841's follow-up): the rule's icon button and Move on
+// The place page's head (5b; the lead's ruling of 2026-11-14 on #841's follow-up): the book button and Move on (pp93-1)
 // sit beside the place's name only while the name's column keeps its floor (`--place-name-floor`, 13 rem at the
 // device's text size), as page 11's frames 1a, 1b and 6 and page 16's T1, T2 and T6b draw them. Below that card width
 // they go on a line of their own under the name and its line, at the right (page 16, T12 A, approved 2026-11-14,
@@ -14,7 +14,7 @@ export function headFits(row: number, floor: number, gap: number, actions: numbe
  * Measures the head's row (`row`, holding `.place-page__title-words` and, while beside, `.place-page__head-actions`)
  * and says whether the actions fit beside the name. The actions' width is the one last measured while they showed, so
  * the answer doesn't flip back and forth as they leave the row. Off (always fits) where `active` is false (a phone,
- * which has its bar anyway). `buttons` (how many rule buttons the head holds) measures again, before paint, when they
+ * which has its bar anyway). `buttons` (how many icon buttons the head holds beside Move on) measures again, before paint, when they
  * load, so the head never shows a frame in the wrong arrangement.
  */
 export function useHeadFits(row: RefObject<HTMLElement | null>, active: boolean, buttons = 0): boolean {
@@ -30,7 +30,7 @@ export function useHeadFits(row: RefObject<HTMLElement | null>, active: boolean,
       // Not laid out (hidden, or not yet in the page): nothing to measure.
       if (el.clientWidth === 0) return;
       const actions = el.querySelector<HTMLElement>('.place-page__head-actions');
-      // The actions change width as their rule buttons load: watched too, not only the row.
+      // The actions change width as their icon buttons load: watched too, not only the row.
       if (actions && actions !== watched && watch) {
         if (watched) watch.unobserve(watched);
         watch.observe(actions);

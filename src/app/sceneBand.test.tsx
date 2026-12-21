@@ -440,25 +440,26 @@ describe("the top's fold (p2p-20; page 24, TF1, TF1b)", () => {
     expect(document.querySelector('.scene-band__menu')).toBeNull();
   });
 
-  // The GM's band as SceneTime wires it (B12b): the fold read from and kept on the device.
-  function GmTop() {
-    const [open, setOpen] = useSceneTopOpen();
+  // The players' band as SceneTime wires it (B12b, sf-11): the fold read from and kept on the device. The GM's band has
+  // no fold since gpp-5 (#1385), so only the players' top reads this memory.
+  function PlayersTop() {
+    const [open, setOpen] = useSceneTopOpen('players');
     return band({ open, onToggle: () => setOpen(!open), due: facts });
   }
 
-  // Purpose (B12b): the GM folds the top, leaves the Scene and comes back, and the top is still folded; opened, it
-  // stays open the next time. The first time on the device it is open.
-  it('opens the top as the GM left it on this device', () => {
-    localStorage.removeItem('grimoire.sceneTopOpen');
-    const first = render(<GmTop />);
+  // Purpose (B12b, sf-11): a player folds the top, leaves the Scene and comes back, and the top is still folded;
+  // opened, it stays open the next time. The first time on the device it is open.
+  it('opens the top as the player left it on this device', () => {
+    localStorage.removeItem('grimoire.playersTopOpen');
+    const first = render(<PlayersTop />);
     fireEvent.click(screen.getByRole('button', { name: 'Fold the top away' }));
     first.unmount();
-    const second = render(<GmTop />);
+    const second = render(<PlayersTop />);
     fireEvent.click(screen.getByRole('button', { name: 'Show the top' }));
     second.unmount();
-    render(<GmTop />);
+    render(<PlayersTop />);
     expect(screen.getByRole('button', { name: 'Fold the top away' })).toBeTruthy();
-    localStorage.removeItem('grimoire.sceneTopOpen');
+    localStorage.removeItem('grimoire.playersTopOpen');
   });
 
   // Purpose (B12b): the players' band has no fold, even on a device where the GM's top was left folded.

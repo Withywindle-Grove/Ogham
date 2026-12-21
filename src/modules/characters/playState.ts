@@ -11,6 +11,7 @@ import { workOut } from '../library/formula.ts';
 import { traitNoteWords } from '../library/ruleText.ts';
 import { spellIdNow } from './firstSpells.ts';
 import { ofKindByRef } from '../library/stack.ts';
+import { prepareSentence, setAcSentence, setFormSentence, useAbilitySentence } from './characterLog.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -267,7 +268,7 @@ const mayChange = (user: { id: string } & Parameters<typeof isGm>[0], character:
 
 /** Prepare spells in the slots (the simple log). */
 export const prepareSpells = defineCommand({
-  name: 'character.prepare',
+  name: 'character.prepare', describe: prepareSentence, // LW9
   log: 'simple',
   target: (input: { character: Target; prepared: PreparedSpell[]; slots: number[] }) => input.character,
   allowed: (user, character) => mayChange(user, character),
@@ -300,7 +301,7 @@ export interface AbilityChange {
  * (DC5, #889): its change is the ability's new count of uses spent.
  */
 export const useAbility = defineCommand({
-  name: 'character.useAbility',
+  name: 'character.useAbility', describe: useAbilitySentence, // LW9
   log: 'verbose',
   target: (input: { character: Target; ability: string; spent: number; of: number }) => input.character,
   allowed: (user, character) => mayChange(user, character),
@@ -322,7 +323,7 @@ export const useAbility = defineCommand({
  * the simple log). Undo is this command again with the AC before.
  */
 export const setAc = defineCommand({
-  name: 'character.setAc',
+  name: 'character.setAc', describe: setAcSentence, // LW9
   log: 'simple',
   target: (input: { character: Target; ac: number | null }) => input.character,
   allowed: (user, character) => mayChange(user, character),
@@ -342,7 +343,7 @@ export const setAc = defineCommand({
  * this command again with the form before. `form` null clears the switch (the first form again).
  */
 export const setForm = defineCommand({
-  name: 'character.setForm',
+  name: 'character.setForm', describe: setFormSentence, // LW9
   log: 'simple',
   target: (input: { character: Target; form: { id: string; name: string } | null; takeOff?: { id: string; version?: number }[]; putOn?: { id: string; version?: number }[] }) => input.character,
   allowed: (user, character) => mayChange(user, character),

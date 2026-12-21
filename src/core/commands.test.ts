@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PostgrestError } from '@supabase/supabase-js';
-import { createRegistry, defineCommand, failed, fromWrite, isGm, ok, runCommand, STALE, type CurrentUser } from './commands.ts';
+import { createRegistry, defineCommand, failed, fromWrite, isGm, ok, runCommand, STALE, type CurrentUser, type UndoKind } from './commands.ts';
 import type { Db } from './supabase.ts';
 import { describeEntry, groupEntries, type LogSentence } from './events.ts';
 import { event, playerReads } from '../testing/logRecordParts.ts';
@@ -171,6 +171,51 @@ describe('a command’s log sentence (LW2, #1087)', () => {
     expect(registry.has('test.oldLantern')).toBe(false);
     expect(describeEntry(lit('test.oldLantern'), playerReads, registry)).toBe('Priya put out a lantern.');
     expect(registry.sentenceOf('test.burnOut')).toBeUndefined();
+  });
+});
+
+describe('a command’s undo kind (LW5, #1520)', () => {
+  const withUndo = (name: string, ...undo: UndoKind[]) => defineCommand({ ...harmless, name, undo });
+
+  // Purpose: a command's own undo kinds land in the registry's lists, a command with two kinds in both, and nothing
+  // else (core keeps no lists since LW12, #1527: each module's names moved to their definitions); a command with
+  // none is in neither, and with no command that splits a stack there is no split.
+  it('answers the commands’ own undo kinds alone, each list sorted, and no split of its own', () => {
+    const registry = registryWith(withUndo('test.lightLantern', 'making'), withUndo('test.snuffLantern', 'deletion'), withUndo('test.burnLantern', 'making', 'deletion'), harmless);
+    const kinds = registry.undoKinds();
+    expect(kinds.makings).toEqual(['test.burnLantern', 'test.lightLantern']);
+    expect(kinds.deletions).toEqual(['test.burnLantern', 'test.snuffLantern']);
+    expect(kinds.makings).not.toContain('test.snuffLantern');
+    expect(kinds.deletions).not.toContain('test.lightLantern');
+    expect([...kinds.makings, ...kinds.deletions]).not.toContain('test.harmless');
+    expect(kinds.makings).toEqual([...kinds.makings].sort());
+    expect(kinds.deletions).toEqual([...kinds.deletions].sort());
+    expect(kinds.split).toBeNull();
+  });
+
+  // Purpose: a command that names the split on its definition is the registry's split.
+  it('answers a command’s own split', () => {
+    expect(registryWith(withUndo('test.splitLantern', 'split')).undoKinds().split).toBe('test.splitLantern');
+  });
+
+  // Purpose: a kind no command is named for gives its undo kind through registerKind, as it gives its sentence.
+  it('answers a kind no command is named for, given through registerKind', () => {
+    const registry = createRegistry();
+    registry.registerKind('test.lanternGutters', { undo: ['deletion'] });
+    expect(registry.undoKinds().deletions).toContain('test.lanternGutters');
+    expect(registry.undoKinds().makings).not.toContain('test.lanternGutters');
+  });
+
+  // Purpose: one kind cannot be given its undo kind twice, as it cannot be given two sentences.
+  it('refuses a kind given its undo kind twice', () => {
+    const registry = createRegistry();
+    registry.registerKind('test.lanternGutters', { undo: ['deletion'] });
+    expect(() => registry.registerKind('test.lanternGutters', { undo: ['making'] })).toThrow(/already has an undo kind/);
+  });
+
+  // Purpose: Undo's merge-back names one command, so a second split throws (the split is named only in the registry's lists since LW8).
+  it('refuses a second split', () => {
+    expect(() => registryWith(withUndo('test.splitLantern', 'split'), withUndo('test.splitWick', 'split'))).toThrow(/Undo merges back only one/);
   });
 });
 

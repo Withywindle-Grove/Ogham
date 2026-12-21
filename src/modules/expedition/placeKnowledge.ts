@@ -17,6 +17,7 @@ import type { ChainEntry, PlayersRule } from './placeRules.ts';
 import { isArea, keyedName } from './placeTree.ts';
 import { readsAs } from './placePlay.ts';
 import { placeOwnActions, type PlayerAction } from './playerActions.ts';
+import { knowledgeSentence } from './placeLog.ts';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
@@ -64,6 +65,9 @@ export function shareOf(shares: readonly KnowledgeShare[], at: { group: number; 
  */
 export const setKnowledgeShare = defineCommand({
   name: 'placeKnowledge.eye',
+  describe: knowledgeSentence,
+  // The GM's first share of a Knowledge section makes its row (P4, p4s-2); Undo marks it undone; sharing again or taking it back is an update and goes back the usual way; the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: { campaignId: string; group: number; packId: string; entryId: string; sectionAt: number; share: boolean }) => ({ campaignId: input.campaignId }),
   allowed: (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId),
   wrote: (_input, shareId: string | null) => (shareId ? { table: 'knowledge_shares', id: shareId } : null),

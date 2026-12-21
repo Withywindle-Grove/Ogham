@@ -6,6 +6,8 @@ import {
   emptyContainer,
   equipAnyway,
   equipItem,
+  approveItem,
+  declineItem,
   giveAway,
   moveItem,
   pinItem,
@@ -13,6 +15,7 @@ import {
   setBaseArmour,
   setWeaponMode,
   tellItem,
+  untellItem,
   useItem,
 } from '../../modules/inventory/inventory.ts';
 import { setCarryingTreasure } from '../../modules/inventory/treasureSwitch.ts';
@@ -29,7 +32,7 @@ const stockRow = (w: RowWorld, itemId: string, answer: 'in' | 'out' | 'undecided
 };
 
 export const INVENTORY_ROW_CASES: RowCase[] = [
-  // Making a line can't be undone (hard rule 4: inventory.add is not in UNDOABLE_MAKINGS); its row still holds the event.
+  // Making a line can't be undone (hard rule 4: inventory.add names no undo kind); its row still holds the event.
   rowCase('a player adds a thing to their pack', addItem, 'player', (w) => ({ carrier: w.wren, item: rope, qty: 2, howGot: 'found' as const }), { noUndo: true }),
   // A thing that joins a same-name stack (Q2, sw-4): the stack holds the event, and Undo takes the added count back off.
   rowCase('a player adds a thing that joins a stack in their pack', addItem, 'player', (w) => {
@@ -51,6 +54,12 @@ export const INVENTORY_ROW_CASES: RowCase[] = [
   rowCase('a player puts part of a stack in the Party stash (it splits)', moveItem, 'player', (w) => ({ line: w.line(w.wren), to: w.stash, qty: 1, of: 3 })),
   rowCase('a player gives a whole stack away', giveAway, 'player', (w) => ({ line: w.line(w.wren), qty: 3, of: 3, to: 'The ferryman' })),
   rowCase('a player gives part of a stack away', giveAway, 'player', (w) => ({ line: w.line(w.wren), qty: 1, of: 3, to: 'The ferryman' })),
+  rowCase("the GM approves a player's made thing (MG-3)", approveItem, 'gm', (w) => ({ line: w.line(w.wren, { qty: 1, approval: 'pending' }) })),
+  rowCase("the GM approves a made thing with Edit's changes (MG-3)", approveItem, 'gm', (w) => ({
+    line: w.line(w.wren, { qty: 1, approval: 'pending' }),
+    edits: { name: 'Bone whistle of the fen', weightCoin: 2, slots: null, category: 'gear', qty: 2, details: { description: 'Shrill.' } },
+  })),
+  rowCase("the GM sends a player's made thing back (MG-3; the line goes)", declineItem, 'gm', (w) => ({ line: w.line(w.wren, { qty: 1, approval: 'pending' }) })),
   rowCase("a player empties a bag's things out (dropped)", emptyContainer, 'player', (w) => {
     const bag = w.line(w.wren, { name: 'Sack', qty: 1 });
     w.line(w.wren, { container_line_id: bag.id });
@@ -65,6 +74,13 @@ export const INVENTORY_ROW_CASES: RowCase[] = [
     const line = w.line(w.wren, { category: 'wand', qty: 1, charges_hidden: true });
     w.fake.tables.inventory_line_secrets.push({ id: line.id, campaign_id: w.campaignId, charges_total: 4, spent: false } as never);
     return { line, fact: 'charges' as const };
+  }),
+  // MG-1 (B3): the line whose told curse the GM hides again; Undo tells it again.
+  rowCase('the GM hides a told curse again', untellItem, 'gm', (w) => {
+    w.fake.tables.packs.push({ id: 'pack-weir', owner_user_id: w.gm.id, campaign_id: null, name: 'Weir finds', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-12-10T12:00:00Z', extra_meta: {} });
+    w.fake.tables.library_entries.push({ id: 'entry-eel-ring', pack_id: 'pack-weir', kind: 'item', pack_entry_id: 'eel-ring', name: 'Ring of the eel', data: { category: 'ring' } });
+    const line = w.line(w.wren, { category: 'ring', qty: 1, source_pack_id: 'pack-weir', source_entry_id: 'eel-ring', revealed_fields: ['magic', 'cursed'], item_data: { cursed: true } });
+    return { line, fact: 'cursed' as const };
   }),
   rowCase('the GM changes what the players see of a thing', editItemLook, 'gm', (w) => ({ line: w.line(w.wren, { qty: 1 }), appearsAs: 'A knotted cord', noticed: 'It smells of the river.' })),
   rowCase('a player spends a charge', useCharge, 'player', (w) => ({ line: w.line(w.wren, { category: 'wand', qty: 1, charges_left: 2 }), hidden: false })),

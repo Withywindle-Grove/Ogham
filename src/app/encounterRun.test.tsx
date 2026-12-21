@@ -634,7 +634,7 @@ describe('The end of a run (EN3b)', () => {
     expect(screen.queryByText('The reaction was Neutral.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     const last = lines().at(-1)!;
-    expect(mayUndo(String(last.type), [{ before: last.before, after: last.after, targetId: last.target_id as string | null }])).toBe(true);
+    expect(mayUndo(String(last.type), [{ before: last.before, after: last.after, targetId: last.target_id as string | null }], registry.undoKinds())).toBe(true);
   });
 
   // Purpose (92-3b): a run that ends early (Escape) shows no toast either; the answer logged is kept.

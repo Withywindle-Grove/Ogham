@@ -10,6 +10,7 @@ import { startHomebrew } from './campaignPacks.ts';
 import { checkEntry } from './editor.ts';
 import { readEntry } from './entryRead.ts';
 import type { EntryKind } from './packFile.ts';
+import { homebrewDeleteSentence, homebrewSaveSentence } from './libraryLog.ts';
 
 /**
  * A place given in the new words (E-D2), written in the words of the homebrew's own format version (E-D4): a homebrew
@@ -25,6 +26,7 @@ async function inHomebrewWords(db: Db, packId: string, data: Record<string, unkn
 /** The GM saves an entry (new or changed) into the campaign's homebrew. Returns its id. A place is given in the new words. */
 export const saveHomebrewEntry = defineCommand({
   name: 'homebrew.save',
+  describe: homebrewSaveSentence,
   target: (input: { campaignId: string; campaignName: string; kind: EntryKind; data: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, user, input): Promise<CommandResult<string>> => {
@@ -51,6 +53,7 @@ export const saveHomebrewEntry = defineCommand({
 /** The GM deletes an entry from the campaign's homebrew (another pack's version of it, if any, applies again). */
 export const deleteHomebrewEntry = defineCommand({
   name: 'homebrew.delete',
+  describe: homebrewDeleteSentence,
   target: (input: { campaignId: string; kind: EntryKind; packEntryId: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {

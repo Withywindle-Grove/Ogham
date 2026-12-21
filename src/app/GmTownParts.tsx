@@ -36,6 +36,7 @@ import { TownPlaceSheet, type SheetPlace } from './TownPlaceSheet.tsx';
 import { useTownPartEyes } from './useTownPartEyes.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { SafetyAndEncounters } from './GmTownSafety.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 import './GmTownParts.css';
 
 /** Rows before "Show all N" (TW1b, TW12), and on a phone; a find field once a town has more than this many (TW12). */
@@ -250,7 +251,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
         ) : (
           <>
             {list.length >= TOWN_FIND_FROM && (
-              <input className="field__input gm-town__find" type="search" aria-label="Find a place" placeholder="Find a place" value={find} onChange={(event) => setFind(event.target.value)} />
+              <input className="field__input gm-town__find" type="search" {...searchDone} aria-label="Find a place" placeholder="Find a place" value={find} onChange={(event) => setFind(event.target.value)} />
             )}
             {rows.length > 0 && <RowList dotted>{rows.map(row)}</RowList>}
             {query && matches.length === 0 && <p className="place-page__hint">{`No place in town matches “${find.trim()}”.`}</p>}

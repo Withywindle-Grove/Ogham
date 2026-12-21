@@ -69,7 +69,7 @@ async function undoStep(t: Table) {
 async function logLines(t: Table): Promise<string[]> {
   const log = await loadLog(t.world.db, t.campaign);
   const names = { ...(await loadLogNames(t.world.db, t.campaign, t.gm.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])) };
-  return groupEntries(log!.events).map((entry) => describeEntry(entry, names));
+  return groupEntries(log!.events).map((entry) => describeEntry(entry, names, registry));
 }
 
 describe('#1070: the town step into the morning, then Undo', () => {

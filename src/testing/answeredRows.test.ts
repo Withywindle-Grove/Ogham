@@ -44,8 +44,11 @@ vi.mock('../core/commands.ts', async (original) => {
 });
 
 const registry = createAppRegistry();
-/** The commands that answer the row they wrote (`Command.wrote`), sorted. */
-const rowNames = () => seen.filter((c) => c.wrote).map((c) => c.name).sort();
+/**
+ * The commands that answer the row they wrote (`Command.wrote`), each once, sorted: the stand-in database makes its own
+ * app registry too (src/testing/fakeDb.ts), so `seen` can hold a command twice.
+ */
+const rowNames = () => [...new Set(seen.filter((c) => c.wrote).map((c) => c.name))].sort();
 
 describe('each command answers the row it wrote (FX3-15)', () => {
   // Purpose: a new command that declares its row can't go untested, so its Undo can't quietly pick the wrong row.

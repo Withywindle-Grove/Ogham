@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { BRAND } from './src/brand.ts';
+import { BRAND, brandPage } from './src/brand.ts';
 import { buildPages } from './src/buildPages.ts';
 
 // Page colour from src/ui/tokens.css (light theme).
@@ -20,7 +20,7 @@ export default defineConfig({
   plugins: [
     react(),
     // The page title comes from src/brand.ts, like every other place the app's name shows.
-    { name: 'brand-title', transformIndexHtml: (html: string) => html.replace('%APP_NAME%', BRAND.appName).replaceAll('%APP_TAGLINE%', BRAND.tagline) },
+    { name: 'brand-title', transformIndexHtml: brandPage },
     VitePWA({
       // The app decides when to switch to a new version (src/app/appUpdates.ts), so nothing typed is lost.
       registerType: 'prompt',

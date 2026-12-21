@@ -12,6 +12,7 @@
 //   database); Somewhere else… waits for the GM's Yes (with its cost in words) or No (Not available).
 //   Town activities (ST8): the pack's, or Something else…, sent to the GM to narrate (`askGm`).
 //   Costs are text until purses (M7b).
+import { requestReplySentence, requestUndoBuySentence, townAskForSentence, townStaySentence } from './requestLog.ts';
 import { defineCommand, fromError, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -217,6 +218,10 @@ async function rpcRequest(call: PromiseLike<{ data: unknown; error: { code?: str
  */
 export const replyRequest = defineCommand({
   name: 'request.reply',
+  // M5b step 6e: a sale accepted takes the item out of the pack in the same request. The database lists it in
+  // public.undoable_deletions.
+  undo: ['deletion'],
+  describe: requestReplySentence,
   wrote: (input) => ({ table: 'requests', id: input.request.id }),
   log: 'simple',
   target: (input: {
@@ -244,6 +249,10 @@ export const replyRequest = defineCommand({
 /** Stay here (town.stay): a lodging from the town's list, for a player's own character; no GM needed (dt-11, st-3). */
 export const chooseStay = defineCommand({
   name: 'town.stay',
+  // M5b step 6e: a lodging from the town's list picked (its request row, answered at once). The database lists it in
+  // public.undoable_makings.
+  undo: ['making'],
+  describe: townStaySentence,
   wrote: (_input, request: Request) => ({ table: 'requests', id: request.id }),
   log: 'simple',
   target: (input: { character: AskingCharacter; stay: StayPrompt }) => ({ campaignId: input.character.campaignId, ownerUserId: input.character.ownerUserId }),
@@ -269,6 +278,7 @@ export const chooseStay = defineCommand({
  */
 export const undoBuy = defineCommand({
   name: 'request.undoBuy',
+  describe: requestUndoBuySentence,
   log: 'simple',
   target: (input: { request: Request }) => ({ campaignId: input.request.campaignId, requesterId: input.request.requesterId }),
   allowed: (user: CurrentUser, target: { campaignId: string; requesterId: string | null }) => isMember(user, target.campaignId) && target.requesterId === user.id,
@@ -295,6 +305,7 @@ export interface AskForInput {
  */
 export const askFor = defineCommand({
   name: 'town.askFor',
+  describe: townAskForSentence,
   log: 'simple',
   target: (input: AskForInput) => ({ campaignId: input.character.campaignId, ownerUserId: input.character.ownerUserId }),
   allowed: (user: CurrentUser, target: { campaignId: string; ownerUserId: string | null }) => isMember(user, target.campaignId) && target.ownerUserId === user.id,

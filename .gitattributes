@@ -8,3 +8,5 @@
 .github/workflows/*.yml text eol=lf
 # The decisions log takes lines from both sides when two branches append at its end (docs/testing.md, Git hooks).
 docs/09-decisions-log.md merge=union
+# The fake-database drift report is append-only and conflicted on every main merge; take lines from both sides.
+docs/health/fakedb-drift.md merge=union

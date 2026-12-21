@@ -24,6 +24,7 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DiceWords, RollRow, dieOf } from '../ui/dice.tsx';
 import { Chip } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 import './SceneExplore.css';
 import './EncounterTables.css';
 
@@ -657,7 +658,7 @@ export function TablesLibrary({
               {list.length > 8 && (
                 <label className="field" htmlFor={findId}>
                   <span className="label">Find a table</span>
-                  <input id={findId} className="field__input" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+                  <input id={findId} className="field__input" type="search" {...searchDone} value={find} onChange={(e) => setFind(e.target.value)} />
                 </label>
               )}
               {shown.length === 0 && <p className="table-rows__lead">{`No table's name has "${find.trim()}" in it.`}</p>}

@@ -19,6 +19,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { KIND_WORDS } from './PackPreview.tsx';
 import { TopRow } from './TopRow.tsx';
 import { useWide } from './useWide.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './RulesBrowser.css';
 import { ErrorToast } from '../ui/ToastHost.tsx';
 import { asOfWords, loadCampaignPacksAndEntries } from './campaignSetting.ts';
@@ -216,7 +217,7 @@ export function RulesBrowser({
           <label className="label" htmlFor={searchId}>
             Search these rules
           </label>
-          <input id={searchId} className="field__input" type="search" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input id={searchId} className="field__input" type="search" {...searchDone} autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} />
         </div>
         {groups.length === 0 && <p className="auth__meta">Nothing called “{query.trim()}”.</p>}
         {groups.map(([kind, list]) => (

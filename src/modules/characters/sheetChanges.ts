@@ -5,6 +5,7 @@
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { CharacterRef } from './commands.ts';
+import { sheetChangeSentence } from './characterLog.ts';
 
 /** The field a Max HP change is to (a score's is the key of the campaign field that holds it). */
 export const HP_MAX_FIELD = 'hpMax';
@@ -102,6 +103,10 @@ async function rpcRow(call: PromiseLike<{ data: unknown; error: { code?: string;
 /** sheet.requestChange: the character's player asks the GM for a score or Max HP (an approved character). */
 export const requestSheetChange = defineCommand({
   name: 'sheet.requestChange',
+  describe: sheetChangeSentence,
+  // The full sheet revised (B6): a sheet change asked for (Undo marks the request undone). The database lists it in
+  // public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { character: CharacterRef; field: string; label: string; to: number }) => input.character,
   allowed: (user: CurrentUser, character: CharacterRef) =>
@@ -112,6 +117,7 @@ export const requestSheetChange = defineCommand({
 /** sheet.takeBackChange: its player takes a waiting change back. */
 export const takeBackSheetChange = defineCommand({
   name: 'sheet.takeBackChange',
+  describe: sheetChangeSentence,
   log: 'simple',
   target: (input: { change: SheetChange }) => ({ campaignId: input.change.campaignId, requesterId: input.change.requesterId }),
   allowed: (user: CurrentUser, target: { campaignId: string; requesterId: string | null }) => isMember(user, target.campaignId) && target.requesterId === user.id,
@@ -121,6 +127,7 @@ export const takeBackSheetChange = defineCommand({
 /** sheet.approveChange: the GM approves; the figure goes onto the character in the same change. */
 export const approveSheetChange = defineCommand({
   name: 'sheet.approveChange',
+  describe: sheetChangeSentence,
   log: 'simple',
   target: (input: { change: SheetChange }) => ({ campaignId: input.change.campaignId }),
   allowed: (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId),
@@ -130,6 +137,7 @@ export const approveSheetChange = defineCommand({
 /** sheet.refuseChange: the GM refuses, with a reason the player's line shows (optional). */
 export const refuseSheetChange = defineCommand({
   name: 'sheet.refuseChange',
+  describe: sheetChangeSentence,
   log: 'simple',
   target: (input: { change: SheetChange; reason: string }) => ({ campaignId: input.change.campaignId }),
   allowed: (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId),

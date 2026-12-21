@@ -5,6 +5,7 @@
 // Kept as actors.carrying_treasure (supabase/migrations/20261104220000_m5b_area_3_carrying_treasure.sql): null follows
 // the pack, true or false is the GM's word; only the GM changes it (a database guard).
 import { defineCommand, fromWrite, isGm, notAllowed, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { carryingTreasureSentence } from './itemLog.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { CarrierRef } from './inventory.ts';
 
@@ -52,6 +53,7 @@ export async function loadTreasureSwitch(db: Db, actorId: string): Promise<Treas
 /** The GM switches Carrying treasure for one character: on, off, or back to following the pack (null). Logged, with Undo. */
 export const setCarryingTreasure = defineCommand({
   name: 'inventory.carryingTreasure',
+  describe: carryingTreasureSentence,
   target: (input: { carrier: CarrierRef; on: TreasureSwitch }) => input.carrier,
   allowed: (user: CurrentUser, carrier: CarrierRef) => carrier.actorId !== null && isGm(user, carrier.campaignId),
   wrote: (input) => (input.carrier.actorId === null ? null : { table: 'actors', id: input.carrier.actorId }),

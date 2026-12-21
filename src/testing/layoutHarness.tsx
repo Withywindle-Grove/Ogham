@@ -51,6 +51,7 @@
 //               title (#842); tests/layout/ruleSourcesPictures.spec.ts
 //   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
 //   &lights=rule       Wren's rushlight lit, its type with the rule in its `notes` (pp-15, frames 64-B2 and 64-B4)
+//   &lights=party|out|ten  the GM's Light tile's lights (GP5 #1389; frames 93-21 to 93-22b): see the block that builds them
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
 //               onto her six as well (his Add item, which joins the stack); `many` six things (the card's "and N
 //               more"); `hundred` a hundred things (the Pack's count past 99, "99+", K19b); `long` one long name;
@@ -458,11 +459,28 @@ if (new URLSearchParams(window.location.search).get('appUpdate') === 'held') {
   atStake.remove();
 }
 // An item a player made up, waiting for the GM (#1118, #1121), only with ?madeUp=1: Wren's "Lantern of the drowned
-// ferryman", 3 coins, so the GM's Waiting for you shows its Approve, Edit first and Decline as one group. &madeUp=999
-// (review of c6ad5cef; spec story 47): the same item at 999 coins, for a phone.
+// ferryman", 3 coins, so the GM's Waiting for you shows its card, Edit, Send back and Approve as one group (MG-3; was Approve, Edit first and Decline). &madeUp=999
+// (review of c6ad5cef; spec story 47): the same item at 999 coins, for a phone. &madeUp=messy (MG-3, #1033; 85-D2): a
+// 45-letter name, 999 of them at 999 coins, for the GM's made-thing sheet. Each has its words, made today.
 const madeUpFlag = new URLSearchParams(window.location.search).get('madeUp');
-if (madeUpFlag === '1' || madeUpFlag === '999')
-  world.tables.inventory_lines.push({ id: 'line-made-up-lantern', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Lantern of the drowned ferryman', category: 'gear', qty: 1, stack: 1, weight_coin: madeUpFlag === '999' ? 999 : 3, slots: null, approval: 'pending', item_data: {}, source_entry_id: null, version: 1 });
+if (madeUpFlag === '1' || madeUpFlag === '999' || madeUpFlag === 'messy')
+  world.tables.inventory_lines.push({
+    id: 'line-made-up-lantern',
+    campaign_id: campaign,
+    actor_id: wren,
+    location_id: null,
+    name: madeUpFlag === 'messy' ? 'Lantern of the drowned ferryman, Saltmere Fen' : 'Lantern of the drowned ferryman',
+    category: 'gear',
+    qty: madeUpFlag === 'messy' ? 999 : 1,
+    stack: 1,
+    weight_coin: madeUpFlag === '1' ? 3 : 999,
+    slots: null,
+    approval: 'pending',
+    item_data: { description: 'Hooded, its glass green with river weed. It burns without oil on the night of a drowning.' },
+    source_entry_id: null,
+    created_at: new Date().toISOString(),
+    version: 1,
+  });
 // A setting in the book's chapters (#378; mockup december/57), only with ?setting=1, off, setup, none or joined (layoutSetting.ts).
 const setting = new URLSearchParams(window.location.search).get('setting');
 if (setting) addSetting(world, { gm, campaign, carrier: wren, state: setting });
@@ -817,6 +835,10 @@ if (magicFlag === '1' || magicFlag === 'empty') {
 
 // The Pack tab (M4): coin mode from River Rules' rules set, Wren's items, and the Party stash (invented).
 Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'coin' } } });
+// ?noApprove=1: the GM does not approve one-offs, so the make sheet's accent is Add (C-73).
+if (new URLSearchParams(window.location.search).get('noApprove') === '1') {
+  Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'coin' }, oneOffApproval: false } });
+}
 world.tables.library_entries.push(
   {
     id: 'entry-river-rules',
@@ -1001,7 +1023,30 @@ if (coinFlag) {
   world.tables.library_entries.push({ id: 'entry-reed-arrows', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'reed-arrows', name: 'Reed arrows', data: { id: 'reed-arrows', name: 'Reed arrows', category: 'gear', weightCoin: 1, stack: 20, value: { bit: 1 } } });
   Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-arrows')!, { library_entry_id: 'entry-reed-arrows', source_pack_id: 'pack-river', source_entry_id: 'reed-arrows' });
 }
+// Divide the stash (MG-6, #1036; page 85, 85-E1), only with ?divide=…: the River rules mark Down at 0; Orrin and Pell
+// (Down, at 0 hit points) join Wren and Ash; `1` the stash holds 412 crowns and 30 herons and its things (with ?stash=1:
+// 999 beads with a long name); `empty` nothing at all in the stash, no coin and no thing. With &stashName=long, Wren's
+// name is 45 letters in every group.
+const divideFlag = new URLSearchParams(window.location.search).get('divide');
+if (divideFlag) {
+  Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>, { death: { at: 0 } });
+  world.addCharacter(campaign, 'Orrin', { ownerId: gm });
+  const pell = world.addCharacter(campaign, 'Pell', { ownerId: gm });
+  Object.assign(world.tables.actors.find((a) => a.id === pell)!, { hp_current: 0, hp_max: 6 });
+  const stashPurse = world.tables.purses.find((p) => p.location_id === `location-stash-${campaign}`);
+  const coins = divideFlag === 'empty' ? {} : { crown: 412, heron: 30 };
+  if (stashPurse) stashPurse.coins = coins;
+  else world.tables.purses.push({ id: 'purse-stash', campaign_id: campaign, actor_id: null, location_id: `location-stash-${campaign}`, coins, version: 1 });
+  if (divideFlag === 'empty') world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.location_id !== `location-stash-${campaign}`);
+}
 void ash;
+// A long Give list (#1535; page 96, 96-1B and 96-P1), only with ?give=crowd: six more people in Wren's party, as at the
+// table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its stacked foot.
+if (new URLSearchParams(window.location.search).get('give') === 'crowd') {
+  for (const name of ['Bram', 'Odile', 'Marisol Thistlewick-Fenhallow of the Lower Saltmarsh', 'Pell', 'Tamsin', 'Hob']) {
+    world.addCharacter(campaign, name, { ownerId: gm, approval: 'approved' });
+  }
+}
 // New until Got it (K20b), only with ?finds=…: what the GM sends to Wren from an invented place (K16b's send, a road
 // p45-21 names), each a log line the player's device reads; then helpers to send one or undo the last send while the
 // page is open, signed back in as whoever the page is.
@@ -2580,6 +2625,7 @@ if (p1Page && p1Head) {
 //   &strip=long  the harbour's own procedure of seven long-named steps (S7; see the harbour).
 //   &strip=words  the harbour's own procedure of seven steps, one named in two words and one in a single 14-letter word
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
+//   &stripAt=setting  with &strip: the same steps as the setting's procedure too, for the players' strip (#1385).
 //   &name=long|word  the harbour's name at length, or with one over-long word (the place card's head, 5b's round).
 //   &kinds=p2p  the places typed as p2p-1 names them (an Area holding Locations), for the trail's panel (B2; see below).
 //   &dropped=1  with spots or spot (#969): the reads of the places' lines, the pack's tables and the watch's stat block
@@ -2587,6 +2633,7 @@ if (p1Page && p1Head) {
 //              (Not `&unread=1`: that is #844's, the hidden part never kept; gmHiddenFacts.spec.ts uses it on this page.)
 //   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
 //               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
+//   &aheadBook=1  with &kinds=p2p: the breakwater has book text of its own (reading it ahead shows the book button).
 //   ?placePage=wreck  the party at the wreck (B15, page 30, HM1 to HM5; approved 2026-11-20): a hoard with its own words
 //                (the Strongbox, as page 30 draws it: 240 herons, moon opals ×2, swords ×4, daggers ×5 and a hooded
 //                lantern) and the lantern's truth as a piece of its own (Lantern of the Drowned); the description shown,
@@ -2728,6 +2775,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       identity: 'A drowned wall with a gap a boat can thread.',
       // Read ahead with &kinds=p2p (B2, LA3): its own pieces.
       ...(p2pKinds ? { playerView: { text: 'A drowned wall of fitted stone, awash at high water; a boat can thread the gap at its middle.', aspects: [{ lead: 'Gap', text: 'Two oars wide. The tide runs hard through it on the ebb.' }, { lead: 'Iron rings', text: 'Six of them; the fourth is new iron.' }] } } : {}),
+      // &aheadBook=1 with &kinds=p2p (review of PR 1405, finding 2): the breakwater has book text of its own, so reading it
+      // ahead draws the book button (on a phone, in the fixed bar beside Back to the party).
+      ...(p2pKinds && new URLSearchParams(window.location.search).get('aheadBook') === '1'
+        ? { gm: { text: { blocks: [{ p: 'The gap silts a little more each winter; by spring only a skiff gets through, and only at the top of the tide.' }] } } }
+        : {}),
     },
     { id: 'customs-shed', key: '4', name: 'The customs shed', identity: 'Stilted, shuttered, a light some nights.' },
     { id: 'sea-cave', key: '5', name: 'The sea cave', identity: 'Only at low water, and only through the gap.' },
@@ -2882,7 +2934,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           { statBlockId: 'reed-eel', count: 1 },
           ...(messy ? [{ statBlockId: 'reed-no-such-beast', count: 2, appearance: 'Something big turns over in the silt.' }] : []),
         ],
-        // The book as the pieces say it, then lines no piece says (#1299): the fold keeps those, over its rows.
+        // The book as the pieces say it, then lines no piece says: the fold keeps every block whole (bk-1), over its rows.
         gm: {
           text: {
             blocks: [
@@ -3121,7 +3173,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   }
   // &party=six (LA-T7 #899; la-13, frame 79-12): the usual table of six in three ranks, Wren and Tam at the front, Ash
   // alone, then Pell, Orrin and Briar; Wren's rushlight lit. &ranks=single puts each of the six in a rank of their own
-  // (the phone's wrap, a departure the frame did not draw).
+  // (the phone's wrap, a departure the frame did not draw); &ranks=four, four ranks (93-P9: one line at 375).
   if (new URLSearchParams(window.location.search).get('party') === 'six') {
     const more = [
       ['Tam', 9, 9],
@@ -3137,7 +3189,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     Object.assign(world.tables.actors.find((a) => a.id === wren)!, { hp_current: 14, hp_max: 18 });
     Object.assign(world.tables.actors.find((a) => a.id === ash)!, { hp_current: 12, hp_max: 12 });
     const [tam, orrin, pell, briar] = ids as [string, string, string, string];
-    const rows = new URLSearchParams(window.location.search).get('ranks') === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
+    const ranksFlag = new URLSearchParams(window.location.search).get('ranks');
+    const rows = ranksFlag === 'single' ? [[wren], [tam], [ash], [pell], [orrin], [briar]] : ranksFlag === 'four' ? [[wren, tam], [ash], [pell, orrin], [briar]] : [[wren, tam], [ash], [pell, orrin, briar]];
     world.tables.marching_orders.push({ id: 'marching-six', campaign_id: campaign, group_number: 1, rows, presets: [], last_preset: null, locked: false, version: 1 });
     world.tables.inventory_lines.push({ id: 'line-six-rush', campaign_id: campaign, actor_id: wren, location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: wren, line: 'line-six-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
@@ -3162,6 +3215,42 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     status('status-names-tam', { actor_id: ids[1], name: 'Exhausted', icon: 'stone', stacks: 2, stacking: true });
     world.tables.inventory_lines.push({ id: 'line-names-rush', campaign_id: campaign, actor_id: ids[0], location_id: null, name: 'Rushlights', category: 'light', qty: 2, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: ids[0], line: 'line-names-rush', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
+  }
+  // The GM's Light tile (GP5 #1389; frames 93-21 to 93-22b, 93-P8; tests/layout/gp5Light.spec.ts), each light's row
+  // written as the database keeps it, at the clock now (a turn is 10 minutes):
+  //   &lights=party (with &party=six, 93-21p): Wren's rushlight as &party=six lights it, Tam's reed lamp 22 turns left
+  //               of 30, Ash's rushlight on its last turn (of 5), Orrin's rushlight burnt out (invented lights and lengths);
+  //   &lights=out (93-21pb): nothing lit, Wren's reed lamp put out with 3 turns kept, Ash's rushlight burnt out;
+  //   &lights=ten (messy data): ten more in the party, each with a lit rushlight, one with a 45-letter name.
+  const lightsFlag = new URLSearchParams(window.location.search).get('lights');
+  if (lightsFlag === 'party' || lightsFlag === 'out' || lightsFlag === 'ten') {
+    const at = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
+    const turn = 600;
+    const idOf = (name: string) => world.tables.actors.find((a) => a.campaign_id === campaign && a.name === name)?.id as string | undefined;
+    const lightRow = (actor: string | undefined, name: string, row: Record<string, unknown>) => {
+      if (!actor) return;
+      // One light row a character (the database's): one already there takes these values.
+      const kept = world.tables.character_lights.findIndex((l) => l.actor_id === actor);
+      if (kept >= 0) world.tables.character_lights.splice(kept, 1);
+      world.tables.character_lights.push({
+        id: `light-gp5-${actor}`, actor_id: actor, campaign_id: campaign, line_id: null, type_id: 'rushlight', name, lit_at: null, burn_seconds: null, full_seconds: null,
+        warn_seconds: turn, left_seconds: null, consumed: name === 'Rushlight', fuel_item: null, keep_lit: false, out_at: null, spell_id: null, before_cast: null, version: 1, ...row,
+      });
+    };
+    if (lightsFlag === 'party') {
+      lightRow(idOf('Tam'), 'Reed lamp', { lit_at: at, burn_seconds: 22 * turn, full_seconds: 30 * turn });
+      lightRow(ash, 'Rushlight', { lit_at: at, burn_seconds: turn, full_seconds: 5 * turn });
+      lightRow(idOf('Orrin'), 'Rushlight', { out_at: at });
+    } else if (lightsFlag === 'out') {
+      lightRow(wren, 'Reed lamp', { left_seconds: 3 * turn, full_seconds: 30 * turn });
+      lightRow(ash, 'Rushlight', { out_at: at });
+    } else {
+      const names = ['Bartholomew Reedwater-Finch of the Lower Fens', 'Tam', 'Orrin', 'Pell', 'Briar', 'Mossa', 'Fen', 'Bram', 'Ide', 'Corr'];
+      names.forEach((name, i) => {
+        const id = world.addCharacter(campaign, name, { ownerId: jo, approval: 'approved' });
+        lightRow(id, 'Rushlight', { lit_at: at, burn_seconds: (i + 1) * turn, full_seconds: 10 * turn });
+      });
+    }
   }
   // &hurt=none (LA-T8 #903; review of #1280, Important 6): Wren at her most hit points, so nobody in the party is hurt
   // and the GM's party tile has no line.
@@ -3207,6 +3296,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         },
       ],
     };
+  // &stripAt=setting with &strip=long or words (#1385): the same seven steps as the setting's own procedure too, so the
+  // players' strip, which never reads the GM's place (S7), draws them; the GM's band has no strip during an expedition
+  // since gpp-5, so the strip's checks are made on the players' Scene.
+  if (new URLSearchParams(window.location.search).get('stripAt') === 'setting' && 'procedure' in harbour)
+    world.tables.library_entries.push({ id: 'entry-fen-strip', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-strip', name: 'Fen strip', data: { id: 'fen-strip', name: 'Fen strip', procedure: harbour.procedure } });
   // &weather=due (B12, p2p-20; the review of #1048): outdoors, the setting has a weather rule and today's weather is not
   // rolled yet, so the Weather fact is due ("To roll") and the folded band shows its one line.
   if (outdoors && daylightRules && new URLSearchParams(window.location.search).get('weather') === 'due')
@@ -3786,6 +3880,45 @@ if (new URLSearchParams(window.location.search).get('k22') === '1') {
   // With &k22charges=unset its hidden count was never rolled (Home Two's audit of #50, findings 4 and 5).
   const unset = new URLSearchParams(window.location.search).get('k22charges') === 'unset';
   world.tables.inventory_line_secrets.push({ id: 'line-hooded-lantern', campaign_id: campaign, charges_total: unset ? null : 999, spent: false });
+}
+// The spark after the GM tells it (MG-4, #1034; page 85, frames 85-F1 and 85-F1b), only with ?mg4=hidden or ?mg4=told:
+// on Wren, worn, the Plain silver ring that is truly the Ring of the still pool (a magic ring), untold (85-F1) or with
+// "magic" and its true name told (85-F1b); and a magic vial never hidden, with a 45-letter name and 999 of it.
+const mg4Scene = new URLSearchParams(window.location.search).get('mg4');
+if (mg4Scene === 'hidden' || mg4Scene === 'told') {
+  const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  rules.itemCategories = [
+    { id: 'magic-ring', name: 'Magic rings', singular: 'Ring', unidentified: true },
+    { id: 'magic-misc', name: 'Wondrous items', singular: 'Wondrous item' },
+  ];
+  const still = {
+    id: 'still-pool', name: 'Ring of the still pool', category: 'magic-ring', slot: 'ring', appearsAs: 'Plain silver ring',
+    looks: 'A thin band of tarnished silver, cool to the touch.', description: 'The wearer walks on calm water as on wet sand.',
+  };
+  world.tables.library_entries.push({ id: 'entry-still-pool', pack_id: 'pack-river', kind: 'item', pack_entry_id: still.id, name: still.name, data: still });
+  const told = mg4Scene === 'told';
+  // Untold, the line carries its face's category ("ring"), as the database stores it while "magic" is hidden
+  // (…_pack10b_1034_1033_category_and_sent_back_word.sql); the GM's device lays the true one back over it.
+  const shown = told ? still.category : 'ring';
+  line('line-still-pool', wren, told ? still.name : still.appearsAs, {
+    category: shown, library_entry_id: 'entry-still-pool', source_pack_id: 'pack-river', source_entry_id: still.id, equipped: true,
+    identified: told, appears_as: still.appearsAs, revealed_fields: told ? ['magic', 'name'] : [],
+    item_data: told ? { id: still.id, category: shown, slot: still.slot, description: still.description } : { id: still.id, category: shown, slot: still.slot, looks: still.looks },
+  });
+  line('line-still-air', wren, 'Lantern Warden’s green glass vial of calm air', {
+    category: 'magic-misc', weight_coin: 1, stack: 999, qty: 999, item_data: { description: 'Unstopped, it holds a breath of calm air for a short while.' },
+  });
+  // With &apart=1 (second delta review of PR 1060, finding 5): a hidden thing kept apart, the Reed barge, a vehicle that
+  // is truly a "magic-misc" thing, untold, carrying its face's category ("misc") as the database stores it; a player's
+  // Pack puts it in the last "Other things" group, the GM's under "Wondrous items".
+  if (new URLSearchParams(window.location.search).get('apart') === '1') {
+    const barge = { id: 'reed-barge', name: 'Barge of the slow current', category: 'magic-misc', appearsAs: 'Reed barge', vehicle: {} };
+    world.tables.library_entries.push({ id: 'entry-reed-barge', pack_id: 'pack-river', kind: 'item', pack_entry_id: barge.id, name: barge.name, data: barge });
+    line('line-reed-barge', wren, barge.appearsAs, {
+      category: 'misc', library_entry_id: 'entry-reed-barge', source_pack_id: 'pack-river', source_entry_id: barge.id,
+      identified: false, appears_as: barge.appearsAs, revealed_fields: [], item_data: { id: barge.id, category: 'misc', vehicle: {}, looks: 'A flat barge of bound reeds.' },
+    });
+  }
 }
 // An item's details in words (fixes loop FX3, #657; fxl-5; page 67, frames 67-7 B and C, 67-12 D), only with ?fx3=1: on
 // Wren, a Reed cutter whose copy carries the pack's `part` and `replaces` ids, its slot "hand" and its category "weapon";

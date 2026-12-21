@@ -86,7 +86,7 @@ const undo = (person: Person, campaignId: string, eventId: string) => as(person,
 async function logLines(person: Person, campaignId: string): Promise<string[]> {
   const log = await loadLog(asDb(person), campaignId);
   const names = { ...(await loadLogNames(asDb(person), campaignId, person.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])) };
-  return groupEntries(log!.events).map((entry) => describeEntry(entry, names));
+  return groupEntries(log!.events).map((entry) => describeEntry(entry, names, registry));
 }
 const clockOf = async (campaignId: string): Promise<Clock> => toClock(must(await world.admin.from('campaign_clocks').select('*').eq('campaign_id', campaignId).single()));
 

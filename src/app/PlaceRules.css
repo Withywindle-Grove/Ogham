@@ -35,6 +35,26 @@
   overflow-wrap: anywhere;
 }
 
+/* gpp-7: the app's sentence under the check's switch, the ⓘ for the pack's own sentence at its right. */
+.place-rules__sentence-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.place-rules__sentence-row .place-rules__sentence {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* The pack's sentence in its pop-up (gpp-7; #1133 B, G1), word for word with its dice. */
+.place-rules__check-sentence {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: break-word;
+}
+
 .place-rules__heading {
   margin: 0;
 }

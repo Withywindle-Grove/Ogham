@@ -35,7 +35,16 @@ on:
     types: [opened, synchronize, reopened, labeled]
   # Started by hand (Actions -> Check -> Run workflow, or gh workflow run check.yml --ref <branch>): the full
   # regression run. Everything runs on the branch as it is (not merged with main); nothing deploys.
+  # With pictures=skip, the layout shards are left out and layout ends red ("Pictures not checked", so a ready label
+  # added later never reuses it): a builder's run on its ticket branch for the database result (#1419:
+  # gh api -X POST repos/<repo>/actions/workflows/check.yml/dispatches -f ref=<branch> -f 'inputs[pictures]=skip').
   workflow_dispatch:
+    inputs:
+      pictures:
+        description: 'run, or skip to leave out the layout shards'
+        type: choice
+        options: [run, skip]
+        default: run
   # The night run (cq-3): 07:00 UTC, on main as it is. Everything runs, as on a run by hand.
   schedule:
     - cron: '0 7 * * *'
@@ -109,8 +118,10 @@ jobs:
   # `Pictures: none, no frame named` (dungeon turn retro, finding 2) (scripts/review-covers.mjs --local-review). It also
   # fails when the newest automatic review comment says the review didn't run, unless the pull request's text holds the line
   # `Automatic review: not run, Francis said go (<date>)` (retro of the speed batch, finding 2: PR 906 merged after its
-  # review stopped at the turn limit). It also fails when a fix merge (`review-<pr>-fixes-<letter>`) names a fix letter
-  # the text does not (retro of Pack tab 10a, finding 4). A comment posted or replaced after the label: re-run this job.
+  # review stopped at the turn limit). It also fails when a ticket the text closes has no `## #<n>` section (npm run
+  # pr-text:check; retro of Magic 9b, finding 6), and when a fix merge (`review-<pr>-fixes-<letter>`) names a fix
+  # letter the text does not (retro of Pack tab 10a, finding 4). A comment posted or replaced, or the text fixed, after
+  # the label: re-run this job (it does not run on an edit of the text).
   local-review:
     needs: pick
     if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'Spec:') && contains(github.event.pull_request.labels.*.name, 'ready')
@@ -146,6 +157,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node scripts/review-covers.mjs --local-review "$PR_NUMBER" | tee -a "$GITHUB_STEP_SUMMARY"; exit "${PIPESTATUS[0]}"
+      # Red when a ticket the text closes has no "## #<n>" section (retro of Magic 9b, finding 6; scripts/pr-text-check.mjs).
+      # It runs after the comment check, whatever that found. Not checked (exit 2, GitHub unreadable) is a warning only.
+      - name: A section for each ticket the pull request closes
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set +e
+          if [ ! -f scripts/pr-text-check.mjs ]; then echo "Not checked: this branch has no scripts/pr-text-check.mjs yet (merge main in)."; exit 0; fi
+          node scripts/pr-text-check.mjs "$PR_NUMBER" > sections.txt 2>&1
+          rc=$?
+          cat sections.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" = 2 ]; then echo "::warning title=Pull request text::npm run pr-text:check -- $PR_NUMBER could not check; see the summary."; exit 0; fi
+          exit "$rc"
 
   # Works out what the pull request (or, on main, the merge) changes. Every other job reads its answers.
   # kind: docs when every changed path is a docs or process file (scripts/docs-only.mjs: docs/ except
@@ -303,6 +331,7 @@ jobs:
           KIND: ${{ steps.what.outputs.kind }}
           SCREENS: ${{ steps.what.outputs.screens }}
           DATABASE: ${{ steps.what.outputs.database }}
+          PICTURES: ${{ inputs.pictures }}
         run: |
           # Only when a label was just added: which checks already succeeded for this same commit (GitHub Actions'
           # own results). If the lookup fails, nothing counts as passed and the work runs again, to be safe.
@@ -512,7 +541,11 @@ jobs:
             echo "VITE_SUPABASE_PUBLISHABLE_KEY=$publishable"
             echo "SUPABASE_SECRET_KEY=$secret"
           } >> "$GITHUB_ENV"
+      # The hidden-values canary (#1496) runs its full set at night and in a run by hand, its day's set otherwise
+      # (supabase/tests/hidden-canary.test.ts: the full set is over a minute).
       - name: Run this shard's database tests
+        env:
+          HIDDEN_CANARY_FULL: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
         run: npm run test:db -- --shard=${{ matrix.shard }}/3
       # The request counter gate (ticket #722, Francis 2026-12-06): shard 1 only. It reads the three Supabase settings
       # the step above exported; the browser is Playwright's own Chromium. Its first real run is on the spec's pull request.
@@ -705,6 +738,10 @@ jobs:
             reuse) echo "A label was added; layout already passed for this commit, so it isn't run again." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             deferred) echo "Deferred to the night run (cq-3): the pictures and browser checks run at 07:00 UTC." | tee -a "$GITHUB_STEP_SUMMARY" ;;
             night) echo "Main's pictures are checked by the night run (07:00 UTC), not after each merge." | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            unchecked)
+              echo "::error::Pictures not checked: this run was started by hand with pictures=skip. Read the check and database jobs."
+              echo "Pictures not checked: this run was started by hand with pictures=skip (#1419). Check and database ran; layout is red so that no ready label reuses it." >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
             wait)
               echo "::error::Pictures not checked yet: add the ready label when this pull request is finished."
               echo "Pictures not checked yet: add the **ready** label when this pull request is finished (\`gh pr edit $PR --add-label ready\`). Adding it runs the picture check on this commit; check and database aren't run again if they passed." >> "$GITHUB_STEP_SUMMARY"

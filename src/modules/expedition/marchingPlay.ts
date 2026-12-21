@@ -13,6 +13,7 @@ import type { Json, Tables } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readRows, type Rows } from '../../core/marchingRows.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
+import { deletePresetSentence, lockSentence, marchingSentence, savePresetSentence, usePresetSentence } from './clockLog.ts';
 
 export interface MarchingPreset {
   name: string;
@@ -171,6 +172,7 @@ export const marchingKey = (group: number): string => `marching:${group}`;
 /** A move (hold to drag a row; join the row ahead; a row of their own): the order is now these rows. */
 export const setMarchingOrder = defineCommand({
   name: 'marching.set',
+  describe: marchingSentence,
   log: 'simple',
   target: (input: { target: MarchingTarget; order: MarchingOrder | null; rows: Rows }) => input.target,
   allowed: mayMarch,
@@ -196,6 +198,7 @@ export const setMarchingOrder = defineCommand({
 /** Use a preset: the group's order is that saved order (anyone who isn't in the group now is left out). */
 export const applyMarchingPreset = defineCommand({
   name: 'marching.usePreset',
+  describe: usePresetSentence,
   log: 'simple',
   target: (input: { target: MarchingTarget; order: MarchingOrder | null; name: string }) => input.target,
   allowed: mayMarch,
@@ -210,6 +213,7 @@ export const applyMarchingPreset = defineCommand({
  */
 export const saveMarchingPreset = defineCommand({
   name: 'marching.savePreset',
+  describe: savePresetSentence,
   log: 'verbose',
   target: (input: { target: MarchingTarget; order: MarchingOrder | null; name: string }) => input.target,
   allowed: mayMarch,
@@ -221,6 +225,7 @@ export const saveMarchingPreset = defineCommand({
 /** Delete a saved order (Undo puts it back). `order` is group 1's, where the saved orders are kept. */
 export const deleteMarchingPreset = defineCommand({
   name: 'marching.deletePreset',
+  describe: deletePresetSentence,
   log: 'verbose',
   target: (input: { target: MarchingTarget; order: MarchingOrder | null; name: string }) => input.target,
   allowed: mayMarch,
@@ -235,6 +240,7 @@ export const deleteMarchingPreset = defineCommand({
  */
 export const lockMarchingOrder = defineCommand({
   name: 'marching.lock',
+  describe: lockSentence,
   log: 'simple',
   target: (input: { target: MarchingTarget; order: MarchingOrder | null; locked: boolean }) => input.target,
   allowed: (user: CurrentUser, target: MarchingTarget) => isGm(user, target.campaignId),

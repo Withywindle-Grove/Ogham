@@ -180,6 +180,8 @@ export const mayActInCamp = (user: CurrentUser, actor: CampActor): boolean =>
 /** Make camp (D13): the evening's camp for the group, with the pack's campfire; a quick camp is the whole of it. */
 export const openCamp = defineCommand({
   name: 'camp.open',
+  // A camp (M5b step 4); Undo marks it undone (a camp with steps done, or eaten portions, refuses); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { target: GroupTarget; day: number; quick?: boolean; fire?: { typeId: string; name: string; fuelItem: string | null } | null }) => input.target,
   allowed: mayMakeCamp,
@@ -229,6 +231,8 @@ function campEntryChange(actor: CampActor, entry: Omit<CampEntryChange, 'actorId
 /** Add firewood from packs (D16): bundles from one line of a character's pack, each burning the light type's length. */
 export const addCampFuel = defineCommand({
   name: 'camp.fuel',
+  // What's done in a camp is marked undone (M5b step 4), and the firewood used up comes back; the database lists it in public.undoable_makings and public.undoable_deletions.
+  undo: ['making', 'deletion'],
   log: 'simple',
   target: (input: { campId: string; actor: CampActor; lineId: string; qty: number; secondsEach: number }) => input.actor,
   allowed: mayActInCamp,
@@ -241,6 +245,8 @@ export const addCampFuel = defineCommand({
 /** Cook (D15): ingredients from the cook's pack become portions in the pot. */
 export const cookAtCamp = defineCommand({
   name: 'camp.cook',
+  // What's done in a camp is marked undone (M5b step 4), and the ingredients used up come back; the database lists it in public.undoable_makings and public.undoable_deletions.
+  undo: ['making', 'deletion'],
   log: 'simple',
   target: (input: { campId: string; actor: CampActor; ingredients: { lineId: string; qty: number }[]; portions: number }) => input.actor,
   allowed: mayActInCamp,
@@ -260,6 +266,8 @@ export const cookAtCamp = defineCommand({
 /** Campfire talk (D17): it worked, or it didn't. */
 export const campTalk = defineCommand({
   name: 'camp.talk',
+  // What's done in a camp is marked undone (M5b step 4); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { campId: string; actor: CampActor; outcome: 'worked' | 'failed' }) => input.actor,
   allowed: mayActInCamp,
@@ -270,6 +278,8 @@ export const campTalk = defineCommand({
 /** Eat (D14): a portion from the pot, or one of a food line from the character's own pack. Once per camp. */
 export const eatAtCamp = defineCommand({
   name: 'camp.eat',
+  // What's done in a camp is marked undone (M5b step 4), and the food used up comes back; the database lists it in public.undoable_makings and public.undoable_deletions.
+  undo: ['making', 'deletion'],
   log: 'verbose',
   target: (input: { campId: string; actor: CampActor; fromPot: boolean; lineId?: string | null }) => input.actor,
   allowed: mayActInCamp,
@@ -282,6 +292,8 @@ export const eatAtCamp = defineCommand({
 /** Set the watches (D18): the group's order, each watch 1–3 of its characters. `actor` is who set it. */
 export const setCampWatches = defineCommand({
   name: 'camp.watches',
+  // The watch order (M5b step 4, part 2; 20261103170000 lists it too); Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { campId: string; actor: CampActor; watches: string[][] }) => input.actor,
   allowed: mayActInCamp,
@@ -293,6 +305,8 @@ export const setCampWatches = defineCommand({
 /** Sleep (D19): a character's roll and how they slept; the GM may change the difficulty. */
 export const campSleep = defineCommand({
   name: 'camp.sleep',
+  // The sleep results (M5b step 4, part 2; 20261103170000 lists them too); Undo marks them undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'verbose',
   target: (input: { campId: string; actor: CampActor; difficulty?: string | null; roll?: string | null; outcome?: 'good' | 'bad' | null }) => ({ ...input.actor, setsDifficulty: !!input.difficulty }),
   allowed: (user, target: CampActor & { setsDifficulty: boolean }) => mayActInCamp(user, target) && (!target.setsDifficulty || isGm(user, target.campaignId)),

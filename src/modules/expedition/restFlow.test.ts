@@ -3,8 +3,10 @@
 //   A group that didn't march, or whose camp is for another day or already applied, has none.
 //   Undoing the march (the forced count back to 0) closes the flow again.
 // With no camp that evening (ruled B 2026-11-03, camp follow-up ⚑): Next day applies the rest as unanswered.
+// A rest everyone has answered waits for no one (#1505): it still applies with the next move.
 import { describe, expect, it } from 'vitest';
-import { forcedRestGroups, forcedWithoutCamp, restFlows, restToApply, withForcedOpen } from './restFlow.ts';
+import { forcedRestGroups, forcedWithoutCamp, restAwaitsAnswers, restFlows, restToApply, withForcedOpen } from './restFlow.ts';
+import type { CharacterRest } from './statusPlay.ts';
 
 const groups = [
   { number: 1, members: ['reed', 'moss'] },
@@ -79,5 +81,49 @@ describe('a forced march with no camp that evening (ruled B 2026-11-03)', () => 
     expect(restToApply(flows, weary)).toMatchObject({ actors: ['reed', 'moss'], condition: { name: 'Weary', stacks: true } });
     // No forced march and no due rest: nothing to apply.
     expect(restToApply(withForcedOpen(flowsWith(new Set()), new Set()), weary)).toBeNull();
+  });
+});
+
+describe('a rest everyone has answered (#1505)', () => {
+  const rest = (actorId: string, answer: 'rest' | 'push' | null): CharacterRest => ({
+    id: `rest-${actorId}`,
+    actorId,
+    campaignId: 'c',
+    chosenAt: answer === 'rest' ? 10 : null,
+    restedAt: null,
+    pushingAt: answer === 'push' ? 10 : null,
+    pushedOnAt: null,
+    periodFrom: null,
+    calledAt: null,
+    calledBy: null,
+    version: 1,
+  });
+  // Six days in a rule of six: group 1's rest (Reed and Moss) and group 2's (Wren) are due.
+  const due = (rests: CharacterRest[]) => restFlows({ groups, rests, startedAt: 0, now: 6 * 86400, every: 6 * 86400, step: 86400 });
+
+  // Purpose: a due rest waits while anyone in its group is still to answer; once all have answered, Rest or Push on,
+  // it waits for no one, though it stays open for the next move to apply.
+  it('waits until every member has answered, Rest or Push on, and stays open', () => {
+    expect(due([]).map(restAwaitsAnswers)).toEqual([true, true]);
+    expect(due([rest('reed', 'rest')]).map(restAwaitsAnswers)).toEqual([true, true]);
+    const all = due([rest('reed', 'rest'), rest('moss', 'push'), rest('wren', 'rest')]);
+    expect(all.map(restAwaitsAnswers)).toEqual([false, false]);
+    expect(all.map((f) => f.open)).toEqual([true, true]);
+  });
+
+  // Purpose (review nit 2): an answer given before the countdown started (an earlier expedition's, never applied)
+  // counts as none, so the rest still waits for it.
+  it('counts no answer from before the countdown started', () => {
+    const from = 2 * 86400;
+    const old = (r: CharacterRest): CharacterRest => ({ ...r, periodFrom: from, chosenAt: r.chosenAt === null ? null : from - 1, pushingAt: r.pushingAt === null ? null : from - 1 });
+    const flows = restFlows({ groups, rests: [old(rest('reed', 'rest')), old(rest('moss', 'push')), rest('wren', 'rest')], startedAt: 0, now: 8 * 86400, every: 6 * 86400, step: 86400 });
+    // Reed and Moss answered before their countdown restarted; Wren's answer is from this countdown.
+    expect(flows.map((f) => f.answered)).toEqual([0, 1]);
+    expect(flows.map(restAwaitsAnswers)).toEqual([true, false]);
+  });
+
+  // Purpose: a rest not yet due waits for nothing, even with no answers.
+  it('waits for nothing before the rest is due', () => {
+    expect(flowsWith(new Set()).map(restAwaitsAnswers)).toEqual([false, false]);
   });
 });

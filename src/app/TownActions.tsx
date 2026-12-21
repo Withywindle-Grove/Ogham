@@ -44,6 +44,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { registry } from './services.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './TownScreen.css';
 import { sayFailed } from '../ui/onScreen.ts';
 
@@ -300,7 +301,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
         <label className="label" htmlFor={findId}>
           Find an item
         </label>
-        <input id={findId} className="field__input" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} />
+        <input id={findId} className="field__input" {...searchDone} autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} />
       </div>
       <div role="radiogroup" aria-label="Items">
         {matches.map((e) => (
