@@ -6,3 +6,4 @@
 - 2026-12-21 — [expedition] The way of exploring (Dungeon, Wilderness, Waterborne) comes from the pack's mark on the place; where no mark covers it, the GM has a switch (scn-2) — Francis, "Pack identifies but when it cannot, gm should have the switch", spec `scene-build.md`
 - 2026-12-21 — [perm] A player's Notes on the Scene can be read by that player and the GM, and written by the player only (scn-3) — Francis, "The player and the GM", spec `scene-build.md`
 - 2026-12-21 — [hirelings] Hire on a person's sheet adds them to the party at once as a hireling, with their stats and gear and one Undo; the wage is typed later (scn-4) — Francis, "Joins the party at once", spec `scene-build.md`
+- 2026-12-21 — [screens] In a town the Scene has the new header, tiles and place card, with today's town parts below the card until the town loop redraws them (scn-5) — Francis, "New Scene, today's town parts below", spec `scene-build.md`

@@ -185,7 +185,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - **GM notices** sit above the place card at the left, one short glowing tile each, closed by its ✕ or a tap: the rest's answer, a vote's result, the caller's suggestion.
 - **Layouts:** two columns at 1180 and 1024; upright per 97-U1 (its layout only); PC the same two columns, wider (not drawn: the first built picture at 1440 goes to Francis at sitting C); phone per 97-H1 and 97-H2, whose order is fixed: header, notices, tiles, marching order, encounter, place card, map, bottom tabs.
 - **A split party:** the page shows one group, chosen as built. Its tiles, card and notices are that group's.
-- **In a settlement and in downtime** the page keeps today's town parts under the new header (question 4).
+- **In a settlement and in downtime** the page keeps today's town parts under the new header, tiles and place card (scn-5), until the town loop redraws them.
 
 ### SB3: the place card
 - It draws `gm.text` through `bookRowsOf` and nothing the app rewrote (srp-1): read-aloud, then the ➽ rows with their ▸ lists, then danger, encounter and location rules, then the reference boxes (people, items, tables). Bold and underlined words are emphasis, never links. No book-mode switch. The source line is at the foot.
@@ -334,7 +334,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 1. **Answered** (Francis, 2026-12-21 23:36 UTC, scn-2): "Pack identifies but when it cannot, gm should have the switch". In SB1.
 2. **Answered** (Francis, 2026-12-21 23:43 UTC, scn-3): "The player and the GM". In SB14.
 3. **Answered** (Francis, 2026-12-21 23:54 UTC, scn-4): "Joins the party at once". In SB4.
-4. **What does the Scene look like in a town?** It was not drawn. Recommended: the new header, tiles and place card, with today's town parts under the card, until the town loop.
+4. **Answered** (Francis, 2026-12-21 23:58 UTC, scn-5): "New Scene, today's town parts below". In the header and card rules above.
 5. **A player is away: how does a vote end?** Recommended: while a vote is open, the caller's Vote tile closes it, and the votes given count.
 
 ### Readings to confirm (built this way unless Francis says no)
