@@ -30,7 +30,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 
 | # | Row | What changes | Frames |
 |---|---|---|---|
-| SB1 | Way of exploring | The app always knows Dungeon, Wilderness or Waterborne. Travelling in darkness goes. | none: data and logic only |
+| SB1 | Way of exploring | The app always knows Dungeon, Wilderness or Waterborne: from the pack, or from the GM's switch. Travelling in darkness goes. | the ⋯ switch: to be drawn; the rest: data and logic only |
 | SB2 | The frame | Header, time diagram, ⋯ menu, tiles, notices, upright and phone layouts, the plain ✕. | 97-G1, 97-G2, 97-G39, 97-G40, 97-U1, 97-H1, 97-H2, 97-H9, 97-H10 |
 | SB3 | The place card | The book's words, rows with eyes, boxes and tables. | 97-G1, 97-H2 |
 | SB4 | What a box opens | Creature, person and item sheets, magic item rows, a shown picture, "Who slipped?", a table's rows. | 97-G29 to 97-G34 |
@@ -174,14 +174,14 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 
 ### SB1: the way of exploring
 - **One reader** answers Dungeon, Wilderness or Waterborne for a group's place. The light warning, the rest rule, the run's rules (distance above all), the Travel times, the Light or Weather tile, and the turn's length read it, and nothing else decides it.
-- **Where it comes from.** No pack field says "inside" or "on water" today (07 has only an Area's `mode`: `dungeon`, `pointToPoint`, `settlement`). This spec adds one optional field to a place and to an area: `exploration`: `"dungeon"`, `"wilderness"` or `"waterborne"`. The nearest one up the place's chain decides. With none: an Area played as a dungeon is Dungeon; everything else is Wilderness. So a point-to-point area stops being a dungeon by default, and a pack marks its inside places `dungeon`. 07, the checker and the pack-creation skill get the field in this row; the pack updates loop fills it (question 1).
+- **Where it comes from.** No pack field says "inside" or "on water" today (07 has only an Area's `mode`: `dungeon`, `pointToPoint`, `settlement`). This spec adds one optional field to a place and to an area: `exploration`: `"dungeon"`, `"wilderness"` or `"waterborne"`. The nearest one up the place's chain decides. With none, **the GM has a switch** (scn-2): a ⋯ row, there only while no mark covers the place, with Dungeon, Wilderness and Waterborne. The choice is kept for that place in the campaign (with M4), is logged, and has Undo. Until the GM chooses, an Area played as a dungeon is Dungeon and everything else is Wilderness. So a point-to-point area stops being a dungeon by default, and a pack marks its inside places `dungeon`. A mark that a later pack update brings wins over the GM's choice. The ⋯ row is not in the approved wireframe: it needs its own drawing and Francis's yes before it is built. 07, the checker and the pack-creation skill get the field in this row; the pack updates loop fills it.
 - **Travelling in darkness goes.** Nothing reads or writes the campaign setting any more. The stored value stays where it is, unread; no migration. Players' "No light" shows in a Dungeon only.
 - **Readers to change:** `darkness.ts`, `Darkness.tsx`, `SceneTime.tsx` (the switch, the reminder, the day's light words); `modes.ts` (`pointToPoint`, whose turn unit makes it count as a dungeon, and `settingModeFor`), `procedure.ts`, `encounterSequence.ts`, `stripSteps.ts`, `areas.ts`, `sceneTop.ts`, `EncounterCardRun.tsx`. The ticket searches again and lists each line, toast and log sentence that prints a turn, a rest or a distance.
 
 ### SB2: the frame
 - Header: the menu and notices at the left; "Session N, turn N"; the time diagram in the middle; "Day N, D Month"; ⋯ and "!" at the right. No place or adventure name. The top 24 px is empty on every screen of the app. The Messages button stays hidden.
 - **Time diagram:** 54 px high; sun by day, moon by night, at the hour; 12 faint dots; a faint line. It rises at the right and sets at the left. It is one picture with a spoken name ("Afternoon, 15:20. Advance time"). A campaign clock without hours shows the diagram at its part of the day.
-- **⋯ menu**, in this order: Start or End expedition; Start or End session; Rest; Grant XP; Advance time; Split party; Hooks and rumours. Gone from it: Encounter tables, Procedure, Exploration method, Advance by, Reminders, Travelling in darkness, and the lines that explain. Their screens go only where nothing else opens them (SB18).
+- **⋯ menu**, in this order: Start or End expedition; Start or End session; Rest; Grant XP; Advance time; Split party; Hooks and rumours; and, only where the pack has no mark, the way of exploring (SB1). Gone from it: Encounter tables, Procedure, Exploration method, Advance by, Reminders, Travelling in darkness, and the lines that explain. Their screens go only where nothing else opens them (SB18).
 - **GM notices** sit above the place card at the left, one short glowing tile each, closed by its ✕ or a tap: the rest's answer, a vote's result, the caller's suggestion.
 - **Layouts:** two columns at 1180 and 1024; upright per 97-U1 (its layout only); PC the same two columns, wider (not drawn: the first built picture at 1440 goes to Francis at sitting C); phone per 97-H1 and 97-H2, whose order is fixed: header, notices, tiles, marching order, encounter, place card, map, bottom tabs.
 - **A split party:** the page shows one group, chosen as built. Its tiles, card and notices are that group's.
@@ -261,6 +261,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - The same frame. Top row: Caller, Weather, Light. Bottom row: Quest, Adventure, Move on. ⋯ holds "Edit marching order" only.
 - **The card** is the GM's without what is hidden: no eyes, no shaded boxes, no Danger, no stat line, and only the shown rows. A place with nothing shown reads its name and no empty box.
 - **Browsing:** Areas and Locations list only visited places. A read place shows what was shown there and "Back to the Scene". Nothing on it moves the party.
+- **Notes** (Caller tile): one writing box for each player and campaign, the GM's box in look (97-G7), saved as they type. The player and the GM can read it, no other player (scn-3); only the player can write it. The GM reads it in the built view of a player (the View band), not on the GM's own Scene. An ⓘ by the title says "Your GM can read this." It needs one small table, in M7. The older character notes, which everyone reads, stay where they are.
 - **Notifications:** one tile each above the card. ✕ puts it away, stored for the player so that it holds on all their devices. What waits for the player now (a vote, a GM's ask, Rest due) goes to "!"; what can wait (a level, a hook, a rumour) goes to the notices, with a count. A tile that is answered leaves both.
 
 ### SB15: votes
@@ -295,10 +296,10 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | M1 | Shown book rows and the players' narrow read | SB3 |
 | M2 | Shown rows of a magic item | SB4 |
 | M3 | A shown picture, copied to the campaign, and who put it away | SB4 |
-| M4 | The Region's two switches | SB8 |
+| M4 | The Region's two switches; the GM's way of exploring for a place | SB1, SB8 |
 | M5 | Give part of a stack, to an animal; destroy at a place | SB9 |
 | M6 | One rest answer for the group | SB11 |
-| M7 | Put-away and archive marks; place and day on a send | SB13, SB14, SB17 |
+| M7 | Put-away and archive marks; place and day on a send; a player's Notes | SB13, SB14, SB17 |
 | M8 | Votes and ballots; suggestions; `mode` on the players' ways | SB15, SB16 |
 
 - Each only adds. None drops or renames data, so MAIN can take them before the new Scene goes live and today's Scene keeps working. A ticket that finds it must change what today's Scene reads stops and says so.
@@ -311,7 +312,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 1. **Commands and players' reads, through the shared scenarios**, on the stand-in and on the real database. Everything stored or hidden is tested here.
 2. **The whole GM Scene and the whole player Scene**, drawn from one invented test pack (the pack format loop's fixture, grown as rows need it), with the stand-in behind them. Tests tap what a person taps and read what a person reads. No test for a single tile.
 
-- **Hidden data comes first.** For M1, M2, M3, M7 and M8, the first scenario of the ticket is the leak: a player reads the Scene, the store and the log, and finds no unshown word, no row count, no true or false mark, no `suits` line, no real item name, no other player's ballot. A player of the other group finds nothing of this group's. The GM finds no ballot.
+- **Hidden data comes first.** For M1, M2, M3, M7 and M8, the first scenario of the ticket is the leak: a player reads the Scene, the store and the log, and finds no unshown word, no row count, no true or false mark, no `suits` line, no real item name, no other player's ballot and no other player's Notes. A player of the other group finds nothing of this group's. The GM finds no ballot.
 - **Rules in order get a pair of cases** where the wrong order gives another answer: the way of exploring up the chain; the narrowest encounter rule; the narrowest switch; roll back's stop.
 - **Layout checks** at 1180, 1024, 820 upright, 1440 and 375, light and dark, for the frames named in the Solution, opened in the app's own screens and never from the gallery. Each checks: words not cut, 44 px targets, one glow, text contrast. Messy data: a caller called "Bartholomew Underhill", "Freezing fog", session 12, turn 148, day 999.
 - **Reads for each tap** must not go up from today's count for Next turn.
@@ -330,8 +331,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ## Further Notes
 
 ### Questions for sitting B
-1. **How does the app know "inside" and "on the water"?** Recommended: the pack marks the place (`exploration`), as SB1 says. The other way is a GM switch in ⋯, one more thing to remember in play.
-2. **Who reads a player's Notes?** The tile was drawn; its sheet was not. Recommended: the same writing box as yours, and only that player reads it, not even the GM. It then needs one small table, added to M7. Today's character notes can be read by everyone, and they stay where they are.
+1. **Answered** (Francis, 2026-12-21 23:36 UTC, scn-2): "Pack identifies but when it cannot, gm should have the switch". In SB1.
+2. **Answered** (Francis, 2026-12-21 23:43 UTC, scn-3): "The player and the GM". In SB14.
 3. **What does Hire do?** It was drawn, but not what follows. Recommended: one tap adds the person to the party as a hireling, with their box and what they carry, with Undo. You type the wage later on their sheet.
 4. **What does the Scene look like in a town?** It was not drawn. Recommended: the new header, tiles and place card, with today's town parts under the card, until the town loop.
 5. **A player is away: how does a vote end?** Recommended: while a vote is open, the caller's Vote tile closes it, and the votes given count.
