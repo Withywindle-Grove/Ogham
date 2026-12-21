@@ -248,7 +248,7 @@ describe('locks and ways that open (EB8)', () => {
     });
 
     it('the logged command and its making match the app’s', async () => {
-      // Purpose: way.open is logged Simple and the GM's, and its Undo marks its row undone, as src/core/undo.ts says.
+      // Purpose: way.open is logged Simple and the GM's, and its Undo marks its row undone, as the registry's lists say.
       expect(must(await world.admin.from('logged_commands').select('name, level, gm_only').eq('name', 'way.open'))).toEqual([{ name: 'way.open', level: 'simple', gm_only: true }]);
       expect(must(await world.admin.from('undoable_makings').select('name').eq('name', 'way.open'))).toEqual([{ name: 'way.open' }]);
       expect(registry.undoKinds().makings).toContain('way.open');

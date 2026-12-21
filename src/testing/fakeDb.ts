@@ -30,7 +30,8 @@ const MAX_ROWS = 1000;
 
 /**
  * Like the database's undo lists (public.undoable_makings, public.undoable_deletions): the app registry's (LW5), made at
- * the first Undo, not when this file loads (a test that watches the registries made sees only its own).
+ * the first Undo or the first join check (`joinDone`), not when this file loads (a test that watches the registries made
+ * sees only its own until then).
  */
 let undoLists: UndoKinds | null = null;
 const undoListsNow = () => (undoLists ??= createAppRegistry().undoKinds());

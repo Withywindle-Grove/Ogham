@@ -309,7 +309,7 @@ describe('the dungeon turn (DT-A)', () => {
 
   it('the logged commands and their makings match the app’s', async () => {
     // Purpose: each command is logged Simple, the GM's where it is the GM's alone, and its Undo marks its row undone, as
-    // src/core/undo.ts says.
+    // the registry's lists say.
     expect(must(await world.admin.from('logged_commands').select('name, level, gm_only').in('name', ['turnAction.set', 'turnAction.clear', 'turn.setFamiliar', 'way.reveal', 'door.setState']).order('name'))).toEqual([
       { name: 'door.setState', level: 'simple', gm_only: true },
       { name: 'turn.setFamiliar', level: 'simple', gm_only: true },
