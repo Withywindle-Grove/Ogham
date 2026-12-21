@@ -540,7 +540,11 @@ jobs:
             echo "VITE_SUPABASE_PUBLISHABLE_KEY=$publishable"
             echo "SUPABASE_SECRET_KEY=$secret"
           } >> "$GITHUB_ENV"
+      # The hidden-values canary (#1496) runs its full set at night and in a run by hand, its day's set otherwise
+      # (supabase/tests/hidden-canary.test.ts: the full set is over a minute).
       - name: Run this shard's database tests
+        env:
+          HIDDEN_CANARY_FULL: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
         run: npm run test:db -- --shard=${{ matrix.shard }}/3
       # The request counter gate (ticket #722, Francis 2026-12-06): shard 1 only. It reads the three Supabase settings
       # the step above exported; the browser is Playwright's own Chromium. Its first real run is on the spec's pull request.
