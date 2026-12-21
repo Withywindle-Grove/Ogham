@@ -50,8 +50,8 @@
 // The day's set (the database check): every order up to three of the first eight item steps, every order up to two of
 // all ten, and every status order up to three: 287 item and 40 status orders, 70 s on CI's machines (e2cc7efd, 21 Dec
 // 2026: 42 s of steps, 20 s of the players' sweep, the rest the GM's). The full set, every order up to three of all ten
-// steps, runs at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by .github/workflows/check.yml); its time is in
-// docs/testing.md.
+// steps, runs at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by .github/workflows/check.yml): 583 item and
+// 40 status orders, 135 s (76726f0e, 21 Dec 2026: 81 s of steps, 43 s of the players' sweep, the rest the GM's).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -70,8 +70,7 @@ import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
-// TEMPORARY (one CI run, review of PR 1501 Important 2): the full set on every run, to time it and list its leaks.
-const FULL = String(import.meta.env.HIDDEN_CANARY_FULL ?? '').trim() !== '0';
+const FULL = String(import.meta.env.HIDDEN_CANARY_FULL ?? '').trim() === '1';
 
 let world: World;
 const registry = createAppRegistry();
@@ -498,6 +497,9 @@ const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: st
   // name not among its told facts), while the log's lines of the removal and of the Undo still hold the truth for both
   // players. Found 20 Dec 2026, CI run 3 of PR 1501.
   { sequence: 'item: tell > remove > undo', kinds: ['N', 'C'], places: /^(table events, column (before|after)|function log_names)$/, ticket: '#1510' },
+  // The same path after "tell everything": the line comes back with no fact told, so its power and its copy leak too.
+  // Only the full set runs it. Found 21 Dec 2026, the full set's first run (76726f0e).
+  { sequence: 'item: all > remove > undo', kinds: ['N', 'C', 'P', 'D'], places: /^(table events, column (before|after)|function log_names)$/, ticket: '#1510' },
 ];
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
@@ -697,8 +699,12 @@ describe('the hidden-values canary (#1496)', () => {
       return [`${CANARIES[hit.kind].what}, sequence "${outcome?.order ?? `#${hit.index}`}"${outcome?.stoppedAt ? ` (stopped at ${outcome.stoppedAt})` : ''}: ${hit.reader} reads it in ${hit.where}: …${hit.snippet}…`];
     });
     expect([...new Set(leaks)]).toEqual([]);
-    // The list only shrinks: each kind a known leak names must still leak, or its line (or kind) is taken off.
-    expect(KNOWN_LEAKS.flatMap((k) => k.kinds.filter((kind) => !seen.has(`${k.sequence} ${kind}`)).map((kind) => `${k.sequence} ${kind} (${k.ticket})`))).toEqual([]);
+    // The list only shrinks: each kind a known leak names must still leak, or its line (or kind) is taken off. A leak
+    // whose sequence is not in this run's set (the day's set lacks some of the full set's) is checked at night.
+    const ran = new Set(outcomes.map((o) => `${o.kind}: ${o.order}`));
+    const fullSet = new Set(itemOrders(3, ITEM_ACTIONS).map((order) => `item: ${order.join(' > ')}`));
+    expect(KNOWN_LEAKS.map((k) => k.sequence).filter((s) => !s.startsWith('status: ') && !fullSet.has(s))).toEqual([]);
+    expect(KNOWN_LEAKS.filter((k) => ran.has(k.sequence)).flatMap((k) => k.kinds.filter((kind) => !seen.has(`${k.sequence} ${kind}`)).map((kind) => `${k.sequence} ${kind} (${k.ticket})`))).toEqual([]);
   });
 
   it("S2: every players' read function is swept or named in NOT_SWEPT, and every read answers whole, as a player and as the GM", () => {
