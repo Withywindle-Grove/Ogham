@@ -7,14 +7,16 @@
 // (`npm run db:local`); invented names only (grey rods, the Restless lure).
 //
 // The canaries: each sequence gets its own entry, so every hidden value holds the sequence's own number (#### below).
-// Each is the players' once its own fact is told on a line of the sequence (read from the GM's row; a removed line by
-// what it held when it went):
-//   an item's true name            "Lantern rod Q7N####"          its true name told (`name`), or the item identified
-//   its true category              "magic-q7c####"                "That it's magic" told (`magic`; private.shown_category),
-//                                                                 or identified; "shut the spark" hides it again (MG-1c)
-//   its power                      "Q7P#### ward"                 its power told (`power:0`), or identified
-//   its copy (what it does)        "Q7D#### hums at dusk."        only once nothing is left hidden: identified (K22 pick
-//                                                                 11; docs/04, InventoryLine; public.tell_item)
+// Each is the players' once its own fact is told on a line of the sequence, read from the line's told facts
+// (`revealed_fields` on the GM's row; a removed line by what it held when it went). Never from `identified`: a name tell
+// sets it (public.tell_item) while the power stays hidden.
+//   an item's true name            "Lantern rod Q7N####"          `name` told
+//   its true category              "magic-q7c####"                `magic` told ("That it's magic"; private.shown_category);
+//                                                                 a tell tells it too (pick 6); "shut the spark" hides it
+//                                                                 again (MG-1c)
+//   its power                      "Q7P#### ward"                 `power:0` told
+//   its copy (what it does)        "Q7D#### hums at dusk."        once nothing is left hidden: `name` and `power:0` told
+//                                                                 (K22 pick 11; docs/04, InventoryLine)
 //   its GM-only notes              "Q7G#### marks the maker."     never
 //   a secret condition's true name "Marsh lure Q7S####"           its name shown (`shown` holds `name`)
 //   its secret effect              "Q7T#### follows the lights."  never (never shown here)
@@ -31,9 +33,10 @@
 //      in NOT_SWEPT with its reason; no table read and no function call as a player fails (READ_FAILS_OK names the
 //      ones that may, with why), and none is cut at the 1,000-row cap.
 //   S3 The sweep sweeps: each step ran; a hit is found from a table and from a function; each kind that can be told is
-//      found where it is told; each kind that is never told is found by the GM's sweep; and the plain sequences ("added
-//      only", "tell > hide", a status only put on) end with nothing told (else a sweep that reads nothing, or a told test
-//      that excuses everything, would pass S1).
+//      found where it is told; each kind that is never told is found by the GM's sweep; and the plain sequences end with
+//      exactly their facts told ("tell": the name and the spark; "tell > spark": the name; "all > hide": the power; "added
+//      only", "tell > hide" and a status only put on: nothing), else a sweep that reads nothing, or a told test that
+//      excuses too much, would pass S1.
 //
 // How it runs: each sequence works on its own item or status, so the sequences run side by side (four at once) and one
 // sweep at the end reads each sequence's final state (the same as a sweep after each one: no sequence touches another's
@@ -45,9 +48,10 @@
 // canary to CANARIES with its told test (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
 //
 // The day's set (the database check): every order up to three of the first eight item steps, every order up to two of
-// all ten, and every status order up to three; about 40 s on CI's machines (20 Dec 2026, run 4: 33.0 s of steps, 4.7 s
-// of sweep, before the GM's sweep and the two new steps). The full set, every order up to three of all ten steps, runs
-// at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by .github/workflows/check.yml): over the ticket's 60 s.
+// all ten, and every status order up to three: 287 item and 40 status orders, 70 s on CI's machines (e2cc7efd, 21 Dec
+// 2026: 42 s of steps, 20 s of the players' sweep, the rest the GM's). The full set, every order up to three of all ten
+// steps, runs at night and in a run by hand (HIDDEN_CANARY_FULL=1, set by .github/workflows/check.yml); its time is in
+// docs/testing.md.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -66,7 +70,8 @@ import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
-const FULL = String(import.meta.env.HIDDEN_CANARY_FULL ?? '').trim() === '1';
+// TEMPORARY (one CI run, review of PR 1501 Important 2): the full set on every run, to time it and list its leaks.
+const FULL = String(import.meta.env.HIDDEN_CANARY_FULL ?? '').trim() !== '0';
 
 let world: World;
 const registry = createAppRegistry();
@@ -94,23 +99,34 @@ async function as<I, T, O>(person: Person, command: Parameters<typeof runCommand
 const num = (i: number) => String(i).padStart(4, '0');
 /** What the GM's table holds of a line: whether it is identified, and the facts told on it. */
 type LineState = { id: string; actor_id: string | null; qty: number; identified: boolean | null; revealed_fields: string[] | null };
-const toldOn = (line: LineState, fact: string) => line.identified === true || (line.revealed_fields ?? []).includes(fact);
 /**
- * Each canary: what it is, and when it is the players' to read: `line` says it from the GM's row of a line, `status`
- * once the status's name is shown, `never` never in these sequences.
+ * A fact told on a line, read from its told facts alone: `identified` follows the true name (public.tell_item), so it
+ * says nothing of the spark, the power or the copy.
  */
-const CANARIES: Record<string, { what: string; told: 'never' | 'status' | ((line: LineState) => boolean) }> = {
-  N: { what: "an item's true name", told: (line) => toldOn(line, 'name') },
-  C: { what: "an item's true category", told: (line) => toldOn(line, 'magic') },
-  P: { what: "an item's power", told: (line) => toldOn(line, 'power:0') },
-  D: { what: "an item's copy (what it does)", told: (line) => line.identified === true },
-  G: { what: "an item's GM-only notes", told: 'never' },
-  S: { what: "a secret condition's true name", told: 'status' },
-  T: { what: "a secret condition's secret effect", told: 'never' },
-  R: { what: "a secret condition's id", told: 'never' },
-};
-type Kind = 'N' | 'C' | 'P' | 'D' | 'G' | 'S' | 'T' | 'R';
-const ITEM_KINDS: Kind[] = ['N', 'C', 'P', 'D', 'G'];
+const toldOn = (line: LineState, ...facts: string[]) => facts.every((fact) => (line.revealed_fields ?? []).includes(fact));
+type Told = 'never' | 'status' | ((line: LineState) => boolean);
+/**
+ * Each canary, one row each: what it is, and when it is the players' to read: a function says it from the GM's row of
+ * a line, `status` once the status's name is shown, `never` never in these sequences.
+ */
+const CANARIES = {
+  N: { of: 'item', what: "an item's true name", told: (line: LineState) => toldOn(line, 'name') },
+  C: { of: 'item', what: "an item's true category", told: (line: LineState) => toldOn(line, 'magic') },
+  P: { of: 'item', what: "an item's power", told: (line: LineState) => toldOn(line, 'power:0') },
+  // The copy comes once nothing is left hidden: the name and the power (the spark comes with either, pick 6).
+  D: { of: 'item', what: "an item's copy (what it does)", told: (line: LineState) => toldOn(line, 'name', 'power:0') },
+  G: { of: 'item', what: "an item's GM-only notes", told: 'never' },
+  S: { of: 'status', what: "a secret condition's true name", told: 'status' },
+  T: { of: 'status', what: "a secret condition's secret effect", told: 'never' },
+  R: { of: 'status', what: "a secret condition's id", told: 'never' },
+} satisfies Record<string, { of: 'item' | 'status'; what: string; told: Told }>;
+type Kind = keyof typeof CANARIES;
+const KINDS = Object.keys(CANARIES) as Kind[];
+const toldOf = (kind: Kind): Told => CANARIES[kind].told;
+const ITEM_KINDS = KINDS.filter((kind) => CANARIES[kind].of === 'item');
+/** The kinds a sequence can tell, and the kinds it never tells. */
+const TOLD_KINDS = KINDS.filter((kind) => toldOf(kind) !== 'never');
+const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 const FIND = /Q7([NPDGST])(\d{4})|magic-q7c(\d{4})|lure-q7r(\d{4})/gi;
 /**
  * A rules set's own list of item categories names each category by its id ({"id":"magic-q7c0001","name":"Grey rods",…}):
@@ -377,7 +393,7 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
     await read();
   }
   for (const kind of ITEM_KINDS) {
-    const told = CANARIES[kind]!.told;
+    const told = toldOf(kind);
     if (typeof told === 'function' && [...lastSeen.values()].some(told)) outcome.told.add(kind);
   }
   return outcome;
@@ -481,7 +497,7 @@ const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: st
   // Told, removed, then the removal undone: the line comes back with its true name off its face (not identified, the
   // name not among its told facts), while the log's lines of the removal and of the Undo still hold the truth for both
   // players. Found 20 Dec 2026, CI run 3 of PR 1501.
-  { sequence: 'item: tell > remove > undo', kinds: ['N', 'C', 'D'], places: /^(table events, column (before|after)|function log_names)$/, ticket: '#1510' },
+  { sequence: 'item: tell > remove > undo', kinds: ['N', 'C'], places: /^(table events, column (before|after)|function log_names)$/, ticket: '#1510' },
 ];
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
@@ -512,13 +528,13 @@ interface Hit {
   index: number;
   snippet: string;
 }
-/** One sweep's findings: its hits, the reads that failed, and how many reads answered. */
+/** One sweep's findings: its hits, the reads that failed, and each read (reader and table or function) that answered. */
 interface Sweep {
   hits: Hit[];
   failed: string[];
-  answered: number;
+  answered: Set<string>;
 }
-const newSweep = (): Sweep => ({ hits: [], failed: [], answered: 0 });
+const newSweep = (): Sweep => ({ hits: [], failed: [], answered: new Set() });
 
 function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
   if (value === null || value === undefined) return;
@@ -534,26 +550,28 @@ function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
 /** The cap on rows one read answers (supabase/config.toml, `max_rows`). */
 const PAGE = 1000;
 /**
- * Reads a table page by page until a page comes back empty, in the order of its id where it has one (a view with no id
- * is read as the database gives it); the count the database gives must match the rows read.
+ * Reads a table page by page until a page comes back empty, in the order of its id where it has one; the count the
+ * database gives must match the rows read. A view with no id has no fixed order, so it fails if it fills a page.
  */
 async function sweepTable(person: Person, reader: string, readable: Readable, into: Sweep) {
   const select = readable.columns.map((c) => `"${c}"`).join(',');
+  const ordered = readable.columns.includes('id');
   let rowsRead = 0;
   let total: number | null = null;
   for (let from = 0; ; from += PAGE) {
     const base = person.db.from(readable.table).select(select, { count: 'exact' });
-    const { data, error, count: rows } = await (readable.columns.includes('id') ? base.order('id') : base).range(from, from + PAGE - 1);
+    const { data, error, count: rows } = await (ordered ? base.order('id') : base).range(from, from + PAGE - 1);
     if (error) {
       // A range past the last row answers 416 with nothing to read: the end.
       if (from > 0 && error.code === 'PGRST103') break;
       into.failed.push(`${reader}: table ${readable.table}: ${error.message}`);
       return;
     }
-    into.answered += 1;
+    into.answered.add(`${reader}: table ${readable.table}`);
     total = rows ?? total;
     const page = (data ?? []) as unknown as Record<string, unknown>[];
     if (page.length === 0) break;
+    if (!ordered && page.length >= PAGE) into.failed.push(`${reader}: table ${readable.table}: ${page.length} rows with no id to page them in order`);
     rowsRead += page.length;
     for (const row of page) for (const column of readable.columns) hitsIn(row[column], reader, `table ${readable.table}, column ${column}`, into.hits);
   }
@@ -567,7 +585,7 @@ async function sweepFunction(person: Person, reader: string, read: ReadFunction,
     if (!(read.name in READ_FAILS_OK)) into.failed.push(`${reader}: function ${read.name}: ${error.message}`);
     return;
   }
-  into.answered += 1;
+  into.answered.add(`${reader}: function ${read.name}`);
   if (Array.isArray(data) && data.length >= PAGE) into.failed.push(`${reader}: function ${read.name}: ${data.length} rows, so it may be cut at the cap`);
   hitsIn(data, reader, `function ${read.name}`, into.hits);
 }
@@ -647,7 +665,7 @@ beforeAll(async () => {
   console.log(
     `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s; ` +
       `swept ${readables.length} tables and views and ${reads.filter(sweepable).length} of ${reads.length} read functions for 2 players in ${seconds.sweep.toFixed(1)} s ` +
-      `(${players.answered} reads answered, ${players.failed.length} failed). ` +
+      `(${players.answered.size} reads answered, ${players.failed.length} failed; the GM's sweep: ${gm.answered.size} answered, ${gm.failed.length} failed). ` +
       `Steps run: ${[...ran].map(([a, n]) => `${a} ${n}`).join(', ')}. ` +
       `Stopped early: ${outcomes.filter((o) => o.stoppedAt).map((o) => `[${o.kind} ${o.order}: ${o.stoppedAt}]`).join(' ') || 'none'}. ` +
       `Lines identified with the true name not among their told facts: ${[...new Set(oddLines)].map((o) => `[${o}]`).join(' ') || 'none'}.`,
@@ -661,7 +679,7 @@ afterAll(async () => {
   await tearDownWorld(world);
 }, 300_000);
 
-const outcomeOf = (hit: Hit) => outcomes.find((o) => o.kind === ('STR'.includes(hit.kind) ? 'status' : 'item') && o.index === hit.index);
+const outcomeOf = (hit: Hit) => outcomes.find((o) => o.kind === CANARIES[hit.kind].of && o.index === hit.index);
 const orderOf = (kind: 'item' | 'status', order: string) => outcomes.find((o) => o.kind === kind && o.order === order && !o.stoppedAt);
 
 describe('the hidden-values canary (#1496)', () => {
@@ -671,19 +689,19 @@ describe('the hidden-values canary (#1496)', () => {
       const outcome = outcomeOf(hit);
       if (outcome?.told.has(hit.kind)) return [];
       const sequence = outcome ? `${outcome.kind}: ${outcome.order}` : '';
-      const known = KNOWN_LEAKS.find((k) => k.sequence === sequence && k.kinds.includes(hit.kind) && CANARIES[hit.kind]!.told !== 'never' && k.places.test(hit.where));
+      const known = KNOWN_LEAKS.find((k) => k.sequence === sequence && k.kinds.includes(hit.kind) && toldOf(hit.kind) !== 'never' && k.places.test(hit.where));
       if (known) {
-        seen.add(known.sequence);
+        seen.add(`${known.sequence} ${hit.kind}`);
         return [];
       }
-      return [`${CANARIES[hit.kind]!.what}, sequence "${outcome?.order ?? `#${hit.index}`}"${outcome?.stoppedAt ? ` (stopped at ${outcome.stoppedAt})` : ''}: ${hit.reader} reads it in ${hit.where}: …${hit.snippet}…`];
+      return [`${CANARIES[hit.kind].what}, sequence "${outcome?.order ?? `#${hit.index}`}"${outcome?.stoppedAt ? ` (stopped at ${outcome.stoppedAt})` : ''}: ${hit.reader} reads it in ${hit.where}: …${hit.snippet}…`];
     });
     expect([...new Set(leaks)]).toEqual([]);
-    // The list only shrinks: a known leak that no longer leaks is taken off it.
-    expect(KNOWN_LEAKS.filter((k) => !seen.has(k.sequence)).map((k) => `${k.sequence} (${k.ticket})`)).toEqual([]);
+    // The list only shrinks: each kind a known leak names must still leak, or its line (or kind) is taken off.
+    expect(KNOWN_LEAKS.flatMap((k) => k.kinds.filter((kind) => !seen.has(`${k.sequence} ${kind}`)).map((kind) => `${k.sequence} ${kind} (${k.ticket})`))).toEqual([]);
   });
 
-  it("S2: every players' read function is swept or named in NOT_SWEPT, and every read as a player answers whole", () => {
+  it("S2: every players' read function is swept or named in NOT_SWEPT, and every read answers whole, as a player and as the GM", () => {
     const missing = reads
       .filter((read) => !(read.name in NOT_SWEPT))
       .flatMap((read) => read.args.slice(0, read.required).filter((a) => a.name === null || !(a.name in READ_ARGS)).map((a) => `${read.name}(${a.name ?? '(no name)'} ${a.type})`));
@@ -691,7 +709,18 @@ describe('the hidden-values canary (#1496)', () => {
     expect(Object.keys(NOT_SWEPT).filter((name) => !reads.some((read) => read.name === name))).toEqual([]);
     expect(Object.keys(READ_FAILS_OK).filter((name) => !reads.some((read) => read.name === name))).toEqual([]);
     expect(players.failed).toEqual([]);
-    expect(players.answered).toBeGreaterThan(0);
+    expect(gm.failed).toEqual([]);
+    // Each table and each swept function answered each reader (a function in READ_FAILS_OK may not).
+    for (const [sweep, readers] of [
+      [players, ["player A (Wren's)", "player B (Ash's)"]],
+      [gm, ['the GM']],
+    ] as const) {
+      const expected = readers.flatMap((reader) => [
+        ...readables.map((r) => `${reader}: table ${r.table}`),
+        ...reads.filter(sweepable).filter((r) => !(r.name in READ_FAILS_OK)).map((r) => `${reader}: function ${r.name}`),
+      ]);
+      expect(expected.filter((read) => !sweep.answered.has(read))).toEqual([]);
+    }
   });
 
   it('S3: the sweep sweeps: each step ran, each kind is found where it should be, and the plain sequences end hidden', () => {
@@ -701,20 +730,25 @@ describe('the hidden-values canary (#1496)', () => {
     expect(players.hits.some((h) => h.where.startsWith('table '))).toBe(true);
     expect(players.hits.some((h) => h.where.startsWith('function '))).toBe(true);
     // Each kind that can be told is read by a player in a sequence where it is told.
-    for (const kind of ['N', 'C', 'P', 'D', 'S'] as const) {
-      expect(players.hits.some((h) => h.kind === kind && outcomeOf(h)?.told.has(kind)), `a told ${CANARIES[kind]!.what}`).toBe(true);
+    for (const kind of TOLD_KINDS) {
+      expect(players.hits.some((h) => h.kind === kind && outcomeOf(h)?.told.has(kind)), `a told ${CANARIES[kind].what}`).toBe(true);
     }
     // Each kind that is never told is there for the GM to read.
-    for (const kind of ['G', 'T', 'R'] as const) expect(gm.hits.some((h) => h.kind === kind), `the GM reads ${CANARIES[kind]!.what}`).toBe(true);
-    // The plain sequences end with nothing told.
-    for (const [kind, order] of [
-      ['item', '(added only)'],
-      ['item', 'tell > hide'],
-      ['status', 'put on'],
+    for (const kind of NEVER_KINDS) expect(gm.hits.some((h) => h.kind === kind), `the GM reads ${CANARIES[kind].what}`).toBe(true);
+    // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).
+    for (const [kind, order, told] of [
+      ['item', '(added only)', []],
+      ['item', 'tell', ['N', 'C']],
+      ['item', 'tell > spark', ['N']],
+      ['item', 'tell > hide', []],
+      ['item', 'all', ['N', 'C', 'P', 'D']],
+      ['item', 'all > hide', ['P']],
+      ['status', 'put on', []],
+      ['status', 'put on > show', ['S']],
     ] as const) {
       const outcome = orderOf(kind, order);
       expect(outcome, `${kind} ${order}`).toBeDefined();
-      expect([...outcome!.told], `${kind} ${order}`).toEqual([]);
+      expect([...outcome!.told].sort(), `${kind} ${order}`).toEqual([...told].sort());
     }
   });
 });
