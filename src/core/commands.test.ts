@@ -177,14 +177,14 @@ describe('a command’s log sentence (LW2, #1087)', () => {
 describe('a command’s undo kind (LW5, #1520)', () => {
   const withUndo = (name: string, ...undo: UndoKind[]) => defineCommand({ ...harmless, name, undo });
 
-  // Purpose: a command's own undo kinds land in the registry's lists, a command with two kinds in both, beside the
-  // names still in core's lists (until each module's ticket moves its own); a command with none is in neither, and
-  // with no command that splits a stack there is no split (core's list names none since LW8).
-  it('answers the commands’ own undo kinds with core’s names, each list sorted, and no split of its own', () => {
+  // Purpose: a command's own undo kinds land in the registry's lists, a command with two kinds in both, and nothing
+  // else (core's lists name nothing since LW11, #1526: each module's names moved to their definitions); a command with
+  // none is in neither, and with no command that splits a stack there is no split (core's list names none since LW8).
+  it('answers the commands’ own undo kinds alone, each list sorted, and no split of its own', () => {
     const registry = registryWith(withUndo('test.lightLantern', 'making'), withUndo('test.snuffLantern', 'deletion'), withUndo('test.burnLantern', 'making', 'deletion'), harmless);
     const kinds = registry.undoKinds();
-    expect(kinds.makings).toEqual(expect.arrayContaining(['test.lightLantern', 'test.burnLantern', 'request.send']));
-    expect(kinds.deletions).toEqual(expect.arrayContaining(['test.snuffLantern', 'test.burnLantern', 'request.answer']));
+    expect(kinds.makings).toEqual(['test.burnLantern', 'test.lightLantern']);
+    expect(kinds.deletions).toEqual(['test.burnLantern', 'test.snuffLantern']);
     expect(kinds.makings).not.toContain('test.snuffLantern');
     expect(kinds.deletions).not.toContain('test.lightLantern');
     expect([...kinds.makings, ...kinds.deletions]).not.toContain('test.harmless');
@@ -216,11 +216,6 @@ describe('a command’s undo kind (LW5, #1520)', () => {
   // Purpose: Undo's merge-back names one command, so a second split throws (core's list names none since LW8).
   it('refuses a second split', () => {
     expect(() => registryWith(withUndo('test.splitLantern', 'split'), withUndo('test.splitWick', 'split'))).toThrow(/Undo merges back only one/);
-  });
-
-  // Purpose: a name given on its definition and still in core's list is a move left half done, so the lists throw.
-  it('refuses a name both on its definition and still in core’s lists', () => {
-    expect(() => registryWith(withUndo('request.send', 'making')).undoKinds()).toThrow(/still in core's undo lists/);
   });
 });
 

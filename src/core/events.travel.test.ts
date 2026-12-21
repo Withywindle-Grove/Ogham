@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../app/commandRegistry.ts';
 import { describeEntry, groupEntries, type LogEvent, type LogNames } from './events.ts';
 
 // An answer to a request that moved the group's travel row, in plain words. Invented names only. Travel's own lines
-// moved to the expedition module with their cases (src/modules/expedition/travelLog.test.ts; LW7, #1522).
+// moved to the expedition module with their cases (src/modules/expedition/travelLog.test.ts; LW7, #1522). The
+// answer's line moved to the requests module (LW11, #1526), so these read the app's registry, as the log does; the
+// file moves beside the module at LW12 (a cloud thread cannot delete a test file).
+const registry = createAppRegistry();
 const names: LogNames = {
   me: 'user-sam',
   people: new Map([
@@ -44,7 +48,7 @@ const travel = (type: string, before: Record<string, unknown> | null, after: Rec
 describe('answering a request in the log', () => {
   const answer = (yes: boolean) => ({ kind: 'secretActivity', text: 'Scout ahead', actor_id: 'actor-reed', answer: { kind: 'yesNo', yes, turns: 0, note: '' } });
   const withNames = { ...names, characters: new Map([['actor-reed', 'Reed']]) };
-  const sayNamed = (...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, withNames);
+  const sayNamed = (...events: LogEvent[]) => describeEntry(groupEntries(events)[0]!, withNames, registry);
 
   // Purpose: a Yes to a secret activity names the activity and the points it cost, from the travel row's change.
   it('a Yes to a secret activity reads the activity and its cost', () => {
