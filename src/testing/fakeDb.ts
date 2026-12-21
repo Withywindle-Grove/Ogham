@@ -19,6 +19,7 @@ import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
+import { eventReadable, inGroupThen, revealedEvent } from './fakeDb/eventsRead.ts';
 
 type Row = Record<string, unknown>;
 
@@ -27,9 +28,6 @@ const MAX_ROWS = 1000;
 
 // Like the database (fm-1): the travel commands whose lines are their group's.
 const TRAVEL_GROUP_LINES = ['travel.dayStart', 'travel.move', 'travel.setBudget', 'travel.forceMarch', 'travel.spendDay'];
-/** Like the reading rules (fm-1): a group's line or note is read by the players who were in the group when it was written. */
-const inGroupThen = (row: Record<string, unknown>, userId: string | null) =>
-  row.audience === 'group' && Array.isArray(row.group_user_ids) && userId !== null && row.group_user_ids.includes(userId);
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
 /** What postgrest answers for a request whose signal was aborted before it went: nothing sent, nothing changed. */
@@ -375,13 +373,7 @@ export function createFakeDb(): FakeWorld {
   // The next log number: past every line already in the log, so lines a page seeded by hand (the layout page's
   // event-1 to event-5) are never numbered or named twice (the duplicate key event-5 on #741's pictures).
   const nextSeq = () => (seq = Math.max(seq, ...tables.events.map((e) => Number(e.seq) || 0)) + 1);
-  const mayRead = (event: Row, userId: string | null) =>
-    tables.members.some(
-      (m) =>
-        m.campaign_id === event.campaign_id &&
-        m.user_id === userId &&
-        (m.base_role === 'gm' || (revealedEvent(tables, event) && (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === userId) || inGroupThen(event, userId)))),
-    );
+  const mayRead = (event: Row, userId: string | null) => eventReadable(tables, event, userId);
   // The character's player, for a seen mark's lines (like private.log_audience_finds_seen); null for a party's or the GM's.
   const markOwner = (row: Row): string | null => {
     const actor = tables.actors.find((a) => a.id === row.actor_id);
@@ -8391,17 +8383,7 @@ class Query implements PromiseLike<Result> {
       this.tables.campaign_pack_secrets = this.tables.campaign_pack_secrets.filter((row) => !gone.has(row.id));
       return { data: rows.map((row) => ({ ...row })), error: null };
     }
-    if (this.table === 'events') {
-      rows = rows.filter((event) =>
-        this.tables.members.some(
-          (m) =>
-            m.campaign_id === event.campaign_id &&
-            m.user_id === this.me() &&
-            (m.base_role === 'gm' ||
-              (revealedEvent(this.tables, event) && (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === this.me()) || inGroupThen(event, this.me())))),
-        ),
-      );
-    }
+    if (this.table === 'events') rows = rows.filter((event) => eventReadable(this.tables, event, this.me()));
     // Like the access rules (M5 step 6): members read the public reminders and the revealed check results only.
     if (this.table === 'reminders') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.is_public === true && !row.undone));
     if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone));
@@ -8733,15 +8715,4 @@ function readTag(headers: Headers): { type: string; level: string; requestId: st
   } catch {
     return null;
   }
-}
-
-
-/** Like the database (M5 step 6): a line kept for Downtime reaches members once the campaign has gone into Downtime after it. */
-function revealedEvent(tables: FakeWorld['tables'], event: Row): boolean {
-  if (event.reveal_at !== 'downtime') return true;
-  // A revealed check result's lines (open, in Downtime, or by the GM's hand).
-  if (event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && r.revealed && !r.undone)) return true;
-  return tables.events.some(
-    (d) => d.campaign_id === event.campaign_id && Number(d.seq) > Number(event.seq) && d.target_table === 'campaigns' && (d.after as Row | null)?.mode === 'downtime',
-  );
 }
