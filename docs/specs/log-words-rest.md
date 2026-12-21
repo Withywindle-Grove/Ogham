@@ -17,7 +17,7 @@ Nothing a person sees changes: every sentence reads word for word as today, and 
 
 ## Problem Statement
 
-**Core still holds the modules' words.** `describeEntry` is about 1,530 lines of a 2,302-line core file. Its main switch has 218 case labels. Only 18 are core's own (`campaign.*`, `company.*`, `invite.*`, `member.*`, `note.*`, `event.undo`). The rest word the inventory, characters, expedition, library and requests modules' lines. So each loop that adds a command to those modules can still meet a conflict in this one file, and core knows each module's rows (against the spirit of hard rule 6).
+**Core still holds the modules' words.** `describeEntry` is about 1,530 lines of a 2,302-line core file. Its main switch has 218 case labels. Only 21 are core's own (`campaign.*`, `company.*`, `invite.*`, `member.*`, `note.*`, `event.undo`). The rest word the inventory, characters, expedition, library and requests modules' lines. So each loop that adds a command to those modules can still meet a conflict in this one file, and core knows each module's rows (against the spirit of hard rule 6).
 
 **Core names about 90 module commands for Undo.** `UNDOABLE_DELETIONS`, `UNDOABLE_MAKINGS` and `UNDOABLE_SPLIT` (`src/core/undo.ts`) list module command names by hand. A new command that makes a row must be added there, in the database's lists, and in the stand-in database; nothing on the command says so.
 
