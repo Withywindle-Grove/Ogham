@@ -1,14 +1,12 @@
 // Reading the event log: loading entries a person may see (the database's rules decide), grouping everything
 // one action did into one line, and saying each line in plain words. Live updates come through Realtime.
 import type { Db } from './supabase.ts';
-import { shownWords } from './storedWords.ts';
 import type { LogLevel } from './eventTags.ts';
 import { readsChanged } from './readFetch.ts';
 import { MOVE_ON_WORDS, WAY_LOG_WORDS } from './moveWords.ts';
 import { isJoin } from './undo.ts';
 import type { UndoKinds } from './commands.ts';
 import { chargeUnitOf } from './chargeUnit.ts';
-import { ENCUMBRANCE_WORDS, isEncumbranceMode } from './campaignSettings.ts';
 import { possessive, shownPlaceName, STASH_NAME, withThe } from './nameWords.ts';
 
 export interface LogEvent {
@@ -535,20 +533,6 @@ function hiddenAgainPhrase(fact: string, item: string, details: Record<string, u
   return `what was told about ${withThe(item)}`;
 }
 
-/** What a "setting rules updated" line lists, from every part of it this person can see (the GM sees more). */
-export function packUpdateLists(entry: LogEntry): { added: string[]; changed: string[]; removed: string[] } {
-  const lists = { added: [] as string[], changed: [] as string[], removed: [] as string[] };
-  for (const event of entry.events) {
-    if (event.type !== 'library.update') continue;
-    for (const part of ['added', 'changed', 'removed'] as const) {
-      const names = event.after?.[part];
-      // The names as stored (a patch's keeps " · "), as a person reads them.
-      if (Array.isArray(names)) lists[part].push(...names.map((n) => shownWords(String(n))));
-    }
-  }
-  return lists;
-}
-
 /** The caller (mc-76; S12), when a campaigns write changed it: the new caller's id, null for none; undefined if unchanged. */
 function callerChanged(entry: LogEntry): string | null | undefined {
   const write = entry.events.find((e) => e.targetTable === 'campaigns');
@@ -884,13 +868,6 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       const back = 'hp_current' in after ? ` (back to ${String(after.hp_current ?? 'full')})` : '';
       return by(`undid a change to ${possessive(character())} ${listWords(changedWords(after))}${back}`);
     }
-    // Got it (K20, pk-13): a verbose line, read by the character's player and the GM alone, in the Pack's voice (the
-    // character's name, never the player's). Words not given in the brief: the status file's question.
-    // Got it on a call (P7, p7-1): a verbose line, its player's and the GM's alone. Words of the builder's, for Francis.
-    // Its author is never empty when written (only a signed-in player can mark), so an empty one means that player's
-    // account was deleted since (#77 ⚑ 1, Francis, 24 Nov): "A former player …". A name not loaded stays "Someone".
-    case 'hook.seen':
-      return main.actorUserId === null ? 'A former player marked a call as seen.' : by('marked a call as seen');
     // Requests (M5 step 12): a player asks, the GM answers; the requester reads their own lines, the GM every one.
     case 'request.send': {
       const made = entry.events.find((e) => e.targetTable === 'requests' && e.before === null)?.after ?? after;
@@ -1012,54 +989,6 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       return by(`renamed the party ${String(before.name)} to ${String(after.name)}`);
     case 'company.delete':
       return by(`deleted the party ${thing(names.companies, 'a party')}`);
-    case 'library.update': {
-      const lists = packUpdateLists(entry);
-      const to = String(after.to_version ?? '');
-      const from = String(after.from_version ?? '');
-      const versions = from || to ? ` ${from || '?'} → ${to || '?'}` : '';
-      const counts = [lists.added.length > 0 ? `${lists.added.length} added` : '', `${lists.changed.length} changed`, `${lists.removed.length} removed`];
-      return `Setting rules updated: ${pack()}${versions} (${counts.filter(Boolean).join(', ')}).`;
-    }
-    case 'rules.attach': {
-      const kept = ruleGroupsChanged(entry).added;
-      return by(`added the setting rules ${pack()}${kept.length > 0 ? `; a new choice for ${kept.join(', ')} waits for you` : ''}`);
-    }
-    case 'rules.setOptions': {
-      // One change may move several packs' choices (an add-on its parent hides, a preset; A1, A8) and the load method (A3).
-      const links = entry.events.filter((e) => e.targetTable === 'campaign_packs');
-      const packNames = [...new Set(links.map((e) => String(e.after?.pack_name ?? e.before?.pack_name ?? '') || named(names.packs, e.targetId, 'setting rules')))];
-      const packs = packNames.length > 1 ? `${packNames.slice(0, -1).join(', ')} and ${packNames[packNames.length - 1]}` : pack();
-      const write = entry.events.find((e) => e.targetTable === 'campaigns');
-      const modeOf = (row: Record<string, unknown> | null) => {
-        const settings = row?.settings as { encumbrance?: { mode?: unknown } } | undefined;
-        return isEncumbranceMode(settings?.encumbrance?.mode) ? settings.encumbrance.mode : null;
-      };
-      const mode = write ? modeOf(write.after) : null;
-      const load = mode && mode !== modeOf(write!.before) ? `; the load method is now ${ENCUMBRANCE_WORDS[mode].name}` : '';
-      return by(`changed the optional rules of ${packs}${load}`);
-    }
-    case 'rules.detach': {
-      const fallen = ruleGroupsChanged(entry).removed;
-      return by(`removed the setting rules ${pack()} from the campaign${fallen.length > 0 ? `; the choice for ${fallen.join(', ')} falls back to the next pack` : ''}`);
-    }
-    case 'rules.reorder':
-      return by(`moved the setting rules ${pack()} ${Number(after.priority) > Number(before.priority) ? 'up' : 'down'}`);
-    case 'rules.prefer': {
-      const was = (before.overrides ?? {}) as Record<string, unknown>;
-      const now = (after.overrides ?? {}) as Record<string, unknown>;
-      const added = Object.keys(now).find((key) => !(key in was));
-      if (added) return by(`chose ${pack()} for ${String(now[added])}, whatever the order`);
-      const removed = Object.keys(was).find((key) => !(key in now));
-      return by(`let the order of the setting rules decide ${removed ? String(was[removed]) : 'an entry'} again`);
-    }
-    case 'homebrew.save':
-      return main.before === null ? by(`added ${entryName()} to the campaign’s homebrew`) : by(`changed ${entryName()} in the campaign’s homebrew`);
-    case 'homebrew.delete':
-      return by(`removed ${entryName()} from the campaign’s homebrew`);
-    case 'rules.homebrew':
-      return by('started the campaign’s homebrew');
-    case 'library.delete':
-      return by(`deleted the setting rules ${pack()} from ${who === 'You' ? 'your' : 'their'} library, so they’re no longer in this campaign`);
   }
 
   // A change made outside the app's commands: say what changed, plainly.

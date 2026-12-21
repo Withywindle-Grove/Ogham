@@ -20,6 +20,7 @@ import type { Db } from './supabase.ts';
 // (places, travel, camp, weather, ways and doors, the dungeon maps). LW8 moved the inventory module's (Drop, Use one up,
 // Empty… → Drop all, Give to → Other…, the GM declining a one-off, and the split). LW9 moved the characters module's (a
 // sheet change asked for, a draft's race or class changed, party XP and the level-up loop's records).
+// LW10 moved the library module's (a call to adventure sent, a rumour given).
 
 /**
  * The deletions that can be undone (ruled 2026-10-25): Drop, Empty… → Drop all, Give to → Other…, and the GM
@@ -53,10 +54,6 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   'request.send', 'request.ask',
   // M5b step 6e: a lodging from the town's list picked (its request row, answered at once).
   'town.stay',
-  // Calls to adventure (dec-12 piece B): a hook sent to a character or the party (Undo marks the send undone).
-  'hook.send',
-  // A rumour (dec-12 piece E): a row's words given to a character or the party (Undo marks the give undone).
-  'rumour.give',
   // A shop's stock (W12): a first answer for a thing that day makes its row (Undo marks it undone; it reads as its default).
   'stock.set',
 ];

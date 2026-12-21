@@ -9,6 +9,7 @@
 //   * A card's heading from the send's kind (p7-4), never from the name an older give still carries.
 import { defineCommand, fromError, isGm, isMember, ok, failed, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
+import { callSeenSentence } from './libraryLog.ts';
 
 /** A send as a player's card needs it. */
 export interface CallSend {
@@ -74,6 +75,7 @@ export interface MarkCallSeenInput {
  */
 export const markCallSeen = defineCommand({
   name: 'hook.seen',
+  describe: callSeenSentence,
   log: 'verbose',
   target: (input: MarkCallSeenInput) => input.send,
   allowed: (user: CurrentUser, send: CallSendRef) =>

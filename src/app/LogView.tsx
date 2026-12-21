@@ -7,7 +7,6 @@ import {
   loadLogNames,
   loadTurnLineNames,
   turnLineIds,
-  packUpdateLists,
   shownInLog,
   undoTarget,
   watchLog,
@@ -16,6 +15,7 @@ import {
   type LogNames,
 } from '../core/events.ts';
 import { addNote, editNote, loadNotes, type Note } from '../core/notes.ts';
+import { packUpdateLists } from '../modules/library/libraryLog.ts';
 import { loadParty, type PartyMember } from '../core/party.ts';
 import type { Db } from '../core/supabase.ts';
 import { cameBackText, mayUndo, undoChange, undoOffered, type CameBack } from '../core/undo.ts';

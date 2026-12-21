@@ -142,6 +142,9 @@ export interface GivenRumour {
 /** Who hears it? (rumour.give): the GM gives a rumour's words to a character or to the party. Logged; Undo marks it undone. */
 export const giveRumour = defineCommand({
   name: 'rumour.give',
+  // A rumour (dec-12 piece E): a row's words given to a character or the party (Undo marks the give undone). The
+  // database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: GiveRumourInput) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
