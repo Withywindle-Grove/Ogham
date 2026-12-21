@@ -32,6 +32,7 @@ These hold for every role that cuts the book into entries ([`places.md`](places.
 - **Hidden items:** [Hidden and unidentified items](../../../../docs/07-content-packs.md#hidden-and-unidentified-items).
 - A reading doubt: build it on your suggestion and list it in your hand-back (the entry's id, its page, the question and your suggestion) for the section's batch ([`SKILL.md`](../SKILL.md), §5).
 - **A setting's conversion targets:** as you read each rules area, hand the Pack Creator one line for the answers file's conversion section ([`answers.md`](../answers.md)).
+- **The Scene redesign** ([`scene-redesign-pack-2026-12-21.md`](../../../../docs/design/rulings/scene-redesign-pack-2026-12-21.md)): area and region rules word for word, with the encounter rule's frequency and die and its modifier tables (G-306); encounter rules at the level the book sets them, the narrowest winning (G-307); a hoard line with several kinds split into one stack per kind (G-309); a magic item split into its true name and each property, with the plain face name players see first (G-311). Build the fields once 07 names them; until then list each in your hand-back.
 
 ## Before handing back
 
