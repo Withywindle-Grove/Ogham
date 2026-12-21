@@ -18,7 +18,9 @@ import type { Db } from './supabase.ts';
 // expeditions, reminders, checks, statuses, groups, table pins, encounters and the dungeon turn) to their definitions;
 // the comments below still say why each kind of name is undoable. LW7 moved the rest of the expedition module's names
 // (places, travel, camp, weather, ways and doors, the dungeon maps). LW8 moved the inventory module's (Drop, Use one up,
-// Empty… → Drop all, Give to → Other…, the GM declining a one-off, and the split).
+// Empty… → Drop all, Give to → Other…, the GM declining a one-off, and the split). LW9 moved the characters module's (a
+// sheet change asked for, a draft's race or class changed, party XP and the level-up loop's records).
+// LW10 moved the library module's (a call to adventure sent, a rumour given).
 
 /**
  * The deletions that can be undone (ruled 2026-10-25): Drop, Empty… → Drop all, Give to → Other…, and the GM
@@ -31,9 +33,6 @@ export const UNDOABLE_DELETIONS: readonly string[] = [
   'request.answer',
   // M5b step 6e: a sale accepted takes the item out of the pack in the same request.
   'request.reply',
-  // A draft's race or class changed from the review (M5b step 0c follow-up C, cf-7): the kit, shop and trait gear
-  // leaves the pack (the money refunded on the record); Undo puts it back with the row.
-  'creation.redo',
 ];
 
 /**
@@ -55,22 +54,8 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   'request.send', 'request.ask',
   // M5b step 6e: a lodging from the town's list picked (its request row, answered at once).
   'town.stay',
-  // The full sheet revised (B6): a sheet change asked for (Undo marks the request undone).
-  'sheet.requestChange',
-  // Calls to adventure (dec-12 piece B): a hook sent to a character or the party (Undo marks the send undone).
-  'hook.send',
-  // A rumour (dec-12 piece E): a row's words given to a character or the party (Undo marks the give undone).
-  'rumour.give',
   // A shop's stock (W12): a first answer for a thing that day makes its row (Undo marks it undone; it reads as its default).
   'stock.set',
-  // The level-up loop (LU2, #824): a party XP line added, a level or XP given, and a share-out's records (Undo marks
-  // each undone; 20261211050000 lists them too).
-  'xp.addToParty', 'xp.give', 'xp.shareOut',
-  // LU7 (#830): a given level, a training asked (and its request), a mentor marked or shown that was not on the list, and
-  // a level's record (Undo marks each undone; 20261211200000 lists them too). A level's garb lines (LU12a, #1329;
-  // deletion exception 5) are removed by its Undo while untouched (private.undo_body's level.confirm branch,
-  // 20261217180000), and refuse it once used.
-  'level.give', 'training.ask', 'mentor.mark', 'mentor.show', 'level.confirm',
 ];
 
 /**

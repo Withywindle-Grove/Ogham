@@ -15,6 +15,7 @@ import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
 import { packWasUpdated } from './packUpdated.ts';
 import { withStoredLists } from './storedLists.ts';
+import { packDeleteSentence, packUpdateSentence } from './libraryLog.ts';
 
 export interface LibraryPack {
   id: string;
@@ -286,6 +287,7 @@ export async function loadPackUses(db: Db, packId: string): Promise<{ campaignId
  */
 export const deletePack = defineCommand({
   name: 'library.delete',
+  describe: packDeleteSentence,
   target: (input: { packId: string; ownerUserId: string }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
   run: async (db, _user, input) => fromWrite(await db.from('packs').delete().eq('id', input.packId).select('id')),
@@ -312,6 +314,7 @@ export interface PackUpdated {
  */
 export const updatePack = defineCommand({
   name: 'library.update',
+  describe: packUpdateSentence,
   target: (input: { packId: string; ownerUserId: string; pack: ReadPack; kept?: readonly PackEntry[]; undoes?: string }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
   run: async (db, user, input, meta): Promise<CommandResult<PackUpdated>> => {

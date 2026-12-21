@@ -9,6 +9,7 @@ import { defineCommand, fromError, isGm, isMember, ok, failed, type CommandResul
 import type { LogEvent } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from './commands.ts';
+import { seenFindsSentence } from './characterLog.ts';
 
 /**
  * Got it: the character's own player marks its finds as seen, now (the server's time). Allowed only for the
@@ -17,6 +18,7 @@ import { toCharacterRef, type CharacterRef } from './commands.ts';
  */
 export const markFindsSeen = defineCommand({
   name: 'character.seenFinds',
+  describe: seenFindsSentence,
   log: 'verbose',
   target: (input: { character: CharacterRef }) => input.character,
   allowed: (user: CurrentUser, character: CharacterRef) =>

@@ -120,7 +120,7 @@ describe('Got it on a call, on the stand-in database (p7-1 to p7-3)', () => {
       world.signInAs(who.id);
       const log = await loadLog(world.db, campaign, { verbose: true });
       const names = await loadLogNames(world.db, campaign, who.id);
-      expect(groupEntries(log!.events).map((e) => describeEntry(e, names))).toContain(words);
+      expect(groupEntries(log!.events).map((e) => describeEntry(e, names, createAppRegistry()))).toContain(words);
     }
   });
 

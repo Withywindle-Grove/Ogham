@@ -8,6 +8,7 @@
 import { defineCommand, failed, fromError, fromWrite, isGm, isMember, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { PIN_KEY_LIMIT, PIN_LIMIT, PIN_LIMIT_WORDS, readPins, type Pin, type PinKind } from './playState.ts';
+import { movePinSentence, pinSentence } from './characterLog.ts';
 
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
 const mayChange = (user: { id: string } & Parameters<typeof isGm>[0], character: Target) =>
@@ -22,6 +23,7 @@ const mayChange = (user: { id: string } & Parameters<typeof isGm>[0], character:
  */
 export const pinToAtHand = defineCommand({
   name: 'character.pin',
+  describe: pinSentence,
   log: 'simple',
   target: (input: { character: Target; kind: PinKind; key: string; pinned: boolean; at?: number }) => input.character,
   allowed: (user, character) => mayChange(user, character),
@@ -55,6 +57,7 @@ export const pinToAtHand = defineCommand({
  */
 export const movePin = defineCommand({
   name: 'character.movePin',
+  describe: movePinSentence,
   log: 'verbose',
   target: (input: { character: Target; key: string; at: number }) => input.character,
   allowed: (user, character) => mayChange(user, character),
