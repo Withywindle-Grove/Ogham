@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 96, the Give sheet's main button beside Not now (game feedback items 5 and 14). Drawn 2026-12-21 on the real screen; waiting for Francis.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on pages 90 and 93. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Page 96: Give and Move sheets: the main button beside Not now, always in view</h1>
+<div class="note"><p><b>Waiting for Francis.</b> You ruled on 21 Dec at 00:40 UTC: the main button goes beside Not now at the bottom, on every width, and it stays in view. This page draws that ruling. The tablet frames (96-1A) are yours to approve. The phone frames (96-P1) are Claude's.</p>
+<p><b>How it was drawn.</b> The real Give sheet on the layout page's invented campaign, changed by a script. Six invented people were added to the list, as at your table, one with a very long name. The dashed blue line only marks what is new; it is not in the app.</p>
+<p><b>What changes.</b> The top button goes. One foot row stays at the sheet's bottom while the list scrolls: Not now at the left, the accent at the right. This is the foot the app already uses for Undo and the accent (<code>.sheet-foot--split</code>, page 67). On a phone the accent takes the rest of the row. One code part draws Give, Move and Drop (<code>MoveSheet</code>, <code>src/app/ItemMoves.tsx</code>), so this one drawing covers all three.</p></div>
+
+<h2>96-1 · As built: on a long list the Give button scrolls away</h2>
+<div class="row" data-frame="96-1"><div class="frame half"><p class="cap">96-1 · as built · light · 1180 · scrolled to the end: only Not now shows</p><img src="png/96-1-built-1180-light.png" alt="Give sheet scrolled down with only a Not now button at the bottom"></div><div class="frame phone"><p class="cap">96-1 · as built · phone 375 · the phone bar should stay at the bottom, but it scrolls with the list</p><img src="png/96-P1-built-mid-375-light.png" alt="Phone Give sheet with the Give bar part way down the list and Not now under it"></div></div>
+<p class="cap">Found while drawing: the phone has the same fault. Its bar is sticky, but it sits in a wrapper that is exactly as tall as the bar, so it cannot stick (measured: bar and wrapper both 667 to 748 px). The new foot must be a direct child of the sheet's scrolling part.</p>
+
+<h2>96-1A · New: Not now and the accent in one foot, always in view (tablet)</h2>
+<div class="row" data-frame="96-1A"><div class="frame half"><p class="cap">96-1A · light · 1180 · as it opens</p><img src="png/96-1A-top-1180-light.png" alt="Give sheet with Not now and Give 18 to Party Stash in one foot row"></div><div class="frame half"><p class="cap">96-1A · dark · 1180 · as it opens</p><img src="png/96-1A-top-1180-dark.png" alt="The same, dark"></div><div class="frame half"><p class="cap">96-1A · light · 1180 · scrolled to the end: the foot stays</p><img src="png/96-1A-scrolled-1180-light.png" alt="Scrolled Give sheet with the foot still at the bottom"></div><div class="frame half"><p class="cap">96-1A · dark · 1180 · scrolled to the end</p><img src="png/96-1A-scrolled-1180-dark.png" alt="The same, dark"></div><div class="frame half"><p class="cap">96-1A · 1024 · scrolled</p><img src="png/96-1A-1024-light.png" alt="Give sheet at 1024 px with the foot at the bottom"></div><div class="frame half"><p class="cap">96-1A · messy data: a 52-letter name; the accent wraps, Not now stays on one line</p><img src="png/96-1A-long-1180-light.png" alt="Give sheet with a two-line Give button naming a long name"></div></div>
+
+<h2>96-P1 · New: the phone (Claude's to approve)</h2>
+<div class="row" data-frame="96-P1"><div class="frame phone"><p class="cap">96-P1 · phone 375 · light</p><img src="png/96-P1-375-light.png" alt="Phone Give sheet with Not now and Give in one row at the bottom"></div><div class="frame phone"><p class="cap">96-P1 · phone 375 · dark</p><img src="png/96-P1-375-dark.png" alt="The same, dark"></div><div class="frame phone"><p class="cap">96-P1 · messy data: the long name wraps to four lines</p><img src="png/96-P1-long-375-light.png" alt="Phone Give sheet with a four-line Give button"></div></div>
+
+<h2>Critique (impeccable critique and audit, by Claude)</h2>
+<div class="note"><ol>
+<li>Fixes the fault: the accent is in view on every width and at every scroll place (96-1A, 96-P1).</li>
+<li>Same look as an existing foot (<code>.sheet-foot--split</code>: plain at the start, accent at the end), so no new part.</li>
+<li>Focus order changes: Not now now comes before the accent. Escape and ✕ still close.</li>
+<li>The phone loses its full-width accent; it still fills the row's rest (about 250 px), above 44 px tall, 8 px from Not now.</li>
+<li>Messy data: a very long name makes a four-line accent on a phone (96-P1, last). Claude keeps it: names this long are rare, and the words still name who gets it.</li>
+<li>Not checked here: the phone keyboard. With "Someone outside the party" typed, the foot must ride above the keyboard, as the phone bar's rule says (docs/06 §1). The builder's layout check covers it.</li>
+<li>Contrast and colours are the built ones; nothing new.</li>
+</ol>
+<p><b>Phone frames approved by Claude</b> on 2026-12-21, after this audit: 375 px, 44 px targets, both modes, long name.</p></div>
+</body>
+</html>
