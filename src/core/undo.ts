@@ -20,20 +20,18 @@ import type { Db } from './supabase.ts';
 // (places, travel, camp, weather, ways and doors, the dungeon maps). LW8 moved the inventory module's (Drop, Use one up,
 // Empty… → Drop all, Give to → Other…, the GM declining a one-off, and the split). LW9 moved the characters module's (a
 // sheet change asked for, a draft's race or class changed, party XP and the level-up loop's records).
-// LW10 moved the library module's (a call to adventure sent, a rumour given).
+// LW10 moved the library module's (a call to adventure sent, a rumour given). LW11 moved the requests module's (a
+// request sent, answered or replied to, escape rolls asked for, a lodging picked, a shop's stock set): core's lists are
+// empty, and go at LW12.
 
 /**
  * The deletions that can be undone (ruled 2026-10-25): Drop, Empty… → Drop all, Give to → Other…, and the GM
  * declining a one-off; and (M5 step 7, ruled M5-9) a light used up as the clock moves (any of the clock's moves, and
  * the burnout line itself, which is part of that move) or the last fuel item a Refill used. The database keeps the
- * same list (public.undoable_deletions; a test checks they match).
+ * same list (public.undoable_deletions; a test checks they match). None in core's list now: each module names its own
+ * on its commands' definitions (LW6 to LW11).
  */
-export const UNDOABLE_DELETIONS: readonly string[] = [
-  // The GM's answer to a request may move the clock (a Describe… with a cost in turns; M5 step 12).
-  'request.answer',
-  // M5b step 6e: a sale accepted takes the item out of the pack in the same request.
-  'request.reply',
-];
+export const UNDOABLE_DELETIONS: readonly string[] = [];
 
 /**
  * The move whose split-off part Undo merges back (part of a stack given inside the party or put somewhere; ruled
@@ -48,15 +46,10 @@ export const UNDOABLE_SPLIT: string | null = null;
  * entering the weather (M5b), or adding a status (+ Status, and Push on's rest condition; M5 step 9); moving a group
  * to a place, a split or a Join up (which can give a group its place; M5 step 11); a request
  * sent or asked (M5 step 12); the shows a return visit brings back (M5b g2b, place.backAt: Undo hides them all).
- * The database keeps the same list (public.undoable_makings; a test checks they match).
+ * The database keeps the same list (public.undoable_makings; a test checks they match). None in core's list now: each
+ * module names its own on its commands' definitions (LW6 to LW11).
  */
-export const UNDOABLE_MAKINGS: readonly string[] = [
-  'request.send', 'request.ask',
-  // M5b step 6e: a lodging from the town's list picked (its request row, answered at once).
-  'town.stay',
-  // A shop's stock (W12): a first answer for a thing that day makes its row (Undo marks it undone; it reads as its default).
-  'stock.set',
-];
+export const UNDOABLE_MAKINGS: readonly string[] = [];
 
 /**
  * Core's lists alone, the default of `mayUndo` and `isJoin` until LW12 (tests that call them with two parts). The app
