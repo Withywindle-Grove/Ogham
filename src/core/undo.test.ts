@@ -55,23 +55,14 @@ describe('mayUndo', () => {
     expect(mayUndo('session.end', [made('s')], kinds)).toBe(false);
   });
 
-  // Purpose (LW5, #1520): mayUndo reads the lists it is given, not core's: a kind only those lists name is undoable,
-  // and a kind core's lists name but those lists leave out is not.
+  // Purpose (LW5, #1520; LW12, #1527): mayUndo reads only the lists it is given (a required part; core keeps none): a
+  // kind those lists name is undoable, and a kind they leave out is not.
   it('reads the undo lists it is given', () => {
     const lantern: UndoKinds = { makings: ['test.lightLantern'], deletions: ['test.snuffLantern'], split: null };
     expect(mayUndo('test.lightLantern', [made('l')], lantern)).toBe(true);
     expect(mayUndo('test.snuffLantern', [removed('l')], lantern)).toBe(true);
     expect(mayUndo('session.start', [made('s')], lantern)).toBe(false);
     expect(mayUndo('inventory.move', [change('a'), made('b'), change('b')], lantern)).toBe(false);
-  });
-
-  // Purpose (LW5, #1520): left out, the lists are core's own (until LW12), so a two-part call reads core's names only:
-  // every module's names left core's lists for their definitions (the split at LW8, #1523; the requests' at LW11,
-  // #1526), so a request sent or a split read with core's lists alone is not undoable.
-  it('reads core’s own lists when given none, which name nothing now', () => {
-    expect(mayUndo('request.send', [made('s')])).toBe(false);
-    expect(mayUndo('inventory.move', [change('a'), made('b'), change('b')])).toBe(false);
-    expect(mayUndo('test.lightLantern', [made('l')])).toBe(false);
   });
 });
 

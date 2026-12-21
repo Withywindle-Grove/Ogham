@@ -151,6 +151,9 @@ export function turnLineIds(events: readonly LogEvent[]): string[] {
 
 const UNDONE_KIND: Record<string, string> = { 'item.use': 'a use', 'inventory.remove': 'a drop', 'inventory.empty': 'a drop', 'inventory.giveAway': 'a gift', 'inventory.decline': 'a decline' };
 
+/** No undo lists: what a join is read against when the caller passes no registry (a test's own words; LW12). */
+const NO_UNDO_KINDS: UndoKinds = { makings: [], deletions: [], split: null };
+
 const PAGE = 60;
 
 const EVENT_COLUMNS = 'id, seq, type, level, actor_user_id, target_table, target_id, before, after, fiat, reason, reverts_event_id, request_id, created_at, group_number';
@@ -625,8 +628,6 @@ export interface LogWords {
   changedWords(values: Record<string, unknown>): string[];
   /** "a, b and c"; one word alone; "details" for none. */
   listWords(words: string[]): string;
-  /** A plain object (not null, not an array). */
-  isObj(value: unknown): value is Record<string, unknown>;
   /** The facts in `more` and not in `less`. */
   factsBetween(more: unknown, less: unknown): string[];
   /** The ruleKey group picks that changed in an entry's campaign settings write, as topics. */
@@ -673,7 +674,7 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
   const purseLines = entry.events.filter((e) => e.targetTable === 'purses');
   const carrier = (row: Record<string, unknown>) =>
     row.location_id ? withThe(named(names.places, row.location_id, STASH_NAME)) : named(names.characters, row.actor_id, 'a character');
-  // The undo lists, read once per entry and only by a line that asks whether a change is a join.
+  // The undo lists, read once per entry and only by a line that asks whether a change is a join; with no registry, none.
   let undoKinds: UndoKinds | undefined;
   // LW4: the helpers the cases of more than one module (or core's and a module's) use, made once per entry. A command's
   // sentence gets them, and core's own cases read them from here too, so there is one of each.
@@ -730,12 +731,11 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     },
     changedWords,
     listWords,
-    isObj,
     factsBetween,
     ruleGroupsChanged,
     coinMoved: () => purseLines.some((e) => coinChange(e).length > 0),
     carrier,
-    isJoin: (type, event) => isJoin(type, event, (undoKinds ??= sentences?.undoKinds?.())),
+    isJoin: (type, event) => isJoin(type, event, (undoKinds ??= sentences?.undoKinds?.() ?? NO_UNDO_KINDS)),
   };
   const { character, company, field, pack, entryName, item, counted, lightName, statusName } = words;
   const own = sentences?.sentenceOf(main.type)?.(entry, words);

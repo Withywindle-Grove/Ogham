@@ -12,7 +12,7 @@ export async function undoNewestFromLog(world: FakeWorld, user: CurrentUser, cam
   if (!event) throw new Error(`No ${type} event by ${user.id} to undo.`);
   const line = world.tables.events.filter((e) => e.id === event.id || (event.request_id && e.request_id === event.request_id && e.actor_user_id === event.actor_user_id));
   // The app's lists, as the log reads them (LogView passes registry.undoKinds()): a module's commands name their own
-  // undo kinds on their definitions (LW6 on), so core's lists alone no longer hold them.
+  // undo kinds on their definitions (LW6 on), and core keeps no lists of its own (LW12).
   const registry = createAppRegistry();
   if (!mayUndo(type, line.map((e) => ({ before: e.before, after: e.after, targetId: (e.target_id as string | null) ?? null })), registry.undoKinds())) {
     throw new Error(`The log offers no Undo on this ${type} line.`);

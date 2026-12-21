@@ -320,7 +320,7 @@ describe('the read, page by page', () => {
     };
     const rows = log.map((e) => ({ id: e.id, seq: e.seq, type: e.type, level: 'simple', actor_user_id: e.actorUserId, target_table: e.targetTable, target_id: e.targetId, before: e.before, after: e.after, fiat: false, reason: null, reverts_event_id: null, request_id: null, created_at: e.createdAt }));
     const db = { from: (table: string) => query(table === 'events' ? rows : [{ user_id: GM, base_role: 'gm' }]) } as unknown as Parameters<typeof loadStashHistory>[0];
-    const h = await loadStashHistory(db, 'campaign-1', { stashId: STASH, lineIds: ['line-2499'], clock: null, now: '2026-11-14T12:00:00.000Z' });
+    const h = await loadStashHistory(db, 'campaign-1', { stashId: STASH, lineIds: ['line-2499'], undoKinds: registry.undoKinds(), clock: null, now: '2026-11-14T12:00:00.000Z' });
     expect(asked.length).toBeGreaterThan(2);
     expect(h?.lastIn).toMatchObject({ lineId: 'line-2499' });
     expect(h?.rows.get('line-2499')).toMatchObject({ who: { gm: false, characterId: ASH } });
@@ -357,7 +357,7 @@ describe('through the stand-in database, as a player', () => {
     const take = await moveItem.run(world.db, as(tamPlayer), { line: { id: 'line-torches', carrier: carrier(null, null) }, to: carrier(tam, tamPlayer), qty: 2, of: 6 });
     expect(take.ok).toBe(true);
 
-    const h = await loadStashHistory(world.db, campaign, { stashId: stash, lineIds: ['line-torches'], clock: null, now: new Date().toISOString() });
+    const h = await loadStashHistory(world.db, campaign, { stashId: stash, lineIds: ['line-torches'], undoKinds: registry.undoKinds(), clock: null, now: new Date().toISOString() });
     expect(h).not.toBeNull();
     expect(whoWords(h!.rows.get('line-torches')!.who, new Map([[ash, 'Ash'], [tam, 'Tam']]))).toBe('Ash');
     expect(h!.lastOut).toMatchObject({ qty: 2, name: 'Torches' });
@@ -376,7 +376,7 @@ describe('through the stand-in database, as a player', () => {
     world.signInAs(tamPlayer);
     const own = await world.db.from('events').select('id').eq('campaign_id', campaign).in('target_table', ['inventory_lines']);
     expect(own.data).toEqual([]);
-    const h = await loadStashHistory(world.db, campaign, { stashId: stash, lineIds: ['line-torches'], clock: null, now: new Date().toISOString() });
+    const h = await loadStashHistory(world.db, campaign, { stashId: stash, lineIds: ['line-torches'], undoKinds: registry.undoKinds(), clock: null, now: new Date().toISOString() });
     expect(h).toEqual({ rows: new Map(), lastIn: null, lastOut: null, moves: [] });
   });
 });

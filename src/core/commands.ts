@@ -9,8 +9,6 @@ import { taggedDb, type LogLevel } from './eventTags.ts';
 import type { Db } from './supabase.ts';
 import type { Database } from './database.types.ts';
 import type { LogSentence, LogSentences } from './events.ts';
-// Core's undo lists, read only in undoKinds(), never at load: undo.ts imports this file too (safe; gone at LW12).
-import { UNDOABLE_DELETIONS, UNDOABLE_MAKINGS, UNDOABLE_SPLIT } from './undo.ts';
 
 export type BaseRole = 'gm' | 'player';
 
@@ -153,8 +151,7 @@ export interface CommandRegistry extends LogSentences {
    */
   registerKind(kind: string, parts: { describe?: LogSentence; undo?: readonly UndoKind[] }): void;
   /**
-   * The undo lists (LW5): the commands' and kinds' own `undo`, with the names core's lists (src/core/undo.ts) still
-   * hold until LW12. Throws for a name given both ways, or for a second split.
+   * The undo lists (LW5): the commands' and kinds' own `undo`, each sorted. Core keeps no list of its own (LW12).
    */
   undoKinds(): UndoKinds;
   has(name: string): boolean;
@@ -197,13 +194,7 @@ export function createRegistry(): CommandRegistry {
     }
     kinds.set(kind, { ...parts, undo });
   };
-  const withUndo = (kind: UndoKind) => [...kinds].flatMap(([name, parts]) => (parts.undo?.includes(kind) ? [name] : []));
-  // The registry's own names together with those still in core's list; a name in both is a move left half done.
-  const joined = (own: readonly string[], core: readonly string[]) => {
-    const twice = own.find((name) => core.includes(name));
-    if (twice) throw new Error(`"${twice}" names its undo kind on its definition and is still in core's undo lists.`);
-    return [...own, ...core].sort();
-  };
+  const withUndo = (kind: UndoKind) => [...kinds].flatMap(([name, parts]) => (parts.undo?.includes(kind) ? [name] : [])).sort();
   return {
     register(command) {
       if (commands.has(command.name)) throw new Error(`Command "${command.name}" is already registered.`);
@@ -220,12 +211,7 @@ export function createRegistry(): CommandRegistry {
       if (parts.undo) claimUndo(kind, parts.undo);
     },
     undoKinds() {
-      if (split !== null && UNDOABLE_SPLIT !== null) throw new Error(`"${split}" and "${UNDOABLE_SPLIT}" both split a stack: Undo merges back only one.`);
-      return {
-        makings: joined(withUndo('making'), UNDOABLE_MAKINGS),
-        deletions: joined(withUndo('deletion'), UNDOABLE_DELETIONS),
-        split: split ?? UNDOABLE_SPLIT,
-      };
+      return { makings: withUndo('making'), deletions: withUndo('deletion'), split };
     },
     sentenceOf: (kind) => kinds.get(kind)?.sentence,
     undoSentences: () => undoSentences,

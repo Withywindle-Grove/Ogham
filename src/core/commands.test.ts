@@ -178,8 +178,8 @@ describe('a command’s undo kind (LW5, #1520)', () => {
   const withUndo = (name: string, ...undo: UndoKind[]) => defineCommand({ ...harmless, name, undo });
 
   // Purpose: a command's own undo kinds land in the registry's lists, a command with two kinds in both, and nothing
-  // else (core's lists name nothing since LW11, #1526: each module's names moved to their definitions); a command with
-  // none is in neither, and with no command that splits a stack there is no split (core's list names none since LW8).
+  // else (core keeps no lists since LW12, #1527: each module's names moved to their definitions); a command with
+  // none is in neither, and with no command that splits a stack there is no split.
   it('answers the commands’ own undo kinds alone, each list sorted, and no split of its own', () => {
     const registry = registryWith(withUndo('test.lightLantern', 'making'), withUndo('test.snuffLantern', 'deletion'), withUndo('test.burnLantern', 'making', 'deletion'), harmless);
     const kinds = registry.undoKinds();
