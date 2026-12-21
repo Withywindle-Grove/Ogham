@@ -22,9 +22,16 @@ import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { ApprovalFold, BookTapTable, CreationStep, languageFoldLabel, EntryPanel, OtherRow, PickGroup, PickRow, type BookTapRow } from '../ui/creation.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 
 /** Above this many rows the list gets a search field (mockup creation/07). */
 const SEARCH_ABOVE = 12;
+
+/** The languages step's empty lines, the fact only (#1133 R4-55, Francis 2026-12-19: the how-to sentences went; Other says it). */
+export const LANGUAGE_WORDS = {
+  none: 'Your setting lists no other language.',
+  noMatch: 'No language by that name.',
+} as const;
 
 export function LanguagesStep({
   plan,
@@ -232,15 +239,15 @@ export function LanguagesStep({
             <label className="label" htmlFor={`${id}-search`}>
               Search languages
             </label>
-            <input id={`${id}-search`} className="field__input" type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input id={`${id}-search`} className="field__input" type="search" {...searchDone} autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
         )}
-        {plan.offered.length === 0 && <p className="creation-group__line">Your setting lists no other language. Type one with Other, or ask your GM.</p>}
+        {plan.offered.length === 0 && <p className="creation-group__line">{LANGUAGE_WORDS.none}</p>}
         {unnumbered > 0 && (
           // A hard `learnableBy` (cs-6) leaves languages out: said once, so the list isn't a mystery.
           <p className="creation-group__line">{`${unnumbered} ${unnumbered === 1 ? 'language your kind can’t learn is' : 'languages your kind can’t learn are'} left out.`}</p>
         )}
-        {plan.offered.length > 0 && shown.length === 0 && <p className="creation-group__line">No language by that name. Type it with Other.</p>}
+        {plan.offered.length > 0 && shown.length === 0 && <p className="creation-group__line">{LANGUAGE_WORDS.noMatch}</p>}
         {plan.die ? numbered.length > 0 && <BookTapTable die={plan.die} column="Language" label={`Rolled on ${plan.die}`} rows={numbered.map(tableRow)} multiple={plan.count !== 1} /> : folded(chosenOnly)}
         {!plan.die && typedRows}
         {!plan.die && other}

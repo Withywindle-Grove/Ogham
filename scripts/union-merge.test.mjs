@@ -47,3 +47,11 @@ describe('the decisions log merges by union', () => {
     expect(merged).not.toContain('<<<<<<<');
   });
 });
+
+describe('the fake-database drift report merges by union', () => {
+  // Purpose: the append-only drift report must not conflict on a main merge, so .gitattributes names it with merge=union.
+  it('names docs/health/fakedb-drift.md with merge=union in .gitattributes', () => {
+    const lines = readFileSync(attributes, 'utf8').split(/\r?\n/);
+    expect(lines).toContain('docs/health/fakedb-drift.md merge=union');
+  });
+});

@@ -150,7 +150,8 @@ describe('Roll for a name', () => {
     render(<Harness tables={[heron, keyed]} />);
     await user.click(screen.getByRole('button', { name: 'Roll for a name' }));
     const list = await screen.findByRole('dialog', { name: 'Roll for a name' });
-    expect(within(list).getByText('Two tables give names: open one.')).toBeTruthy();
+    // #1133 c, R4-53: no "Two tables give names: open one." line; the rows say it.
+    expect(within(list).queryByText(/tables give names/)).toBeNull();
     await user.click(within(list).getByRole('button', { name: /^Open Marsh surnames/ }));
     let sheet = await screen.findByRole('dialog', { name: 'Marsh surnames' });
     await user.click(within(sheet).getByRole('button', { name: 'Back' }));

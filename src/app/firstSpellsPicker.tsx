@@ -39,8 +39,11 @@ import { BookTapTable, EntryPanel, PickGroup, PickRow, type BookTapRow } from '.
 import { dieOf, RollRow as DieRoll } from '../ui/dice.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
+import { Dialog } from '../ui/Dialog.tsx';
+import { InfoButton } from '../ui/parts.tsx';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { listChangeWords, listTapped } from '../modules/characters/spellListPick.ts';
+import { searchDone } from '../ui/searchDone.ts';
 
 type Group = 'given' | 'choose' | 'roll' | 'cantrips' | LearnKey;
 /** A group the player picks from by ticking spells: Pick N, the cantrips, a Learned at level N. */
@@ -77,6 +80,11 @@ export type FirstSpellsPickerProps = {
 /** The body, the foot's hint, and the foot's actions: done checks every count and says what's missing. */
 export type FirstSpellsPicker = { body: ReactNode; hint: ReactNode; busy: boolean; done: () => void; later?: () => void };
 
+/** A first spell rolled on a table players can't read: the how-to, behind its group's ⓘ (#1133 R4-57, Francis 2026-12-19). */
+export function unsharedTableWords(from: string, table: string): string {
+  return `Your ${from} rolls for a first spell on a table this setting doesn't share with players ("${table}"). Roll it with your GM at the table; it can't be recorded on this step until the pack opens the table.`;
+}
+
 export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDone, onLater, onReturn, tables }: FirstSpellsPickerProps): FirstSpellsPicker {
   const id = useId();
   const toast = useToast();
@@ -88,6 +96,8 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
   // A spell list's entry, opened from its ⓘ (63-A1).
   const [listOpen, setListOpen] = useState<string | null>(null);
   const [query, setQuery] = useState<Record<string, string>>({});
+  // A table not shared with players, its how-to opened from its group's ⓘ (#1133 R4-57).
+  const [unshared, setUnshared] = useState<{ from: string; table: string } | null>(null);
   const keys = [plan.classId];
   const rows = rollRows(plan);
   // The known group's shortfall line (F45: powers and runes count by their list, sp-2: "Only 3 at this level in your
@@ -256,7 +266,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
             <label className="label" htmlFor={`${id}-${group}-search`}>
               Search spells
             </label>
-            <input id={`${id}-${group}-search`} className="field__input" type="search" autoComplete="off" value={query[group] ?? ''} onChange={(e) => setQuery({ ...query, [group]: e.target.value })} />
+            <input id={`${id}-${group}-search`} className="field__input" type="search" {...searchDone} autoComplete="off" value={query[group] ?? ''} onChange={(e) => setQuery({ ...query, [group]: e.target.value })} />
           </div>
         )}
         {shown.length === 0 && <p className="creation-group__line">No spell by that name.</p>}
@@ -285,7 +295,7 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
             ))}
           </PickGroup>
         )}
-        {plan.lists.length > 0 && !plan.listPicked && <p className="creation-group__line creation-group__line--waiting">The spells follow once a list is picked.</p>}
+        {/* #1133 R4-56 (Francis, 2026-12-19): "The spells follow once a list is picked." removed. */}
         {plan.note && <p className="creation-group__line">{plan.note}</p>}
         {plan.kindredNote && <p className="creation-group__line">{plan.kindredNote}</p>}
         {plan.given.length > 0 && (
@@ -308,8 +318,14 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
         {plan.rolls.map((g) =>
           g.unreadable ? (
             // The pack names a table this setting doesn't share with players (fs-1: a table players read says "gmOnly": false).
-            <PickGroup key={`roll:${g.tableId}`} title={fromWords(plan, g.from, 'Rolled at the table')} meta="not shared with players">
-              <p className="creation-group__line">Your {g.from} rolls for a first spell on a table this setting doesn't share with players ("{g.table}"). Roll it with your GM at the table; it can't be recorded on this step until the pack opens the table.</p>
+            // #1133 R4-57 (Francis, 2026-12-19): the how-to went behind an ⓘ beside the group's title.
+            <PickGroup
+              key={`roll:${g.tableId}`}
+              title={fromWords(plan, g.from, 'Rolled at the table')}
+              meta="not shared with players"
+              info={<InfoButton label="Rolled at the table" onOpen={() => setUnshared({ from: g.from, table: g.table })} />}
+            >
+              {null}
             </PickGroup>
           ) : (
             g.rows.length > 0 && <RolledTable key={`roll:${g.tableId}`} heading={plan.fromKindred ? `From your ${g.from}` : null} group={g} rows={g.rows.map((r) => tableRow(g.tableId, r))} />
@@ -342,6 +358,11 @@ export function useFirstSpellsPicker({ plan, picks, onPicks, title, level, onDon
         })}
         {panel}
         {listPanel}
+        {unshared && (
+          <Dialog label="Rolled at the table" onClose={() => setUnshared(null)}>
+            <p className="reading">{unsharedTableWords(unshared.from, unshared.table)}</p>
+          </Dialog>
+        )}
         {tip}
       </>
     ),

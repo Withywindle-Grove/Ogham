@@ -17,6 +17,12 @@ export type RestAnswer = 'resting' | 'pushing' | 'waiting';
 export const answerOf = (rest: CharacterRest | undefined): RestAnswer =>
   !rest ? 'waiting' : rest.chosenAt !== null ? 'resting' : rest.pushingAt !== null ? 'pushing' : 'waiting';
 
+/** Whether a character answered Rest or Push on at or after `from` (the countdown's start). */
+const answeredSince = (rest: CharacterRest | undefined, from: number): boolean => {
+  const at = rest?.chosenAt ?? rest?.pushingAt ?? null;
+  return at !== null && at >= from;
+};
+
 /** The words and symbol for an answer, as the GM's rows show it (B5: ☾ Resting · → Pushing on · … waiting). */
 export const ANSWER_WORDS: Record<RestAnswer, { symbol: string; words: string }> = {
   resting: { symbol: '☾', words: 'Resting' },
@@ -75,10 +81,18 @@ export function restFlows(input: {
     const forced = input.forcedGroups?.has(number) ?? false;
     const open = due || called !== null || forced;
     const stepsLeft = open ? 0 : Math.max(1, Math.ceil((from + every - now) / step));
-    const answered = open ? rows.filter((r) => answerOf(r) !== 'waiting').length : 0;
+    // An answer from before the countdown started (an earlier expedition's, never applied) counts for nothing (#1505).
+    const answered = open ? rows.filter((r) => answeredSince(r, from)).length : 0;
     return { group: number, members: [...members], from, due, called, forced, open, stepsLeft, answered };
   });
 }
+
+/**
+ * Whether an open flow still waits for answers (#1505, Francis's game feedback, 20 Dec): once every member has
+ * answered, nothing waits for the GM, so the "Rest is due" item leaves the "!"; the answers still apply with the next
+ * move (B5).
+ */
+export const restAwaitsAnswers = (flow: RestFlow): boolean => flow.open && flow.answered < flow.members.length;
 
 /**
  * The groups whose rest a forced march makes due tonight (D4, ruled 2026-11-03 SC-4-3 A): today's travel row counts a

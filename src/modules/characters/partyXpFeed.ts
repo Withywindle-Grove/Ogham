@@ -4,7 +4,8 @@
 // not counted yet becomes one line of party XP (xp.addToParty, source `treasure`, naming its inventory line), once per
 // treasure: the database keeps how many units are counted, along a split and a merge, so a second return counts nothing. Each line is its own
 // request, logged and undoable from the log; the arrival's own toast and Undo are unchanged. Run on the GM's device
-// after Where now? (place.set) and Move on (place.moveOn) succeed. Foes' XP has no end command to follow yet: see
+// after Where now? (place.set) and Move on (place.moveOn) succeed, and after the big map's walk, put down and ways
+// (place.set; #1417 item 1). Foes' XP has no end command to follow yet: see
 // `foesXpOf` (partyXpRead.ts) and LU3's pr-text. The app's own wrapper
 // (src/app/partyXpFeed.ts) hands in the campaign's setting.
 import { runCommand, type CommandRegistry, type CurrentUser } from '../../core/commands.ts';

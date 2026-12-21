@@ -3,7 +3,7 @@ import type { CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { firstSpellsOpen } from '../../modules/characters/magicState.ts';
-import { pinnedSpellBlocks, type PinnedSpellBlock } from '../../modules/characters/magicView.ts';
+import { pinnedSpellBlocks, type PinnedSpellBlock } from '../../modules/characters/pinnedSpellBlocks.ts';
 import type { CharacterPlay } from '../../modules/characters/playState.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
@@ -12,6 +12,7 @@ import { PinnedName, StackedButton } from '../../ui/parts.tsx';
 import { castingKindOf } from '../../modules/characters/magicTabView.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
+import { chooseIn } from '../chooseWords.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
@@ -37,9 +38,9 @@ export interface PinnedSpellsInput {
 const pinnedSpellState = (block: PinnedSpellBlock) => (!block.ready ? 'Not ready today' : block.atWill ? 'At will' : `Ready, ${block.left} of ${block.times} left`);
 
 /** Why Cast can't cast (hard rule 10, psb-5): the blocked-action pop-up's line. */
-function cantCastWords(block: PinnedSpellBlock, name: string, choosesAtOnce: boolean): string {
+function cantCastWords(block: PinnedSpellBlock, name: string, choosesAtOnce: boolean, where: string): string {
   if (block.ready) return `There are no castings of it left today. ${name} is ready again after you rest.`;
-  return choosesAtOnce ? `${name} isn't ready today. Choose it in Prepare: what you choose is ready at once.` : `${name} isn't ready today. Choose it in Prepare; it's ready after you rest.`;
+  return choosesAtOnce ? `${name} isn't ready today. Choose it in ${where}: what you choose is ready at once.` : `${name} isn't ready today. Choose it in ${where}; it's ready after you rest.`;
 }
 
 /**
@@ -94,20 +95,29 @@ export function PinnedSpells({
   function cast(b: (typeof blocks)[number], { reversed = false, fromBlock = false }: { reversed?: boolean; fromBlock?: boolean } = {}) {
     const name = choiceOf(b).name;
     const level = b.ready ? b.castLevel : null;
-    if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play)));
+    if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play), chooseIn(castingKindOf(figures.klass))));
     // A reversible spell whose way is chosen at the cast asks which way first, on its sheet (G-250; 84-F1).
     if (fromBlock && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);
     setOpen(null);
-    const way = reversed ? facts.reversedOf(choiceOf(b)) : null;
+    // A casting memorised the reversed way (MP-2, MP-3 story 11) is cast that way, never asked again.
+    const memorised = b.ready && !!b.castReversed;
+    const way = reversed || memorised ? facts.reversedOf(choiceOf(b)) : null;
     // A glimmer's uses a day go with the cast, as the Magic tab sends them (MG3, SB-5).
-    void castNow(b.spell, level, way ? way.name || `${name}, reversed` : name, b.ready ? (b.usesPerDay ?? null) : null, !!way);
+    void castNow(b.spell, level, way ? way.name || `${name}, reversed` : name, b.ready ? (b.usesPerDay ?? null) : null, !!way, memorised);
   }
+  /** The block's name: the reversed name while the casting Cast spends is memorised that way (review of PR 1320, finding 1). */
+  const nameOf = (b: (typeof blocks)[number]) => {
+    const choice = choiceOf(b);
+    if (!b.ready || !b.castReversed) return choice.name;
+    return facts.reversedOf(choice)?.name || `${choice.name}, reversed`;
+  };
 
   return (
     <>
       <ul className="pack__rows pinned-spells" aria-label="Pinned spells">
         {blocks.map((b) => {
           const choice = choiceOf(b);
+          const name = nameOf(b);
           const roll = facts.rollOf(choice);
           const range = facts.headingsOf(choice).find((h) => h.label === 'Range')?.text ?? '';
           const faces: { key: string; face: RollFace }[] = [
@@ -119,13 +129,13 @@ export function PinnedSpells({
               <div className="weapon-in-hand__top">
                 <button type="button" className="pack__row-main" aria-haspopup="dialog" onClick={() => setOpen(b.spell)}>
                   <span className="pack__name">
-                    <PinnedName>{choice.name}</PinnedName>
+                    <PinnedName>{name}</PinnedName>
                     {embersOf(b)}
                   </span>{' '}
                   <span className="auth__meta pack__sub">{pinnedSpellState(b)}</span>
                 </button>
                 <div className="weapon-in-hand__actions">
-                  <StackedButton icon="magic-palm" label="Cast" aria-label={`Cast ${choice.name}`} className="pack__use" onClick={() => cast(b, { fromBlock: true })} />
+                  <StackedButton icon="magic-palm" label="Cast" aria-label={`Cast ${name}`} className="pack__use" onClick={() => cast(b, { fromBlock: true })} />
                 </div>
               </div>
               <FaceLines faces={faces} stacked />
@@ -143,6 +153,7 @@ export function PinnedSpells({
           choice={choiceOf(shown)}
           spell={shown.spell}
           onCast={shown.ready && shown.castLevel !== null ? (reversed) => cast(shown, { reversed }) : null}
+          memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}
           onClose={() => setOpen(null)}
           onChanged={onChanged}

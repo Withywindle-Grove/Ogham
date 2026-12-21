@@ -114,12 +114,20 @@ for (const size of SIZES) {
       await openPack(page, '1');
       await page.evaluate(() => (window as unknown as { __findArrives: (n: string) => Promise<void> }).__findArrives('Moon opals'));
       await expect(row(page, 'Moon opals')).toBeVisible();
+      // The card redraws from one line to two after the row shows (its "Got it" moves to the foot, a new button), so the
+      // boxes are read only once the card names the Moon opals and its "Got it" is drawn (#1457: in WebKit the old button
+      // was read as it went, and its box came back empty).
+      await expect(card(page).locator('.find-card__name', { hasText: 'Moon opals' })).toBeVisible();
+      await expect(gotIt(page)).toBeVisible();
       const before = (await gotIt(page).boundingBox())!;
+      expect(before, 'Got it has a box before the Undo').not.toBeNull();
       const cardBefore = (await card(page).boundingBox())!;
       expect(await page.evaluate(() => (window as unknown as { __gmUndoesFind: () => Promise<string> }).__gmUndoesFind())).toBe('ok');
       await expect(card(page).getByText('Your GM took back the Moon opals.')).toBeVisible();
       await expect(page.locator('.pack__name', { hasText: 'Moon opals' })).toHaveCount(0);
+      await expect(gotIt(page)).toBeVisible();
       const after = (await gotIt(page).boundingBox())!;
+      expect(after, 'Got it has a box after the Undo').not.toBeNull();
       const cardAfter = (await card(page).boundingBox())!;
       expect(Math.round(after.y - cardAfter.y)).toBe(Math.round(before.y - cardBefore.y));
       expect(Math.round(cardAfter.height)).toBe(Math.round(cardBefore.height));

@@ -107,29 +107,39 @@ export function ButtonTip({ title, why, anchor, onClose }: { title: string; why:
       e.preventDefault();
     };
     let swallowing = false;
+    // When the closing press was let go (`performance.now()`), or null while it is still held.
+    let pressEnded: number | null = null;
     const stopSwallowing = () => {
       document.removeEventListener('click', swallowClick, true);
-      document.removeEventListener('mousedown', swallow, true);
-      document.removeEventListener('mouseup', swallow, true);
-      document.removeEventListener('pointerup', later, true);
-      document.removeEventListener('pointercancel', later, true);
+      document.removeEventListener('mousedown', swallowLate, true);
+      document.removeEventListener('mouseup', swallowLate, true);
+      document.removeEventListener('pointerup', ended, true);
+      document.removeEventListener('pointercancel', ended, true);
     };
     // The click comes after the press is let go: with a mouse in the same turn, on a touch screen often later (review
-    // nit 2). Take it down once that click has been taken, or, with no click (a scroll), a while after the press ends.
-    const later = () => window.setTimeout(stopSwallowing, CLICK_WAIT_MS);
+    // nit 2). Take it down once that click has been taken, or, with no click (a scroll), at the first event that comes
+    // more than CLICK_WAIT_MS after the press ends, which goes through. No timer: one would outlive the pop-up (#1537).
+    const ended = () => {
+      pressEnded ??= performance.now();
+    };
+    const waitOver = () => pressEnded !== null && performance.now() - pressEnded > CLICK_WAIT_MS;
+    const swallowLate = (e: Event) => {
+      if (waitOver()) stopSwallowing();
+      else swallow(e);
+    };
     const swallowClick = (e: Event) => {
-      swallow(e);
-      window.setTimeout(stopSwallowing, 0);
+      if (!waitOver()) swallow(e);
+      stopSwallowing();
     };
     const press = (e: PointerEvent) => {
       swallow(e);
       swallowing = true;
       document.addEventListener('click', swallowClick, true);
-      document.addEventListener('mousedown', swallow, true);
-      document.addEventListener('mouseup', swallow, true);
-      document.addEventListener('pointerup', later, true);
+      document.addEventListener('mousedown', swallowLate, true);
+      document.addEventListener('mouseup', swallowLate, true);
+      document.addEventListener('pointerup', ended, true);
       // A press the browser takes over (a scroll) brings no click: stop taking clicks all the same.
-      document.addEventListener('pointercancel', later, true);
+      document.addEventListener('pointercancel', ended, true);
       onClose();
     };
     const key = (e: KeyboardEvent) => {

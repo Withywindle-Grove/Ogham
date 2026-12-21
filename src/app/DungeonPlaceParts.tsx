@@ -1,23 +1,15 @@
 // The GM's place page in a dungeon (DT6 of docs/specs/dungeon-turn.md; #952; frame 82-1 of
 // design/mockups/december/82-dungeon-exploration-sitting-a.html, approved 2026-12-10): its own two tiles. The rest of
-// the page composes parts built elsewhere (GmTurnTile, GmPlayerActions, GmHiddenHere, the marching order across).
-//   * The encounter check tile: "Encounter check", how often, and only the chance, "1 in 6", with the die glyph (#1133 B, G6).
+// the page composes parts built elsewhere (GmTurnTile, GmPlayerActions, GmHiddenHere, the marching order across). The
+// encounter check tile went in pp93-1 (gpp-2): the check is in Rules.
 //   * "From the book" in the book format (cef-1 to cef-11): "Read aloud." in the book label's colour, then the place's
 //     read-aloud words; the source line behind an ⓘ (#1133 B, G9); drawn only where the place has those words.
 import { useState } from 'react';
-import { DUNGEON_PAGE_WORDS, type CheckTileWords } from '../modules/expedition/dungeonPage.ts';
-import { DiceWords } from '../ui/dice.tsx';
+import { DUNGEON_PAGE_WORDS } from '../modules/expedition/dungeonPage.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { InfoButton } from '../ui/parts.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import './DungeonPlaceParts.css';
-
-/** The encounter check beside the turn (82-1): how often, then the next turn and the chance with its die. */
-export function EncounterCheckTile({ words }: { words: CheckTileWords }) {
-  return (
-    <Tile cols={2} phone="full" label={DUNGEON_PAGE_WORDS.check} figure={words.figure} line={words.line ? <DiceWords>{words.line}</DiceWords> : undefined} className="dungeon-check" />
-  );
-}
 
 /**
  * "From the book": the read-aloud words as the book prints them. The source line opens from the ⓘ at the label's

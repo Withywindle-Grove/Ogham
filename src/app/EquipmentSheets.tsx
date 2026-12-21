@@ -8,12 +8,15 @@
 //   - Equipment lists (85-G2): the search with "All packs ▾" at its right end (LR-8's packs sheet, 85-G3), the type as
 //     a J2 group, then one book table a type with the columns its items carry (`equipmentLists`); a row opens the
 //     item's entry to read, with no Move to. "You have N" where the character has it.
+//   - Its picking variant (`onPick`; MG-2, #1032, 85-D1's "Copy from an item in the lists"): the same lists, titled
+//     "Copy from an item in the lists"; a row's tap hands its item back to the make sheet in place of opening it.
 import { useId, useMemo, useState } from 'react';
 import { countOf, packChoices } from '../modules/inventory/addItemTable.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
 import { equipmentChapter, equipmentLists, type GearRuleSection, type GearRulesPack, type ListRow } from '../modules/library/gearRules.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
+import { plainRuleBlocks } from '../modules/library/plainRuleText.ts';
 import { ownEntriesOf, ruleSourcesOf, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { BookTable } from '../ui/creation.tsx';
@@ -23,6 +26,7 @@ import { RuleText } from '../ui/RuleText.tsx';
 import { forSale } from './AddItem.tsx';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { ItemEntry } from './ItemEntry.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 import './EquipmentSheets.css';
 
 type Setting = Pick<CampaignSetting, 'packs' | 'all' | 'ownEntries' | 'ruleSources' | 'items' | 'rulesSets'>;
@@ -86,7 +90,8 @@ export function EquipmentRules({ setting, gm, onClose }: { setting: Setting; gm:
             {shown.section.entries.map((entry) => (
               <div key={entry.key} className="equipment-rules__entry">
                 {entry.heading && <h4 className="book-subhead">{entry.heading}</h4>}
-                <RuleText blocks={blocksOfRead(entry.text, tableOf)} className="rule-text--book" />
+                {/* Plain words a line each, heading lines and a "|" table set out as the book does (F-072, #1367). */}
+                <RuleText blocks={typeof entry.text === 'string' ? plainRuleBlocks(entry.text) : blocksOfRead(entry.text, tableOf)} className="rule-text--book" />
               </div>
             ))}
             <p className="auth__meta equipment-rules__source">{sourceWords(shown.pack, shown.section)}</p>
@@ -98,7 +103,14 @@ export function EquipmentRules({ setting, gm, onClose }: { setting: Setting; gm:
 }
 
 /** Equipment lists (85-G2). `lines` are the character's own ("You have N"); none for a reader with no character. */
-export function EquipmentLists({ setting, gm, lines, onClose }: { setting: Setting; gm: boolean; lines: readonly InventoryLine[]; onClose: () => void }) {
+export function EquipmentLists({ setting, gm, lines, onClose, onPick }: {
+  setting: Setting;
+  gm: boolean;
+  lines: readonly InventoryLine[];
+  onClose: () => void;
+  /** The picking variant (Copy from, MG-2): a row's tap hands its item back. */
+  onPick?: (entry: ResolvedEntry) => void;
+}) {
   const id = useId();
   const [query, setQuery] = useState('');
   const [ticked, setTicked] = useState<ReadonlySet<string> | null>(null);
@@ -124,7 +136,14 @@ export function EquipmentLists({ setting, gm, lines, onClose }: { setting: Setti
     list.rows.map((row) => {
       const have = countOf(row.entry as ResolvedEntry, lines);
       return [
-        <button key="name" type="button" className="equipment-lists__open" aria-haspopup="dialog" onClick={() => setReading(row)}>
+        <button
+          key="name"
+          type="button"
+          className="equipment-lists__open"
+          aria-haspopup={onPick ? undefined : 'dialog'}
+          aria-label={onPick ? `Copy ${row.name}` : undefined}
+          onClick={() => (onPick ? onPick(row.entry as ResolvedEntry) : setReading(row))}
+        >
           <b>{row.name}</b>
           {manyPacks && <span className="auth__meta">{row.pack}</span>}
         </button>,
@@ -134,7 +153,7 @@ export function EquipmentLists({ setting, gm, lines, onClose }: { setting: Setti
     });
 
   return (
-    <Dialog label="Equipment lists" wide onClose={onClose}>
+    <Dialog label={onPick ? 'Copy from an item in the lists' : 'Equipment lists'} wide onClose={onClose}>
       <div className="add-item__search-row">
         <div className="field add-item__query">
           <label className="visually-hidden" htmlFor={`${id}-search`}>
@@ -143,7 +162,7 @@ export function EquipmentLists({ setting, gm, lines, onClose }: { setting: Setti
           <input
             id={`${id}-search`}
             className="field__input"
-            type="search"
+            type="search" {...searchDone}
             autoComplete="off"
             placeholder="Search the lists"
             value={query}
@@ -152,7 +171,7 @@ export function EquipmentLists({ setting, gm, lines, onClose }: { setting: Setti
         </div>
         {choices.length > 0 && <PacksButton ticked={ticked} choices={choices} onOpen={() => setPacksOpen(true)} />}
       </div>
-      {types.length > 0 && <TypeGroup types={types} type={type} onType={setType} />}
+      {types.length > 0 && <TypeGroup types={types} type={type} onType={setType} look="chips" />}
       <div className="equipment-lists">
         {offered.length === 0 ? (
           <p className="auth__meta">The campaign’s setting rules have no items yet.</p>
@@ -167,7 +186,8 @@ export function EquipmentLists({ setting, gm, lines, onClose }: { setting: Setti
               titleStart
               head={['Item', ...list.columns, '']}
               wordsColumn={0}
-              stack={['', ...list.columns.map(() => ''), '']}
+              // The Item column keeps room for a name, and Qualities wrap, so the figures never squeeze the names (F-073, #1367).
+              stack={['', ...list.columns.map((c) => (c === 'Qualities' ? 'equipment-lists__words' : '')), '']}
               rows={tableOf(list)}
             />
           ))

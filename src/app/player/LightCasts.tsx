@@ -35,7 +35,8 @@ export function lightSpellsOf(
   const seen = new Set<string>();
   const found: LightSpell[] = [];
   for (const row of rows) {
-    if (!row.offersCast || !row.inPack || seen.has(row.spell) || !facts.lightOf(row.spell, lightUnits)) continue;
+    // A row memorised the reversed way lights nothing (07, a spell that brings light: the reversed form lights nothing).
+    if (!row.offersCast || !row.inPack || row.reversed || seen.has(row.spell) || !facts.lightOf(row.spell, lightUnits)) continue;
     seen.add(row.spell);
     found.push({ spell: row.spell, level: row.level, name: facts.choiceOf(row.spell, row.level, true).name, usesPerDay: row.usesPerDay ?? null });
   }

@@ -21,7 +21,7 @@ const RULES_SETS = [
     id: 'fen-rules',
     currency: [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons', valueInBase: 1 }],
     encumbrance: { treasureWeights: { jewellery: null } },
-    itemCategories: [{ id: 'light', name: 'Lights', singular: 'Light' }, { id: 'jewellery', name: 'Jewellery' }],
+    itemCategories: [{ id: 'light', name: 'Lights', singular: 'Light' }, { id: 'jewellery', name: 'Jewellery' }, { id: 'magic-ring', name: 'Magic rings', singular: 'Ring' }],
     itemQualities: [
       { name: 'Missile', text: 'Thrown or shot; uses sling stones.' },
       { name: 'Blunt', text: 'Strikes without an edge.' },
@@ -136,7 +136,7 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
     const rows = within(screen.getByRole('region', { name: 'Storm lantern' }))
       .getAllByRole('button')
       .map((b) => b.textContent ?? '');
-    expect(within(screen.getByRole('group', { name: 'Move to' })).getByRole('button', { name: 'Reed basket' })).toBeTruthy();
+    expect(within(screen.getByRole('radiogroup', { name: 'Move to' })).getByRole('radio', { name: 'Reed basket' })).toBeTruthy();
     expect(rows.some((r) => r === 'Give to')).toBe(true);
     expect(rows.at(-1)).toMatch(/^Drop/);
   });
@@ -149,5 +149,19 @@ describe("the item's pop-up and the item's entry read alike (FX2-8)", () => {
     expect(fieldLines(sheet)).toEqual(['Weapon Old bronze sword', 'Damage 1d8']);
     expect(sheet.textContent).toContain('Green with age.');
     expect(sheet.textContent).not.toMatch(/Bonus|\+1|Value|Cost/);
+  });
+
+  // Purpose (review of PR 1060, finding 1; its delta review's nit on ItemSheet's field line; second delta finding 3 and
+  // Francis's ruling (b), 20 Dec): outside the Pack tab, a player's sheet of an untold magic ring, carrying its face's
+  // category ("ring") as the database sends it, has no "Gear" line with the category's word; once "magic" is told, the
+  // line carries the true category and the sheet has it.
+  it('leaves the category’s Gear line off an untold magic thing for its player, and shows it once magic is told', () => {
+    const ring = line('Plain silver ring', 'ring', { category: 'ring', slot: 'ring', weightCoin: 1 }, { identified: false });
+    const { unmount } = render(<Sheet item={ring} />);
+    expect(fieldLines(screen.getByRole('region', { name: 'Plain silver ring' }))).toEqual(['Weight 1 coin']);
+    unmount();
+    const told = line('Plain silver ring', 'magic-ring', { category: 'magic-ring', slot: 'ring', weightCoin: 1 }, { identified: false });
+    render(<Sheet item={{ ...told, revealedFields: ['magic'] }} />);
+    expect(fieldLines(screen.getByRole('region', { name: 'Plain silver ring' }))[0]).toBe('Gear Ring');
   });
 });

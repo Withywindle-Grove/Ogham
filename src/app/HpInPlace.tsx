@@ -29,6 +29,7 @@ import { STALE_WORDS, useTapState, wentBackSilently, wentBackWords } from './tap
 import { whoMayChange } from './whoMayChange.ts';
 import { changedSince, dropBurst, hpFromCopy } from './hpBurstCopy.ts';
 import { possessive } from '../core/nameWords.ts';
+import { Icon } from '../ui/icons.tsx';
 
 export type HpCharacter = CharacterRef & { name: string; hpCurrent: number | null; hpMax: number | null; bonusHp?: KeptBonusHp };
 
@@ -379,10 +380,13 @@ export function HpInPlace({
 function HpFoot({ onCancel }: { onCancel: () => void }) {
   return (
     <div className="dialog__actions hp__foot">
+      {/* #1133 C-26 (Francis, 2026-12-19): the tick and the cross at the left of the words. */}
       <button type="submit" className="button-primary">
+        <Icon name="check-mark" size={20} />
         Set
       </button>
       <button type="button" className="button-secondary button-secondary--small" onClick={onCancel}>
+        <Icon name="cancel" size={20} />
         Cancel
       </button>
     </div>

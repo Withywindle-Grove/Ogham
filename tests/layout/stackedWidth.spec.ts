@@ -67,7 +67,10 @@ for (const size of [
     expect(Math.abs(long.foot.right - long.buttons[0]!.right), 'at the right').toBeLessThanOrEqual(1);
 
     // Three together: one width, the widest one's.
-    expect(three.buttons.map((b) => b.words)).toEqual(['Buy', 'Leave it', 'Ask the price']);
+    // "Ask a price", not "Ask the price": three of 125 px filled 391 of the tablet foot's 416 in Chromium, and Windows
+    // WebKit's wider words stacked them (Home One's run on e3202b5c); at 113 px they fill 354, room for each to grow
+    // 20 px, and the phone's 287 still stacks them.
+    expect(three.buttons.map((b) => b.words)).toEqual(['Buy', 'Leave it', 'Ask a price']);
     const widths = three.buttons.map((b) => b.width);
     expect(Math.max(...widths) - Math.min(...widths), 'three at one width').toBeLessThanOrEqual(1);
     expect(widths[0], 'the widest word sets it, past 88 px').toBeGreaterThan(88 + 0.5);

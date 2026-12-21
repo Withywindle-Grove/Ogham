@@ -105,6 +105,23 @@ describe('the item fields reader', () => {
     ]);
   });
 
+  // Purpose: a made thing's value (MG-2, B2: kept apart as `madeValue`, so no total counts it) reads "Value" on its sheet, a weapon's too.
+  it('reads a made thing’s value as Value, whatever its kind', () => {
+    const whistle = { name: 'Bone whistle', data: { category: 'weapon', weapon: { damage: '1d2' }, madeValue: { heron: 2 }, weightCoin: 1 } };
+    expect(itemFields(whistle, { rulesSets }).figures).toEqual([
+      { label: 'Value', value: '2 herons' },
+      { label: 'Weight', value: '1 coin' },
+    ]);
+  });
+
+  // Purpose: armour keeps one bonus row, named "Armour bonus" (F-038), whether the bonus is its block's magic bonus, its own words, or both.
+  it('gives armour one "Armour bonus" row, never a bare "Bonus"', () => {
+    const labelsOf = (data: Record<string, unknown>) => itemFields({ name: 'Reed mail', data: { category: 'armour', slot: 'armour', ...data } }).lines.filter((l) => /bonus/i.test(l.label));
+    expect(labelsOf({ armour: { aac: 13, magicBonus: 1 } })).toEqual([{ label: 'Armour bonus', value: '+1' }]);
+    expect(labelsOf({ armour: { aac: 13 }, bonus: '+1 vs bog lurkers' })).toEqual([{ label: 'Armour bonus', value: '+1 vs bog lurkers' }]);
+    expect(labelsOf({ armour: { aac: 13, magicBonus: 2 }, bonus: 2 })).toEqual([{ label: 'Armour bonus', value: '+2' }]);
+  });
+
   // Purpose: an unidentified weapon's face tells no more than its copy holds: no bonus until it is told, and no figure the copy lacks.
   it('tells an unidentified line nothing it does not hold, and its bonus only once told', () => {
     const face = { name: 'Old bronze sword', data: { category: 'weapon', weapon: { damage: '1d8', magicBonus: 1 }, looks: 'Green with age.' } };

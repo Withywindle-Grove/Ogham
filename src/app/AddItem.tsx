@@ -17,6 +17,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
 import { registry } from './services.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './PackScreen.css';
 import { useErrorToast } from '../ui/ToastHost.tsx';
 import { isWornSlot, roomLeft } from '../modules/inventory/packView.ts';
@@ -121,7 +122,7 @@ export function AddItem({
   // Where it goes (B19): the place list for an item with this slot; it starts on the last place used for that kind.
   const placesFor = (itemSlot: string): Destination[] => [
     ...(carrier.actorId ? [{ id: 'equipped', name: isWornSlot(itemSlot) ? 'Worn' : 'In hand', group: 'Equipped' as const }] : []),
-    { id: 'carried', name: carrier.actorId ? 'Carried' : 'Party stash', group: 'Containers' as const },
+    { id: 'carried', name: carrier.actorId ? 'Carried' : 'Party Stash', group: 'Containers' as const },
     ...containers.map((c) => {
       const room = roomLeft(c, lines, mode);
       return { id: c.id, name: c.name, group: 'Containers' as const, room: room ? `${room.left} of ${room.of} left` : undefined, blocked: room && room.left === 0 ? 'Full' : undefined };
@@ -281,7 +282,7 @@ export function AddItem({
             <input
               id={searchId}
               className="field__input"
-              type="search"
+              type="search" {...searchDone}
               autoComplete="off"
               // The shop shows its placeholder, its label kept for a screen reader (cs-21).
               placeholder="Search items"

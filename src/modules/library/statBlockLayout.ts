@@ -21,6 +21,8 @@ export interface StatBlockLayout {
 export interface Figure {
   label: string;
   value: string;
+  /** Quiet words after the value, after a comma (words rule 11; ff-2 drew a middle dot): the block's kinds beside its hit points (ff-2; page 94, 94-1R). */
+  aside?: string;
 }
 
 export interface Ability {
@@ -138,10 +140,17 @@ export function layOutStatBlock(
   const hidden = (label: string) => [...(layout?.hide ?? []), ...alsoHide].some((h) => same(h, label));
   const figures = figuresOf(data).filter((f) => !hidden(f.key) && !hidden(f.label));
   const used = new Set<(typeof figures)[number]>();
+  // The hit points' figure as the groups hold it, to set the kinds beside it (ff-2).
+  const hp: { shown: Figure | null } = { shown: null };
+  const shownOf = (f: (typeof figures)[number]): Figure => {
+    const out = { label: f.label, value: f.value };
+    if (f.key === HP) hp.shown = out;
+    return out;
+  };
   const take = (label: string) => {
     const found = figures.find((f) => !used.has(f) && same(f.key, label));
     if (found) used.add(found);
-    return found ? [{ label: found.label, value: found.value }] : [];
+    return found ? [shownOf(found)] : [];
   };
 
   let descriptor: string | null = null;
@@ -149,19 +158,27 @@ export function layOutStatBlock(
   if (layout) {
     descriptor = layout.descriptor.flatMap(take).map((f) => f.value).join(', ') || null;
     groups = layout.groups.map((group) => group.map((line) => line.flatMap(take)).filter((line) => line.length > 0)).filter((group) => group.length > 0);
-    const left = figures.filter((f) => !used.has(f)).map(({ label, value }) => ({ label, value }));
+    const left = figures.filter((f) => !used.has(f)).map(shownOf);
     if (left.length > 0) groups.push([left]);
   } else {
-    const all = figures.map(({ label, value }) => ({ label, value }));
+    const all = figures.map(shownOf);
     groups = all.length > 0 ? [[all]] : [];
   }
 
+  // The stat line (the waiting card's) is the first group run on: copied before the kinds join the hit points, so the
+  // card's line stays as it was (94-1R draws the card without them).
+  const line = (layout ? (groups[0] ?? []).flat() : (groups[0] ?? []).flat().slice(0, 6)).map((f) => ({ ...f }));
+  // The kinds follow the hit points (ff-2; after a comma, words rule 11), and leave the foot's Kinds line; with no hit points
+  // shown, they stay a line at the foot as before.
+  const kinds = hidden('kinds') ? null : text(data.kinds);
+  const kindsBeside = kinds !== null && hp.shown !== null;
+  if (kinds !== null && hp.shown) hp.shown.aside = kinds;
+
   const notes = ['description', 'notes'].map((key) => data[key]).filter((value): value is string => typeof value === 'string' && value.trim() !== '');
-  const restData = Object.fromEntries(Object.entries(data).filter(([key]) => !DRAWN.has(key) && !BOOKKEEPING.has(key) && !hidden(key)));
+  const restData = Object.fromEntries(Object.entries(data).filter(([key]) => !DRAWN.has(key) && !BOOKKEEPING.has(key) && !hidden(key) && !(kindsBeside && key === 'kinds')));
   // Notes kept by class ({ "lantern-warden": "…" }) can't be a paragraph: they show with the rest.
   if (isRecord(data.notes)) restData.notes = data.notes;
   const rest = describeEntry({ kind: reader.kind ?? 'statBlock', packEntryId: '', name: '', data: restData }, nameOf, { gm: true, categoryWord: reader.categoryWord }).lines;
 
-  const line = layout ? (groups[0] ?? []).flat() : (groups[0] ?? []).flat().slice(0, 6);
   return { notes, descriptor, groups, abilities: [...abilitiesOf(data.abilities), ...abilitiesOf(data.groupAbilities)], rest, line };
 }

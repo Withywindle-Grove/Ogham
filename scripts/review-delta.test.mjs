@@ -6,8 +6,13 @@
 // - A merge in the range is named, with the command that reads what it changed by hand.
 // - With no `Reviewed:` line in the head's history, it exits 2 and names the whole pull request as the range.
 // - No number is the usage line, exit 3.
+// Three-loop retro of 20 Dec 2026, finding 2 (two delta reviews read an old saved copy of the pull request's text):
+// - It writes the pull request's live text to the file `--body-out` names and prints that file's path.
+// - With no `--body-out` it writes the text to `test-results/review/pr-<n>-body.md` under the folder it runs in.
+// - With no `Reviewed:` line in the head's history (exit 2) it still writes the text.
+// - `--body-out` with no file after it is the usage line, exit 3, and writes nothing.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -23,11 +28,11 @@ const commit = (file, text, message = `change ${file}`) => {
   git('commit', '-q', '-m', message);
   return git('rev-parse', 'HEAD');
 };
-const delta = (data) => {
+const delta = (data, extra = []) => {
   const file = join(dir, '..', `${Math.random().toString(36).slice(2)}.json`);
   writeFileSync(file, JSON.stringify({ base: 'main', comments: [], ...data }));
   const lines = [];
-  const code = run(['1349'], { cwd: dir, env: { OGHAM_REVIEW_DELTA_DATA: file }, log: (l) => lines.push(l) });
+  const code = run(['1349', ...extra], { cwd: dir, env: { OGHAM_REVIEW_DELTA_DATA: file }, log: (l) => lines.push(l) });
   rmSync(file);
   return { code, out: lines.join('\n') };
 };
@@ -108,6 +113,44 @@ describe('review:delta', () => {
   it('prints the usage line with no number', () => {
     const lines = [];
     expect(run([], { cwd: dir, env: {}, log: (l) => lines.push(l) })).toBe(3);
-    expect(lines).toEqual(['Usage: npm run review:delta -- <pull request number>']);
+    expect(lines).toEqual(['Usage: npm run review:delta -- <pull request number> [--body-out <file>]']);
+  });
+});
+
+describe("review:delta: the pull request's live text", () => {
+  const BODY = '## Departures\n- The live line, posted after the last saved copy.\n';
+
+  it('writes the live text to the file --body-out names and prints its path', () => {
+    const head = commit('src/b.ts', 'b\n');
+    const out = join(dirname(dir), 'notes', 'scratch', 'loop', 'pr-1349-body.md');
+    const res = delta({ head, body: BODY, comments: [`Reviewed: ${head}`] }, ['--body-out', out]);
+    expect(res.code).toBe(0);
+    expect(readFileSync(out, 'utf8')).toBe(BODY);
+    expect(res.out).toContain(`the pull request's live text is in ${out}`);
+  });
+
+  it('writes it to test-results/review/pr-<n>-body.md with no --body-out', () => {
+    const head = commit('src/b.ts', 'b\n');
+    const res = delta({ head, body: BODY, comments: [`Reviewed: ${head}`] });
+    const out = join(dir, 'test-results', 'review', 'pr-1349-body.md');
+    expect(res.code).toBe(0);
+    expect(readFileSync(out, 'utf8')).toBe(BODY);
+    expect(res.out).toContain(out);
+  });
+
+  it('still writes it when no Reviewed: line is in the head\'s history (exit 2)', () => {
+    const head = commit('src/b.ts', 'b\n');
+    const out = join(dirname(dir), 'body.md');
+    const res = delta({ head, body: BODY }, ['--body-out', out]);
+    expect(res.code).toBe(2);
+    expect(readFileSync(out, 'utf8')).toBe(BODY);
+  });
+
+  it('prints the usage line and writes nothing when --body-out has no file after it', () => {
+    const head = commit('src/b.ts', 'b\n');
+    const res = delta({ head, body: BODY }, ['--body-out']);
+    expect(res.code).toBe(3);
+    expect(res.out).toBe('Usage: npm run review:delta -- <pull request number> [--body-out <file>]');
+    expect(existsSync(join(dir, 'test-results'))).toBe(false);
   });
 });

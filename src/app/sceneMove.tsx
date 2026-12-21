@@ -9,6 +9,7 @@ import type { Check } from '../modules/expedition/modes.ts';
 import { timeWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
 import type { WayTaken } from '../modules/expedition/placeMove.ts';
+import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
 
 /** One move, as Move on asks the strip to make it. */
 export interface MoveRequest {
@@ -16,7 +17,14 @@ export interface MoveRequest {
    * Where the link leads: the campaign's place, or null when the campaign hasn't made it yet (the strip makes it from
    * the pack first, place.fromPack, as the place picker does: its own line, ruled 2026-11-11 on #637's ⚑ 1).
    */
-  to: { placeId: string | null; packId: string; entryId: string; name: string };
+  to: {
+    placeId: string | null;
+    packId: string;
+    entryId: string;
+    name: string;
+    /** The pack's entry to make it from, as Move on read it (`farEntryOf`, FB-3); absent: the strip reads it. */
+    entry?: PackPlaceEntry | null;
+  };
   /** The way's own time as the pack gives it; the strip turns it into this campaign's turns (moveTime). */
   time: { value: number; unit: string };
   /** An obstacle's extra turns (0 without one). */

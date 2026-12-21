@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import pageHtml from '../index.html?raw';
 import viteConfig from '../vite.config.ts?raw';
-import { BRAND } from './brand.ts';
+import { BRAND, brandPage } from './brand.ts';
 
 // Every source file's text (tests left out: they may quote what a screen shows).
 const sources = Object.entries(import.meta.glob<string>('./**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })).filter(
@@ -29,6 +29,16 @@ describe('the app name lives in one place (src/brand.ts)', () => {
     expect(viteConfig).not.toMatch(NAMES);
     expect(viteConfig).toContain('BRAND.appName');
     expect(viteConfig).toContain('BRAND.shortName');
+  });
+
+  // Purpose: the page title and the link preview both show the app's name, not "%APP_NAME%" (#1504: only the first was filled).
+  it('fills every placeholder in the page: the title and the link preview both name the app', () => {
+    const page = brandPage(pageHtml);
+    expect(page).not.toMatch(/%APP_NAME%|%APP_TAGLINE%/);
+    expect(page).toContain(`<title>${BRAND.appName}</title>`);
+    expect(page).toContain(`<meta property="og:title" content="${BRAND.appName}" />`);
+    expect(page).toContain(`<meta property="og:description" content="${BRAND.tagline}" />`);
+    expect(viteConfig).toContain('transformIndexHtml: brandPage');
   });
 
   it('holds the name, the persona and the loading-screen entry', () => {

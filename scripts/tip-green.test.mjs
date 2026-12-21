@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { excuseShard, githubRepo, judgeTip, run, shardPictures } from './tip-green.mjs';
+import { excuseShard, githubRepo, judgeTip, readMergeable, run, shardPictures } from './tip-green.mjs';
 
 const done = (id, name, conclusion) => ({ id, name, status: 'completed', conclusion });
 
@@ -239,6 +239,37 @@ describe('judgeTip', () => {
   });
 });
 
+// GitHub works out `mergeable` lazily: a first read can give null. The reader waits once and reads again, then goes on
+// with what it has (retro of dungeon maps, finding 3).
+describe('readMergeable', () => {
+  // A null first read is read once more after one wait, and the second answer is kept.
+  it('reads once more after a wait when GitHub has not worked it out yet', () => {
+    const answers = [{ mergeable: null }, { mergeable: false, mergeable_state: 'dirty' }];
+    let waits = 0;
+    expect(readMergeable(() => answers.shift(), () => waits++)).toBe(false);
+    expect(waits).toBe(1);
+  });
+
+  // A known first answer needs no wait; two null reads give null, so the checks alone decide.
+  it('needs no wait for a known answer, and gives null after two unknown reads', () => {
+    let waits = 0;
+    expect(readMergeable(() => ({ mergeable: true }), () => waits++)).toBe(true);
+    expect(waits).toBe(0);
+    expect(readMergeable(() => ({ mergeable: null }), () => waits++)).toBe(null);
+    expect(waits).toBe(1);
+  });
+
+  // GitHub's "dirty" state is a conflict even when `mergeable` is missing from the answer.
+  it('reads a dirty mergeable_state as a conflict', () => {
+    expect(readMergeable(() => ({ mergeable_state: 'dirty' }), () => {})).toBe(false);
+  });
+
+  // A read that fails gives null, so a GitHub hiccup never blocks a merge on a guess of a conflict.
+  it('gives null when the pull request cannot be read', () => {
+    expect(readMergeable(() => null, () => {})).toBe(null);
+  });
+});
+
 describe('githubRepo', () => {
   // The owner and name come from an https or ssh origin; any other host is not GitHub.
   it('reads owner/name from a GitHub origin only', () => {
@@ -344,6 +375,32 @@ describe('the tip:green command', () => {
     const tip = setUp({ check_runs: runs, pr_open: true, pr_body: 'Gallery pictures expected to change: phone-light-sheet-magic.png', shard_logs: { 7: log }, waiting: [] });
     expect(tip.code()).toBe(1);
     expect(tip.lines.join('\n')).toContain('red: some tests did not run');
+  });
+
+  // A pull request that conflicts with main starts no CI run, so its tip waits forever on "not started yet": tip:green
+  // stops it with exit 1 and says to merge main in first (retro of dungeon maps, finding 3: DM-G merged with no CI).
+  it('exits 1 for a pull request that conflicts with main, and says to merge main in first', () => {
+    const tip = setUp({ check_runs: [], pr_open: true, pr_number: 972, mergeable: false });
+    expect(tip.code()).toBe(1);
+    expect(tip.lines.join('\n')).toContain('PR #972 conflicts with main: merge main in first; no CI runs until then');
+    expect(tip.lines.join('\n')).toContain('The driver merges it in: git fetch origin main, then scripts/check-slot.sh git merge --no-ff --fixes-red origin/main');
+    rmSync(root, { recursive: true, force: true });
+
+    // Green runs from before the conflict do not make it green: nothing ran on the merge GitHub would make.
+    const green = setUp({ check_runs: [done(1, 'check', 'success'), done(2, 'database', 'success')], pr_open: true, pr_number: 972, mergeable: false });
+    expect(green.code()).toBe(1);
+    expect(green.lines.join('\n')).not.toContain('is green');
+  });
+
+  // A pull request with no conflict (or one GitHub has not worked out yet) is judged by its checks as before.
+  it('judges a pull request with no conflict, or an unknown one, by its checks only', () => {
+    expect(setUp({ check_runs: [], pr_open: true, pr_number: 972, mergeable: true }).code()).toBe(2);
+    rmSync(root, { recursive: true, force: true });
+    const unknown = setUp({ check_runs: [], pr_open: true, pr_number: 972, mergeable: null });
+    expect(unknown.code()).toBe(2);
+    expect(unknown.lines.join('\n')).not.toContain('conflicts with main: merge main in first');
+    // An unknown answer is said, so a reader knows the conflict was not checked (review of PR 1429, nit 3).
+    expect(unknown.lines.join('\n')).toContain('could not tell whether PR #972 conflicts with main; run this again before a merge');
   });
 
   // A branch not on GitHub has nothing to read; a GitHub that cannot be read stops with 3, never a guess.

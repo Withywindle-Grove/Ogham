@@ -35,6 +35,7 @@ import {
   type WeatherRolledBy,
 } from '../modules/expedition/weatherPlay.ts';
 import { DieGlyph, RollRow, dieOf } from '../ui/dice.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { StackedButton, StepSymbol } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -266,6 +267,8 @@ export function RollForm({
           <StackedButton icon="rolling-dices" label="Enter roll" submit wide />
         ) : (
           <button type="submit" className={inNotice ? 'button-primary' : 'button-secondary'}>
+            {/* The dice, as the urgent Enter roll's (#1133 C-15). */}
+            <Icon name="rolling-dices" size={24} />
             Enter roll
           </button>
         )}

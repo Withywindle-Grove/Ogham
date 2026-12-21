@@ -223,6 +223,10 @@
 }
 
 .stepper__step {
+  /* #1133 R3-51: the − and + icons centred. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: var(--tap-step);
   min-height: var(--tap-step);
   border: var(--line-control) solid var(--control);
@@ -367,6 +371,14 @@
   inset-inline-start: calc(100% - var(--space-5) + var(--line-selected) - var(--line-hair));
   border-color: var(--selected-edge);
   background: var(--sheet);
+}
+
+/* The favoured switch (MP-6 #994; 84-N2b): on, the track takes the favoured gold and its glow (the patron's favour);
+   the knob and its tick as the Switch's on. */
+.switch--favoured[aria-checked='true'] .switch__track {
+  border-color: var(--glow-favoured);
+  background: color-mix(in srgb, var(--glow-favoured) 70%, var(--sheet));
+  box-shadow: 0 0 var(--space-3) var(--line-hair) color-mix(in srgb, var(--glow-favoured) 70%, transparent);
 }
 
 /* The bare switch (tg-1, frame P1 of december/14): the track alone, centred in a 44 px target, the row naming it. */
@@ -1077,6 +1089,24 @@
   .action-bar:not(.action-bar--phone) > .button-primary {
     flex: none;
   }
+}
+
+/* Variant stacked foot (page 96, frames 96-1B and 96-P1, approved 2026-12-21; the Give, Move and Drop sheets): the
+   pop-up's sticky foot (Dialog.css) on every width, one column, each button the foot's full width and at least the
+   accent's height, Not now above the accent. Its own column, so the foot's measured stack (`stackFeet`) changes
+   nothing here; three selectors deep to stand over `.dialog__actions.dialog__actions--stacked`. */
+.dialog .dialog__actions.action-bar--stacked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  justify-items: stretch;
+  gap: var(--space-2);
+}
+
+.dialog .action-bar--stacked > .button-primary,
+.dialog .action-bar--stacked > .button-secondary {
+  width: 100%;
+  min-height: var(--tap-hp);
 }
 
 /* Open card (What we know, the location view on a phone): a card that opens its panel or sheet. On a phone the ›
@@ -2504,6 +2534,14 @@ details[open] > summary > .disclosure::before {
   vertical-align: middle;
   margin-inline-end: var(--space-1);
   color: var(--ink);
+}
+
+/* Spark (MG-4; 85-A1, 85-F1b): the blue crystal before a magic item's name, in the info colour (light and dark). */
+.spark {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: var(--space-1);
+  color: var(--info);
 }
 
 /* Pin star (plan C; dec-13 C8): pressed, it is filled and washed. */

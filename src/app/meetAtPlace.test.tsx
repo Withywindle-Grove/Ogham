@@ -104,77 +104,76 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
   return userEvent.setup();
 }
 
-const foot = () => document.querySelector<HTMLElement>('.place-page__foot')!;
 const placeCard = () => document.querySelector<HTMLElement>('.place-page__card')!;
 /** The encounter card in the open Urgent pop-up. */
 const card = () => document.querySelector<HTMLElement>('.waiting-pop .waiting-encounter')!;
 
 describe('Start encounter on the place card', () => {
   // Purpose: the piece-kind rule on the page: a treasure, a hazard and a description are no one to meet, so the foot
-  // has "+ Piece" and no Start encounter.
+  // row holds Knowledge and Rules and no Start encounter.
   it('has no Start encounter at a place with only a treasure, a hazard and a description', async () => {
     const t = await table({ playerView: { text: SHED_WORDS }, treasure: [{ text: 'A purse of tin coins' }], hazards: [{ name: 'Rotten boards', appearance: 'The boards sag by the door.' }] });
     scene(t);
-    await waitFor(() => expect(within(foot()).getByRole('button', { name: '+ Piece' })).toBeTruthy());
+    await waitFor(() => expect(within(placeCard()).getByRole('button', { name: 'Knowledge' })).toBeTruthy());
     await waitFor(() => expect(document.querySelectorAll('.place-page__piece').length).toBe(3));
     // The campaign's entries are read by now (the pieces' lines): still no button.
     await new Promise((r) => setTimeout(r, 50));
     expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull();
   });
 
-  // Purpose (fx3-4; page 77, 77-A1): Start encounter has its own full row above the foot, its horn and word on one
-  // line, plain; the foot keeps "+ Piece", "+ Picture" and the count, and no Start encounter (Hide all, there only
-  // while something is shown, is checked by tests/layout/meetAtPlace.spec.ts).
-  it('puts Start encounter on its own row above the foot, the foot keeping its parts', async () => {
+  // Purpose (gm-place-page GP3, #1387; pp93-1; 93-22): Knowledge, Rules and Start encounter are one button group at the
+  // card's foot, in that order, after the last piece and straight above Notes; Start encounter keeps its horn and word
+  // on one line, plain, so Move on keeps the card's one accent.
+  it('puts Knowledge, Rules and Start encounter in one group after the pieces, straight above Notes', async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
     scene(t);
     const start = await within(placeCard()).findByRole('button', { name: 'Start encounter' });
-    const row = start.parentElement!;
-    expect(row.children).toHaveLength(1);
-    expect(foot().contains(start)).toBe(false);
-    expect(row.compareDocumentPosition(foot()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const group = start.parentElement!;
+    expect(group.classList.contains('button-group')).toBe(true);
+    expect([...group.children].map((b) => b.textContent)).toEqual(['Knowledge', 'Rules', 'Start encounter']);
     expect(start.classList.contains('button-secondary')).toBe(true);
     expect(start.classList.contains('button-primary')).toBe(false);
     expect(start.classList.contains('stacked-button')).toBe(false);
     expect(start.querySelector('svg')).not.toBeNull();
-    expect(start.textContent).toBe('Start encounter');
-    const inFoot = within(foot());
-    expect(inFoot.getByRole('button', { name: '+ Piece' })).toBeTruthy();
-    expect(inFoot.getByRole('button', { name: '+ Picture' })).toBeTruthy();
-    // No count at the foot (#1133 B, G3).
-    expect(inFoot.queryByText(/\d+ of \d+ shown/)).toBeNull();
+    const pieces = placeCard().querySelectorAll('.place-page__piece');
+    expect(pieces[pieces.length - 1]!.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const notes = placeCard().querySelector('.place-page__notes')!;
+    expect(group.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Nothing stands between the group and Notes: the group is the last part before them.
+    const parts = [...placeCard().querySelectorAll('.button-group, .place-page__notes')];
+    expect(parts.indexOf(notes)).toBe(parts.indexOf(group) + 1);
   });
 
-  // Purpose (79-9 B, LA7; review of #1280, nit 4 and Important 7): outside a dungeon Start encounter's row stands straight
-  // under Knowledge and Rules' group, the two in one stack (8 px apart in CSS), before the pieces.
-  it('puts Start encounter straight under Knowledge and Rules, before the pieces', async () => {
+  // Purpose (gpp-1; story 25): the GM's place page has no "+ Piece", no "+ Picture" and no "Hide all", with a piece shown
+  // or not.
+  it('has no + Piece, + Picture or Hide all on the card', async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
-    scene(t);
-    const start = await within(placeCard()).findByRole('button', { name: 'Start encounter' });
-    const row = start.parentElement!;
-    const stack = row.parentElement!;
-    expect(stack.className).toBe('place-page__book-actions');
-    expect(row.previousElementSibling?.className).toContain('button-group');
-    expect(within(row.previousElementSibling as HTMLElement).getAllByRole('button').map((b) => b.textContent)).toEqual(['Knowledge', 'Rules']);
-    const piece = placeCard().querySelector('.place-page__piece')!;
-    expect(stack.compareDocumentPosition(piece) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const user = scene(t);
+    await within(placeCard()).findByRole('button', { name: 'Start encounter' });
+    for (const name of ['+ Piece', '+ Picture', 'Hide all']) expect(within(placeCard()).queryByRole('button', { name })).toBeNull();
+    await user.click(within(placeCard()).getAllByRole('button', { name: 'Show players' })[0]!);
+    await waitFor(() => expect(world.tables.piece_shows.filter((s) => s.shown === true)).toHaveLength(1));
+    for (const name of ['+ Piece', '+ Picture', 'Hide all']) expect(within(placeCard()).queryByRole('button', { name })).toBeNull();
+    expect(document.querySelector('.place-page__foot')).toBeNull();
   });
 
-  // Purpose (FX3-7, "shown when it is shown today"; FX3 review, nit 3): as before the row moved, Start encounter steps
-  // aside while the + Piece form or a piece's edit is open, and comes back when it closes.
-  it('hides Start encounter while the + Piece form or a piece edit is open', async () => {
+  // Purpose (FX3-7, "shown when it is shown today"; FX3 review, nit 3): in the foot row, as before, Start encounter steps
+  // aside while a piece's edit is open, and comes back when it closes; Knowledge and Rules stay.
+  it("hides Start encounter while a piece's edit is open", async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
     scene(t);
     await within(placeCard()).findByRole('button', { name: 'Start encounter' });
-    await userEvent.click(within(foot()).getByRole('button', { name: '+ Piece' }));
-    expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull();
-    await userEvent.click(within(foot()).getByRole('button', { name: 'Cancel' }));
-    await within(placeCard()).findByRole('button', { name: 'Start encounter' });
-    await userEvent.click(within(placeCard()).getAllByRole('button', { name: /^Edit/ })[0]!);
+    await userEvent.click(within(placeCard()).getAllByRole('button', { name: /^Edit piece/ })[0]!);
     await waitFor(() => expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull());
+    expect(within(placeCard()).getByRole('button', { name: 'Knowledge' })).toBeTruthy();
+    expect(within(placeCard()).getByRole('button', { name: 'Rules' })).toBeTruthy();
+    // The edit is a sheet (sf-16); Escape closes it.
+    await screen.findByRole('dialog', { name: 'Edit piece' });
+    await userEvent.keyboard('{Escape}');
+    await within(placeCard()).findByRole('button', { name: 'Start encounter' });
   });
 
-  // Purpose: one person there: Start encounter (plain, on its own row above the foot) opens the first sheet over the
+  // Purpose: one person there: Start encounter (plain, in the foot row) opens the first sheet over the
   // page, her short name on the answer, and makes the card behind the "!" with her Detail row and "At 3. The Customs
   // Shed.", no Change…, no Roll… and no Reveal… (notices-for-the-gm: the run opens over the page).
   it('makes the card and opens the first sheet for one person', async () => {

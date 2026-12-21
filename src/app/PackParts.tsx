@@ -120,7 +120,7 @@ export function StashRow({ name, note, onOpen, waiting = false, returnedAt = 0 }
 }
 
 /** The Pack's foot: Make an item, then Add item at its right, the screen's one accent button (no foot for a viewer who can't add). */
-export function PackFoot({ onAdd, onMake = null }: { onAdd: (() => void) | null; /** Make an item (85-A1): the built one-off until loop 10b. */ onMake?: (() => void) | null }) {
+export function PackFoot({ onAdd, onMake = null }: { onAdd: (() => void) | null; /** Make an item (85-A1): opens the make sheet (85-D1, MG-2). */ onMake?: (() => void) | null }) {
   const phone = usePhone();
   // No count of the items (#1133 B, K5; Francis, 2026-12-17: "players can count, has no effect in game"); Add item
   // stays at the foot's right.
@@ -132,6 +132,8 @@ export function PackFoot({ onAdd, onMake = null }: { onAdd: (() => void) | null;
       {onAdd && (
         // The toast never covers it (#807, frame 71-A4): it stands just above Add item instead.
         <button type="button" className="button-primary pack__add" data-toast-clear onClick={onAdd}>
+          {/* #1133 C-32 (Francis, 2026-12-19): the plus at the left of the words. */}
+          <Icon name="plus" size={20} />
           Add item
         </button>
       )}

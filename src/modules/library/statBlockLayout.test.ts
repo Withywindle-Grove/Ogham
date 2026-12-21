@@ -141,6 +141,32 @@ describe('layOutStatBlock', () => {
     expect(words(shown.groups[0]![0]!)).toEqual(['Armour 5', 'Saves D10 W11 Spell 12']);
   });
 
+  // Purpose (ff-2, 94-1R): the kinds go beside the hit points, as their quiet words, and leave the rest's lines; the
+  // stat line (the waiting card's) keeps the hit points without them.
+  it('sets the kinds beside the hit points, not in the rest or the stat line', () => {
+    const shown = layOutStatBlock({ ...lurker, kinds: ['beast', 'fen'] }, null);
+    const hp = shown.groups.flat(2).find((f) => f.label === 'Hit points')!;
+    expect(hp).toEqual({ label: 'Hit points', value: '2d8 (9)', aside: 'beast, fen' });
+    expect(shown.rest.map((l) => l.label)).not.toContain('Kinds');
+    expect(shown.line.find((f) => f.label === 'Hit points')).toEqual({ label: 'Hit points', value: '2d8 (9)' });
+  });
+
+  // Purpose (ff-2): with a pack layout the kinds still follow the hit points, wherever the layout puts them.
+  it('sets the kinds beside the hit points under a pack layout', () => {
+    const shown = layOutStatBlock({ ...lurker, kinds: ['beast'] }, { descriptor: [], groups: [[['Armour']], [['hp', 'Morale']]], hide: [] });
+    expect(shown.groups[1]![0]![0]).toEqual({ label: 'Hit points', value: '2d8 (9)', aside: 'beast' });
+    expect(shown.rest.map((l) => l.label)).not.toContain('Kinds');
+  });
+
+  // Purpose (ff-2): a block with no hit points shown keeps its kinds as a line at the foot, as before.
+  it('keeps the kinds at the foot when no hit points are shown', () => {
+    const shown = layOutStatBlock({ name: 'Reed wisp', fields: { Armour: '5' }, kinds: ['fairy'] }, null);
+    expect(shown.groups.flat(2).some((f) => f.aside)).toBe(false);
+    expect(shown.rest.map((l) => l.label)).toContain('Kinds');
+    const hidden = layOutStatBlock({ ...lurker, kinds: ['beast'] }, { descriptor: [], groups: [], hide: ['hp'] });
+    expect(hidden.rest.map((l) => l.label)).toContain('Kinds');
+  });
+
   // Purpose: 999 and 2,300 and very long values come through as written.
   it('keeps messy values as written', () => {
     const shown = layOutStatBlock({ name: 'Mire titan', fields: { Experience: '2,300', Met: 999, Attacks: 'two claws, a bite, a tail lash and a hurled stone once every third round' } }, null);

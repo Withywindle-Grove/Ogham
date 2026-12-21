@@ -86,6 +86,10 @@ describe("the GM's Pick the base (bq3-8)", () => {
     const pick = within(await card());
     expect(waiting.queryByText('Nothing is waiting.')).toBeNull();
     expect(pick.getAllByRole('radio').map((r) => r.textContent)).toEqual(['Reed coat', 'Iron shell']);
+    // What the pick does is off the card's face, behind the ⓘ beside the ask (#1133 C-64).
+    const about = "Its armour class waits for the base. If their class can't wear the base you pick, the armour comes off.";
+    expect(pick.queryByText(about)).toBeNull();
+    expect(pick.getByRole('button', { name: about })).toBeTruthy();
     await user.click(pick.getByRole('radio', { name: 'Reed coat' }));
     await waitFor(() => expect(t.glimmer().base_armour_id).toBe('reed-coat'));
     expect(t.glimmer().equipped).toBe(true);

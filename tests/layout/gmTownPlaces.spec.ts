@@ -65,9 +65,10 @@ for (const size of [
         await shot(page, `eight-${size.width}-${scheme}`);
       });
 
-      // Purpose (TW1d; page 92 part 2, 92-6 and 92-7): leftovers stand under their label with their eyes open (no count
-      // since #1133 B, G3); Hide all hides them and the label goes, with no toast; an eye's tap glows on its row, with no toast.
-      test('still shown from before, and Hide all, with no toast', async ({ page }) => {
+      // Purpose (TW1d; page 92 part 2, 92-6 and 92-7; #1343): leftovers stand under their label with their eyes open (no
+      // count since #1133 B, G3); Hide all hides them and the label goes, with no toast; the first eye after it shows the
+      // town too and keeps its toast with Undo; an eye's tap once the town is shown glows on its row, with no toast.
+      test('still shown from before, Hide all with no toast, the town shown too with its toast', async ({ page }) => {
         await openTown(page, '&townPlaces=5&leftovers=1');
         const before = places(page).getByRole('group', { name: 'Still shown from before' });
         await expect(before.getByText('The Tinker’s Stall')).toBeVisible();
@@ -80,11 +81,21 @@ for (const size of [
         await expect(openEyes(page)).toHaveCount(0);
         await expect(places(page).getByRole('button', { name: 'Hide all places in town' })).toHaveCount(0);
         await expect(page.locator('.toast')).toHaveCount(0);
-        // An eye opened: it glows on its row (the reveal glow), its words change, and no toast comes.
-        const eye = rows(page).first().getByRole('switch');
+        // The first eye after Hide all shows the town too (it is hidden again): a town part shown with its town keeps its
+        // toast, with Undo (#1343, docs/09-new/1343-toasts-place.md). The mouse leaves it so it can go by itself.
+        const first = rows(page).first().getByRole('switch');
+        await first.click();
+        await expect(first).toHaveAttribute('aria-checked', 'true');
+        const toast = page.locator('.toast');
+        await expect(toast).toHaveCount(1);
+        await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+        await page.mouse.move(0, 0);
+        await expect(toast).toHaveCount(0, { timeout: 10_000 });
+        // An eye opened with the town already shown: it glows on its row (the reveal glow), its words change, and no toast comes.
+        const eye = rows(page).nth(1).getByRole('switch');
         await eye.click();
         await expect(eye).toHaveAttribute('aria-checked', 'true');
-        await expect(rows(page).first().locator('.gm-town__eye.reveal-glow')).toHaveCount(1);
+        await expect(rows(page).nth(1).locator('.gm-town__eye.reveal-glow')).toHaveCount(1);
         await expect(page.locator('.toast')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, `92-6-town-eye-${size.width}-${scheme}`);
@@ -108,10 +119,13 @@ for (const size of [
         await expect(rows(page).first()).toContainText('7. The ferry stage');
       });
 
-      // Purpose: none (the setting lists none: one quiet line) and one place; the place's pop-up keeps its own form.
+      // Purpose: none (the setting lists none: one quiet line, its second sentence behind an ⓘ since #1133 rule 4, R4-47)
+      // and one place; the place's pop-up keeps its own form.
       test('none and one place; a place opened', async ({ page }) => {
         await openTown(page, '&townPlaces=0');
-        await expect(places(page).getByText('The setting lists no shops or lodgings. An adventure\'s town adds its own.')).toBeVisible();
+        await expect(places(page).getByText('The setting lists no shops or lodgings.')).toBeVisible();
+        await expect(places(page).getByText(/An adventure's town adds its own/)).toHaveCount(0);
+        await expect(places(page).getByRole('button', { name: "An adventure's town adds its own." })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         await openTown(page, '&townPlaces=1');
         await expect(rows(page)).toHaveCount(1);

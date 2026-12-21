@@ -186,7 +186,7 @@ describe('Encounter waiting (M5b step 2)', () => {
     }
 
     // Purpose (EN6 A; finding 1, "Preview, then send"): "Reveal" opens the words as the row has them, in a box the GM
-    // may change, under "An encounter", with the line saying what goes; nothing reaches the players on "Reveal", and
+    // may change, under "An encounter", with an ⓘ saying what goes; nothing reaches the players on "Reveal", and
     // while the pop-up is open its "Show players" is its one accent. The card keeps its own tiers (F-059, 92-12b): before
     // a run, Start encounter the accent and Done secondary; the eye stays closed.
     it('the closed eye opens the row’s words and sends nothing; Show players is the pop-up’s one accent', async () => {
@@ -197,7 +197,9 @@ describe('Encounter waiting (M5b step 2)', () => {
       const pop = await openReveal(user);
       expect(pop.getByText('An encounter')).toBeTruthy();
       expect(pop.getByRole('textbox', { name: 'What players will see' })).toHaveProperty('value', 'Bog lurkers, 1d4');
-      expect(pop.getByText('Players get these words and nothing else.')).toBeTruthy();
+      // What goes is behind the ⓘ under the box (#1133 C-51), not on the face.
+      expect(pop.queryByText('Players get these words and nothing else.')).toBeNull();
+      expect(pop.getByRole('button', { name: 'Players get these words and nothing else.' })).toBeTruthy();
       expect(world.tables.check_reveals).toHaveLength(0);
       expect(pop.getAllByRole('button').filter((b) => b.className.includes('button-primary'))).toHaveLength(1);
       expect(pop.getByRole('button', { name: 'Show players' }).className).toContain('button-primary');
@@ -440,13 +442,13 @@ describe('Encounter waiting (M5b step 2)', () => {
     expect(popUp.textContent).not.toContain('old-warden');
   });
 
-  // Purpose (#642 review): a stat block with no notes, no lines and no source still shows its name and how many in its
-  // pop-up, with nothing drawn empty.
-  it('a bare stat block shows its name and how many, and nothing empty', () => {
+  // Purpose (#642 review; ff-1): a stat block with no notes, no lines and no source still shows its name and how many in
+  // its pop-up's title ("Reed wisp (2)"), with nothing drawn empty.
+  it('a bare stat block shows its name and how many in its title, and nothing empty', () => {
     render(<BookDetailPopUp detail={{ name: 'Reed wisp', count: '2', shown: layOutStatBlock({ name: 'Reed wisp' }, null), source: null }} onClose={() => undefined} />);
-    const popUp = within(screen.getByRole('dialog', { name: 'Reed wisp' }));
-    expect(popUp.getByRole('heading', { name: 'Reed wisp' })).toBeTruthy();
-    expect(popUp.getByText('How many: 2')).toBeTruthy();
+    const popUp = within(screen.getByRole('dialog', { name: 'Reed wisp (2)' }));
+    expect(popUp.getByRole('heading', { name: 'Reed wisp (2)' })).toBeTruthy();
+    expect(popUp.queryByText(/How many/)).toBeNull();
     expect(popUp.queryByRole('list')).toBeNull();
     expect(document.querySelector('.stat-block__descriptor, .stat-block__rule, .stat-block__ability, .stat-block__line')).toBeNull();
   });
@@ -493,10 +495,17 @@ describe('Encounter waiting (M5b step 2)', () => {
     await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
     // The hit's toast stands over its pop-up; its Undo is tapped while it stands (any tap elsewhere closes it, page 92
-    // part 2, ⚑ 9), and the encounter it queued is no longer in "Waiting for you".
-    await user.click(await toastUndo(/^Wandering things: a hit/));
+    // part 2, ⚑ 9), and the encounter it queued is no longer in "Waiting for you". The pointer rests on the Undo, which
+    // holds the toast while its card reaches the "!", the only urgent item, however busy the machine is.
+    const undo = await toastUndo(/^Wandering things: a hit/);
+    await user.hover(undo);
+    await screen.findByRole('button', { name: 'Urgent, 1 waiting' });
+    await user.click(undo);
     const hit = screen.queryByRole('dialog', { name: 'Wandering things, Hit' });
     if (hit) await user.click(within(hit).getByRole('button', { name: 'Close' }));
+    // Once the undo lands, the "!" goes quiet. Waited for, so a busy machine's slow undo can't take the card away
+    // between the "!"'s tap and its pop-up opening (#1487).
+    await screen.findByRole('button', { name: 'Urgent, nothing waiting' });
     expect(await notWaiting(user, 'An encounter: Wandering things')).toBe(true);
     expect(waitingCards()).toHaveLength(0);
   });

@@ -33,7 +33,8 @@ Run [`check_adventure.py`](../scripts/check_adventure.py) on an adventure (with 
 2. **Prep checklist:** every place in page order, each with a checkbox: its page, facts and clues, player view and crops (as prep mode lists them).
 3. **Pages:** captured, partly captured or skipped, each with the reason. Walk the whole book: a page nobody mentions is "not captured" until shown otherwise.
 4. **Counts** per kind against the ID plan (planned, present, missing, not in the plan); then your own count from the book, page by page (keyed rooms, table rows, stat blocks, named people), flagging differences both ways.
-5. **Leak check:** every player view against its place's secrets, clues, people's names and hidden routes; each person's player description against their secrets; each picture's visibility.
+5. **Leak check:** every player view against its place's secrets, clues, people's names and hidden routes; each person's player description against their secrets; each picture's visibility. The pieces of bold lead-ins (`playerView.aspects`, and a person's or creature's own piece that holds a lead-in's words) are excepted: they hold the book's full words and stay hidden until the GM shows them (F-016).
+   - **Pieces per lead-in:** one piece per bold lead-in of each place's book entry, in the book's order, its words equal to the book's (or the lead-in's person, creature or hoard holds them); none cut, none missing, none doubled.
 6. **Copying check:** runs of the book's words, listed for information only; and whether each quote really is wording that is itself the clue.
 7. **Links:** every reference resolves or names a required pack; every key on a map has a place; every clue leads somewhere.
 8. **Spot checks:** at least five random places compared with the book: what is missing, wrong or misplaced.

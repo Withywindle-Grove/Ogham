@@ -7,7 +7,7 @@ import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { ChargeRules } from './charges.ts';
 import { bagFill, carriedLoad, loadMovement, movementUnit, toLoadLine, type BagFill, type CarriedLoad, type EncumbranceRules } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
-import { atHandLines, carrierLines, carrierLoad, groupPack, heldIn, isContainer, isTiny, roomLeft, shownName } from './packView.ts';
+import { atHandLines, carrierLines, carrierLoad, groupPack, heldIn, isContainer, isTiny, roomLeft, shownName, typeHidden } from './packView.ts';
 import type { TreasureSwitch } from './treasureSwitch.ts';
 import { drawnLines, modeState, weaponModesOf, type WeaponModes } from './weaponModes.ts';
 
@@ -41,6 +41,7 @@ export interface CarrierLimit {
 
 export type PackTabGroup =
   | { kind: 'atHand' | 'worn' | 'loose' | 'gear'; rows: PackTabRow[] }
+  /** A thing kept apart, one group per category; `category` is '' for the things whose type is hidden from who looks (`HIDDEN_TYPE`). */
   | { kind: 'other'; category: string; rows: PackTabRow[] }
   | { kind: 'tiny'; rows: PackTabRow[]; fold: FoldSummary }
   | {
@@ -85,7 +86,17 @@ export interface PackTabInput {
   treasureSwitch: TreasureSwitch;
   sort: PackSort;
   stashLines?: readonly InventoryLine[];
+  /** The carrier's own coin (FB-11), counted in the load one weight a coin; null when none is read. Never the stash's. */
+  purse: Readonly<Record<string, number>> | null;
+  /**
+   * The GM's own view (not the GM's view as the player). Left out, the list is a player's: an untold magic thing kept
+   * apart is not grouped under its category's name (`typeHidden`; delta review of PR 1060, finding 1; hard rule 5).
+   */
+  gm?: boolean;
 }
+
+/** The "Other" group's category for things whose type is hidden from who looks: one group, headed by a plain word. */
+export const HIDDEN_TYPE = '';
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -204,6 +215,21 @@ function firing(line: InventoryLine, weapons: ReturnType<typeof firingWeapons>, 
   return {};
 }
 
+/**
+ * The "Other" groups, one per category, in `groupPack`'s order; a thing whose type is hidden from who looks leaves its
+ * category's group for one last group (`HIDDEN_TYPE`), so neither the heading nor the grouping says its category.
+ */
+function otherGroups(
+  groups: ReturnType<typeof groupPack>,
+  hidden: (line: InventoryLine) => boolean,
+  rowsOf: (lines: readonly InventoryLine[]) => PackTabRow[],
+): PackTabGroup[] {
+  const apart = groups.filter((g) => g.other);
+  const shown = apart.map((g): PackTabGroup => ({ kind: 'other', category: g.key.slice('other:'.length), rows: rowsOf(g.lines.filter((l) => !hidden(l))) }));
+  const untold = rowsOf(apart.flatMap((g) => g.lines.filter(hidden)));
+  return [...shown.filter((g) => g.rows.length > 0), ...(untold.length > 0 ? [{ kind: 'other' as const, category: HIDDEN_TYPE, rows: untold }] : [])];
+}
+
 /** The Pack tab as data (85-A1): the groups in order, each sorted by the chosen head, and the tiles' values. */
 export function packTabView(input: PackTabInput): PackTabView {
   const { carrierId, mode, rules, charges, tinyCategories, sort } = input;
@@ -246,7 +272,7 @@ export function packTabView(input: PackTabInput): PackTabView {
     ...boxes.filter((b) => b.kind === 'quiver'),
     { kind: 'gear', rows: groupRows('gear') },
     { kind: 'tiny', rows: tinyRows, fold: foldOf(tinyRows) },
-    ...groups.filter((g) => g.other).map((g): PackTabGroup => ({ kind: 'other', category: g.key.slice('other:'.length), rows: rowsOf(g.lines) })),
+    ...otherGroups(groups, (l) => typeHidden(l, input.gm ?? false), rowsOf),
   ];
 
   // Heaviest (B4): each thing not inside a container, a container weighed with all in it.
@@ -258,7 +284,7 @@ export function packTabView(input: PackTabInput): PackTabView {
     .sort((a, b) => b.weight - a.weight || byName(a, b))
     .slice(0, 3);
 
-  const load = carrierLoad(own, carrierId, rules, mode, input.treasureSwitch);
+  const load = carrierLoad(own, carrierId, rules, mode, input.treasureSwitch, input.purse);
   const waiting = input.lines.filter((l) => l.actorId === carrierId && l.approval === 'pending').map(rowOf).sort(byName);
   return {
     groups: listed.filter((g) => g.kind === 'box' || g.kind === 'quiver' || g.rows.length > 0),

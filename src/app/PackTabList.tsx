@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
-import type { FoldSummary, PackTabGroup, PackTabView } from '../modules/inventory/packTabView.ts';
+import { HIDDEN_TYPE, type FoldSummary, type PackTabGroup, type PackTabView } from '../modules/inventory/packTabView.ts';
 import { countWords, shownName, stackable } from '../modules/inventory/packView.ts';
 import { tinyCountsNothing } from '../modules/inventory/packView.ts';
 import { FillBar } from '../ui/parts.tsx';
@@ -25,6 +25,9 @@ export function foldLine(fold: FoldSummary): string {
   const names = fold.first.map((l) => (stackable(l) && l.qty > 1 ? countWords(l, l.qty) : shownName(l.name)));
   return `${itemCount(fold.count)}: ${names.join(', ')}${fold.count > fold.first.length ? '…' : ''}`;
 }
+
+/** The heading of the "Other" group for things whose type is hidden from who looks (delta review of PR 1060, finding 1). */
+export const OTHER_THINGS = 'Other things';
 
 /** The load's unit after a figure ("Holds 63 of 400"): the mode's own figure, no word; over its most, uncut. */
 const holds = (held: number, of: number) => `Holds ${num(held)} of ${num(of)}`;
@@ -168,19 +171,22 @@ function Group({
     }
     case 'gear':
       return <GearFold lines={lines} rows={rows} somethingAtHand={somethingAtHand} />;
-    case 'other':
+    case 'other': {
+      // Things whose type is hidden from who looks are headed by a plain word, not their category (hard rule 5).
+      const title = group.category === HIDDEN_TYPE ? OTHER_THINGS : categoryName(group.category);
       return (
-        <section className="pack__group" aria-label={categoryName(group.category)}>
+        <section className="pack__group" aria-label={title}>
           {otherHead && (
             <div className="pack__group-head pack__other">
               <h2 className="pack__group-title">Other</h2>
               <span className="auth__meta">not carried</span>
             </div>
           )}
-          <Head title={categoryName(group.category)} meta={itemCount(group.rows.length)} />
+          <Head title={title} meta={itemCount(group.rows.length)} />
           {rows(lines, {})}
         </section>
       );
+    }
     case 'tiny':
       return <TinyThings lines={lines} fold={group.fold} rows={rows} mode={mode} />;
     case 'quiver': {

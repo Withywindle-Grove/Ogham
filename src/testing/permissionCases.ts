@@ -53,11 +53,15 @@ import { markCallSeen, type CallSendRef } from '../modules/library/callCards.ts'
 import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { giveRumour } from '../modules/library/rumours.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
-import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
+import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
 import { arrangeScreen } from '../modules/characters/screenLayout.ts';
 import { movePin, pinToAtHand } from '../modules/characters/pins.ts';
 import { prepareSpells, setAc, setForm, useAbility } from '../modules/characters/playState.ts';
 import { castSpell, chooseSpells, sameAsYesterday, setSpells, uncastSpell } from '../modules/characters/magicState.ts';
+import { setPatronStanding, type StandingSet } from '../modules/characters/patronStanding.ts';
+
+/** An invented disfavour (MP-1): −1 to rolls, level 2 withheld, and the GM's words. */
+const STANDING: StandingSet = { favoured: false, rolls: 1, spellsADay: [{ level: 2, count: 0 }], other: null, why: 'Left the lantern unlit', atone: 'Carry it to the far shrine' };
 import { recordRoll } from '../core/rolls.ts';
 import { DEFAULT_TIME } from '../core/campaignSettings.ts';
 import { timeUnits } from '../modules/expedition/clock.ts';
@@ -143,6 +147,7 @@ import { setSpellBook } from '../modules/characters/spellBook.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { showItemTruth } from '../modules/expedition/itemTruth.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type TakeFrom } from '../modules/inventory/purse.ts';
+import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
 
 /** An invented re-walk's end (follow-up C): the same class as before, two scores typed. */
@@ -732,6 +737,10 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't take stash coin into their archived character's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('stash', { heron: 10 }), to: await w.freshCoins('archived', {}), coins: { heron: 1 } }), false),
   rule("the GM can take coin out of an archived character's purse", 'gm', removeCoin, async (w) => ({ from: await w.freshCoins('archived', { heron: 6 }), coins: { heron: 6 } }), true),
   rule("the GM can move coin from an archived character's purse to another character's", 'gm', takeCoin, async (w) => ({ from: await w.freshCoins('archived', { heron: 6 }), to: await w.freshCoins('wren', {}), coins: { heron: 6 } }), true),
+  // MG-1 (#1031): divide the stash in one step: any member of the party, as Take (pk-2), and the GM; nobody else.
+  rule('a player can divide the Party stash among the party', 'playerA', divideStash, async (w) => ({ stash: await w.freshCoins('stash', { heron: 10 }), sharers: [w.wren.id, w.ash.id], things: [{ lineId: (await w.freshLine('stash')).id, to: w.ash.id }], seenCoins: { heron: 10 } }), true),
+  rule('the GM can divide the Party stash', 'gm', divideStash, async (w) => ({ stash: await w.freshCoins('stash', { heron: 9 }), sharers: [w.wren.id, w.ash.id], things: [], seenCoins: { heron: 9 } }), true),
+  rule("an outsider can't divide the Party stash", 'outsider', divideStash, async (w) => ({ stash: await w.freshCoins('stash', { heron: 10 }), sharers: [w.wren.id, w.ash.id], things: [], seenCoins: { heron: 10 } }), false),
 
   rule('a player can use up their own items', 'playerA', removeItem, async (w) => ({ line: await w.freshLine('wren'), qty: 1, of: 3 }), true),
   rule("a player can't take items off someone else's character", 'playerA', removeItem, async (w) => ({ line: await w.freshLine('ash'), qty: 3, of: 3 }), false),
@@ -763,6 +772,9 @@ export const permissionCases: PermissionCase[] = [
   quiet(rule('the GM can tell the players what is hidden on an item', 'gm', tellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'everything' as const }), true)),
   rule("a player can't tell a hidden fact, even on their own item", 'playerA', tellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'everything' as const }), false),
   rule("a player can't tell a hidden fact on someone else's item", 'playerB', tellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'cursed' as const }), false),
+  // MG-1 (B3): only the GM hides a told fact again. A plain line has nothing told, so the GM's hide changes nothing.
+  quiet(rule('the GM can hide a told fact again', 'gm', untellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'everything' as const }), true)),
+  rule("a player can't hide a told fact, even on their own item", 'playerA', untellItem, async (w) => ({ line: await w.freshLine('wren'), fact: 'everything' as const }), false),
   rule('the GM can change what players see of an item', 'gm', editItemLook, async (w) => ({ line: await w.freshLine('ash'), appearsAs: 'Grey stones', noticed: `Warm, today ${crypto.randomUUID().slice(0, 8)}.` }), true),
   rule("a player can't change what players see of an item, even their own", 'playerA', editItemLook, async (w) => ({ line: await w.freshLine('wren'), appearsAs: 'Gold stones', noticed: '' }), false),
   rule('a player can set the visible charges of their own item, from the roll', 'playerA', setCharges, async (w) => ({ line: await w.freshLine('wren'), value: 12, hidden: false }), true),
@@ -821,6 +833,11 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can set any character's spells", 'gm', setSpells, (w) => ({ character: w.wren, ready: [{ spell: crypto.randomUUID(), level: 1 }], chosen: null, spellsCast: {} }), true),
   rule("a player can't set their own character's spells the GM's way", 'playerA', setSpells, (w) => ({ character: w.wren, ready: [{ spell: 'mire-lamp', level: 1 }] }), false),
   rule("a player can't set someone else's spells", 'playerB', setSpells, (w) => ({ character: w.wren, ready: [] }), false),
+  // The patron's standing (MP-1, #989; hard rule 5): the GM alone sets it; the owner, another player and an outsider can't.
+  rule("the GM can set a character's standing with its patron", 'gm', setPatronStanding, (w) => ({ character: w.wren, ...STANDING, why: crypto.randomUUID() }), true),
+  rule("a player can't set their own character's standing with its patron", 'playerA', setPatronStanding, (w) => ({ character: w.wren, ...STANDING }), false),
+  rule("a player can't set someone else's standing with its patron", 'playerB', setPatronStanding, (w) => ({ character: w.wren, ...STANDING }), false),
+  rule("an outsider can't set a standing with a patron", 'outsider', setPatronStanding, (w) => ({ character: w.wren, ...STANDING }), false),
   // Pins for spells and traits (dec-13 C8, pin-2): the owner of an approved character or the GM, nobody else.
   rule('a player can pin a spell of their own character to At hand', 'playerA', pinToAtHand, (w) => ({ character: w.wren, kind: 'spell' as const, key: crypto.randomUUID(), pinned: true }), true),
   rule('a player can pin a trait of their own character to At hand', 'playerA', pinToAtHand, (w) => ({ character: w.wren, kind: 'trait' as const, key: crypto.randomUUID(), pinned: true }), true),

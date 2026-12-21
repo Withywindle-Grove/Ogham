@@ -12,6 +12,7 @@
 // under the row and the button stays a button. Offline, Take stays a button and a tap opens the blocked-action pop-up
 // saying why it waits (⚑ 7, re-ruled "A" 25 Nov: `BlockedSheet`, not PK7b's box on a phone); so does the Take sheet's
 // accent when the network drops while it is open (26 Nov).
+// Divide (MG-6, #1036; page 85, 85-E1): the foot's Divide opens "Divide the stash" (`DivideSheet`).
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
@@ -21,15 +22,17 @@ import { undoChange } from '../core/undo.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
-import { loadStashHistory, whoWords, type StashHistory, type StashMove } from '../modules/inventory/stashHistory.ts';
+import { DIVIDE, loadStashHistory, whoWords, type StashHistory, type StashMove } from '../modules/inventory/stashHistory.ts';
 import { shownName } from '../modules/inventory/packView.ts';
 import { asksHowMany, readTake, TAKE_OFFLINE_TITLE, TAKE_OFFLINE_WHY, takeLabel, takeRefusal } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, StackedButton, WarningLine, WarningSign } from '../ui/parts.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { itemCount } from './packHelpers.ts';
+import { DivideSheet } from './DivideSheet.tsx';
 import { PackDress } from './PackParts.tsx';
 import { factWords, putInWords, recentWhen, recentWords, thingCount, thingWords } from './stashWords.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -164,6 +167,8 @@ export function StashScreen({
   const [again, setAgain] = useState(0);
   // The stack whose "Take" sheet is open (PK4b).
   const [asking, setAsking] = useState<InventoryLine | null>(null);
+  // "Divide the stash" open (MG-6, 85-E1).
+  const [dividing, setDividing] = useState(false);
   const online = useOnline();
   const show = useToast();
   // Offline, Take's why opens under the button on a tablet, from the foot on a phone (⚑ 7, re-ruled "A" 25 Nov).
@@ -222,13 +227,22 @@ export function StashScreen({
     const move = history?.rows.get(line.id);
     return move ? putInWords(line, who(move), move) : null;
   };
+  // A division's things are one line, its newest that has words (#1437): its Undo takes back the whole division. A
+  // division's line names no thing, so a thing that can't be named no longer drops it (delta review of PR 1060, nit).
+  const divisions = new Set<string>();
   const recent = (history?.moves ?? [])
     .slice()
     .reverse()
     .flatMap((move) => {
-      const named = thing(move);
-      const words = named ? recentWords(move, who(move), named) : null;
+      const named = move.type === DIVIDE ? '' : thing(move);
+      const words = move.type === DIVIDE || named ? recentWords(move, who(move), named ?? '') : null;
       return words ? [{ move, words }] : [];
+    })
+    .filter(({ move }) => {
+      if (move.type !== DIVIDE || move.requestId === null) return true;
+      if (divisions.has(move.requestId)) return false;
+      divisions.add(move.requestId);
+      return true;
     })
     .slice(0, RECENT);
 
@@ -289,7 +303,7 @@ export function StashScreen({
                     take may, a Put in may not; the database still says when the thing has moved on since. The turned-back
                     arrow at the left of the word (#1130; ic-2; ⚑ 4, ruled 24 Nov). */}
                 {move.userId === user.id && move.undoable && (
-                  <StackedButton icon="anticlockwise-rotation" label="Undo" className="stash__undo" aria-label={`Undo: ${words}`} onClick={() => void undo(move)} />
+                  <StackedButton icon="anticlockwise-rotation" label="Undo" className="stash__undo" aria-label={move.type === DIVIDE ? 'Undo the whole division' : `Undo: ${words}`} onClick={() => void undo(move)} />
                 )}
               </li>
             ))}
@@ -300,7 +314,7 @@ export function StashScreen({
   );
 
   return (
-    <section className="pack stash" aria-label="Party stash">
+    <section className="pack stash" aria-label="Party Stash">
       {!online && (
         // Offline (PK7b): the word with the warning sign at the top, and the stash shown as last read, said once.
         <>
@@ -320,10 +334,13 @@ export function StashScreen({
         </div>
       )}
       {coin}
-      {lines.length > 0 ? list(rowNote, takeEnd) : <p className="stash__empty">Nothing in the Party stash yet.</p>}
+      {lines.length > 0 ? list(rowNote, takeEnd) : <p className="stash__empty">Nothing in the Party Stash yet.</p>}
       <div className="pack__foot">
         <span className="auth__meta">{itemCount(lines.length)}</span>
-        <StackedButton icon="open-chest" label="Put in" onClick={onPutIn} />
+        <ButtonGroup className="stash__foot-actions">
+          <StackedButton icon="split-arrows" label="Divide" aria-haspopup="dialog" onClick={() => setDividing(true)} />
+          <StackedButton icon="open-chest" label="Put in" onClick={onPutIn} />
+        </ButtonGroup>
       </div>
       {side ? createPortal(<PackDress>{beside}</PackDress>, side) : beside}
       {asking && (
@@ -333,6 +350,21 @@ export function StashScreen({
           onTake={(qty) => {
             setAsking(null);
             onTake(asking, qty);
+          }}
+        />
+      )}
+      {dividing && (
+        <DivideSheet
+          db={db}
+          user={user}
+          campaignId={campaign.id}
+          stash={stash}
+          lines={lines}
+          setting={setting}
+          onClose={() => setDividing(false)}
+          onDivided={() => {
+            setAgain((n) => n + 1);
+            onChanged();
           }}
         />
       )}

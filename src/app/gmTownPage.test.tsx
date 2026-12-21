@@ -2,8 +2,8 @@
 // The town on the GM's place page (loop 5b piece E, TC1; spec docs/specs/town-rest.md, "Piece E" and seam 1; rulings
 // l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, with page 23 LA1 winning). Invented town and words only, on the
 // stand-in database. In plain words:
-//   * in Reedmouth, a town from a pack, the GM gets the place page: the rule's button (no "From the book, for the GM":
-//     its pieces say the book's words, fx3-10), the Calls line and the picture's row each once; "Overview" reads Safe and the cost of living; the town's facts
+//   * in Reedmouth, a town from a pack, the GM gets the place page: no rule's button (pp93-1), the book button "From the
+//     book" once (no piece says the book's words, fx3-10; pp93-1), the Calls line and the picture's row each once; "Overview" reads Safe and the cost of living; the town's facts
 //     and "About the town" are not on the card (they are in Knowledge); the watch's box is the card's last part;
 //   * a Tables row carries the table's mark and its name in the regular weight's class;
 //   * a town with no watch, no facts and no tables draws no box, no Tables card and no empty Overview;
@@ -122,16 +122,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the town on the GM's place page (piece E, TC1)", () => {
-  // Purpose (story 3): in Reedmouth the card is the place's card as built: its rule's button, the Calls line and the
-  // picture's row, each once, and Move on; the book fold once, as no piece says the book's words (fx3-10, #1299).
+  // Purpose (story 3): in Reedmouth the card is the place's card as built: the Calls line and the picture's row, each
+  // once, and Move on; the book button once, as no piece says the book's words (fx3-10, #1299; pp93-1); no rule's
+  // button beside it (pp93-1: the rule is in Rules).
   it("draws the place card's parts once each, in a town", async () => {
     const { trip, row } = await inTown(REEDMOUTH, 'safe', true);
     page(trip, row);
     expect(await screen.findByRole('heading', { name: 'Reedmouth', level: 2 })).toBeTruthy();
-    expect(await screen.findAllByRole('button', { name: /^The watch comes/ })).toHaveLength(1);
     expect(await screen.findAllByRole('button', { name: /^Calls to adventure/ })).toHaveLength(1);
-    // fx3-10 (page 77, 77-H1; #1299): no piece of Reedmouth says the book's words, so the fold keeps them, once.
-    expect(screen.getAllByRole('button', { name: /From the book, for the GM/ })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /^The watch comes/ })).toBeNull();
+    // fx3-10 (page 77, 77-H1; #1299): no piece of Reedmouth says the book's words, so the book button keeps them, once.
+    expect(screen.getAllByRole('button', { name: 'From the book' })).toHaveLength(1);
     // The picture's row, loaded or failed (piece L: the stand-in's file never loads): its one row and its one eye.
     expect(document.querySelectorAll('.place-page__piece--picture')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Show players the picture' })).toHaveLength(1);
@@ -211,12 +212,12 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
   });
 
-  // Purpose (story 8): between expeditions a piece's eye, the picture's eye and Hide all each open "Not shown yet" and
-  // write nothing.
-  it('between expeditions, an eye opens "Not shown yet" and writes nothing', async () => {
+  // Purpose (story 8; gpp-1): between expeditions a piece's eye and the picture's eye each open "Not shown yet" and
+  // write nothing; with a piece shown there is no Hide all for the pieces (the foot row went, gm-place-page GP3).
+  it('between expeditions, an eye opens "Not shown yet" and writes nothing; no Hide all', async () => {
     const user = userEvent.setup();
     const { row } = await inTown(REEDMOUTH, 'safe', true);
-    // One piece shown before the expedition ended, so Hide all stands.
+    // One piece shown before the expedition ended (Hide all stood for it until gpp-1).
     const shown = { ...row, pieces: row.pieces.map((p, at) => (at === 0 ? { ...p, shown: true } : p)) };
     page(null, shown);
     const events = world.tables.events.length;
@@ -231,8 +232,7 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     await closeWhy();
     await user.click(screen.getByRole('button', { name: 'Show players the picture' }));
     await closeWhy();
-    await user.click(screen.getByRole('button', { name: 'Hide all' }));
-    await closeWhy();
+    expect(screen.queryByRole('button', { name: 'Hide all' })).toBeNull();
     expect(world.tables.events.length).toBe(events);
     expect(world.tables.piece_shows.length).toBe(shows);
   });

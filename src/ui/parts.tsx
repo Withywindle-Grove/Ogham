@@ -272,14 +272,15 @@ export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
   };
   return (
     <div className={figure === undefined ? 'stepper' : 'stepper stepper--figure'} role="group" aria-label={label}>
+      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
       <button type="button" className="stepper__step" aria-label={`Less ${label}`} onClick={() => step(-1)}>
-        −
+        <Icon name="minus" size={20} />
       </button>
       <output className="stepper__value" aria-live="polite">
         {figure ?? value}
       </output>
       <button type="button" className="stepper__step" aria-label={`More ${label}`} onClick={() => step(1)}>
-        +
+        <Icon name="plus" size={20} />
       </button>
     </div>
   );
@@ -319,8 +320,9 @@ export function TypedStepper({
     // No group name of its own: the box already carries `label`, and a second element named the same would make
     // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
     <span className="typed-stepper">
+      {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
       <button type="button" className="button-secondary typed-stepper__step" aria-label={`Lower ${label}`} onClick={() => onStep(-1)}>
-        −
+        <Icon name="minus" size={20} />
       </button>
       <input
         id={id}
@@ -334,7 +336,7 @@ export function TypedStepper({
         onChange={(e) => onChange(e.target.value)}
       />
       <button type="button" className="button-secondary typed-stepper__step" aria-label={`Raise ${label}`} onClick={() => onStep(1)}>
-        +
+        <Icon name="plus" size={20} />
       </button>
     </span>
   );
@@ -358,13 +360,16 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * state with the Selected wash and a soft glow when on; a screen reader hears the name, "switch" and its state.
  * Variant **bare switch** (tg-1, frame P1 of december/14): the track alone, a 44 px target, its name read aloud only,
  * where the row beside it already says what it turns (a light's lit or out).
+ * Variant **favoured switch** (MP-6 #994; page 84, 84-N2b): on, the track glows gold (`--glow-favoured`), the patron's
+ * favour; the GM's "Favoured" in the patron's pop-up.
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
+  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}`;
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={props.bare ? 'switch switch--bare' : 'switch'} onClick={() => onChange(!on)}>
+    <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
       <span className="switch__track" aria-hidden="true">
         <span className="switch__thumb" data-mark={on ? 'tick' : 'cross'}>
@@ -581,6 +586,19 @@ export function PinnedMark() {
     <span className="pinned-mark">
       <Icon name="star-filled" size={14} />
       <span className="visually-hidden">pinned, </span>
+    </span>
+  );
+}
+
+/**
+ * **Spark** (MG-4 #1034; pt-25; page 85, frames 85-A1 and 85-F1b, approved 2026-12-10): the blue crystal before a magic
+ * item's name, on its row and its sheet, where `markerOf` says its viewer knows it is magic. Hidden from a screen
+ * reader: the row's line says "Magic" in words.
+ */
+export function Spark() {
+  return (
+    <span className="spark">
+      <Icon name="crystal-shine" size={20} />
     </span>
   );
 }
@@ -1294,6 +1312,8 @@ export function Toast({
       )}
       {onUndo ? (
         <button type="button" className={button} onClick={onUndo}>
+          {/* #1133 R3-50 (Francis, 2026-12-19): Undo's turned-back arrow, as elsewhere. The action's icon is its caller's. */}
+          <Icon name="anticlockwise-rotation" size={20} />
           Undo
         </button>
       ) : (
@@ -1308,9 +1328,33 @@ export function Toast({
   );
 }
 
-/** The phone's sticky bottom bar for the one primary action (top right on tablet). `phone` keeps the phone look at any width. */
-export function ActionBar({ children, phone = false }: { children: ReactNode; phone?: boolean }) {
+/**
+ * The phone's sticky bottom bar for the one primary action (top right on tablet). `phone` keeps the phone look at any
+ * width. Variant `stacked` (the stacked foot; page 96, frames 96-1B and 96-P1, approved 2026-12-21): on every width, the
+ * pop-up's own sticky foot (`.dialog__actions`), its buttons stacked, full width and one height, in code order (Not now,
+ * then the accent). It must be the pop-up's last child, so it stays in view while the rest scrolls (the Give, Move and
+ * Drop sheets, `MoveSheet`).
+ */
+export function ActionBar({ children, phone = false, stacked = false }: { children: ReactNode; phone?: boolean; stacked?: boolean }) {
+  if (stacked) return <div className="dialog__actions action-bar--stacked">{children}</div>;
   return <div className={`action-bar${phone ? ' action-bar--phone' : ''}`}>{children}</div>;
+}
+
+/**
+ * A field typed in scrolls into view above a stacked foot, never under it (docs/06 §1; #1535, "Who or what gets it"):
+ * the browser scrolls a focused field only to the card's edge, where the sticky foot covers it (WebKit takes no
+ * notice of a scroll padding when it focuses), so its `onFocus` moves the card on until the field and its focus ring
+ * (one 8 px step) clear the foot. Measured on the next frame, after the browser's own scroll.
+ */
+export function aboveStackedFoot(field: HTMLElement): void {
+  requestAnimationFrame(() => {
+    const card = field.closest<HTMLElement>('.dialog');
+    const foot = card?.querySelector<HTMLElement>(':scope > .action-bar--stacked');
+    if (!card || !foot) return;
+    const ring = parseFloat(getComputedStyle(card).getPropertyValue('--space-2')) || 0;
+    const under = field.getBoundingClientRect().bottom + ring - foot.getBoundingClientRect().top;
+    if (under > 0) card.scrollBy({ top: under });
+  });
 }
 
 /** A large card that moves on with one tap ("Which way?"): no selected state, nothing to confirm. */
