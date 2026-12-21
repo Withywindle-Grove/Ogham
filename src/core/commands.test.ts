@@ -213,7 +213,7 @@ describe('a command’s undo kind (LW5, #1520)', () => {
     expect(() => registry.registerKind('test.lanternGutters', { undo: ['making'] })).toThrow(/already has an undo kind/);
   });
 
-  // Purpose: Undo's merge-back names one command, so a second split throws (core's list names none since LW8).
+  // Purpose: Undo's merge-back names one command, so a second split throws (the split is named only in the registry's lists since LW8).
   it('refuses a second split', () => {
     expect(() => registryWith(withUndo('test.splitLantern', 'split'), withUndo('test.splitWick', 'split'))).toThrow(/Undo merges back only one/);
   });
