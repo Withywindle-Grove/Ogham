@@ -66,7 +66,7 @@ describe('reading a pack’s maps', () => {
   it('leaves handouts, art and crops out in one line', () => {
     const read = readPackMaps(pack([MAP, { ...MAP, id: 'bh-art-1', type: 'art' }, { ...MAP, id: 'bh-art-2', type: 'art' }, { ...MAP, id: 'bh-crop-1', type: 'crop' }]));
     expect(read.maps.map((m) => m.id)).toEqual(['bh-map-harbour']);
-    expect(read.notes).toEqual(['images: 2 art, 1 crop left out; the app reads maps only so far.']);
+    expect(read.notes).toEqual(['images: 2 art, 1 crop left out; the app reads maps, and art a creature or a person names, only so far.']);
   });
 
   // Purpose: odd entries never throw: a non-list, a non-entry, a bad id and a repeat are each skipped and said.
@@ -101,7 +101,7 @@ describe('importing a pack’s maps', () => {
     delete asWritten.id;
     expect(maps).toEqual([{ kind: 'map', packEntryId: 'bh-map-harbour', name: 'Brackwater harbour', data: asWritten }]);
     expect(read.pack.counts.map).toBe(1);
-    expect(read.pack.warnings).toEqual(['images: 1 art left out; the app reads maps only so far.']);
+    expect(read.pack.warnings).toEqual(['images: 1 art left out; the app reads maps, and art a creature or a person names, only so far.']);
     expect(read.pack.warnings.join(' ')).not.toContain(`"images" isn't a part`);
     expect(readStoredMap(maps[0]!)).toMatchObject({ file: 'maps/bh-harbour.webp', alt: MAP.alt, locationIds: ['bh-harbour', 'bh-quay'] });
   });

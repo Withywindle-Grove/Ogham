@@ -8,10 +8,14 @@
 import { readFileSync } from 'node:fs';
 import { bookMarkNotes, bookMarkStackNotes } from './pack-book-marks.mjs';
 import { packPaths } from './pack-paths.mjs';
+import { pictureNotes } from './pack-pf6-pictures.mjs';
 
-/** One file's notes on the new Scene's format. `stacked`: one of a stack; `previous`: its earlier version, as JSON. */
-export function sceneFormatNotes(file, { stacked = false, previous = null } = {}) {
-  return [...bookMarkNotes(file, { stacked, previous })];
+/** One file's notes on the new Scene's format. `stacked`: one of a stack; `previous`: its earlier version, as JSON;
+ *  `picture`: the bundle's picture reader, null for a plain file (PF6). */
+export function sceneFormatNotes(file, { stacked = false, previous = null, picture = null } = {}) {
+  return [...bookMarkNotes(file, { stacked, previous }),
+    ...pictureNotes(file, { picture }), // PF6: a creature's or a person's picture; `picture`, a bundle's reader
+  ];
 }
 
 /** Prints what only the stack shows (`--stack`) under its own heading; notes, the exit code stays. */
