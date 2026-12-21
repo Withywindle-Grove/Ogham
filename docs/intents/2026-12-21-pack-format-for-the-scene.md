@@ -43,4 +43,4 @@ The new Scene shows the book's own words and acts on its rows, boxes and tables.
 
 ## Links (filled in later)
 
-Ruling: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11) · Mockup: none (data and logic only) · Spec: `docs/specs/pack-format-for-the-scene.md` · Pull request: —
+Ruling: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11) · Mockup: none (data and logic only) · Spec: `docs/specs/pack-format-for-the-scene.md` (parent #1556) · Pull request: #1557
