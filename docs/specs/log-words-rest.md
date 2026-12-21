@@ -28,7 +28,7 @@ Nothing a person sees changes: every sentence reads word for word as today, and 
 ## Solution
 
 1. **Shared helpers first.** Core's helpers that the cases of more than one module use (a character's name, an item's words, a status's name, and the like) join `LogWords`, the set a command's sentence gets. A helper only one module uses moves with that module. No helper is copied.
-2. **Every app caller passes the registry.** `Statuses.tsx` and `stashWords.ts` pass `registry`, as `LogView.tsx` does. At the end, the registry becomes a required part of `describeEntry`.
+2. **Every app caller passes the registry.** `Statuses.tsx` and `stashWords.ts` pass `registry`, as `LogView.tsx` does. At the end, a test fails when an app caller leaves it out.
 3. **Each module moves its cases.** One module per ticket (ap6-11); the expedition module, the largest, in two tickets. A command's case goes to its `describe`; a kind no command is named for goes to `registerKind`. Before a case moves, every sentence it can read has a test, written at the base.
 4. **Each command names its undo kind.** The command definition gains an optional undo kind: it makes a record Undo marks undone, it deletes a thing Undo puts back, or it splits a stack Undo merges back. The registry builds the lists from the commands. Core's hand lists go. One database test checks the registry's lists against the database's.
 5. **Core keeps only its own kinds.** At the end, `describeEntry`'s switch holds only the kinds of commands defined in core, and `event.undo`.
@@ -89,20 +89,21 @@ Nothing a person sees changes: every sentence reads word for word as today, and 
 - The record's label test stops listing the moved kinds by hand: it keeps `missing: []`, `unknown: []`, `inBoth: []`, `fallbacks: 1` and the floor of 215, and checks that every kind the registry gives has a row. So no later ticket edits that test.
 - The record tables do not change.
 
-**LW5. The undo kind** (no blocker; may run beside LW4: no shared file)
+**LW5. The undo kind, expanded** (no blocker; may run beside LW4: no shared file). Expand and contract: the commands' undo kinds come in beside core's lists; each module ticket moves its own names; LW12 removes the lists.
 - `Command` gains `undo?: readonly UndoKind[]`, with `UndoKind = 'making' | 'deletion' | 'split'`. Left out: none. A command may give more than one (`time.advance`, `time.advanceBy`, `camp.fuel`, `camp.cook`, `camp.eat` and `place.moveOn` are both a making and a deletion today).
 - `registerKind(kind, parts)` gains the same `undo` part, for a kind no command is named for (`light.burnOut`, and any list entry whose command has a built name, such as the piece shows; the ticket checks each).
 - The registry answers `undoKinds()`: `{ makings, deletions, split }`, each sorted. More than one `split` throws (Undo's merge-back names one command). A kind given twice throws, as a sentence does.
-- Every name in today's three lists gets its undo kind on its own definition. The lists' comments (which ruling made each one undoable) move to the definitions.
-- `src/core/undo.ts`: the three constants go. `mayUndo(type, events, kinds)` and `isJoin(type, event, kinds)` take the lists as a part; core imports no module. `isJoin`'s own `inventory.add` name stays in core (◈ out of scope here).
-- Callers: `LogView.tsx` passes `registry.undoKinds()`; `stashHistory` gets the lists in its context from `StashScreen.tsx` (`loadStashHistory`'s caller); `src/testing/fakeDb.ts` reads them from `createAppRegistry().undoKinds()`.
-- The database tests: one test compares `undoKinds().makings` with `public.undoable_makings` and `undoKinds().deletions` with `public.undoable_deletions`. The other tests' copies of that comparison fold into it; their own checks that a named command is undoable read the registry. It runs in CI's database job (a cloud thread runs no database command).
+- The registry's `undoKinds()` answers, while core's lists still hold names, the commands' own kinds together with the names still in core's lists. The messages module's one name (`message.send`) moves here. The other names move in the module tickets (LW6 to LW11), each to its own definition, with its comment (which ruling made it undoable), and each leaves core's list in the same ticket.
+- `src/core/undo.ts`: `mayUndo(type, events, kinds)` and `isJoin(type, event, kinds)` take the lists as a part; core imports no module. Until LW12 the part defaults to core's lists, so the tests that call `mayUndo` with two parts are untouched until then. `isJoin`'s own `inventory.add` name stays in core (◈ out of scope here).
+- Callers: `LogView.tsx` passes `registry.undoKinds()`; `stashHistory` gets the lists in its context from `StashScreen.tsx` (`loadStashHistory`'s caller); `src/testing/fakeDb.ts` reads them from `createAppRegistry().undoKinds()`. 15 files in all, counted 21 Dec.
+- The database tests: one test compares `undoKinds().makings` with `public.undoable_makings` and `undoKinds().deletions` with `public.undoable_deletions`. The other tests' copies of that comparison fold into it; their own checks that a named command is undoable read the registry (6 files, as core's lists shrink from LW6 on). It runs in CI's database job (a cloud thread runs no database command).
 - `docs/02-architecture.md` (the registry's parts) and `CLAUDE.md` ("New command") gain "its undo kind on its definition, and its row in the database's list in a new migration".
 
 **LW6 to LW11. Each module moves its cases** (one module per ticket; the shape is the same for each)
 - Before the move: each `return` in the ticket's cases that no test reads today gets a test, the sentence written as it reads at the ticket's base, in its own commit before the move commit. The record's one row per kind does not prove a case with several sentences. The count of returns and of new tests goes in `pr-text.md`.
 - The move: each case goes to its command's `describe`, word for word; a kind no command is named for goes to `registerKind(kind, { describe })` in the module's registration. A helper only this module uses moves into the module. The case leaves the switch.
 - The tests for those cases in `src/core/events*.test.ts` move beside the module's commands, unchanged in what they check.
+- The module's names in core's undo lists move to its definitions (`undo`), with their comments, and leave core's lists (LW5).
 - The record does not change and still passes.
 - The ticket's kinds, by area (each label's command decides; a label found in the wrong group is moved by the ticket that owns its command, and said in `pr-text.md`):
   - **LW6, expedition, part 1, the clock and the party:** `time.*`, `light.*` (with `light.burnOut`), `status.*` (with `status.timerEnd`), `rest.*` (with `rest.applied`, `rest.taken`), `marching.*`, `session.*`, `calendar.*`, `expedition.*`, `downtime.*`, `town.outDay`, `town.activeNight`, `town.reset`, `reminder.*`, `check.*`, `tables.*`, `encounter.*` (with `encounterAnswerLine`), `party.chooseGroup`, `party.joinUp`, `turn.*`, `turnAction.*`. About 270 lines.
@@ -113,8 +114,9 @@ Nothing a person sees changes: every sentence reads word for word as today, and 
   - **LW11, requests:** `request.*`, `town.stay`, `town.askFor`.
 - A ticket that finds a word that cannot move without changing stops and writes it in `pr-text.md`; it never changes the word.
 
-**LW12. Core keeps its own** (blocked by LW11)
-- `describeEntry`'s third part, the registry, becomes required. The test files that call it with two parts pass the app registry.
+**LW12. Core keeps its own, and the lists go** (blocked by LW11)
+- A test fails when an app file (not a test) calls `describeEntry` without the registry. The registry stays an optional part, so the 37 test files that call it with two parts are untouched (a required part would touch them all).
+- Core's undo lists go: `undoKinds()` answers only the commands' kinds, and `mayUndo` and `isJoin` take the lists as a required part. The tests that call them with two parts (6 files and `src/testing/logUndo.ts`, counted 21 Dec) pass the app registry's lists.
 - A test reads the switch's labels and fails when one is not a kind of a command defined in core (or `event.undo`).
 - Core's helpers no longer used go.
 - `docs/02-architecture.md`: the log's words and the undo kinds are each command's; core words only its own kinds and the Undo line.
@@ -130,7 +132,7 @@ Nothing a person sees changes: every sentence reads word for word as today, and 
 
 - A good test here reads a log entry and checks the sentence a person would read, or reads a line's events and checks whether Undo is offered. Never which function wrote the sentence, nor how the registry stores it.
 - **Seam A, the record and the sentences** (LW4, LW6 to LW12): log entries in, sentences out, through `describeEntry` with the app's registry. The record (`logRecordReads.test.ts`) is unchanged and passes after every ticket. Each module ticket first adds a test for each untested sentence of its cases, at the base; then moves; the tests pass unchanged. Prior art: `src/core/events.travel.test.ts`, `events.k28.test.ts`, `src/modules/messages/messages.test.ts`.
-- **Seam B, the registry** (LW5): `createRegistry` with made-up commands in `src/core/commands.test.ts` (prior art: its tests of `describe` and `registerKind`): a command's undo kinds land in `undoKinds()`; `registerKind`'s too; a command with two kinds is in both lists; a second split throws; a kind given twice throws. `mayUndo`'s own tests (`src/core/undo.test.ts`) pass the lists in and keep every case they check today.
+- **Seam B, the registry** (LW5, LW12): `createRegistry` with made-up commands in `src/core/commands.test.ts` (prior art: its tests of `describe` and `registerKind`): a command's undo kinds land in `undoKinds()`; `registerKind`'s too; a command with two kinds is in both lists; a second split throws; a kind given twice throws. `mayUndo`'s own tests (`src/core/undo.test.ts`) pass the lists in and keep every case they check today.
 - **Seam C, the database's lists** (LW5): one database test, the registry's lists against `public.undoable_makings` and `public.undoable_deletions`. Prior art: the comparison in `supabase/tests/dec-4c-move-between-places.test.ts`.
 - Rules tried in order: `describeEntry` asks the registry first, then the switch. A ticket that moves a kind whose old case sat before a fall-through or a shared body keeps a test where the two would give different answers.
 - No layout spec, smoke test or database row changes: nothing visible or stored moves. `npm run check` is the gate; the layout run is not needed for these tickets.
@@ -153,15 +155,15 @@ Nothing a person sees changes: every sentence reads word for word as today, and 
 
 **Proposed tickets** (for `/to-tickets`). All: mockup none: data and logic only; no migration; cloud threads (LW5's database test runs in CI's database job).
 1. LW4, shared helpers and the callers (no blocker).
-2. LW5, the undo kind (no blocker; beside LW4).
+2. LW5, the undo kind, expanded (no blocker; beside LW4).
 3. LW6, expedition part 1 (blocked by LW4, LW5).
 4. LW7, expedition part 2 (blocked by LW6). **The Scene advance loop starts only after this ticket's work is on `main`.**
 5. LW8, inventory (blocked by LW7).
 6. LW9, characters (blocked by LW8).
 7. LW10, library (blocked by LW9).
 8. LW11, requests (blocked by LW10).
-9. LW12, core keeps its own (blocked by LW11).
+9. LW12, core keeps its own, and the lists go (blocked by LW11).
 
 Because the Scene advance waits for LW7 on `main`, the driver may open the spec's pull request to `main` after LW7, merge it on Francis's word, and run LW8 to LW12 as a second pull request from `main`. That is the driver's call at the time.
 
-**Clashes:** every loop that adds a command to a module edits `src/core/events.ts` only if it writes a new case; from the trial on, a new command uses `describe`. LW5 edits `src/testing/fakeDb.ts` at its three reads of the lists; the shared-scenarios loop also edits that file (a small conflict at most, at the import and those three lines). LW5 edits each command definition named in the lists (one added line each). A loop in flight that edits those command files meets a one-line conflict.
+**Clashes:** every loop that adds a command to a module edits `src/core/events.ts` only if it writes a new case; from the trial on, a new command uses `describe`. LW5 edits `src/testing/fakeDb.ts` at its three reads of the lists; the shared-scenarios loop also edits that file (a small conflict at most, at the import and those three lines). Each module ticket adds an `undo` line to its commands named in core's lists. A loop in flight that edits those command files meets a one-line conflict.
