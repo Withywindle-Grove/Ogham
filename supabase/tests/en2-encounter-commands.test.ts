@@ -101,7 +101,7 @@ const undo = (person: Person, t: Trail, eventId: string) => as(person, undoChang
 async function wordsFor(person: Person, t: Trail, verbose = false) {
   const log = await loadLog(asDb(person), t.campaignId, { verbose });
   const names = await loadLogNames(asDb(person), t.campaignId, person.id);
-  return groupEntries(log!.events).map((entry) => describeEntry(entry, names)).reverse();
+  return groupEntries(log!.events).map((entry) => describeEntry(entry, names, registry)).reverse();
 }
 /** The lines a person reads that an encounter's answers, its cards or a dismissal wrote, oldest first. */
 const encounterLines = async (person: Person, t: Trail) =>
