@@ -1103,13 +1103,6 @@
   gap: var(--space-2);
 }
 
-/* The field being typed in scrolls into view above the foot, never under it (docs/06 §1; "Who or what gets it"): the
-   card keeps the foot's height (two buttons, the gap, the rule's air and the card's bottom padding) and the field's
-   focus ring clear when it scrolls a field to its end. */
-.dialog:has(> .action-bar--stacked) {
-  scroll-padding-block-end: calc(2 * var(--tap-hp) + 5 * var(--space-2) + var(--dialog-pad-end));
-}
-
 .dialog .action-bar--stacked > .button-primary,
 .dialog .action-bar--stacked > .button-secondary {
   width: 100%;

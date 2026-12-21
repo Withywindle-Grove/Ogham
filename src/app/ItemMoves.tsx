@@ -8,7 +8,7 @@ import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { countWords, isContainer, roomLeft, stackable } from '../modules/inventory/packView.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { ActionBar, DestinationList, HowMany, type Destination } from '../ui/parts.tsx';
+import { aboveStackedFoot, ActionBar, DestinationList, HowMany, type Destination } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { withTheStart } from '../core/nameWords.ts';
@@ -144,7 +144,7 @@ export function MoveSheet({
       {chosen?.id === OTHER && (
         <label className="field" htmlFor={`${id}-other`}>
           <span className="label">Who or what gets it</span>
-          <input id={`${id}-other`} className="field__input" maxLength={100} value={otherName} onChange={(event) => setOtherName(event.target.value)} />
+          <input id={`${id}-other`} className="field__input" maxLength={100} value={otherName} onChange={(event) => setOtherName(event.target.value)} onFocus={(event) => aboveStackedFoot(event.currentTarget)} />
         </label>
       )}
       {blocked.sheet}

@@ -134,11 +134,14 @@ for (const size of SIZES) {
         await field.fill('A ferryman on the Low Fen');
         await field.focus();
         await expect(field).toBeInViewport();
-        const m = await footOf(sheet);
-        expectStacked(m, 'Give 18 away');
-        const box = (await field.boundingBox())!;
-        // The field and its 3 px focus ring (2 px out) are not under the foot, its rule included.
-        expect(box.y + box.height + 5).toBeLessThanOrEqual(m.footTop + 0.5);
+        // The field and its 3 px focus ring (2 px out) clear the foot, its rule included (the card moves on the frame
+        // after the focus, so this waits for it).
+        const clearance = async () => {
+          const box = await field.boundingBox();
+          return box ? (await footOf(sheet)).footTop - (box.y + box.height + 5) : -1;
+        };
+        await expect.poll(clearance).toBeGreaterThanOrEqual(-0.5);
+        expectStacked(await footOf(sheet), 'Give 18 away');
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, `${size.frame}-outside`, size.width, scheme);
       });

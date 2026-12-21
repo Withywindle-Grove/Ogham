@@ -1340,6 +1340,23 @@ export function ActionBar({ children, phone = false, stacked = false }: { childr
   return <div className={`action-bar${phone ? ' action-bar--phone' : ''}`}>{children}</div>;
 }
 
+/**
+ * A field typed in scrolls into view above a stacked foot, never under it (docs/06 §1; #1535, "Who or what gets it"):
+ * the browser scrolls a focused field only to the card's edge, where the sticky foot covers it (WebKit takes no
+ * notice of a scroll padding when it focuses), so its `onFocus` moves the card on until the field and its focus ring
+ * (one 8 px step) clear the foot. Measured on the next frame, after the browser's own scroll.
+ */
+export function aboveStackedFoot(field: HTMLElement): void {
+  requestAnimationFrame(() => {
+    const card = field.closest<HTMLElement>('.dialog');
+    const foot = card?.querySelector<HTMLElement>(':scope > .action-bar--stacked');
+    if (!card || !foot) return;
+    const ring = parseFloat(getComputedStyle(card).getPropertyValue('--space-2')) || 0;
+    const under = field.getBoundingClientRect().bottom + ring - foot.getBoundingClientRect().top;
+    if (under > 0) card.scrollBy({ top: under });
+  });
+}
+
 /** A large card that moves on with one tap ("Which way?"): no selected state, nothing to confirm. */
 export function ChoiceCard({ title, summary, onChoose }: { title: string; summary: string; onChoose: () => void }) {
   return (
