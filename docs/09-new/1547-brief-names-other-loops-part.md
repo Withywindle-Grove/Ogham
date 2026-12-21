@@ -1,0 +1,1 @@
+- 2026-12-21 — [process] When two loops edit one file, the brief names the part the other loop owns, never a count of lines, and the driver tracks each retro ticket's pull request in the handover until it merges — shared scenarios retro, finding 1 (#1547): line counts moved at the first merge, and a retro PR sat unmerged unnoticed.

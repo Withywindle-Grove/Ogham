@@ -433,6 +433,26 @@ export interface CaseWorld {
   freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived', coins: Coins): Promise<TakeFrom>;
 }
 
+/**
+ * The commands whose allowed cases are not logged under their own name (supabase/tests/commands.test.ts, "the app and
+ * the database agree"; checked without a database by src/testing/eventNames.test.ts, #1419).
+ * Account-level changes (your own name) aren't campaign events, nor is a pack's own change (library.update). Nor is the
+ * players' copy of a level's picture (map.sendView, log 'none', as library.addPicture): the GM's device sends it again
+ * after each move or reveal, which the log already holds; its asset row's line is the table's own (`assets.insert`),
+ * not the command's (fix-959-db-red).
+ */
+export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
+  'profile.rename',
+  'library.import',
+  'library.update',
+  'library.copyHomebrew',
+  'library.editEntry',
+  'roll.record',
+  'rule.skipped',
+  'library.addPicture',
+  'map.sendView',
+]);
+
 export interface PermissionCase {
   says: string;
   /** Allowed, but there's nothing to change (so nothing is logged). */

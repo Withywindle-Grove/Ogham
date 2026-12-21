@@ -49,6 +49,7 @@ If a guard, a hook or a permission check blocks you, stop and report to the driv
 
 **Push and `pr-text.md`** (plan work: the pull request)
 - GitHub reads go through REST: `gh api repos/Withywindle-Grove/Ogham/…`. Here `gh pr …` fails (GraphQL, 403).
+- **A ticket that adds or changes a read on a scene tap, adds a command, or adds or changes a shared scenario (`src/testing/scenarios/`) or a stand-in rule (`src/testing/fakeDb.ts`, `src/testing/fakeDb/`):** one CI run on your pushed branch before you report, and its **database** result in `pr-text.md` (`.claude/agents/builder.md`, CI on a ticket branch).
 - **A ticket, before you report:** merge the integration branch's tip into your branch (fetch first) only if it has moved since you branched AND touches a file you changed (a chained ticket skips this); otherwise report, and the driver's merge brings it (retro 2 of the undo module). Re-run the check if the merge brought changes. **Plan work, before the final push:** `gh api repos/Withywindle-Grove/Ogham/pulls/<n> --jq .mergeable_state`: if `dirty` (it conflicts), merge `origin/main` in first; if merely behind, don't.
 - **Push** your branch as `.claude/README.md`, Workers says. A ticket's builder opens no pull request. Plan work: once the pull request is open, one push, when the row is done; for a later row or a round of fixes, update the pull request's text instead of opening a new one.
 - **Do NOT add the `ready` label**: the driver adds it after its review and the fixes, which a fresh worker makes (`.claude/README.md`, Saving CI minutes).

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // The Give and Move to sheets' main button when nothing can be chosen yet (#1133, review finding 2 of PR 1261): no
-// "…" in a button's words (Francis, 11 Dec 2026), so it reads "Give" or "Put in" alone until a place is chosen.
+// "…" in a button's words (Francis, 11 Dec 2026), so it reads "Give" or "Put in" alone until a place is chosen. And
+// their stacked foot (#1535; page 96): Not now above the main button, in one foot that ends the sheet.
 // Invented items only (hard rule 2).
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -78,5 +79,42 @@ describe('the move sheets with nothing chosen (#1133)', () => {
     sheet('give', item, [item]);
     expect(screen.getAllByRole('button', { name: 'Give' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /…/ })).toBeNull();
+  });
+});
+
+describe('the stacked foot (page 96, #1535)', () => {
+  // Purpose: the Give sheet has one main button, in one foot at the sheet's end, with Not now above it: no top button
+  // and no phone bar of its own (96-1B, 96-P1).
+  it('Give: Not now, then the main button, in one foot that ends the sheet', () => {
+    const item = line('Lantern Warden badge');
+    sheet('give', item, [item]);
+    expect(screen.getAllByRole('button', { name: 'Give' })).toHaveLength(1);
+    const dialog = screen.getByRole('dialog', { name: 'Give Lantern Warden badge' });
+    const foot = dialog.lastElementChild!;
+    expect(foot.classList.contains('action-bar--stacked')).toBe(true);
+    expect([...foot.children].map((b) => b.textContent)).toEqual(['Not now', 'Give']);
+    expect(foot.children[0]!.classList.contains('button-secondary')).toBe(true);
+    expect(foot.children[1]!.classList.contains('button-primary')).toBe(true);
+    expect(dialog.querySelector('.top-action, .bottom-action, .action-bar')).toBeNull();
+  });
+
+  // Purpose: Move to takes the same foot, its main button naming the container.
+  it('Move to: the same foot, the main button names the container', () => {
+    const sack = line('Reed sack', { details: { container: { capacitySlots: 2 } } });
+    const item = line('Lantern Warden badge');
+    sheet('put', item, [sack, item]);
+    const foot = screen.getByRole('dialog').lastElementChild!;
+    expect([...foot.children].map((b) => b.textContent)).toEqual(['Not now', 'Put in Reed sack']);
+  });
+
+  // Purpose: a blocked tap still explains why (the reasons are unchanged): every container full, the main button in
+  // the foot opens "Choose where it goes."
+  it('a tap on the main button with nothing chosen still says why', () => {
+    const sack = line('Reed sack', { details: { container: { capacitySlots: 1 } } });
+    const inside = line('Bog lantern', { containerLineId: sack.id });
+    const item = line('Lantern Warden badge');
+    sheet('put', item, [sack, inside, item]);
+    fireEvent.click(screen.getByRole('button', { name: 'Put in' }));
+    expect(screen.getByText('Choose where it goes.')).toBeTruthy();
   });
 });
