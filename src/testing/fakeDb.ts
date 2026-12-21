@@ -18,6 +18,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
+import { copyItemDetails } from './fakeDb/inventory.ts';
 
 type Row = Record<string, unknown>;
 
@@ -8037,28 +8038,9 @@ class Query implements PromiseLike<Result> {
     return !!actor && actor.kind === 'pc' && actor.owner_type === 'user' && actor.owner_user_id === this.me() && actor.approval !== 'approved';
   }
 
-  /** Like the database: an item from the setting rules is copied from the entry; a one-off keeps what it was given. */
+  /** Like the database (private.copy_item_details): the part src/testing/fakeDb/inventory.ts. */
   private copyItem(line: Row): Row | null {
-    if (!line.library_entry_id) return line;
-    const entry = this.tables.library_entries.find((e) => e.id === line.library_entry_id);
-    if (!entry) return line;
-    const used = this.tables.campaign_packs.some((cp) => cp.campaign_id === line.campaign_id && cp.pack_id === entry.pack_id);
-    if (entry.kind !== 'item' || !used) return null;
-    const data = (entry.data ?? {}) as Row;
-    const whole = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
-    return {
-      ...line,
-      item_data: data,
-      name: entry.name,
-      category: typeof data.category === 'string' ? data.category : '',
-      weight_coin: whole(data.weightCoin),
-      slots: whole(data.slots),
-      stack: whole(data.stack) || 1,
-      source_pack_id: entry.pack_id,
-      source_entry_id: entry.pack_entry_id,
-      // A bundle arrives as its units.
-      ...(whole(data.bundle) && Number(data.bundle) > 1 ? { per_units: data.bundle, name: typeof data.unitName === 'string' && data.unitName.trim() ? data.unitName : entry.name } : {}),
-    };
+    return copyItemDetails(line, this.tables);
   }
 
   /** Runs the query; a write is followed by an event for each changed row, like the database's trigger. */
