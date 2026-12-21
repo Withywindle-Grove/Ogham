@@ -67,7 +67,7 @@ describe('mayUndo', () => {
 
   // Purpose (LW5, #1520): left out, the lists are core's own (until LW12), so a two-part call reads as before.
   it('reads core’s own lists when given none', () => {
-    expect(mayUndo('session.start', [made('s')])).toBe(true);
+    expect(mayUndo('request.send', [made('s')])).toBe(true);
     expect(mayUndo('inventory.move', [change('a'), made('b'), change('b')])).toBe(true);
     expect(mayUndo('test.lightLantern', [made('l')])).toBe(false);
   });

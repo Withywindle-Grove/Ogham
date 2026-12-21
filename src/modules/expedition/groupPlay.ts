@@ -7,6 +7,7 @@
 import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
+import { groupSentence } from './clockLog.ts';
 
 /** Which group each character and hireling of the campaign is in, or null if it couldn't be loaded. */
 export async function loadGroupMembers(db: Db, campaignId: string): Promise<GroupOf | null> {
@@ -44,6 +45,9 @@ const memberRow = (actorId: string): ChangeTarget => ({ table: 'party_group_memb
 /** A character goes to a group (by number), or with null to a new one. */
 export const chooseGroup = defineCommand({
   name: 'party.chooseGroup',
+  describe: groupSentence,
+  // Undo marks the split (and a place it gave the group) undone (M5 step 11); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { character: GroupTarget; group: number | null }) => input.character,
   allowed: mayChooseGroup,
@@ -65,6 +69,9 @@ export interface JoinedUp {
  */
 export const joinUp = defineCommand({
   name: 'party.joinUp',
+  describe: groupSentence,
+  // Undo marks the Join up (and a place it gave the group) undone (M5 step 11); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { campaignId: string; together: boolean; from: number; into: number }) => ({ campaignId: input.campaignId, together: input.together }),
   allowed: mayJoinUp,

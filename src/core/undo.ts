@@ -14,6 +14,9 @@ import type { Db } from './supabase.ts';
 // Core's hand lists below shrink as each module names its commands' undo kind on their definitions (`Command.undo`,
 // LW5 of docs/specs/log-words-rest.md; LW6 to LW11 move the rest), and go at LW12. Until then the registry's
 // `undoKinds()` answers both together.
+// LW6 moved the expedition module's clock and party names (the clock's moves, a light burnt out or refilled, sessions,
+// expeditions, reminders, checks, statuses, groups, table pins, encounters and the dungeon turn) to their definitions;
+// the comments below still say why each kind of name is undoable.
 
 /**
  * The deletions that can be undone (ruled 2026-10-25): Drop, Empty… → Drop all, Give to → Other…, and the GM
@@ -28,13 +31,6 @@ export const UNDOABLE_DELETIONS: readonly string[] = [
   'inventory.empty',
   'inventory.giveAway',
   'inventory.decline',
-  'time.advance',
-  'time.advanceBy',
-  'time.set',
-  'time.start',
-  'time.downtime',
-  'light.burnOut',
-  'light.refill',
   // The GM's answer to a request may move the clock (a Describe… with a cost in turns; M5 step 12).
   'request.answer',
   // M5b step 6e: a sale accepted takes the item out of the pack in the same request.
@@ -65,13 +61,11 @@ export const UNDOABLE_SPLIT: string | null = 'inventory.move';
  * The database keeps the same list (public.undoable_makings; a test checks they match).
  */
 export const UNDOABLE_MAKINGS: readonly string[] = [
-  'session.start', 'expedition.start', 'reminder.add', 'check.record', 'check.again', 'check.now', 'weather.enter', 'status.add', 'rest.pushOn',
-  'place.set', 'party.chooseGroup', 'party.joinUp', 'request.send', 'request.ask', 'place.addPiece', 'place.showPiece',
-  'place.backAt', 'tables.pin', 'tables.readByHand', 'encounter.queue',
+  'weather.enter',
+  'place.set', 'request.send', 'request.ask', 'place.addPiece', 'place.showPiece',
+  'place.backAt',
   // M5b step 1 follow-up (ruled B): setting a place's picture makes its picture piece (Undo marks it undone).
   'place.setPicture',
-  // M5b g6 (B5): Next turn's applied rest marks the pack's condition on those who pushed on.
-  'time.advance', 'time.advanceBy',
   // M5b step 1: a day's first travel row, a move's or forced march's arrival (its place row), and a Lost mark.
   'travel.dayStart', 'travel.move', 'travel.forceMarch', 'travel.lost.set',
   // M5b step 4: a camp and what's done in it (marked undone; a camp with steps done, or eaten portions, refuse).
@@ -105,9 +99,6 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   'stock.set',
   // B15 (p2p-29): the GM's eye on a magic item's piece makes the piece's show (as place.showPiece; Undo marks it undone).
   'place.showItemTruth',
-  // The encounter loop (EN2): a card made at a place, each step's answer (Back uses the same Undo), and a due check
-  // dismissed (G-225); each marked undone, never removed.
-  'encounter.meet', 'encounter.surprise', 'encounter.distance', 'encounter.initiative', 'encounter.reaction', 'check.dismiss',
   // EB8 (elb-7 A): Open the way makes the way's state row (Undo marks it undone, and the way closes again). A lock's
   // Yes makes its row inside place.moveOn, listed above.
   'way.open',
@@ -117,9 +108,9 @@ export const UNDOABLE_MAKINGS: readonly string[] = [
   // HO-2: map.setView's first tie for a grid and group makes the group's row (Undo marks it undone, the copy held back;
   // a later tie is an update and goes back the usual way).
   'map.setView',
-  // The dungeon turn (DT-A, #944): a Player Action, the turn's familiar mark, a hidden way's reveal and a door's first
-  // change each make a row (Undo marks it undone; a later change to the same row is put back).
-  'turnAction.set', 'turn.setFamiliar', 'way.reveal', 'door.setState',
+  // The dungeon turn (DT-A, #944): a hidden way's reveal and a door's first change each make a row (Undo marks it
+  // undone; a later change to the same row is put back).
+  'way.reveal', 'door.setState',
   // The level-up loop (LU2, #824): a party XP line added, a level or XP given, and a share-out's records (Undo marks
   // each undone; 20261211050000 lists them too).
   'xp.addToParty', 'xp.give', 'xp.shareOut',

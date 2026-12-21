@@ -15,6 +15,7 @@ import { toCheckResult, type CheckResult } from './reminderPlay.ts';
 import { encounterKey, type EncounterChange } from './encounterTaps.ts';
 import { keyedName } from './placeTree.ts';
 import { rowLabel, type ReadTable, type TableRow } from './tables.ts';
+import { dismissEncounterSentence, meetEncounterSentence, queueEncounterSentence, startEncounterSentence } from './clockLog.ts';
 
 /**
  * One piece a card from a place was made for (EN2, encounter.meet): the place's piece by its id, or the pack's stat
@@ -217,6 +218,9 @@ const cardChange = (kind: string, input: { campaignId: string; encounter: Waitin
 /** A hit of an encounter check queues its card (one per hit). Logged Verbose (the hit is the Simple line); Undo takes the card away. */
 export const queueEncounter = defineCommand({
   name: 'encounter.queue',
+  describe: queueEncounterSentence,
+  // Undo marks the waiting encounter it made undone (M5b step 2); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'verbose',
   target: (input: { campaignId: string; result: CheckResult }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -226,6 +230,7 @@ export const queueEncounter = defineCommand({
 /** Start: in M5b it marks the card started and opens the row's text (M6 turns it into a fight). Logged Simple; Undo puts it back. */
 export const startEncounter = defineCommand({
   name: 'encounter.start',
+  describe: startEncounterSentence,
   wrote: (input) => ({ table: 'waiting_encounters', id: input.encounter.id }),
   target: (input: { campaignId: string; encounter: WaitingEncounter }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -236,6 +241,7 @@ export const startEncounter = defineCommand({
 /** Dismiss: the card goes. Logged Simple; Undo brings it back. */
 export const dismissEncounter = defineCommand({
   name: 'encounter.dismiss',
+  describe: dismissEncounterSentence,
   target: (input: { campaignId: string; encounter: WaitingEncounter }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   change: (input) => cardChange('encounter.dismiss', input),
@@ -260,6 +266,9 @@ export const setEncounterWatch = defineCommand({
  */
 export const meetEncounter = defineCommand({
   name: 'encounter.meet',
+  describe: meetEncounterSentence,
+  // Undo marks the card made at a place undone, never removed (EN2); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'verbose',
   target: (input: { campaignId: string; placeId: string; pieces: readonly MeetPiece[]; group?: number | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
