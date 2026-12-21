@@ -6,11 +6,10 @@ import type { LogLevel } from './eventTags.ts';
 import { readsChanged } from './readFetch.ts';
 import { MOVE_ON_WORDS, WAY_LOG_WORDS } from './moveWords.ts';
 import { isJoin } from './undo.ts';
-import { oneUpVerb, usedWords } from './useWords.ts';
-import { aUnit, chargeUnitOf, countOf } from './chargeUnit.ts';
+import type { UndoKinds } from './commands.ts';
+import { chargeUnitOf } from './chargeUnit.ts';
 import { ENCUMBRANCE_WORDS, isEncumbranceMode } from './campaignSettings.ts';
 import { possessive, shownPlaceName, STASH_NAME, withThe } from './nameWords.ts';
-import { APP_HELD_ID, APP_HELD_NAME, APP_THROWN_ID, APP_THROWN_NAME } from './appGrip.ts';
 
 export interface LogEvent {
   id: string;
@@ -425,22 +424,6 @@ export function watchRows(db: Db, campaignId: string, tables: readonly string[],
 const MAIN_TABLES = ['activity_runs', 'messages', 'gm_messages', 'message_recipients', 'check_results', 'reminders', 'expeditions', 'sessions', 'campaign_clocks', 'character_lights', 'character_statuses', 'character_rests', 'marching_orders', 'party_group_members', 'actors', 'character_alignments', 'campaigns', 'companies', 'field_definitions', 'invites', 'assets', 'members', 'actor_secrets', 'library_entries', 'group_places', 'campaign_packs', 'places'];
 
 /**
- * How a thing that joined a stack was got (Q2): public.join_added_line writes it on the add's own line as its reason,
- * `{"join":{"howGot":"bought","cost":"6 cp","note":"…"}}`; null when the line carries none.
- */
-function joinOf(e: LogEvent): { howGot: string; cost: string; note: string } | null {
-  if (!e.reason?.startsWith('{')) return null;
-  try {
-    const join = (JSON.parse(e.reason) as { join?: Record<string, unknown> }).join;
-    if (!join || typeof join !== 'object') return null;
-    const text = (v: unknown) => (typeof v === 'string' ? v : '');
-    return { howGot: text(join.howGot) || 'found', cost: text(join.cost), note: text(join.note) };
-  } catch {
-    return null; // Not a join's reason.
-  }
-}
-
-/**
  * Event types that stand as a line of their own inside another command's request: one log line each, though their
  * Undo, like any, puts back the whole request (the step's one Undo, ap5-2), sent through the request's lead
  * (`undoTarget`).
@@ -538,59 +521,10 @@ function listWords(words: string[]): string {
 // revealed fields it added (an Undo's are those it took away), read beside the line's details as they stood after it.
 const isObj = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const listOf = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
-const signedWords = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 /** The facts in `more` and not in `less` (what a tell added, or an Undo took away), "magic" first. */
 function factsBetween(more: unknown, less: unknown): string[] {
   const had = new Set(listOf(less));
   return listOf(more).filter((f) => !had.has(f));
-}
-
-/** A bonus as the line now carries it: the setting's own words, else the magic bonus, else its first bonus against a foe. */
-function bonusPhrase(details: Record<string, unknown>): { gives: string } | { bare: string } | null {
-  if (typeof details.bonus === 'string' && details.bonus.trim()) return { gives: details.bonus.trim() };
-  for (const block of ['weapon', 'armour']) {
-    const part = details[block];
-    if (isObj(part) && typeof part.magicBonus === 'number') return { bare: signedWords(part.magicBonus) };
-  }
-  for (const block of ['weapon', 'armour']) {
-    const part = details[block];
-    const vs = isObj(part) && Array.isArray(part.bonusVs) ? part.bonusVs.find(isObj) : undefined;
-    const n = vs ? (typeof vs.bonus === 'number' ? vs.bonus : typeof vs.damage === 'number' ? vs.damage : null) : null;
-    if (vs && typeof vs.against === 'string' && n !== null) return { bare: `${signedWords(n)} against ${vs.against}` };
-  }
-  return null;
-}
-
-/** The powers (or, with `abilities`, the abilities with uses: RC-10, #988) a line carries now that it didn't before, by name. */
-function newPowers(before: Record<string, unknown>, after: Record<string, unknown>, field: 'properties' | 'abilities' = 'properties'): string[] {
-  const had = new Set((Array.isArray(before[field]) ? before[field] : []).map((p) => JSON.stringify(p)));
-  return (Array.isArray(after[field]) ? after[field] : [])
-    .filter((p) => !had.has(JSON.stringify(p)))
-    .map((p) => (isObj(p) && typeof p.name === 'string' ? p.name : typeof p === 'string' ? p : ''))
-    .filter(Boolean);
-}
-
-/** One told fact as the end of "the Bronze ring …" ("is cursed", "gives +1 to saves", "’s Maker’s mark: …"). */
-function factPhrase(fact: string, details: Record<string, unknown>, beforeDetails: Record<string, unknown>, charges: unknown): string {
-  if (fact === 'magic') return ' is magic';
-  if (fact === 'cursed') return ' is cursed';
-  if (fact === 'bonus') {
-    const bonus = bonusPhrase(details);
-    return bonus === null ? ' has a bonus' : 'gives' in bonus ? ` gives ${bonus.gives}` : ` has a bonus of ${bonus.bare}`;
-  }
-  if (fact.startsWith('power:') || fact.startsWith('ability:')) {
-    const power = newPowers(beforeDetails, details, fact.startsWith('ability:') ? 'abilities' : 'properties')[0];
-    return power ? ` has a power: ${power}` : ' has a power';
-  }
-  // In the unit the line's copy names ("has 2 portions left"; G-233).
-  const unit = chargeUnitOf(details);
-  if (fact === 'charges') return typeof charges === 'number' ? ` has ${countOf(charges, unit)} left` : `’s ${unit.many}`;
-  if (fact.startsWith('fields.')) {
-    const label = fact.slice(7);
-    const value = isObj(details.fields) ? details.fields[label] : undefined;
-    return typeof value === 'string' || typeof value === 'number' ? `’s ${label}: ${String(value)}` : `’s ${label}`;
-  }
-  return '';
 }
 
 /** What a reader learns of a fact undone, for the GM's Undo line ("that the Bronze ring is cursed", "its true name"). */
@@ -652,14 +586,17 @@ function ruleGroupsChanged(entry: LogEntry): { added: string[]; removed: string[
   };
 }
 
-/** A weapon mode's name from an item's `weapon.modes` (07, G-211); null when the item doesn't list it (never the id). */
-function modeNameOf(details: Record<string, unknown>, id: string): string | null {
-  const weapon = details.weapon && typeof details.weapon === 'object' ? (details.weapon as Record<string, unknown>) : {};
-  const modes = weapon.modes && typeof weapon.modes === 'object' ? (weapon.modes as Record<string, unknown>) : {};
-  const found = (Array.isArray(modes.list) ? modes.list : []).find((m): m is Record<string, unknown> => !!m && typeof m === 'object' && (m as Record<string, unknown>).id === id);
-  if (typeof found?.name === 'string' && found.name.trim()) return found.name.trim();
-  // The grips the app adds (#1174) are in no pack's list.
-  return id === APP_THROWN_ID ? APP_THROWN_NAME : id === APP_HELD_ID ? APP_HELD_NAME : null;
+/**
+ * The coins a purse line moved, each by its key, signed (December step 6b): what came in is more than 0, what went out
+ * less. LogWords' coinAmount reads it, and the inventory module's purse lines (LW8).
+ */
+export function coinChange(e: LogEvent): { key: string; n: number }[] {
+  const was = (e.before?.coins ?? {}) as Record<string, unknown>;
+  const now = (e.after?.coins ?? {}) as Record<string, unknown>;
+  return [...new Set([...Object.keys(was), ...Object.keys(now)])]
+    .sort()
+    .map((key) => ({ key, n: Number(now[key] ?? 0) - Number(was[key] ?? 0) }))
+    .filter((c) => Number.isFinite(c.n) && c.n !== 0);
 }
 
 /**
@@ -715,6 +652,10 @@ export interface LogWords {
   ruleGroupsChanged(entry: LogEntry): { added: string[]; removed: string[]; changed: string[] };
   /** Whether any purse change in the entry moved coin (a find's line names its amount only then; LW7). */
   coinMoved(): boolean;
+  /** Who carries a line: "the Party stash" (a place, with "the"), or the character's name (LW8: core's Undo and the inventory's lines). */
+  carrier(row: Record<string, unknown>): string;
+  /** Whether a change is a join (Q2), read with the registry's undo lists (LW8: the split is the inventory's `inventory.move`). */
+  isJoin(type: string, event: { before: unknown; after: unknown }): boolean;
 }
 
 /** A command's own log sentence (LW2): the line in words, or null for "not mine, ask core" (an Undo's line, say). */
@@ -725,6 +666,8 @@ export interface LogSentences {
   sentenceOf(kind: string): LogSentence | undefined;
   /** The commands' own sentences for an Undo's line (`describeUndo`), each null where the line isn't theirs. */
   undoSentences?(): readonly LogSentence[];
+  /** The undo lists (LW5): a join is read against the registry's split (LW8). */
+  undoKinds?(): UndoKinds;
 }
 
 /**
@@ -747,14 +690,10 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
   // Purses (December step 6b): how much each purse line moved. The coin in the setting's words when the screen passes
   // them in (names.coinAmount, from the coin-words helpers), else by its key.
   const purseLines = entry.events.filter((e) => e.targetTable === 'purses');
-  const coinChange = (e: LogEvent) => {
-    const was = (e.before?.coins ?? {}) as Record<string, unknown>;
-    const now = (e.after?.coins ?? {}) as Record<string, unknown>;
-    return [...new Set([...Object.keys(was), ...Object.keys(now)])]
-      .sort()
-      .map((key) => ({ key, n: Number(now[key] ?? 0) - Number(was[key] ?? 0) }))
-      .filter((c) => Number.isFinite(c.n) && c.n !== 0);
-  };
+  const carrier = (row: Record<string, unknown>) =>
+    row.location_id ? withThe(named(names.places, row.location_id, STASH_NAME)) : named(names.characters, row.actor_id, 'a character');
+  // The undo lists, read once per entry and only by a line that asks whether a change is a join.
+  let undoKinds: UndoKinds | undefined;
   // LW4: the helpers the cases of more than one module (or core's and a module's) use, made once per entry. A command's
   // sentence gets them, and core's own cases read them from here too, so there is one of each.
   const words: LogWords = {
@@ -814,68 +753,17 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
     factsBetween,
     ruleGroupsChanged,
     coinMoved: () => purseLines.some((e) => coinChange(e).length > 0),
+    carrier,
+    isJoin: (type, event) => isJoin(type, event, (undoKinds ??= sentences?.undoKinds?.())),
   };
-  const { character, company, field, pack, entryName, item, counted, pieces, lightName, statusName, capital, coinAmount } = words;
+  const { character, company, field, pack, entryName, item, counted, lightName, statusName } = words;
   const own = sentences?.sentenceOf(main.type)?.(entry, words);
   if (typeof own === 'string') return own;
   const thing = (map: Map<string, string>, fallback: string) =>
     String(after.name ?? before.name ?? '') || named(map, main.targetId, fallback);
-  // The lines a put-on took out of hand in the same request (fx3-11, sc-4): "; Boat hook put away", else nothing.
-  const putAwayWords = () => {
-    const away = entry.events.filter((e) => e !== main && e.targetTable === 'inventory_lines' && e.before?.equipped === true && e.after?.equipped === false);
-    return away.length === 0 ? '' : `; ${listWords(away.map((e) => item(e.after ?? {}, e.targetId)))} put away`;
-  };
-  const carrier = (row: Record<string, unknown>) =>
-    row.location_id ? withThe(named(names.places, row.location_id, STASH_NAME)) : named(names.characters, row.actor_id, 'a character');
-  // Where a line was or is: "Wren's pack", or "the Party stash".
-  const packOf = (row: Record<string, unknown>) => (row.location_id ? carrier(row) : `${possessive(carrier(row))} pack`);
   const backWith = (row: Record<string, unknown>) => (row.location_id ? `back in ${carrier(row)}` : `back with ${carrier(row)}`);
-  // Purses: whose purse each line touched, and which way (how much moved: coinAmount, above).
-  const purseWhose = (e: LogEvent | undefined) => {
-    const purse = e && typeof e.targetId === 'string' ? names.purses?.get(e.targetId) : undefined;
-    if (!purse) return null;
-    return purse.actorId ? named(names.characters, purse.actorId, 'a character') : 'the stash';
-  };
-  const gaining = purseLines.find((e) => coinChange(e).some((c) => c.n > 0));
-  const losing = purseLines.find((e) => coinChange(e).some((c) => c.n < 0));
-  // A move's line keeps the other side as its reason ("with:<character id>" or "with:stash"; the purse functions set
-  // it), so a reader who sees only one side's line still reads both names, and never an amount they couldn't read.
-  const otherSide = (e: LogEvent | undefined) => {
-    const said = e?.reason?.startsWith('with:') ? e.reason.slice(5) : null;
-    return said === null ? null : said === 'stash' ? 'the stash' : named(names.characters, said, 'a character');
-  };
-  const side = (mine: LogEvent | undefined, theirs: LogEvent | undefined) => purseWhose(mine) ?? otherSide(theirs) ?? 'someone';
 
-  // The purse lines in the approved words (Francis, 2026-11-13; plan dec-6-purse, "Piece c's pictures and words";
-  // pu-7): characters' names, never players'; no closing full stop, as written there.
   switch (main.type) {
-    case 'purse.spend':
-      return `${capital(purseWhose(losing) ?? 'someone')} spent ${coinAmount()}${main.reason ? `: ${main.reason}` : ''}`;
-    case 'purse.add': {
-      const to = purseWhose(gaining);
-      return to === 'the stash' ? `${gm} put ${coinAmount()} in the stash` : `${gm} gave ${to ?? 'someone'} ${coinAmount()}`;
-    }
-    // "You took …" on the GM's own screen (sitting C of loop 4, ⚑ 11).
-    case 'purse.remove':
-      return `${gm} took ${coinAmount()} from ${purseWhose(losing) ?? 'someone'}`;
-    // "<Name> took 10 herons from the stash"; from a Down or dead character, "<Name> took 10 herons from <Other>".
-    // The GM's moves are never credited to a character (the lead, 2026-11-13): "Your GM moved 10 herons from Wren to
-    // Moss." and "Your GM gave Moss 10 herons from the stash." (on her own screen "You gave …", sb4-14, and "You moved
-    // …", sitting C of loop 4, ⚑ 11).
-    case 'purse.take': {
-      const taker = side(gaining, losing);
-      const from = side(losing, gaining);
-      if (main.actorUserId !== null && names.gms?.has(main.actorUserId)) {
-        return from === 'the stash' ? `${gm} gave ${taker} ${coinAmount()} from the stash.` : `${gm} moved ${coinAmount()} from ${from} to ${taker}.`;
-      }
-      return `${capital(taker)} took ${coinAmount()} from ${from}`;
-    }
-    // "<Name> gave <Other> 5 herons" (the one line both read); "<Name> put 10 herons in the stash".
-    case 'purse.give': {
-      const giver = capital(side(losing, gaining));
-      const to = side(gaining, losing);
-      return to === 'the stash' ? `${giver} put ${coinAmount()} in the stash` : `${giver} gave ${to} ${coinAmount()}`;
-    }
     case 'event.undo': {
       // A command's own words for an Undo of its change (describeUndo; review of #1049, nit 7), before core's cases.
       for (const sentence of sentences?.undoSentences?.() ?? []) {
@@ -998,215 +886,6 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
       }
       const back = 'hp_current' in after ? ` (back to ${String(after.hp_current ?? 'full')})` : '';
       return by(`undid a change to ${possessive(character())} ${listWords(changedWords(after))}${back}`);
-    }
-    case 'inventory.add': {
-      // Joined a same-name stack (Q2, sw-1): the count added, to the stack's carrier, said as any add; how it was got,
-      // its price and the GM's note are kept on this line's reason (public.join_added_line), never on the stack.
-      const joined = isJoin(main.type, main);
-      const kept = joined ? joinOf(main) : null;
-      const added: Record<string, unknown> = joined
-        ? { ...((typeof main.targetId === 'string' ? names.itemPlaces?.get(main.targetId) : undefined) ?? {}), how_got: kept?.howGot ?? 'found', cost: kept?.cost ?? '', notes: kept?.note ?? '', approval: 'approved' }
-        : after;
-      const what = counted(item(), joined ? Number(after.qty) - Number(before.qty) : after.qty);
-      if (added.how_got === 'bought') {
-        const cost = String(added.cost ?? '').trim();
-        return by(`bought ${what} for ${carrier(added)}${cost ? ` (${cost})` : ''}`);
-      }
-      // Given by the GM (2026-10-23), with the GM's note; a player's other choice is No cost.
-      if (added.how_got === 'given') {
-        const note = String(added.notes ?? '').trim();
-        return by(`gave ${carrier(added)} ${what}${note ? `: ${note}` : ''}`);
-      }
-      return added.approval === 'pending'
-        ? by(`made ${what} for ${carrier(added)}, waiting for the GM`)
-        : by(`added ${what} to ${carrier(added)} (no cost)`);
-    }
-    case 'inventory.remove':
-      return main.after === null
-        ? by(`dropped ${counted(item(before), before.qty)} from ${packOf(before)}`)
-        : by(`dropped ${Number(before.qty) - Number(after.qty)} of ${item()} (${String(after.qty)} left)`);
-    // Use one up (Design on #552): what happened, by the item's kind, never "dropped" for a drink.
-    case 'item.use': {
-      // The last one: the log's copy of the line has its kind. A count down: the line as it is now (names.itemKinds),
-      // or, once it's gone, the log's last copy of it (itemLinesWithGone; the #552 look-back).
-      const known = typeof main.targetId === 'string' ? names.itemKinds?.get(main.targetId) : undefined;
-      const details = (before.item_data && typeof before.item_data === 'object' ? before.item_data : (known?.details ?? {})) as Record<string, unknown>;
-      const category = String(before.category ?? known?.category ?? '');
-      const verb = oneUpVerb({ category, details, stack: Number(before.stack ?? known?.stack ?? 1), qty: Number(before.qty ?? 1) }) ?? 'Use';
-      // The mode's last one (ah-3; Design on #569, round 3): a fresh weapon's spent mode was kept in the same request.
-      const kept = entry.events.find((e) => e !== main && e.targetTable === 'inventory_lines' && e.after && 'mode_id' in e.after);
-      const said = by(usedWords(verb, item(before.name ? before : after), details, main.after === null ? 0 : Number(after.qty)));
-      return kept ? `${said} ${item(kept.after ?? {}, kept.targetId)}: nothing chosen.` : said;
-    }
-    // A weapon's mode chosen (ah-3; Design on #569: "Short bow: silver arrows"), by the mode's name in the pack.
-    case 'item.setMode': {
-      const known = typeof main.targetId === 'string' ? names.itemKinds?.get(main.targetId) : undefined;
-      const data = (after.item_data && typeof after.item_data === 'object' ? after.item_data : (known?.details ?? {})) as Record<string, unknown>;
-      const id = after.mode_id;
-      if (typeof id !== 'string') return by(`chose ${item()}: nothing`);
-      // Never the bare id (Design, 2026-11-10): a mode the line's copy doesn't name (one from the pack entry only).
-      const modeName = modeNameOf(data, id);
-      return modeName ? by(`chose ${item()}: ${modeName.toLowerCase()}`) : by(`changed how ${item()} is used`);
-    }
-    case 'inventory.setQty':
-      return by(`set ${item()} to ${String(after.qty)} (was ${String(before.qty)})`);
-    // A weapon put in hand names what it put away (sc-4): the request's other lines taken out of hand.
-    case 'inventory.equip':
-      return after.equipped ? by(`equipped ${item()}${putAwayWords()}`) : by(`took off ${item()}`);
-    case 'inventory.equipAnyway':
-      return by(`equipped ${item()} despite a warning${putAwayWords()}`);
-    case 'inventory.setBaseArmour':
-      // bq3-8 (ruled 2026-11-04): a base the wearer's class can't wear takes the armour off in the same change.
-      return before.equipped === true && after.equipped === false
-        ? `${by(`picked the base armour for ${item()}`)} It came off and is carried: the class can't wear that base.`
-        : by(`picked the base armour for ${item()}`);
-    case 'rule.skipped':
-      return `A rule couldn’t be checked: ${String(after.hook ?? 'a rule')}.`;
-    case 'inventory.pin':
-      return after.pinned ? by(`pinned ${item()} to At hand`) : by(`unpinned ${item()} from At hand`);
-    case 'inventory.atHand':
-      return after.at_hand_hidden ? by(`hid ${item()} from At hand`) : by(`showed ${item()} in At hand again`);
-    case 'inventory.setCharges': {
-      // The roll behind it, when there was one: "2d10 → 13".
-      const roll = (row: Record<string, unknown>) => (typeof row.last_roll === 'string' && row.last_roll ? `: ${row.last_roll}` : '');
-      const secret = entry.events.find((e) => e.targetTable === 'inventory_line_secrets' && e.after);
-      // The count's unit, as the reader's copy of the line names it ("set the portions of Rum bottle to 3"; G-233).
-      const units = chargeUnitOf(names.itemKinds?.get(String(secret?.targetId ?? main.targetId))?.details).many;
-      if (secret?.after) return by(`set the hidden ${units} of ${item({}, secret.targetId)} to ${String(secret.after.charges_total)}${roll(secret.after)}`);
-      return 'charges_left' in after ? by(`set the ${units} of ${item()} to ${String(after.charges_left)}${roll(after)}`) : by(`set the ${units} of ${item()}`);
-    }
-    case 'inventory.useCharge': {
-      const left = 'charges_left' in after ? ` (${String(after.charges_left)} left)` : '';
-      // "used a portion of Rum bottle" (G-233): the unit the reader's copy of the line names, else "a charge".
-      const unit = chargeUnitOf(names.itemKinds?.get(String(main.targetId))?.details);
-      // Used with none left: nothing happens, and now the holder knows (ruled 2026-10-24).
-      if (after.spent_shown === true) return `${by(`used ${item()}`)} Nothing happens: it seems spent.`;
-      const spent = entry.events.some((e) => e.targetTable === 'inventory_line_secrets' && e.after?.spent === true) ? ` No ${unit.many} left.` : '';
-      return `${by(`used ${aUnit(unit.one)} of ${item()}${left}`)}${spent}`;
-    }
-    case 'inventory.recharge': {
-      const changed = entry.events.find((e) => e.after && typeof e.after.last_roll === 'string');
-      return by(`recharged ${item({}, changed?.targetId ?? main.targetId)}${changed?.after ? `: ${String(changed.after.last_roll)}` : ''}`);
-    }
-    case 'inventory.revealSpent':
-      return by(`showed that ${item()} is spent`);
-    case 'inventory.revealCharges':
-      return by(`showed how many ${chargeUnitOf(names.itemKinds?.get(String(main.targetId))?.details).many} ${item()} has left (${String(after.charges_left ?? '?')})`);
-    case 'load.tier':
-      return `${character()} is now ${String(after.tier ?? '')}.`;
-    case 'inventory.giveAway': {
-      const gone = entry.events.find((e) => e.after === null && e.before);
-      const row = gone?.before ?? before;
-      return by(`gave ${counted(item(row, gone?.targetId), row.qty)} to ${String(row.given_to ?? 'someone outside the party')}`);
-    }
-    case 'inventory.approve':
-      return by(`approved ${item()}`);
-    case 'inventory.decline':
-      return by(`declined ${item(before)}`);
-    case 'inventory.showAll':
-      return by('changed who sees every item in Add item');
-    case 'inventory.reveal':
-      return by(`revealed more about ${item()}`);
-    case 'inventory.tell': {
-      // K22b (K22h picture 6): the GM's "You told Wren the Bronze ring is cursed.", the players' "Wren learned the
-      // Bronze ring is cursed." (the holder and the party read it, k22-9); the true name's, every player's (sw-8).
-      const facts = factsBetween(after.revealed_fields, before.revealed_fields);
-      const real = facts.filter((f) => f !== 'magic');
-      const said = real.length > 0 ? real : facts;
-      const details = isObj(after.item_data) ? after.item_data : {};
-      const beforeDetails = isObj(before.item_data) ? before.item_data : {};
-      const place = names.itemPlaces?.get(String(main.targetId));
-      const inStash = typeof place?.location_id === 'string';
-      const holder = inStash ? 'the party' : named(names.characters, place?.actor_id, 'someone');
-      const Holder = inStash ? 'The party' : holder;
-      // The name it went by before this tell (the face), and the one it has after (the true name, when told).
-      const was = String(before.name ?? '') || item();
-      const now = String(after.name ?? '') || item();
-      const gmReads = names.gms?.has(names.me) === true;
-      if (said.length > 1) {
-        if (gmReads) return by(`told ${holder} everything about ${withThe(now)}`);
-        const traits = listWords(['magic', 'cursed'].filter((f) => facts.includes(f)));
-        const bonus = facts.includes('bonus') ? bonusPhrase(details) : null;
-        const parts = [
-          facts.includes('name') ? withThe(now) : '',
-          facts.includes('magic') || facts.includes('cursed') ? traits : '',
-          bonus ? ('gives' in bonus ? bonus.gives : bonus.bare) : '',
-          ...newPowers(beforeDetails, details),
-        ].filter(Boolean);
-        return `${Holder} learned what ${withThe(was)} is: ${parts.join(', ')}.`;
-      }
-      const fact = said[0] ?? 'magic';
-      if (fact === 'name') {
-        return gmReads ? by(`showed the players ${possessive(withThe(was))} true name: ${now}`) : `${Holder} learned ${possessive(withThe(was))} true name: ${now}.`;
-      }
-      const phrase = factPhrase(fact, details, beforeDetails, after.charges_left);
-      return gmReads ? by(`told ${holder} ${withThe(was)}${phrase}`) : `${Holder} learned ${withThe(was)}${phrase}.`;
-    }
-    case 'inventory.editLook': {
-      // K22c picture 4: the GM's alone (pick 3; the database keeps the line from players).
-      const place = names.itemPlaces?.get(String(main.targetId));
-      const was = String(before.name ?? '') || item();
-      const whose = typeof place?.location_id === 'string' ? `the party’s ${was}` : `${named(names.characters, place?.actor_id, 'someone')}’s ${was}`;
-      return by(`changed what players see of ${whose}`);
-    }
-    case 'inventory.move': {
-      // Joined a same-name stack where it landed (Q2, sw-6, sw-9): the count moved, said as any move of it is.
-      const join = entry.events.find((e) => isJoin(main.type, e));
-      if (join?.after && join.before) {
-        const placeOf = (id: unknown) => (typeof id === 'string' ? names.itemPlaces?.get(id) : undefined) ?? {};
-        const into: Record<string, unknown> = placeOf(join.targetId);
-        // Where it came from: the merged line's copy, or the stack it was counted off.
-        const gone = entry.events.find((e) => e.after === null && e.before);
-        const countedOff = entry.events.find((e) => e !== join && e.before && e.after && 'qty' in e.after);
-        const from: Record<string, unknown> = gone?.before ?? placeOf(countedOff?.targetId);
-        const moved = Number(join.after.qty) - Number(join.before.qty);
-        const known = typeof join.targetId === 'string' ? names.itemKinds?.get(join.targetId) : undefined;
-        const name = counted(item({}, join.targetId), moved);
-        const fromStash = typeof from.location_id === 'string' && !!names.stashIds?.has(from.location_id) && typeof into.actor_id === 'string';
-        if (fromStash) {
-          const taker = main.actorUserId !== null && names.gms?.has(main.actorUserId) ? gm : named(names.characters, into.actor_id, 'a character');
-          return `${taker} took ${pieces(item({}, join.targetId), known?.details, moved)} from the party stash.`;
-        }
-        if (into.actor_id !== from.actor_id || into.location_id !== from.location_id) return by(`moved ${name} to ${carrier(into)}`);
-        if (into.container_line_id) return by(`put ${name} in ${named(names.items, into.container_line_id, 'a container')}`);
-        return by(`took ${name} out of ${named(names.items, from.container_line_id, 'a container')}`);
-      }
-      // Part of a stack moves as a new line (made, then handed over); a whole line just changes carrier.
-      const made = entry.events.find((e) => e.before === null && e.after);
-      const handed = entry.events.find((e) => e.after && ('actor_id' in e.after || 'location_id' in e.after) && e.before !== null);
-      const name = made?.after ? counted(item(made.after), made.after.qty) : item(after, handed?.targetId ?? main.targetId);
-      // Take (K28, pk-3): a move out of the party stash itself (its kind, never another place) onto a character. A
-      // player's reads as the character's: "Wren took 2 torches from the party stash." (pu-7's voice: characters' names,
-      // never players'); the GM's as "Your GM took 2 torches from the party stash." (the lead, 2026-11-14), and on the
-      // GM's own log "You took …" (sitting C of loop 4, ⚑ 12).
-      const fromStash = typeof handed?.before?.location_id === 'string' && !!names.stashIds?.has(handed.before.location_id) && typeof handed.after?.actor_id === 'string';
-      if (handed?.after && fromStash) {
-        // A part of a stack: the split-off line's own count. A whole line: the move logs only its change of carrier, so
-        // its count is the line's as the log's names read it now (right until the line changes again; the status file).
-        const known = typeof handed.targetId === 'string' ? names.itemKinds?.get(handed.targetId) : undefined;
-        const what = made?.after ? pieces(item(made.after), made.after.item_data, made.after.qty) : known?.qty !== undefined ? pieces(item(after, handed.targetId), known.details, known.qty) : item(after, handed.targetId);
-        const taker = main.actorUserId !== null && names.gms?.has(main.actorUserId) ? gm : named(names.characters, handed.after.actor_id, 'a character');
-        return `${taker} took ${what} from the party stash.`;
-      }
-      if (handed?.after) return by(`moved ${name} to ${carrier(handed.after)}`);
-      if (after.container_line_id) return by(`put ${name} in ${named(names.items, after.container_line_id, 'a container')}`);
-      return by(`took ${name} out of ${named(names.items, before.container_line_id, 'a container')}`);
-    }
-    case 'inventory.empty': {
-      // One change for everything that was inside (ruled 2026-10-24): where it went, and how many.
-      const moved = entry.events.filter((e) => e.targetTable === 'inventory_lines');
-      const first = moved[0];
-      const bag = named(names.items, String(first?.before?.container_line_id ?? ''), 'a container');
-      const n = moved.length === 1 ? '1 item' : `${moved.length} items`;
-      if (!first?.after) return by(`emptied ${bag} and dropped what was in it (${n})`);
-      if ('actor_id' in first.after || 'location_id' in first.after) return by(`emptied ${bag} into ${carrier(first.after)} (${n})`);
-      return by(`emptied ${bag} (${n} now carried)`);
-    }
-    // Carrying treasure (area 3 order 12, eq-3): the GM's switch for one character, or back to following the pack.
-    case 'inventory.carryingTreasure': {
-      const now = after.carrying_treasure;
-      const word = now === true ? 'on' : now === false ? 'off' : 'back to following the pack';
-      return by(`switched Carrying treasure ${word} for ${character()}`);
     }
     // Got it (K20, pk-13): a verbose line, read by the character's player and the GM alone, in the Pack's voice (the
     // character's name, never the player's). Words not given in the brief: the status file's question.

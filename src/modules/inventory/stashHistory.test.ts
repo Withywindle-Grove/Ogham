@@ -1,10 +1,11 @@
 // Who put each thing in the party stash and when, and its last in and last out (K14, pk-4), read from the log.
 // Invented names: Ash, Tam and their players, a reed chest, torches, moon opals, the Reed rules' clock.
 import { describe, expect, it } from 'vitest';
-import type { CurrentUser } from '../../core/commands.ts';
+import { createRegistry, type CurrentUser } from '../../core/commands.ts';
 import type { LogEvent } from '../../core/events.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { TimeUnits } from '../expedition/clock.ts';
+import { registerInventory } from './index.ts';
 import { moveItem, type CarrierRef } from './inventory.ts';
 import { loadStashHistory, stashHistory, whenWords, whoWords, type StashContext } from './stashHistory.ts';
 
@@ -39,10 +40,14 @@ const ev = (part: Partial<LogEvent> & { targetId: string | null }): LogEvent => 
 };
 /** The clock moved to `seconds` (from `from`). */
 const clock = (from: number, to: number): LogEvent => ev({ targetTable: 'campaign_clocks', targetId: 'clock-1', type: 'time.advance', before: { seconds: from }, after: { seconds: to } });
+// The undo lists the screen passes (StashScreen: the registry's): the split is the inventory module's (LW8).
+const registry = createRegistry();
+registerInventory(registry);
 const ctx = (over: Partial<StashContext> = {}): StashContext => ({
   stashId: STASH,
   lineIds: [],
   gmUserIds: new Set([GM]),
+  undoKinds: registry.undoKinds(),
   clock: { seconds: 2 * DAY + 100, units },
   now: '2026-11-14T12:00:00.000Z',
   ...over,

@@ -65,10 +65,12 @@ describe('mayUndo', () => {
     expect(mayUndo('inventory.move', [change('a'), made('b'), change('b')], lantern)).toBe(false);
   });
 
-  // Purpose (LW5, #1520): left out, the lists are core's own (until LW12), so a two-part call reads as before.
-  it('reads core’s own lists when given none', () => {
+  // Purpose (LW5, #1520): left out, the lists are core's own (until LW12), so a two-part call reads core's names only:
+  // the inventory's split left core's lists for its definition (LW8, #1523), so a split read with core's lists alone is
+  // not undoable.
+  it('reads core’s own lists when given none, which no longer name the split', () => {
     expect(mayUndo('request.send', [made('s')])).toBe(true);
-    expect(mayUndo('inventory.move', [change('a'), made('b'), change('b')])).toBe(true);
+    expect(mayUndo('inventory.move', [change('a'), made('b'), change('b')])).toBe(false);
     expect(mayUndo('test.lightLantern', [made('l')])).toBe(false);
   });
 });

@@ -92,7 +92,7 @@ async function logLine(type: string) {
   world.signInAs(sam);
   const log = await loadLog(world.db, campaignOf());
   const entry = groupEntries(log!.events).find((e) => e.main.type === type)!;
-  return { entry, words: describeEntry(entry, await loadLogNames(world.db, campaignOf(), sam)) };
+  return { entry, words: describeEntry(entry, await loadLogNames(world.db, campaignOf(), sam), createAppRegistry()) };
 }
 
 describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {

@@ -883,7 +883,7 @@ export function createFakeDb(): FakeWorld {
     }
     // Like private.undo_check_join and private.undo_unjoin (Q2, sw-4, sw-9): a joined stack gives back what's left of the
     // added part, never going below what it had; a whole line a move merged in is made again with it.
-    const joinChanges = changes.filter((e) => e.target_table === 'inventory_lines' && isJoin(String(picked.type), { before: e.before, after: e.after }));
+    const joinChanges = changes.filter((e) => e.target_table === 'inventory_lines' && isJoin(String(picked.type), { before: e.before, after: e.after }, lists));
     const mergedChanges = joinChanges.length > 0 && picked.type === lists.split ? changes.filter((e) => e.target_table === 'inventory_lines' && !e.after) : [];
     const unjoins: { row: Row; change: Row; left: number }[] = [];
     for (const change of joinChanges) {
@@ -6477,7 +6477,7 @@ export function createFakeDb(): FakeWorld {
   const joinDone = (tag: Tag): { done: boolean; line: unknown } => {
     if (!tag?.requestId) return { done: false, line: null };
     const earlier = tables.events.filter((e) => e.request_id === tag.requestId && e.actor_user_id === me());
-    const joined = earlier.find((e) => e.target_table === 'inventory_lines' && isJoin(String(e.type), { before: e.before, after: e.after }));
+    const joined = earlier.find((e) => e.target_table === 'inventory_lines' && isJoin(String(e.type), { before: e.before, after: e.after }, undoListsNow()));
     return { done: earlier.length > 0, line: joined?.target_id ?? null };
   };
   const stackAt = (campaign: unknown, actor: unknown, location: unknown, container: unknown, name: unknown, inNumbers: boolean, not: unknown = null) =>

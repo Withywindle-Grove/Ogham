@@ -17,7 +17,8 @@ import type { Db } from './supabase.ts';
 // LW6 moved the expedition module's clock and party names (the clock's moves, a light burnt out or refilled, sessions,
 // expeditions, reminders, checks, statuses, groups, table pins, encounters and the dungeon turn) to their definitions;
 // the comments below still say why each kind of name is undoable. LW7 moved the rest of the expedition module's names
-// (places, travel, camp, weather, ways and doors, the dungeon maps).
+// (places, travel, camp, weather, ways and doors, the dungeon maps). LW8 moved the inventory module's (Drop, Use one up,
+// Empty… → Drop all, Give to → Other…, the GM declining a one-off, and the split).
 
 /**
  * The deletions that can be undone (ruled 2026-10-25): Drop, Empty… → Drop all, Give to → Other…, and the GM
@@ -26,12 +27,6 @@ import type { Db } from './supabase.ts';
  * same list (public.undoable_deletions; a test checks they match).
  */
 export const UNDOABLE_DELETIONS: readonly string[] = [
-  'inventory.remove',
-  // Use one up from At hand (Design on #552): the last one leaves play; Undo puts it back.
-  'item.use',
-  'inventory.empty',
-  'inventory.giveAway',
-  'inventory.decline',
   // The GM's answer to a request may move the clock (a Describe… with a cost in turns; M5 step 12).
   'request.answer',
   // M5b step 6e: a sale accepted takes the item out of the pack in the same request.
@@ -43,9 +38,10 @@ export const UNDOABLE_DELETIONS: readonly string[] = [
 
 /**
  * The move whose split-off part Undo merges back (part of a stack given inside the party or put somewhere; ruled
- * 2026-10-26, a named exception to hard rule 4). The database names the same command in private.undo_body.
+ * 2026-10-26, a named exception to hard rule 4): none in core's list now. The inventory module's `inventory.move` names
+ * it on its definition (`undo: ['split']`; LW8); the database names the same command in private.undo_body.
  */
-export const UNDOABLE_SPLIT: string | null = 'inventory.move';
+export const UNDOABLE_SPLIT: string | null = null;
 
 /**
  * The actions whose made record undo marks undone instead of removing it (M5 step 5; hard rule 4): starting a

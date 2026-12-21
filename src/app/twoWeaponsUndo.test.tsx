@@ -101,7 +101,7 @@ describe('two weapons in hand (FX3-12), more', () => {
     const log = await loadLog(world.db, campaignId);
     const entry = groupEntries(log!.events).find((e) => e.main.type === 'inventory.equip')!;
     expect(entry.events).toHaveLength(2);
-    expect(describeEntry(entry, await loadLogNames(world.db, campaignId, sam))).toBe('You equipped Eel knife; Reed spear put away.');
+    expect(describeEntry(entry, await loadLogNames(world.db, campaignId, sam), createAppRegistry())).toBe('You equipped Eel knife; Reed spear put away.');
     const undone = await runCommand(createAppRegistry(), world.db, me, undoChange, { campaignId, eventId: entry.main.id, authorUserId: sam });
     expect(undone.ok).toBe(true);
     // The toast's Undo leaves this (twoWeapons.test.tsx, purpose 1).

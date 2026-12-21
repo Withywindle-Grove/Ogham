@@ -29,6 +29,7 @@ import {
 } from '../../core/commands.ts';
 import { encumbranceModeOf, rechargeDefaultOf, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import type { Json } from '../../core/database.types.ts';
+import { addItemSentence, approveSentence, atHandSentence, declineSentence, editLookSentence, emptySentence, equipAnywaySentence, equipSentence, giveAwaySentence, moveItemSentence, pinSentence, removeItemSentence, revealSentence, ruleSkippedSentence, setBaseArmourSentence, setModeSentence, setQtySentence, tellSentence, useItemSentence } from './itemLog.ts';
 import type { Db } from '../../core/supabase.ts';
 import { possessive, shownPlaceName, withThe } from '../../core/nameWords.ts';
 import type { LogSentence } from '../../core/events.ts';
@@ -291,6 +292,7 @@ async function joinedLine(call: PromiseLike<{ data: unknown; error: { code?: str
  */
 export const addItem = defineCommand({
   name: 'inventory.add',
+  describe: addItemSentence,
   target: (input: {
     carrier: CarrierRef;
     item: ItemCopy;
@@ -384,6 +386,9 @@ export const addItem = defineCommand({
 /** Take some or all of a line away (used up, lost, sold). Taking all of it removes the line. */
 export const removeItem = defineCommand({
   name: 'inventory.remove',
+  describe: removeItemSentence,
+  // Undo puts back a drop (ruled 2026-10-25): the log keeps a copy. The database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { line: LineRef; qty: number; of: number }) => input.line.carrier,
   allowed: mayChangeCarrier,
   wrote: (input) => onLine(input.line.id),
@@ -457,6 +462,10 @@ function atSend<I extends { line: LineRef }>(given: I, meta?: RunMeta): I {
  */
 export const useItem = defineCommand({
   name: 'item.use',
+  describe: useItemSentence,
+  // Use one up from At hand (Design on #552): the last one leaves play; Undo puts it back. The database lists it in
+  // public.undoable_deletions.
+  undo: ['deletion'],
   log: 'simple',
   target: (input: { line: LineRef; of: number; verb: 'Fire' | 'Drink' | 'Eat' | 'Use'; keepModeOf?: { id: string; modeId: string } }) => input.line.carrier,
   allowed: mayChangeCarrier,
@@ -495,6 +504,7 @@ export const useItem = defineCommand({
  */
 export const setWeaponMode = defineCommand({
   name: 'item.setMode',
+  describe: setModeSentence,
   log: 'simple',
   target: (input: { line: LineRef; modeId: string | null }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
@@ -509,6 +519,7 @@ export const setWeaponMode = defineCommand({
 /** A stack's count, typed or with − and + (arrows, rations). */
 export const setItemQty = defineCommand({
   name: 'inventory.setQty',
+  describe: setQtySentence,
   log: 'verbose',
   target: (input: { line: LineRef; qty: number }) => input.line.carrier,
   allowed: mayChangeCarrier,
@@ -549,6 +560,7 @@ function putAwayOf(input: { line: LineRef; equipped?: boolean } & EquipBeside): 
  */
 export const equipItem = defineCommand({
   name: 'inventory.equip',
+  describe: equipSentence,
   target: (input: { line: LineRef; equipped: boolean } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
   change: (input) => {
@@ -586,6 +598,7 @@ async function putAwayAll(db: Db, line: LineRef, putAway: readonly { id: string;
  */
 export const equipAnyway = defineCommand({
   name: 'inventory.equipAnyway',
+  describe: equipAnywaySentence,
   target: (input: { line: LineRef } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
   wrote: (input) => onLine(input.line.id),
@@ -601,6 +614,7 @@ export const equipAnyway = defineCommand({
 /** Tells the GM a setting's rule couldn't be checked (docs/07: skipped, never guessed); the database writes the line. */
 export const noteRuleSkipped = defineCommand({
   name: 'rule.skipped',
+  describe: ruleSkippedSentence,
   log: 'none',
   target: (input: { campaignId: string; hookId: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isMember(user, target.campaignId),
@@ -651,6 +665,11 @@ const carrierKeys = (carrier: CarrierRef): string[] => (carrier.actorId === null
  */
 export const moveItem = defineCommand({
   name: 'inventory.move',
+  describe: moveItemSentence,
+  // Moving part of a stack (ruled 2026-10-26, a named exception to hard rule 4): Undo merges the split-off part back,
+  // and makes again a whole line the move merged into a same-name stack (Q2, sw-9). The database names the same
+  // command in private.undo_body.
+  undo: ['split'],
   target: (input: { line: LineRef; to: CarrierRef; containerLineId?: string | null; qty: number; of: number }) => ({
     from: input.line.carrier,
     to: input.to,
@@ -708,6 +727,9 @@ export const moveItem = defineCommand({
  */
 export const giveAway = defineCommand({
   name: 'inventory.giveAway',
+  describe: giveAwaySentence,
+  // Give to → Other… (ruled 2026-10-25): Undo puts the item back. The database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { line: LineRef; qty: number; of: number; to: string }) => input.line.carrier,
   allowed: mayChangeCarrier,
   change: (input) => {
@@ -755,6 +777,7 @@ export interface ApproveEdits {
 /** The GM approves a player's one-off: it counts from now on (logged). The GM may edit it first (ruled 2026-10-24). */
 export const approveItem = defineCommand({
   name: 'inventory.approve',
+  describe: approveSentence,
   target: (input: { line: LineRef; edits?: ApproveEdits }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   // The line approved: its toast's Undo (MG-3).
@@ -786,6 +809,9 @@ export const approveItem = defineCommand({
 /** The GM declines a player's one-off (Send back, B1): it goes (logged, with a full copy in the log). */
 export const declineItem = defineCommand({
   name: 'inventory.decline',
+  describe: declineSentence,
+  // The GM declining a one-off (ruled 2026-10-25): Undo puts it back. The database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { line: LineRef }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   // The line sent back: its toast's Undo (MG-3).
@@ -805,6 +831,9 @@ export interface Emptied {
  */
 export const emptyContainer = defineCommand({
   name: 'inventory.empty',
+  describe: emptySentence,
+  // Empty… → Drop all (ruled 2026-10-25): Undo puts back what was in it. The database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { line: LineRef; to: 'carried' | 'drop' | CarrierRef }) => ({ from: input.line.carrier, to: typeof input.to === 'object' ? input.to : input.line.carrier }),
   allowed: (user, target: { from: CarrierRef; to: CarrierRef }) => mayChangeCarrier(user, target.from) && mayReceive(user, target.from, target.to),
   // One of the things that were inside (the container itself does not change); none when it was empty.
@@ -842,6 +871,7 @@ export const emptyContainer = defineCommand({
  */
 export const setBaseArmour = defineCommand({
   name: 'inventory.setBaseArmour',
+  describe: setBaseArmourSentence,
   target: (input: { line: LineRef & { baseArmourId: string | null }; baseArmourId: string; takeOff?: boolean }) => ({
     ...input.line.carrier,
     picked: input.line.baseArmourId !== null,
@@ -859,6 +889,7 @@ export const setBaseArmour = defineCommand({
 /** Pin an item to At hand on its character's Player screen, or unpin it (logged). Pins leave with the item. */
 export const pinItem = defineCommand({
   name: 'inventory.pin',
+  describe: pinSentence,
   target: (input: { line: LineRef; pinned: boolean }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
   // The line it pinned, for a toast's Undo (cs-40).
@@ -875,6 +906,7 @@ export const pinItem = defineCommand({
  */
 export const hideFromAtHand = defineCommand({
   name: 'inventory.atHand',
+  describe: atHandSentence,
   log: 'verbose',
   target: (input: { line: LineRef; hidden: boolean }) => input.line.carrier,
   allowed: (user, carrier) => carrier.actorId !== null && mayChangeCarrier(user, carrier),
@@ -911,6 +943,7 @@ function factsOfField(field: string, value: unknown): FactId[] | null {
  */
 export const revealItemField = defineCommand({
   name: 'inventory.reveal',
+  describe: revealSentence,
   target: (input: { line: LineRef; field: string; value: unknown }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   run: async (db, _user, input, meta): Promise<CommandResult<InventoryLine>> => {
@@ -995,6 +1028,7 @@ const seenVersion = (line: { version?: number }) => (line.version !== undefined 
  */
 export const tellItem = defineCommand({
   name: 'inventory.tell',
+  describe: tellSentence,
   // `fact`: one fact, "everything", or a list of facts told as one act (the Reveal pop-up's "Tell them everything" when
   // a hidden count was never set: every fact but that one, review of #50).
   target: (input: { line: LineRef; fact: FactId | 'everything' | FactId[] }) => input.line.carrier,
@@ -1057,6 +1091,7 @@ export const untellItem = defineCommand({
  */
 export const editItemLook = defineCommand({
   name: 'inventory.editLook',
+  describe: editLookSentence,
   target: (input: { line: LineRef; appearsAs: string; noticed: string }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   wrote: (input) => onLine(input.line.id),

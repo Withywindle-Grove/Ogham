@@ -4,6 +4,7 @@ import { recharge, revealCharges, revealSpent, setCharges, useCharge } from './c
 import { setCarryingTreasure } from './treasureSwitch.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin } from './purse.ts';
 import { divideStash } from './stashDivide.ts';
+import { loadTierSentence, showAllSentence } from './itemLog.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem } from './inventory.ts';
 
 export function registerInventory(registry: CommandRegistry): void {
@@ -42,4 +43,8 @@ export function registerInventory(registry: CommandRegistry): void {
   // MG-1 (#1031): divide the stash in one step, and the GM hides a told fact again.
   registry.register(divideStash);
   registry.register(untellItem);
+  // LW8: the kinds no command is named for: a load's tier (the database writes it), and who sees every item in Add item
+  // (retired in M4, kept for the lines already logged).
+  registry.registerKind('load.tier', { describe: loadTierSentence });
+  registry.registerKind('inventory.showAll', { describe: showAllSentence });
 }

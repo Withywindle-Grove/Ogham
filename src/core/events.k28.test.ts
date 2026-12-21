@@ -1,9 +1,13 @@
 // K28 (docs/plans/dec-6-the-whole-pack-tab.md; brief docs/plans/briefs/dec-6-k28-log-lines-cloud-brief.md): the log
 // lines for Take from the party stash, in pu-7's voice: characters' names, never players'; the GM is "Your GM". The
 // find's lines moved to the expedition module with their cases (src/modules/expedition/findLog.test.ts; LW7, #1522).
-// Invented names, coins and places only.
+// The take's line is the inventory module's now (LW8, #1523), read through the app's registry; this file moves beside
+// it when a test file can be removed (LW12). Invented names, coins and places only.
 import { describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../app/commandRegistry.ts';
 import { describeEntry, groupEntries, type LogEvent, type LogNames } from './events.ts';
+
+const registry = createAppRegistry();
 
 const names: LogNames = {
   me: 'user-sam',
@@ -58,7 +62,7 @@ function event(type: string, extra: Partial<LogEvent> = {}): LogEvent {
     ...extra,
   };
 }
-const say = (events: LogEvent[], reader: LogNames = names) => describeEntry(groupEntries(events)[0]!, reader);
+const say = (events: LogEvent[], reader: LogNames = names) => describeEntry(groupEntries(events)[0]!, reader, registry);
 
 describe('Take from the party stash (K28, pk-3)', () => {
   // Purpose: taking a whole thing from the stash reads "<Name> took <thing> from the party stash.", the character's
