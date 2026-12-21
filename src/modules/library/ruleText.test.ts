@@ -123,7 +123,7 @@ describe('the reader (pf-18a, one reader)', () => {
     });
     expect(read.leftOut).toEqual([
       'block 1 ("Loose words") isn\'t a block; left out.',
-      'block 2 ({"kind":"p","words":"No marker"}) has no known marker (p, h, lead, list, table, tableRef, box, source); left out.',
+      'block 2 ({"kind":"p","words":"No marker"}) has no known marker (p, h, lead, list, table, tableRef, box, source, statLine); left out.',
       'block 3 has two markers (p, h); a block has one; left out.',
       'block 4 (p) has no words; left out.',
       'block 5 (h) has no words; left out.',

@@ -5,7 +5,11 @@
 // The value is either a plain string (always valid, kept as it is) or `{ "blocks": [ … ] }`; a block is an object with
 // one marker key:
 //   { p }  { h }  { lead, text }  { list: [strings], numbered? }  { table: { title, die?, columns, rows } }
-//   { tableRef }  { box: [blocks], title? }  { source }
+//   { tableRef }  { box: [blocks], title? }  { source }  { statLine, statBlockId? }
+// A place's book text (`gm.text`) may also carry marks on a block (PF1, spec pack-format-for-the-scene: `id`, `aloud`,
+// `tap`); this reader reads past them, so the words are the same with and without them. A `statLine` (PF1) is the book's
+// stat line inside a danger box: it reads as its words; its `statBlockId` is kept for the book-text rows reader
+// (expedition/bookRows.ts), and where it may stand is the pack checker's to say (scripts/pack-book-marks.mjs).
 // One level of nesting: a box holds blocks, never another box; a list holds strings only. Anything the reader can't
 // use is left out and named, never thrown and never shown as raw JSON. Pure, shared by the app and the pack checker
 // (scripts/pack-rule-text.mjs). How blocks are drawn is another piece (dec-7 piece 6): nothing here is a screen.
@@ -19,7 +23,8 @@ export type RuleBlock =
   | { kind: 'table'; title: string; die: string | null; columns: string[]; rows: string[][] }
   | { kind: 'tableRef'; tableId: string }
   | { kind: 'box'; title: string | null; blocks: RuleBlock[] }
-  | { kind: 'source'; text: string };
+  | { kind: 'source'; text: string }
+  | { kind: 'statLine'; text: string; statBlockId: string | null };
 
 /** A text as read: the plain string as it is, or its typed blocks. */
 export type RuleText = string | { blocks: RuleBlock[] };
@@ -32,7 +37,7 @@ export interface RuleTextRead {
 }
 
 /** The marker keys, one per block (pf-18). */
-export const BLOCK_MARKERS = ['p', 'h', 'lead', 'list', 'table', 'tableRef', 'box', 'source'] as const;
+export const BLOCK_MARKERS = ['p', 'h', 'lead', 'list', 'table', 'tableRef', 'box', 'source', 'statLine'] as const;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isWords = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
@@ -66,6 +71,9 @@ function readBlock(raw: unknown, where: string, inBox: boolean, leftOut: string[
     case 'h':
     case 'source':
       return isWords(raw[marker]) ? { kind: marker, text: raw[marker].trim() } : out(`(${marker}) has no words`);
+    case 'statLine':
+      if (!isWords(raw.statLine)) return out('(statLine) has no words');
+      return { kind: 'statLine', text: raw.statLine.trim(), statBlockId: isWords(raw.statBlockId) ? raw.statBlockId.trim() : null };
     case 'lead':
       if (!isWords(raw.lead)) return out('(lead) has no term');
       if (!isWords(raw.text)) return out(`(lead "${raw.lead.trim()}") has no text`);
@@ -138,6 +146,7 @@ function blockParagraphs(block: RuleBlock): string[] {
     case 'p':
     case 'h':
     case 'source':
+    case 'statLine':
       return [block.text];
     case 'lead':
       return [leadWords(block.lead, block.text)];
@@ -208,6 +217,7 @@ function blockStrings(block: RuleBlock): string[] {
     case 'p':
     case 'h':
     case 'source':
+    case 'statLine':
       return [block.text];
     case 'lead':
       return [block.lead, block.text];

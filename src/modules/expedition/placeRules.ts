@@ -143,6 +143,8 @@ function readBlock(value: unknown): RuleBlock[] {
   if (Array.isArray(value.box)) return [{ kind: 'box', title: words(value.title), blocks: value.box.flatMap(readBlock) }];
   if (typeof value.tableRef === 'string') return [];
   if (typeof value.source === 'string') return [{ kind: 'source', text: words(value.source) }];
+  // A danger box's stat line (PF1): its words, never its stat block's id.
+  if (typeof value.statLine === 'string') return value.statLine.trim() ? [{ kind: 'p', lead: '', text: words(value.statLine) }] : [];
   const heading = words(value.h) || words(value.heading);
   if (heading) return [{ kind: 'h', text: heading }];
   const items = Array.isArray(value.list) ? value.list : Array.isArray(value.items) ? value.items : Array.isArray(value.ul) ? value.ul : null;
@@ -211,6 +213,7 @@ export function blocksOfRead(value: ReadRuleText | null, tableOf?: TableOf): Rul
 function drawnBlock(block: ReadBlock, tableOf: TableOf | undefined): RuleBlock[] {
   switch (block.kind) {
     case 'p':
+    case 'statLine':
       return [{ kind: 'p', lead: '', text: words(block.text) }];
     case 'lead':
       return [{ kind: 'p', lead: words(block.lead), text: words(block.text) }];

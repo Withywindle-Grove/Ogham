@@ -56,14 +56,14 @@ import { coreNamesToolkitNotes } from '../src/modules/library/packReferences.ts'
 import { expectedNotesHead, groupImportNotes } from '../src/modules/library/expectedNotes.ts';
 import { listFormLines, listFormNotes, memberChangeErrors } from './pack-patch-lists.mjs';
 import { twoGateNotes } from './pack-part-gates.mjs';
-import { CHECKOUT, packPaths } from './pack-paths.mjs';
+import { CHECKOUT } from './pack-paths.mjs';
 import { crossPart } from './pack-stack-names.mjs';
+import { checkerArgs, printSceneStack, sceneFormatNotes } from './pack-scene-format.mjs';
 
 // Several files are checked one after another, then together as a library (M5b step 0d.5); the paths: pack-paths.mjs.
 console.log(`Checking with the checkout at ${CHECKOUT}`);
-// `--stack` (T4): the paths are a stack, lowest first; the stack's own checks follow the together checks.
-const stacked = process.argv.includes('--stack');
-const given = packPaths(process.argv.slice(2).filter((arg) => arg !== '--stack'));
+// `--stack` (T4): the paths are a stack, lowest first; the stack's own checks follow the together checks. `--previous` (PF1).
+const { stacked, previousFile, given } = checkerArgs(process.argv.slice(2));
 if (given.length === 0) {
   console.error(
     "Which file? For example: npm run pack:check -- packs/my-pack/my-pack.pack.json (name several files to check them as one library, or a folder to check every pack file in it)",
@@ -161,7 +161,7 @@ async function checkOne(path) {
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
   notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));
   // A kit line's `added` that is not a plain true (cl-5, #610).
-  notes.push(...kitAddedNotes(file));
+  notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile })); // and the new Scene's (PF1 on)
   const shownNotes = accepts.fold(notes);
   if (shownNotes.length > 0)
     console.log(
@@ -394,7 +394,7 @@ if (packs.length > 1) {
   if (shapes.length > 0) console.log(`Shape notes across the packs (${shapes.length}):\n${bullets(shapes)}`);
 }
 // The stack's own checks (`--stack`): scripts/pack-stack-report.mjs.
-if (stacked) printStack(packs, accepts);
+if (stacked) for (const print of [printStack, printSceneStack]) print(packs, accepts);
 // The side file's own notes and the count of notes it accepted end the run (nothing without a side file).
 for (const line of accepts.ending()) console.log(line);
 process.exit(Math.max(...results.map((r) => r.code), libraryErrors.length > 0 ? 1 : 0));
