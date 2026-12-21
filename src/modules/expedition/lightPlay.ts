@@ -11,6 +11,7 @@ import type { InventoryLine } from '../inventory/inventory.ts';
 import { unitName, type TimeUnits } from './clock.ts';
 import { leftIn, lightNow, readLightType, type Lit, type LightType } from './light.ts';
 import { possessive } from '../../core/nameWords.ts';
+import { douseSentence, keepLitSentence, lightSentence, refillSentence } from './clockLog.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const numOrNull = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
@@ -486,6 +487,7 @@ const answeredLight = (light: CharacterLight) => ({ key: light.id, version: ligh
  */
 export const lightLight = defineCommand({
   name: 'light.light',
+  describe: lightSentence,
   log: 'verbose',
   target: (input: { character: Target; light: CharacterLight | null; option: LightOption }) => input.character,
   allowed: mayLight,
@@ -512,6 +514,7 @@ export const lightLight = defineCommand({
 /** Put out: the light stops burning and keeps its time left (lit again, it burns on from there). */
 export const douseLight = defineCommand({
   name: 'light.douse',
+  describe: douseSentence,
   log: 'verbose',
   target: (input: { character: Target; light: CharacterLight | null }) => input.character,
   allowed: mayLight,
@@ -526,6 +529,7 @@ export const douseLight = defineCommand({
  * an old log line still reads. */
 export const keepLightLit = defineCommand({
   name: 'light.keepLit',
+  describe: keepLitSentence,
   log: 'verbose',
   target: (input: { character: Target; light: CharacterLight | null; keep: boolean }) => input.character,
   allowed: mayLight,
@@ -544,6 +548,9 @@ export const keepLightLit = defineCommand({
  */
 export const refillLight = defineCommand({
   name: 'light.refill',
+  describe: refillSentence,
+  // Undo puts back the last fuel item a Refill used (M5 step 7, ruled M5-9); the database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   log: 'simple',
   target: (input: { character: Target; light: CharacterLight | null; option?: LightOption }) => input.character,
   allowed: mayLight,

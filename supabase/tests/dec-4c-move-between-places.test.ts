@@ -145,7 +145,7 @@ async function logLines(person: Person, campaignId: string): Promise<string[]> {
   const log = await loadLog(asDb(person), campaignId);
   // As the log screen does: the kinds of the events on the page, so an undo's line knows what it undid.
   const names = { ...(await loadLogNames(asDb(person), campaignId, person.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])) };
-  return groupEntries(log!.events).map((entry) => describeEntry(entry, names));
+  return groupEntries(log!.events).map((entry) => describeEntry(entry, names, registry));
 }
 /** The GM shows one piece of the place the party is at now, so that place has been shown to the party's players. */
 async function showSomethingHere(t: Table, text: string) {

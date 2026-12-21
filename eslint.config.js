@@ -244,6 +244,7 @@ const ALLOWED_CORE_FILES = [
   'events.ts',
   'files.ts',
   'marchingRows.ts',
+  'moveWords.ts', // the log's words for a move and the exploration method, read by the expedition module's log lines (LW6, #1521)
   'nameWords.ts',
   'partyGroups.ts',
   'storedWords.ts',

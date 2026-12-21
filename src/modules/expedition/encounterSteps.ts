@@ -9,6 +9,7 @@
 // The lines' words are built in core's log wording (src/core/events.ts) from the event alone.
 import { defineCommand, failed, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
+import { dismissCheckSentence, encounterAnswerSentence } from './clockLog.ts';
 
 /** The steps an answer can be for. */
 export type EncounterStepKind = 'surprise' | 'distance' | 'initiative' | 'reaction';
@@ -96,6 +97,9 @@ export const DISTANCE_REFUSED = 'The distance is a whole number, 0 or more.';
 /** Surprise (enc-3): who was surprised. Its line is every member's (a split party: the encounter's group's). */
 export const answerSurprise = defineCommand({
   name: 'encounter.surprise',
+  describe: encounterAnswerSentence,
+  // Undo marks the step's answer undone, never removed; Back uses the same Undo (EN2); the database lists it in public.undoable_makings.
+  undo: ['making'],
   wrote: (_input, answer: EncounterAnswer) => onAnswer(answer),
   target: (input: StepInput & { answer: SurpriseAnswer }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -105,6 +109,9 @@ export const answerSurprise = defineCommand({
 /** Distance (enc-5, enc-23): a whole number, 0 or more, and the unit as shown. Its line is the members' too. */
 export const answerDistance = defineCommand({
   name: 'encounter.distance',
+  describe: encounterAnswerSentence,
+  // Undo marks the step's answer undone, never removed; Back uses the same Undo (EN2); the database lists it in public.undoable_makings.
+  undo: ['making'],
   wrote: (_input, answer: EncounterAnswer) => onAnswer(answer),
   target: (input: StepInput & { distance: number; unit: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -117,6 +124,9 @@ export const answerDistance = defineCommand({
 /** Initiative (enc-20): who won. Its line is the members' too. */
 export const answerInitiative = defineCommand({
   name: 'encounter.initiative',
+  describe: encounterAnswerSentence,
+  // Undo marks the step's answer undone, never removed; Back uses the same Undo (EN2); the database lists it in public.undoable_makings.
+  undo: ['making'],
   wrote: (_input, answer: EncounterAnswer) => onAnswer(answer),
   target: (input: StepInput & { answer: InitiativeAnswer }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -126,6 +136,9 @@ export const answerInitiative = defineCommand({
 /** The reaction (enc-6, enc-14): the reaction row's result. The GM's alone, record and line. */
 export const answerReaction = defineCommand({
   name: 'encounter.reaction',
+  describe: encounterAnswerSentence,
+  // Undo marks the step's answer undone, never removed; Back uses the same Undo (EN2); the database lists it in public.undoable_makings.
+  undo: ['making'],
   wrote: (_input, answer: EncounterAnswer) => onAnswer(answer),
   target: (input: StepInput & { result: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -139,6 +152,9 @@ export const answerReaction = defineCommand({
  */
 export const dismissCheck = defineCommand({
   name: 'check.dismiss',
+  describe: dismissCheckSentence,
+  // Undo marks the dismissal undone, never removed (G-225); the database lists it in public.undoable_makings.
+  undo: ['making'],
   wrote: (_input, dismissal: CheckDismissal) => ({ table: 'check_dismissals', id: dismissal.id }),
   target: (input: { campaignId: string; checkKey: string; name: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

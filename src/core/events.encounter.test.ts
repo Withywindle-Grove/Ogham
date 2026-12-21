@@ -1,8 +1,7 @@
-// The encounter loop's log lines (EN2, #639; docs/specs/encounter-loop.md, the EN2 table; page 65's 65-8 and 65-9).
-// Invented names ("Lurkers", "Encounters in the harbour").
-//   Purpose: each step's line is built from the event alone (the answer, the other side's short name, the number and
-//   the unit), in the spec's words, with no "who"; a place's card and a dismissed check read in the GM's voice; an
-//   undone answer or dismissal reads as every undo does.
+// The encounter loop's Undo lines in the log (EN2, #639; docs/specs/encounter-loop.md, the EN2 table; page 65's 65-8
+// and 65-9). The commands' own lines moved to the module with their tests (src/modules/expedition/encounterLog.test.ts;
+// LW6, #1521); core still words an Undo. Invented names ("Lurkers", "Encounters in the harbour").
+//   Purpose: an undone answer or dismissal reads as every undo does.
 import { describe, expect, it } from 'vitest';
 import { describeEntry, groupEntries, type LogEvent, type LogNames } from './events.ts';
 
@@ -39,48 +38,6 @@ function event(type: string, after: Record<string, unknown> | null, extra: Parti
   };
 }
 const say = (e: LogEvent, reader: LogNames = names) => describeEntry(groupEntries([e])[0]!, reader);
-const answer = (kind: string, rest: Record<string, unknown>) => ({ kind, run: 1, other_name: 'Lurkers', encounter_id: 'card-1', ...rest });
-
-describe("an encounter's lines (65-8)", () => {
-  it('surprise reads one line an answer, the other side named in brackets', () => {
-    expect(say(event('encounter.surprise', answer('surprise', { answer: 'others' })))).toBe('The other side was surprised (Lurkers).');
-    expect(say(event('encounter.surprise', answer('surprise', { answer: 'party' })))).toBe('The party was surprised.');
-    expect(say(event('encounter.surprise', answer('surprise', { answer: 'both' })))).toBe('Both sides were surprised.');
-    expect(say(event('encounter.surprise', answer('surprise', { answer: 'neither' })))).toBe('No one was surprised.');
-  });
-
-  it('distance reads the number and the unit as shown, 0 and 999 included', () => {
-    expect(say(event('encounter.distance', answer('distance', { distance: 40, unit: 'feet' })))).toBe('They met at 40 feet.');
-    expect(say(event('encounter.distance', answer('distance', { distance: 0, unit: 'paces' })))).toBe('They met at 0 paces.');
-    expect(say(event('encounter.distance', answer('distance', { distance: 999, unit: 'yards' })))).toBe('They met at 999 yards.');
-  });
-
-  it('initiative names the winner without a verb on the side', () => {
-    expect(say(event('encounter.initiative', answer('initiative', { answer: 'party' })))).toBe('The party won initiative.');
-    expect(say(event('encounter.initiative', answer('initiative', { answer: 'others' })))).toBe('The other side won initiative (Lurkers).');
-    expect(say(event('encounter.initiative', answer('initiative', { answer: 'tie' })))).toBe('Initiative was tied.');
-  });
-
-  it("the reaction is the row's result with the other side's name, and a long name is never cut", () => {
-    expect(say(event('encounter.reaction', answer('reaction', { answer: 'Neutral' })))).toBe('The reaction was Neutral (Lurkers).');
-    const long = 'The Lantern Wardens of the Drowned Causeway Gate';
-    expect(say(event('encounter.surprise', answer('surprise', { answer: 'others', other_name: long })))).toBe(`The other side was surprised (${long}).`);
-  });
-
-  it("a player reads the same words (no one's name in them)", () => {
-    expect(say(event('encounter.initiative', answer('initiative', { answer: 'others' })), { ...names, me: 'user-ana' })).toBe('The other side won initiative (Lurkers).');
-  });
-});
-
-describe("a place's card and a dismissed check (SB-5, 65-9)", () => {
-  it("a card made at a place reads in the queued hit's voice", () => {
-    expect(say(event('encounter.meet', { place_id: 'place-1', pieces: [{ piece: 'piece-1' }] }, { targetTable: 'waiting_encounters', level: 'verbose' }))).toBe('You queued an encounter from a place.');
-  });
-
-  it("a dismissed check is the GM's line, with the check's shown name", () => {
-    expect(say(event('check.dismiss', { name: 'Encounters in the harbour', check_key: 'check:mode:harbour' }, { targetTable: 'check_dismissals' }))).toBe('You dismissed an encounter check (Encounters in the harbour).');
-  });
-});
 
 describe('Undo (hard rule 4)', () => {
   it('an undone answer or dismissal reads as every undo does', () => {

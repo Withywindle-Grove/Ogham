@@ -182,7 +182,7 @@ describe('a command’s undo kind (LW5, #1520)', () => {
   it('answers the commands’ own undo kinds with core’s names, each list sorted', () => {
     const registry = registryWith(withUndo('test.lightLantern', 'making'), withUndo('test.snuffLantern', 'deletion'), withUndo('test.burnLantern', 'making', 'deletion'), harmless);
     const kinds = registry.undoKinds();
-    expect(kinds.makings).toEqual(expect.arrayContaining(['test.lightLantern', 'test.burnLantern', 'session.start']));
+    expect(kinds.makings).toEqual(expect.arrayContaining(['test.lightLantern', 'test.burnLantern', 'request.send']));
     expect(kinds.deletions).toEqual(expect.arrayContaining(['test.snuffLantern', 'test.burnLantern', 'inventory.remove']));
     expect(kinds.makings).not.toContain('test.snuffLantern');
     expect(kinds.deletions).not.toContain('test.lightLantern');
@@ -216,7 +216,7 @@ describe('a command’s undo kind (LW5, #1520)', () => {
 
   // Purpose: a name given on its definition and still in core's list is a move left half done, so the lists throw.
   it('refuses a name both on its definition and still in core’s lists', () => {
-    expect(() => registryWith(withUndo('session.start', 'making')).undoKinds()).toThrow(/still in core's undo lists/);
+    expect(() => registryWith(withUndo('request.send', 'making')).undoKinds()).toThrow(/still in core's undo lists/);
   });
 });
 

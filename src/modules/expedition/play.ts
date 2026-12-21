@@ -21,6 +21,7 @@ import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
 import type { TurnClock } from './placeKnowledge.ts';
 import { campaignRow, resetInStep } from './townPlay.ts';
+import { advanceSentence, endDowntimeSentence, endExpeditionSentence, endSessionSentence, fullRestSentence, methodSentence, partOfDaySentence, passDowntimeSentence, safePathsSentence, safePlaceSentence, seasonNotNowSentence, sessionNumberSentence, setTimeSentence, startDowntimeSentence, startExpeditionSentence, startSessionSentence, startTimeSentence } from './clockLog.ts';
 
 /** What one advance (or several summed up) brought: the engine's result. */
 export type ProcedureSummary = ProcedureAdvance | ProcedureSummaryOf;
@@ -474,6 +475,7 @@ async function rpcRow<T>(call: PromiseLike<{ data: unknown; error: { code?: stri
  */
 export const seasonNotNow = defineCommand({
   name: 'calendar.seasonNotNow',
+  describe: seasonNotNowSentence,
   log: 'verbose',
   target: (input: { campaignId: string }) => input,
   allowed: gmOnly,
@@ -487,6 +489,9 @@ export const seasonNotNow = defineCommand({
 /** Start session (one tap on the GM console; D20). Refused while one is running. */
 export const startSession = defineCommand({
   name: 'session.start',
+  describe: startSessionSentence,
+  // Undo marks the session it made undone (M5 step 5; hard rule 4); the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: { campaignId: string }) => input,
   allowed: gmOnly,
   wrote: (_input, session: Session) => sessionRow(session),
@@ -496,6 +501,7 @@ export const startSession = defineCommand({
 /** End session (⋯). Sessions mark play: neither moves game time. */
 export const endSession = defineCommand({
   name: 'session.end',
+  describe: endSessionSentence,
   target: (input: { campaignId: string; session: Session }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, session: Session) => sessionRow(session),
@@ -509,6 +515,7 @@ export const endSession = defineCommand({
  */
 export const setSessionNumber = defineCommand({
   name: 'session.setNumber',
+  describe: sessionNumberSentence,
   target: (input: { campaignId: string; number: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, session: Session) => sessionRow(session),
@@ -547,6 +554,9 @@ export function shownAgainWords(count: number): string {
  */
 export const startExpedition = defineCommand({
   name: 'expedition.start',
+  describe: startExpeditionSentence,
+  // Undo marks the expedition it made undone (M5 step 5; hard rule 4); the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, started: Started) => expeditionRow(started),
@@ -594,6 +604,7 @@ export const startExpedition = defineCommand({
  */
 export const endExpedition = defineCommand({
   name: 'expedition.end',
+  describe: endExpeditionSentence,
   target: (input: { campaignId: string; expedition: Expedition }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, ended: Expedition) => expeditionRow(ended),
@@ -603,6 +614,7 @@ export const endExpedition = defineCommand({
 /** Full rest (D23), a one-tap line in the end summary: the named ability uses come back for each character who went. */
 export const fullRest = defineCommand({
   name: 'expedition.fullRest',
+  describe: fullRestSentence,
   target: (input: { campaignId: string; expedition: Expedition; refills: Record<string, string[]> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => rpcRow(db.rpc('full_rest', { expedition: input.expedition.id, refills: input.refills as unknown as Json }), toExpedition),
@@ -614,6 +626,7 @@ export const fullRest = defineCommand({
  */
 export const leaveBySafePaths = defineCommand({
   name: 'expedition.safePaths',
+  describe: safePathsSentence,
   target: (input: { campaignId: string; expedition: Expedition }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, expedition: Expedition) => expeditionRow(expedition),
@@ -628,6 +641,7 @@ export const leaveBySafePaths = defineCommand({
  */
 export const changeMethod = defineCommand({
   name: 'expedition.method',
+  describe: methodSentence,
   target: (input: { campaignId: string; expedition: Pick<Expedition, 'id'>; mode: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, expedition: Expedition) => expeditionRow(expedition),
@@ -641,6 +655,7 @@ export const changeMethod = defineCommand({
  */
 export const answerSafePlace = defineCommand({
   name: 'expedition.safePlace',
+  describe: safePlaceSentence,
   log: 'verbose',
   target: (input: { campaignId: string; expedition: Expedition; safe: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -700,6 +715,9 @@ export interface AdvanceChange {
  */
 export const advanceTime = defineCommand({
   name: 'time.advance',
+  describe: advanceSentence,
+  // Undo marks the applied rest's condition undone (M5b g6, B5) and puts back a light it burnt out (M5 step 7, ruled M5-9); the database lists it in public.undoable_makings and public.undoable_deletions.
+  undo: ['making', 'deletion'],
   log: 'verbose',
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -720,6 +738,7 @@ export const advanceTime = defineCommand({
  */
 export const nextPartOfDay = defineCommand({
   name: 'time.partOfDay',
+  describe: partOfDaySentence,
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
@@ -733,6 +752,7 @@ export const nextPartOfDay = defineCommand({
  */
 export const startDowntime = defineCommand({
   name: 'downtime.start',
+  describe: startDowntimeSentence,
   target: (input: { campaignId: string; refills: Record<string, string[]> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (input) => campaignRow(input),
@@ -745,6 +765,7 @@ export const startDowntime = defineCommand({
 /** End downtime (ST11): back to Adventure, no expedition running (M7 adds its summary and clock ticks). */
 export const endDowntime = defineCommand({
   name: 'downtime.end',
+  describe: endDowntimeSentence,
   target: (input: { campaignId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (input) => campaignRow(input),
@@ -757,6 +778,9 @@ export const endDowntime = defineCommand({
 /** Advance by… (an amount and a unit): a normal advance, never a correction. */
 export const advanceTimeBy = defineCommand({
   name: 'time.advanceBy',
+  describe: advanceSentence,
+  // Undo marks the applied rest's condition undone (M5b g6, B5) and puts back a light it burnt out (M5 step 7, ruled M5-9); the database lists it in public.undoable_makings and public.undoable_deletions.
+  undo: ['making', 'deletion'],
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
@@ -766,6 +790,9 @@ export const advanceTimeBy = defineCommand({
 /** Downtime's +1 day, +1 week or a later day (D32: only the GM moves game time; real time isn't counted). */
 export const passDowntime = defineCommand({
   name: 'time.downtime',
+  describe: passDowntimeSentence,
+  // Undo puts back a light the clock's move burnt out (M5 step 7, ruled M5-9); the database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
@@ -775,6 +802,9 @@ export const passDowntime = defineCommand({
 /** Set time… (genuine corrections only): the clock jumps, and nothing in the procedure runs. */
 export const setTime = defineCommand({
   name: 'time.set',
+  describe: setTimeSentence,
+  // Undo puts back a light the clock's move burnt out (M5 step 7, ruled M5-9); the database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { campaignId: string; clock: Clock; to: number }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
@@ -848,6 +878,9 @@ export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, s
  */
 export const setStartTime = defineCommand({
   name: 'time.start',
+  describe: startTimeSentence,
+  // Undo puts back a light the clock's move burnt out (M5 step 7, ruled M5-9); the database lists it in public.undoable_deletions.
+  undo: ['deletion'],
   target: (input: { campaignId: string; start: StartTime; clock: Clock; units: TimeUnits }) => ({
     campaignId: input.campaignId,
   }),
