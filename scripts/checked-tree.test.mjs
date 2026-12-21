@@ -41,7 +41,9 @@ function repo() {
   writeFileSync(join(dir, 'scripts', 'docs-only.mjs'), "console.log(process.env.DOCS_ONLY ? 'docs' : 'code');\n");
   const note = (what) => `node -e "require('fs').appendFileSync(process.env.CHECK_LOG, '${what}\\n')"`;
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { check: note('check'), 'docs:check': note('docs') } }));
-  const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8' }).trim();
+  // stderr is kept: a hook's "No Checked-tree trailer…" line must not reach the full check's output, where the check
+  // slot takes a lost trailer's reason from the first such line.
+  const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   git('init', '-q', '-b', 'int');
   git('add', '.');
   git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'start');

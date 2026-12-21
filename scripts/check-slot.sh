@@ -121,6 +121,17 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
   esac
 fi
 
+made_commit() { # $1 = HEAD before the command (empty in a new repository); true when the command made HEAD
+  [ "$(git rev-parse -q --verify HEAD 2>/dev/null)" != "$1" ] || return 1
+  case $(git log -g -1 --format=%gs 2>/dev/null) in "merge "*": Fast-forward") return 1 ;; esac
+}
+
+docs_only_commit() { # true when the files HEAD changes (against its first parent) are all docs
+  local base
+  base=$(git rev-parse -q --verify HEAD^1 || git hash-object -t tree /dev/null)
+  [ "$(git diff --name-only --no-renames "$base" HEAD | node "$(dirname "$0")/docs-only.mjs" 2>/dev/null)" = "docs" ]
+}
+
 run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with its code
   local s=$1 out
   shift
@@ -132,6 +143,8 @@ run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with it
   # Straight to the file, no pipe: a leftover child holding the output open (a test worker, a watcher) would keep a
   # pipe's reader from ending, so the end line would wait and the lock stay held. The lock's fd 9 is closed for the
   # command, so such a child cannot hold the lock either.
+  local before
+  before=$(git rev-parse -q --verify HEAD 2>/dev/null)
   "$@" >"$out" 2>&1 9>&-
   rc=$?
   cat "$out"
@@ -140,19 +153,19 @@ run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with it
   printf '%s\n%s\n' "$now end ${s##*/} rc=$rc secs=$(($(date +%s) - start)) $PWD" "$now out ${s##*/} $out" >>"$LOG"
   # A commit or merge that landed with no Checked-tree trailer says so at the start of a long run, where no builder
   # reads it (log words, the rest retro, finding 2): say it again as the last line, and on a `note` line after the
-  # `out` line. The `end` and `out` lines keep their form: builders wait on them. A docs-only commit never gets a
-  # trailer, so it gets no note. Whether the trailer is lost is read from the new commit itself: the full check's own
-  # tests print the same sentence from their throwaway repositories. The reason is the output's first such line, which
-  # the hook prints before the check starts.
-  if [ "$rc" = 0 ] && [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; } && [ "${s##*/}" != "docs-only" ] &&
+  # `out` line. The `end` and `out` lines keep their form: builders wait on them. Only a commit this run made counts
+  # (HEAD moved, and not by a fast-forward): `--abort`, "Already up to date" and a fast-forward make none. A docs-only
+  # commit, by its own files, never gets a trailer, so it gets no note. Whether the trailer is lost is read from the
+  # new commit itself: the full check's own tests print the same sentence from their throwaway repositories. The reason
+  # is the output's first such line, which the hook prints before the check starts.
+  if [ "$rc" = 0 ] && [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; } && made_commit "$before" &&
+    ! docs_only_commit &&
     [ "$(git log -1 --format='%(trailers:key=Checked-tree,valueonly)' HEAD 2>/dev/null | tr -d '[:space:]')" != "$(git rev-parse HEAD^{tree} 2>/dev/null)" ]; then
     local lost
     lost=$(grep -m1 -o 'No Checked-tree trailer.*' "$out" 2>/dev/null)
     [ -n "$lost" ] || lost="No Checked-tree trailer for this commit. A merge of it will run the full check."
-    if [ -n "$lost" ]; then
-      echo "check-slot: $lost"
-      echo "$now note ${s##*/} $lost $PWD" >>"$LOG"
-    fi
+    echo "check-slot: $lost"
+    echo "$now note ${s##*/} $lost $PWD" >>"$LOG"
   fi
   exit $rc
 }

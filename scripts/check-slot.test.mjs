@@ -346,6 +346,80 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(log()).not.toContain(' note ');
   });
 
+  /** A repository with one commit, then a `pre-commit` hook that passes (or fails) and writes no trailer. */
+  function withPlainHook(body = 'exit 0') {
+    const ctx = setUp();
+    const { repo, env } = ctx;
+    const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
+    const write = (path, text) => {
+      mkdirSync(join(repo, path, '..'), { recursive: true });
+      writeFileSync(join(repo, path), text);
+    };
+    git('checkout', '-q', '-b', 'main');
+    write('a.txt', 'a');
+    write('docs/a.md', 'a');
+    git('add', '.');
+    git('commit', '-qm', 'start');
+    const hooks = join(repo, '.git', 'test-hooks');
+    mkdirSync(hooks);
+    for (const hook of ['pre-commit', 'pre-merge-commit']) {
+      writeFileSync(join(hooks, hook), `#!/bin/sh\n${body}\n`);
+      chmodSync(join(hooks, hook), 0o755);
+    }
+    git('config', 'core.hooksPath', hooks);
+    return { ...ctx, git, write };
+  }
+
+  // A docs-only commit never gets a trailer, so it gets no note: in the fast lane, and as a `git commit -a`, which
+  // decides by what it commits and not by the slot it took.
+  it('adds no trailer line for a docs-only commit', () => {
+    const { git, write, run, log } = withPlainHook();
+    write('docs/a.md', 'b');
+    git('add', '.');
+    expect(run('git', 'commit', '-qm', 'staged docs').stdout).not.toContain('check-slot: No Checked-tree trailer');
+    write('docs/a.md', 'c');
+    const result = run('git', 'commit', '-qam', 'docs with -a');
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('check-slot: No Checked-tree trailer');
+    expect(log()).not.toContain(' note ');
+  });
+
+  // A merge commit with no trailer is told; with no reason printed by the hook, the line gives the general one.
+  it('adds the general trailer line to a merge commit whose hook gave no reason', () => {
+    const { git, write, run, log } = withPlainHook();
+    git('checkout', '-q', '-b', 'side');
+    write('b.txt', 'b');
+    git('add', '.');
+    git('commit', '-qm', 'side');
+    git('checkout', '-q', 'main');
+    const result = run('git', 'merge', '--no-ff', '-m', 'merge side', 'side');
+    expect(result.status).toBe(0);
+    const said = 'No Checked-tree trailer for this commit. A merge of it will run the full check.';
+    expect(result.stdout.trimEnd().split('\n').at(-1)).toBe(`check-slot: ${said}`);
+    expect(log()).toContain(` note ogham-check.lock ${said} `);
+  });
+
+  // Only a commit this run made can have lost its trailer: a failed commit, a merge with nothing to do and a
+  // fast-forward make none, though HEAD has no trailer.
+  it('adds no trailer line when the run made no commit', () => {
+    const failing = withPlainHook('exit 1');
+    failing.write('b.txt', 'b');
+    failing.git('add', '.');
+    expect(failing.run('git', 'commit', '-qm', 'b').status).not.toBe(0);
+    expect(failing.log()).not.toContain(' note ');
+    rmSync(root, { recursive: true, force: true });
+
+    const { git, write, run, log } = withPlainHook();
+    git('checkout', '-q', '-b', 'side');
+    write('b.txt', 'b');
+    git('add', '.');
+    git('commit', '-qm', 'side');
+    git('checkout', '-q', 'main');
+    expect(run('git', 'merge', 'side').status).toBe(0);
+    expect(run('git', 'merge', 'side').status).toBe(0);
+    expect(log()).not.toContain(' note ');
+  });
+
   // A command can leave a child running that still holds its output (a test worker, a watcher): the slot must not wait
   // for it, or the end line never comes and the lock stays held, blocking every other worker. The run ends when the
   // command does, with its end line written and the lock free.
