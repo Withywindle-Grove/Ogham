@@ -1,0 +1,59 @@
+// The invented pack the hidden-data scenarios share (spec docs/specs/shared-scenarios.md, SC-A; hard rule 2: invented
+// names only). A scenario imports it (`importPack`, then `attachPack`) through the app's commands, as the GM does.
+//   - "Heron fever", a secret condition: players see "Flushed"; its name, what it does and its levels' names are secret.
+//   - "Soaked", a plain condition: nothing secret.
+//   - "ring-07", an item that starts unidentified (its category "magic-ring" is marked so) with a face: players see a
+//     "Tarnished band", what they notice and its look; its true name is "Ring of the stilled heron".
+//   - "magic-ring", a magic category: "Rings of power", one is a "Ring of power".
+// `SECRETS` lists the words no player's read may hold while each is hidden.
+import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
+
+export const HERON_FEVER = {
+  id: 'heron-fever',
+  name: 'Heron fever',
+  appearsAs: 'Flushed',
+  notes: 'Cannot sleep while the herons call',
+  icon: '☂',
+  levels: [
+    { id: 'heron-fever-shivers', name: 'Shivers' },
+    { id: 'heron-fever-raving', name: 'Raving' },
+  ],
+  gmOnly: ['name', 'notes', 'levels'],
+};
+
+export const SOAKED = { id: 'soaked', name: 'Soaked', notes: 'Wet through' };
+
+export const MAGIC_RING = { id: 'magic-ring', name: 'Rings of power', singular: 'Ring of power', unidentified: true };
+
+export const STILLED_HERON_RING = {
+  id: 'ring-07',
+  name: 'Ring of the stilled heron',
+  category: 'magic-ring',
+  appearsAs: 'Tarnished band',
+  noticed: 'Cold in the hand, even by the fire.',
+  looks: 'A plain band of old bronze.',
+  description: 'The water about the wearer stills.',
+};
+
+/** What no player's read may hold while each is hidden: the secret condition's truth, and the ring's. */
+export const SECRETS = {
+  heronFever: ['Heron fever', 'heron-fever', 'herons call', 'Shivers', 'Raving'],
+  ring: ['Ring of the stilled heron', 'stilled heron', 'Ring of power', 'Rings of power', 'magic-ring', 'water about the wearer'],
+} as const;
+
+/** The pack file, as the GM's device would read it. */
+export const INVENTED_PACK = {
+  format: 'tabletop-pack',
+  formatVersion: 2,
+  meta: { name: 'Heronmere Oddments', version: '1.0.0' },
+  rulesSets: [{ id: 'heronmere-rules', name: 'Heronmere rules', itemCategories: [MAGIC_RING] }],
+  conditions: [HERON_FEVER, SOAKED],
+  items: [STILLED_HERON_RING],
+};
+
+/** The invented pack read as the app reads a file; throws if the app would refuse it. */
+export function inventedPack(): ReadPack {
+  const read = readPackJson(JSON.stringify(INVENTED_PACK));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
