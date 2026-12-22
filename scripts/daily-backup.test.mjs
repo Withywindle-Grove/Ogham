@@ -1,5 +1,6 @@
 // The daily locked copy of the main database (scripts/daily-backup.mjs and its library, #1782). No test runs a database
-// command, PowerShell or db:backup: the dump, the notice, the clock and the wait are injected, and all data is invented.
+// command, PowerShell or db:backup: the dump, the notice, the clock, the wait, the read-back, the look, the delete and the tasks' removal are
+// injected, and all data is invented.
 // Purposes:
 //   1. A run leaves one locked copy that the password opens to the same text, and no unlocked file.
 //   2. A run that fails (no Drive folder, a copy that reads back wrong, an empty dump) leaves no file under a final name,
@@ -13,15 +14,17 @@
 //      a task that can't start Node does not look successful.
 //   9. pg_dump's own words (a host, a role) never reach the notice or the log; this repository's own sentences do.
 //  10. Unlocked files a killed run left are deleted by the next run or check, even when the settings are damaged; the
-//      files of a run still going are not. A run whose unlocked files stay behind says so in a notice.
+//      files of a run still going are not. A run or a check that can't delete unlocked files
+//      names their folder in a notice; a folder it can't look at stops neither. Taking the tasks away cleans up too.
 //  11. A log that can't be written stops neither the copy nor a notice.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+//  12. A second setup that names no time keeps the saved one.
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newKeys, openWithPassword } from './backup-lock.mjs';
-import { copyName, dumpFailure, dumpProblem, filesToDelete, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem, TASKS } from './daily-backup-lib.mjs';
-import { fixedFolderProblem, runCheck, runDaily } from './daily-backup.mjs';
+import { copyName, dumpFailure, dumpProblem, filesToDelete, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem, startTime, TASKS } from './daily-backup-lib.mjs';
+import { fixedFolderProblem, removeTasks, runCheck, runDaily } from './daily-backup.mjs';
 import { backupFolder, LINKED_REF_FILE, MAIN_PROJECT_REF } from './db-backup-lib.mjs';
 import { freshBackup } from './guard-db-push.mjs';
 
@@ -46,6 +49,14 @@ describe('a daily run', () => {
     for (const [kind, words] of Object.entries(text)) writeFileSync(join(into, `main-${STAMP}-${kind}.sql`), words);
   };
   const unlocked = () => readdirSync(outside.home).filter((name) => name.startsWith('work-'));
+  /** A folder of unlocked files, as a run that started so many minutes ago left it. */
+  const leave = (name, minutesAgo) => {
+    const folder = join(outside.home, name);
+    mkdirSync(folder);
+    writeFileSync(join(folder, 'main-data.sql'), TEXT.data);
+    const then = new Date(NOW.getTime() - minutesAgo * 60_000);
+    utimesSync(folder, then, then);
+  };
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'daily-backup-'));
@@ -63,6 +74,7 @@ describe('a daily run', () => {
       dump: dumpOf(TEXT),
       read: readFileSync,
       erase: rmSync,
+      look: statSync,
       notice: (title, body) => notices.push(`${title}: ${body}`),
       wait: (ms) => {
         waits.push(ms);
@@ -170,13 +182,6 @@ describe('a daily run', () => {
   });
 
   it('deletes unlocked files a killed run left, with damaged settings too, and leaves a run still going alone', async () => {
-    const leave = (name, minutesAgo) => {
-      const folder = join(outside.home, name);
-      mkdirSync(folder);
-      writeFileSync(join(folder, 'main-data.sql'), TEXT.data);
-      const then = new Date(NOW.getTime() - minutesAgo * 60_000);
-      utimesSync(folder, then, then);
-    };
     leave('work-killed', 121);
     leave('work-going', 119);
     writeFileSync(join(outside.home, 'settings.json'), 'not settings');
@@ -188,11 +193,72 @@ describe('a daily run', () => {
     expect(unlocked()).toEqual(['work-going']);
   });
 
+  it('says so in a notice when a later run or check can’t delete what a killed run left', async () => {
+    leave('work-killed', 121);
+    outside.erase = (path, options) => {
+      if (path.endsWith('work-killed')) throw new Error('the file is in use');
+      rmSync(path, options);
+    };
+    expect(await runDaily(outside)).toBe(1);
+    expect(readdirSync(drive).sort()).toEqual(pair(STAMP).sort());
+    expect(notices).toEqual([expect.stringMatching(/^Tome backup left unlocked files: The new copy is good/)]);
+
+    // Only the folder that would not go is named: the other one can be a run's that still goes on.
+    notices.length = 0;
+    leave('work-going', 5);
+    expect(await runCheck(outside)).toBe(1);
+    expect(notices).toEqual(['Tome backup left unlocked files: Unlocked files are left. In .tome-backup in your user folder, delete work-killed.']);
+
+    notices.length = 0;
+    for (const name of readdirSync(drive)) rmSync(join(drive, name));
+    expect(await runCheck(outside)).toBe(1);
+    expect(notices).toEqual([expect.stringMatching(/^Tome backup is old: There is no good copy yet\. Unlocked files are left/)]);
+  });
+
+  it('goes on when a folder can’t be looked at, or the home folder can’t be listed', async () => {
+    leave('work-going', 121);
+    outside.look = () => {
+      throw new Error('access denied');
+    };
+    expect(await runDaily(outside)).toBe(0);
+    expect(await runCheck(outside)).toBe(0);
+    expect(unlocked()).toEqual(['work-going']);
+
+    outside.home = join(root, 'a file, no folder');
+    writeFileSync(outside.home, '');
+    expect(await runCheck(outside)).toBe(1);
+    expect(notices).toEqual([expect.stringMatching(/not set up on this computer/)]);
+  });
+
+  it('cleans up when the tasks are taken away, also when Windows refuses, and says what is left', () => {
+    const said = [];
+    outside.log = (line) => said.push(line);
+    outside.removeTasks = () => {};
+    leave('work-killed', 121);
+    removeTasks(outside);
+    expect(unlocked()).toEqual([]);
+    expect(said).toEqual([expect.stringMatching(/^The daily backup is off/)]);
+
+    said.length = 0;
+    outside.removeTasks = () => {
+      throw new Error('refused');
+    };
+    leave('work-killed', 121);
+    leave('work-going', 5);
+    expect(() => removeTasks(outside)).toThrow('refused');
+    expect(unlocked()).toEqual(['work-going']);
+    expect(said).toEqual([expect.stringMatching(/^Unlocked files are left/)]);
+  });
+
   it('says so in a notice when the copy is good but its unlocked files could not be deleted', async () => {
-    outside.erase = () => {
+    const asked = [];
+    outside.erase = (path, options) => {
+      asked.push(options);
       throw new Error('the file is in use');
     };
     expect(await runDaily(outside)).toBe(1);
+    // Windows can hold a new file for a moment, so the delete must try again by itself.
+    expect(asked).toEqual([expect.objectContaining({ recursive: true, maxRetries: 10, retryDelay: 200 })]);
     expect(readdirSync(drive).sort()).toEqual(pair(STAMP).sort());
     expect(notices).toEqual([expect.stringMatching(/^Tome backup left unlocked files: The new copy is good/)]);
     expect(waits).toEqual([]);
@@ -216,7 +282,7 @@ describe('a daily run', () => {
     outside.dump = dumpOf({});
     tries = 1;
     expect(await runDaily(outside)).toBe(1);
-    expect(notices).toEqual([expect.stringMatching(/^Tome backup failed: .*Unlocked files are still in/)]);
+    expect(notices).toEqual([expect.stringMatching(/^Tome backup failed: .*Unlocked files are left/)]);
   });
 
   it('shows the notice, and still makes the copy, when the log can’t be written', async () => {
@@ -234,7 +300,7 @@ describe('a daily run', () => {
     expect(notices).toEqual(['Tome backup is old: There is no good copy yet.']);
   });
 
-  it('puts a notice Windows would not show in the log',async () => {
+  it('puts a notice Windows would not show in the log', async () => {
     outside.dump = dumpOf({});
     outside.notice = () => {
       throw new Error('no notices here');
@@ -349,6 +415,12 @@ describe('the commands and the Windows side', () => {
     expect(dumpFailure(login)).toBe(login);
     // The sentence db-backup.mjs really prints, so a change there can't quietly hide the reason.
     expect(readFileSync(new URL('./db-backup.mjs', import.meta.url), 'utf8')).toContain('backup failed: the Supabase CLI gave no dump script.');
+  });
+
+  it('keeps the saved time when a second setup names none', () => {
+    expect(startTime('07:30', '20:00')).toBe('07:30');
+    expect(startTime(undefined, '20:00')).toBe('20:00');
+    expect(startTime(undefined, undefined)).toBe('13:00');
   });
 
   it('sets both tasks to start daily and after a missed start, as the signed-in user', () => {
