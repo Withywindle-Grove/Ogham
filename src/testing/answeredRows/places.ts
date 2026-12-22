@@ -16,6 +16,7 @@ import { destroyTreasure, giveOutside } from '../../modules/expedition/hoardUnit
 import { showItemTruth } from '../../modules/expedition/itemTruth.ts';
 import { toClock } from '../../modules/expedition/play.ts';
 import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.ts';
+import { hideMagicRow, showMagicRow } from '../../modules/expedition/magicItemRows.ts';
 import { hideTownPiece, showTownPiece } from '../../modules/expedition/townParts.ts';
 import { openTownPlace, showTownPlace } from '../../modules/expedition/townPlaces.ts';
 import { resetTownSwitches, setActiveNight, setOutDay } from '../../modules/expedition/townPlay.ts';
@@ -93,6 +94,22 @@ const bookRowShown = (w: RowWorld, shown: boolean) => {
     id: 'row-show-gauge', campaign_id: w.campaignId, place_id: 'place-lock', group_number: 1, row_id: 'gauge', table_row: null, words: { blocks: [{ p: 'The gauge is painted over.' }] },
     book_order: 1, shown, shown_at: AT, undone: false, replaced: false, replaced_at: null, carried: false, created_by: w.gm.id,
   });
+  return input;
+};
+
+/** The party at the Lock House, whose treasure has a magic item with one property; what the GM's eye on it sends. */
+const atTheSlateLoft = (w: RowWorld) => {
+  packWith(w, { treasure: [{ text: 'A green glass dagger', magicItem: { name: 'Sliver of the Slate Mere', properties: [{ id: 'sl-keen', lead: 'Keen', text: 'Its edge never dulls.' }] } }] });
+  placeOf(w, 'place-lock', { name: 'The Lock House', pack_id: 'pack-weirs', pack_entry_id: 'lock-house' });
+  return { campaignId: w.campaignId, placeId: 'place-lock', itemKey: '0:thing', rowId: 'sl-keen' };
+};
+
+/** That property's record, shown or hidden. */
+const magicRowShown = (w: RowWorld, shown: boolean) => {
+  const input = atTheSlateLoft(w);
+  const face = 'A green glass dagger';
+  w.fake.tables.magic_items.push({ id: 'magic-sliver', campaign_id: w.campaignId, source: 'place', place_id: 'place-lock', pack_id: 'pack-weirs', spot: 0, face, name: 'Sliver of the Slate Mere', property_ids: ['sl-keen'], line_ids: [] });
+  w.fake.tables.magic_row_shows.push({ id: 'magic-show-keen', campaign_id: w.campaignId, magic_item_id: 'magic-sliver', row_id: 'sl-keen', lead: 'Keen', words: 'Its edge never dulls.', face, book_order: 1, shown, shown_at: AT, undone: false });
   return input;
 };
 
@@ -196,6 +213,9 @@ export const PLACE_ROW_CASES: RowCase[] = [
   rowCase("the GM shows a row of a place's book text", showBookRow, 'gm', atTheLockHouse, { table: 'place_row_shows' }),
   rowCase("the GM shows a row of a place's book text again, hidden earlier", showBookRow, 'gm', (w) => bookRowShown(w, false), { table: 'place_row_shows' }),
   rowCase("the GM hides a row of a place's book text", hideBookRow, 'gm', (w) => bookRowShown(w, true), { table: 'place_row_shows' }),
+  rowCase('the GM shows a row of a magic item', showMagicRow, 'gm', atTheSlateLoft, { table: 'magic_row_shows' }),
+  rowCase('the GM shows a row of a magic item again, hidden earlier', showMagicRow, 'gm', (w) => magicRowShown(w, false), { table: 'magic_row_shows' }),
+  rowCase('the GM hides a row of a magic item', hideMagicRow, 'gm', (w) => magicRowShown(w, true), { table: 'magic_row_shows' }),
   rowCase('the GM turns Out and about today on', setOutDay, 'gm', (w) => ({ campaignId: w.campaignId, on: true }), { table: 'campaigns' }),
   rowCase('the GM turns Active tonight on', setActiveNight, 'gm', (w) => ({ campaignId: w.campaignId, on: true }), { table: 'campaigns' }),
   rowCase("the morning resets the town's switches", resetTownSwitches, 'gm', (w) => {

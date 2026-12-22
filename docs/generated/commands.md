@@ -129,7 +129,9 @@ Every change goes through one of these commands, which checks `can(user, command
 | `invite.create` | simple | GM: the GM can create an invite | Player A: a player can't create an invite |
 | `invite.redeem` | simple | Newcomer: a newcomer with a valid code can join | — |
 | `invite.revoke` | simple | GM: the GM can revoke an invite | Player A: a player can't revoke an invite |
+| `item.hideRow` | verbose | GM: the GM can hide a row of a magic item | Player B: a player can't hide a row of a magic item<br>Outsider: someone outside the campaign can't hide a row of a magic item |
 | `item.setMode` | simple | Player A: a player can choose their own weapon's mode (Quiver, Grip…)<br>GM: the GM can choose the mode of anyone's weapon | Player B: a player can't choose the mode of someone else's weapon<br>Outsider: an outsider can't choose a weapon's mode<br>Player A: a mode belongs to a character’s weapon: nothing in the Party stash has one |
+| `item.showRow` | verbose | GM: the GM can show players a row of a magic item | Player A: a player can't show a row of a magic item<br>Outsider: someone outside the campaign can't show a row of a magic item |
 | `item.use` | simple | Player A: a player can use one of their own items up (Drink, Fire, Eat, Use)<br>GM: the GM can use up an item on anyone's character | Player B: a player can't use up someone else's items |
 | `level.confirm` | simple | Player A: a player can take a level for their own character<br>GM: the GM can take a level for a character | Player B: a player can't take a level for another player's character<br>Outsider: an outsider can't take a level |
 | `level.give` | simple | GM: the GM can give a character a level | Player A: a player can't give a level<br>Outsider: an outsider can't give a level |

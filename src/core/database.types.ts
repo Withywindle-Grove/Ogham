@@ -4608,6 +4608,129 @@ export type Database = {
           },
         ]
       }
+      magic_items: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          face: string
+          id: string
+          line_ids: string[]
+          name: string
+          pack_id: string
+          place_id: string | null
+          property_ids: string[]
+          source: string
+          spot: number
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          face: string
+          id?: string
+          line_ids?: string[]
+          name: string
+          pack_id: string
+          place_id?: string | null
+          property_ids?: string[]
+          source: string
+          spot: number
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          face?: string
+          id?: string
+          line_ids?: string[]
+          name?: string
+          pack_id?: string
+          place_id?: string | null
+          property_ids?: string[]
+          source?: string
+          spot?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "magic_items_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "magic_items_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      magic_row_shows: {
+        Row: {
+          book_order: number
+          campaign_id: string
+          created_at: string
+          face: string
+          id: string
+          lead: string
+          magic_item_id: string
+          row_id: string
+          shown: boolean
+          shown_at: string
+          undone: boolean
+          updated_at: string
+          words: string
+        }
+        Insert: {
+          book_order: number
+          campaign_id: string
+          created_at?: string
+          face: string
+          id?: string
+          lead?: string
+          magic_item_id: string
+          row_id: string
+          shown?: boolean
+          shown_at?: string
+          undone?: boolean
+          updated_at?: string
+          words: string
+        }
+        Update: {
+          book_order?: number
+          campaign_id?: string
+          created_at?: string
+          face?: string
+          id?: string
+          lead?: string
+          magic_item_id?: string
+          row_id?: string
+          shown?: boolean
+          shown_at?: string
+          undone?: boolean
+          updated_at?: string
+          words?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "magic_row_shows_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "magic_row_shows_magic_item_id_fkey"
+            columns: ["magic_item_id"]
+            isOneToOne: false
+            referencedRelation: "magic_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       place_row_shows: {
         Row: {
           book_order: number
@@ -6954,6 +7077,49 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "level_grids"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      magic_item_rows: {
+        Args: { campaign: string; item_key?: string; the_line?: string; the_place?: string }
+        Returns: Json
+      }
+      magic_rows_shown: {
+        Args: { campaign: string }
+        Returns: {
+          line_id: string
+          name: string
+          properties: Json
+        }[]
+      }
+      show_magic_row: {
+        Args: {
+          campaign: string
+          item_key?: string
+          magic_row: string
+          show_it: boolean
+          the_line?: string
+          the_place?: string
+        }
+        Returns: {
+          book_order: number
+          campaign_id: string
+          created_at: string
+          face: string
+          id: string
+          lead: string
+          magic_item_id: string
+          row_id: string
+          shown: boolean
+          shown_at: string
+          undone: boolean
+          updated_at: string
+          words: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "magic_row_shows"
           isOneToOne: true
           isSetofReturn: false
         }

@@ -533,6 +533,23 @@ beforeAll(async () => {
       if (shown) must(await world.admin.from('place_row_shows').insert({ campaign_id: world.campaignId, place_id: mill.id, group_number: 1, row_id: 'arrive', words, book_order: 1 }).select('id'));
       return { placeId: mill.id as string, group: 1, rowId: 'arrive' };
     },
+    async freshMagicRow(shown = false) {
+      // A place made from a pack whose treasure has one magic item; its property hidden or (`shown`) shown (store rows,
+      // as the GM's show writes them).
+      const { packId } = await this.freshAttachedPack();
+      const entryId = `slate-loft-${crypto.randomUUID().slice(0, 8)}`;
+      const treasure = [{ text: 'A green glass dagger', magicItem: { name: 'Sliver of the Slate Mere', properties: [{ id: 'sl-keen', lead: 'Keen', text: 'Its edge never dulls.' }] } }];
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: entryId, name: 'The Slate Loft', data: { id: entryId, name: 'The Slate Loft', type: 'location', treasure } }).select('id'));
+      const loft = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: `The Slate Loft ${entryId}`, pack_id: packId, pack_entry_id: entryId }).select('id').single());
+      if (shown) {
+        const face = 'A green glass dagger';
+        const item = must(
+          await world.admin.from('magic_items').insert({ campaign_id: world.campaignId, source: 'place', place_id: loft.id, pack_id: packId, spot: 0, face, name: 'Sliver of the Slate Mere', property_ids: ['sl-keen'] }).select('id').single(),
+        );
+        must(await world.admin.from('magic_row_shows').insert({ campaign_id: world.campaignId, magic_item_id: item.id, row_id: 'sl-keen', lead: 'Keen', words: 'Its edge never dulls.', face, book_order: 1 }).select('id'));
+      }
+      return { placeId: loft.id as string, itemKey: '0:thing', rowId: 'sl-keen' };
+    },
     async freshSecretRequest() {
       // A day started for group 1, then Wren's own request to Scout ahead (2 points), as send_request would store it.
       const travel = await this.freshTravel();

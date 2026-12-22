@@ -54,6 +54,9 @@ export const COPY_TABLES = [
   'place_row_shows',
   // M5 of the Scene build (#1659): what was destroyed at a place stays destroyed in the copy.
   'place_units_gone',
+  // M2 of the Scene build (#1665): which magic item is which, then its rows the GM has shown.
+  'magic_items',
+  'magic_row_shows',
   'travel_groups',
   'travel_group_secrets',
   'expedition_places',

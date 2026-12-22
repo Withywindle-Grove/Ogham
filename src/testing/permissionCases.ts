@@ -140,6 +140,7 @@ import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamilia
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { hideMagicRow, showMagicRow } from '../modules/expedition/magicItemRows.ts';
 import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
 import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
@@ -425,6 +426,11 @@ export interface CaseWorld {
    * a pack whose book text has one row, hidden or (`shown`) shown to the party. Gives back what the GM's eye sends.
    */
   freshBookRow(shown?: boolean): Promise<{ placeId: string; group: number; rowId: string }>;
+  /**
+   * A property of a magic item in a place's treasure (M2 of the Scene build, #1665), hidden or (`shown`) shown to
+   * everyone. Gives back what the GM's eye sends.
+   */
+  freshMagicRow(shown?: boolean): Promise<{ placeId: string; itemKey: string; rowId: string }>;
   /**
    * A secret-activity request Wren (Player A's character) just sent, still waiting, in a fresh expedition with a
    * day started for group 1 (M5b step 3): "Scout ahead", costing 2 points.
@@ -1663,6 +1669,13 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't show a row of a place's book text", 'playerA', showBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow()) }), false),
   rule("the GM can hide a row of a place's book text", 'gm', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), true),
   rule("a player can't hide a row of a place's book text", 'playerB', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), false),
+  // A row of a magic item (M2 of the Scene build, #1665): the GM shows or hides it to everyone; nobody else can.
+  rule('the GM can show players a row of a magic item', 'gm', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), true),
+  rule("a player can't show a row of a magic item", 'playerA', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), false),
+  rule("someone outside the campaign can't show a row of a magic item", 'outsider', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), false),
+  rule('the GM can hide a row of a magic item', 'gm', hideMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow(true)) }), true),
+  rule("a player can't hide a row of a magic item", 'playerB', hideMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow(true)) }), false),
+  rule("someone outside the campaign can't hide a row of a magic item", 'outsider', hideMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow(true)) }), false),
   rule('the GM can close a place in town', 'gm', openTownPlace, async (w) => {
     const row = await w.freshPlace();
     return { campaignId: w.campaignId, place: row.place!, entry: { key: 'lodging:an inn', name: 'An inn', group: 'lodging' as const }, open: false };
