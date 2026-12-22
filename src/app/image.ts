@@ -107,3 +107,11 @@ export async function shrinkMap(file: Blob): Promise<Blob> {
   if (file.type.startsWith('image/') && file.size > MAX_INPUT_BYTES) throw new PhotoError(MAP_TOO_LARGE);
   return shrinkImage(file, MAP_SIZE, { as: file.type === 'image/png' ? 'image/png' : 'image/jpeg', keepWhenFits: true });
 }
+
+/** A creature's or a person's picture kept with its pack (PF6; 07 §9: art up to 1600 px on its long edge). */
+export const ART_SIZE = 1600;
+
+/** A pack's art, made smaller as a map is, to 1600 px: a PNG stays a PNG, and art that already fits goes as it came. */
+export async function shrinkArt(file: Blob): Promise<Blob> {
+  return shrinkImage(file, ART_SIZE, { as: file.type === 'image/png' ? 'image/png' : 'image/jpeg', keepWhenFits: true });
+}

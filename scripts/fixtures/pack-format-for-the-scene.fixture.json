@@ -11,10 +11,24 @@
   },
   "statBlocks": [
     { "id": "sl-bog-lurker", "name": "Bog lurker", "text": "A grey thing of reeds and mud that waits under wet straw." },
-    { "id": "sl-wren-stats", "name": "Lantern warden", "fields": { "Armour": "9", "Gear": "Hooded lantern, hooked pole" } }
+    { "id": "sl-wren-stats", "name": "Lantern warden", "fields": { "Armour": "9", "Gear": "Hooded lantern, hooked pole" } },
+    { "id": "sl-heron-wight", "name": "Heron wight", "text": "A tall grey shape that stands in the shallows.", "imageId": "sl-art-wight" },
+    { "id": "sl-reed-hag", "name": "Reed hag", "text": "A bent shape in a cloak of rushes.", "imageId": "sl-art-nowhere" },
+    { "id": "sl-mud-crab", "name": "Mud crab", "text": "A crab the size of a cart wheel.", "imageId": "sl-handout-note" }
   ],
   "npcs": [
-    { "id": "sl-npc-wren", "name": "Wren", "role": "Lantern warden", "locationId": "sl-arrival", "statBlockId": "sl-wren-stats" }
+    { "id": "sl-npc-wren", "name": "Wren", "role": "Lantern warden", "locationId": "sl-arrival", "statBlockId": "sl-wren-stats" },
+    { "id": "sl-npc-osk", "name": "Osk", "role": "Eel catcher", "imageId": "sl-art-osk" },
+    { "id": "sl-npc-mott", "name": "Mott", "role": "Smuggler", "imageId": "sl-art-secret" },
+    { "id": "sl-npc-fern", "name": "Fern", "role": "Reed cutter", "imageId": "sl-art-noalt" }
+  ],
+  "images": [
+    { "id": "sl-art-wight", "file": "art/heron-wight.webp", "type": "art", "title": "The heron wight", "alt": "A tall grey figure with a heron's head, knee-deep in black water.", "visibility": "revealable" },
+    { "id": "sl-art-osk", "file": "art/osk.webp", "type": "art", "alt": "A thin man with an eel trap on his back.", "visibility": "revealable" },
+    { "id": "sl-handout-note", "file": "art/note.webp", "type": "handout", "title": "A wet note", "alt": "A torn note in smudged ink.", "visibility": "revealable" },
+    { "id": "sl-art-secret", "file": "art/mott.webp", "type": "art", "title": "Mott's true face", "alt": "A scarred face under a hood.", "visibility": "gm" },
+    { "id": "sl-art-noalt", "file": "art/fern.webp", "type": "art", "title": "Fern", "visibility": "revealable" },
+    { "id": "sl-art-spare", "file": "art/fen-at-dusk.webp", "type": "art", "title": "The fen at dusk", "alt": "Reeds and pools under a red sky.", "visibility": "revealable" }
   ],
   "items": [
     { "id": "sl-tin-whistle", "name": "Tin whistle", "category": "gear", "weight": 0 },

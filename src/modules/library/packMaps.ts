@@ -16,6 +16,7 @@
 // apart (A-3 A, no migration of its own); the whole list goes, as one field, so a file exported from the library
 // writes it back as written.
 import { ID } from './entryId.ts';
+import { namedImageIds } from './packArt.ts';
 import type { PackEntry } from './packFile.ts';
 import { sourceWords } from './sourceTitles.ts';
 
@@ -98,6 +99,7 @@ export function readPackMaps(file: unknown): PackMapsRead {
   if (!isObject(file) || file.images === undefined) return { maps, notes };
   if (!Array.isArray(file.images)) return { maps, notes: ['images: should be a list of pictures, each { id, file, type, title, alt, locationIds }; none was read.'] };
   const places = placeIds(file);
+  const named = namedImageIds(file);
   const seen = new Set<string>();
   const notMaps: Record<string, number> = {};
   file.images.forEach((raw: unknown, index: number) => {
@@ -115,6 +117,8 @@ export function readPackMaps(file: unknown): PackMapsRead {
     const alt = words(raw.alt);
     if (!alt) notes.push(`${where} has no alt (words for someone who can't see the picture); alt is required, so it was skipped.`);
     if (type !== 'map') {
+      // Art a stat block or a person names is kept with the pack (PF6, packArt.ts, which notes what is off in it).
+      if (type === 'art' && named.has(id)) return;
       notMaps[type] = (notMaps[type] ?? 0) + 1;
       return;
     }
@@ -137,7 +141,7 @@ export function readPackMaps(file: unknown): PackMapsRead {
   if (left.length > 0) {
     // "2 handouts, 3 art, 1 crop": art has no plural.
     const what = left.map(([type, n]) => `${n} ${type === 'art' ? 'art' : n === 1 ? type : `${type}s`}`).join(', ');
-    notes.push(`images: ${what} left out; the app reads maps only so far.`);
+    notes.push(`images: ${what} left out; the app reads maps, and art a creature or a person names, only so far.`);
   }
   return { maps, notes };
 }
