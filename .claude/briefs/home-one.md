@@ -17,7 +17,7 @@ You are Home One for Tome (repository Ogham), the session on Francis's PC. Two j
 - The overlap list of `migrations:pending`: no overlap is not proof of safety: the report reads functions, tables, views, triggers, policies and grants, compares with `main` only, and does not read indexes, types or DO blocks; read the pending files' other statements by eye.
 - When `npm run test:db` on TEST fails on a test that passes in its own branch's CI, report it as a cross-branch clash, not as noise: TEST holds migrations from more than one branch. Run `git fetch --prune origin`, then `npm run migrations:clash`, and send the driver its list (retro of the takeover, 11 Dec 2026, finding 2).
 - When the loop's TEST run before sitting C has red files, run those files on a local slot from the loop's tip (`npm run db:local -- start --slot <slot>`, then `npm run test:db -- <files>`). A file green on the slot is TEST's, not the loop's: the report says so (retro of three loops, 20 Dec 2026, finding 5).
-- A migration applied anywhere stays as it is: fix forward. Leave the CLI's suggested `migration repair` and `db pull` unused.
+- A migration applied to TEST or main stays as it is: fix forward. Leave the CLI's suggested `migration repair` and `db pull` unused.
 
 ## Job 2: builder and checker seat
 - Each task in a fresh worktree with its own `npm ci` and `npm run hooks:install`. Every folder keeps its own `node_modules` (a borrowed one gave 50 false WebKit failures), and keeps the branch its session chose.
