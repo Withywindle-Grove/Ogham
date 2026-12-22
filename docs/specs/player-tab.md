@@ -132,12 +132,13 @@ A player who casts spells must scroll to find them, because the six scores take 
 ### Rules for the whole tab
 - **Page 99 wins** over this text where the two differ on what a person sees. Its notes "For builders" are part of this spec.
 - **What it takes from the new Scene, and does not build again** (all on the `scene-build` branch, not on `main`): the header with the time diagram (`TimeDiagram`), the raised tile (`RaisedTile`), the plain ✕ and the sheets' form, the players' map tile, the GM's notice tiles, the light tile's behaviour (SB17), the one Give sheet (SB9), the single speed. The 84 px status rings with the GM's + and the true time (SB25, #1797) are on branch `scene-1797-gm-status`. A ticket that finds one of them missing stops and says so.
-- **Two parts belong to the Pack sitting**, and are not open here: the colour wash behind the row of three tiles, and the Purse's own screen. Until the Purse's screen is built, the Purse tile opens the built purse sheet.
+- **The row of three tiles has no colour wash.** Only the icons have colour, as 99-P1 draws them: gold, red and blue. Claude's reading of Francis's word on the Pack tab's tiles (2026-12-22 21:17 UTC): "icon only colored, not whole tile colored". If the Pack sitting changes the icons' colours, it changes them here too.
+- **The Purse's own screen belongs to the Pack sitting**, and is not open here. Until the Purse's screen is built, the Purse tile opens the built purse sheet.
 - **One reader for a figure.** A chance, a speed, a save or an attack shown here comes from the code that works it out today. A tile, a list and a pop-up never work it out twice.
 - **Hidden data** (hard rule 5): a list never says that something is left out. No count, no gap, no empty chapter.
 - **Every pop-up opened from a pop-up** keeps its own form (`SheetScope`, `CLAUDE.md`).
 - **Offline, loading and failed states** keep the patterns of today's tab, with its words. None is drawn on page 99.
-- **New tokens:** the light and dark edge of the star line, and the gold, red and blue of the three tiles. They are named for these uses, so that a later change of the light or status colours does not move them.
+- **New tokens:** the light and dark edge of the star line, and the gold, red and blue of the three tiles' icons. They are named for these uses, so that a later change of the light or status colours does not move them.
 
 ### What the tab shows today, and where it goes
 
@@ -322,7 +323,7 @@ The pack checker has its own tests, as each format change does. Layout checks op
 
 ## Out of Scope
 
-- The Purse's own screen, the buttons to add coin, and the colour wash (the Pack sitting).
+- The Purse's own screen and the buttons to add coin (the Pack sitting).
 - Pages for Retinue and Strongholds.
 - Correcting a party experience line (#1134, another session).
 - Fights: the dying rules, Helped, initiative.
