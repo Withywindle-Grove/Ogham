@@ -21,4 +21,4 @@ Told to him at 16:55 UTC, no objection: a status with its own time in the pack k
 
 ## Not ruled
 
-Claude's readings are marked "Claude's" in SB25. A reading is not a ruling: Francis can change each at sitting C.
+Claude's readings are marked "Claude's" in SB25. A reading is not a ruling: Francis can change each at sitting C. 97-G77, how the list opens, is such a reading and waits for his yes.

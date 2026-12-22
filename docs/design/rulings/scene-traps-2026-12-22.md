@@ -20,13 +20,13 @@ Francis ruled this 16:17 to 16:37 UTC, on pictures and cards. It follows scn-14 
 - **trp-7** (16:32) "Let's use the eye": players read a trap's words only when the GM opens its eye.
 - **trp-8** (16:32) "I also want an alert tile on player top left of scene telling them what happened and what damage they took. Tap to dismiss."
 - **trp-9** (16:35) The alert's words: "You fell for a trap! Be more careful.", then "X damage taken (plus status or effects if any, ex: Save vs poison, on fire for three turns, etc)".
-- **trp-10** (16:36, card) "Approve both": the player's alert (97-P36) and "Who is caught?" (97-G75). The card said that the builders can then start on all the trap rulings.
+- **trp-10** (16:36, card) "Approve both": the player's alert (97-P36) and "Who is caught?" (97-G75). The card's words: "I write all the trap rulings into the spec, and the builders can start on them."
 
 ## Not ruled
 
 Claude's readings stand in the spec, "Readings on traps". A reading is not a ruling: Francis can change each at sitting C.
 
-The other GM pictures (97-G70 to G74) are drawn from his words and his marks on earlier drawings. He had no separate card for each final picture.
+The other GM pictures (97-G70 to G74) are drawn from his words and his marks on earlier drawings. He had no separate card for them, so their screens wait for his yes.
 
 ## What this replaces, on the new Scene
 
