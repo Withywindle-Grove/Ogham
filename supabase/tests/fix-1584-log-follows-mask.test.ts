@@ -16,6 +16,7 @@
 //     item its own `startsUnidentified: false` opens in a category marked unidentified.
 //   - As a player, not allowed: the log line of a patch deleted after the secret condition it names (#1725); a patch
 //     deleted while its open condition is still there is announced.
+//   - As a player, not allowed: the log line of a patch deleted after the entry whose hidden field it changes.
 //   Pack Updates
 //   - As a player, not allowed: the players' line names no masked item an Update adds, changes or removes; the GM's line
 //     names them all.
@@ -235,6 +236,16 @@ describe('homebrew: a masked item’s log lines are the GM’s', () => {
     await dropEntry('patch', 'mark-of-fen-mourning');
     expect((await linesHolding(world.gm, 'fen-mourning')).map((line) => line.type)).toEqual(['homebrew.save', 'homebrew.save', 'homebrew.delete', 'homebrew.delete']);
     expect(await playerReads('fen-mourning')).toEqual([]);
+  });
+
+  it('#1629-D1:a patch deleted after the spell whose hidden field it changes', async () => {
+    const entry = (kind: 'spell' | 'patch', data: Fields) => ok(as(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind, data }));
+    await entry('spell', { id: 'eel-call', name: 'Eel call', notes: 'It calls eels', gmOnly: ['notes'] });
+    await entry('patch', { id: 'eel-call-mark', name: 'A mark', match: { kind: 'spell', ids: ['eel-call'] }, change: { notes: 'pikeward-secret' } });
+    await ok(as(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind: 'spell', packEntryId: 'eel-call' }));
+    await dropEntry('patch', 'eel-call-mark');
+    expect((await linesHolding(world.gm, 'pikeward-secret')).map((line) => line.type)).toEqual(['homebrew.save', 'homebrew.delete']);
+    expect(await playerReads('pikeward-secret')).toEqual([]);
   });
 
   it('a patch deleted while the open condition it names is still there is announced', async () => {

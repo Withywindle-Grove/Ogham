@@ -16,6 +16,8 @@
 //   - As a player, not allowed: a stored line that names a patch still in its pack, whose secret condition is gone (F3).
 //   - As a player, not allowed: a stored Update line that names a masked item its pack no longer holds, whether an Update
 //     removed it or its entry has another name since (F1).
+//   - As a player, not allowed: a stored line that names a masked item its pack dropped, though another pack of that name
+//     holds it.
 //   - A stored line that names a plain item since removed is closed too (an unsure line is closed); the GM reads it (F1).
 //   - As a player, allowed: stored lines that name nothing hidden (a plain item, an open condition, a patch on either,
 //     and a patch on the open part of an entry with a hidden field).
@@ -73,6 +75,7 @@ const PACKS: Record<string, { was?: Fields; adds: Fields }> = {
   'Patch whose secret condition is gone': { was: { conditions: [hollow] }, adds: { conditions: [hollow], patches: [patch('condition', 'fen-hollow', { icon: '☽' })] } },
   'Masked item since removed': { was: { items: [rope, ring] }, adds: {} },
   'Masked item since renamed': { was: { items: [rope, ring] }, adds: { items: [rope, { ...ring, weightCoin: 3 }] } },
+  'Masked item, a namesake kept': { was: { items: [rope, ring] }, adds: {} },
   'Plain item since removed': { was: { items: [rope, { id: 'hook', name: 'Reed hook', category: 'trinket' }] }, adds: {} },
   'Open item': { adds: { items: [rope, { id: 'hook', name: 'Reed hook', category: 'trinket' }] } },
   'Open condition': { adds: { conditions: [soaked] } },
@@ -107,6 +110,8 @@ beforeAll(async () => {
     if (name === 'Patch whose secret condition is gone') runSql(sqlTarget(), `delete from public.library_entries where pack_id = '${packId}' and pack_entry_id = 'fen-hollow'`);
     if (name === 'Masked item since renamed') runSql(sqlTarget(), `update public.library_entries set name = 'Eel band' where pack_id = '${packId}' and pack_entry_id = 'eel-ring'`);
   }
+  // Another pack of the same name and owner, in no campaign, holds the dropped item's name, and there it is not masked.
+  await ok(importPack, { pack: packOf('Masked item, a namesake kept', '1', { items: [{ id: 'eel-ring', name: 'Eel ring', category: 'trinket' }] }) });
   // As stored before the log followed the mask: every one of these lines is everyone's.
   runSql(sqlTarget(), `update public.events set audience = 'all' where campaign_id = '${world.campaignId}' and type = 'library.update'`);
   // The GM's part of a line also names the condition, as changed: here the line names the patch alone, as a players' line did.
@@ -176,6 +181,10 @@ describe('stored lines of a pack Update that name something hidden become the GM
 
   it('#1629-F1:a player reads no line that names a masked item by a name its entry no longer has', () => {
     expect(after.player).not.toContain('Masked item since renamed');
+  });
+
+  it('#1629-D3:a player reads no line that names a masked item its pack dropped, though another pack of that name holds it', () => {
+    expect(after.player).not.toContain('Masked item, a namesake kept');
   });
 
   it('#1629-F1:a line that names a plain item since removed is closed too, as nothing is left to judge it by', () => {
