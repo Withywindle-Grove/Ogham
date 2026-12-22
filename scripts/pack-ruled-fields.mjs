@@ -15,7 +15,9 @@
 //   "s" (a plural, or an uncountable word, given as the unit), else a warning;
 // - a person's `holds` (G-228, dg-10, dg-15): an item it can't find, a qty that isn't whole and 1 or more, an item held by
 //   two people, a line's magic item as a treasure row's (F1's rest, #308) (warnings), and a person with holds whom no
-//   place names (a note).
+//   place names (a note);
+// - a hazard's `row` that is no row of its place, or that two hazards of one place share (PF10, #1653;
+//   scripts/pack-pf10-hazard-row.mjs): errors.
 // Each finding has a level, error, warning or note; the checker prints them among its format notes, each starting "Error:",
 // "Warning:" or "Note:". An error makes the command exit 1 (check-pack.mjs; the lead's ruling, 2026-11-13); a warning alone
 // doesn't. A pack that uses none of the three gets nothing from here.
@@ -26,6 +28,7 @@ import { packReferences } from '../src/modules/library/packReferences.ts';
 import { magicItemNotes } from './pack-additions.mjs';
 import { hiddenScanFindings } from './pack-hidden-scan.mjs';
 import { magicRowFindings } from './pack-magic-rows.mjs';
+import { hazardRowFindings } from './pack-pf10-hazard-row.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -276,7 +279,7 @@ export function holdsRefNotes(packs) {
 /** Every finding on the ruled fields, `{ level: 'error' | 'warning' | 'note', text }`, in file order. Never throws. */
 export function ruledFieldFindings(file) {
   if (!isObject(file)) return [];
-  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file)];
+  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file), ...hazardRowFindings(file)];
 }
 
 /** The findings as the checker's format notes, each starting with its level ("Error: …", "Warning: …"). */

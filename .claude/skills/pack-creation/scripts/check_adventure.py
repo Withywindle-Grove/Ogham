@@ -18,6 +18,8 @@ It checks, with no extra installs:
   ruleKey, and every `option` link naming a real switch and choice;
 - possible leaks: player-facing text naming an NPC, a hidden route's far end,
   or sharing 4+ words in a row with a secret or clue (for the Reviewer to judge);
+- the marks in the places' book text (07 §2): how many blocks, marked blocks, rows, read-aloud parts, taps of each kind,
+  stat lines and tables by id, and the places whose book text has no mark. Whether a mark is right is pack:check's;
 - counts against the ID plan, and which map keys have locations.
 --spot N picks N random locations for the Reviewer's spot checks.
 Exit code 1 when there are errors.
@@ -33,6 +35,7 @@ from collections import Counter, defaultdict
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from copy_check import build_index, find_runs  # noqa: E402
+from text_fidelity import gm_blocks, is_marked  # noqa: E402
 
 KINDS = ["locations", "routes", "npcs", "factions", "shops", "tracks", "images", "timeline", "premades",
          "items", "lightTypes", "classes", "xpTables", "rulesSets", "conditions", "statBlocks", "tables",
@@ -68,7 +71,7 @@ def as_list(value):
 
 def check(pack, others=(), plan=None):
     report = {"errors": [], "warnings": [], "needsOtherPack": [], "possibleLeaks": [],
-              "counts": {}, "plan": {}, "mapKeys": {}}
+              "counts": {}, "plan": {}, "mapKeys": {}, "marks": {}, "unmarkedPlaces": []}
     errors, warnings = report["errors"], report["warnings"]
 
     meta = pack.get("meta", {}) if isinstance(pack.get("meta"), dict) else {}
@@ -108,7 +111,8 @@ def check(pack, others=(), plan=None):
             if route.get(end) not in ids["locations"]:
                 errors.append(f"routes[{route.get('id')}].{end}: {route.get(end)} isn't a location")
 
-    check_refs(pack, meta, others, report)
+    check_refs(pack, meta, others, report, ids["tables"])
+    count_marks(pack, report)
     check_images(pack, report)
 
     check_rulings(pack, others, report)
@@ -124,7 +128,28 @@ def check(pack, others=(), plan=None):
     return report
 
 
-def check_refs(pack, meta, others, report):
+def count_marks(pack, report):
+    """Counts the marks in the places' book text (07 §2) into report["marks"]; names the places with none."""
+    marks = Counter()
+    for place in pack.get("locations", []):
+        blocks = [block for _, block in gm_blocks(place)]
+        if not blocks:
+            continue
+        marked = [block for block in blocks if is_marked(block)]
+        marks.update({"places with book text": 1, "blocks": len(blocks), "marked blocks": len(marked)})
+        if not marked:
+            report["unmarkedPlaces"].append(place.get("id"))
+        for block in blocks:
+            tap, box = block.get("tap"), block.get("box")
+            marks["rows"] += "id" in block
+            marks["read aloud"] += block.get("aloud") is True
+            marks["tables by id"] += "tableRef" in block
+            marks["stat lines"] += sum(isinstance(b, dict) and "statLine" in b for b in (box if isinstance(box, list) else []))
+            marks.update(f"tap {key}" for key in (tap if isinstance(tap, dict) else {}))
+    report["marks"] = {key: n for key, n in marks.items() if n}
+
+
+def check_refs(pack, meta, others, report, tables=()):
     known = {o.get("meta", {}).get("id"): o for o in others}
     required = {r.get("packId") for r in meta.get("requires", []) if isinstance(r, dict)}
     for path, key, value in walk(pack):
@@ -132,6 +157,11 @@ def check_refs(pack, meta, others, report):
             continue
         for ref in as_list(value):
             if ref is None:  # a pre-made with no class (a retainer) leaves classRef null
+                continue
+            # a tableRef block in rule text names the pack's own table by its plain id (07, pf-18)
+            if key == "tableRef" and isinstance(ref, str) and ":" not in ref and re.search(r"\.(blocks|box)\[", path):
+                if ref not in tables:
+                    report["errors"].append(f"{path}: {ref} isn't in this pack (tables)")
                 continue
             if not isinstance(ref, str) or ":" not in ref:
                 report["errors"].append(f"{path}: {ref} should look like <pack id>:<id>")
@@ -361,6 +391,9 @@ def main():
         for line in report[section]:
             print(f"  - {line}")
     print("counts:", json.dumps(report["counts"]))
+    if report["marks"]:
+        print("marks in the places' book text:", json.dumps(report["marks"]))
+        print("places with book text and no mark:", ", ".join(map(str, report["unmarkedPlaces"])) or "none")
     if report["plan"]:
         print("against the ID plan:", json.dumps({k: report["plan"][k] for k in ("missing", "notInPlan")}, indent=2))
     for map_id, keys in report["mapKeys"].items():

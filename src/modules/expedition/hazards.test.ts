@@ -9,11 +9,14 @@ describe("a hazard's row (PF10 of spec pack-format-for-the-scene, #1653)", () =>
   // Purpose: the import keeps a hazard's `row` on the GM's place entry as the pack wrote it, right or wrong, and a
   // hazard with none gains none; the import says nothing about it (the Scene build reads it from there).
   it('is kept on the place entry as written, with no import note', () => {
-    const read = readPackFile('pack-format-for-the-scene.pack.json', fixture);
+    // The wrong rows are written here, not in the test pack: the checker refuses them (#1565), the import does not.
+    const pack = JSON.parse(fixture) as { locations: { id: string; hazards?: Record<string, unknown>[] }[] };
+    pack.locations.find((l) => l.id === 'sl-loft')!.hazards!.push({ name: 'Loose plank', row: 'sl-no-such-row' }, { name: 'Odd snare', row: 3 });
+    const read = readPackFile('pack-format-for-the-scene.pack.json', JSON.stringify(pack));
     if (!read.ok) throw new Error(read.message);
     const hazardsOf = (id: string) => read.pack.entries.find((e) => e.kind === 'location' && e.packEntryId === id)!.data.hazards as Record<string, unknown>[];
     expect(hazardsOf('sl-arrival')).toEqual([{ name: 'Rotten rafter', trigger: 'Climbed', effect: 'It snaps', row: 'sl-arrive' }]);
-    expect(hazardsOf('sl-loft').map((h) => h.row)).toEqual([undefined, 'sl-beam', 'sl-beam', 'sl-no-such-row', 'sl-straw', 'sl-loft-danger', 3]);
+    expect(hazardsOf('sl-loft').map((h) => h.row)).toEqual([undefined, 'sl-beam', 'sl-no-such-row', 3]);
     expect(read.pack.warnings.filter((w) => /hazard/i.test(w))).toEqual([]);
   });
 });
