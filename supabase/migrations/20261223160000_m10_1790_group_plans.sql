@@ -337,7 +337,7 @@ begin
     walked := coalesce(part -> 'walked', '[]'::jsonb);
     if group_no = any (groups_done) or jsonb_typeof(walked) <> 'array'
       or (walked = '[]'::jsonb and (part ? 'explored' or not part ? 'way'))
-      or (part ? 'way' and coalesce(part ->> 'place', '') = '')
+      or (part ? 'way' and (jsonb_typeof(part -> 'way') <> 'string' or coalesce(part ->> 'place', '') = ''))
       or (part ? 'arrives' and (
         not part ? 'way' or jsonb_typeof(part -> 'arrives') <> 'object'
         or (part -> 'arrives') - array['grid', 'at', 'explored'] <> '{}'::jsonb

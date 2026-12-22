@@ -96,7 +96,7 @@ export function groupPlanRpcs<Tag>(tables: GroupPlanTables, parts: GroupPlanPart
     const walked = part.walked ?? [];
     const way = 'way' in part;
     const arrives = part.arrives;
-    if (done.has(group) || !Array.isArray(walked) || (walked.length === 0 && ('explored' in part || !way)) || (way && !part.place)) return plain(UNREAD);
+    if (done.has(group) || !Array.isArray(walked) || (walked.length === 0 && ('explored' in part || !way)) || (way && (typeof part.way !== 'string' || !part.place))) return plain(UNREAD);
     if ('arrives' in part && (!way || !isRow(arrives) || !only(arrives, ['grid', 'at', 'explored']))) return plain(UNREAD);
     done.add(group);
 

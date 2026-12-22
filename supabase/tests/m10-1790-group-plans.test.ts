@@ -27,6 +27,7 @@ type Row = Record<string, unknown>;
 
 let world: World;
 let elsewhere = '';
+let place = '';
 let grid = '';
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
@@ -54,7 +55,7 @@ beforeAll(async () => {
   const c = world.campaignId;
   must(await world.admin.from('expeditions').insert({ campaign_id: c, mode: 'dungeon' }).select('id'));
   const map = must(await world.admin.from('assets').insert({ campaign_id: c, kind: 'map', name: 'The Bell Cellar, a plan', visibility: 'gm' }).select('id').single()).id as string;
-  const place = must(await world.admin.from('places').insert({ campaign_id: c, name: 'The Bell Cellar', map_asset_id: map }).select('id').single()).id as string;
+  place = must(await world.admin.from('places').insert({ campaign_id: c, name: 'The Bell Cellar', map_asset_id: map }).select('id').single()).id as string;
   must(await world.gm.db.rpc('set_group_place_at', { campaign: c, group_no: 1, place }));
   grid = (must(await world.gm.db.rpc('add_level_grid', { place, asset: map, width: 9, height: 7, feet: 5, pixels: 70 })) as { id: string }).id;
   // The outsider runs a campaign of their own: a GM, but not of this one.
@@ -85,8 +86,10 @@ describe("a group's plan, in the database", () => {
       expect((await person.db.from('group_plans').delete().eq('id', id).select('id')).error?.code).toBe('42501');
       for (const inner of ['group_marker', 'standing_plan', 'add_group_plan']) expect((await person.db.rpc(inner, {})).error, inner).not.toBeNull();
     }
-    expect((await world.gm.db.from('group_plans').update({ path: [[2, 2]] }).eq('id', id).select('id')).error?.code).toBe('42501');
-    expect((await world.gm.db.from('group_plans').update({ undone: true }).eq('id', id).select('id')).error?.code).toBe('42501');
+    // The GM's own update meets the row's rule first, which has no code of its own.
+    for (const change of [{ path: [[2, 2]] }, { undone: true }]) {
+      expect((await world.gm.db.from('group_plans').update(change).eq('id', id).select('id')).error?.message).toBe("That can't be changed.");
+    }
     const clock = await clockNow();
     for (const person of [world.playerA, world.playerB, world.outsider]) {
       expect(must(await person.db.from('group_plans').select('id'))).toEqual([]);
@@ -153,7 +156,9 @@ describe("a group's plan, in the database", () => {
       ['squares that do not begin the plan', { plans: [{ group: 1, walked: [[3, 1]] }] }],
       ['more squares than the plan has', { plans: [{ group: 1, walked: [...PATH, [5, 1]] }] }],
       ['a way the plan does not end at', { plans: [{ group: 1, walked: PATH, way: 'moth-stair', place: grid }] }],
-      ['no list of parts', { plans: { group: 1 } }],
+      ['an empty way, where the plan has none', { plans: [{ group: 1, walked: PATH, way: null, place }] }],
+      ['a place with no way, before the plan is walked', { plans: [{ group: 1, place }] }],
+      ['no list of parts',{ plans: { group: 1 } }],
       ['no parts at all', { plans: null }],
       ['part of a turn', { by_seconds: 90 }],
       ['no time', { by_seconds: 0 }],

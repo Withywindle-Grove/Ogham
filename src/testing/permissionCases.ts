@@ -1512,17 +1512,14 @@ export const permissionCases: PermissionCase[] = [
   rule("an outsider can't reveal part of the map", 'outsider', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
   rule('the GM can hide a reveal again', 'gm', hideGridReveal, async (w) => w.freshGridReveal(), true),
   rule("a player can't hide a reveal", 'playerB', hideGridReveal, async (w) => w.freshGridReveal(), false),
-  // A group's plan (M10 of the Scene build, #1790): the GM's alone to draw, to clear and to carry out with the turn.
+  // A group's plan (M10 of the Scene build, #1790): the GM's alone to draw, to clear and to carry out with a turn.
   rule("the GM can draw a group's plan on the map", 'gm', setGroupPlan, async (w) => ({ ...(await w.freshMarker()), group: 1, path: [[2, 1], [3, 1]] as Square[], way: null }), true),
   rule("a player can't draw their group's plan", 'playerA', setGroupPlan, async (w) => ({ ...(await w.freshMarker()), group: 1, path: [[2, 1], [3, 1]] as Square[], way: null }), false),
   rule("an outsider can't draw a group's plan", 'outsider', setGroupPlan, async (w) => ({ ...(await w.freshMarker()), group: 1, path: [[2, 1], [3, 1]] as Square[], way: null }), false),
   rule("the GM can clear a group's plan", 'gm', clearGroupPlan, async (w) => ({ campaignId: (await w.freshMarker(true)).campaignId, group: 1 }), true),
   rule("a player can't clear their group's plan", 'playerA', clearGroupPlan, async (w) => ({ campaignId: (await w.freshMarker(true)).campaignId, group: 1 }), false),
   rule("an outsider can't clear a group's plan", 'outsider', clearGroupPlan, async (w) => ({ campaignId: (await w.freshMarker(true)).campaignId, group: 1 }), false),
-  rule("the GM can take a turn that carries a group's plan out", 'gm', advanceTime, async (w) => {
-    const { campaignId } = await w.freshMarker(true);
-    return { campaignId, clock: await w.clockOf(campaignId), seconds: 600, plans: [{ group: 1, walked: [[2, 1]] as Square[] }] };
-  }, true),
+  // The GM's own turn is in the shared scenarios: here it would move the clock that every later case starts from.
   rule("a player can't take a turn that carries their group's plan out", 'playerA', advanceTime, async (w) => {
     const { campaignId } = await w.freshMarker(true);
     return { campaignId, clock: await w.clockOf(campaignId), seconds: 600, plans: [{ group: 1, walked: [[2, 1]] as Square[] }] };
