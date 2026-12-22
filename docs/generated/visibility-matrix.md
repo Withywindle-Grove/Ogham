@@ -77,6 +77,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `place_pieces` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_row_shows` | the GM reads | — | an undo by the GM | — |
 | `place_rule_switches` | the GM reads | the GM keeps them | the GM keeps them, again | — |
+| `place_units_gone` | the GM reads | — | — | — |
 | `places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `player_marks` | the player and the GM read | — | an undo by the player | — |
 | `player_notes` | the player and the GM read | — | an undo by the player | — |

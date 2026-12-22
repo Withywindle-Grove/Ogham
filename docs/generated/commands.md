@@ -93,7 +93,8 @@ Every change goes through one of these commands, which checks `can(user, command
 | `field.reorder` | verbose | GM: the GM can reorder the fields | Player A: a player can't reorder the fields |
 | `field.update` | simple | GM: the GM can rename or hide a field | Player A: a player can't rename or hide a field |
 | `field.useLayout` | simple | GM: the GM can use a sheet layout from setting rules | Player A: a player can't use a sheet layout |
-| `find.give` | simple | GM: the GM can send a find to a character | Player A: a player can't send a find<br>Outsider: an outsider can't send a find |
+| `find.destroy` | simple | GM: the GM can destroy a thing found at a place | Player A: a player can't destroy a thing found at a place<br>Outsider: an outsider can't destroy a thing found at a place |
+| `find.give` | simple | GM: the GM can send a find to a character<br>GM: the GM can give part of a stack found | Player A: a player can't send a find<br>Outsider: an outsider can't send a find |
 | `find.undo` | simple | GM: the GM can undo a send | Player A: a player can't undo a send<br>Outsider: an outsider can't undo a send |
 | `homebrew.delete` | simple | GM: the GM can delete an entry from the campaign's homebrew | Player A: a player can't delete an entry from the campaign's homebrew |
 | `homebrew.save` | simple | GM: the GM can save an entry to the campaign's homebrew | Player A: a player can't save an entry to the campaign's homebrew |

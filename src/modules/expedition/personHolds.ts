@@ -5,7 +5,8 @@
 import { capitalised } from '../../core/chargeUnit.ts';
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
 import { ofKindByRef } from '../library/stack.ts';
-import { heldKey, type FindThing } from './findSend.ts';
+import { coinUnits, heldKey, type FindThing } from './findSend.ts';
+import { ALL, taken, type SentRow, type Take } from './hoardUnits.ts';
 import { magicItemOf } from './placeFromPack.ts';
 
 /** A library entry as the campaign's setting rules hold it (`CampaignEntry`): the fields read here. */
@@ -347,18 +348,22 @@ export const heldGivable = (thing: Pick<HeldState, 'sent' | 'treasure' | 'coins'
  * words, with its count; her coin rows' coins added together, the setting's coins only (hard rule 8); a lump a thing by
  * its words, its worth never sent; and the rows' held keys for the log. Pure.
  */
-export function heldSendOf(rows: readonly HeldThing[]): { things: FindThing[]; coins: Record<string, number>; rows: string[] } {
+export function heldSendOf(rows: readonly HeldThing[], take: Take = ALL): { things: FindThing[]; coins: Record<string, number>; rows: SentRow[] } {
   const things: FindThing[] = [];
   const coins: Record<string, number> = {};
+  const sent: SentRow[] = [];
   for (const row of rows) {
-    if (row.treasure === 'coin') for (const [key, amount] of Object.entries(row.coins ?? {})) coins[key] = (coins[key] ?? 0) + amount;
+    if (row.treasure === 'coin') sent.push(...coinUnits(row.key, row.coins ?? {}, coins, take));
     else {
       // In single pieces (KG-6, P-7): a bundle's `qty` times its `bundle`, or the line's `units`.
-      const qty = row.pieces ?? row.qty;
-      things.push(row.libraryEntryId ? { libraryEntryId: row.libraryEntryId, qty } : { name: row.name, qty });
+      const of = row.pieces ?? row.qty;
+      const units = taken({ key: row.key, qty: of, of }, take);
+      if (!units) continue;
+      things.push(row.libraryEntryId ? { libraryEntryId: row.libraryEntryId, qty: units.qty } : { name: row.name, qty: units.qty });
+      sent.push(units);
     }
   }
-  return { things, coins, rows: rows.map((r) => r.key) };
+  return { things, coins, rows: sent };
 }
 
 /** What Send all carries, said once on the Send step (PK5): "Warden’s lantern, Iron key, 240 herons", as her rows name them. */

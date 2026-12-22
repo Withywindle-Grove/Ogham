@@ -3,7 +3,7 @@
 // check, in the switch's order, and one row for the fallback after the switch. Each sentence is copied as describeEntry
 // read it at the record's base (6119c5c9), never edited to pass, except the status.show and status.hide rows: those
 // cases came later (KG-4, #970), their rows were added when main was merged into keep-pack-gaps (ad586e9d), and their
-// sentences follow KG-4's own tests (src/modules/expedition/statusShowLog.test.ts).
+// sentences follow KG-4's own tests (src/modules/expedition/statusShowLog.test.ts). So does find.destroy (#1659).
 // Invented names only (hard rule 2).
 import { bySam, event, gmReads, playerReads, type LogRecordRow } from './logRecordParts.ts';
 import type { LogEvent, LogNames } from '../core/events.ts';
@@ -37,6 +37,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('find.give', 'inventory_lines', 'line-oil', null, { name: 'Lamp oil', qty: 2, actor_id: 'actor-wren', location_id: null }, find('actor-wren'))),
   row('find.undo', sam, 'Your GM took back Lamp oil.',
     event('find.undo', 'inventory_lines', 'line-oil', { name: 'Lamp oil', qty: 1, actor_id: 'actor-wren', location_id: null }, null, find('actor-wren'))),
+  row('find.destroy', priya, 'You destroyed Damp letter ×2, at Old mill.',
+    event('find.destroy', 'place_units_gone', 'gone-1', null, { row_key: '0:thing', qty: 2, name: 'Damp letter', place_id: 'place-mill' })),
   row('purse.spend', sam, 'Wren spent 4 heron: a ferry ride',
     event('purse.spend', 'purses', 'purse-wren', coins(10), coins(6), { ...bySam, reason: 'a ferry ride' })),
   row('purse.add', priya, 'You put 20 heron in the stash',

@@ -52,6 +52,8 @@ export const COPY_TABLES = [
   'town_piece_shows',
   // M1 of the Scene build: the rows of a place's book text the GM has shown, after the places and the groups.
   'place_row_shows',
+  // M5 of the Scene build (#1659): what was destroyed at a place stays destroyed in the copy.
+  'place_units_gone',
   'travel_groups',
   'travel_group_secrets',
   'expedition_places',

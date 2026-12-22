@@ -148,6 +148,7 @@ import { approveSheetChange, HP_MAX_FIELD, refuseSheetChange, requestSheetChange
 import { askFor, chooseStay, replyRequest, undoBuy } from '../modules/requests/townRequests.ts';
 import { setSpellBook } from '../modules/characters/spellBook.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
+import { destroyTreasure } from '../modules/expedition/hoardUnits.ts';
 import { showItemTruth } from '../modules/expedition/itemTruth.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type TakeFrom } from '../modules/inventory/purse.ts';
 import { divideStash } from '../modules/inventory/stashDivide.ts';
@@ -720,6 +721,12 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can send a find to a character', 'gm', giveFind, async (w) => ({ campaignId: w.campaignId, to: w.wren.id, placeId: (await w.freshPlace()).placeId!, things: [{ name: 'A silver hook', qty: 1 }], coins: {}, rows: [] }), true),
   rule("a player can't send a find", 'playerA', giveFind, async (w) => ({ campaignId: w.campaignId, to: w.wren.id, placeId: (await w.freshPlace()).placeId!, things: [{ name: 'A silver hook', qty: 1 }], coins: {}, rows: [] }), false),
   rule("an outsider can't send a find", 'outsider', giveFind, async (w) => ({ campaignId: w.campaignId, to: w.wren.id, placeId: (await w.freshPlace()).placeId!, things: [{ name: 'A silver hook', qty: 1 }], coins: {}, rows: [] }), false),
+  // M5 of the Scene build (#1659): a part of a stack, and Destroy at a place, the GM's alone (an animal companion as the
+  // receiver: src/testing/scenarios/partOfAStack.scenario.ts).
+  rule('the GM can give part of a stack found', 'gm', giveFind, async (w) => ({ campaignId: w.campaignId, to: w.wren.id, placeId: (await w.freshPlace()).placeId!, things: [{ name: 'Reed arrows', qty: 5 }], coins: {}, rows: [{ key: '0:thing', qty: 5, of: 12 }] }), true),
+  rule('the GM can destroy a thing found at a place', 'gm', destroyTreasure, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshPlace()).placeId!, units: { key: '0:thing', qty: 1, of: 2 }, name: 'Damp letter' }), true),
+  rule("a player can't destroy a thing found at a place", 'playerA', destroyTreasure, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshPlace()).placeId!, units: { key: '0:thing', qty: 1, of: 2 }, name: 'Damp letter' }), false),
+  rule("an outsider can't destroy a thing found at a place", 'outsider', destroyTreasure, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshPlace()).placeId!, units: { key: '0:thing', qty: 1, of: 2 }, name: 'Damp letter' }), false),
   rule('the GM can undo a send', 'gm', undoFind, async (w) => ({ campaignId: w.campaignId, eventId: await w.freshFind() }), true),
   rule("a player can't undo a send", 'playerA', undoFind, async (w) => ({ campaignId: w.campaignId, eventId: await w.freshFind() }), false),
   rule("an outsider can't undo a send", 'outsider', undoFind, async (w) => ({ campaignId: w.campaignId, eventId: await w.freshFind() }), false),

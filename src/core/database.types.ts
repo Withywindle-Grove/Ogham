@@ -4679,6 +4679,57 @@ export type Database = {
           },
         ]
       }
+      place_units_gone: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          id: string
+          name: string
+          place_id: string
+          qty: number
+          row_key: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          id?: string
+          name: string
+          place_id: string
+          qty: number
+          row_key: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          place_id?: string
+          qty?: number
+          row_key?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "place_units_gone_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "place_units_gone_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       places: {
         Row: {
           campaign_id: string
@@ -6563,6 +6614,33 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "level_grids"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      destroy_treasure: {
+        Args: {
+          campaign: string
+          how_many: number
+          of_all: number
+          the_key: string
+          the_place: string
+          thing_name: string
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          id: string
+          name: string
+          place_id: string
+          qty: number
+          row_key: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "place_units_gone"
           isOneToOne: true
           isSetofReturn: false
         }
