@@ -2,7 +2,7 @@
 status: written 2026-12-22 by `/to-spec`, typed by Francis (22:49 UTC). Sitting B is closed (23:00 to 23:16 UTC): "Questions for sitting B", at the end
 loop: the Pack tab
 parent: #1854
-rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-34). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
+rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-41). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
 intent: none of its own; the sitting opened on the audit of 2026-12-21 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/pack-tab-audit/`)
 mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). Francis approved the tablet frames on 2026-12-22 from 20:34 to 22:48 UTC. The phone frames are Claude's to approve. 100-P26, P27, P29 and P30 to P32 were drawn after the sitting: "Questions for sitting B"
 migrations: four, KM1 to KM4 below. Each is built and tested on the PC (Home One)
@@ -245,7 +245,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
   - Draw opens the list: "Draw a real card, then tap it here." and one tile for each row, with its name. What stands in brackets at the end of a row's name is the small line ("Queen of cups"). A table with a die says "Roll d100, then tap the row.", as the built pop-up does (`TableRollPopUp`, `src/app/EncounterTables.tsx`), and its small line is the number.
   - A tap opens that row alone: its name, its words, the source, and Draw another, which goes back to the list. ✕ goes back to the page.
   - The app draws and rolls nothing. Nothing is stored or logged (B6 of 10d).
-  - **Who sees it** (hard rule 5): the holder and the GM, and only when the holder knows the thing's true name. A player's device cannot read a pack's tables today. KM1 adds one read for this: the names of the rows, and the words of the one row that is asked for, without a part that is marked for the GM. A table that says what was found (`treasure.itemFound`) or that the GM reads (`treasure.itemReference`) gives a player nothing, by the app or by a direct call.
+  - **Who sees it** (hard rule 5): the holder and the GM, and only when the holder knows the thing's true name. A player's device cannot read a pack's tables today. KM3 adds one read for this: the names of the rows, and the words of the one row that is asked for, without a part that is marked for the GM. A table that says what was found (`treasure.itemFound`) or that the GM reads (`treasure.itemReference`) gives a player nothing, by the app or by a direct call.
 - **Drop** on a stack asks how many, as built. A container is dropped as today.
 
 ### PKT6: conditions, shown
@@ -330,9 +330,9 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 
 | # | Holds | Row |
 |---|---|---|
-| KM1 | A line's conditions, two commands; the read of one row of a thing's own table | PKT1, PKT5 |
+| KM1 | A line's conditions, two commands | PKT1 |
 | KM2 | A dead character's things and coin go to the stash, inside `character.die`; Divide leaves out the dead. After #1828 | PKT2 |
-| KM3 | No take from, and no read of, a Down or dead character's purse by other players; the GM's `purse.give` | PKT2, PKT8 |
+| KM3 | No take from, and no read of, a Down or dead character's purse by other players; the GM's `purse.give`; the read of one row of a thing's own table | PKT2, PKT5, PKT8 |
 | KM4 | The load's twin counts coin in slot mode and the score of `scoreLimit`. A change of a purse or of that score records the load's word again | PKT11 |
 
 None drops, renames or deletes data. KM3 takes a right away; it removes no row. A new table has row-level security, is in the sandbox-copy lists, and is on the account-deletion path. A new logged command is in `logged_commands`, with its Undo and its permission cases. 
@@ -376,7 +376,7 @@ The pack checker has its own tests, as each format change does. Layout checks op
 ## Further Notes
 
 ### Order and go-live
-1. The new Scene is on `main` first. Then #1825 and #1828 of the Player tab.
+1. The new Scene is on `main` first. Then #1825 and #1828 of the Player tab. The integration branch `pack-tab` starts from the tip of `player-tab` while the Player tab is not on `main`, because it uses that loop's pop-up and pinned rows; after that, from `main`.
 2. #1084, PKT3 and the migrations have no screen and come first. KM2 comes after #1828.
 3. PKT4 comes before the other screens. PKT5 follows it. PKT6 and PKT7 follow PKT5. PKT8 comes before PKT9, which uses its boxes. PKT10 and PKT11 follow PKT4. PKT12 is last. Tickets that change `src/app/PackScreen.tsx` or the pop-up do not run at the same time.
 4. This loop and the Player tab share the pop-up of a thing: whichever ticket comes first (PLT3 or PKT5) builds it, and the other adds to it.
@@ -389,7 +389,7 @@ The pack checker has its own tests, as each format change does. Layout checks op
 2. **Is 100-P26 right (a thing with a button of its own)?** APPROVED (Francis on a card, 2026-12-22 23:03 UTC; pkb-32), as drawn.
 3. **Is 100-P27 right (a bag's own pop-up, with Empty)?** APPROVED (Francis on a card, 2026-12-22 23:04 UTC; pkb-33), as drawn.
 4. **Is 100-P29 right (the Load tile past the limit)?** APPROVED (Francis on a card, 2026-12-22 23:07 UTC; pkb-34), as drawn.
-5. **May the parts of 10c and 10d that were not redrawn wait?** ANSWERED (Francis, 2026-12-22 23:12 UTC): "Drop 4 / 1 is a condition / 2 causes a condition / 3 lets draw this now, deck of many things is the example / 5 is drawn / 6 figure out the rule I think is 100/slot / 7 keep". The numbers: 1 material, 2 what can go wrong, 3 Draw, 4 load by number of things, 5 a score that raises the limit, 6 coin in slots, 7 armour mode. Not named: 8, a change to a custom item. It waits.
+5. **May the parts of 10c and 10d that were not redrawn wait?** ANSWERED (Francis, 2026-12-22 23:12 UTC): "Drop 4 / 1 is a condition / 2 causes a condition / 3 lets draw this now, [...] / 5 is drawn / 6 figure out the rule I think is 100/slot / 7 keep". (pkb-35 to pkb-41, in that order; the example he named is left out, hard rule 2). The numbers: 1 material, 2 what can go wrong, 3 Draw, 4 load by number of things, 5 a score that raises the limit, 6 coin in slots, 7 armour mode. Not named: 8, a change to a custom item. It waits.
 6. **Is Draw right as drawn (100-P30 to P32)?** APPROVED for now (Francis, 2026-12-22 23:16 UTC): "Approve for now we’ll revisit when we encounter a draw item". Built as drawn; looked at again when a thing with Draw comes up in play.
 7. **Are the two test seams right?** RULED (Francis on a card, 2026-12-22 23:16 UTC): "Yes, the same two" as for the Player tab.
 
