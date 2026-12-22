@@ -634,6 +634,14 @@ describe('the workflow uses the plan', () => {
       const names = [...webkit.matchAll(/^ {2}([\w-]+):$/gm), ...webkit.matchAll(/^ {4}name: (.+)$/gm)].map((m) => m[1]);
       expect(names).toEqual(expect.arrayContaining(['pick', 'webkit']));
       for (const required of ['check', 'database', 'layout']) expect(names).not.toContain(required);
+      expect(names.filter((name) => name.startsWith('layout shard'))).toEqual([]); // tip:green reads those too
+    });
+
+    // Purpose: two whole-suite runs at once would take twelve machines, so the second waits; a run of named specs doesn't.
+    it('lets one whole-suite run go at a time and drops none that waits', () => {
+      expect(webkit).toContain(
+        "\nconcurrency:\n  group: ${{ inputs.specs && format('webkit-{0}', github.run_id) || 'webkit-whole-suite' }}\n  cancel-in-progress: false\n  queue: max\n",
+      );
     });
 
     // Purpose: the whole suite is split into every one of its twelve shards; a missing one would leave specs untested

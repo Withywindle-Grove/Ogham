@@ -21,6 +21,12 @@ on:
         type: string
         default: ''
 
+# One whole-suite run at a time: a second one waits. Runs of named specs take one machine each and don't wait.
+concurrency:
+  group: ${{ inputs.specs && format('webkit-{0}', github.run_id) || 'webkit-whole-suite' }}
+  cancel-in-progress: false
+  queue: max
+
 permissions:
   contents: read
 
@@ -65,9 +71,9 @@ jobs:
           if [ -n "$SPECS" ]; then shards='["1/1"]'; else shards='["1/12","2/12","3/12","4/12","5/12","6/12","7/12","8/12","9/12","10/12","11/12","12/12"]'; fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
-          echo "WebKit on $BRANCH at $sha: ${SPECS:-the whole layout suite}" >> "$GITHUB_STEP_SUMMARY"
+          echo "WebKit on $BRANCH at $sha: ${SPECS:-the whole layout suite}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # Six at once, not twelve: GitHub runs a limited number of the organisation's jobs at the same time, and pull requests go first.
+  # Six at once, not twelve: GitHub runs a limited number of the organisation's jobs at the same time, so pull requests keep machines.
   webkit:
     needs: [pick, plan]
     name: webkit shard ${{ matrix.shard }}
