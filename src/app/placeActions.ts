@@ -12,6 +12,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
+import { groupArrived } from '../modules/expedition/arrival.ts';
 import { loadReadablePlaceEntry } from '../modules/expedition/placePlay.ts';
 import { PLACE_NAME_MAX, shownAgainWords } from '../modules/expedition/play.ts';
 import {
@@ -194,10 +195,8 @@ export function usePlaceActions({
     });
     setBusy(false);
     onChanged();
+    groupArrived({ registry, db, user, campaignId: campaign.id, group }, result, countTreasureOnArrival);
     if (!result.ok) return show({ text: result.message, error: true });
-    // Arrived at a settlement: the group's treasure counts for party XP, once each (LU3, lu-3), in its own logged lines.
-    // Before the step after the move, so a step that throws never skips it (#1417 item 2).
-    if (result.value.placeId) void countTreasureOnArrival(registry, db, user, { campaignId: campaign.id, placeId: result.value.placeId, group });
     // What the caller does after the move (#960: the marker set down at the room's number on a dungeon level), taken back
     // first by the same Undo.
     const after = then ? await then(picked) : null;
