@@ -2,4 +2,5 @@
 - 2026-12-22 — [magic] **nrs-5**: a quiet night on an expedition makes every caster's spells ready with no list — Francis, 03:52 UTC; same file; narrows mp-5, whose list stays at End expedition
 - 2026-12-22 — [expedition] **nrs-6 to nrs-9**: the night always runs its full 8 hours; after an encounter the GM only taps who slept well, and the setting says what a good and a bad night do to hit points, spells and statuses — Francis, 17:04 to 17:08 UTC: "gm only cares about the effect"; same file
 - 2026-12-22 — [ui] **nrs-10**: the player's Rest sheet has no title; "until X" may come later — Francis, 17:09 UTC; same file
-- 2026-12-22 — [expedition] ⋯ Rest opens the answers or the night's tile and never moves the clock; the GM gets the same sheet as the player — the GM can then run each step without the players (Claude's; the spec's reading 6)
+- 2026-12-22 — [expedition] **nrs-11**: the GM gets the same Rest sheet as the player, from ⋯ Rest — Francis, 18:02 UTC, "Yes" on 97-G98: the GM can then start a rest without the players; same file
+- 2026-12-22 — [expedition] ⋯ Rest opens the answers or the night's tile and never moves the clock — the GM's one tap that ends the rest moves it (Claude's)
