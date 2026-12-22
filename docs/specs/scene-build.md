@@ -1,10 +1,10 @@
 ---
 status: sitting B done, ready for tickets (questions answered 2026-12-21 and 22; written 2026-12-21 by `/to-spec`, typed by Francis 23:18 UTC)
 loop: the Scene build (loop 2 of 3 in Francis's order of 2026-12-21: pack format, Scene build, pack updates)
-rulings: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11); the sitting's items GM 1-113 and player P1-P62 (private notes repository, `scratch/scene-sitting/DESIGN.md`), restated here in full; pfs-2; scn-1 to scn-11 (the questions at the end)
+rulings: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11); the sitting's items GM 1-113 and player P1-P62 (private notes repository, `scratch/scene-sitting/DESIGN.md`), restated here in full; pfs-2; scn-1 to scn-14 (the questions at the end); pts-1 to pts-28, `docs/design/rulings/scene-dungeon-movement-2026-12-22.md` (dungeon movement: SB20 to SB23, with SB5, SB8, SB10, SB14, SB16, SB17)
 intent: docs/intents/2026-12-21-scene-build.md
-mockups: `docs/design/mockups/december/97-scene-sitting-a.html` (pictures, one frame for each screen and state) and `97-scene-wireframe.html` (the approved wireframe, tappable). Approved by Francis 2026-12-21 20:52 UTC (GM and player, tablet); phone (97-H, 97-Q) by Claude the same day. Added later and approved by Francis: the Exploration switch (97-G46, 97-G47; 2026-12-21 23:44 UTC) and the timers (97-G48 to 97-G52, 97-P24 to 97-P30; 2026-12-22 02:05 UTC); their phone frames (97-H11 to 97-H14, 97-Q11 to 97-Q13) by Claude, 2026-12-22.
-migrations: nine, M1 to M9 below. Each is built and tested on the PC (Home One).
+mockups: `docs/design/mockups/december/97-scene-sitting-a.html` (pictures, one frame for each screen and state) and `97-scene-wireframe.html` (the approved wireframe, tappable). Approved by Francis 2026-12-21 20:52 UTC (GM and player, tablet); phone (97-H, 97-Q) by Claude the same day. Added later and approved by Francis: the Exploration switch (97-G46, 97-G47; 2026-12-21 23:44 UTC) and the timers (97-G48 to 97-G52, 97-P24 to 97-P30; 2026-12-22 02:05 UTC); their phone frames (97-H11 to 97-H14, 97-Q11 to 97-Q13) by Claude, 2026-12-22. Dungeon movement and the rule reader (97-G60 to G69, 97-P31 to P35; 2026-12-22; whose yes each has stands in `docs/design/mockups/index.md`). **Not yet approved by Francis:** 97-G61, G62, G63, G67, G68, P32 and P34, and the parts that no picture shows ("Waits for Francis's yes", in the dungeon readings at the end); their data, rules and tests may be built, their screens wait; their phone frames (97-H21 to H25, 97-Q14 to Q16) by Claude, 2026-12-22.
+migrations: eleven, M1 to M11 below. Each is built and tested on the PC (Home One).
 order: starts after the pack format loop is on `main` (PR 1570). M1 starts after #1193 is on `main`. Rows that change `src/app/SceneTime.tsx` start after the Scene advance loop is on `main`.
 go-live: together with the rebuilt packs (Francis, 2026-12-21 21:02 UTC). No fallback for an old pack.
 tickets: (from /to-tickets)
@@ -16,7 +16,7 @@ The GM reads the book's own words on one card and taps them to act. A few large 
 
 **In plain words, for Francis:**
 1. This builds the wireframe you approved. Nothing in it is redesigned here.
-2. The database gets nine new pieces: what you have shown, pictures, votes, timers, suggestions, rest for the whole party, put-away notices and hooks, the Region switches, and giving part of a stack.
+2. The database gets eleven new pieces: what you have shown, pictures, votes, timers, suggestions, rest for the whole party, put-away notices and hooks, the Region switches, giving part of a stack, the planned way on a dungeon map, and six door states.
 3. Players' devices never receive a row, a picture, a rumour's true or false mark, or a vote that you have not let them see.
 4. Rolling time back undoes whole moves. If the last move was six turns, you roll back six turns, not two.
 5. No question is left. Your answers are at the end ("Questions for sitting B").
@@ -34,10 +34,10 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | SB2 | The frame | Header, time diagram, ⋯ menu, tiles, notices, upright and phone layouts, the plain ✕. | 97-G1, 97-G2, 97-G39, 97-G40, 97-U1, 97-H1, 97-H2, 97-H9, 97-H10; Start expedition's sheet: 97-G53 to 97-G55, 97-H15 to 97-H17 |
 | SB3 | The place card | The book's words, rows with eyes, boxes and tables. | 97-G1, 97-H2; the trap card: **held** for the trap design session |
 | SB4 | What a box opens | Creature, person and item sheets, magic item rows, a shown picture, "Who slipped?", a table's rows. | 97-G29 to 97-G34 |
-| SB5 | Finding a place | Breadcrumb, Areas, Locations, reading ahead, the map pop-up. | 97-G35 to 97-G38, 97-H8 |
+| SB5 | Finding a place | Breadcrumb, Areas, Locations, reading ahead, the map pop-up. | 97-G35 to 97-G38, 97-H8; in a dungeon SB20 |
 | SB6 | Caller, Weather, Light | Three tiles and their sheets. | 97-G5 to 97-G10, 97-H5, 97-H7 |
 | SB7 | Encounter | The sheet, the run, the panel, Resolve. | 97-G11 to 97-G21, 97-G45, 97-H3, 97-H6 |
-| SB8 | Region | Knowledge and Rules, with two switches. | 97-G22 to 97-G24 |
+| SB8 | Rules, Region | The Rules tile opens a placeholder, Region (Knowledge and Rules, with two switches) and Adventure. | 97-G67, 97-G68, 97-G69; the switches: 97-G24 |
 | SB9 | Give and treasure | The one Give sheet, Treasure here, part of a stack, Destroy. | 97-G27, 97-G28, 97-G30 |
 | SB10 | Move on and time | Next turn, Travel, Advance time, roll back. | 97-G3, 97-G4, 97-G25, 97-G26, 97-H4 |
 | SB11 | Rest | On an expedition: all or none, answered by the caller. | 97-G39, 97-P19, 97-P20 |
@@ -46,8 +46,12 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | SB14 | The player's Scene | Its tiles, its card, browsing, notifications. | 97-P1, 97-P2, 97-P21 to 97-P23, 97-Q1, 97-Q2, 97-Q4, 97-Q10 |
 | SB15 | Votes | The caller asks, players answer in secret. | 97-P5 to 97-P8, 97-P24, 97-P25, 97-P28, 97-P29, 97-Q11, 97-Q6 |
 | SB16 | Suggestions | Rest, Wait or Travel, to the caller, then to the GM. | 97-P13 to 97-P17, 97-Q5, 97-Q8 |
-| SB17 | Quest, Adventure, Light, summary | The player's four other sheets. | 97-P9 to 97-P12, 97-P18, 97-Q7, 97-Q9 |
+| SB17 | Quest, Adventure, Light, summary | The player's four other sheets. | 97-P9 to 97-P12, 97-P18, 97-P35, 97-Q7, 97-Q9 |
 | SB19 | Timers | The GM starts, pauses and stops a timer for the table, pauses a vote, and sets the vote's length. | 97-G48 to 97-G52, 97-P26, 97-P27, 97-P30, 97-H11 to 97-H14, 97-Q12, 97-Q13 |
+| SB20 | The dungeon map | The GM draws a plan; Next turn carries it out. The key's eyes show rooms. | 97-G60 to 97-G62, 97-G65, 97-H21 to 97-H23 |
+| SB21 | Doors | Six states. A tap shows the state, then only the actions that fit it. | 97-G63, 97-H24; the open door: 97-G60, 97-P31 |
+| SB22 | Stairs and the way out | A small group at the stair. Relocate party is the fast way out. | 97-G64, 97-G66, 97-H25 |
+| SB23 | The players' dungeon map | Two door looks, numbers of entered rooms, a line as a suggestion. | 97-P31 to 97-P34, 97-Q14 to 97-Q16 |
 | SB18 | Old parts go | The replaced screens and settings leave; the import stops writing GM notes; docs. | none: removal |
 
 ## User Stories
@@ -160,6 +164,18 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 85. As a GM, I want to pause a timer or a vote and go on again, so that a break does not cost the players their time.
 86. As a GM, I want to set how long a vote lasts.
 
+**The dungeon map**
+87. As a GM, I want to draw where the party goes and see where this turn ends, so that I tell the walk before it happens.
+88. As a GM, I want Next turn to carry out the plan with the time, the lights and the checks, so that one tap plays the turn.
+89. As a GM, I want to move the party with no suggestion from anyone, so that the table can say it aloud.
+90. As a GM, I want a tap on a door to tell me its state and what can be done, so that I answer the players at once.
+91. As a GM, I want to show a room, or the whole level, with an eye, so that a found map or a rumour reaches the players.
+92. As a GM, I want a shown level to keep its secret doors and what lies behind them dark, so that the map gives nothing away.
+93. As a player, I want to draw a line on our map, so that the caller sees what I mean.
+94. As a caller, I want to pass a player's line on, or draw my own, so that the GM sees our wish.
+95. As a player, I want to see which doors are open, and the numbers of the rooms we entered, so that we can speak about the map.
+96. As a player, I want my own chances beside the rule, and nobody else's, so that I choose for myself.
+
 ## Implementation Decisions
 
 ### Rules for the whole Scene
@@ -169,7 +185,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - **One glow at a time.** While the encounter panel or a notice glows, the Encounter tile does not. Glow shows in both light and dark mode, and stands still under reduced motion.
 - **Sheets** fit their contents. The close is one plain ✕, 44 px. The source line is at the foot. On a phone every sheet comes from the foot, at most 90% high. A sheet opened from a sheet keeps its own form (`SheetScope`, CLAUDE.md).
 - **Characters** are avatar circles.
-- **A drawn frame wins over a general rule of the write-up** where they differ. Two cases: the small line above the title in Weather, Encounter, Areas, Locations and the map stays as drawn, although the write-up says "no kicker"; and the encounter panel opens with Start encounter and Done (97-G13), although the write-up says a tap on Danger starts the encounter "at once" (it opens the panel at once; Start encounter begins the run).
+- **A drawn frame wins over a general rule of the write-up** where they differ. Two cases: the small line above the title in Weather, Encounter, Areas, Locations and the map (97-G38) stays as drawn, although the write-up says "no kicker" (the dungeon map and the Region sheet have no title at all: pts-6, pts-7); and the encounter panel opens with Start encounter and Done (97-G13), although the write-up says a tap on Danger starts the encounter "at once" (it opens the panel at once; Start encounter begins the run).
 - **Faults found on the drawings, to build right:** breadcrumb links 44 px high; stat labels, "Party here" and the selected "Hooks · N" pill at 4.5:1 contrast in both modes; the words on the accent tile use `--on-accent`; the quiet eye 3:1; no button inside a button (a box with an inner stat box is two buttons side by side in the page's structure); one hidden page heading for screen readers.
 - **Blocked actions** stay tappable and say why (hard rule 10). `aria-disabled` only.
 
@@ -218,7 +234,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### SB5: finding a place
 - The region's name opens Areas; the area's name opens Locations. Both use the map key's rows. A tap on an area opens its locations inside the sheet. A tap on a location reads it ahead.
 - **Reading ahead** shows "Back to the Scene" and "Relocate party". Relocate moves the group at once with no time passing (`place.set`), and Undo. It counts as an arrival (treasure, shown again), through the arrival step of the Scene advance loop.
-- The map tile has no words and no zoom. A tap opens the map with its key.
+- The map tile has no words and no zoom. A tap opens the map with its key. In a dungeon, on a level that keeps a grid, it opens the dungeon map (SB20) in place of 97-G38 (pts-8).
 
 ### SB6: Caller, Weather, Light
 - **Caller** shows the caller's name or "No caller", and opens Elect caller and Notes. Elect caller: one circle each, and a dotted "No caller"; a tap sets it and closes. Stored where it is today (`campaigns.settings.caller`).
@@ -235,7 +251,10 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - **In a settlement** the same tile, run, panel and Resolve are used (scn-10); there is no second encounter pop-up. The settlement loop adds a "Who" step before the run (`town-settlement.md`, SM11). For that, one function answers who is in an encounter, and the run, the panel, Resolve's shares and the players' read all ask it. In this loop it answers the group, as today, and nothing new is stored.
 - **Readers of the old run:** the encounter card in the "!" pop-ups, the notices, the log and the players' Scene line. Each opens or names the new panel.
 
-### SB8: Region
+### SB8: Rules, Region and Adventure
+- **The tile** (pts-5, pts-6; 97-G67). The GM's d20 tile reads **Rules**. It opens three places of one width: a placeholder, **Region** (a map icon) and **Adventure**. The placeholder is the wizard hat with no word. It is a picture, not a button, until it gets a purpose (reading 11). The players' tiles do not change (reading 11).
+- **Region** (97-G68) opens one sheet with no title and two tabs, Knowledge and Rules. It opens on Knowledge (reading 11). The close button stands on the tabs' line. The Rules tab holds the two switches as 97-G24 draws them (reading 11). 97-G22 and 97-G23 are replaced.
+- **Adventure** (97-G69) opens the rule reader of SB17 for the GM, with the whole party's figures in one table over the rule. No best figure is marked. Only the GM gets this table (pts-4, pts-5).
 - **Knowledge** and **Rules** show the book's sections by level, narrowest first (`levelsAt`), and leave out a level with nothing of its own. Of several encounter rules only the narrowest shows (srp-9). The area's arrival read-aloud is not knowledge.
 - **Migration M4: the two switches.** Encounters and Resting are set for the region or area the party is in. Off means: no check falls due, no glow and no check at Move on; or no rest falls due. It extends the built switches (`place_rule_switches`), which know one rule at one location today. The narrowest set switch counts. All readers go through one function: the step's schedule, the step plan, Move on, the rest flow, and the tile.
 
@@ -246,12 +265,14 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - Treasure here has one row for each stack and "Send all to party stash", one logged change and one Undo.
 
 ### SB10: Move on and time
-- **Next turn** moves one turn of the current way of exploring. **Travel** lists the ways on with the time for that way of exploring (`travelFor`), and what is in the way. A way with no time reads "no time given" and moves the party with no time. A tap moves the party. No "Somewhere else".
-- **Advance time:** one stepper and Turns, Hours or Days. "Set the time" goes.
+- **Next turn** moves one turn of the current way of exploring. In a dungeon it also carries out each group's plan (SB20), from this tile and from the map. It shows no toast with Undo: the GM undoes it from the log, or rolls time back (pts-14; that this holds for every Next turn, the Scene advance loop's built toast included, is reading 2). A refused Next turn still says why.
+- **In a dungeon,** on a level that keeps a grid, Travel opens the dungeon map (pts-8, pts-9). Everywhere else a tap on a way moves the party and the clock at once; nothing is planned (pts-10). Wilderness, water and point-to-point keep this until Francis designs them (on hold).
+- **Travel** lists the ways on with the time for that way of exploring (`travelFor`), and what is in the way. A way with no time reads "no time given" and moves the party with no time. A tap moves the party. No "Somewhere else".
+- **Advance time:** one stepper and Turns, Hours or Days. It moves the clock only; it carries out no plan (reading 1). "Set the time" goes.
 - **Roll back** (below zero) undoes whole moves of the clock, newest first, each as its own Undo with everything it did (the Scene advance loop's Undo chain). It adds up moves until it has the time asked.
   - A move is never cut. If the time asked ends inside a move, the tap explains and changes nothing: "The last move was 6 turns. Roll back 6 turns or more."
   - If a move cannot be undone because of a later change, the roll back stops there and says what it did take back and why it stopped.
-  - It takes back only what the moves did. What people did in that time (a purchase, a wound) stays, as with Undo today.
+  - It takes back what the moves did, a plan carried out by a Next turn included, and only that. What people did in that time (a purchase, a wound) stays, as with Undo today.
   - Its toast has no Undo. Advance time puts time forward again (hard rule 4: each Undo is a logged, reversing event).
 - Every move goes through the Scene advance loop's function. No tile gets its own copy.
 
@@ -274,6 +295,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### SB14: the player's Scene
 - The same frame. Top row: Caller, Weather, Light. Bottom row: Quest, Adventure, Move on. ⋯ holds "Edit marching order" only.
 - **The card** is the GM's without what is hidden: no eyes, no shaded boxes, no Danger, no stat line, and only the shown rows. A place with nothing shown reads its name and no empty box. A settlement's public places are the one exception (scn-11, SB3).
+- **On arrival** in a dungeon's room players read its name, as anywhere (pts-15).
+- **Actions are said aloud** (pts-1). The app asks a player nothing in a turn: "What do you do?", "The party this turn" and the GM's Player Actions (`dungeon-turn.md`, DT2) have no place in the new Scene, in any way of exploring, and neither have a place's own activities, the players' time tile and Split party on the players' page (reading 9). What the app does model it still logs: spells, encounters, the GM's tools (pts-3).
 - **Browsing:** Areas and Locations list only visited places. A read place shows what was shown there and "Back to the Scene". Nothing on it moves the party.
 - **Notes** (Caller tile): one writing box for each player and campaign, the GM's box in look (97-G7), saved as they type. The player and the GM can read it, no other player (scn-3); only the player can write it. The GM reads it in the built view of a player (the View band), not on the GM's own Scene. An ⓘ by the title says "Your GM can read this." It needs one small table, in M7. The older character notes, which everyone reads, stay where they are.
 - **Notifications:** one tile each above the card. ✕ puts it away, stored for the player so that it holds on all their devices. What waits for the player now (a vote, a GM's ask, Rest due) goes to "!"; what can wait (a level, a hook, a rumour) goes to the notices, with a count. A tile that is answered leaves both.
@@ -291,6 +314,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - A player's Rest, Wait or Travel goes to the caller as a tile with their circle and words. The caller's own, or any player's while there is no caller, goes to the GM. The buttons say which: "Suggest to Wren", "Suggest to the GM". A Wait or a Travel row sends at one tap, with Undo.
 - The caller's tap on a suggestion opens the same sheet with that row marked; one tap passes it on. The GM's Travel sheet makes the asked row glow, with the caller's circle.
 - It extends the built requests (`requests`, whose kind `moveOn` goes from the caller to the GM only). A new suggestion from the same player replaces their last one. A suggestion ends when the party moves, rests or waits, or when it is put away. A suggestion never changes the game by itself.
+- **In a dungeon** a Travel suggestion is a line on the map (SB23), in the same chain: a player to the caller, the caller to the GM (pts-8). A stair is suggested the same way: a line that ends on it. No step is needed: the GM can always move the party alone (pts-12).
 - A rest can be suggested on an expedition only (scn-8): between expeditions the Rest suggestion is not there.
 - **Wait rows:** a turn, an hour, until dusk, until dawn, each with its turns. In a campaign clock without hours, only "a turn" shows.
 - An unknown place reads "Location 3". The players' read of the ways gains the way's `mode` and still sends nothing the GM has not opened.
@@ -298,6 +322,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### SB17: Quest, Adventure, Light, the summary
 - **Quest:** Hooks and Rumours. A hook in the book's words, with its origin line: giver, place, day. This overturns p7-6 (no source for players). Archived hooks and those the GM ended sit in a fold. Rumours by the place where they were heard, newest open.
 - **Adventure:** the chapters marked for adventuring, a list at the left and the page at the right; on a phone the list, then the page. With several packs: one list in the packs' order; the source line names the pack. Panels marked for the GM are never sent.
+- **A rule and your own figures** (pts-4; 97-P35). In Adventure, a rule with actions shows the player's own chances over the rule's text: the action, what changes it, the figure. The book's text and layout stay whole and word for word; the app only adds. No player's screen shows another character's figure for a rule, or compares the party. This reader and the Player tab take a figure from the same code. The app needs from the pack each rule's actions, their die, the base figure and what changes it (07 does not hold them for a rule yet: `docs/11-modelling-gaps.md`, G-315). A rule with none shows its text alone.
 - **Light:** the tile glows with the group's light; the tap acts on the player's own: lit, it goes out, with Undo; not lit, "Light which?" with each source and what it costs. With nothing to light, the sheet says so.
 - **Summary** of another character: portrait, name, level, class, titles, hit points, one speed (the one that counts now), and status rings. It shows nothing the overview hides from other players today.
 
@@ -311,11 +336,90 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - **Migration M9:** the campaign's timer (its length, its end time, or the seconds left while paused) and the campaign's vote length, a whole number of minutes; and the paused state of a vote. Players read the timer; only the GM changes it. Five commands, GM only: start, pause, go on, stop, set the vote's length. A new length counts from the next vote. Each writes its event; none writes a log line, and none needs Undo, because the opposite button is on the tile.
 - **Same clock everywhere:** as for a vote, a device counts down to the database's end time and corrects for its own clock. Offline, the count goes on; a pause made meanwhile shows when the device is back.
 
+### SB20: the dungeon map (GM)
+The words "reading N" point to the table "Readings on dungeon movement" at the end: Francis was told them, or they were written after the sitting, and he has not answered. "Claude's" marks a technical choice. A line that names a pts ruling is ruled.
+
+- **When.** The group is in a dungeon, on a level that keeps a grid (`place.addGrid`, `docs/specs/dungeon-maps.md`, DM3). The reader of SB1 decides "in a dungeon"; the old test on the mode's `forArea` goes, in `src/app/PartyGroups.tsx` and wherever else a dungeon map asks it. A level with no grid keeps 97-G38 and Travel's list.
+- **The sheet** (pts-7, pts-25, pts-27, pts-28; 97-G60). No title. On one line: the levels as one button group, a bare eye, the close button. Under it the map at the left and the key at the right. Players' view and Familiar ground stand at the foot of the right column; a long key scrolls above them. At the foot: the feet, Clear, Next turn (the accent). No Key button, no Reveal button, no legend.
+- **The plan** (pts-9, pts-10). A drag of the group's marker draws a plan. The marker does not move. The GM's own drag waits too. Each group has one plan; a new one replaces it; Clear removes it.
+  - **The drag is the finger's own line,** square by square (pts-12). The app does not look for a way round (pts-11: it follows no corridor, and the GM finishes the move; 97-G62). The line ends at the first wall, or at the first door that is not open or broken (reading 4); the finger going on changes nothing.
+  - **A tap on a square,** when zoomed in, still draws the built shortest way there (`shortestPath`, `src/modules/expedition/gridPath.ts`). It counts a wall and a door that is not open or broken as closed, so it goes round them. A square with no open way gives no plan, and the built words say why (`noPath`, `tooLong`). (Reading 17.)
+  - The part within the turn's feet has the accent and ends in a ring. The part past it is grey and waits for the turn after. The foot reads "60 ft this turn · 25 ft next turn". The built warning past the turn's feet (82-2 W) goes: the marker stops at the turn's distance.
+  - Where a wall or a door ends the plan before the feet are used, the foot says so: "Stops at a wall after 40 ft · 20 ft left" (pts-11; 97-G62). The GM draws on from there.
+- **Next turn** (pts-9 to pts-14) carries out the plan of every group, a split party's too, on one clock. In this order: the night check that may stop it (it comes first, as the Scene advance has it: `src/modules/expedition/stepPlan.ts`); each marker along its plan up to the turn's feet; the dark cleared; the place set (`place.set` in a numbered room, else the level); then time, lights, rest and checks for the new place. What is left of a plan stays for the turn after. Then the map closes, and the Scene shows the new place's card and what the turn brought (97-G65).
+  - **One Undo** takes back all of it, and gives each group its plan of before the tap (the plan: reading 17). The rooms entered and the doors' looks that came with a move go back with it: each names the move's row. It goes through the Scene advance loop's function and its Undo chain; no copy. Roll back does the same.
+  - The plan is read again at the tap: a door shut since then stops the marker there (Claude's).
+  - Only Next turn moves the party on the map. "Advance time" does not (reading 1).
+- **The light and the dark.** The rule of what a move clears stays (dxa-10), but it reads another door. Today sight reads the map file's own `closed` mark (`sightGrid`, `src/modules/expedition/gridFog.ts`). On the new Scene the light and the marker both read the door's state of SB21. The file's `closed` is read by nothing there: many map files mark every door closed, and a door is open when the source says nothing (pts-19; that the file is not "the source" is reading 10).
+- **Put anywhere** stays at once, with no feet and no time (pts-10; built, `party.place`). So does Relocate party (SB5). Either one removes the group's plan, because the plan starts at the old square (Claude's).
+- **The caller's line** shows as a guide in the warning colour, with the caller's circle at its end (pts-12; 97-G61). It never becomes the plan, and there is no accept button: the GM drags the marker. It goes on Next turn or Clear. After Clear the caller's own map keeps the line until the party moves or the caller takes it back; the app does not tell the caller that the GM cleared it (reading 12). A line that comes while the GM's map is closed lands in Notices, as SB16's other suggestions do; a tap opens the map with it.
+- **Showing the map** (pts-22, pts-25). The eye on a row of the key shows that room; the eye at the top shows the level, also a level the party has not reached. A tap on an open eye hides it again; what the party explored stays shown, so on a room that the party explored whole the tap changes nothing and a pop-up says why (hard rule 10; Claude's words, the ticket shows them). The built Reveal list (82-4) goes. A shown room gives its shape and doors, no words and no number.
+  - **The whole level** leaves out every unfound secret door, and every part that can be reached only through one. The GM shows those by hand. It sends the squares that can be reached from the level's ways in without crossing an unfound secret door. #1785 builds this rule on today's map; the new eye uses the same function.
+  - A corridor behind such a door stays dark too (reading 6).
+- **Migration M10: the plan.** (Claude's, all of it.)
+  - **One row for each group:** the level, the squares in order from the marker (at most the built limit of one path, `PATH_MOST_SQUARES`), and the way it takes at its end (SB22). The GM's alone, read and write; no player's read returns it.
+  - **Two commands,** `plan.set` and `plan.clear`, the GM's. Each writes an event with the audience "GM" and no log line, because the plan changes nothing in the game. They are not offered for Undo: Clear and a new drag do that work.
+  - **One call for the whole turn, all groups.** One database function takes, for each group, the squares walked, the squares cleared, the place, the rooms entered and the looks of the doors in sight (M11), and the rest of the plan; and the clock's step. It does all of it or none, so a lost connection cannot do half a turn. It calls the built functions for a move, a place and the clock inside itself and copies none of them. If the clock's function cannot be called from it, the ticket stops and says so.
+  - **The GM's device works out** what a move clears, as for `step_party` today. The database checks what it checks today: the squares are on the map and next to each other, and the group is of this campaign. It also refuses squares that do not begin the stored plan, so a second device with an old plan cannot move the party.
+  - The plan's squares join the hidden-values canary (`docs/testing.md`).
+- **Lines and icons, to build right.** Each line on the map has the light edge that 97-P32 draws, so that it has 3:1 on every ground (without it the guide has 1.9:1 and the grey part 2.4:1). The guide and the plan differ by more than colour: the guide ends in the caller's circle.
+
+### SB21: doors
+- **Six states** (pts-9, pts-16): open, locked, stuck, secret, blocked, broken. Blocked is anything that holds a door: rubble, a spell, spikes, a trick of the players. This replaces the four states of dxa-7.
+- **At first** (pts-18, pts-19) a door is locked, stuck or secret where the pack says so, else **open**. The code reads such a door as stuck today (`doorStateOf`, `src/modules/expedition/doors.ts`).
+- **The pop-up** (97-G63) replaces 82-8. It has no title. First the state with its icon, the **book icon** and the close button; then the key line of a locked door, as built (`KeyLine`); then one group with only the actions that fit. The tapped door has a ring on the map. It has no Listen, no "who tries", no chance and no "Stays shut": the GM taps when something worked, and the app records no try (pts-1, pts-3).
+- **The book icon** is the open book alone, with no box and no word (Francis, 2026-12-22 16:26 UTC; `docs/06-screens-and-design.md`, Components, Rule book). It opens the rule reader at the pack's rule on doors, with the party's figures (SB8). Its spoken name is "Doors rule". Where the pack has no rule on doors there is no icon (reading 17).
+
+| State | Buttons, and what each gives |
+|---|---|
+| Open | Lock (Locked) · Stuck (Stuck) · Block (Blocked) |
+| Stuck | Force open (Broken) · Block (Blocked) |
+| Locked | Unlock (Open) · Break (Broken) · Block (Blocked) |
+| Secret | Reveal (Open, or what the pack says: locked or stuck) |
+| Blocked | Unblock (the state before the block) |
+| Broken | Block (Blocked) |
+
+- **Ruled in this table:** forcing or breaking a door is for good, so a broken door can only be blocked (pts-16); an open door is locked only with its key (pts-17); a secret door is open once revealed unless the pack says otherwise (pts-18). **The rest of the table is reading 15:** Francis read it and did not object.
+- **Lock** (pts-17). It works when someone in the party carries the door's key. A door with no lock in the pack has no Lock button. Where nobody carries the key the button stays, and a tap says why (hard rule 10). (The last two: reading 15.)
+- **Who may pass** (reading 4). Only an open or a broken door lets the marker and the light through.
+- **Secret** is not stored as a state: it is a way that the pack hides (a route of `type: "secret"`, or `hidden: true`) before its `way.reveal` (`dungeon-turn.md`, DT3). One store (Claude's). Reveal shows the door, not the room behind it (reading 6).
+- **An open door** is drawn as a leaf with a swing arc, on the GM's map and the players' (pts-23). For the GM a secret door stays dashed with "S".
+- **Migration M11: the states.** (Claude's, but for the lines that name a ruling.)
+  - `door_states` and `set_door_state` take `blocked` and `broken`, and keep the state under a block, so that Unblock gives it back.
+  - **An old `spiked` means spiked open.** The built app lets the party through it (`doorLetsThrough`, `doors.ts`). So a stored `spiked` reads as **open**, and no stored row is renamed. New spikes that hold a door shut are "blocked" (pts-9). This corrects what Francis was told ("an old spiked reads as blocked").
+  - **The door of the file and the door of the pack.** The states are kept by the pack's route; the players' read of a level knows only the file's doors. Today the tie is made on the GM's device (`doorOfRoute`, `levelMap.ts`: within half a square). M11 keeps the tie in a small table of its own: the grid's id (a replaced map file is a new grid, with new door numbers), the door's number in the file, the route's id, and whether the way is hidden. It leaves `level_grids.doors` alone, because a stored level refuses any change to its doors (`private.level_grid_rules`). The GM's device sends the ties when the map file is added, and for a level added before, when the GM opens that map. Only the GM reads the table. The players' read leaves out a door that either the file's own `secret` mark or this table hides, until its way is revealed.
+  - **A door in the file with no route** has no lock, is never secret and starts open (pts-19). The GM can still block, force or break it: its state is kept by the level and the door's number in the file. It has no Lock button.
+  - **A wrong tie must hide too much, never too little.** Where a hidden way names a square and no door is within half a square, every door of the file that touches that square is kept as hidden in the table of ties. The doors with their looks are a new field of the players' read, and the new Scene draws only that field. It is empty for a level whose ties are not sent yet. Today's field `doors` stays for today's Scene and goes with it (SB18); it also leaves out each door that the table of ties hides. **One open path stays until the GM opens the map:** on a level with no ties sent, today's field still gives a hidden door that the file does not mark, as it does today.
+- **What players read of a door:** open or shut, never its state (pts-24), and no word that says why. A revealed secret door joins it (owed today, `docs/05-features.md`, Levels).
+  - **When a look changes** is not ruled (reading 13). Built the safe way: a group sees each door as it was when the group last had it in sight. The GM's device sends, with each change of a door and each move, the doors in each group's sight; M11 keeps that look for each group. So a door that somebody shuts far away does not change on the players' map. A door that the GM shows with an eye, never yet in sight, shows its look of that moment. **A door with a tie or a number but no kept look shows shut,** never its live state. When the GM opens a level explored before M11, the device sends the ties, and the looks of the doors in each group's sight then; every other door shows shut until a group sees it. A move's looks travel in the call of M10.
+- **The rooms entered** (pts-26). The outlines of the rooms are in the pack's entry, which only the GM reads. So the GM's device sends each room that a move enters, with its number and the square where the number stands, in the call of M10, and with "put anywhere" and Relocate party. M11 keeps them for each group; a player reads those of the groups whose dark they read today (`private.grid_readers_groups`). A room walked through counts as entered (reading 14).
+- **The canary** gets the state of a door, the state under a block, and the number of a room not entered.
+- **Pack:** one new field, `stuck: true` on a door's route (07 §3, not built yet). `locked` exists. On a secret door the two say what it is once revealed.
+
+### SB22: stairs and the way out
+- **A stair in the plan** (pts-20; 97-G64). When the plan ends on a way between levels, a small group stands at the stair and points at it, one button for each level it leads to, with an arrow up or down. No pop-up and no close button. It stands clear of the zoom buttons and of the stair. It replaces "Take the stairs?" (82-5).
+- The chosen way joins the plan. Next turn carries it out when the party gets there; the stair costs one square; the map closes, and the Scene shows the far level's place (reading 7). A level with no map says so, as built. A way that leaves the dungeon and leads to no level is not in the group: the GM uses Relocate party.
+- **The way out** (pts-21; 97-G66). The new Scene mounts no **Leave the dungeon** prompt (`src/modules/expedition/dungeonExit.ts`, `dungeonWayOut.ts`; 05, Leave the dungeon). The GM reads the place outside ahead and taps Relocate party. No time passes and nothing is checked; the GM taps Advance time if the story needs it. A pack's escape rule (`dungeonExit`, 07) shows as words in the rule reader (07 has them only as fields today: `docs/11-modelling-gaps.md`, G-315), and the GM rolls at the table. On foot, the GM draws one long plan and taps Next turn each turn.
+
+### SB23: the players' dungeon map
+- **What it shows** (97-P31). As built: the explored and shown parts, the levels visited or shown, their own marker, no key, no trap, no hidden word. What a move clears follows the same rule (dxa-10), with the doors of SB21.
+- **Doors have two looks** (pts-24): open (open or broken) and shut (locked, stuck, blocked). A secret door shows only after Reveal.
+- **A room has its number** once the party has entered it (pts-26). A room that the GM only showed has a shape and no number. This changes "no room number" of `dungeon-maps.md`.
+- **A line is a suggestion** (pts-8, pts-11, pts-12). A player drags a line from the marker. The foot reads as the GM's, but it never says that the line stops, or where; the buttons are Clear and "Suggest to Caller" (97-P32). The caller gets the tile of 97-P17; a tap opens the map with the line in the warning colour and the player's circle at its end (97-P33).
+  - "Suggest to GM" passes the line on. A drag of the caller's own replaces it, in the accent. "Not now" drops it; the player gets no message.
+  - After sending, the foot reads "Suggested to GM", with one button, "Take back" (97-P34).
+  - With no caller, a player's line goes to the GM (SB16).
+- **The line may go into the dark** and stops at a door (pts-8). There it is the finger's own line, and it stops only at a door that the players can see (reading 8). **Nothing the app answers may tell where a hidden wall or door is** (hard rule 5): no refusal, no bend, no shorter line.
+- Players and the caller see the line they sent, never the GM's plan (reading 3).
+- **Stored** in the suggestion of M8: the level, the squares and the feet, as the caller's ask has them today (`moveOn` with a path, migration `20261211180000`); a player's suggestion to the caller takes the same fields. It never writes the plan of M10.
+- **A stair** (pts-8). A line may end on a stair that the players see. No group opens for them: up or down is said aloud (reading 16), and the GM picks it in SB22.
+- **It replaces the caller's path of `dungeon-maps.md`** (DM8, 82-10, #961): no Move button on a card, no path through a closed door, and every player may drag.
+
 ### SB18: old parts go
 - The import's no-notes choice is switched on (srp-11, pfs-2).
-- Removed with their tests and gallery specimens: the book mode, the place's rewritten pieces on both Scenes, the old encounter sheets, the rest pop-up for each character, "Recently", the reminders entry, the kept darkness switch, the old Move on sheet. Stored rows stay.
+- Removed with their tests and gallery specimens: the book mode, the place's rewritten pieces on both Scenes, the old encounter sheets, the rest pop-up for each character, "Recently", the reminders entry, the kept darkness switch, the old Move on sheet; from the dungeon: the door pop-up 82-8, the Reveal list 82-4, "Take the stairs?" 82-5, the feet warning 82-2 W, the Leave the dungeon prompt, "What do you do?" and Player Actions; and the field `doors` of the players' read of a level (SB21), in a migration after the go-live. Stored rows stay.
 - **Not removed here:** the town parts under the card, the two town switches, Next part of day, and Start and End downtime. They leave with the settlement loop.
-- 03, 04, 05, 06 (layouts, Components with their Code column), 07 (`exploration`), `docs/testing.md`'s checklist and `CHANGELOG.md` are brought up to date.
+- 03, 04, 05, 06 (layouts, Components with their Code column), 07 (`exploration`, `stuck`), `docs/testing.md`'s checklist and `CHANGELOG.md` are brought up to date.
 
 ### The migrations
 
@@ -330,8 +434,10 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | M7 | Put-away and archive marks; place and day on a send; a player's Notes | SB13, SB14, SB17 |
 | M8 | Votes (with their end time) and ballots; suggestions; `mode` on the players' ways | SB15, SB16 |
 | M9 | The campaign's timer and its vote length; a vote's pause. After M8 | SB19 |
+| M10 | A plan for each group on a dungeon map, and the one function that carries it out | SB20, SB22 |
+| M11 | Six door states and the state under a block; the ties of the file's doors to the routes; the look each group last saw; the hold on levels shown whole before; open or shut, found secret doors and entered rooms' numbers in the players' read of a level | SB21, SB23 |
 
-- Each only adds; M1 also widens the one function of #1193, and today's Scene keeps its answers. None drops or renames data, so MAIN can take them before the new Scene goes live and today's Scene keeps working. A ticket that finds it must change what today's Scene reads stops and says so.
+- Each only adds; M1 also widens the one function of #1193, and M11 the check of a door's state, the players' read of a level and the one of its painted copies. Today's Scene keeps its answers, with one exception: **a level shown whole before M11.** That row holds no squares (`grid_reveals.squares` is null), and the players' read turns it into every room, those behind secret doors too. The database cannot tell which rooms those are, not even on a level with no door marked secret (a hidden way may have no door in the file). So M11 sets `hidden` on each live row of that kind, as the GM's own Hide does. The built trigger (`private.hide_players_copy`) then holds back the painted copies, and the device paints new ones without the hidden rooms. The players keep what they explored and the rooms shown one by one; the GM shows the level again when needed. `reveal_grid` refuses a row with no squares from then on, so M11 goes to a database only after the app of #1785, which sends the squares, is live there. Both change what today's Scene does, and the ticket's pull request says so. None drops or renames data, so MAIN can take them before the new Scene goes live and today's Scene keeps working. A ticket that finds it must change what today's Scene reads stops and says so.
 - Every new table has row-level security, is in the sandbox-copy lists, and is on the account-deletion path. Every new logged command is in `logged_commands` with its Undo.
 - If the database's functions for the players' Scene are replaced by several of these, the tickets run in the order M1, M3, M7, M8.
 
@@ -342,6 +448,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 2. **The whole GM Scene and the whole player Scene**, drawn from one invented test pack (the pack format loop's fixture, grown as rows need it), with the stand-in behind them. Tests tap what a person taps and read what a person reads. No test for a single tile.
 
 - **Hidden data comes first.** For M1, M2, M3, M7 and M8, the first scenario of the ticket is the leak: a player reads the Scene, the store and the log, and finds no unshown word, no row count, no answer, log line or note on a line of a trap whose row was never shown to them (SB3: the four rules, the other group, a pack update that reorders the hazards, two hazards with one name, and a public place, one case each; the trap's row joins the hidden-values canary), no true or false mark, no `suits` line, no real item name, no other player's ballot and no other player's Notes. A player of the other group finds nothing of this group's. The GM finds no ballot.
+- **The dungeon map's leaks:** a player reads the level, the suggestions, the log and an error after a refused line, and finds no plan, no state of a door beyond open or shut, no unfound secret door, no square behind one after "whole level", no number of a room that the party has not entered. Also: a level shown whole before M11, by its squares, its walls, its doors and its painted copy, also where the hidden way's door is not marked or is not in the file; `reveal_grid` with no squares, refused; a hidden way whose square misses its door; a level whose ties are not sent yet (the new field is empty); a door shut out of the players' sight; a door explored before M11 that has no kept look; a second group that never saw the door.
+- **The plan and Next turn:** each stop alone and against the next one (a wall, each of the four states that do not let the party through (locked, stuck, secret, blocked), and an open and a broken door that do, the turn's feet); a split party with two plans; a door shut after the plan was drawn; a drag round a corner against a tap on the same square; a refused Next turn, and one whose connection drops, that leave the marker, the place and the clock where they were; one Undo that takes back the marker, the dark, the place, the clock and the lights, and gives back the plan; an old `spiked` door that stays open; a plan left for the next turn; Advance time with a plan waiting. Every door state with every button of SB21's table, and Block then Unblock from each.
 - **Timers and votes with a clock:** the tests set the time; none waits. The cases: a vote ended by the last ballot, by the clock, and by two devices at once (one result); a ballot after the end; a pause longer than the time left; a player who tries to pause.
 - **Rules in order get a pair of cases** where the wrong order gives another answer: the way of exploring up the chain, and a GM's override against a mark on the same place; the narrowest encounter rule; the narrowest switch; roll back's stop.
 - **Layout checks** at 1180, 1024, 820 upright, 1440 and 375, light and dark, for the frames named in the Solution, opened in the app's own screens and never from the gallery. Each checks: words not cut, 44 px targets, one glow, text contrast. Messy data: a caller called "Bartholomew Underhill", "Freezing fog", session 12, turn 148, day 999.
@@ -357,6 +465,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - Charter votes, titles and the company (M8).
 - One read of the Scene for each viewer (architecture candidate 6).
 - The new sheets of Grant XP and Split party: only their place in the menu changes.
+- How the party moves in the wilderness, on water and from point to point: on hold (Francis, 2026-12-22 16:16 UTC for the first two; the third was never walked). A session on what the log keeps (pts-3).
 
 ## Further Notes
 
@@ -379,9 +488,40 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - Dropping "Set the time" means that a wrong clock is fixed with Advance time and roll back only.
 - Old shown texts do not carry over to the new player card (SB3).
 
+### Readings on dungeon movement (no word from Francis; built this way, and he can change each at sitting C)
+
+Francis was told readings 1 to 9 on 2026-12-22. Readings 10 to 17 come from writing and reviewing this spec, and he has not seen them, except the door table of 15.
+
+| # | Reading | Row |
+|---|---|---|
+| 1 | "Advance time" (today's "Advance by" too) moves the clock and carries out no plan; only Next turn moves the party | SB10, SB20 |
+| 2 | No toast with Undo on any Next turn, the Scene advance loop's built one included (he said it on one picture); a refused one still says why | SB10 |
+| 3 | Players and the caller see the line they sent, not the GM's plan | SB23 |
+| 4 | Only an open or a broken door lets the marker and the light through | SB21 |
+| 5 | "Secret" is the built `way.reveal`, one store. Corrected after he was told: an old "spiked" reads as open, not as blocked, because it means spiked open | SB21 |
+| 6 | A corridor behind a secret door stays dark when the whole level is shown; Reveal shows the door only, not the room behind it | SB20, SB21 |
+| 7 | The chosen stair joins the plan, Next turn carries it out, it costs one square, the map closes | SB22 |
+| 8 | In the dark a player's line is the finger's own, and stops only at a door that players can see | SB23 |
+| 9 | "What do you do?" and Player Actions have no place in any way of exploring; a place's own activities are not shown; the players' time tile and Split party leave the players' page | SB14 |
+| 10 | The map file's own mark "this door is closed" is not the source of pts-19: only the pack's words are | SB20, SB21 |
+| 11 | The Rules tile: the hat is a picture and not a button; Region opens on Knowledge; the two switches stand on its Rules tab; the players' tiles keep their names | SB8 |
+| 12 | The caller is not told that the GM cleared the suggested line | SB20 |
+| 13 | On the players' map a door changes its look only when the group has it in sight, not when the GM taps | SB21 |
+| 14 | A room that the party only walks through counts as entered, and gets its number | SB21 |
+| 15 | The rows of the door table that no ruling names, and the two Lock rules marked there. He read the table and did not object | SB21 |
+| 16 | A player who draws a line to a stair says aloud whether up or down | SB23 |
+| 17 | A tap on a square draws the shortest way, round shut doors; Undo and roll back give the plan back; no book icon where the pack has no such rule | SB20, SB21 |
+
+**Waits for Francis's yes** (nothing that a person can see is built before it; the data, the rules and the tests may go first):
+- Drawn, no separate yes: 97-G61 (the guide), 97-G62 (the stop at a wall), 97-G63 (the door pop-up, with the book icon), 97-G67 (the Rules tile open), 97-G68 (Region), 97-P32 (a player's line), 97-P34 (after Suggest to GM).
+- Not drawn: the foot with no plan; the door pop-up in the five states other than Locked; what the pop-up does after a tap; more levels than fit the line; a broken door for the GM.
+
+**Not asked, taken as the simplest:** a hidden part with its own stair from another level counts as reachable only once the party has used that stair, or it stands in a part already reachable. "Suggest to Caller" and "Suggest to GM" are the words on the dungeon map; the other suggestion buttons keep the words of 97-P14 to P16.
+
 ### Order and size
 - **First:** SB1, SB2 and M1. Then SB3. Then the rest side by side where they share no file. The rows that need `SceneTime.tsx` (SB2, SB7, SB10, SB11) run one after the other, after the Scene advance loop.
+- **The dungeon map:** M10 and M11 first (PC), then SB20 with SB21 and SB22 after SB2 and SB10's Next turn, then SB23 after SB16. #1785 can go to `main` before all of them.
 - **SB18 last.** The old Scene stays until the new one covers it, so the branch is always playable.
-- **Tickets, estimate:** 18 low, 22 likely, 29 high; 9 of them are on the PC for their migration. Several rows are two tickets: the PC's database part, then the cloud's screen part.
+- **Tickets, estimate** (written before SB20 to SB23): 18 low, 22 likely, 29 high; 9 of them are on the PC for their migration. Several rows are two tickets: the PC's database part, then the cloud's screen part.
 - **The branch lives long.** It cannot merge to `main` before the packs are rebuilt, and the order says that loop 3 starts "after" this one. Read as: loop 3 starts when this loop passes sitting C on its branch, and both go live together. The driver merges `main` into the branch after each group of tickets, so that the branch does not drift.
 - **Not checked at this step:** the wireframe with a screen reader; drag on a real iPad; how the page reads with a long real place text. The first ticket of SB3 checks the last with the longest invented text.
