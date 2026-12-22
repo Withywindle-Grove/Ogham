@@ -6,4 +6,5 @@ Old pieces that nothing live cites. Never edit one; never cite one as a rule. Th
 |---|---|---|
 | `DOCS-UPDATE-2026-10-18.md` | A proposed docs update for the private test pack, approved and applied to `docs/` | 2026-10-18 |
 | `wireframes/` | Concept wireframes from before the R1 design of record (`docs/design/r1/`) | 2026-10-17 |
+| `project-instructions.md` | The instructions of the old claude.ai planning Project; the live ones: `.claude/project-instructions.md` | 2026-12-06 |
 | `design-and-build-loop.md` | A diagram of the design-and-build loop through the claude.ai Project; the loop now: `CLAUDE.md`, The build loop | 2026-10-30 |

@@ -36,7 +36,9 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 | Edit character / companion | ✅ | ✅ own | — | view |
 | Change one of the rules set's own figures (the pack's scores, Max HP, the level) on an approved character (the full sheet's Edit; plan m5b-sheet-revised B, ruled 2026-11-08; enforced by the database): the player asks (Send to the GM) and takes it back while it waits; the GM approves or refuses with a reason; details and the GM's own fields save at once; the GM's own edits apply at once; only the GM and the character's player read the requests | ✅ approve, refuse | ✅ own: ask, take back | — | — |
 | See a character's personal purse | ✅ | ✅ own | — | ❌ hidden |
-| Adjust personal purse | ✅ | ✅ own | — | — |
+| Add coin to a character's purse or the Party stash, or take coin out of play (`purse.add`, `purse.remove`) | ✅ | — | — | — |
+| Spend coin, or give it to another character or the stash (`purse.spend`, `purse.give`) | — (the GM takes it out or moves it) | ✅ own | — | — |
+| Take coin from the Party stash, or from a Down or dead character's purse (`purse.take`) | ✅ from any purse to a character's | ✅ into their own | — | — |
 | See a character's alignment (ruled 2026-11-02; the setting's `alignmentVisibility`, 07) | ✅ | ✅ own | — | view when the setting says `all` (default); ❌ hidden when `owner` (the log line a give writes for an alignment copy is read by the new owner and the GM only, gv-1, `design/rulings/dec-night-2026-11-14.md`) |
 | Add / edit / roll back party ledger entries | ✅ | ✅ | ✅ | ✅ (all logged, rollback available) |
 | Split Loot | ✅ | — | Treasurer (from M8) | — (until M8 any player can send the GM a draft; M7b-1) |
