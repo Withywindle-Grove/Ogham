@@ -7,7 +7,7 @@ supersedes: parts of docs/design/rulings/dungeon-exploration-a-2026-12-10.md, fo
 
 # What players do in a turn, and dungeon movement (2026-12-22)
 
-Francis ruled this step by step, 13:36 to 16:17 UTC, on pictures and cards. His words and the pictures in their order: the private notes repository, `scratch/scene-build/players-turn/` (`FLOW.md`, `MOVEMENT.md`). The frames: page 97, 97-G60 to G69 and 97-P31 to P35. How each thing works: `docs/specs/scene-build.md`.
+Francis ruled this step by step, 13:36 to 16:26 UTC, on pictures and cards. His words and the pictures in their order: the private notes repository, `scratch/scene-build/players-turn/` (`FLOW.md`, `MOVEMENT.md`). The frames: page 97, 97-G60 to G69 and 97-P31 to P35. How each thing works: `docs/specs/scene-build.md`.
 
 ## Rulings
 
@@ -46,7 +46,7 @@ Francis ruled this step by step, 13:36 to 16:17 UTC, on pictures and cards. His 
 
 ## Not ruled
 
-Nine readings of Claude's were told to Francis, and he has not answered them. Seven more come from writing the spec. All stand, with the pictures that wait for his yes, in the spec: `docs/specs/scene-build.md`, "Readings on dungeon movement". A reading is not a ruling: Francis can change each at sitting C.
+Nine readings of Claude's were told to Francis, and he has not answered them. Eight more come from writing the spec. All stand, with the pictures that wait for his yes, in the spec: `docs/specs/scene-build.md`, "Readings on dungeon movement". A reading is not a ruling: Francis can change each at sitting C.
 
 ## What this replaces, on the new Scene
 
