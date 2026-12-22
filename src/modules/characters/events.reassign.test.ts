@@ -3,11 +3,11 @@
 //   Purpose: the line is worded for its reader: the GM ("You gave Ash to Sam."), the player who has it now ("Your GM
 //   gave you Ash."), the player who had it ("Your GM gave Wren to Robin.", "Your GM took Wren back."), anyone else
 //   by the GM's name; the active-character line the give wrote in the same request does not take over the line.
-// The line is the characters module's now (LW9, #1524), read through the app's registry; this file moves beside it
-// when a test file can be removed (LW12).
+// The line is the characters module's (LW9, #1524), read through the app's registry; this file moved here from src/core
+// (#1552).
 import { describe, expect, it } from 'vitest';
-import { createAppRegistry } from '../app/commandRegistry.ts';
-import { describeEntry, groupEntries, type LogEvent, type LogNames } from './events.ts';
+import { createAppRegistry } from '../../app/commandRegistry.ts';
+import { describeEntry, groupEntries, type LogEvent, type LogNames } from '../../core/events.ts';
 
 const registry = createAppRegistry();
 

@@ -3,9 +3,9 @@
 // (public.log_names' `status_truths`, read under the GM table's own rule: supabase/tests/kg2-secret-statuses.test.ts);
 // these tests check the words made from what each device gets. Invented: "Fen lure", which players see as "Restless".
 import { describe, expect, it } from 'vitest';
-import type { Db } from './supabase.ts';
-import { describeEntry, groupEntries, loadLogNames, type LogEvent, type LogNames } from './events.ts';
-import { createAppRegistry } from '../app/commandRegistry.ts';
+import type { Db } from '../../core/supabase.ts';
+import { describeEntry, groupEntries, loadLogNames, type LogEvent, type LogNames } from '../../core/events.ts';
+import { createAppRegistry } from '../../app/commandRegistry.ts';
 
 // The app's registry, as the log screen reads with it: a status's put-on line is the expedition module's (LW6, #1521).
 const registry = createAppRegistry();
