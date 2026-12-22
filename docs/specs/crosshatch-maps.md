@@ -7,6 +7,7 @@ gaps: G-319 (docs/11-modelling-gaps.md)
 mockups: december/98-crosshatch-maps.html, frames 98-1 to 98-5, approved 2026-12-22 (Francis); 98-P1 and 98-P2, approved 2026-12-22 (Claude, phone). The sheet round the map is page 97's (97-G60, 97-P31, 97-H21, 97-Q14)
 migrations: one, CM3, on Home One
 order: after the new Scene's dungeon map (#1790 to #1794) and PR 1809 (#1785). CM1 and CM2 can start before them
+parent: #1820
 tickets: (after sitting B)
 ---
 
