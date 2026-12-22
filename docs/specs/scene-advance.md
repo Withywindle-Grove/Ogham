@@ -1,12 +1,12 @@
 ---
-status: draft for sitting B (written 2026-12-21 by `/to-spec`, typed by Francis 23:18 UTC)
+status: building (Francis typed /implement-spec 2026-12-22 03:12 UTC)
 loop: the Scene advance in the expedition module (architecture pass 6, candidate 3)
 rulings: ap6-4, ap6-5, ap6-8 (`docs/design/rulings/arch-pass-6-2026-12-20.md`); arch1-14 (the first ticket maps the effects and changes no code); ap5-1 (the step plan, built)
 intent: docs/intents/2026-12-20-arch-scene-advance.md
 mockups: none: data and logic only. The Scene's layout pictures stay identical; that is the proof.
 migrations: none
 order: its blocker is met (the log-words loop, PR 1540, is on `main` since 2026-12-21 20:40 UTC). It merges before the Scene build's tickets that change `src/app/SceneTime.tsx`.
-tickets: (from /to-tickets)
+tickets: #1637, #1638, #1639, #1640, #1641 (filed 2026-12-22 after Francis approved the breakdown on a card; native blocked-by links)
 ---
 
 # Spec: the Scene advance in the expedition module
