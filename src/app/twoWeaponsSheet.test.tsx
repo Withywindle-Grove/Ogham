@@ -162,7 +162,7 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
   });
 
   // Purpose 6.
-  it.fails('the warning’s offer takes off the spear only: a hook that fits beside the knife stays in hand', async () => {
+  it('the warning’s offer takes off the spear only: a hook that fits beside the knife stays in hand', async () => {
     const spear = lineOf('line-p1-spear');
     world.tables.inventory_lines.push({ ...spear, id: 'line-p1-hook', name: 'Boat hook', pinned: false, source_pack_id: null, source_entry_id: null });
     world.tables.library_entries.push({ id: 'entry-warn-crowded', pack_id: 'pack-p1-fen', kind: 'hook', pack_entry_id: 'warn-crowded', name: 'warn-crowded', data: { id: 'warn-crowded', name: 'warn-crowded', kind: 'warn', when: 'equip', test: 'equipped.hand != null', message: 'The hands are full.', offer: 'swap' } });

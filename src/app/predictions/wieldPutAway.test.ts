@@ -129,7 +129,7 @@ describe('Wield at once with a put-away (#1064)', () => {
   });
 
   // Purpose 4.
-  it.fails('shows Equip anyway and its put-away at once, and the toast’s Undo puts both back at once', async () => {
+  it('shows Equip anyway and its put-away at once, and the toast’s Undo puts both back at once', async () => {
     const tap = runCommand(registry, db(), sam, equipAnyway, { line: line('spear', 1), lines: shownLines() });
     const atOnce = { spear: shownOf('spear')!.equipped, knife: shownOf('knife')!.equipped };
     expect(await tap).toMatchObject({ ok: true });
@@ -142,7 +142,7 @@ describe('Wield at once with a put-away (#1064)', () => {
   });
 
   // Purpose 5.
-  it.fails('sends Equip anyway while a tap on a put-away line waits, with nothing refused and two hands kept', async () => {
+  it('sends Equip anyway while a tap on a put-away line waits, with nothing refused and two hands kept', async () => {
     const axe = runCommand(registry, db(), sam, equipItem, { line: line('axe', 1), equipped: true, lines: shownLines() });
     const spear = runCommand(registry, db(), sam, equipAnyway, { line: line('spear', shownOf('spear')!.version), lines: shownLines() });
     expect(await axe).toMatchObject({ ok: true });

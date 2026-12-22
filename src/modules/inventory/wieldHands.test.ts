@@ -88,7 +88,7 @@ describe('the equip plan and two hands (fx3-11, LR-12)', () => {
   });
 
   // Purpose 6.
-  it.fails.each([
+  it.each([
     { first: 'a two-handed maul', firstHands: 2, hands: 1, away: [], words: 'Boat hook in hand' },
     { first: 'a one-handed spear', firstHands: 1, hands: 1, away: [], words: 'Boat hook in hand' },
   ])('counts no hands for $first the offer took off first: the knife stays', ({ firstHands, hands, away, words }) => {

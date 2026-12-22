@@ -7,7 +7,7 @@ import { MOVE_ON_WORDS, WAY_LOG_WORDS } from './moveWords.ts';
 import { isJoin } from './undo.ts';
 import type { UndoKinds } from './commands.ts';
 import { chargeUnitOf } from './chargeUnit.ts';
-import { possessive, shownPlaceName, STASH_NAME, withThe } from './nameWords.ts';
+import { listWords as namesInWords, possessive, shownPlaceName, STASH_NAME, withThe } from './nameWords.ts';
 
 export interface LogEvent {
   id: string;
@@ -560,8 +560,7 @@ const changedWords = (values: Record<string, unknown>) =>
     .map(([, word]) => word);
 
 function listWords(words: string[]): string {
-  if (words.length <= 1) return words[0] ?? 'details';
-  return `${words.slice(0, -1).join(', ')} and ${words.at(-1)!}`;
+  return words.length === 0 ? 'details' : namesInWords(words);
 }
 
 // K22b: the words of a told fact (pictures 6 of K22h and 4 of K22c). A tell changes one line; the facts it told are the

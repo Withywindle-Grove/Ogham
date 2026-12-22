@@ -226,7 +226,7 @@ describe('Gear (cr-14)', () => {
   // Purpose (#1016; sc-3, sc-4): the count screen's In hand follows the two-hands rule: a third weapon bought into the
   // hands puts the others away, the toast says so, and each way back (the toast's Undo, Undo last, the log's Undo of
   // the put-on) brings back what was in hand. A second weapon that fits puts nothing away.
-  it.fails.each(['the toast’s Undo', 'Undo last', 'the log’s Undo'] as const)('a third weapon bought In hand puts the others away, and %s brings them back', async (door) => {
+  it.each(['the toast’s Undo', 'Undo last', 'the log’s Undo'] as const)('a third weapon bought In hand puts the others away, and %s brings them back', async (door) => {
     const { campaign, me } = fenWorld();
     for (const [id, name] of [['bog-dart', 'Bog dart'], ['eel-dart', 'Eel dart']] as const)
       world.tables.library_entries.push({ id: `entry-item-${id}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'weapon', slot: 'hand', stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
