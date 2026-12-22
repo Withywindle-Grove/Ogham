@@ -115,23 +115,23 @@ describe('stored lines of a pack Update that name something hidden become the GM
     expect(before.gm).toEqual(Object.keys(PACKS).sort());
   });
 
-  it.fails('#1719:a player reads no line that names a condition whose name is secret', () => {
+  it('#1719:a player reads no line that names a condition whose name is secret', () => {
     expect(after.player).not.toContain('Secret name');
   });
 
-  it.fails('#1719:a player reads no line that names a condition whose notes are secret', () => {
+  it('#1719:a player reads no line that names a condition whose notes are secret', () => {
     expect(after.player).not.toContain('Secret notes');
   });
 
-  it.fails('#1719:a player reads no line that names a patch on a masked item', () => {
+  it('#1719:a player reads no line that names a patch on a masked item', () => {
     expect(after.player).not.toContain('Patch on a masked item');
   });
 
-  it.fails('#1719:a player reads no line that names a patch on another entry’s hidden field', () => {
+  it('#1719:a player reads no line that names a patch on another entry’s hidden field', () => {
     expect(after.player).not.toContain('Patch on a hidden field');
   });
 
-  it.fails('#1719:a player reads no line that names a patch changing what an entry keeps hidden', () => {
+  it('#1719:a player reads no line that names a patch changing what an entry keeps hidden', () => {
     expect(after.player).not.toContain('Patch on what is hidden');
   });
 
