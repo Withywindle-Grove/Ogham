@@ -46,7 +46,6 @@ export const NO_LOG_UNDO_TEST_YET = {
   'invite.redeem': WAITING,
   'invite.revoke': WAITING,
   'member.setActiveCharacter': WAITING,
-  'note.edit': WAITING,
   'rest.taken': WAITING,
   'rules.setOptions': WAITING,
   'time.downtime': WAITING,
