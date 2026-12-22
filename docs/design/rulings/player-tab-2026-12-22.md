@@ -23,6 +23,10 @@ This file gives the end state. An id keeps its number from the sitting; where a 
 | Right | Scores and Saves, each with the book icon that opens its rule whole; the star line, the pinned traits, the three parent tiles |
 | Foot, left | The level tile; Load with its bar; a tap opens the Pack (ptb-1; ptb-25: "this should take the player to the pack tab") |
 
+## Other sizes and the GM
+
+The GM's view, the upright tablet, the PC, the phone, a page with nothing pinned and a tap on a grey tile: "approved" (Francis, 20:39 UTC, on pictures). Page 99 says how each is laid out.
+
 ## Left and right
 
 - **ptb-22, ptb-24** "At hand should always show, and everything else shows when pinned, agreed." **Left** is what a character spends, does, wears or has for a time. **Right** is what is intrinsic.
@@ -105,7 +109,6 @@ Not rulings: Francis can change each at sitting C.
 - In Details the player's own words (name, looks, party) stand below a thin line, and a row shows only when the character has the thing.
 - A patron's `cult` and `statBlockId` stay with the GM (07, Patrons).
 - A dead present character, or none, also needs the GM's yes for a switch. A character the GM approves during the adventure, for a player who has none, needs no second yes. A request still open when the expedition ends takes effect then.
-- The phone, the upright tablet, the PC and the GM's view: page 99.
 
 ## For the spec
 
