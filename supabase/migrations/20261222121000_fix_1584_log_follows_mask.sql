@@ -16,8 +16,8 @@
 --      the pack; and a patch is judged again once the entries that came with it are written (#1232). Same signature,
 --      same security settings and grants; nothing else differs. private.log_pack_update is unchanged.
 --   5. Lines already stored that name a masked item, a secret condition or a patch players may not read (#1635, #1719)
---      become the GM's, and so do the lines of a homebrew condition with a secret part (#1722): public.events.audience
---      only, no value removed.
+--      become the GM's, and so do the lines of a homebrew condition with a secret part (#1722) and of a homebrew patch
+--      players may not read (#1723): public.events.audience only, no value removed.
 -- "For sale" is read as before, on the row as it is now: an item put on sale is still announced.
 -- Drops, renames and deletes no data; no table, column, read rule or existing grant changes.
 
@@ -348,6 +348,43 @@ with conditions as (
 update public.events e set audience = 'gm'
 from secret s
 where e.target_table = 'library_entries' and e.audience <> 'gm' and e.campaign_id = s.campaign_id and e.target_id = s.target_id;
+
+-- A homebrew patch's lines (#1723): they hold the ids the patch reaches. The log's writer has asked what a patch reaches
+-- since 20261111110000, and about a secret condition named by id since 20261212050000; the lines stored before stayed
+-- everyone's. All of a patch's lines become the GM's when any version of it, in a line or stored now, is one players may
+-- not read by the questions a new line asks, under the campaign's setting rules today; or names a homebrew condition with a
+-- line that is the GM's (one that has or had a secret part: the statement above has just closed them), as that condition
+-- may be gone or opened since. A line of a change holds only what changed, so the kind and the pack are not read from it.
+-- realtime-ok: as above, and only the lines of homebrew patches players may not read change, once each.
+with patches as (
+  select e.campaign_id, e.target_id from public.events e where e.target_table = 'library_entries'
+  group by 1, 2
+  having bool_or(coalesce(e.after ->> 'kind', e.before ->> 'kind') = 'patch')
+    or exists (select 1 from public.library_entries x where x.id = e.target_id and x.kind = 'patch')
+), once_secret as materialized (
+  select distinct e.campaign_id, coalesce(x.pack_entry_id, e.after ->> 'pack_entry_id', e.before ->> 'pack_entry_id') as entry_id
+  from public.events e left join public.library_entries x on x.id = e.target_id
+  where e.target_table = 'library_entries' and e.audience = 'gm'
+    and coalesce(x.kind, e.after ->> 'kind', e.before ->> 'kind') = 'condition'
+), versions as (
+  select p.campaign_id, p.target_id, v.data
+  from patches p
+  join public.events e on e.campaign_id = p.campaign_id and e.target_id = p.target_id and e.target_table = 'library_entries'
+  cross join lateral (values (e.before -> 'data'), (e.after -> 'data')) v(data)
+  where jsonb_typeof(v.data) = 'object'
+  union
+  select p.campaign_id, p.target_id, private.entry_whole(x.id) from patches p join public.library_entries x on x.id = p.target_id
+), closed as materialized (
+  select distinct v.campaign_id, v.target_id
+  from versions v left join public.packs home on home.campaign_id = v.campaign_id
+  where not private.player_facing_entry('patch', v.data)
+    or not private.patch_open_to_all(home.id, v.data)
+    or (v.data -> 'match' ->> 'kind' = 'condition' and exists (
+      select 1 from once_secret s where s.campaign_id = v.campaign_id and s.entry_id = any (private.patch_ids(v.data))))
+)
+update public.events e set audience = 'gm'
+from closed c
+where e.target_table = 'library_entries' and e.audience <> 'gm' and e.campaign_id = c.campaign_id and e.target_id = c.target_id;
 
 -- A pack Update's players' line becomes the GM's, whole, when it names an item of its pack that is masked. The pack is
 -- the one the line's link still points to, or one of the same name and the same owner (a pack taken off a campaign and put
