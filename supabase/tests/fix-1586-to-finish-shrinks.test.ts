@@ -61,7 +61,7 @@ afterAll(async () => {
 describe('1. the owner of an approved character adds no step', () => {
   // Purpose (#1586; hard rule 3): the owner of an approved character with nothing to finish can't put First spells on
   // the list, and so can't change the spell book afterwards; the record and the book stay as they were.
-  it.fails('refuses First spells on a record with no list, and the spell book after it', async () => {
+  it('refuses First spells on a record with no list, and the spell book after it', async () => {
     const sedge = await hero();
     const list = await sedge.writeList(world.playerA, ['spells']);
     const book = await sedge.writeBook(world.playerA, ['glimmer', 'mire-grip']);
@@ -71,7 +71,7 @@ describe('1. the owner of an approved character adds no step', () => {
 
   // Purpose (#1586): it is the names that are compared, not how many there are: a step is refused on an empty list,
   // beside the steps still there, in the place of one of them, and where the saved value is no list at all.
-  it.fails('refuses a new step beside the old ones, in the place of one, or where the saved value is no list', async () => {
+  it('refuses a new step beside the old ones, in the place of one, or where the saved value is no list', async () => {
     const said: Record<string, string> = {};
     for (const [name, was, next] of [
       ['on an empty list', [], ['spells']],
@@ -94,7 +94,7 @@ describe('1. the owner of an approved character adds no step', () => {
 
   // Purpose (#1586; hard rule 4): an Undo is held to the same rule as any other change: once approved, the owner can't
   // undo a finished First spells back onto the list, whether it was finished before the approval or after; the GM can.
-  it.fails("refuses the owner's Undo of a finished step, and lets the GM's through", async () => {
+  it("refuses the owner's Undo of a finished step, and lets the GM's through", async () => {
     const said: unknown[] = [];
     for (const finishedWhile of ['pending', 'approved'] as const) {
       const sedge = await hero(['spells'], finishedWhile);
