@@ -19,6 +19,7 @@ import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
 import { delayed, menu, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
+import { readyToGive } from './perf-give.mjs';
 
 export { envFromStatus };
 import { timeRead } from './perf-read-time.mjs';
@@ -282,11 +283,9 @@ async function drive({ devices, quiet }, home, world) {
   await quiet('Next turn');
 
   const moveAt = Date.now();
-  await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-  await packer.getByRole('button', { name: 'Give to', exact: true }).click();
   const gave = packer.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`));
-  const give = () => packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` }).getByRole('button', { name: /^Give to / }).first().click();
-  shown.push(...(await timeTap(packer, give, [{ mark: gave, step: { step: 'give', words: 'Give an item', kind: 'tap', device: 'pack-1', screen: 'pack-tab' } }])));
+  const give = await readyToGive(packer, GIVEN_ITEM);
+  shown.push(...(await timeTap(packer, () => give.click(), [{ mark: gave, step: { step: 'give', words: 'Give an item', kind: 'tap', device: 'pack-1', screen: 'pack-tab' } }])));
   await gave.first().waitFor({ timeout: 30_000 });
   await quiet('the move');
   // Each screen opened again (spd-2), timed only: its requests are counted in no phase.

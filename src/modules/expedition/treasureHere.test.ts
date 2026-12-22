@@ -90,6 +90,11 @@ describe('the words (#1672, 97-G27)', () => {
     expect(giveTitle(doll, 1)).toBe('Give a rag doll');
   });
 
+  // Purpose (pk-5): the title's count is of single pieces, so a bundle's title says what they come from, whole or broken.
+  it('titles a bundle by its pieces', () => {
+    expect([12, 7].map((n) => giveTitle(stack('3:thing'), n))).toEqual(['Give 12 from torches (6)', 'Give 7 from torches (6)']);
+  });
+
   // Purpose: a bundle counts its single pieces once some of them go (KG-6): 7 of 12 torches are not "7 torches (6)".
   it('counts a bundle in pieces once it is broken', () => {
     expect(stackWords(stack('3:thing'), 7)).toBe('torches (6) ×7');

@@ -1,7 +1,8 @@
 // The one Give sheet (srp-8; docs/specs/scene-build.md, SB9; page 97, 97-G27, approved 2026-12-21; #1672): who gets it,
 // for a thing in a pack, treasure at a place and what a person there carries. The party, hirelings, animal companions
-// and "Someone else" as rows with circles; Send to party stash; Give. A stack of two or more asks how many first, all
-// of it unless changed. The sheet only asks: each caller runs its own command and shows its own toast.
+// and "Someone else" as rows with circles; Send to party stash; Give. A stack of two or more has its count in the title,
+// all of it unless changed (pk-5, Francis, 2026-12-22). The sheet only asks: each caller runs its own command and shows
+// its own toast.
 import { createContext, useId, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -10,7 +11,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
-import { aboveStackedFoot, ActionBar, Chip, TypedStepper } from '../ui/parts.tsx';
+import { aboveStackedFoot, ActionBar, TypedStepper } from '../ui/parts.tsx';
 import { PersonRow, PersonRows } from '../ui/PersonRows.tsx';
 import { rememberPlace, rememberedPlace } from './lastPlace.ts';
 import { circleInitials } from './partyCircles.ts';
@@ -18,6 +19,12 @@ import { Portrait } from './Portrait.tsx';
 import './GiveSheet.css';
 
 const OTHER = '__other__';
+
+/** A stack's title without its verb and its count, which the title's stepper shows: "storm flasks", "Reed arrows". */
+const besideCount = (title: string) => {
+  const said = title.replace(/^Give /, '');
+  return / ×[\d,]+$/.test(said) ? said.replace(/ ×[\d,]+$/, '') : said.replace(/^[\d,]+ /, '');
+};
 
 /** The party first, then hirelings, animal companions and anything else that carries, each in the order given. */
 const RANK: Record<string, number> = { pc: 0, hireling: 1, animal: 2 };
@@ -49,11 +56,11 @@ export function GiveSheet({
 }: {
   db: Db;
   campaignId: string;
-  /** The title, naming what is given: "Give the silver ring", "Give 5 storm flasks". */
+  /** The title, naming what is given: "Give the silver ring", "Give 5 storm flasks", "Give Reed arrows ×18". */
   titleOf: (qty: number) => string;
   /** What goes, said once, where the title can't name it all (everything a person carries). */
   words?: string;
-  /** How many there are; two or more ask how many. */
+  /** How many there are; two or more have the count in the title, to step or type. */
   of?: number;
   /** The kind of thing, for who got the last one on this device. */
   remember: string;
@@ -103,15 +110,18 @@ export function GiveSheet({
     onGive(count, to);
   });
 
+  const title = titleOf(qty ?? of);
+  const counted = (
+    <div className="dialog__title dialog__title--large give-sheet__title">
+      Give
+      <TypedStepper id={`${id}-count`} label="How many" value={typed ?? String(of)} onChange={setTyped} onStep={step} wide={of > 999} />
+      <span className="give-sheet__thing">{besideCount(title)}</span>
+    </div>
+  );
+
   return (
-    <Dialog label={titleOf(qty ?? of)} largeTitle onClose={onClose}>
+    <Dialog label={title} largeTitle firstRow={of > 1 ? counted : undefined} onClose={onClose}>
       {words && <p className="hoard-sheet__words">{words}</p>}
-      {of > 1 && (
-        <div className="give-sheet__count">
-          <TypedStepper id={`${id}-count`} label="How many" value={typed ?? String(of)} onChange={setTyped} onStep={step} />
-          <Chip onClick={() => setTyped(null)}>All {of.toLocaleString('en')}</Chip>
-        </div>
-      )}
       {order.length === 0 && !onSomeoneElse ? (
         // #1133 C-65 (Francis, 2026-12-19): the fact alone; Send to party stash says the rest.
         <p>No character can take it yet.</p>

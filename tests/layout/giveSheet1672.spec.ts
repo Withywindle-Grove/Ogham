@@ -5,7 +5,7 @@
 //   97-G27. Each person a row with a circle, two columns from a tablet up and one on a phone; a dashed circle for the
 //        hireling, the animal and Someone else; the chosen row in the accent's edge; Send to party stash, then Give, the
 //        one accent, side by side (one above the other on a phone), in view as the sheet opens and scrolled to its end.
-//        The title is ink. A stack asks how many, all of it at first.
+//        The title is ink. A stack's title holds the count between − and +, all of it at first (pk-5, 2026-12-22).
 //   Someone else: the name field and the foot are both in view once it is chosen.
 //   97-G28. Every treasure at the place in a box, its hand 44 px or more at the right; the title in the accent; Send all
 //        to party stash the one accent. Something of 999 and long words wrap inside their box.
@@ -136,12 +136,25 @@ for (const size of SIZES) {
         await expectFoot(page, sheet, ['Send to party stash', 'Give'], phone);
       });
 
-      // Purpose: a stack of 999 asks how many, all of it at first; Someone else opens the name field, in view above the foot.
+      // Purpose (pk-5): a stack of 999 has its count in the title, all of it at first: Give, −, the figure and + on one line,
+      // each button 44 px, the thing after them; Someone else opens the name field, in view above the foot.
       test('97-G27 with a stack: how many, and someone else by name', async ({ page }) => {
         const list = await openWreck(page, scheme);
         await list.getByRole('button', { name: 'Give 999 iron nail' }).click();
         const sheet = page.getByRole('dialog', { name: 'Give 999 iron nail' });
         await expect(sheet.getByRole('textbox', { name: 'How many' })).toHaveValue('999');
+        const title = sheet.locator('.dialog__title');
+        const parts = await title.locator('button, input, .give-sheet__thing').evaluateAll((els) =>
+          els.map((el) => { const b = el.getBoundingClientRect(); return { x: b.x, right: b.right, mid: (b.top + b.bottom) / 2, bottom: b.bottom, w: b.width, h: b.height, cut: el.scrollWidth > el.clientWidth + 1 && el.tagName === 'INPUT' }; }),
+        );
+        const [less, figure, more, thing] = parts as [typeof parts[0], typeof parts[0], typeof parts[0], typeof parts[0]];
+        for (const button of [less, more]) expect(Math.min(button.w, button.h)).toBeGreaterThanOrEqual(43.5);
+        expect(figure.cut).toBe(false);
+        expect(less.right <= figure.x && figure.right <= more.x).toBe(true);
+        expect(Math.abs(less.mid - more.mid)).toBeLessThan(1);
+        // Beside them, or whole under them where the line is short.
+        expect(thing.x >= more.right || thing.mid > more.bottom).toBe(true);
+        expect(await titleColour(sheet)).toBe(await colourOf(page, '--ink'));
         await sheet.getByRole('radio', { name: 'Someone else' }).click();
         const field = sheet.getByLabel('Who or what gets it');
         await field.fill('A ferryman on the Low Fen');

@@ -37,7 +37,7 @@ for (const size of SIZES) {
         await openCard(page, scheme);
         await quiver(page).getByRole('button', { name: 'Quiver: give its things' }).click();
         await page.getByRole('dialog', { name: 'Treasure here' }).getByRole('button', { name: 'Give a quiver of reed arrows' }).click();
-        const sheet = page.getByRole('dialog', { name: 'Give a quiver of reed arrows' });
+        const sheet = page.getByRole('dialog', { name: 'Give 10 from a quiver of reed arrows' });
         await expect(sheet.getByRole('textbox', { name: 'How many' })).toHaveValue('10');
         // A sheet from the foot rises into place: the picture waits until it stands.
         await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));

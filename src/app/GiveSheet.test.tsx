@@ -3,7 +3,8 @@
 // words:
 //   1. Who is offered: the party, then hirelings, animal companions, then Someone else; coin to no animal companion.
 //   2. Nobody is chosen until the person chooses, and a tap on Give then says so; who got the last one is remembered.
-//   3. A stack asks how many: all of it unless changed, stepped or typed; a bad count is refused with its reason.
+//   3. A stack has its count in the title, "Give − 3 + dry rations" (pk-5, Francis, 2026-12-22): all of it unless
+//      changed, stepped or typed; a bad count is refused with its reason.
 //   4. Someone else needs a name; Send to party stash needs no one chosen.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -120,13 +121,18 @@ describe('someone else, and the stash', () => {
 describe('how many', () => {
   const count = () => screen.getByLabelText<HTMLInputElement>('How many');
 
-  // Purpose: one thing asks nothing; a stack starts at all of it, and its title says how many go.
-  it('asks only for a stack, starting at all of it', async () => {
+  const title = () => screen.getByRole('dialog').querySelector<HTMLElement>('.dialog__title')!;
+
+  // Purpose: one thing has a plain title; a stack's holds the count, all of it at first, and says how many go.
+  it('counts only a stack, in its title, starting at all of it', async () => {
     draw();
     expect(screen.queryByLabelText('How many')).toBeNull();
+    expect(title().textContent).toBe('Give the silver ring');
     cleanup();
     const { onStash } = draw({ of: 12 });
     expect(count().value).toBe('12');
+    expect(title().contains(count())).toBe(true);
+    expect(title().textContent).toBe('Givestorm flasks');
     expect(screen.getByRole('dialog', { name: 'Give 12 storm flasks' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Lower How many' }));
     expect(screen.getByRole('dialog', { name: 'Give 11 storm flasks' })).toBeTruthy();
@@ -134,17 +140,25 @@ describe('how many', () => {
     expect(onStash).toHaveBeenCalledWith(11);
   });
 
-  // Purpose: a heap can be typed (20 of 240), and All puts the whole heap back.
-  it('takes a typed count, and All', async () => {
+  // Purpose: a heap can be typed (20 of 240), not only stepped 220 times.
+  it('takes a typed count', async () => {
     const { onStash } = draw({ of: 240 });
     await userEvent.clear(count());
     await userEvent.type(count(), '20');
     await userEvent.click(screen.getByRole('button', { name: 'Send to party stash' }));
     expect(onStash).toHaveBeenLastCalledWith(20);
-    await userEvent.click(screen.getByRole('button', { name: 'All 240' }));
-    expect(count().value).toBe('240');
-    await userEvent.click(screen.getByRole('button', { name: 'Send to party stash' }));
-    expect(onStash).toHaveBeenLastCalledWith(240);
+  });
+
+  // Purpose: the count stands once in the title, wherever the caller's words put it: before the thing, after it as a
+  // pack writes it, with a thousands comma; a name that starts with a number keeps it.
+  it.each([
+    ['Give 1,240 herons', 1240, 'Giveherons'],
+    ['Give Reed arrows ×18', 18, 'GiveReed arrows'],
+    ['Give 10 span rope ×3', 3, 'Give10 span rope'],
+    ['Give 7 from a quiver of reed arrows', 7, 'Givefrom a quiver of reed arrows'],
+  ])('takes the count out of %s', (said, of, shown) => {
+    draw({ of, titleOf: () => said });
+    expect(title().textContent).toBe(shown);
   });
 
   // Purpose: 0, a word, or more than there is gives nothing and says why; so does a step past either end.
@@ -181,7 +195,6 @@ describe('how many', () => {
     );
     const { rerender } = render(sheet(12));
     rerender(sheet(7));
-    expect(within(screen.getByRole('dialog', { name: 'Give 7 storm flasks' })).getByRole('button', { name: 'All 7' })).toBeTruthy();
-    expect(count().value).toBe('7');
+    expect(within(screen.getByRole('dialog', { name: 'Give 7 storm flasks' })).getByLabelText<HTMLInputElement>('How many').value).toBe('7');
   });
 });

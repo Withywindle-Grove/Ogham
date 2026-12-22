@@ -76,8 +76,12 @@ export function stackWords(stack: TreasureStack, n: number = stack.left): string
   return count > 1 || (units.of > 1 && row.pieces === undefined) ? `${count} ${text}` : text;
 }
 
-/** The Give sheet's title: "Give the silver ring", "Give 5 storm flasks", "Give a rag doll". */
+/**
+ * The Give sheet's title: "Give the silver ring", "Give 5 storm flasks", "Give a rag doll". A bundle goes by its single
+ * pieces, all of it too, since the title's stepper counts them (pk-5): "Give 7 from a quiver of reed arrows".
+ */
 export function giveTitle(stack: GivableStack, n: number): string {
+  if (stack.kind === 'thing' && stack.row.pieces !== undefined && stack.left > 1) return `Give ${n} from ${inSentence(stack.row.text)}`;
   const said = stackWords(stack, n);
   return /^(\d|an? |the |some )/i.test(said) ? `Give ${said}` : `Give the ${said}`;
 }
