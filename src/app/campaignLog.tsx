@@ -99,6 +99,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       if (xpTimer) clearTimeout(xpTimer);
       xpTimer = setTimeout(() => setXpVersion((v) => v + 1), SETTLE);
     };
+    let heardLines: string[] = [];
     const listen = (joined: () => void) => {
       // Both channels are in: the log's and the rows'.
       const waitFor = new Set(['log', 'rows']);
@@ -106,14 +107,16 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         if (waitFor.delete(channel) && waitFor.size === 0) joined();
       };
       const stopLog = watchLog(db, campaignId, (event) => {
+        // Heard on both the old and the new channel while they change over on a return: taken once.
+        if (event?.id && heardLines.includes(event.id)) return;
+        if (event?.id) heardLines = [...heardLines.slice(-49), event.id];
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
         if (event?.targetTable && PARTY_XP_TABLES.has(event.targetTable)) bumpXp();
         if (event?.targetTable && LEVEL_TABLES.has(event.targetTable)) bumpLevel();
         const share = heardShareOf(event);
-        // Heard on both channels while they change over on a return: kept once.
-        if (share) setHeardShares((heard) => (heard.some((h) => h.id === share.id) ? heard : [...heard.slice(-19), share]));
+        if (share) setHeardShares((heard) => [...heard.slice(-19), share]);
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
         // A change to the setting rules still reloads: the kept copy was forgotten only now.
         if (!rules && isOwnRequest(event?.requestId)) return;

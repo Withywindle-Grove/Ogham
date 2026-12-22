@@ -262,6 +262,8 @@ describe('the campaign store (seam 2)', () => {
     expect(ticks.listeners()).toHaveLength(2);
     ticks.tick(4);
     expect(read.calls).toHaveLength(4);
+    vi.advanceTimersByTime(60_000);
+    expect(read.calls).toHaveLength(4);
     expect(ticks.listeners()).toHaveLength(1);
     vi.restoreAllMocks();
     stop();

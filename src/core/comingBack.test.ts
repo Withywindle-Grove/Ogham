@@ -2,7 +2,7 @@
 // One return to the app counts once (#1602), on a set clock. The stand-in's channels are numbered in the order they
 // are opened: `open` holds those not yet closed, `join(n)` says channel n is in.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listenAcrossReturns, REJOIN_SPREAD, RETURN_WINDOW } from './comingBack.ts';
+import { HAND_OVER, listenAcrossReturns, REJOIN_SPREAD, RETURN_WINDOW } from './comingBack.ts';
 
 let reads = 0;
 let opened: (() => void)[] = [];
@@ -57,6 +57,7 @@ describe('a return to the app', () => {
     visible();
     vi.advanceTimersByTime(REJOIN_SPREAD);
     join(3);
+    vi.advanceTimersByTime(HAND_OVER);
     expect(reads).toBe(2);
     expect([...open]).toEqual([3]);
   });
@@ -71,18 +72,36 @@ describe('a return to the app', () => {
     expect(opened).toHaveLength(2);
   });
 
-  // Purpose: a connection that never slept misses no change (review of PR 1622, Important 1): the old channel stays open
-  // through the wait and the join, and closes once the new one is in.
-  it('keeps the old channel open until the new one is in', () => {
+  // Purpose: a connection that never slept goes on hearing (review of PR 1622, Important 1): the old channel stays open
+  // through the wait, the join and the hand-over, for the new one can say it is in before the server sends it changes.
+  it('keeps the old channel open until a little after the new one is in', () => {
     visible();
     vi.advanceTimersByTime(60_000);
     expect([...open]).toEqual([1, 2]);
     join(2);
+    vi.advanceTimersByTime(HAND_OVER - 1);
+    expect([...open]).toEqual([1, 2]);
+    vi.advanceTimersByTime(1);
     expect([...open]).toEqual([2]);
     // The client can say it is in again after a reconnect of its own: nothing closes.
     join(2);
     join(1);
+    vi.advanceTimersByTime(HAND_OVER);
     expect([...open]).toEqual([2]);
+  });
+
+  // Purpose: a second return during the hand-over keeps the channel that is in, never the older one alone.
+  it('hands over again when a return comes during a hand-over', () => {
+    visible();
+    vi.advanceTimersByTime(1000);
+    join(2);
+    vi.advanceTimersByTime(1000);
+    visible();
+    vi.advanceTimersByTime(1000);
+    join(3);
+    expect([...open]).toEqual([2, 3]);
+    vi.advanceTimersByTime(HAND_OVER);
+    expect([...open]).toEqual([3]);
   });
 
   // Purpose: returns whose channels never get in do not pile up: the one still joining gives way to the next.
@@ -94,8 +113,10 @@ describe('a return to the app', () => {
     expect([...open]).toEqual([1, 3]);
     // A late word from the one that gave way changes nothing.
     join(2);
+    vi.advanceTimersByTime(HAND_OVER);
     expect([...open]).toEqual([1, 3]);
     join(3);
+    vi.advanceTimersByTime(HAND_OVER);
     expect([...open]).toEqual([3]);
   });
 
@@ -142,10 +163,16 @@ describe('a return to the app', () => {
     expect(opened).toHaveLength(1);
   });
 
-  // Purpose: a screen that closes just after a return leaves no channel behind, whether the rejoin waits or is joining.
-  it.each([0, 60_000])('closes every channel when it is stopped %i ms after a return, and hears nothing more', (after) => {
+  // Purpose: a screen that closes just after a return leaves no channel behind, whether the rejoin waits, is joining or
+  // is handing over.
+  it.each([
+    ['the rejoin waits', 0, false],
+    ['the new channel joins', 1000, false],
+    ['the old channel hands over', 1000, true],
+  ])('closes every channel when it is stopped while %s, and hears nothing more', (_when, after, isIn) => {
     visible();
     vi.advanceTimersByTime(after);
+    if (isIn) join(2);
     stop();
     expect(open.size).toBe(0);
     vi.advanceTimersByTime(60_000);

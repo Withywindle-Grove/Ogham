@@ -196,12 +196,12 @@ describe('the Log button in the top row', () => {
     }
   });
 
-  // Purpose (#1602; review of PR 1622, Important 1): an entry that arrives while the new channels wait or join is heard,
-  // and a share-out heard on both the old and the new channel is kept once.
+  // Purpose (#1602; review of PR 1622, Important 1): an entry that arrives before the new channels are in is heard, and
+  // a line heard on both the old and the new channel (a share-out) is taken once.
   it('hears an entry between a return and its new channels, and keeps a share-out heard twice once', () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const share = { new: { target_table: 'xp_shares', after: { id: 'share-1', actor_id: 'wren', given: 40 } } };
+    const share = { new: { id: 'line-1', target_table: 'xp_shares', after: { id: 'share-1', actor_id: 'wren', given: 40 } } };
     function Shares() {
       return <p>{useHeardShares().length} shares</p>;
     }
@@ -217,17 +217,19 @@ describe('the Log button in the top row', () => {
       // The rejoin waits (150 ms), then the new channels join (100 ms).
       act(() => arrive());
       act(() => {
-        vi.advanceTimersByTime(200);
+        vi.advanceTimersByTime(500);
       });
+      expect(screen.getByText('Reloaded 2 times')).toBeTruthy();
+      // The new channels are in, and the old ones still open beside them: both hear the share-out.
       expect(listeners.size).toBe(2);
       act(() => {
         for (const listener of listeners) listener(share);
       });
       act(() => {
-        vi.advanceTimersByTime(500);
+        vi.advanceTimersByTime(60_000);
       });
       expect(listeners.size).toBe(1);
-      expect(screen.getByText('Reloaded 2 times')).toBeTruthy();
+      expect(screen.getByText('Reloaded 3 times')).toBeTruthy();
       expect(screen.getByText('1 shares')).toBeTruthy();
     } finally {
       vi.restoreAllMocks();

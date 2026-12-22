@@ -6,23 +6,33 @@
 export const RETURN_WINDOW = 250;
 /** The channels are opened afresh after a random wait up to this long (ms), so devices unlocked together do not all join at once. */
 export const REJOIN_SPREAD = 300;
+/** How long the old channels stay open once the new ones have joined (ms): a channel can say so a moment before the server sends it changes. */
+export const HAND_OVER = 5000;
 
 /**
  * Listens now, and afresh once per return. `listen` opens the channels, calls `joined` once they are in (later, never
  * inside `listen` itself), and gives back what closes them. On a return, `back` runs at once, in the event itself, so
  * nothing (a tap) comes before the reload (pa-2); `listen` runs again after the random wait. The channels before stay
- * open until the new ones are in, so a connection that never slept misses nothing; a change may be heard on both.
- * Gives back the function that stops it all.
+ * open until HAND_OVER after the new ones are in, so a connection that never slept goes on hearing; a change may be
+ * heard on both. Gives back the function that stops it all.
  */
 export function listenAcrossReturns(listen: (joined: () => void) => () => void, back: () => void): () => void {
   let close = listen(() => undefined);
   // Closes the new channels while they are still joining; null when none are.
   let joining: (() => void) | null = null;
+  // The old channels, while they stay open beside the new ones.
+  let leaving: { close: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
+  const leave = () => {
+    if (leaving) clearTimeout(leaving.timer);
+    leaving?.close();
+    leaving = null;
+  };
   const rejoin = () => {
     joining?.();
     const closeNew = listen(() => {
       if (joining !== closeNew) return;
-      close();
+      leave();
+      leaving = { close, timer: setTimeout(leave, HAND_OVER) };
       close = closeNew;
       joining = null;
     });
@@ -55,6 +65,7 @@ export function listenAcrossReturns(listen: (joined: () => void) => () => void, 
     clearTimeout(waiting);
     joining?.();
     joining = null;
+    leave();
     close();
     document.removeEventListener('visibilitychange', woke);
     window.removeEventListener('focus', woke);
