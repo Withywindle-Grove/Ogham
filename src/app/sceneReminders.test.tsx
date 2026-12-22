@@ -13,6 +13,7 @@
 //   a row tapped there is recorded "rolled by hand". Table library › opens the table library full screen (no Enter roll).
 //   The hour track shows the turns of the hour. A timed recharge comes due in Downtime with its one-tap Recharge.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,7 +113,7 @@ const card = () => screen.queryByRole('region', { name: 'Due' });
  * one is saving does nothing), so a test that taps again before the first move has landed loses that tap.
  */
 async function nextTurn(user: ReturnType<typeof userEvent.setup>, modeName: string, to: number) {
-  await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await screen.findByRole('heading', { name: `${modeName}, turn ${to}` });
 }
 const toastUndo = async (text: string) => within((await screen.findByText(text)).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
@@ -184,9 +185,9 @@ describe('the reminder card (M5 step 6)', () => {
     await madeReminder(campaign, gm);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Dungeon, turn 3' });
     const due = await openDue(user, 'Wandering check');
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
@@ -222,11 +223,11 @@ describe('the reminder card (M5 step 6)', () => {
     const user = await openScene(gm, true);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     // A turn with nothing due says so in its toast (sf-3, ⚑ 4).
     // Its words lead with the heading's new time (review ⚑ 3, Francis, 9 Dec).
     await screen.findByText('The Mustering Field, turn 2, nothing due.');
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     const due = await openDue(user, 'Wandering things');
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
@@ -368,7 +369,7 @@ describe('the reminder card (M5 step 6)', () => {
     });
     const user = await openScene(gm, true);
     // Downtime's band button is Next day now (st-1), which does what "+1 day" did.
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     await user.click(due.getByRole('button', { name: 'Recharge, Wand of Reeds recharges today' }));
     expect(await screen.findByText('Recharged Wand of Reeds by 2')).toBeTruthy();
@@ -397,7 +398,7 @@ describe('the reminder card (M5 step 6)', () => {
     });
     world.tables.inventory_line_secrets.push({ id: 'line-wand', campaign_id: campaign, charges_total: 3, spent: false } as never);
     const user = await openScene(gm, true);
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     const due = within(await screen.findByRole('region', { name: 'Due' }));
     await user.click(due.getByRole('button', { name: 'Recharge, Wand of Reeds recharges today' }));
     expect(await screen.findByText('Recharged Wand of Reeds by 2')).toBeTruthy();

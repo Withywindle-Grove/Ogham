@@ -1,8 +1,8 @@
 // The town's and downtime's top (plan dec-9-the-whole-scene S5; page 16 T4, T5 and T6's Start sheet), in a real browser
 // on the layout page's invented quay (`?town=town|downtime`). What it checks, in plain words:
-//   * in town the band's step reads "Advance time" and is plain, "Depart" is the page's one accent, the date names the
-//     part of the day (in the Menu bar, or the band's top line on a phone, since #1385), and the facts row holds "Part of
-//     the day" with no Light fact;
+//   * in town the step reads "Advance time" and is plain, "Depart" is the page's one accent, the date names the part of
+//     the day (in the Menu bar, or the band's top line on a phone, since #1385), and "Part of the day" stands with the
+//     step under the place's card (#1669), with no Light fact;
 //   * Depart opens the Depart sheet: Where?, "Exploration method" as the switch (B7), and Start as the sheet's accent;
 //   * in downtime "Next day" and "Depart" stand plain, nothing is the accent, and no fact shows (no weather yet);
 //   * Depart only while a session runs (p2p-4; page 24, DP2, approved 2026-11-18; B6): with no session yet (the layout
@@ -32,6 +32,8 @@ async function openQuay(page: Page, town: 'town' | 'downtime') {
 
 /** The visible accent buttons on the page (one accent a screen). */
 const accents = (page: Page) => page.locator('.button-primary:visible');
+/** A town's time, under the place's card (#1669): the part of the day and the step. */
+const townTime = (page: Page) => page.locator('.scene-page__time');
 /** The band's buttons at its right (the actions and the menu). */
 const bandButtons = (page: Page) => page.locator('.scene-band__actions button:visible');
 
@@ -44,21 +46,20 @@ for (const width of [375, 680, 834, 1024] as const) {
       test('in town', async ({ page }) => {
         await openQuay(page, 'town');
         const band = page.getByRole('region', { name: 'Time' });
-        await expect(band.getByRole('button', { name: 'Advance time' })).toHaveClass(/button-secondary/);
+        await expect(townTime(page).getByRole('button', { name: 'Advance time' })).toHaveClass(/button-secondary/);
         await expect(band.getByRole('button', { name: 'Depart' })).toHaveClass(/button-primary/);
-        await expect(bandButtons(page)).toHaveCount(3);
+        await expect(bandButtons(page)).toHaveCount(2);
         await expect(accents(page)).toHaveCount(1);
         // The part of the day beside the date: in the Menu bar, or the band's top line on a phone (gpp-3, #1385).
         await expect(page.locator('.scene-bar__light')).toHaveText(/, Afternoon\.$/);
         await expect(page.locator('.scene-bar__light')).toBeVisible();
-        const facts = page.getByRole('group', { name: 'Scene facts' });
+        const facts = townTime(page).getByRole('group', { name: 'Scene facts' });
         await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance by' })).toBeVisible();
         await expect(facts.locator('.scene-fact--light')).toHaveCount(0);
-        // Centred in the row, never stretched (ap-8; T4).
-        const row = (await facts.boundingBox())!;
+        // Its own width, never stretched (ap-8; T4).
+        const area = (await page.locator('.scene-page__area[data-area="card"]').boundingBox())!;
         const tile = (await facts.getByRole('button').first().boundingBox())!;
-        expect(Math.abs(tile.x + tile.width / 2 - (row.x + row.width / 2))).toBeLessThan(2);
-        expect(tile.width).toBeLessThan(row.width);
+        expect(tile.width).toBeLessThan(area.width);
         await page.screenshot({ path: `test-results/layout-screens/town-top-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -130,7 +131,7 @@ for (const width of [375, 680, 834, 1024] as const) {
       test('in downtime', async ({ page }) => {
         await openQuay(page, 'downtime');
         const band = page.getByRole('region', { name: 'Time' });
-        await expect(band.getByRole('button', { name: 'Next day' })).toHaveClass(/button-secondary/);
+        await expect(townTime(page).getByRole('button', { name: 'Next day' })).toHaveClass(/button-secondary/);
         await expect(band.getByRole('button', { name: 'Depart' })).toHaveClass(/button-secondary/);
         await expect(accents(page)).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);

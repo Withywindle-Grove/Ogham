@@ -28,6 +28,7 @@ import { carriesUnreadWords, type HeldState } from '../modules/expedition/person
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { noCaller } from '../testing/noCaller.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage } from './GmPlacePage.tsx';
@@ -200,7 +201,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     return render(
       <ToastHost>
         <SceneWaitingProvider>
-          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} phone={phone} turns={turns} onChanged={() => {}} />
+          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} phone={phone} turns={turns} callerNow={noCaller} onChanged={() => {}} />
         </SceneWaitingProvider>
       </ToastHost>,
     );
@@ -295,7 +296,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     view.rerender(
       <ToastHost>
         <SceneWaitingProvider>
-          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={{ ...row }} checks={[]} recent={[]} onChanged={() => {}} />
+          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={{ ...row }} checks={[]} recent={[]} callerNow={noCaller} onChanged={() => {}} />
         </SceneWaitingProvider>
       </ToastHost>,
     );

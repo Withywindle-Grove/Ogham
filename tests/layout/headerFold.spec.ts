@@ -117,7 +117,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(strip(page)).toHaveCount(0);
       await expect(row(page).getByText(HARBOUR)).toBeVisible();
       await expect(row(page).locator('.top-row__words').first()).toBeVisible();
-      await expect(band.getByRole('button', { name: 'Next turn' })).toBeVisible();
+      // The step is the page's own, behind Move on (#1669).
+      await expect(band.getByRole('button', { name: 'Next turn' })).toHaveCount(0);
       await expect(band.getByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toHaveCount(0);
       // Over the page, under the bar, with a shadow.
       const bar = (await row(page).boundingBox())!;

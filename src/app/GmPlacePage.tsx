@@ -11,14 +11,14 @@
 // (an Area, or any place that is not a Region) opens the Locations panel: that place first, the party's own row marked
 // "The party is here." with no tap, then each place in it, by key. A Region is plain words until its panel (LA2b) is
 // approved. A row opens that place to read ahead: its own card, with the line "Reading ahead. The party is at …" and
-// "Back to the party" (on a phone, in the fixed bar); the top and the right column stay the party's. The eyes are drawn,
+// "Back to the party"; the tiles, the map and what stands under the card stay the party's. The eyes are drawn,
 // and a tap on one (or on any change to the place) explains in a pop-up that the party isn't there: nothing is written
 // while reading ahead, but for the eye on the Knowledge of the Area the party is in (ppf-2, 2026-11-20), on its own
 // sheet or under another of its Locations (sitting C of loop 4, ⚑ 7).
 // The page is otherwise the place the party is in. Every part of today's place card has its place:
-//   the card at the left: the trail (each place up it a tap that opens its Locations panel), the name numbered as the key
-//   writes it with no line under it, the book button and Move on (the footprints, ⚑ 2; the accent, whatever waits:
-//   notices-for-the-gm, "Move on") at its right; no rule icon (pp93-1);
+//   the card: the trail (each place up it a tap that opens its Locations panel), the name numbered as the key writes it
+//   with no line under it, the book button at its right; no rule icon (pp93-1); Move on, Knowledge and Rules are the
+//   page's tiles (#1669);
 //   the book's own text for the GM behind the book button (pp93-1; 93-16; F-062): the scroll icon, spoken "From the
 //   book", pressed in the Selected look; book mode shows the text in place of the place rows only; never sent: only
 //   the GM's device reads the place's pack entry;
@@ -27,17 +27,16 @@
 //   no "Checks here" and no turn tile (pp93-1; 93-22): the check's switch is in Rules, the turn in the band's title;
 //   the pieces with no heading: the picture first, then the description once, its words naming other pieces bold and
 //   underlined, then each further piece led by its own word, no kind word, each with the bare eye; the form in place;
-//   no "+ Piece", "+ Picture" or "Hide all" (gpp-1); at the card's foot Knowledge, Rules and Start encounter as one
-//   group of equal widths (pp93-1; 93-22; a list on a phone, 93-P8), then "Notes" fully folded, the source line inside.
-//   the right column: "Spots here" at a place that holds spots (plain rows, no eye and no count: frame 8), the place's
-//   Tables, the marching order. No "Waiting for you" (notices-for-the-gm, 92-1): what waits is behind Notices and the
-//   "!" in the Menu bar.
-//   a phone: one column, the spots after the head; Move on fixed above the tab bar with the book button beside it
-//   (93-P8).
-// The map (5m-2, 5m-3; the whole Scene's S13): `PlaceMapPart`'s card, or "+ Map" where the pack names one and the campaign
-// has no copy; under the head at a place that holds spots, in the right column at a spot, a "The map" button on a
-// phone; nothing where no map is named. Left out, as ruled: "People of the harbour" (later), an eye on a spot (5s), the facts row (5f), the pack's facts, headed sections and town watch on
-// the card (they are in Knowledge, 6a). Drawn in the book's faces (po-3).
+//   no "+ Piece", "+ Picture" or "Hide all" (gpp-1); at the card's foot Start encounter (until #1678), then "Notes" fully
+//   folded, the source line inside. No "Waiting for you" (notices-for-the-gm, 92-1): what waits is behind Notices and
+//   the "!" in the Menu bar.
+// Round the card, the Scene page (GmScenePage.tsx, #1669; page 97): the two rows of tiles, the map, the marching order;
+// under the card, until their own tickets, what no tile opens yet: a day's travel, a town's parts, the dungeon's turn,
+// "Spots here" at a place that holds spots (plain rows, no eye and no count: frame 8) and the place's Tables.
+// The map (5m-2, 5m-3; the whole Scene's S13): `PlaceMapPart`'s tile, or "+ Map" where the pack names one and the campaign
+// has no copy; nothing where no map is named. Left out, as ruled: "People of the harbour" (later), an eye on a spot
+// (5s), the facts row (5f), the pack's facts, headed sections and town watch on the card (they are in Knowledge, 6a).
+// Drawn in the book's faces (po-3).
 // A town (loop 5b piece E, TC1; spec town-rest; l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, less what l5b-2 leaves
 // in Knowledge; page 23 LA1 wins): the same card, during an expedition and between them (where the party stayed).
 // "Overview" after the calls line, Safe or Hostile and the cost of living; the town's facts and "About the town" stay
@@ -49,7 +48,7 @@ import { useHeadFits } from './placeHeadFit.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { isEncounterCheck } from '../modules/expedition/checks.ts';
-import type { Check } from '../modules/expedition/modes.ts';
+import type { Check, Mode } from '../modules/expedition/modes.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
 import { knowledgeSourceLine, readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
@@ -63,7 +62,7 @@ import type { ReadTable } from '../modules/expedition/tables.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
-import { Icon, StepIcon } from '../ui/icons.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
 import { ListRow, RowList, SkeletonRows } from '../ui/parts.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -93,12 +92,15 @@ import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
 import { EncounterTiles } from './EncounterTiles.tsx';
 import { meetWords, readAloudOf } from '../modules/expedition/dungeonPage.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
+import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { ReadAloudTile } from './DungeonPlaceParts.tsx';
 import { GmPlayerActions } from './GmPlayerActions.tsx';
+import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
+import { checkDueFor, useGmScenePage } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
 import type { TurnActor } from './PlayerTurnActions.tsx';
@@ -107,12 +109,22 @@ import './PlaceCard.css';
 import './GmPlacePage.css';
 import { onScreen } from '../ui/onScreen.ts';
 
+/** What Hidden here says of a search, in every way of exploring (#1669). */
+export interface SearchParts {
+  /** The setting's common player actions (readPlayerActions). */
+  actions: readonly PlayerAction[];
+  /** The mode's count at a clock ("turn 12"); null where it counts none. */
+  stepAt: (seconds: number) => string | null;
+  /** A character's name by id. */
+  nameOf: (characterId: string) => string | null;
+}
+
 /**
- * The page in a dungeon mode (DT6, #952; frame 82-1): what its turn's tiles read, from the Scene around it. The page
+ * The page in a Dungeon (DT6, #952; frame 82-1): what its turn's tiles read, from the Scene around it. The page
  * composes the parts built for them: the turn (GmTurnTile, #946; no encounter check tile beside it since pp93-1, gpp-2),
  * Player Actions across its row (GmPlayerActions, #948; 92-1), Hidden here (#949) and "From the book".
  */
-export interface DungeonTurnParts {
+export interface DungeonTurnParts extends SearchParts {
   /** The mode's name ("Dungeon"), for the turn tile's label. */
   modeName: string;
   /** The time strip's count ("turn 14"); null where it counts none. */
@@ -125,12 +137,6 @@ export interface DungeonTurnParts {
   members: readonly Traveller[];
   /** Every character in play, for Player Actions (it keeps this group's). */
   party: readonly TurnActor[];
-  /** The setting's common player actions (readPlayerActions). */
-  actions: readonly PlayerAction[];
-  /** The mode's count at a clock ("turn 12"), for Hidden here's searches. */
-  stepAt: (seconds: number) => string | null;
-  /** A character's name by id. */
-  nameOf: (characterId: string) => string | null;
   /** A place's name by its campaign id, for a turn line's place. */
   placeName: (placeId: string) => string | null;
 }
@@ -156,26 +162,27 @@ export interface GmPlacePageProps {
   regionalTables?: Record<string, unknown>;
   /** The ground around the group in a mode that counts travel by the day; null otherwise. */
   terrain?: string | null;
-  /** A phone (one column; Move on fixed above the tab bar). */
+  /** A phone: a person's Carries line stands first under their words. */
   phone?: boolean;
-  /** One column on a wider screen (the day's layout puts the page beside the day's controls). */
-  oneColumn?: boolean;
-  /** The marching order, the last thing in the right column. */
+  /** The marching order. */
   marching?: ReactNode;
   /** The expedition's step on the clock, for the Knowledge sheet's "Shared with the party: all of The Drowned Harbour, turn 9." (P4). */
   turns?: TurnClock | null;
   /** What the setting says about towns (readTown): a town's Overview reads its cost of living (piece E). */
   townRules?: TownRules | null;
-  /** In a town: its Places in town, Things to do and Safety and encounters (piece F, `GmTownParts`), after Overview. */
+  /** In a town: its Places in town, Things to do and Safety and encounters (piece F, `GmTownParts`), under the card. */
   town?: ReactNode;
-  /** The GM's Mentors list in downtime (LU10, #832; 75-D4): under the party (Waiting for you left the page, 92-1). */
-  belowParty?: ReactNode;
+  /** What else stands under the card: a day's travel and camp first, the GM's Mentors and Split party last. */
+  day?: ReactNode;
+  foot?: ReactNode;
   /** In a dungeon mode (DT6; 82-1): the turn's tiles' reads; null elsewhere. */
   dungeon?: DungeonTurnParts | null;
-  /** The Caller tile (GP4 #1388; pp93-1, 93-22): it opens the right column, at its left; null where there is none. */
-  caller?: ReactNode;
-  /** The Light tile (GP5 #1389; pp93-1, 93-21, 93-22): beside the Caller; null where there is none. */
-  light?: ReactNode;
+  /** For Hidden here; null between expeditions. */
+  searching?: SearchParts | null;
+  /** The expedition's method, which says how a place that isn't known is explored; null between expeditions. */
+  mode?: Mode | null;
+  /** The Caller tile: the party's characters and who is the caller. */
+  callerNow: CallerNow;
   onChanged: () => void;
 }
 
@@ -209,8 +216,7 @@ function spotsOf(places: readonly PackPlace[], of: PackPlace): PackPlace[] {
   return [...byKey(inside.filter((p) => !numbered(p))), ...inside.filter(numbered)];
 }
 
-/** The rules button's name in a dungeon, as frame 82-1 writes it (Francis, sitting C of PR 973, 12 Dec). */
-const AREA_RULES = 'Area Rules'; // words: names
+const NO_CHAIN: ChainEntry[] = [];
 const NO_FACTS: PlaceFacts ={ identity: '', facts: [], sections: [], tableIds: [], watch: null, text: null };
 
 /**
@@ -225,6 +231,10 @@ export const NOT_HERE = { title: "The party isn't here", why: "You're reading ah
  * write nothing (the database refuses a show while no expedition is under way). The words are a ⚑ for Francis.
  */
 export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works once the party departs: tap Depart.' } as const;
+/** The Encounter tile's tap between expeditions: no check runs. */
+const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: tap Depart to set out.';
+/** The Region tile's tap at a place added by hand, or at none. */
+export const NO_REGION = { title: 'Nothing about this region', why: 'Knowledge and Rules come with a place from a pack.' } as const;
 /** The warning lines for a read of the pack that failed (#969): said so, never shown as "nothing". */
 export const LINES_UNREAD = 'Couldn’t load the places’ lines.';
 export const TABLES_UNREAD = 'Couldn’t load the tables.';
@@ -242,11 +252,10 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 /** The other pieces' own words, which the description marks. */
 const namedIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((p) => (p.kind !== 'description' && p.lead ? [p.lead] : []));
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, oneColumn = false, marching = null, turns = null, townRules = null, town = null, dungeon = null, caller = null, light = null, belowParty = null, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
-  const single = phone || oneColumn;
 
   // The pack's places (the trail, the spots, the place's kind and pack).
   const [packPlaces, setPackPlaces] = useState<readonly PackPlace[] | null>(null);
@@ -397,17 +406,20 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // reading ahead shows the read place's Rules.
   const chainOf = reading ? { packId: reading.packId, entryId: reading.entryId } : place?.pack ? { packId: place.pack.packId, entryId: place.pack.entryId } : null;
   const chainKey = chainOf ? `${chainOf.packId}/${chainOf.entryId}` : '';
-  const [chain, setChain] = useState<{ key: string; chain: ChainEntry[] } | null>(null);
+  const [chains, setChains] = useState<Readonly<Record<string, ChainEntry[]>>>({});
   useEffect(() => {
     if (!chainKey || !chainOf) return;
     let live = true;
-    void loadPlaceChain(db, chainOf.packId, chainOf.entryId).then((found) => live && setChain({ key: chainKey, chain: found ?? [] }));
+    void loadPlaceChain(db, chainOf.packId, chainOf.entryId).then((found) => live && setChains((had) => ({ ...had, [chainKey]: found ?? [] })));
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and entry
   }, [db, chainKey]);
-  const placeChain = chain?.key === chainKey ? chain.chain : [];
+  const placeChain = chains[chainKey] ?? NO_CHAIN;
+  // The party's own place, whatever the card reads: in a Dungeon the Light tile takes the weather's place (SB6), and the
+  // turn's parts stand on the page.
+  const inTheDark = mode !== null && wayOfExploring({ chain: chains[packKey] ?? NO_CHAIN, method: mode }) === 'dungeon';
   const settingCheck = checks.find((c) => isEncounterCheck(c, 'dot'))?.name ?? null;
   // A change from the Rules sheet or Hidden here: the Scene reads again.
   const changed = onChanged;
@@ -521,14 +533,15 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // Start encounter (EN5; page 65, 65-2): who the party can meet here, the party's place only, during an expedition.
   const meetables = useMemo(() => (!reading && !between && cardLines ? meetablesAt(ordered, linesPlace, cardLines.read) : []), [reading, between, cardLines, ordered, linesPlace]);
   // In a dungeon a room's one creature is named on the button (DT6: "Start encounter: <name>").
-  const inDungeon = dungeon !== null && !between;
+  const inDungeon = dungeon !== null && !between && inTheDark;
   const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables, ...(inDungeon ? { label: meetWords(meetables) } : {}) });
   // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
   const bigHere = useBigMapHere(db, campaign.id, place, inDungeon && !!row && !!expeditionId);
   const [bigOpen, setBigOpen] = useState(false);
+  const [mapEyeSlot, setMapEyeSlot] = useState<HTMLElement | null>(null);
 
   // The card's own place while reading ahead (B2): its name, its entry, its facts and its source line. The party's
-  // stand as they are for the top, the right column and the line that says where the party is.
+  // stand as they are for the tiles, the map and the line that says where the party is.
   const cardName = reading ? numberedName(reading.key, reading.name) : name;
   const cardEntry = reading ? (aheadNow?.entry ?? null) : readEntry;
   const cardEntryRead = reading ? aheadNow !== null : entry?.key === packKey;
@@ -552,7 +565,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // else and the GM can take back what was shared there (#465; ruled A, 2026-12-03; hard rule 5).
   const knowledgeData = cardEntry?.data ?? (cardEntryRead && !reading ? hereEntry?.data : undefined);
   const knowledgeFacts = cardFacts ?? (knowledgeData ? readPlaceFacts(knowledgeData) : null);
-  const knowledgeUnread = !cardEntryRead || chain?.key !== chainKey;
+  const knowledgeUnread = !cardEntryRead || !chains[chainKey];
   // The Link in text (pw-5; 55-8 A): a name a fact or a watch lead marks opens its book entry, read from the card's
   // own pack (the read place's, reading ahead); plain words until the campaign's entries are read.
   const linksPack = reading ? reading.packId : linesPackId;
@@ -560,35 +573,17 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const cardSource = reading ? knowledgeSourceLine(reading.packKind, reading.packName, cardEntry?.data.source) : source;
   const knowledgeSource = cardEntry || reading || !current ? cardSource : knowledgeSourceLine(current.packKind, current.packName, knowledgeData?.source);
 
-  // Move on carries the footprints, the app's `travel` mark, as every approved frame draws it (⚑ 2, ruled 2026-11-18:
-  // "Yes, footprints"); Set place, from nowhere, keeps it too.
-  const moveOn = (
-    <button type="button" className={`${moveOnAccent ? 'button-primary' : 'button-secondary'} place-page__move`} onClick={() => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : setMoveOpen(true))}>
-      <StepIcon name="travel" size={20} />
-      {place ? 'Move on' : 'Set place'}
-    </button>
-  );
-  // ap-16 (page 16, T12 A): the actions beside the name while its column keeps its floor (11-01a); on a narrower card,
-  // on a line of their own under the name and its line, at the right. The card's own width decides (placeHeadFit.ts).
+  const travelOn = () => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : setMoveOpen(true));
+  // ap-16 (page 16, T12 A): the book button beside the name while its column keeps its floor (11-01a); on a narrower
+  // card, on a line of its own under the name and its line, at the right. The card's own width decides (placeHeadFit.ts).
   const titleRow = useRef<HTMLDivElement>(null);
-  // The book button at Move on's left, the same height (pp93-1; 93-16); no rule icon (round 2, ruling 2). Reading
-  // ahead the head keeps the book button alone (LA3: no Move on), so the read place's book text is one tap away.
-  const hasHeadActions = !!bookFold || !reading;
-  const beside = useHeadFits(titleRow, !phone && hasHeadActions, bookFold ? 1 : 0);
-  const headActions = hasHeadActions && (
-    <div className="place-page__head-actions">
-      {bookButton}
-      {!reading && moveOn}
-    </div>
-  );
+  const beside = useHeadFits(titleRow, !!bookFold, 1);
 
-  // The place's map (S13; frames 1a, 1b, 2c, 4a, 4b, 4d): in the card under "Players see" at a place that holds spots,
-  // first in the right column at a spot, and a button in the card on a phone or in one column. It
-  // waits for the pack's places, so a spot finds the map of the place it is in.
+  // The place's map (S13): the page's map tile. It waits for the pack's places, so a spot finds the map of the place it
+  // is in.
   const mapPart = place && (!place.pack || packPlaces) && (
-    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} phone={phone} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
+    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} {...(bigHere ? { onOpen: () => setBigOpen(true), eyeSlot: mapEyeSlot } : {})} />
   );
-  const mapInCard = !single && spots.length > 0;
 
   const spotsCard = spots.length > 0 && (
     <section className="place-page__box" aria-label="Locations">
@@ -657,16 +652,15 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           <h2 className="place-page__name">{cardName}</h2>
           {terrain && !reading && <p className="place-page__around">{`Around them: ${terrain}`}</p>}
         </div>
-        {/* Reading ahead the head has no Move on (LA3). */}
-        {!phone && headActions}
+        {bookButton && <div className="place-page__head-actions">{bookButton}</div>}
       </div>
     </>
   );
 
   // Reading ahead (p2p-9; LA3, LA4): one line at the very top of the card, on the wash, with "Back to the party" at its
-  // right; on a phone the line keeps its words and the button sits in the fixed bar.
+  // right.
   const backToParty = (
-    <button type="button" className={`button-secondary${phone ? ' place-page__move' : ' place-page__back'}`} onClick={() => setAheadAt(null)}>
+    <button type="button" className="button-secondary place-page__back" onClick={() => setAheadAt(null)}>
       <Icon name="players" size={20} />
       Back to the party
     </button>
@@ -677,39 +671,15 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         <strong>Reading ahead.</strong>
         {` The party is at ${name}.`}
       </p>
-      {!phone && backToParty}
+      {backToParty}
     </div>
   );
 
-  // The card's foot row (pp93-1; 93-22, 93-P8; gm-place-page, "The place card"): Knowledge, Rules and Start encounter
-  // as one group of equal widths (la-4), above Notes, in a dungeon and out of one. Knowledge and Rules at a place from a
-  // pack (or read ahead); Start encounter out of the way while a piece's edit is open (FX3-7). The group becomes the
-  // list, one button under another, where a word does not fit its share (B19): on a phone, and for a room's long name.
-  const meetButton = !reading && !editing && meeting.button;
-  const footButtons = (reading || place?.pack) && (
-    <>
-      <button
-        type="button"
-        className="button-secondary"
-        // Toasts (page 92 part 2, nfg-7g): a refusal known at once is the pop-up from the button (92-8).
-        onClick={(e) => (knowledgeFacts ? setKnowledgeOpen(true) : blocked.explain(knowledgeUnread ? 'Still reading the pack…' : "This place isn't in an attached pack any more.", '', e.currentTarget))}
-      >
-        <Icon name="open-book" size={20} />
-        Knowledge
-      </button>
-      <button type="button" className="button-secondary" onClick={() => setRulesOpen(true)}>
-        <Icon name="scales" size={20} />
-        {/* In a dungeon the frame's name (82-1; sitting C of PR 973, 12 Dec); elsewhere the built one. */}
-        {inDungeon ? AREA_RULES : 'Rules'}
-      </button>
-    </>
-  );
-  const footRow = (footButtons || meetButton) && (
-    <ButtonGroup className="place-page__foot-row">
-      {footButtons}
-      {meetButton}
-    </ButtonGroup>
-  );
+  // The Region tile's two (#1669; 97-G22), of the card's own place, at a place from a pack or one read ahead.
+  const openKnowledge = (tile: Element) => (knowledgeFacts ? setKnowledgeOpen(true) : blocked.explain(knowledgeUnread ? 'Still reading the pack…' : "This place isn't in an attached pack any more.", '', tile));
+  // Start encounter at the card's foot until the Encounter tile's own sheet holds it (#1678); out of the way while a
+  // piece's edit is open (FX3-7).
+  const footRow = !reading && !editing && meeting.button && <ButtonGroup>{meeting.button}</ButtonGroup>;
 
   // No "Pieces" heading (p2p-10): the picture first, then the pieces in the book's order; in book mode the book's text
   // stands in their place (pp93-1; 93-16).
@@ -829,19 +799,17 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </>
   );
 
-  // A dungeon (DT6; frame 82-1): the party's turn in tiles. In the card under the head, the turn (GmTurnTile, #946), with
-  // its distance and Familiar ground; no encounter check tile (pp93-1, gpp-2: the check is in Rules); Hidden here
-  // (#949); then "From the book", the card's place's read-aloud words first among its words
-  // (story 49). In the right column, Player Actions (#948) across the row under the map (92-1: no Waiting for you beside
-  // it); the marching order across (la-13) is the caller's. Reading ahead, the turn's tile stays out of the card (it is
-  // the party's), and From the book is the read place's.
+  // A Dungeon (DT6; frame 82-1). In the card under the head, Hidden here (#949), then "From the book", the card's place's
+  // read-aloud words first among its words (story 49). Under the card the turn (GmTurnTile, #946) with its distance and
+  // Familiar ground, no encounter check tile (pp93-1, gpp-2: the check is in Rules), and Player Actions (#948); both stay
+  // the party's while reading ahead.
   const turn = inDungeon ? dungeon : null;
   const sceneMover = useSceneMover();
   // Held with no session: the pop-up from Next turn while it is on the page (92-8), else centred (the band's sheet closed).
   const nextTurn = (event?: { currentTarget: Element }) => {
     const mover = sceneMover();
     if (!mover) blocked.explain(NEXT_TURN_HELD, '', onScreen(event?.currentTarget) ? event.currentTarget : null);
-    else mover.next();
+    else mover.next(event?.currentTarget);
   };
   // The turn tile with Familiar ground runs across the card's whole width, not half (gpp-9).
   const turnTiles = turn && !reading && turn.perStep && (
@@ -849,9 +817,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <GmTurnTile db={db} user={user} campaignId={campaign.id} group={group} modeName={turn.modeName} step={turn.step} perStep={turn.perStep} members={turn.members} turnAt={turn.turnAt} cols={4} />
     </TileGrid>
   );
-  const hiddenHere = turn && !reading && row && place?.pack && (
+  const hiddenHere = searching && !between && !reading && row && place?.pack && (
     <div className="place-page__meet">
-      <GmHiddenHere db={db} user={user} campaignId={campaign.id} row={row} setting={turn.actions} nameOf={turn.nameOf} stepAt={turn.stepAt} onChanged={changed} />
+      <GmHiddenHere db={db} user={user} campaignId={campaign.id} row={row} setting={searching.actions} nameOf={searching.nameOf} stepAt={searching.stepAt} onlyWhereHidden={!inDungeon} onChanged={changed} />
     </div>
   );
   const readAloud = turn ? readAloudOf(cardEntry?.data ?? null) : null;
@@ -880,40 +848,46 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </TileGrid>
   );
 
-  // Outside a dungeon (LA7, #903; ruling la-8; frames 79-9 B, 79-10 C and 79-10 P-place, approved 2026-12-09; less the
-  // card's tiles, which pp93-1 took away with Checks here, the turn tile and the book's fold, 93-22): the pieces as
-  // before, then the foot row (Knowledge, Rules and Start encounter, as in a dungeon: 93-22). On a phone the map follows
-  // the card. A dungeon keeps 82-1's own tiles (DT6).
-  const tiled = !inDungeon;
-  // The right column opens with the Caller tile at its left, in a dungeon or not (pp93-1, 93-22; GP4 #1388): the Party
-  // tile went. On a phone it follows the card, across (93-P8). The Light tile beside it (GP5 #1389; 93-21, 93-22).
-  const sideTiles = (caller || light) && (
-    <TileGrid className="place-page__side-tiles">
-      {caller}
-      {light}
-    </TileGrid>
+  const strip = useGmScenePage()?.now ?? null;
+  const checkDue = !between && checkDueFor(strip?.checks ?? [], group) !== null;
+  const top = (
+    <GmTopTiles
+      db={db}
+      user={user}
+      campaignId={campaign.id}
+      group={group}
+      callerNow={callerNow}
+      dungeon={inTheDark}
+      weather={strip?.weather ?? null}
+      onWeather={() => sceneMover()?.weather()}
+      checkDue={checkDue}
+      onEncounter={(tile) => (between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : sceneMover()?.check(group, tile))}
+    />
+  );
+  const bottom = (
+    <GmBottomTiles
+      onKnowledge={openKnowledge}
+      onRules={() => setRulesOpen(true)}
+      onRegionBlocked={reading || place?.pack ? undefined : (tile) => blocked.explain(NO_REGION.title, NO_REGION.why, tile)}
+      accent={moveOnAccent}
+      step={between ? null : (strip?.step ?? null)}
+      onStep={(tile) => nextTurn({ currentTarget: tile })}
+      travel={place ? 'Travel' : 'Set place'}
+      onTravel={travelOn}
+    />
   );
 
-  // The card in LA1's order: the trail and the head (the book button beside Move on), the map at a place that holds
-  // Locations, then (one column) the map and the Locations, the pieces (or, in book mode, the book's text), the foot
-  // row of Knowledge, Rules and Start encounter (pp93-1; 93-22), Notes. Outside a dungeon the map follows the card in one column (above).
-  // Reading ahead (LA3): the line first, then the read place's own card; the map stays the party's, in the right
-  // column (in one column, where it stands today), and the party's Locations stay out of the card.
+  // The card: the trail and the head (the book button beside the name), the pieces (or, in book mode, the book's text),
+  // Start encounter, Notes. Reading ahead (LA3): the line first, then the read place's own card; the tiles, the map and
+  // what stands under the card stay the party's.
   const card = (
     <section className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
       {aheadLine}
       {head}
-      {/* A waiting encounter, its whole card a tile under the title row (F-059, #1362; 92-12, 92-13, 92-P6). */}
-      <EncounterTiles />
-      {turnTiles}
-      {mapInCard && !reading && mapPart}
       {hiddenHere}
       {readAloudTile}
       {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} at={callsAt} onBlocked={reading ? notHere : undefined} />}
       {overviewPart}
-      {inTown && town}
-      {single && inDungeon && mapPart}
-      {single && !reading && spotsCard}
       {reading ? aheadPart : piecesPart}
       {footRow}
       {reading
@@ -923,52 +897,41 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </section>
   );
 
+  // Under the card, until their own tickets: a town's parts and its time, a day's travel, the dungeon's turn, the place's
+  // Locations and Tables.
+  const under = (
+    <>
+      {inTown && town && (
+        <section className="place-page__box" aria-label="In town">
+          {town}
+        </section>
+      )}
+      <GmSceneTime />
+      {day}
+      {turnTiles}
+      {playerActions}
+      {spotsCard}
+      {tablesCard}
+      {foot}
+    </>
+  );
+
   return (
     <BookFaces>
-      <div className={`place-page${single ? '' : ' place-page--two'}${phone ? ' place-page--phone' : ''}`}>
-        {single ? (
+      <GmScenePage
+        top={top}
+        bottom={bottom}
+        marching={marching}
+        card={
           <>
-            {playerActions}
+            {/* A waiting encounter, its whole card a tile over the place's (F-059, #1362; SB7: the panel is above it). */}
+            <EncounterTiles />
             {card}
-            {sideTiles}
-            {tiled && mapPart}
-            {/* The Mentors list (LU10) under the party (92-1 took Waiting for you off the page). */}
-            {belowParty}
-            {tablesCard}
-            {marching}
+            {under}
           </>
-        ) : (
-          <>
-            {card}
-            <div className="place-page__side">
-              {/* The Caller tile first (93-22); then the map; then Player Actions across in a dungeon (82-1); 92-1 has no Waiting for you. The Mentors list (LU10) under them. */}
-              {sideTiles}
-              {(!mapInCard || reading) && mapPart}
-              {playerActions}
-              {belowParty}
-              {spotsCard}
-              {tablesCard}
-              {marching}
-            </div>
-          </>
-        )}
-        {phone && (
-          <div className="place-page__bar">
-            {/* Reading ahead the phone's head draws no actions, so the book button sits beside Back to the party (#1386). */}
-            {reading ? (
-              <>
-                {backToParty}
-                {bookButton}
-              </>
-            ) : (
-              <>
-                {moveOn}
-                {bookButton}
-              </>
-            )}
-          </div>
-        )}
-      </div>
+        }
+        map={mapPart}
+      />
       {panelOf && packPlaces && (
         <LocationsPanel of={panelOf} places={packPlaces} partyAt={current} lines={panelLines?.key === panelKey ? panelLines.lines : null} onRead={readAhead} onRetry={retryPack} onClose={() => setPanelOf(null)} />
       )}
@@ -1026,6 +989,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           members={dungeon.members}
           turnAt={dungeon.turnAt}
           keyOf={keyOf}
+          tools={<span ref={setMapEyeSlot} />}
           onClose={() => setBigOpen(false)}
           onChanged={changed}
           onWays={() => {

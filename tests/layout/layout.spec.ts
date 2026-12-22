@@ -10,6 +10,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
+import { stepTile } from './gmTiles.ts';
 import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -250,7 +251,7 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click();
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
     },
   },
@@ -264,9 +265,9 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       // The check waits in Notices (notices-for-the-gm, #1334).
       const due = (await openDoor(page, 'Notices')).getByRole('region', { name: 'Due' });
       await due.getByRole('button', { name: '+1 face, Wandering check' }).click();
@@ -307,9 +308,9 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       const due = (await openDoor(page, 'Notices')).getByRole('region', { name: 'Due' });
       await due.getByRole('button', { name: '+ Modifier, Wandering check' }).click();
       await page.getByLabel('Note (optional)').fill('Noisy armour and a dropped shield on the stair');
@@ -394,8 +395,8 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       for (const roll of [true, false]) {
-        await page.getByRole('button', { name: 'Next turn' }).click();
-        await page.getByRole('button', { name: 'Next turn' }).click();
+        await (await stepTile(page)).click();
+        await (await stepTile(page)).click();
         await (await openDoor(page, 'Notices')).getByRole('button', { name: 'Hit, Wandering check' }).click();
         const which = page.getByRole('dialog', { name: 'Wandering check, Hit' });
         if (roll) {
@@ -429,8 +430,8 @@ const SCENES: Scene[] = [
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
+      await (await stepTile(page)).click();
       await (await openDoor(page, 'Notices')).getByRole('button', { name: 'Hit, Wandering check' }).click();
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: /^Mortal/ }).click();
       await page.getByRole('dialog', { name: 'Mortal' }).getByRole('radio', { name: /Pilgrims lost/ }).click();
@@ -726,7 +727,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
       await expectTab(page, 'Scene');
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       // The rest waits behind the "!" (notices-for-the-gm); its Answer… opens the rest panel as a sheet (ic-4, T6b).
       await (await openDoor(page, 'Urgent')).getByRole('button', { name: 'Answer, Rest is due' }).click();
       await expect(page.getByRole('dialog', { name: /Rest is due$/ }).getByRole('region', { name: /^Rest due, \d+ of \d+ answered$/ }).getByRole('button', { name: 'Everyone rests' })).toBeVisible();
@@ -1406,13 +1407,13 @@ const SCENES: Scene[] = [
   },
   {
     // The location view (dec-7 5b, page 11 frames 4a to 4c, replacing bq-4's Open card for the GM): the place's page
-    // stands on the page at every width; on a phone Move on is in its own bar above the tab bar.
+    // stands on the page at every width, Move on a tile above it on a phone (#1669, 97-H2).
     name: 'gm-location-sheet',
     open: async (page) => {
       await openFenTrek(page, 'gm', /The Long Fen Road/);
       const card = page.getByRole('region', { name: 'Where the party is' });
       await expect(card.getByRole('heading', { name: 'Heron Rise' })).toBeVisible();
-      if (page.viewportSize()!.width < 600) await expect(page.locator('.place-page__bar').getByRole('button', { name: 'Move on' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Move on' })).toBeVisible();
     },
   },
   {
@@ -1430,6 +1431,8 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       await expect(page.getByRole('heading', { name: 'Where are we?' })).toBeVisible();
+      // Set place is Move on's small tile (#1669).
+      await page.getByRole('button', { name: 'Move on' }).click();
       await expect(page.getByRole('button', { name: 'Set place' })).toBeVisible();
     },
   },
@@ -1486,20 +1489,17 @@ const SCENES: Scene[] = [
       await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
       await page.goto('/layout.html?as=gm&placePage=spots&map=added');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      if (page.viewportSize()!.width < 600) await expect(page.getByRole('button', { name: 'The map' })).toBeVisible();
-      else await expect(page.getByRole('region', { name: 'The map' }).getByRole('switch', { name: 'The map shown to the players' })).toBeVisible();
+      await expect(page.locator('.map-tile')).toBeVisible();
     },
   },
   {
-    // At a spot (S13, frames 1b and 4b): the place's map in the right column (no Waiting for you since #1334); on a phone, "The
-    // map" in the card.
+    // At a spot: the place's map as a tile (97-G1, 97-H2, #1669; no Waiting for you since #1334).
     name: 'gm-place-page-spot-map',
     open: async (page) => {
       await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
       await page.goto('/layout.html?as=gm&placePage=spot&map=added');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      if (page.viewportSize()!.width < 600) await expect(page.getByRole('button', { name: 'The map' })).toBeVisible();
-      else await expect(page.getByRole('region', { name: 'The map' }).getByRole('switch', { name: 'The map shown to the players' })).toBeVisible();
+      await expect(page.locator('.map-tile')).toBeVisible();
     },
   },
   {
@@ -1602,25 +1602,23 @@ for (const size of SIZES) {
       });
     }
 
-    // M5b step 1 follow-up, build order 7 (06 "Wilderness day"): on a landscape tablet the GM's day controls sit left
-    // and the location view right; narrower, they stack with the place below the travel card, on a phone too (the
-    // place's page, dec-7 5b, frame 4c).
-    test(`the GM's wilderness day puts the place ${size.width >= 1024 ? 'beside' : 'below'} the day controls`, async ({ page }) => {
+    // The GM's Scene page (#1669; 97-G1): the day's travel stands under the place's card, in its column, at every width.
+    test("the GM's wilderness day puts the travel card under the place's card", async ({ page }) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
       const travel = await page.getByRole('region', { name: "The party's travel" }).boundingBox();
       const where = page.getByRole('region', { name: 'Where the party is' });
       const place = await where.boundingBox();
       expect(travel && place).toBeTruthy();
-      if (size.width >= 1024) expect(travel!.x + travel!.width).toBeLessThanOrEqual(place!.x);
-      else expect(travel!.y + travel!.height).toBeLessThanOrEqual(place!.y);
+      expect(place!.y + place!.height).toBeLessThanOrEqual(travel!.y);
+      expect(Math.abs(travel!.x - place!.x)).toBeLessThanOrEqual(1);
     });
 
-    // The GM's place page on a phone (dec-7 5b, the #785 review): the Undo toast rises above Move on's bar, never over it.
+    // The GM's place page on a phone: the Undo toast rises above the tab bar, never over it (no Move on bar since #1669).
     // An eye's tap shows no toast now (92-6, #1343), so the toast here is Remove this piece's, which keeps its Undo (92-9:
     // the piece leaves the view).
     if (size.width < 600) {
-      test("the place page's Undo toast after Remove this piece sits above Move on's bar", async ({ page }) => {
+      test("the place page's Undo toast after Remove this piece sits above the tab bar", async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spots');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await page.getByRole('button', { name: /^Edit piece: / }).first().click();
@@ -1629,7 +1627,7 @@ for (const size of SIZES) {
         const toast = page.locator('.toast').filter({ hasText: /^Piece removed: / });
         await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
         await expect(toast).toBeVisible();
-        const [box, bar] = await Promise.all([toast.boundingBox(), page.locator('.place-page__bar').boundingBox()]);
+        const [box, bar] = await Promise.all([toast.boundingBox(), page.getByRole('navigation', { name: 'Campaign sections' }).boundingBox()]);
         expect(box && bar).toBeTruthy();
         expect(box!.y + box!.height).toBeLessThanOrEqual(bar!.y);
       });

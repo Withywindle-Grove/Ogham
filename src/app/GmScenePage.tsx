@@ -1,0 +1,163 @@
+// The GM's Scene page (scene-build SB2, "Layouts"; #1669; page 97, 97-G1 and 97-U1, approved 2026-12-21; the phone's
+// 97-H1, 97-H2 and 97-H10 by Claude): the place's card at the left; at the right the top row of tiles, the map, the
+// marching order and the bottom row. On a phone one column. Each tile opens what exists today, until its own ticket:
+//   GmTopTiles: Caller (the party's circles), Weather or in a Dungeon Light, Encounter (the check due, else a check now).
+//   GmBottomTiles: Region (Knowledge, Rules), Move on (Next turn, Travel).
+// Under the card stand today's parts that no tile opens yet. `GmPlacePage` fills the page; `PartyGroups` where the
+// party is at no place.
+import { useState, type ReactNode } from 'react';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import type { Fact } from '../modules/expedition/sceneTop.ts';
+import { DieGlyph } from '../ui/dice.tsx';
+import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
+import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
+import { changeCaller } from './callerChange.ts';
+import { ENCOUNTER_MARK } from './encounterMark.ts';
+import { tileIds } from './EncounterTiles.tsx';
+import { useGmScenePage } from './gmScenePageNow.tsx';
+import { LightTile } from './LightTile.tsx';
+import { usePartRefusal } from './refusal.tsx';
+import { factName } from './SceneBand.tsx';
+import { useSceneLight } from './sceneLight.tsx';
+import { useWaitingPopUps } from './sceneWaiting.tsx';
+import './GmScenePage.css';
+
+const TILE_ICON = 56;
+
+/** The page's areas, in the phone's order; the stylesheet places them on a wider screen. An empty area takes no room. */
+export function GmScenePage({ top, bottom, marching, card, map }: { top: ReactNode; bottom?: ReactNode; marching: ReactNode; card?: ReactNode; map?: ReactNode }) {
+  return (
+    <div className="scene-page">
+      <div className="scene-page__area" data-area="top">
+        {top}
+      </div>
+      <div className="scene-page__area" data-area="bottom">
+        {bottom}
+      </div>
+      <div className="scene-page__area" data-area="marching">
+        {marching}
+      </div>
+      <div className="scene-page__area" data-area="card">
+        {card}
+      </div>
+      <div className="scene-page__area" data-area="map">
+        {map}
+      </div>
+    </div>
+  );
+}
+
+/** Where the strip puts what moves a town's time on, under the card (`GmScenePageProvider`). */
+export function GmSceneTime() {
+  return <div ref={useGmScenePage()?.setTimeSlot} className="scene-page__time" />;
+}
+
+/** Who may be the caller, who is, and what to read again after a change. */
+export interface CallerNow {
+  people: readonly CallerChoice[];
+  caller: string | null;
+  onChanged: () => void;
+}
+
+export interface GmTopTilesProps {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  group: number;
+  callerNow: CallerNow;
+  /** The group explores a Dungeon: Light takes the weather's place (SB6). */
+  dungeon: boolean;
+  weather: Fact | null;
+  onWeather: () => void;
+  /** A check is due for this group: the tile glows, unless the encounter's own card does. */
+  checkDue: boolean;
+  onEncounter: (tile: Element) => void;
+}
+
+/** Caller, Weather or Light, Encounter. A pick of the caller changes it at once; its Undo is in the log (#1342). */
+export function GmTopTiles({ db, user, campaignId, group, callerNow, dungeon, weather, onWeather, checkDue, onEncounter }: GmTopTilesProps) {
+  const [choosing, setChoosing] = useState(false);
+  const refusal = usePartRefusal();
+  const light = useSceneLight()?.groups.some((g) => g.group === group) ?? false;
+  // Read, never claimed: `EncounterTiles` is the one that holds the cards.
+  const waiting = useWaitingPopUps();
+  const encounterStands = !!waiting && tileIds(waiting.all, waiting.popup).length > 0;
+  const { people, caller, onChanged } = callerNow;
+  const name = people.find((p) => p.id === caller)?.name ?? 'No caller';
+  const showsLight = light && (dungeon || !weather);
+
+  async function choose(id: string | null) {
+    setChoosing(false);
+    if (id === caller) return;
+    const failed = await changeCaller(db, user, campaignId, caller, id);
+    onChanged();
+    if (failed) refusal.failed(failed);
+  }
+
+  return (
+    <div className="scene-page__tiles" onClickCapture={refusal.heard}>
+      <RaisedTiles columns={showsLight || weather ? 3 : 2} label="The party now">
+        <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={choosing} onClick={() => setChoosing((on) => !on)} />
+        {showsLight ? (
+          <LightTile group={group} />
+        ) : (
+          weather && <RaisedTile icon={weather.icon ? <WeatherSymbol name={weather.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={weather.value} name={factName(weather)} onClick={onWeather} />
+        )}
+        <RaisedTile look={checkDue && !encounterStands ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
+      </RaisedTiles>
+      {choosing && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setChoosing(false)} onChoose={(id) => void choose(id)} />}
+      {refusal.sheet}
+    </div>
+  );
+}
+
+export interface GmBottomTilesProps {
+  onKnowledge: (tile: Element) => void;
+  onRules: () => void;
+  /** Why Region has nothing to open here (a place of no pack); absent where it opens its two tiles. */
+  onRegionBlocked?: (tile: Element) => void;
+  /** The page's one accent is Move on's now. */
+  accent: boolean;
+  /** The step's words ("Next turn"); null where Move on has Travel alone behind it, which its tap then opens. */
+  step: string | null;
+  onStep: (tile: Element) => void;
+  /** "Travel"; "Set place" while the party is at no place yet. */
+  travel: string;
+  onTravel: () => void;
+}
+
+/**
+ * Region, Move on. Each shows its two small tiles under the row (97-G22, 97-G25), one pair at a time; a second tap hides
+ * them. The step leaves them open, for the next one.
+ */
+export function GmBottomTiles({ onKnowledge, onRules, onRegionBlocked, accent, step, onStep, travel, onTravel }: GmBottomTilesProps) {
+  const [open, setOpen] = useState<'region' | 'move' | null>(null);
+  const flip = (which: 'region' | 'move') => setOpen((was) => (was === which ? null : which));
+  const shut = (act: () => void) => {
+    setOpen(null);
+    act();
+  };
+  const small = (icon: 'crystal-ball' | 'scroll-unfurled' | 'hourglass' | 'leather-boot') => <Icon name={icon} size={TILE_ICON} />;
+  return (
+    <div className="scene-page__tiles">
+      <RaisedTiles label="Where to">
+        <RaisedTile icon={<DieGlyph die={20} size={TILE_ICON} />} word="Region" open={onRegionBlocked ? undefined : open === 'region'} onClick={(event) => (onRegionBlocked ? onRegionBlocked(event.currentTarget) : flip('region'))} />
+        <RaisedTile look={accent ? 'accent' : 'quiet'} wide icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={step === null ? undefined : open === 'move'} onClick={() => (step === null ? shut(onTravel) : flip('move'))} />
+      </RaisedTiles>
+      {open === 'region' && !onRegionBlocked && (
+        <RaisedTiles columns={2} label="Region">
+          <RaisedTile icon={small('crystal-ball')} word="Knowledge" onClick={(event) => onKnowledge(event.currentTarget)} />
+          <RaisedTile icon={small('scroll-unfurled')} word="Rules" onClick={onRules} />
+        </RaisedTiles>
+      )}
+      {open === 'move' && step !== null && (
+        <RaisedTiles columns={2} label="Move on">
+          <RaisedTile icon={small('hourglass')} word={step} onClick={(event) => onStep(event.currentTarget)} />
+          <RaisedTile icon={small('leather-boot')} word={travel} onClick={() => shut(onTravel)} />
+        </RaisedTiles>
+      )}
+    </div>
+  );
+}

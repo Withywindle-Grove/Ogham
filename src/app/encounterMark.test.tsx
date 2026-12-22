@@ -2,7 +2,7 @@
 // sf-3 with ⚑ 4 (plan dec-scene-feedback; page 44, EN1, PS2 B and C, EN7 A, approved 2026-11-26): the encounter's one
 // mark, and the two encounter rows gone from the Scene. Clicked through like a person would, against the stand-in
 // database. Invented rules only.
-//   The crossed swords from the icon set are the encounter's mark on the band's button, on the Facts row's tile and on
+//   The crossed swords from the icon set are the encounter's mark on the GM's Encounter tile, on the Facts row's and on
 //   the players' revealed card: one icon, named once; the GM's encounter card and its rows in "Waiting for you" too.
 //   During an expedition no encounter row stands on the Scene: no "Encounter tables ›" row, and no "<title>, nothing
 //   due" line; the step's toast says "nothing due" instead.
@@ -23,6 +23,7 @@ import { FactsRow } from './SceneBand.tsx';
 import { WaitingPanel } from './WaitingForYou.tsx';
 import { SceneWaitingProvider, useWaitingPanel, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { openTab } from '../testing/playerTabs.ts';
+import { encounterTile, nextStep } from '../testing/nextStep.ts';
 import { openDue } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
@@ -91,9 +92,9 @@ const pathOf = (scope: Element | null) => scope?.querySelector('svg.icon--filled
 const toastTexts = () => Array.from(document.querySelectorAll('.toast')).map((t) => t.textContent ?? '');
 
 describe('the encounter mark (⚑ 1)', () => {
-  // Purpose: the Facts row's Encounter check tile, the band's Encounter check button and the players' revealed card all
-  // draw the icon set's crossed swords, named once, so the encounter has one mark wherever it shows.
-  it("the tile, the band's button and the players' card draw the same crossed swords", async () => {
+  // Purpose: the Facts row's Encounter check tile, the GM's page's Encounter tile (#1669) and the players' revealed card
+  // all draw the icon set's crossed swords, named once, so the encounter has one mark wherever it shows.
+  it("the fact, the GM's Encounter tile and the players' card draw the same crossed swords", async () => {
     expect(ENCOUNTER_MARK).toBe('crossed-swords');
     const swords = ICON_SET['crossed-swords'].d;
 
@@ -109,7 +110,7 @@ describe('the encounter mark (⚑ 1)', () => {
     const { gm } = table();
     const user = await openScene(gm);
     await startExpedition(user);
-    expect(pathOf(await screen.findByRole('button', { name: 'Encounter check' }))).toBe(swords);
+    expect(pathOf(await encounterTile())).toBe(swords);
   });
 });
 
@@ -147,21 +148,21 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     await waitFor(() => expect(toastTexts().some((t) => /, nothing due\./.test(t))).toBe(true));
     expect(screen.queryByText(/, nothing due$/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
   });
 
-  // Purpose: the band's Encounter check, answered with a miss, leaves no "Encounter check, nothing due" line on the
+  // Purpose: the Encounter tile's check, answered with a miss, leaves no "Encounter check, nothing due" line on the
   // Scene: the miss's own toast says what came of it.
-  it("after the band's Encounter check and a miss, no 'Encounter check, nothing due' line", async () => {
+  it("after the Encounter tile's check and a miss, no 'Encounter check, nothing due' line", async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm);
     await startExpedition(user);
-    await user.click(await screen.findByRole('button', { name: 'Encounter check' }));
+    await user.click(await encounterTile());
     const due = await openDue(user, 'Wandering things, now');
     await user.click(due.getByRole('button', { name: 'Miss, Wandering things, now' }));
     await waitFor(() => expect(toastTexts().some((t) => t.startsWith('Wandering things, now: a miss'))).toBe(true));
@@ -177,7 +178,7 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
     await waitFor(() => expect(toastTexts().some((t) => /, nothing due\./.test(t))).toBe(true));
     expect(screen.queryByText(/, nothing due$/)).toBeNull();

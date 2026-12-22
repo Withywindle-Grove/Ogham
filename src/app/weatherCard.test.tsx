@@ -17,6 +17,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
@@ -184,21 +185,25 @@ describe("the players' weather roll (M5b)", () => {
   });
 
   // Purpose (pp93-1, gpp-5; #1385): during an expedition, running or paused, the GM's band has no facts row, so no
-  // Weather fact stands on the GM's Scene. The door to the GM's Weather sheet is the band's ⋯ since gpp-12 (#1416;
-  // sceneBandMenu.test.tsx). Before #1385 these were two tests: the GM entering and changing the weather from the
-  // Weather fact, and the fact staying while paused.
-  it("during an expedition, running or paused, the GM's band has no Weather fact", async () => {
+  // Weather fact stands on the band; the page's Weather tile says it, once, and opens the sheet (#1669; 97-G1). The
+  // band's ⋯ has the sheet too since gpp-12 (#1416; sceneBandMenu.test.tsx).
+  it("during an expedition, running or paused, the GM's band has no Weather fact; the page's tile opens the sheet", async () => {
     const { gm } = await table();
     const user = await open(gm, 'Scene');
+    const band = () => within(screen.getByRole('region', { name: 'Time' }));
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
-    expect(await screen.findByRole('button', { name: 'Next day' })).toBeTruthy();
+    expect(await nextStep('Next day')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Weather/ })).toBeNull();
+    expect(band().queryByRole('button', { name: /^Weather/ })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: /^Weather/ }));
+    expect(await screen.findByRole('dialog', { name: /Weather$/ })).toBeTruthy();
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(await screen.findByRole('button', { name: /^End session/ }));
     expect(await screen.findByRole('button', { name: 'Resume session' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Weather/ })).toBeNull();
+    expect(band().queryByRole('button', { name: /^Weather/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Weather/ })).toHaveLength(1);
   });
 
   // Purpose (gpp-3, #1385): until the season is known the players wait for the GM; the GM sets the date from the Menu

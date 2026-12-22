@@ -289,7 +289,7 @@ for (const size of [
       await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
       await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=8');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
       await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
       await places.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Open 1a. The crypt' }).click();

@@ -13,6 +13,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { openDepartWhere } from './depart.ts';
+import { travelOn } from './gmTiles.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -27,7 +28,7 @@ async function openElsewhere(page: Page) {
   const where = await openDepartWhere(page, 'mill');
   await where.getByRole('region', { name: 'The Sunken Mill' }).getByRole('button', { name: /arrive/i }).click();
   await page.getByRole('dialog', { name: /Depart$/ }).getByRole('button', { name: 'Start' }).click();
-  await page.getByRole('button', { name: 'Move on' }).first().click();
+  await travelOn(page);
   await page.getByRole('button', { name: 'Somewhere else' }).click();
   const search = page.getByRole('textbox', { name: 'Search places by name or map number' });
   await search.waitFor();

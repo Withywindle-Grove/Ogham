@@ -2,11 +2,10 @@
 // The whole Scene's S2 and S3 (plan docs/plans/dec-9-the-whole-scene.md; page 16, T6b and T5, approved 2026-11-14,
 // st-4, st-8; pictures of record 0fbaa95f), clicked through like a person would against the stand-in database.
 // Invented rules only.
-//   S2: three icon buttons in the band (Make camp, Encounter check, Leave the dungeon), icon only and named by their
-//   words, never the accent; shown by mode and by rule while a session runs on an expedition; none in town, downtime
-//   or a paused session. The tent opens a sheet only where the setting has two ways to camp. Leave the dungeon's
-//   three cases: AT a way out it leaves at once with Undo; NOT, a sheet with the two ways; CAN'T TELL, the same sheet
-//   with a first row that leaves at once.
+//   S2: one icon button in the band, Make camp (the encounter check is the page's Encounter tile, #1669; Leave the
+//   dungeon went, pts-21), icon only and named by its words, never the accent; shown by rule while a session runs on an
+//   expedition; none in town, downtime or a paused session. The tent opens a sheet only where the setting has two ways
+//   to camp.
 //   S3: the menu holds Travelling in darkness (a toggle), Advance by, Reminders, End expedition, End session, each
 //   with its icon; in downtime also +1 week, To day and End downtime. Reminders opens today's reminders (interim).
 //   S18 for these rows: no "+ Reminder" and no Leave the dungeon button in a controls row under the band.
@@ -14,28 +13,16 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
-import type { WayOut } from '../modules/expedition/dungeonWayOut.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { encounterTile, nextStep } from '../testing/nextStep.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { CHECK_HELD, NEXT_TURN_HELD } from './sceneMove.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
   return { db: null, missingSettings: [], registry: createAppRegistry() };
-});
-
-// Where the party stands, as the GM's read would say (its own cases are tested in dungeonWayOut.test.ts).
-let wayOutNow: WayOut | null | 'throws' = { kind: 'cantTell', why: 'handMade' };
-vi.mock('../modules/expedition/dungeonWayOut.ts', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../modules/expedition/dungeonWayOut.ts')>();
-  return {
-    ...real,
-    loadWayOut: async () => {
-      if (wayOutNow === 'throws') throw new Error('Failed to fetch');
-      return wayOutNow;
-    },
-  };
 });
 
 // The Scene's two reads behind Make camp (B18's review): where the party is, and what waits. Since ST3b (#1202) what
@@ -80,7 +67,6 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.removeItem('grimoire.lastPlace');
   window.history.replaceState(null, '', '/');
-  wayOutNow = { kind: 'cantTell', why: 'handMade' };
 });
 
 afterEach(() => {
@@ -88,7 +74,7 @@ afterEach(() => {
 });
 
 /** Invented rules: a creeping turn mode (the dungeon) and a road mode by the day, each with a camp; the leaving rule; Quick camp when asked. */
-function table({ quick = false, exit = true }: { quick?: boolean; exit?: boolean } = {}) {
+function table({ quick = false }: { quick?: boolean } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -110,7 +96,7 @@ function table({ quick = false, exit = true }: { quick?: boolean; exit?: boolean
           { id: 'road', name: 'Fen road', step: { value: 1, unit: 'day' }, procedure: [], checks: [], camp },
         ],
       },
-      ...(exit ? { dungeonExit: { roll: { save: 'nerve' }, safePaths: 'Follow the chalk marks back.' } } : {}),
+      dungeonExit: { roll: { save: 'nerve' }, safePaths: 'Follow the chalk marks back.' },
     },
   });
   // Quick camp is an optional rule (an option the campaign turns on).
@@ -166,7 +152,6 @@ async function openGm(gm: string) {
 }
 
 // The band's sheets carry the band's heading over their title (T6b), which a screen reader hears first.
-const SHEET_LEAVE = /Leave the dungeon$/;
 const SHEET_CAMP = /: Make camp$/;
 const band = () => within(screen.getByRole('region', { name: 'Time' }));
 const tools = () => screen.queryByRole('group', { name: 'Quick actions' });
@@ -181,29 +166,29 @@ const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
 const menuWords = (panel: HTMLElement) => [...panel.querySelectorAll('button')].map((b) => (b.querySelector('.more-menu__words > span:first-child')?.textContent ?? b.textContent ?? '').trim());
 
 describe("the band's icon buttons (S2)", () => {
-  // Purpose: in a dungeon whose setting has a camp rule and the leaving rule, the band shows all three, each with its
-  // icon and named by its words, none the accent; each holds only its short word (shown from 1180 px wide, sf-18).
-  it('shows Make camp, Encounter check and Leave the dungeon in a turn mode, with their short words and never the accent', async () => {
+  // Purpose: in a dungeon whose setting has a camp rule and the leaving rule, the band shows the tent alone, with its icon
+  // and named by its words, not the accent; it holds only its short word (shown from 1180 px wide, sf-18). The encounter
+  // check is the page's Encounter tile (#1669), and there is no Leave the dungeon (pts-21).
+  it('shows Make camp alone in a turn mode, with its short word and never the accent; Encounter is a tile', async () => {
     const t = table();
     await underWay(t.gm, t.campaign);
     await openGm(t.gm);
-    await waitFor(() => expect(toolNames()).toEqual(['Make camp', 'Encounter check', 'Leave the dungeon']));
-    const words = { 'Make camp': 'Camp', 'Encounter check': 'Encounter', 'Leave the dungeon': 'Leave' } as Record<string, string>;
-    for (const b of within(tools()!).getAllByRole('button')) {
-      expect(b.className).toContain('button-secondary');
-      expect(b.className).not.toContain('button-primary');
-      expect(b.textContent).toBe(words[b.getAttribute('aria-label')!]);
-      expect(b.querySelector('svg')).toBeTruthy();
-      expect(b.hasAttribute('disabled')).toBe(false);
-    }
+    await waitFor(() => expect(toolNames()).toEqual(['Make camp']));
+    expect(await encounterTile()).toBeTruthy();
+    const b = within(tools()!).getByRole('button');
+    expect(b.className).toContain('button-secondary');
+    expect(b.className).not.toContain('button-primary');
+    expect(b.textContent).toBe('Camp');
+    expect(b.querySelector('svg')).toBeTruthy();
+    expect(b.hasAttribute('disabled')).toBe(false);
   });
 
-  // Purpose: on another expedition (by the day) the door is absent: two buttons, the tent and the check.
-  it('shows two on an expedition by the day', async () => {
+  // Purpose: on another expedition (by the day) the band has the same one button, the tent.
+  it('shows the tent alone on an expedition by the day', async () => {
     const t = table();
     await underWay(t.gm, t.campaign, 'road');
     await openGm(t.gm);
-    await waitFor(() => expect(toolNames()).toEqual(['Make camp', 'Encounter check']));
+    await waitFor(() => expect(toolNames()).toEqual(['Make camp']));
   });
 
   // Purpose (B10; p2p-22): in point to point there is no Leave button: leaving is Move on's End expedition at a way out,
@@ -212,17 +197,9 @@ describe("the band's icon buttons (S2)", () => {
     const t = table();
     await underWay(t.gm, t.campaign, 'app:point-to-point');
     const user = await openGm(t.gm);
-    await waitFor(() => expect(toolNames()).toContain('Encounter check'));
+    expect(await nextStep(/^Next /)).toBeTruthy();
     expect(toolNames()).not.toContain('Leave the dungeon');
     expect(menuWords(await openMenu(user))).toContain('End expedition');
-  });
-
-  // Purpose: a setting with no leaving rule has no door.
-  it('has no door where the setting has no leaving rule', async () => {
-    const t = table({ exit: false });
-    await underWay(t.gm, t.campaign);
-    await openGm(t.gm);
-    await waitFor(() => expect(toolNames()).toEqual(['Make camp', 'Encounter check']));
   });
 
   // Purpose: none show in downtime, nor while the session is paused.
@@ -231,7 +208,7 @@ describe("the band's icon buttons (S2)", () => {
     world.signInAs(t.gm);
     await world.db.rpc('start_session', { campaign: t.campaign });
     await openGm(t.gm);
-    await band().findByRole('button', { name: 'Next day' });
+    await nextStep('Next day');
     expect(tools()).toBeNull();
     cleanup();
     await world.db.rpc('start_expedition', { campaign: t.campaign, mode_id: 'creep' });
@@ -409,108 +386,28 @@ describe("the band's icon buttons (S2)", () => {
     await waitFor(() => expect(world.tables.camps.filter((c) => !c.undone).map((c) => c.id)).toEqual(['camp-older']));
   });
 
-  // Purpose: Encounter check runs today's command: with no wandering check it says why in a pop-up (never a button that does nothing).
-  it('Encounter check says why when the mode has no wandering check', async () => {
+  // Purpose (#1669; 92-8): while the session is paused, the Encounter tile and the Move on tile's step say why in the
+  // pop-up from the tile tapped, though the strip that refuses stands elsewhere on the page.
+  it('the Encounter tile and the step say why from the tile while the session is paused', async () => {
+    const t = table();
+    await underWay(t.gm, t.campaign);
+    const session = world.tables.sessions.find((s) => s.campaign_id === t.campaign)!;
+    await world.db.rpc('end_session', { campaign: t.campaign, session: String(session.id) });
+    const user = await openGm(t.gm);
+    await user.click(await encounterTile());
+    expect((await screen.findByText(CHECK_HELD)).closest('.button-tip')).not.toBeNull();
+    await user.keyboard('{Escape}');
+    await user.click(await nextStep());
+    expect((await screen.findByText(NEXT_TURN_HELD)).closest('.button-tip')).not.toBeNull();
+  });
+
+  // Purpose: the Encounter tile (#1669) runs today's check: with no wandering check it says why in a pop-up (never a button that does nothing).
+  it('the Encounter tile says why when the mode has no wandering check', async () => {
     const t = table();
     await underWay(t.gm, t.campaign);
     const user = await openGm(t.gm);
-    await user.click(await screen.findByRole('button', { name: 'Encounter check' }));
+    await user.click(await encounterTile());
     expect(await screen.findByText(/This mode has no wandering check/)).toBeTruthy();
-  });
-});
-
-describe('Leave the dungeon, three cases (st-4, st-9)', () => {
-  // Purpose: where the app knows the party is at a way out, one tap leaves, with the toast and Undo; no sheet.
-  it('leaves at once at a way out, and Undo brings the expedition back', async () => {
-    wayOutNow = { kind: 'at', leadsTo: ['moor-road'] };
-    const t = table();
-    await underWay(t.gm, t.campaign);
-    const user = await openGm(t.gm);
-    await user.click(await screen.findByRole('button', { name: SHEET_LEAVE }));
-    const toast = (await screen.findByText('The party left the dungeon.')).closest('.toast') as HTMLElement;
-    expect(screen.queryByRole('dialog', { name: SHEET_LEAVE })).toBeNull();
-    expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.expeditions[0]!.ended_at).toBeNull());
-  });
-
-  // Purpose (S19 follow-up): after leaving, Start downtime on the end card takes down "The party left …" with its Undo,
-  // so that Undo can't un-end the expedition during downtime.
-  it('Start downtime after leaving takes down the leave toast and its Undo', async () => {
-    wayOutNow = { kind: 'at', leadsTo: ['moor-road'] };
-    const t = table();
-    await underWay(t.gm, t.campaign);
-    const user = await openGm(t.gm);
-    await user.click(await screen.findByRole('button', { name: SHEET_LEAVE }));
-    await screen.findByText('The party left the dungeon.');
-    const card = within(await screen.findByRole('region', { name: 'Expedition ended' }));
-    await user.click(within(card.getByRole('group', { name: 'In a safe place?' })).getByRole('button', { name: 'Yes' }));
-    await user.click(await card.findByRole('button', { name: 'Start downtime' }));
-    expect(await screen.findByText('Downtime began')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText('The party left the dungeon.')).toBeNull());
-    expect(document.querySelector('.toast')).toBeNull();
-    expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
-  });
-
-  // Purpose: where it knows the party isn't at one, the sheet has the two ways as stacked buttons, each with its line, and no first row.
-  it('opens the two ways where the party is not at a way out', async () => {
-    wayOutNow = { kind: 'not' };
-    const t = table();
-    await underWay(t.gm, t.campaign);
-    const user = await openGm(t.gm);
-    await user.click(await screen.findByRole('button', { name: SHEET_LEAVE }));
-    const sheet = within(await screen.findByRole('dialog', { name: SHEET_LEAVE }));
-    expect(sheet.queryByRole('button', { name: /The party is at a way out/ })).toBeNull();
-    for (const name of ['Ask for escape rolls', 'Use safe paths']) {
-      const b = sheet.getByRole('button', { name });
-      expect(b.className).toContain('stacked-button');
-      expect(b.querySelector('svg')).toBeTruthy();
-    }
-    expect(sheet.getByText('Follow the chalk marks back.')).toBeTruthy();
-    expect(sheet.getByText(/Save: nerve, one roll each/)).toBeTruthy();
-  });
-
-  // Purpose: where it can't tell, the same sheet has a first row that leaves at once.
-  // Purpose (#841's review): a read that fails says "can't tell" (the sheet with its first row), and the door still
-  // answers the next tap: a thrown read never leaves it deaf.
-  it('opens the sheet when the read fails, and the door still answers afterwards', async () => {
-    wayOutNow = 'throws';
-    const t = table();
-    await underWay(t.gm, t.campaign);
-    const user = await openGm(t.gm);
-    for (let tap = 0; tap < 2; tap += 1) {
-      await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-      const sheet = within(await screen.findByRole('dialog', { name: SHEET_LEAVE }));
-      expect(sheet.getByRole('button', { name: /The party is at a way out/ })).toBeTruthy();
-      await user.click(sheet.getByRole('button', { name: 'Close' }));
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: SHEET_LEAVE })).toBeNull());
-    }
-  });
-
-  it('offers a first row that leaves at once where the app can’t tell', async () => {
-    const t = table();
-    await underWay(t.gm, t.campaign);
-    const user = await openGm(t.gm);
-    await user.click(await screen.findByRole('button', { name: SHEET_LEAVE }));
-    const sheet = within(await screen.findByRole('dialog', { name: SHEET_LEAVE }));
-    expect(sheet.getByRole('button', { name: 'Use safe paths' })).toBeTruthy();
-    await user.click(sheet.getByRole('button', { name: /The party is at a way out/ }));
-    expect(await screen.findByText('The party left the dungeon.')).toBeTruthy();
-    expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
-  });
-
-  // Purpose: Use safe paths is logged once, with Undo, and closes the sheet (its pack's line is shown before the tap).
-  it('Use safe paths logs once, with Undo, and closes the sheet', async () => {
-    wayOutNow = { kind: 'not' };
-    const t = table();
-    await underWay(t.gm, t.campaign);
-    const user = await openGm(t.gm);
-    await user.click(await screen.findByRole('button', { name: SHEET_LEAVE }));
-    const sheet = within(await screen.findByRole('dialog', { name: SHEET_LEAVE }));
-    await user.click(sheet.getByRole('button', { name: 'Use safe paths' }));
-    expect(await screen.findByText('Left by safe paths')).toBeTruthy();
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: SHEET_LEAVE })).toBeNull());
-    expect(world.tables.events.filter((e) => e.type === 'expedition.safePaths')).toHaveLength(1);
   });
 });
 
@@ -550,7 +447,7 @@ describe("the band's menu (S3)", () => {
     world.signInAs(t.gm);
     await world.db.rpc('start_session', { campaign: t.campaign });
     const user = await openGm(t.gm);
-    await band().findByRole('button', { name: 'Next day' });
+    await nextStep('Next day');
     const panel = await openMenu(user);
     expect(menuWords(panel)).toEqual(['Advance by', '+1 week', 'To day', 'Reminders', 'End downtime', 'End session', 'Give XP or a level']);
   });

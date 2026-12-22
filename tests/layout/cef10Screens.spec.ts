@@ -117,7 +117,7 @@ const SCREENS: Screen[] = [
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=gm&gmTown=under&townPlaces=8&stock=3', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
       await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
       const all = places.getByRole('button', { name: 'Show all 8' });
       if (await all.isVisible()) await all.click();

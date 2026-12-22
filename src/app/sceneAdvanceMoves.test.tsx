@@ -42,7 +42,7 @@ async function inTheHall() {
   chalice(world, t);
   drownedMill(world, t, await underWay(world, t, 'creep'));
   const s = await openScene(world, t);
-  const list = await openMoveOn(s.user);
+  const list = await openMoveOn();
   await s.record.quiet();
   s.record.lines.length = 0;
   return { t, s, list };

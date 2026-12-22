@@ -12,6 +12,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { regionTile } from './gmTiles.ts';
 
 async function openTown(page: Page) {
   await page.goto('/layout.html?as=gm&gmTown=under&links=1');
@@ -106,7 +107,7 @@ for (const size of [
         await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await checkLinks(line);
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '.place-page')).toEqual([]);
+        expect(await accessibilityProblems(page, '.scene-page')).toEqual([]);
         // The watch's own group, not the whole page: scrolled to the line, a full-page picture drew the folded strip
         // mid-page (review of PR 1381, nit 11).
         await watch.screenshot({ path: `test-results/layout-screens/link-in-text-watch-${size.width}-${scheme}.png` });
@@ -117,7 +118,7 @@ for (const size of [
       // Purpose: a fact in Knowledge draws its names the same way, and a tap opens the entry over the sheet.
       test("a fact's names in Knowledge: dotted links, 44 px taps, the line's height kept", async ({ page }) => {
         await openTown(page);
-        await page.getByRole('button', { name: 'Knowledge' }).click();
+        await (await regionTile(page, 'Knowledge')).click();
         const sheet = page.getByRole('dialog', { name: /Knowledge/ });
         const line = sheet.getByRole('group', { name: 'Facts' }).locator('p', { hasText: 'Watch.' });
         await checkLinks(line);

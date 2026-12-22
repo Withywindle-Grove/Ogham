@@ -1,45 +1,33 @@
-/* The Light tile (GP5 #1389; frames 93-21 to 93-21pb, 93-22, 93-P8): the whole tile is one button, a flame centred in
-   the 96 px light ring. Lit: the ring and a filled flame in the light's glow, with its halo (as the light ring's lit
-   look). Dark: the no-light colours, the band's Light fact in the dark (st-5): the cool ground and edge, its glow, the
-   ring and an outline flame in `--info`. */
+/* The Light tile (GP5 #1389; a raised tile since #1669, page 97): a flame in a ring that fills the tile's icon box, so it
+   shrinks with the row's words. Lit: the ring and a filled flame in the light's glow, with its halo. Dark: the no-light
+   colours. */
 .light-tile {
   position: relative;
-}
-
-.light-tile__button {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-block-size: calc(var(--light-ring) + var(--space-5));
-  padding: var(--space-3);
-  border: 0;
-  border-radius: var(--radius-card);
-  background: none;
-  color: var(--light-glow);
-  font: inherit;
-  cursor: pointer;
-  transition: background-color var(--press-flash);
-}
-
-.light-tile__button:active {
-  background: var(--tint);
+  display: grid;
+  min-inline-size: 0;
 }
 
 .light-tile__ring {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  inline-size: var(--light-ring);
-  block-size: var(--light-ring);
-  border: var(--space-2) solid currentColor;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  border: var(--line-selected) solid currentColor;
   border-radius: 50%;
 }
 
+.light-tile__ring > svg {
+  inline-size: 55%;
+  block-size: 55%;
+}
+
 .light-tile--lit .light-tile__ring {
+  color: var(--light-glow);
   box-shadow:
-    0 0 var(--space-4) var(--space-1) color-mix(in srgb, var(--light-glow) 45%, transparent),
-    inset 0 0 var(--space-5) var(--space-1) color-mix(in srgb, var(--light-glow) 22%, transparent);
+    0 0 var(--space-3) var(--space-1) color-mix(in srgb, var(--light-glow) 45%, transparent),
+    inset 0 0 var(--space-3) var(--line-selected) color-mix(in srgb, var(--light-glow) 22%, transparent);
 }
 
 /* Lit: the flame filled. */
@@ -47,25 +35,13 @@
   fill: currentColor;
 }
 
-.light-tile--dark {
-  border: var(--line-selected) solid var(--info);
-  background: var(--info-1);
-  box-shadow: 0 0 var(--space-2) var(--line-hair) var(--info-2);
-}
-
-.light-tile--dark .light-tile__button {
-  color: var(--info);
-}
-
 .light-tile--dark .light-tile__ring {
-  background: radial-gradient(circle, var(--info-2), transparent 70%);
+  color: var(--info);
+  background: var(--info-1);
 }
 
-/* Quiet (gpp-18; Francis, 20 Dec 2026): nothing lit in daylight, not dark by the Scene's rule. The tile's plain ground
-   and edge, the ring and an outline flame in the muted ink: no glow, no warning, no no-light colours. */
-.light-tile--quiet .light-tile__button {
-  color: var(--muted);
-}
+/* Quiet (gpp-18; Francis, 20 Dec 2026): nothing lit in daylight. The ring and an outline flame in the tile's own muted
+   ink: no glow, no warning, no no-light colours. */
 
 /* The move's read is out (gpp-12; DC4): the dashed tag in the tile's top corner. */
 .light-tile__waiting {

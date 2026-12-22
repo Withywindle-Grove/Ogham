@@ -10,6 +10,8 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { noCaller } from '../testing/noCaller.ts';
+import { regionTile } from '../testing/regionTile.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { sendHook, type Adventure } from '../modules/library/callsToAdventure.ts';
 import type { StoredHook } from '../modules/library/adventureHooks.ts';
@@ -345,25 +347,26 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
       render(
         <ToastHost>
           <SceneWaitingProvider>
-            <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} onChanged={() => {}} />
+            <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} callerNow={noCaller} onChanged={() => {}} />
           </SceneWaitingProvider>
         </ToastHost>,
       );
     }
 
-    // Purpose: at the Location where the ferryman gives his call, the page draws the line; it stays under the head, so
-    // it now comes before Knowledge and Rules, which moved to the card's foot (GP3, #1387; 93-22).
-    it('shows the line at the Location where a person there gives a call, before the foot row', async () => {
+    // Purpose: at the Location where the ferryman gives his call, the page draws the line; it stands in the place's card,
+    // under the head and before the Notes.
+    it('shows the line at the Location where a person there gives a call, before the Notes', async () => {
       await pageAt(JETTY);
       const line = await screen.findByRole('button', { name: 'Calls to adventure, 0 of 2 sent' });
-      const knowledge = screen.getByRole('button', { name: 'Knowledge' });
-      expect(line.compareDocumentPosition(knowledge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      const notes = within(screen.getByRole('region', { name: 'Where the party is' })).getByRole('button', { name: 'Notes' });
+      expect(line.closest('.place-page__card')).toBe(notes.closest('.place-page__card'));
+      expect(line.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     // Purpose: at another Location of the same adventure there is no line.
     it('draws no line at a Location with no giver there', async () => {
       await pageAt(WRECK);
-      expect(await screen.findByRole('button', { name: 'Knowledge' })).toBeTruthy();
+      expect(await regionTile('Knowledge')).toBeTruthy();
       await new Promise((r) => setTimeout(r, 20));
       expect(screen.queryByRole('button', { name: /Calls to adventure/ })).toBeNull();
     });

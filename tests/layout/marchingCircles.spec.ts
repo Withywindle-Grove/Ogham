@@ -1,7 +1,7 @@
 // The marching order as circles (plan dec-9-the-whole-scene S12; page 16 T10, R1; page 04 C3; one file since #1656), in a
 // real browser on the layout page's invented harbour with a party of five (`?placePage=spot&session=running&party=five`).
 // What it checks, in plain words:
-//   * the card's head is the caller's banner, "Caller" and Wren's name, one button;
+//   * the caller is a tile over the card (#1669), named "Caller" and Wren's name, one button;
 //   * five circles in one file, front to back; a circle whose hit points aren't set says "not set of 9" in its label;
 //   * each is the circle alone (circles only, #1128: no bar, name or status on the card);
 //   * Wren's lit light draws its ring and halo, and no line over the file names it (#1656);
@@ -52,10 +52,10 @@ for (const size of [
     test.describe(`the marching order as circles (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose: the caller's banner heads the card; five circles in one file on one line; unset hit points say "not set of 9" in the label; the light is on its carrier's circle alone.
-      test('five in one file, under the caller', async ({ page }) => {
+      // Purpose: five circles in one file on one line, the caller a tile of its own (#1669); unset hit points say "not set of 9" in the label; the light is on its carrier's circle alone.
+      test('five in one file, the caller a tile of its own', async ({ page }) => {
         await openScene(page);
-        await expect(page.getByRole('button', { name: 'Caller: Wren of the Lantern Wardens. Change the caller' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Caller: Wren of the Lantern Wardens', exact: true })).toBeVisible();
         // No lock (B11; page 23, LA1): the GM's card carries no switch.
         await expect(page.locator('section.marching').getByRole('switch')).toHaveCount(0);
         await expect(page.locator('section.marching').getByText(/lock/i)).toHaveCount(0);

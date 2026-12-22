@@ -401,6 +401,26 @@ export function MapCard({
   );
 }
 
+/**
+ * The map tile (scene-build SB2; #1669; page 97, 97-G1, 97-U1, 97-H2): the picture alone, filling a raised tile and cut at
+ * its edges, with no words and no tools. A tap opens the map whole, where its eye and its zoom are.
+ * While the picture loads the part is busy, never the button: a busy button takes no tap (busyGuard.ts).
+ */
+export function MapTile({ source, onOpen, onRetry, label = 'The map' }: { source: MapSource; onOpen: () => void; onRetry?: () => void; label?: string }) {
+  const { shown, setLoad, attempt, retry } = useLoad(source, onRetry);
+  return (
+    <section className="map-tile" aria-label={label} aria-busy={shown === 'loading' || undefined}>
+      {shown === 'failed' ? (
+        <MapWait load="failed" onRetry={retry} failedNote={FAILED_NOTE} />
+      ) : (
+        <button type="button" className="map-tile__open" aria-label={`${source.alt}: show the map whole`} onClick={onOpen}>
+          {source.src !== null && <img key={attempt} className="map-tile__picture" src={source.src} alt="" draggable={false} data-ready={shown === 'ready' ? '' : undefined} onLoad={() => setLoad('ready')} onError={() => setLoad('failed')} />}
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** A title's first two words, with the ellipsis a cut title would end on; the whole title when it has two or fewer. */
 export function firstTwoWords(title: string): string {
   const words = title.trim().split(/\s+/);

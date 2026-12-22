@@ -401,70 +401,11 @@
   gap: var(--space-2);
 }
 
-/* Leave the dungeon's ways (S2, page 16 T6b at 0fbaa95f): the stacked buttons in one column at the widest one's width
-   (one line each, stk-2), each with its line beside it, ruled between rows. Make camp's two are a StackedGroup. */
-.leave-ways {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.leave-ways__row {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  column-gap: var(--space-3);
-  align-items: start;
-  padding-block: var(--space-2);
-  border-bottom: var(--divider);
-}
-
-.leave-ways__row > .stacked-button {
-  inline-size: 100%;
-}
-
-.leave-ways__line {
-  min-inline-size: 0;
-  margin: 0;
-}
-
-/* CAN'T TELL's first row (st-4, case c): the whole row the tap, its words and › at the ends. */
-.leave-ways__out {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  inline-size: 100%;
-  min-block-size: var(--tap);
-  margin-block-end: var(--space-2);
-  font-size: var(--text-20);
-  text-align: left;
-}
-
 /* Travelling in darkness in the menu (S3): the switch's name with its icon before it. */
 .scene-menu__switch {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-/* On a phone the ways' words go under their buttons. */
-@media (max-width: 599px) {
-  .leave-ways {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .leave-ways__row {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--space-2);
-  }
-
-  /* Its own width, the word's, over the line (not drawn on a phone; never stretched across it). */
-  .leave-ways__row > .stacked-button {
-    inline-size: auto;
-    justify-self: start;
-  }
 }
 
 /* A sheet's own buttons that sit at the start of their line (Which season?). */

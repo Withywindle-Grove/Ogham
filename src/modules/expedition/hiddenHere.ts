@@ -131,6 +131,29 @@ export function searchedLines(searches: readonly Searched[], nameOf: (actorId: s
     });
 }
 
+/** The place as the pack has it now, the pack's routes, and the hidden ones leaving it (through renames); null when a read fails. */
+async function readHiddenWays(db: Db, place: { packId: string; entryId: string }, reads: PackLocationReads) {
+  const [chain, routeRead, renames] = await Promise.all([
+    loadPlaceChain(db, place.packId, place.entryId, reads),
+    readEntries(db, { packIds: [place.packId], kinds: ['route'] }),
+    loadRenames(db, place.packId, reads),
+  ]);
+  const whole = rowsOf(routeRead);
+  if (!chain || !whole || !renames) return null;
+  const here = chain[0];
+  const hidden = whole.flatMap((r) => {
+    const route = readRoute(r.packEntryId, r.data);
+    return route?.hidden ? [{ route, barrier: null }] : [];
+  });
+  return { here, whole, ways: waysFrom(hidden, here?.entryId ?? place.entryId, place.entryId, renames) };
+}
+
+/** Whether the pack hides a way or gives a hazard at a place (#1669); null when it can't be read. */
+export async function hidesSomething(db: Db, place: { packId: string; entryId: string }): Promise<boolean | null> {
+  const read = await readHiddenWays(db, place, new Map());
+  return read && (read.ways.length > 0 || readHazards(read.here?.data ?? {}).length > 0);
+}
+
 /**
  * The GM's read of what is hidden at a campaign place made from a pack's location: the hidden routes leaving it (as
  * Move on reads links, through renames), the place's hazards (with their looks, for the pieces), and the searches made
@@ -139,26 +162,17 @@ export function searchedLines(searches: readonly Searched[], nameOf: (actorId: s
  */
 export async function loadHiddenHere(db: Db, campaignId: string, place: { id: string; packId: string; entryId: string }): Promise<(HiddenHereRead & { appearances: Map<string, string | null> }) | null> {
   const reads: PackLocationReads = new Map();
-  const [chain, routeRead, renames, reveals, lines, trip] = await Promise.all([
-    loadPlaceChain(db, place.packId, place.entryId, reads),
-    readEntries(db, { packIds: [place.packId], kinds: ['route'] }),
-    loadRenames(db, place.packId, reads),
+  const [read, reveals, lines, trip] = await Promise.all([
+    readHiddenWays(db, place, reads),
     loadWayReveals(db, campaignId, place.packId),
     db.from('turn_actions').select('actor_id, clock_seconds, action_id, closed').eq('campaign_id', campaignId).eq('place_id', place.id).eq('undone', false),
     // The expedition under way: its turns count from its start, so only its own searches are said (review of #973, nit 3).
     db.from('expeditions').select('started_at').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),
   ]);
-  const whole = rowsOf(routeRead);
-  if (!chain || !whole || !renames || !reveals || lines.error || trip.error) return null;
+  if (!read || !reveals || lines.error || trip.error) return null;
+  const { here, whole, ways } = read;
   const startedAt = trip.data ? Number(trip.data.started_at) : 0;
-  const here = chain[0];
-  const hereEntry = here?.entryId ?? place.entryId;
   const dataOf = new Map(whole.map((r) => [r.packEntryId, r.data]));
-  const hidden = whole.flatMap((r) => {
-    const route = readRoute(r.packEntryId, r.data);
-    return route?.hidden ? [{ route, barrier: null }] : [];
-  });
-  const ways = waysFrom(hidden, hereEntry, place.entryId, renames);
   const farIds = [...new Set(ways.map((w) => w.farEnd))];
   const farRead =
     farIds.length === 0

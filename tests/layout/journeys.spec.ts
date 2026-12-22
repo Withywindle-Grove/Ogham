@@ -8,6 +8,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { expectTab, openTab } from './playerTabs.ts';
 import { departStart } from './depart.ts';
+import { stepTile } from './gmTiles.ts';
 
 interface Budget {
   taps: number;
@@ -113,17 +114,24 @@ for (const size of [
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
-    test('2. Turn, nothing due (GM): 1 tap, 0 screen changes', async ({ page }) => {
-      // Next turn (the fallback Dungeon mode has no checks, so nothing falls due).
+    test('2. Turn, nothing due (GM): 2 taps the first time, then 1, 0 screen changes', async ({ page }) => {
+      // Move on, Next turn (97-G25, #1669); the small tiles stay open, so each turn after it is one tap. (The fallback
+      // Dungeon mode has no checks, so nothing falls due.)
       await gmScene(page, true);
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
+      await journey.tap(page.getByRole('button', { name: 'Move on' }));
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
-      journey.expectWithin({ taps: 1, screens: 0 });
+      journey.expectWithin({ taps: 2, screens: 0 });
+      const next = new Journey(page);
+      await next.start();
+      await next.tap(page.getByRole('button', { name: 'Next turn' }));
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 3' })).toBeVisible();
+      next.expectWithin({ taps: 1, screens: 0 });
     });
 
     test('3. Turn, a check due (GM): 4 taps with Notices, 0 screen changes', async ({ page }) => {
@@ -132,7 +140,7 @@ for (const size of [
       await gmScene(page, true);
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
@@ -226,7 +234,7 @@ for (const size of [
       await gmScene(page, true);
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
@@ -284,7 +292,7 @@ for (const size of [
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const miss = new Journey(page);
       await miss.start();
@@ -295,7 +303,7 @@ for (const size of [
       miss.expectWithin({ taps: 2 + NOTICES_TAP, screens: 0 });
       await page.getByRole('dialog', { name: 'Notices' }).getByRole('button', { name: /^Close/ }).click();
 
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 4' })).toBeVisible();
       const hit = new Journey(page);
       await hit.start();

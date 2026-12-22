@@ -11,6 +11,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 async function openPopup(page: Page) {
   await page.getByRole('button', { name: /show the map whole/ }).click();
@@ -193,11 +194,17 @@ async function titleRow(card: ReturnType<Page['locator']>) {
   }).then(async (m) => ({ ...m, text: await title.textContent() }));
 }
 
+async function openPlayersScene(page: Page) {
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await openTab(page, 'Scene');
+}
+
 for (const size of [
   // The phone's card is the column's width: its first two words ("The Drowned…") fit beside the tools, so the rule keeps
-  // it there, cut. The right column at 680 is too narrow even for those, so the title goes above.
+  // it there, cut. The players' page on a folded phone is too narrow even for those, so the title goes above (the
+  // GM's page draws the map tile, with no title: #1669).
   { name: 'phone', width: 375, height: 812, url: '/layout.html?mapParts=longTitle', above: false },
-  { name: '680, the right column', width: 680, height: 1000, url: '/layout.html?as=gm&placePage=spot&map=added&mapTitle=long', above: true },
+  { name: 'a folded phone, 280 px', width: 280, height: 1000, url: '/layout.html?as=player&placePage=spots&session=running&map=shown&mapTitle=long', above: true },
 ] as const) {
   test.describe(`the map card's long title (${size.name})`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
@@ -207,7 +214,7 @@ for (const size of [
     test(size.above ? 'a long title: a line of its own above the tools, whole, the tools at the right' : 'a long title: beside the tools, cut no shorter than its first two words', async ({ page }) => {
       await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
       await page.goto(size.url);
-      if (size.url.includes('as=gm')) await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+      if (size.url.includes('as=player')) await openPlayersScene(page);
       const card = page.locator('.map-card').first();
       await expect(card.locator('.map-tools')).toBeVisible();
       await expect(card.locator('.map-tools--title-above')).toHaveCount(size.above ? 1 : 0);
@@ -228,7 +235,7 @@ for (const size of [
     test('any title beside the tools shows at least its first two words', async ({ page }) => {
       await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
       await page.goto(size.url.replace('longTitle', '1').replace('&mapTitle=long', ''));
-      if (size.url.includes('as=gm')) await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+      if (size.url.includes('as=player')) await openPlayersScene(page);
       const card = page.locator('.map-card').first();
       await expect(card.locator('.map-tools')).toBeVisible();
       const m = await titleRow(card);

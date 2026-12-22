@@ -3,8 +3,8 @@
 //   1. 81-4, 81-P3: on the layout page's list (`?moveOn=way-crossing`), "Then …" under each row where the move puts a
 //      check and the crossing line under the landing's, each one muted line inside its row (the long name and 999 turns
 //      too); a tap on a plain way opens no second step.
-//   2. 81-4 T: on the GM's Scene with the jetty's ways (`?as=gm&placePage=spot&ways=1`), one tap on a way moves the
-//      party: the sheet closes and the toast says where, with Undo; Undo puts the party back. Under "Moved to …", the
+//   2. 81-4 T: on the GM's Scene with the jetty's ways (`?as=gm&placePage=spot&ways=1`; Move on, then Travel, #1669),
+//      one tap on a way moves the party: the sheet closes and the toast says where, with Undo; Undo puts the party back. Under "Moved to …", the
 //      way, its time and what follows (SL2b, #1055), the long place name's toast too (`ways=messy`).
 //   3. 81-4 L: a locked way's tap still opens its step and its question (`?moveOn=locked`, the step as encounter loop B
 //      built it).
@@ -14,6 +14,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { travelOn } from './gmTiles.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -82,7 +83,7 @@ for (const size of SIZES) {
         await expect(page.getByText('Opening…')).toHaveCount(0);
         // The toasts of the set-up go first, so the picture shows the move's own.
         await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
-        await page.getByRole('button', { name: 'Move on' }).first().click();
+        await travelOn(page);
         const list = page.getByRole('dialog', { name: /where to\?$/ });
         await list.getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' }).click();
         await expect(list).toHaveCount(0);
@@ -96,7 +97,7 @@ for (const size of SIZES) {
         await shoot(page, `81-4T-toast-${size.name}-${scheme}`);
         await toast.getByRole('button', { name: 'Undo' }).click();
         // Back at the jetty: its ways on are offered again.
-        await page.getByRole('button', { name: 'Move on' }).first().click();
+        await travelOn(page);
         await expect(page.getByRole('dialog', { name: /where to\?$/ }).getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' })).toBeVisible();
       });
 
@@ -108,7 +109,7 @@ for (const size of SIZES) {
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await expect(page.getByText('Opening…')).toHaveCount(0);
         await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
-        await page.getByRole('button', { name: 'Move on' }).first().click();
+        await travelOn(page);
         const list = page.getByRole('dialog', { name: /where to\?$/ });
         await list.getByRole('button', { name: /^Swimming, 12 turns, to / }).click();
         await expect(list).toHaveCount(0);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A place's own activities as players get them (#915; docs/specs/scene-loop.md SC4, SC5; the dungeon-turn spec, story
 // 9a), from the fix round of PR 1056 (fix line 5; finding 1). Invented places and activities. The tests, purpose first:
-//   - In a dungeon mode the turn tile's "What do you do?" sheet lists the setting's actions, then the place's own
+//   - In a method stepped by turns, with no dungeon mark of its own (SB1, `wayOfMethod`), the "What do you do?" sheet lists the setting's actions, then the place's own
 //     activities, then its Area's, once the place is shown (story 9a); never its Region's.
 //   - The players' card read sends each activity with its link marks made plain and only the fields the reader reads
 //     (id, name, group, text, source, chance): an id inside a mark, or any other key a writer added, is a GM-only fact
@@ -61,7 +61,7 @@ async function atTheMill(wheel: unknown[] = [{ id: 'sluice', name: 'Raise the sl
       id: 'fen-rules',
       name: 'Fen rules',
       exploration: {
-        modes: [{ id: 'delve', name: 'Delving', step: { value: 1, unit: 'turn' }, forArea: 'dungeon', procedure: [], checks: [], movement: {} }],
+        modes: [{ id: 'delve', name: 'Delving', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], movement: {} }],
         playerActions: [{ id: 'listen', name: 'Listen', group: 'Doors', text: 'Hold still and listen at the door.' }],
       },
     },
@@ -99,7 +99,7 @@ async function atTheMill(wheel: unknown[] = [{ id: 'sluice', name: 'Raise the sl
 }
 
 describe('the turn tile’s own activities (dungeon-turn story 9a; #915)', () => {
-  // Purpose (story 9a; fix line 5): in a dungeon mode the "What do you do?" sheet lists the setting's actions, then the
+  // Purpose (story 9a; fix line 5; SB1): in a method stepped by turns the "What do you do?" sheet lists the setting's actions, then the
   // shown place's own activities, then its Area's, and never its Region's.
   it('lists the setting’s actions, then the place’s own, then its Area’s', async () => {
     const t = await atTheMill();

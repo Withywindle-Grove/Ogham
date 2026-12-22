@@ -4,6 +4,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { Root } from '../app/App.tsx';
 import type { FakeWorld } from './fakeDb.ts';
+import { nextStep, travelOn } from './nextStep.ts';
 import { closePopUp, waitingTitles } from './openWaiting.ts';
 import { recordStep, type StepRecorder } from './stepRecorder.ts';
 import type { StepTable } from './stepWorlds.ts';
@@ -32,9 +33,9 @@ export const band = () => within(screen.getByRole('region', { name: 'Time' }));
 /** The toast's Undo. */
 export const toastUndo = () => within(document.querySelector<HTMLElement>('.toast')!).getByRole('button', { name: 'Undo' });
 
-/** Taps the band's own step by its name, and waits for its end. */
+/** Taps the clock's step by its name, where the page has it, and waits for its end. */
 export async function tapStep({ user, record }: OpenScene, name: string): Promise<void> {
-  await user.click(band().getByRole('button', { name }));
+  await user.click(await nextStep(name));
   await record.quiet();
 }
 
@@ -59,8 +60,8 @@ export async function cardLines(user: UserEvent): Promise<string[]> {
   return titles;
 }
 
-/** Opens Move on from the place page and gives its list. */
-export async function openMoveOn(user: UserEvent) {
-  await user.click(await screen.findByRole('button', { name: 'Move on' }));
+/** Opens Travel's list, behind the page's Move on tile. */
+export async function openMoveOn() {
+  await travelOn();
   return within(await screen.findByRole('dialog', { name: /where to\?/ }));
 }

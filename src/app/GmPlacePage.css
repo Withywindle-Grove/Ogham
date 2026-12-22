@@ -1,31 +1,5 @@
 /* The GM's place page (dec-7 piece 5b; page 11 of the December mockups, approved pg-1). Tokens only. Drawn inside
    `.book-faces` (po-3): headings take the book's face through --font-heading. */
-.place-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-/* Two columns from 680 px (frames 1a, 1b; page 16, T12 A, ap-16): the card at the left, the right column beside it.
-   Under the top tabs (600 to 1023 px) too; at 680 px the right column (about 250 px) still holds the marching order's
-   ranks and its lock line on one line each; at 600 px they wrap, so below 680 px the page stays one column. */
-@media (min-width: 680px) {
-  .place-page--two {
-    display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    align-items: start;
-    gap: var(--space-4);
-  }
-}
-
-.place-page__side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
 .place-page__card,
 .place-page__box {
   display: flex;
@@ -109,7 +83,7 @@
 }
 
 /* Reading ahead (B2; p2p-9; LA3, LA4): one line at the very top of the card, on the selected wash, the words at the
-   left and "Back to the party" at the right; on a phone the words alone (the button is in the fixed bar). */
+   left and "Back to the party" at the right. */
 .place-page__ahead {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -120,10 +94,6 @@
   border-radius: var(--radius);
   background: var(--selected);
   color: var(--ink);
-}
-
-.place-page--phone .place-page__ahead {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .place-page__ahead-words {
@@ -203,15 +173,8 @@
   gap: var(--space-2);
 }
 
-/* The book button and Move on stand the same height (Francis, 2026-12-17, picture comment on #1133 B; pp93-1): a
-   plain button's own `align-self: flex-start` (buttons.css) would leave the icon button shorter. */
-.place-page__head-actions > .button-primary,
-.place-page__head-actions > .button-secondary {
-  align-self: stretch;
-}
-
-/* ap-16 (page 16, T12 A): a card too narrow for the actions beside the name's floor puts them on a line of their own
-   under the name and its line, at the right (ft-1); the name and its line take the card's whole width. */
+/* ap-16 (page 16, T12 A): a card too narrow for the book button beside the name's floor puts it on a line of its
+   own under the name and its line, at the right (ft-1); the name and its line take the card's whole width. */
 .place-page__title-row--under {
   flex-direction: column;
   align-items: stretch;
@@ -225,23 +188,13 @@
   align-self: flex-end;
 }
 
-.place-page__move {
-  white-space: nowrap;
-}
-
-/* The book button (pp93-1; 93-16, 93-P8): the scroll icon alone, square, the height of Move on beside it (in the head
-   the row stretches it; in the phone's bar it takes the bar's step height); pressed, the Selected look of every
-   `aria-pressed` secondary button (buttons.css). Its words are its spoken name, "From the book". */
+/* The book button (pp93-1; 93-16): the scroll icon alone, square; pressed, the Selected look of every `aria-pressed`
+   secondary button (buttons.css). Its words are its spoken name, "From the book". */
 .place-page__book {
   flex: none;
   inline-size: var(--tap-step);
   min-block-size: var(--tap-step);
   padding: 0;
-}
-
-/* The map's button on a phone (S13, frames 4a and 4b): the card's width (outside a dungeon, after the card; 79-10 P-place). */
-.place-map__open {
-  width: 100%;
 }
 
 .place-page__rows {
@@ -281,13 +234,6 @@
   font-weight: var(--weight-book-name);
   text-decoration: underline;
   text-underline-offset: var(--space-1);
-}
-
-/* The card's foot row (pp93-1; 93-22): Knowledge, Rules and Start encounter, one Button group of equal widths. 8 px
-   sides, as 93-22 draws them, so "Start encounter" keeps its third of the row at 1180 (the group's own 12 px sides
-   would turn it into the list a few pixels early); the list still comes where a word does not fit (B19). */
-.place-page__foot-row > .button-secondary {
-  padding-inline: var(--space-2);
 }
 
 /* Hide all at the right of the town's "Places in town" head (GmTownParts; hx-2). */
@@ -500,37 +446,6 @@
   margin-inline-start: auto;
 }
 
-/* The phone (frames 4a to 4c, W2): Move on fixed above the tab bar, the rule's button beside it; the screen's column
-   keeps room for it at its foot, so nothing under the page (the log's recent lines) hides behind it. */
-.gm__main:has(.place-page--phone) {
-  padding-bottom: calc(var(--tap-step) + var(--space-4));
-}
-
-.place-page__bar {
-  position: fixed;
-  inset-inline: 0;
-  inset-block-end: calc(var(--tab-bar) + env(safe-area-inset-bottom, 0px));
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--gutter);
-  border-top: var(--line-hair) solid var(--rule);
-  background: var(--page);
-}
-
-/* The toast rises above Move on's bar, never over it (the #785 review): the bar's height (its button and padding)
-   added to the toast's own offset above the tab bar. Not while it stands above a sheet that asks for it (a find sheet,
-   Edit piece: `data-toast-above`, ToastHost's lifted toast), which this rule would otherwise outrank. */
-body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
-  inset-block-end: calc(var(--tab-bar) + var(--tap-step) + var(--space-4) + var(--line-hair) + var(--space-3) + env(safe-area-inset-bottom, 0px));
-}
-
-.place-page__bar .place-page__move {
-  flex: 1;
-  min-block-size: var(--tap-step);
-}
-
 /* B15 (pg30-1; HM1); sf-8 (page 44, TR1): the arrow before a Treasure piece's eye, a 44 px tap that opens its find
    sheet as its words do, the piece's gap (8 px) from the eye. */
 .place-page__opens {
@@ -569,8 +484,7 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   padding-block: var(--space-2);
 }
 
-/* A button on its own row, the card's whole width: Hidden here in a dungeon (#949). Start encounter stands in the foot
-   row since pp93-1 (93-22). */
+/* A button on its own row, the card's whole width: Hidden here (#949). */
 .place-page__meet > .button-secondary {
   inline-size: 100%;
 }
@@ -581,12 +495,7 @@ body:has(.place-page__bar) .toast-host:not(.toast-host--lifted) {
   border-radius: var(--radius);
 }
 
-/* The right column's head (GP4, GP5; 93-22): the Caller and Light tiles side by side. The Caller's circles open across
-   the column under them (dense: the Light tile keeps its place beside the Caller). Nothing in it: no room taken. */
-.place-page__side-tiles {
-  grid-auto-flow: dense;
-}
-
-.place-page__side-tiles:empty {
+/* Hidden here keeps no room where the pack hides nothing (#1669). */
+.place-page__meet:empty {
   display: none;
 }

@@ -2,18 +2,19 @@
 // in a real browser on the layout page's invented harbour (`?placePage=spots`, with `&session=running|paused`). What it
 // checks, in plain words:
 //   * with no session yet the heading says so, Start session is the page's one accent, and there is no facts row;
-//   * while a session runs the heading names the place and the turn, Next turn carries no accent, the facts show, each
-//     value on one line, four across on a tablet and two by two on a phone;
+//   * while a session runs the heading names the place and the turn, and the band holds no step and no Encounter check:
+//     both are the page's tiles (#1669), Move on its one accent;
 //   * paused, Resume session is the one accent and the heading has no count;
-//   * controls side by side in the band share one height, 52 px (p2p-16; page 23, frame LA1): the icon buttons, Next
-//     turn (or Start, Resume) and the menu button; the same in town and downtime (`?town=town|downtime`: Advance time
-//     or Next day, Depart, the menu button); the check names the controls that must really sit side by side;
+//   * controls side by side in the band share one height, 52 px (p2p-16; page 23, frame LA1): the icon buttons, Start or
+//     Resume and the menu button; the same in town and downtime (`?town=town|downtime`: Depart, the menu button); the
+//     check names the controls that must really sit side by side;
 //   * the top folds (p2p-20; page 24, TF1, TF1b): the fold mark before the menu button (Q3; a phone: the heading's right)
 //     hides the facts, the strip and the tables row, keeps the band and Waiting for you, and a due fact as one line;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, in light and dark.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { stepTile } from './gmTiles.ts';
 
 async function openScene(page: Page, session: '' | 'running' | 'paused') {
   await page.goto(`/layout.html?as=gm&placePage=spots${session ? `&session=${session}` : ''}`);
@@ -22,7 +23,7 @@ async function openScene(page: Page, session: '' | 'running' | 'paused') {
 }
 
 /** The visible accent buttons on the page (one accent a screen). */
-const accents = (page: Page) => page.locator('.button-primary:visible');
+const accents = (page: Page) => page.locator('.button-primary:visible, .raised-tile--accent:visible');
 
 /** The band's one height for its controls (p2p-16; page 23, frame LA1). */
 const BAND_CONTROL = 52;
@@ -106,13 +107,13 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (pp93-1, gpp-5; #1385): while a session runs the heading names the mode and the turn, Next turn is
-      // plain, and the GM's band is one row: no facts, no strip and no fold mark during an expedition.
+      // Purpose (pp93-1, gpp-5; #1385; #1669): while a session runs the heading names the mode and the turn, the step is
+      // the page's, not the band's, and the GM's band is one row: no facts, no strip and no fold mark during an expedition.
       test('a session running', async ({ page }) => {
         await openScene(page, 'running');
         await expect(page.getByRole('heading', { name: /, turn 1$/ })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Next turn' })).toHaveClass(/button-secondary/);
-        await expect(accents(page)).toHaveCount(1);
+        await expect(page.getByRole('button', { name: 'Next turn' })).toHaveCount(0);
+        await expect(accents(page)).toHaveText(['Move on']);
         await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Sequence of play' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toHaveCount(0);
@@ -121,41 +122,27 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (S2, S3; page 16 T6b, T8a; p2p-16, page 23 LA1; #1385): the band's icon buttons are 52 px squares 8 px
-      // apart, icon only and never the accent; on a tablet they sit left of Next turn on its line, on a phone on a row
-      // of their own under Next turn (the band has no date line since #1385); controls side by side share one height (the icon buttons, Next turn and the menu button on
-      // a tablet; Next turn and the menu button on a phone); the menu opens with its items, each with an icon, and
-      // nothing scrolls sideways.
-      test('the icon buttons and the menu', async ({ page }) => {
-        await openScene(page, 'running');
+      // Purpose (S2, S3; page 16 T6b, T8a; p2p-16, page 23 LA1; #1385; #1669): the band's one icon button, Camp (Encounter
+      // is a tile, Leave the dungeon went), is a 52 px square, icon only and never the accent; on a tablet it sits left of
+      // the menu button on its line, one height; the menu opens with its items, each with an icon, and nothing scrolls
+      // sideways.
+      test('the icon button and the menu', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&placePage=spots&session=running&daylight=1&marks=all');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         const tools = page.getByRole('group', { name: 'Quick actions' });
-        await expect(tools).toBeVisible();
         const buttons = tools.getByRole('button');
-        const count = await buttons.count();
-        expect(count).toBeGreaterThan(0);
-        const boxes = [];
-        for (let i = 0; i < count; i += 1) {
-          const box = (await buttons.nth(i).boundingBox())!;
-          expect(Math.round(box.width)).toBe(BAND_CONTROL);
-          expect(Math.round(box.height)).toBe(BAND_CONTROL);
-          await expect(buttons.nth(i)).not.toHaveClass(/button-primary/);
-          boxes.push(box);
-        }
-        for (let i = 1; i < boxes.length; i += 1) expect(Math.round(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.width))).toBe(8);
-        // p2p-16 (LA1): one height in a row. On a tablet the band's controls are all one row; on a phone Next turn and
-        // the menu button are one row and the icon buttons the next.
-        const rows = await expectOneHeight(page, ['Encounter check', 'Next turn', 'Time options'], [size.name === 'tablet' ? ['Encounter check', 'Next turn', 'Time options'] : ['Next turn', 'Time options']]);
-        const sideBySide = rows.find((r) => r.names.includes('Next turn'))!.names;
-        expect(sideBySide.includes('Encounter check')).toBe(size.name === 'tablet');
+        // The setting's rules arrive after the band: wait for its marks.
+        await expect(buttons).toHaveCount(1);
+        const camp = (await buttons.boundingBox())!;
+        expect(Math.round(camp.width)).toBe(BAND_CONTROL);
+        expect(Math.round(camp.height)).toBe(BAND_CONTROL);
+        await expect(buttons).not.toHaveClass(/button-primary/);
+        // p2p-16 (LA1): one height in a row; on a tablet the band's controls are all one row.
+        const names = ['Make camp', 'Time options'];
+        await expectOneHeight(page, names, size.name === 'tablet' ? [names] : []);
         const menu = (await page.getByRole('button', { name: 'Time options' }).boundingBox())!;
         expect(Math.round(menu.width)).toBe(BAND_CONTROL);
-        const next = (await page.getByRole('button', { name: 'Next turn' }).boundingBox())!;
-        if (size.name === 'phone') {
-          expect(boxes[0]!.y).toBeGreaterThanOrEqual(next.y + next.height - 1);
-        } else {
-          expect(boxes.at(-1)!.x + boxes.at(-1)!.width).toBeLessThanOrEqual(next.x);
-          expect(Math.abs(boxes[0]!.y + boxes[0]!.height / 2 - (next.y + next.height / 2))).toBeLessThan(8);
-        }
+        if (size.name === 'tablet') expect(camp.x + camp.width).toBeLessThanOrEqual(menu.x);
         await page.getByRole('button', { name: 'Time options' }).click();
         const panel = page.locator('.more-menu__panel');
         await expect(panel.getByRole('button', { name: 'Advance by' })).toBeVisible();
@@ -195,7 +182,6 @@ for (const size of [
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         const band = page.locator('.scene-band');
         await expect(band.getByRole('heading', { name: /, turn 1$/ })).toBeVisible();
-        await expect(page.getByRole('group', { name: 'Quick actions' })).toBeVisible();
         await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Sequence of play' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toHaveCount(0);
@@ -204,10 +190,10 @@ for (const size of [
         if (size.name !== 'phone') await expect(page.getByRole('button', { name: 'Urgent, 4 waiting' })).toBeVisible();
         // The page's own accent is Move on alone; each waiting encounter's tile keeps its Done as its accent beside it
         // (F-059's tiers, 92-12; ⚑ 13 and 15, taken as drawn; #1362), so the four tiles' Dones are counted apart.
-        await expect(page.locator('.button-primary:visible:not(.waiting-encounter__done)')).toHaveText(['Move on']);
+        await expect(page.locator('.button-primary:visible:not(.waiting-encounter__done), .raised-tile--accent:visible')).toHaveText(['Move on']);
         await expect(page.locator('.waiting-encounter__done.button-primary:visible')).toHaveCount(4);
         const [menu, whole] = await Promise.all([page.getByRole('button', { name: 'Time options' }).boundingBox(), band.boundingBox()]);
-        // At the band's far right on a tablet; on a phone at the right of Next turn's row, inside the band (93-P8).
+        // At the band's far right on a tablet; on a phone inside the band (93-P8).
         if (size.name === 'tablet') expect(Math.abs(menu!.x + menu!.width - (whole!.x + whole!.width))).toBeLessThan(2);
         else expect(menu!.x + menu!.width).toBeLessThanOrEqual(whole!.x + whole!.width);
         await page.screenshot({ path: `test-results/layout-screens/scene-band-one-row-${size.width}-${scheme}.png` });
@@ -222,16 +208,16 @@ for (const size of [
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         // The place's page drawn first: the band draws before it, so Next turn could be tapped and the page read while
-        // it still loaded (Windows WebKit, Home One's run on e3202b5c: no `.place-page` yet). Since #1385 no fold tap
-        // came first to give it that time.
+        // it still loaded (Windows WebKit, Home One's run on e3202b5c: no page yet). Since #1385 no fold tap came first
+        // to give it that time.
         await expect(page.locator('.place-page__name')).toBeVisible();
-        await page.getByRole('button', { name: 'Next turn' }).click();
+        await (await stepTile(page)).click();
         await expect(page.locator('.toast').filter({ hasText: /, nothing due\./ })).toHaveCount(1);
         await expect(page.getByText(/, nothing due$/)).toHaveCount(0);
         await expect(page.locator('.place-page__name')).toBeVisible();
         const between = await page.evaluate(() => {
           const band = document.querySelector('.scene-band')!;
-          const placePage = document.querySelector('.place-page')!;
+          const placePage = document.querySelector('.scene-page')!;
           const column = band.getBoundingClientRect();
           const [top, bottom] = [column.bottom, placePage.getBoundingClientRect().top];
           // The Scene's own column (the navigation beside it is not between them).
@@ -260,18 +246,18 @@ for (const size of [
         await expect(page.getByRole('dialog', { name: 'Encounter tables' })).toBeVisible();
       });
 
-      // Purpose (p2p-16; page 23 LA1, on S5's band): in town (Advance time, Depart, the menu button) and in downtime
-      // (Next day, Depart, the menu button) every control of the band stands 52 px high, none grown by its label; on a
-      // tablet the three sit side by side in one row, one height; on a phone the worded buttons wrap where they must,
-      // and whichever sit side by side share one height.
+      // Purpose (p2p-16; page 23 LA1, on S5's band; #1669): in town and in downtime every control of the band (Depart, the
+      // menu button) stands 52 px high, side by side on a tablet; the step stands under the place's card, not in the band.
       for (const quay of [
         { town: 'town', step: 'Advance time' },
         { town: 'downtime', step: 'Next day' },
       ] as const) {
-        test(`one height in ${quay.town === 'town' ? 'town' : 'downtime'}`, async ({ page }) => {
+        test(`one height in ${quay.town}, the step under the card`, async ({ page }) => {
           await openQuay(page, quay.town);
-          const names = [quay.step, 'Depart', 'Time options'];
-          await expectOneHeight(page, names, size.name === 'tablet' ? [names] : []);
+          const names = ['Depart', 'Time options'];
+          const rows = await expectOneHeight(page, names, size.name === 'tablet' ? [names] : []);
+          expect(rows.flatMap((r) => r.names)).not.toContain(quay.step);
+          await expect(page.locator('.scene-page__time').getByRole('button', { name: quay.step })).toBeVisible();
         });
       }
     });
@@ -326,7 +312,7 @@ test.describe('a fact value in a narrow tile (1024 px)', () => {
 });
 
 /** The band's marks' short words (sf-18; page 44, PS2 D), by the mark's whole name. */
-const MARK_WORDS: Record<string, string> = { 'Make camp': 'Camp', 'Encounter check': 'Encounter', 'Leave the dungeon': 'Leave' };
+const MARK_WORDS: Record<string, string> = { 'Make camp': 'Camp' };
 
 // sf-18 (page 44, PS2 C and D, EN1, approved 2026-11-26): the band's words from 1180 px, and the chevron after its rule.
 for (const size of [
@@ -339,14 +325,14 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose (sf-18; #1130, the icon at the left of the word everywhere): from 1180 px each of the band's marks has its
-      // word at its right ("Camp", "Encounter", "Leave"), level with it, the band's one height (52 px), the marks at one
+      // word at its right ("Camp"), level with it, the band's one height (52 px), the marks at one
       // width, and the place's name with its turn stays on one line beside them; at 1179 px and on a phone
       // the marks stand alone, 52 px squares. Nothing scrolls sideways, and axe finds no serious problem.
       test('the marks and their words', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4&daylight=1&marks=all');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         const buttons = page.getByRole('group', { name: 'Quick actions' }).getByRole('button');
-        // The setting's rules arrive after the band: wait for all three marks.
+        // The setting's rules arrive after the band: wait for its marks.
         await expect(buttons).toHaveCount(Object.keys(MARK_WORDS).length);
         const marks = await buttons.evaluateAll((els) =>
           els.map((el) => {
@@ -386,30 +372,27 @@ for (const size of [
       });
 
       // Purpose (gpp-5; #1385, which retired sf-18's "fold mark after its rule" for the GM): with no fold mark, the GM's
-      // band draws no thin rule either; the menu button stands 8 px after Next turn, one top.
+      // band draws no thin rule either.
       test('no fold mark and no rule', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4&daylight=1&marks=all');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await expect(page.getByRole('button', { name: 'Next turn' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Time options' })).toBeVisible();
         await expect(page.getByRole('status', { name: 'Loading the marching order' })).toHaveCount(0);
         await expect(page.getByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toHaveCount(0);
         await expect(page.locator('.scene-band__rule')).toHaveCount(0);
-        const [next, menu] = await Promise.all([page.getByRole('button', { name: 'Next turn' }).boundingBox(), page.getByRole('button', { name: 'Time options' }).boundingBox()]);
-        expect(Math.round(menu!.x - (next!.x + next!.width))).toBe(8);
-        expect(Math.round(menu!.y)).toBe(Math.round(next!.y));
       });
     });
   }
 }
 
 // Review of #219 (B): the GM's band beside the place's page, on a landscape tablet. (The rail it was checked beside is
-// retired since #1169: the GM's page now has the full width under the Menu bar, so the band is at least as wide.)
-test.describe("the GM's band beside the place's page (1180 px)", () => {
+// retired since #1169, and since #1669 the page's two columns stand under the band, so the band has the full width.)
+test.describe("the GM's band over the place's page (1180 px)", () => {
   test.use({ viewport: { width: 1180, height: 820 } });
 
-  // Purpose (sf-18, review of #219 B): at 1180 px with the place's page in the right column, the GM's band may be too
-  // narrow for the marks' words, so the marks stand alone (52 px squares, no word), the place's name with its turn
-  // keeps at least one control's width, a long name too, and every control stays inside the band.
+  // Purpose (sf-18, review of #219 B): at 1180 px, with the place's page under it, the GM's band has room for the marks'
+  // words (at least two taps wide, the band's height), the place's name with its turn keeps at least one control's
+  // width, a long name too, and every control stays inside the band.
   test('keeps the place name beside the marks, a long name too, and the controls inside the band', async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await page.getByRole('button', { name: /The Long Fen Road/ }).click();
@@ -420,8 +403,11 @@ test.describe("the GM's band beside the place's page (1180 px)", () => {
     const marks = page.getByRole('group', { name: 'Quick actions' }).getByRole('button');
     await expect(marks.first()).toBeVisible();
     const squares = await marks.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((b) => [Math.round(b.width), Math.round(b.height)]));
-    for (const square of squares) expect(square).toEqual([BAND_CONTROL, BAND_CONTROL]);
-    await expect(page.locator('.scene-band__tool-word').first()).toBeHidden();
+    for (const [width, height] of squares) {
+      expect(width).toBeGreaterThanOrEqual(88);
+      expect(height).toBe(BAND_CONTROL);
+    }
+    await expect(page.locator('.scene-band__tool-word').first()).toBeVisible();
     // The name as built, then a long one.
     for (const words of [null, 'The Long Sedge Causeway of the Nine Drowned Steps, day 12']) {
       const fit = await heading.evaluate((el, words) => {
@@ -431,7 +417,8 @@ test.describe("the GM's band beside the place's page (1180 px)", () => {
         return { width: el.getBoundingClientRect().width, inside: controls.every((b) => b.left >= band.left - 0.5 && b.right <= band.right + 0.5), controls: controls.length };
       }, words);
       expect(fit.width).toBeGreaterThanOrEqual(BAND_CONTROL);
-      expect(fit.controls).toBeGreaterThan(2);
+      // Camp and the menu button (the step is behind Move on, #1669).
+      expect(fit.controls).toBeGreaterThanOrEqual(2);
       expect(fit.inside).toBe(true);
     }
     expect(await layoutProblems(page)).toEqual([]);

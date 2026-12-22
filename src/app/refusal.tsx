@@ -14,6 +14,8 @@ export interface Refusal {
   sheet: ReturnType<typeof useBlockedSheet>['sheet'];
   /** The part's root's `onClickCapture`: hears which button the tap is on. */
   heard: (event: SyntheticEvent) => void;
+  /** The tapped button where it stands outside the part's tree: the GM's page's tiles act through the strip (#1669). */
+  from: (button: Element | null | undefined) => void;
   /** A refusal known at once: the pop-up from the tapped button, else the centred pop-up. */
   refuse: (title: string, why?: string) => void;
   /** An error back from a command: the pop-up from the tapped button while it is on screen, else the error toast. */
@@ -40,6 +42,9 @@ export function usePartRefusal(): Refusal {
     heard: (event) => {
       const target = event.target instanceof Element ? event.target : null;
       tapped.current = target?.closest('button, [role="button"], [role="switch"]') ?? null;
+    },
+    from: (button) => {
+      if (button) tapped.current = button;
     },
     refuse: (title, why = '') => blocked.explain(title, why, tappedOnScreen()),
     failed: (words) => {

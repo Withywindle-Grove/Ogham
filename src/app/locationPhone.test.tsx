@@ -3,8 +3,7 @@
 // 2026-11-03.md bq-4; 06 "Wilderness day", "Location view", S6, S7), against the stand-in database with the invented
 // Mirewalk rules:
 //   the empty state reads "Where are we?" with Set place (never "Somewhere unnamed"), and Set place opens Where now?;
-//   on a phone (375 px) in a wilderness day the GM's place page is one open column with Move on above the tab bar (5b,
-//   frame 4c, which replaced the GM's Open card); a player's place is a card in the page (#1683);
+//   on a phone (375 px) in a wilderness day the GM's page is one column, the tiles first (#1669; 97-H1, 97-H2); a player's place is a card in the page (#1683);
 //   a player's card holds only what the GM shows their group: no hidden piece, no hidden picture.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
@@ -22,6 +21,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { PlaceCard } from './PlaceCard.tsx';
 import { startExpedition } from '../testing/depart.ts';
+import { travelOn } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
@@ -157,8 +157,9 @@ describe('The empty state (bq-4, S6)', () => {
 describe('The phone sheet (bq-4, S7)', () => {
   // Purpose (5b, page 11 frame 4c, replacing bq-4's Open card for the GM): at 375 px the GM's wilderness day shows the
   // place's page in one open column, with no Open card: the name, the ground around them, no "+ Piece" or "+ Picture"
-  // (gpp-1); Move on sits in its own bar above the tab bar; "Change place" is gone. A piece the GM adds shows at once.
-  it("shows the GM's place page in one column at 375 px, with Move on above the tab bar", async () => {
+  // (gpp-1); the tiles, Move on among them, come before the card (#1669; 97-H2); "Change place" is gone. A piece the GM
+  // adds shows at once.
+  it("shows the GM's place page in one column at 375 px, the tiles before the card", async () => {
     windowOf(375);
     const { gm } = table();
     const user = await openScene(gm, true);
@@ -171,7 +172,8 @@ describe('The phone sheet (bq-4, S7)', () => {
     expect(screen.queryByRole('button', { name: 'Change place' })).toBeNull();
     // The marching order stays on the page.
     expect(screen.getByRole('list', { name: 'Marching order, front to back' })).toBeTruthy();
-    expect(document.querySelector('.place-page__bar')?.textContent).toContain('Move on');
+    const moveOn = screen.getByRole('button', { name: 'Move on' });
+    expect(moveOn.compareDocumentPosition(screen.getByRole('region', { name: 'Where the party is' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await addToLanding(gm, ['A jetty, rotten']);
     expect(await card.findByRole('button', { name: 'Edit piece: A jetty, rotten' })).toBeTruthy();
@@ -186,7 +188,7 @@ describe('The phone sheet (bq-4, S7)', () => {
     const user = await openScene(gm, true);
     await move(user, /Bog, 3/, 'Moss Landing');
     await screen.findByRole('region', { name: 'Where the party is' });
-    await user.click(screen.getByRole('button', { name: 'Move on' }));
+    await travelOn();
     await user.click(within(await screen.findByRole('dialog', { name: /where to\?/ })).getByRole('button', { name: /Somewhere else/ }));
     await screen.findByRole('dialog', { name: 'Where now?' });
     await user.keyboard('{Escape}');
@@ -194,7 +196,7 @@ describe('The phone sheet (bq-4, S7)', () => {
     expect(screen.getByRole('region', { name: 'Where the party is' })).toBeTruthy();
   });
 
-  // Purpose: on a landscape tablet (1180 px) the place card stays on the page, in the right column, with no Open card.
+  // Purpose: on a landscape tablet (1180 px) the place card stays on the page, with no Open card.
   it('keeps the place card on the page on a tablet', async () => {
     windowOf(1180);
     const { gm } = table();

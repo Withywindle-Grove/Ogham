@@ -21,7 +21,7 @@ async function openTown(page: Page, extra = '', when: 'under' | 'between' = 'und
   await expect(page.locator('.place-page__name')).toBeVisible();
 }
 
-const places = (page: Page) => page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+const places = (page: Page) => page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
 const sheet = (page: Page) => page.getByRole('dialog', { name: /^Reedmouth: / });
 const eyes = (page: Page) => sheet(page).getByRole('switch', { name: /^Shown to players: / });
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/sheet-eyes-${name}.png` });

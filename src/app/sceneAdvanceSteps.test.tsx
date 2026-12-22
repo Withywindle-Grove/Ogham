@@ -11,7 +11,8 @@ import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openDue } from '../testing/openWaiting.ts';
-import { band, cardLines, openScene, tapStep, undoStep } from '../testing/stepScene.tsx';
+import { nextStep } from '../testing/nextStep.ts';
+import { cardLines, openScene, tapStep, undoStep } from '../testing/stepScene.tsx';
 import { DAY, fenRules, fenTrekRules, firstDay, stepTable, underWay } from '../testing/stepWorlds.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -140,7 +141,7 @@ describe('the map of a step: "Which season?"', () => {
     fenRules(world, t);
     await underWay(world, t, 'wade');
     const s = await openScene(world, t);
-    await s.user.click(band().getByRole('button', { name: 'Next day' }));
+    await s.user.click(await nextStep('Next day'));
     const ask = within(await screen.findByRole('dialog', { name: 'Which season?' }));
     expect(s.record.shown()).toEqual([]);
     await s.user.click(ask.getByRole('button', { name: 'Summer' }));

@@ -7,7 +7,8 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { band, openScene, tapStep, undoStep } from '../testing/stepScene.tsx';
+import { nextStep } from '../testing/nextStep.ts';
+import { openScene, tapStep, undoStep } from '../testing/stepScene.tsx';
 import { DAY, fenRules, fenTrekRules, firstDay, stepTable, underWay } from '../testing/stepWorlds.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -45,7 +46,7 @@ describe('the answer of a step’s Undo on the Scene', () => {
     fenRules(world, t);
     await underWay(world, t, 'wade');
     const s = await openScene(world, t);
-    await s.user.click(band().getByRole('button', { name: 'Next day' }));
+    await s.user.click(await nextStep('Next day'));
     await s.user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Summer' }));
     await s.record.quiet();
     changedElsewhere(world.tables.campaign_clocks.find((c) => c.campaign_id === t.campaign)!, 'campaign_clocks', 'time.set', { seconds: 2 * DAY });

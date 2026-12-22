@@ -15,7 +15,8 @@
 //   shows it (d5-20), the Player tab's notices no longer either.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
-import { closePopUp, notWaiting, openDue } from '../testing/openWaiting.ts';
+import { closePopUp, notWaiting, openDue, waitingTitles } from '../testing/openWaiting.ts';
+import { encounterTile, nextStep } from '../testing/nextStep.ts';
 import { pickListedPlace, typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -105,10 +106,6 @@ async function openGm(gm: string) {
 const strip = () => within(screen.getByRole('region', { name: 'Time' }));
 const card = () => screen.queryByRole('region', { name: 'Due' });
 const tag = (type: string) => encodeEventTag({ type, level: 'simple', requestId: crypto.randomUUID() });
-// S2/S3 (page 16, T6b): Encounter check is an icon button in the band's Quick actions, not an item in ⋯.
-const quickAction = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
-  await user.click(within(screen.getByRole('group', { name: 'Quick actions' })).getByRole('button', { name }));
-};
 const menuItem = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name }));
@@ -180,13 +177,13 @@ describe('Where? (DG1)', () => {
 });
 
 describe('Encounter check (DG3; Check now until B12)', () => {
-  it('from ⋯, the wandering check goes on the card; Miss is logged as checking now; the schedule carries on', async () => {
+  it('from the Encounter tile, the wandering check goes on the card; Miss is logged as checking now; the schedule carries on', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await quickAction(user, 'Encounter check');
+    await user.click(await encounterTile());
     // The card's lines are items of Notices on the place page (notices-for-the-gm), each opened to be read.
     const due = await waitFor(() => openDue(user, 'Wandering things, now'));
     await user.click(due.getByRole('button', { name: 'Miss, Wandering things, now' }));
@@ -195,43 +192,40 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     expect(world.tables.check_results).toMatchObject([{ check_key: 'now:check:mode:wander', outcome: 'miss' }]);
     expect(world.tables.events.find((e) => e.target_table === 'check_results')?.type).toBe('check.now');
     // The regular check still falls due at the end of turn 2.
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     expect(await notWaiting(user, /^Wandering things/)).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     expect((await waitFor(() => openDue(user, 'Wandering things'))).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
   });
 
   // Purpose (S7, S18; page 16 draws no pips): the GM's Scene has no hour track, so no check marker on it; the GM's
-  // Encounter check is the band's icon button (S2), and it puts the check on the card.
-  it("the GM's Encounter check is the band's button, with no hour track and no marker on one", async () => {
+  // Encounter check is the page's Encounter tile (#1669), not a button on the band, and it puts the check on the card.
+  it("the GM's Encounter check is the Encounter tile, with no hour track and no marker on one", async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
-    await quickAction(user, 'Encounter check');
+    expect(strip().queryByRole('button', { name: 'Encounter check' })).toBeNull();
+    await user.click(await encounterTile());
     expect((await waitFor(() => openDue(user, 'Wandering things, now'))).getByRole('button', { name: 'Hit, Wandering things, now' })).toBeTruthy();
   });
 
-  // M5 gate fix (gate item 4): each tap added the check again (×2, ×3), with no toast, so Undo did nothing. The second
-  // tap says so in the pop-up from the button, a refusal (92-T; #1342).
-  it('tapping Encounter check twice leaves one wandering check on the card, not ×2, and says so from the button', async () => {
+  // M5 gate fix (gate item 4): each tap added the check again (×2, ×3), with no toast, so Undo did nothing. Since the
+  // Encounter tile (#1669) the first tap puts the check on the card, so one is due; the second opens it.
+  it('tapping Encounter twice leaves one wandering check on the card, not ×2: the second tap opens it', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await quickAction(user, 'Encounter check');
+    await user.click(await encounterTile());
     expect(await screen.findByText('Wandering check on the card')).toBeTruthy();
-    // The second tap from the band too (S7: the hour track's marker went).
-    await quickAction(user, 'Encounter check');
-    expect((await screen.findByText('The wandering check is already on the card.')).closest('.button-tip')).not.toBeNull();
-    // The next tap would only close the pop-up (92-8): Escape closes it.
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(document.querySelector('.button-tip')).toBeNull());
+    await user.click(await encounterTile());
+    await waitFor(() => expect(waitingTitles()).toEqual(['Wandering things, now']));
     const due = await openDue(user, 'Wandering things, now');
     expect(screen.getAllByRole('button', { name: 'Hit, Wandering things, now' })).toHaveLength(1);
     expect(due.queryByText(/×\s*2/)).toBeNull();
@@ -243,7 +237,7 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await quickAction(user, 'Encounter check');
+    await user.click(await encounterTile());
     await user.click(within((await screen.findByText('Wandering check on the card')).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Hit, Wandering things, now' })).toBeNull());
     // Nothing was logged: Encounter check's line is logged only when Hit or Miss is tapped.
@@ -255,7 +249,7 @@ describe('Encounter check (DG3; Check now until B12)', () => {
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-    await quickAction(user, 'Encounter check');
+    await user.click(await encounterTile());
     const dialog = within(await screen.findByRole('dialog', { name: 'Encounter check' }));
     expect(dialog.getByText(/This mode has no wandering check/)).toBeTruthy();
     expect(card()).toBeNull();
@@ -352,8 +346,8 @@ describe('Travelling in darkness and the daylight hint (S2-7)', () => {
     expect(screen.queryByRole('switch', { name: /Travelling in darkness/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Travelling in darkness/ })).toBeNull();
     await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     expect(strip().queryByText('Sunset around now')).toBeNull();
   });

@@ -14,13 +14,14 @@
 // tile there since #902 (la-7), "None here", "Its own rule.", whole, a 44 px tap; its pop-up says whose rule it is.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
+import { regionTile, stepTile } from './gmTiles.ts';
 import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
 async function openQuiet(page: Page, name: '' | 'long') {
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running&check=quiet${name ? `&name=${name}` : ''}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('button', { name: 'Next turn' })).toBeVisible();
+  await expect(await stepTile(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -41,9 +42,8 @@ for (const size of [
           await openQuiet(page, name);
           await expect(page.getByRole('button', { name: /^Encounter check:/ })).toHaveCount(0);
           await expect(page.getByRole('switch', { name: 'No encounters here.' })).toHaveCount(0);
-          // The place card's own Rules button, not a tab: the open-tab rule's name match is a false positive here.
-          // eslint-disable-next-line tome/layout-open-tab
-          await page.locator('.place-page__card').first().getByRole('button', { name: 'Rules', exact: true }).click();
+          // Rules is the Region tile's (#1669), not the place card's.
+          await (await regionTile(page, 'Rules')).click();
           const sheet = page.getByRole('dialog', { name: /Rules/ });
           const toggle = sheet.getByRole('switch', { name: 'No encounters here.' });
           await expect(toggle).toHaveAttribute('aria-checked', 'true');
