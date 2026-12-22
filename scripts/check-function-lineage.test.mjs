@@ -124,6 +124,17 @@ describe('the stand-in mirrors check', () => {
     expect(problems[0]).toContain('no migration defines private.lines_absorbin');
   });
 
+  // Purpose: a file checked out with Windows line endings reads as the same markers, on the same lines, so the check
+  // passes on the PC when it passes on CI.
+  it('reads a marker the same way with Windows line endings', () => {
+    const text = 'const x = 1;\n' + marker('private.lines_absorbing', B) + marker('private.other', A, ' behind: #12');
+    expect(readMarkers(text.replaceAll('\n', '\r\n'))).toEqual(readMarkers(text));
+    expect(readMarkers(text)).toEqual([
+      { line: 2, fn: 'private.lines_absorbing', from: B, behind: null },
+      { line: 3, fn: 'private.other', from: A, behind: '12' },
+    ]);
+  });
+
   // Purpose: a "mirrors:" comment that is not in the one form fails, so a marker is never skipped by a misspelling.
   it('fails a mirrors comment that is not in the one form', () => {
     const migs = [f(A, def('private.lines_absorbing'))];

@@ -77,7 +77,7 @@ export function definedFunctions(sql) {
 // The markers in one source text: [{ line, fn, from, behind }], or { line, bad: true } for a "mirrors:" line not in the form.
 export function readMarkers(text) {
   const found = [];
-  text.split('\n').forEach((raw, i) => {
+  text.split(/\r?\n/).forEach((raw, i) => {
     if (!MARKER_START.test(raw)) return;
     const m = raw.match(MARKER);
     found.push(m ? { line: i + 1, fn: m[1].toLowerCase(), from: m[2], behind: m[3] ?? null } : { line: i + 1, bad: true });
