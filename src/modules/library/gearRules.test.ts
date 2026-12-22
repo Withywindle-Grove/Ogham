@@ -2,6 +2,7 @@
 // file in, what the two sheets set out. Invented packs only (hard rule 2): no real book's words, names or numbers.
 import { describe, expect, it } from 'vitest';
 import { equipmentChapter, equipmentLists, readRulesFor, RULES_FOR } from './gearRules.ts';
+import { isGearRule } from './rulesFor.ts';
 import { readOptions } from './options.ts';
 import { readPackJson } from './packFile.ts';
 import type { RuleSource } from './ruleGroups.ts';
@@ -56,14 +57,17 @@ const ZINE = {
 };
 
 describe('the gear mark', () => {
-  // Purpose: "gear" is the one value the mark knows; anything else is named in a note and read as no mark (B1).
-  it('reads "gear" and notes any other value', () => {
-    expect(RULES_FOR).toEqual(['gear']);
+  // Purpose: "gear" (B1) and "adventuring" (PF7, #1563) are the values the mark knows, and "adventuring" is not gear's
+  // rules; anything else is named in a note and read as no mark.
+  it('reads "gear" and "adventuring" and notes any other value', () => {
+    expect(RULES_FOR).toEqual(['gear', 'adventuring']);
     expect(readRulesFor('gear')).toEqual({ value: 'gear', note: null });
+    expect(readRulesFor('adventuring')).toEqual({ value: 'adventuring', note: null });
+    expect(isGearRule({ rulesFor: 'adventuring' })).toBe(false);
     expect(readRulesFor(undefined)).toEqual({ value: null, note: null });
     expect(readRulesFor('magic').value).toBeNull();
-    expect(readRulesFor('magic').note).toBe('rulesFor "magic" isn\'t a mark the app knows; the one mark is "gear". It is read as no mark.');
-    expect(readRulesFor(true).note).toBe('rulesFor true isn\'t a mark the app knows; the one mark is "gear". It is read as no mark.');
+    expect(readRulesFor('magic').note).toBe('rulesFor "magic" isn\'t a mark the app knows; the marks are "gear" and "adventuring". It is read as no mark.');
+    expect(readRulesFor(true).note).toBe('rulesFor true isn\'t a mark the app knows; the marks are "gear" and "adventuring". It is read as no mark.');
   });
 
   // Purpose: a chapter's and a part's mark survive the pack reader, so a stored pack still knows its gear's rules.

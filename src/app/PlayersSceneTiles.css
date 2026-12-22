@@ -1,0 +1,36 @@
+/* The players' Scene's rows of tiles (scene-build SB14; #1683; 97-P1, 97-Q1). Tokens only. */
+.players-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* The light's ring fills the tile's icon box, so it shrinks with the row's words. */
+.players-light-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  border: var(--line-selected) solid currentColor;
+  border-radius: 50%;
+}
+
+.players-light-ring > svg {
+  inline-size: 55%;
+  block-size: 55%;
+}
+
+.players-light-ring--lit {
+  color: var(--light-glow);
+  box-shadow:
+    0 0 var(--space-3) var(--space-1) color-mix(in srgb, var(--light-glow) 45%, transparent),
+    inset 0 0 var(--space-3) var(--line-selected) color-mix(in srgb, var(--light-glow) 22%, transparent);
+}
+
+.players-light-ring--dark {
+  color: var(--info);
+  background: var(--info-1);
+}

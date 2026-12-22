@@ -1,37 +1,23 @@
-// Marching order on Scene (M5 step 8; docs/05 "Expeditions, time and light", docs/06 "Marching order"; ruled M5-6,
-// 2026-10-25): a column of rows, front to back, each holding 1–3 characters side by side. Each character shows its
-// light symbol first, then up to 2 status symbols, then "+N" (M5 step 9). Hold a row to move it (no handles); tap a character for the
-// character overview, which also holds "Join the row ahead" and "A row of their own". No saved orders (FB-9 #1379;
-// Francis, 18 Dec 2026: they leave the app; the stored orders and their commands stay). No lock (B11, p2p-21). Every move happens at once with an Undo toast and is
-// logged; a move made from an old copy (another device moved it first) is refused, said, and the latest shown, so
-// nothing is lost silently. Per party group (DG14, ruled 2026-10-30): it shows one group's order (`group`; 1 is the
-// party), with only that group's characters.
-// As circles (S12 of the whole-Scene plan, 2026-11-14; mc-1 to mc-6, mo-1, ds-12; pictures R1 and page 16 T10): one
-// card for the GM and the players alike, in place of the name chips and the players' tiles. Over the ranks, the lights
-// lit in a line; "Front", the ranks of one to three party circles (PartyCircle.tsx: portrait or initials, the light's
-// ring and halo, hit points under each circle by "Show each other's HP", the light or "No light", the statuses), then
-// "Rear". No "You" tag (ds-12). Hold a rank to move it, as before; a circle opens the overview.
-// As a player sees it on their Scene (P8 of plan dec-9-the-players-scene; page 18, PL1 and PL6, approved 2026-11-14,
-// ap-10): the same card, at the bottom of the page's right column; in a split party a player's own group alone is
-// plain "Marching order", with one line naming who is elsewhere, never where (`ownGroup`).
-// As ranks left to right (LA-T7 #899; la-13, 79-12, approved 2026-12-09): on the players' Scene (and the GM's view as
-// a player) "Front → Rear" shares the title line, one column per rank, front first, and the one to three characters
-// of a rank stacked in its column, each circle with the name and hit points beside it (under it below 600 px). Hold a
-// rank to move it, sideways now (SortableList's across variant). The GM's own card keeps its ranks top to bottom,
-// but on the GM's place page (82-1; #1133 B, G4: the whole place page).
-// Circles only (#1128; Francis, 11 Dec 2026, in for 20 Dec without a drawing): on every card each marcher is the
-// circle alone, its light's ring and flame kept; the name, hit points, light and statuses leave the card for the
-// circle's label (a screen reader hears them, only what this viewer may see) and the overview a tap opens, which also
-// shows the hit-point bar and any bonus held. A hold still moves a rank; a tap opens the overview.
-// In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene the card stands as tiles of the right column's grid: the
-// caller (its banner, group 1 only) and the tile beside it (`beside`: Campaign Rules, sl-12) side by side, then the
-// order itself across. No "Marching" tile there (sl-2, sl-4; 81-1): the Rest button moved to the
-// turn tile, shown only while rest is due.
-import { useEffect, useState, type ReactNode } from 'react';
+// Marching order on Scene (SB12, #1656; docs/06 "Marching order"; page 97, frames G1, P1 and H1, approved 2026-12-21): the
+// party in one file on an arrow, the front at the right, for the GM and the players alike. Each marcher is a party
+// circle (PartyCircle.tsx); a player's own has the accent ring. No title to see, no ranks, no words: the circle's label says
+// the name, the light, the hit points and the statuses to a screen reader, only what this viewer may see. A file too
+// long for the card shrinks its circles to 44 px, then goes on in a second line under the first.
+// Dragging a circle moves it: at once for the GM; after a hold for a player, so the page can still be scrolled (a mouse
+// drags at once for both). Without a drag: "Edit marching order", a list with up and down (MarchingOrderList.tsx), whose
+// button here shows only with the keyboard's focus and to a screen reader; on the players' Scene it is the ⋯ menu's one
+// item instead (#1683; 97-P3), put in the top row (`menuPlace`).
+// A tap: a player's own circle opens their Player tab (`openTab`); any other opens the overview, the GM's too: it holds
+// the GM's + Status until that has another place (#1656's open question).
+// Every move is shown at once and logged, its Undo in the log (92-7); one made from an old copy is refused, said, and the
+// latest shown. Per party group (DG14): one group's order (`group`; 1 is the party), with only its characters; in a split
+// party a player's own group has one line naming who is elsewhere, never where (`ownGroup`; PL6).
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
-import { arrange, joinRow, moveRow, ownRow, rowOf, type Rows } from '../core/marchingRows.ts';
+import { arrange, moveRow, type Rows } from '../core/marchingRows.ts';
 import type { Db } from '../core/supabase.ts';
 import { bonusHpNow } from '../modules/characters/hp.ts';
 import { leftWords, lightState, loadClockNow, loadLights, secondsLeft, unitOf, type CharacterLight } from '../modules/expedition/lightPlay.ts';
@@ -50,9 +36,8 @@ import {
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { groupName, groupOf, type GroupOf } from '../core/partyGroups.ts';
-import { Dialog } from '../ui/Dialog.tsx';
-import { Tile } from '../ui/TileGrid.tsx';
-import { InfoButton, SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
+import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
+import { SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useTapState } from './tapShown.tsx';
 import { SortableList } from '../ui/SortableList.tsx';
 import { usePartRefusal } from './refusal.tsx';
@@ -61,10 +46,11 @@ import { useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { CharacterOverview } from './CharacterOverview.tsx';
+import { MarchingOrderList } from './MarchingOrderList.tsx';
 import { PartyCircle, type CircleLight } from './PartyCircle.tsx';
 import { CallerBanner } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
-import { callerOf, circleInitials, elsewhereLine, litSummary } from './partyCircles.ts';
+import { callerOf, circleInitials, elsewhereLine } from './partyCircles.ts';
 import { statusWordsOf, useStatusBook } from './Statuses.tsx';
 import { registry } from './services.ts';
 import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
@@ -90,26 +76,25 @@ export function MarchingOrder({
   footer,
   dark = false,
   player,
-  tiles = false,
-  beside,
-  across: acrossWanted = false,
+  menuPlace = null,
   callerApart = false,
+  openTab,
 }: {
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
   /** The party group whose order it shows (1: the party). */
   group?: number;
-  /** The party has split: the title names the group. */
+  /** The party has split: a line names the group. */
   split?: boolean;
   /**
-   * A player seeing their own group alone in a split party (page 18, PL6; ap-10): the title is plain "Marching order"
-   * and one line names who is elsewhere, never where, in the lights' line's place.
+   * A player seeing their own group alone in a split party (page 18, PL6; ap-10): one line names who is elsewhere,
+   * never where, in place of the group's name.
    */
   ownGroup?: boolean;
   /** Under the tiles: the players' Rest button (B5). */
   footer?: ReactNode;
-  /** The group is in darkness (05: the "in darkness" symbol): each tile reads "◑ No light" (SC-g6-2, ruled B 2026-11-03). */
+  /** The group is in darkness (05: the "in darkness" symbol): each circle's label says "no light" (SC-g6-2, ruled B 2026-11-03). */
   dark?: boolean;
   /**
    * The GM's view as the player (C15f, pg32-3): whose order this is, so the tiles show what that player sees (hit points
@@ -117,22 +102,17 @@ export function MarchingOrder({
    */
   player?: string;
   /**
-   * The players' Scene (la-7; 79-12; 81-1): the card as tiles of its column's grid, the caller and `beside` side by
-   * side, then the order across, with no `footer`. Only where the ranks run across (not the GM's own).
+   * The players' Scene (97-P3): the place in the top row for its ⋯, which holds "Edit marching order" only. Null (the
+   * GM's Scene; a top row with a ⋯ of its own): the button in the card, for the keyboard and a screen reader.
    */
-  tiles?: boolean;
-  /** In tiles: the tile beside the caller's (sl-12: Campaign Rules), across where the caller has none. */
-  beside?: ReactNode;
+  menuPlace?: HTMLElement | null;
   /**
-   * The ranks across for the GM too (la-13; frame 82-1: the GM's place page in a dungeon, DT6, #952): "Front → Rear" on
-   * the title line, a column a rank. The players' card is across whatever this says.
-   */
-  across?: boolean;
-  /**
-   * The caller stands apart from the card (the GM's place page: its Caller tile heads the right column; pp93-1, GP4
-   * #1388): no banner in the card.
+   * The caller stands apart from the card (the GM's place page, pp93-1, GP4 #1388; the players' Scene): its tile
+   * is the page's: no banner in the card.
    */
   callerApart?: boolean;
+  /** What a tap on a marcher's circle opens in place of the overview: their Player tab, or null where this viewer has none to open. */
+  openTab?: (marcher: Marcher) => (() => void) | null;
 }) {
   const blocked = useBlockedSheet();
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
@@ -144,9 +124,11 @@ export function MarchingOrder({
   // The rows as just moved on this device, shown at once while the move is saved.
   const [moving, setMoving] = useState<Rows | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [about, setAbout] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [choosing, setChoosing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Off the store: whether a move is being saved, and the newest one made meanwhile, sent when that one is answered.
+  const sending = useRef(false);
+  const queued = useRef<Rows | null>(null);
   // A player's own Scene reads the orders, the groups, the marchers, the lights and the clock from the campaign store
   // (perf P3c, #733); the campaign's settings stay outside (pa-9) and are read again with each answer of the store. The
   // GM, and his view as the player, keep their own reads (⚑ 17).
@@ -219,33 +201,21 @@ export function MarchingOrder({
     };
   }, [db, user.id, campaign.id]);
 
-  // In tiles (la-7) the card's own box is its tile: across the column, the tile's tint and corner.
-  const inTile = (card: ReactNode) =>
-    tiles ? (
-      <Tile cols={4} phone="full" flush className="players-marching__order">
-        {card}
-      </Tile>
-    ) : (
-      card
-    );
   if (loaded === null) {
-    return inTile(
+    return (
       <section className="marching" aria-label="Marching order">
         <SkeletonRows rows={3} label="Loading the marching order" />
-      </section>,
+      </section>
     );
   }
   if (loaded === 'error') {
-    return inTile(
-      <section className="marching" aria-labelledby="marching-title">
-        <h2 id="marching-title" className="label">
-          Marching order
-        </h2>
+    return (
+      <section className="marching" aria-label="Marching order">
         <p className="marching__note" role="alert">
           Couldn't load the marching order. Check your connection and try again.
         </p>
         <StackedButton icon="refresh" label="Try again" onClick={() => reread()} />
-      </section>,
+      </section>
     );
   }
 
@@ -256,14 +226,13 @@ export function MarchingOrder({
   const gm = isGm(user, campaign.id);
   // In the GM's view the circles' labels and the overview read as the player's (C15f): hit points as that player sees them.
   const seesAsGm = gm && player === undefined;
-  // The players' card reads front to rear from left to right (la-13); the GM's own stays top to bottom, but on the GM's place page (82-1; #1133 B, G4: in any mode).
-  const across = !seesAsGm || acrossWanted;
   const target: MarchingTarget = { campaignId: campaign.id, group, playersReorder: playersReorderOf(settings) };
   const why = whyNot(user, target);
   const rows = moving ?? arrange(order?.rows ?? [], party.map((m) => m.id));
   // PL6: a player's own group alone needs no group name; one line says who is elsewhere (their names only).
   const elsewhere = split && ownGroup;
   const title = split && !elsewhere ? `Marching order: ${groupName(group)}` : 'Marching order';
+  const titleId = `marching-title-${group}`;
   const othersLine = elsewhere ? elsewhereLine(loaded.party.filter((m) => groupOf(members, m.id) !== group).map((m) => m.name)) : null;
   const byId = new Map(party.map((m) => [m.id, m]));
   const nameOf = (id: string) => byId.get(id)?.name ?? 'someone';
@@ -292,51 +261,42 @@ export function MarchingOrder({
    */
   async function move(next: Rows) {
     if (why) return refusal.refuse(why);
-    // On the store a move is never held by the one before (review S1): it queues behind it, shown at once.
-    if (busy && !onStore) return;
+    // On the store a move is never held by the one before (review S1): it queues behind it there, shown at once.
     setMoving(next);
-    if (!onStore) setBusy(true);
-    const result = await runCommand(registry, db, user, setMarchingOrder, { target, order, rows: next });
-    if (!onStore) setBusy(false);
-    // A later move made meanwhile stays shown.
-    setMoving((shown) => (shown === next ? null : shown));
+    if (!onStore && sending.current) {
+      queued.current = next;
+      return;
+    }
+    sending.current = true;
+    let from = order;
+    for (let rowsNow: Rows | null = next; rowsNow; ) {
+      const sent: Rows = rowsNow;
+      queued.current = null;
+      const result = await runCommand(registry, db, user, setMarchingOrder, { target, order: from, rows: sent });
+      if (!result.ok) {
+        // What was queued on top of a refused move goes with it.
+        const last: Rows = queued.current ?? sent;
+        queued.current = null;
+        setMoving((shown) => (shown === last ? null : shown));
+        refusal.failed(result.message);
+        break;
+      }
+      rowsNow = queued.current;
+      if (!onStore) {
+        // The order as answered, so the next move goes from it and nothing jumps back before the read below.
+        const answered = result.value;
+        from = answered;
+        setLoaded((was) => (was && was !== 'error' ? { ...was, orders: [...was.orders.filter((o) => o.id !== answered.id), answered] } : was));
+      }
+      // A later move made meanwhile stays shown.
+      if (!rowsNow) setMoving((shown) => (shown === sent ? null : shown));
+    }
+    sending.current = false;
     reread();
-    if (!result.ok) refusal.failed(result.message);
   }
 
-  // The overview's marching moves for one character (only for those who may move it).
-  const movesFor = (id: string) => {
-    if (why) return [];
-    const at = rowOf(rows, id);
-    const joinWay = at > 0 ? 'ahead' : 'behind';
-    const neighbours = rows[joinWay === 'ahead' ? at - 1 : at + 1];
-    const found: { label: string; run: () => void }[] = [];
-    if (neighbours) {
-      found.push({
-        label: `Walk beside ${neighbours.map(nameOf).join(', ')}`,
-        run: () => {
-          const joined = joinRow(rows, id, joinWay);
-          setOpen(null);
-          if (joined === 'full') refusal.refuse('That row has 3 already. Move someone out of it first.');
-          else if (joined) void move(joined);
-        },
-      });
-    }
-    const alone = ownRow(rows, id);
-    if (alone) {
-      found.push({
-        label: 'A row of their own',
-        run: () => {
-          setOpen(null);
-          void move(alone);
-        },
-      });
-    }
-    return found;
-  };
-
   const overview = open ? byId.get(open) : undefined;
-  const items = rows.map((row) => ({ key: row.join('|'), label: row.map(nameOf).join(', '), row }));
+  const items = rows.flat().map((id) => ({ key: id, label: nameOf(id) }));
   const initials = circleInitials(party);
   /** A lit light on a character, as the circle draws it; null when none is lit. */
   const lightOf = (id: string): (CircleLight & { words: string }) | null => {
@@ -352,14 +312,16 @@ export function MarchingOrder({
   /** Bonus hit points held now (pp-33, page 66 R4), none past an end on the clock. */
   const bonusOf = (marcher: Marcher | undefined) =>
     marcher?.bonusHp ? (bonusHpNow(marcher.bonusHp, statusBook && statusBook !== 'error' ? statusBook.now : null)?.amount ?? 0) : 0;
-  const said = litSummary(
-    rows.flat().flatMap((id) => {
-      const light = lightOf(id);
-      return light ? [{ who: nameOf(id), light: light.name, words: light.words }] : [];
-    }),
-  );
-  const titleId = `marching-title-${group}`;
-  const inTiles = tiles && across;
+  /** What a marcher's circle and its row in the list show: the letters, the portrait, the light and whose it is. */
+  const looksOf = (id: string) => ({
+    name: nameOf(id),
+    initials: initials.get(id) ?? '?',
+    portraitAssetId: byId.get(id)?.portraitAssetId ?? null,
+    light: lightOf(id),
+    you: !seesAsGm && byId.get(id)?.kind === 'pc' && byId.get(id)?.ownerUserId === (player ?? user.id),
+  });
+  const cantMove = () => why && blocked.explain("Can't move them now", why);
+  const edit = () => (why ? cantMove() : setEditing(true));
   const callerBanner = group === 1 && !callerApart && (
     <CallerBanner
       db={db}
@@ -373,97 +335,82 @@ export function MarchingOrder({
     />
   );
 
-  const card = (
-    <section className={across ? 'marching marching--across' : 'marching'} aria-labelledby={titleId} onClickCapture={refusal.heard}>
-      {!inTiles && callerBanner}
-      <div className="marching__head">
-        <h2 id={titleId} className="marching__title">
-          {title}
-        </h2>
-        <InfoButton label="the marching order" onOpen={() => setAbout(true)} />
-        <span className="marching__spacer" />
-        {/* la-13: the direction on the title line, once there are ranks to read. */}
-        {across && rows.length > 0 && (
-          <span className="marching__direction">
-            Front <span aria-hidden="true">→</span>
-            <span className="visually-hidden">to</span> Rear
-            {marchTap.waiting && (
-              <>
-                {' '}
-                <SyncTag waiting />
-              </>
-            )}
-          </span>
-        )}
-      </div>
-      {why && rows.length > 0 && <p className="marching__note">{why}</p>}
+  return (
+    <section className="marching" aria-labelledby={titleId} onClickCapture={refusal.heard}>
+      {/* Heard, never seen: the frames draw the file alone. */}
+      <h2 id={titleId} className="visually-hidden">
+        {title}
+      </h2>
+      {callerBanner}
       {blocked.sheet}
       {refusal.sheet}
-
       {rows.length === 0 ? (
         <p className="marching__note">{split ? `No one in ${groupName(group)} now.` : 'No characters yet. Approved characters join the marching order here.'}</p>
       ) : (
         <>
-          {/* PL6: in a split party a player's own group reads who is elsewhere, in the lights' line's place. */}
-          {othersLine ? <p className="marching__say">{othersLine}</p> : said && <p className="marching__say">{said}</p>}
-          {!across && (
-            <p className="marching__way">
-              <span aria-hidden="true">↑</span> Front
-              {marchTap.waiting && (
-                <>
-                  {' '}
-                  <SyncTag waiting />
-                </>
-              )}
-            </p>
-          )}
+          {/* A split party: whose order it is, or in a player's own group who is elsewhere (PL6). */}
+          {split && <p className="marching__say">{othersLine ?? groupName(group)}</p>}
           <ValueReturn at={marchTap.returnedAt} className="marching__rows">
-          <SortableList
-            items={items}
-            label="Marching order, front to back"
-            across={across}
-            blocked={!!why}
-            onBlocked={() => why && blocked.explain("Can't move them now", why)}
-            onMove={(from, to) => void move(moveRow(rows, from, to))}
-            render={(item, index) => (
-              <div className="marching__rank">
-                {/* Across, the rank's place is its column: no number (79-12). */}
-                {!across && (
-                  <span className="marching__place" aria-hidden="true">
-                    {index + 1}
-                  </span>
-                )}
-                <div className="marching__abreast">
-                  {item.row.map((id) => {
-                    const marcher = byId.get(id);
-                    const light = lightOf(id);
-                    const bonus = bonusOf(marcher);
-                    const hp = marcher && seesHp(marcher) && marcher.hpMax !== null ? { current: marcher.hpCurrent, max: marcher.hpMax, bonus } : null;
-                    const statuses = statusWordsOf(statusBook, id);
-                    const noLight = dark && !light;
-                    return (
-                      <PartyCircle
-                        key={id}
-                        db={db}
-                        campaignId={campaign.id}
-                        name={nameOf(id)}
-                        initials={initials.get(id) ?? '?'}
-                        portraitAssetId={marcher?.portraitAssetId ?? null}
-                        light={light}
-                        label={`${nameOf(id)}${light ? `, ${light.name} lit, ${light.words}` : noLight ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} bonus` : ''}` : ''}${statuses ? `, ${statuses}` : ''}. Details`}
-                        onOpen={() => setOpen(id)}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          />
+            <span className="marching__file" style={{ '--count': items.length, '--gaps': Math.max(1, items.length - 1) } as CSSProperties}>
+              <SortableList
+                items={items}
+                label="Marching order, front to back"
+                across
+                atOnce={gm}
+                blocked={!!why}
+                onBlocked={cantMove}
+                onMove={(from, to) => void move(moveRow(rows, from, to))}
+                render={({ key: id }) => {
+                  const marcher = byId.get(id);
+                  const looks = looksOf(id);
+                  const { light } = looks;
+                  const hp = marcher && seesHp(marcher) && marcher.hpMax !== null ? { current: marcher.hpCurrent, max: marcher.hpMax, bonus: bonusOf(marcher) } : null;
+                  const statuses = statusWordsOf(statusBook, id);
+                  const tab = (marcher && openTab?.(marcher)) ?? null;
+                  const facts = `${looks.name}${light ? `, ${light.name} lit, ${light.words}` : dark ? ', no light' : ''}${hp ? `, ${hp.current ?? 'not set'} of ${hp.max} hit points${hp.bonus ? `, and ${hp.bonus} bonus` : ''}` : ''}${statuses ? `, ${statuses}` : ''}`;
+                  return (
+                    <PartyCircle
+                      db={db}
+                      campaignId={campaign.id}
+                      {...looks}
+                      label={`${facts}. ${!tab ? 'Details' : looks.you ? 'Open your character' : 'Open their character'}`}
+                      onOpen={tab ?? (() => setOpen(id))}
+                    />
+                  );
+                }}
+              />
+            </span>
           </ValueReturn>
-          {!across && <p className="marching__way">Rear</p>}
+          {marchTap.waiting && <SyncTag waiting />}
+          {menuPlace ? (
+            createPortal(
+              <MoreMenu label="Scene options">
+                <MenuItems>
+                  <MenuItem icon="marching" onClick={edit}>
+                    Edit marching order
+                  </MenuItem>
+                </MenuItems>
+              </MoreMenu>,
+              menuPlace,
+            )
+          ) : (
+            <button type="button" className="button-secondary button-secondary--small marching__edit" onClick={edit}>
+              Edit marching order
+            </button>
+          )}
         </>
       )}
-      {!inTiles && footer}
+      {footer}
+
+      {editing && (
+        <MarchingOrderList
+          db={db}
+          campaignId={campaign.id}
+          marchers={rows.flat().map((id) => ({ id, ...looksOf(id) }))}
+          onMove={(from, to) => void move(moveRow(rows, from, to))}
+          onClose={() => setEditing(false)}
+        />
+      )}
 
       {overview && (
         <CharacterOverview
@@ -475,41 +422,9 @@ export function MarchingOrder({
           showHp={seesHp(overview)}
           refresh={logVersion + version}
           bonus={bonusOf(overview)}
-          moves={movesFor(overview.id)}
           onClose={() => setOpen(null)}
         />
       )}
-
-      {about && (
-        <Dialog label="Marching order" onClose={() => setAbout(false)}>
-          <p>
-            {across ? 'Front to rear, from left to right. Each row holds 1 to 3 characters, one above the other.' : 'Front to back. Each row holds 1 to 3 characters side by side.'}
-            {elsewhere ? " This is your group's order; each group has its own." : split ? ` This is ${groupName(group)}'s order; each group has its own.` : ''}
-          </p>
-          <p>Hold a row for a moment to move it. Tap a character for their details, and to walk beside the row ahead or take a row of their own.</p>
-          <p>{gm ? 'You can always move it.' : (why ?? 'Anyone at the table can move it. Every move is in the log.')}</p>
-        </Dialog>
-      )}
-
     </section>
-  );
-  if (!inTiles) return card;
-  // la-7 (81-1): the caller and the tile beside it side by side (each across when alone), then the order across.
-  return (
-    <>
-      {callerBanner && (
-        <Tile look="outlined" cols={beside ? 2 : 4} phone={beside ? 'half' : 'full'} flush className="players-marching__caller">
-          {callerBanner}
-        </Tile>
-      )}
-      {beside && (
-        <Tile look="outlined" cols={callerBanner ? 2 : 4} phone={callerBanner ? 'half' : 'full'} className="players-marching__beside">
-          {beside}
-        </Tile>
-      )}
-      <Tile cols={4} phone="full" flush className="players-marching__order">
-        {card}
-      </Tile>
-    </>
   );
 }

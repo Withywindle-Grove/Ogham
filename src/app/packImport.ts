@@ -1,5 +1,6 @@
 import type { ChangeEvent } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { listWords } from '../core/nameWords.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
 import { isZip, readBundle, type PackBundle } from '../modules/library/packBundle.ts';
@@ -17,7 +18,7 @@ import { packRefId } from '../modules/library/packMeta.ts';
 import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
 import { addPackPicture } from '../modules/library/packPictures.ts';
 import { entryByRef } from '../modules/library/stack.ts';
-import { PhotoError, shrinkMap } from './image.ts';
+import { PhotoError, shrinkArt, shrinkMap } from './image.ts';
 import { packKindLabel, type Preview } from './PackPreview.tsx';
 import { registry } from './services.ts';
 
@@ -108,6 +109,9 @@ export async function updatePreview(db: Db, target: LibraryPack, pack: ReadPack)
 export interface PackPictures {
   found: PackMap[];
   missing: PackMap[];
+  /** The art its stat blocks and people name (PF6), by image id: kept with the pack, or not in the bundle (or unreadable).
+   *  Nothing shows it yet (no mockup): the checker names a missing one. Absent before the bundle is read. */
+  art?: { kept: string[]; missing: string[] };
 }
 
 /** The pack in the library the pictures are kept with: its id and whose it is (only its owner may keep one). */
@@ -144,24 +148,35 @@ export async function savePackPictures(
   shrink?: (file: Blob) => Promise<Blob>,
   onPicture?: (done: number, of: number) => void,
 ): Promise<PackPictures> {
-  const pictures: PackPictures = { found: [], missing: [] };
+  const art = { kept: [] as string[], missing: [] as string[] };
+  const pictures: PackPictures = { found: [], missing: [], art };
   const maps = pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap);
   for (const map of maps) {
-    const read = bundle.picture(map.file);
-    let kept = false;
-    if (read) {
-      try {
-        const type = PICTURE_TYPES[map.file.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/jpeg';
-        kept = (await savePicture(db, user, saved, map, new Blob([(await read()) as BlobPart], { type }), shrink)) === null;
-      } catch {
-        // The .zip couldn't give this picture: named as missing, and it can be added by hand.
-      }
-    }
+    const kept = await saveFromBundle(db, user, saved, bundle, map, shrink);
     (kept ? pictures.found : pictures.missing).push(map);
     // The import's card reads it (B11; 72-H1): "Saving its maps: 3 of 5." after each picture, kept or not.
     onPicture?.(pictures.found.length + pictures.missing.length, maps.length);
   }
+  // A creature's or a person's picture (PF6): the art an `imageId` names, kept as a map's is, made smaller to 1600 px.
+  // The card's count stays the maps' (72-H1 names maps); art nothing names is never kept.
+  for (const named of pack.art ?? []) {
+    const kept = await saveFromBundle(db, user, saved, bundle, named, shrink ?? shrinkArt);
+    (kept ? art.kept : art.missing).push(named.id);
+  }
   return pictures;
+}
+
+/** Keeps one picture the bundle holds at `file` with the pack, at <pack id>/<id>; false when it isn't there or can't be kept. */
+async function saveFromBundle(db: Db, user: CurrentUser, saved: SavedPack, bundle: ChosenBundle, picture: { id: string; file: string }, shrink?: (file: Blob) => Promise<Blob>): Promise<boolean> {
+  const read = bundle.picture(picture.file);
+  if (!read) return false;
+  try {
+    const type = PICTURE_TYPES[picture.file.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/jpeg';
+    return (await savePicture(db, user, saved, picture, new Blob([(await read()) as BlobPart], { type }), shrink)) === null;
+  } catch {
+    // The .zip couldn't give this picture: named as missing, and a map's can be added by hand.
+    return false;
+  }
 }
 
 /** The toast once a bundle is in with every picture found (IM1): "Saltwick Island imported, with 2 maps." */
@@ -256,9 +271,6 @@ export const oneAtATimeWords = (name: string, step: ImportStep): string =>
   `One import at a time: ${name} is still ${step.kind === 'maps' ? 'saving its maps' : 'being saved'}.`;
 
 const KIND_LEADS: Record<string, string> = { Adventure: 'An adventure', Setting: 'Setting rules', Homebrew: 'Homebrew', Overlay: 'An overlay' };
-
-/** "A, B and C". */
-const listWords = (parts: readonly string[]): string => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 
 /** What came in, one line by kind (B30; 72-H2): "An adventure: 14 places, 22 people, 9 tables and 5 maps." */
 export function cameInLine(pack: Pick<ReadPack, 'meta' | 'counts'>): string {

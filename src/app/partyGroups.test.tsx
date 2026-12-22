@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { moveInList } from '../testing/marchingList.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
@@ -73,11 +74,11 @@ describe('party groups on Scene', () => {
     const gmView = show(t, 'gm');
     await waitFor(() => expect(rowsShown()).toEqual([['Ash'], ['Bree the Lantern Bearer'], ['Moss'], ['Wren']]));
     expect(screen.queryByRole('group', { name: 'Group in focus' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Marching order' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Marching order' })).toBeTruthy();
     gmView.unmount();
     show(t, 'sam');
     await waitFor(() => expect(rowsShown()).toEqual([['Ash'], ['Bree the Lantern Bearer'], ['Moss'], ['Wren']]));
-    expect(screen.getByRole('heading', { name: 'Marching order' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Marching order' })).toBeTruthy();
     expect(screen.queryByText(/\byou\b/i)).toBeNull();
   });
 
@@ -108,8 +109,8 @@ describe('party groups on Scene', () => {
     await user.click(within(wrens).getByRole('button', { name: 'New group' }));
     await waitFor(() => expect(groupOf(t.wren)).toBe(2));
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
-    // Sam's marching order now shows their own group only.
-    expect(await screen.findByRole('heading', { name: 'Marching order: Group 2' })).toBeTruthy();
+    // Sam's marching order now shows their own group only, with who is elsewhere (PL6).
+    expect(await screen.findByText('Your group. Ash and Moss are elsewhere.')).toBeTruthy();
     await waitFor(() => expect(rowsShown()).toEqual([['Bree the Lantern Bearer'], ['Wren']]));
   });
 
@@ -123,7 +124,7 @@ describe('party groups on Scene', () => {
     await waitFor(() => expect(rowsShown()).toEqual([['Bree the Lantern Bearer'], ['Moss'], ['Wren']]));
     await user.click(within(focus).getByRole('button', { name: 'Group 2, 1' }));
     await waitFor(() => expect(rowsShown()).toEqual([['Ash']]));
-    expect(screen.getByRole('heading', { name: 'Marching order: Group 2' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Marching order: Group 2' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Join up' }));
     await waitFor(() => expect(groupOf(t.ash)).toBe(1));
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Group in focus' })).toBeNull());
@@ -160,9 +161,8 @@ describe('party groups on Scene', () => {
     await world.db.rpc('choose_party_group', { actor: t.moss, to_group: 2 });
     show(t, 'jo');
     const user = userEvent.setup();
-    expect(await screen.findByRole('heading', { name: 'Marching order: Group 2' })).toBeTruthy();
-    (await screen.findByRole('slider', { name: 'Move Moss' })).focus();
-    await user.keyboard('{ArrowUp}');
+    expect(await screen.findByText(/^Your group\. .*Wren.* elsewhere\.$/)).toBeTruthy();
+    await moveInList(user, 'Moss', 'forward');
     await waitFor(() => expect(world.tables.marching_orders.find((m) => m.campaign_id === t.campaign && m.group_number === 2)?.rows).toEqual([[t.moss], [t.ash]]));
     expect(screen.queryByText('Moved Moss to the front')).toBeNull();
     // The party's own order is untouched.

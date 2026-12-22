@@ -71,9 +71,9 @@ for (const size of [
   for (const scheme of ['light', 'dark'] as const) {
     test(`the Scene in the view (${size.name}, ${scheme})`, async ({ page }) => {
       await openScene(page, size.width, size.height, scheme);
-      // The jetty's card with the players' Move on (SC2, #914), and Activities: the player's page, not the GM's place page.
-      await expect(page.locator('.players-move-on').first()).toBeVisible();
-      await expect(page.getByRole('region', { name: 'Activities' })).toBeVisible();
+      // The Caller and Move on tiles (#1683): the player's page, not the GM's place page.
+      await expect(page.locator('.players-page').getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile/);
+      await expect(page.locator('.players-page').getByRole('button', { name: /^Caller:|^No caller/ })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
       // No Recently log lines in the view of Sam's Scene (⚑ 52, ruled 2026-11-24).
       await expect(page.getByRole('region', { name: 'Recently' })).toHaveCount(0);

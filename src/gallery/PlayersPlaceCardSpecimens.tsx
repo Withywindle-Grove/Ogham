@@ -104,7 +104,7 @@ export function PlayersPlaceCardSpecimens({ Specimen }: { Specimen: SpecimenPart
 
 /**
  * The layout page's players' card (`?placeCard=1`; `bare` the Area never shown, `messy` long names and 999; `gm` the
- * GM's Knowledge with its eyes): the two columns as the players' page sets them, for the layout checks and the pictures
+ * GM's Knowledge with its eyes): the card's area as the players' page sets it, for the layout checks and the pictures
  * of the built part.
  */
 export function PlayersPlaceCardLayoutPage({ state }: { state: string }) {
@@ -125,16 +125,18 @@ export function PlayersPlaceCardLayoutPage({ state }: { state: string }) {
   return (
     <main className="gallery__map-page">
       <PlayersScenePage
-        left={
-          <PlayersLocationCard
-            card={card}
-            pieces={state === 'bare' ? [DESCRIPTION] : [DESCRIPTION, RING, LADDER]}
-            rules={state === 'bare' ? ONE_LONG_RULE : RULES.map((r) => (r.placeName === REGION ? r : { ...r, placeName: card.here.name }))}
-            knowledge={state === 'bare' ? [] : state === 'messy' ? KNOWN : KNOWN_TWO}
-            turns={TURNS}
-          />
+        card={
+          <>
+            <PlayersLocationCard
+              card={card}
+              pieces={state === 'bare' ? [DESCRIPTION] : [DESCRIPTION, RING, LADDER]}
+              rules={state === 'bare' ? ONE_LONG_RULE : RULES.map((r) => (r.placeName === REGION ? r : { ...r, placeName: card.here.name }))}
+              knowledge={state === 'bare' ? [] : state === 'messy' ? KNOWN : KNOWN_TWO}
+              turns={TURNS}
+            />
+            <PlayersAreaCard db={db} campaignId="layout" card={card} />
+          </>
         }
-        right={<PlayersAreaCard db={db} campaignId="layout" card={card} />}
       />
     </main>
   );

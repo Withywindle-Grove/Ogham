@@ -17,6 +17,9 @@ export const withTheStart = (name: string) => {
 /** A name after a determiner ("Each", "No", "All"): its own "The" dropped, "Each Drowned Crown" (never "Each the Drowned Crown"). */
 export const withoutThe = (name: string) => name.replace(/^the\s+/i, '');
 
+/** Names in a sentence: "A", "A and B", "A, B and C"; nothing for none. */
+export const listWords = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`);
+
 /**
  * The Party Stash's name on every screen (F-070, Francis 17 Dec: "Party Stash", both capitalised). The database still
  * stores the name each campaign's stash was made with, "Party stash"; it reads as this, and any other name as stored.

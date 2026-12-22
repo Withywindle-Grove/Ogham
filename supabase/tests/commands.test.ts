@@ -663,15 +663,13 @@ beforeAll(async () => {
         must(await world.gm.db.rpc('set_marching_order', { campaign: world.campaignId, new_rows: [[world.ashId], [world.wrenId]] }));
         must(await world.gm.db.rpc('save_marching_preset', { campaign: world.campaignId, preset_name: 'Tunnel' }));
       }
-      // Never in the preset's order, so using it always changes something.
-      if (JSON.stringify((await read()).rows) === JSON.stringify([[world.ashId], [world.wrenId]])) {
-        must(await world.gm.db.rpc('set_marching_order', { campaign: world.campaignId, new_rows: [[world.wrenId, world.ashId]] }));
+      // Never in the preset's order, so using it always changes something; and the move is to Ash first, so it does too.
+      const ashFirst = [[world.ashId], [world.wrenId]];
+      if (JSON.stringify((await read()).rows) === JSON.stringify(ashFirst)) {
+        must(await world.gm.db.rpc('set_marching_order', { campaign: world.campaignId, new_rows: [[world.wrenId], [world.ashId]] }));
       }
       if ((await read()).locked !== locked) must(await world.gm.db.rpc('lock_marching_order', { campaign: world.campaignId, lock_it: locked }));
-      const order = await read();
-      const wrenFirst = [[world.wrenId], [world.ashId]];
-      const rows = JSON.stringify(order.rows) === JSON.stringify(wrenFirst) ? [[world.wrenId, world.ashId]] : wrenFirst;
-      return { target: { campaignId: world.campaignId, group: 1, playersReorder }, order, rows };
+      return { target: { campaignId: world.campaignId, group: 1, playersReorder }, order: await read(), rows: ashFirst };
     },
     async party(state) {
       // The GM's own functions: Wren split off into a group of their own, or every group joined back into the party.

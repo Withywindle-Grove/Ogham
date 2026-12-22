@@ -4,7 +4,7 @@
 //   * only a hazard the pack gives a chance asks, and only while it is not found (its look shown) nor answered on this
 //     visit;
 //   * the card's words: "<name> in <key>", "Springs on 1–3 on d8", and on whom, the front of the marching order;
-//   * the front row is read from the group's marching order as it shows (who has left is dropped, newcomers at the back).
+//   * who walks first is read from the group's marching order as it shows (who has left is dropped, newcomers at the back).
 import { describe, expect, it } from 'vitest';
 import { createRegistry } from '../../core/commands.ts';
 import { describeEntry, groupEntries } from '../../core/events.ts';
@@ -74,11 +74,11 @@ describe('which traps ask on entering', () => {
 });
 
 describe('the front of the marching order', () => {
-  // Purpose (story 44): the front row of the group's order, as the order shows it; with no order, whoever is first by
-  // the party's own order.
-  it('reads the front row, dropping who has left', () => {
+  // Purpose (story 44; SB12): who walks first in the group's one file, as the order shows it, one character even where the
+  // stored front row holds more; with no order, whoever is first by the party's own order.
+  it('reads who walks first, dropping who has left', () => {
     expect(frontOf([['gone', 'wenna'], ['orrin']], ['wenna', 'orrin'])).toEqual(['wenna']);
-    expect(frontOf([['wenna', 'orrin'], ['pell']], ['wenna', 'orrin', 'pell'])).toEqual(['wenna', 'orrin']);
+    expect(frontOf([['wenna', 'orrin'], ['pell']], ['wenna', 'orrin', 'pell'])).toEqual(['wenna']);
     expect(frontOf([], ['pell', 'wenna'])).toEqual(['pell']);
     expect(frontOf([], [])).toEqual([]);
   });

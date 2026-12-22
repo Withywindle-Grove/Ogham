@@ -1,11 +1,12 @@
-// The marching order's heading words (fix-marching-order-wrap; on the GM's Scene at 834 px "Marching order" broke in
-// the middle of a word). In a real browser on the layout page's invented harbour with a party of five, as the GM.
+// The words "Marching order" (fix-marching-order-wrap; on the GM's Scene at 834 px they broke in the middle of a word).
+// Since #1656 the card shows no title, so the words to see are the list's ("Edit marching order"). In a real browser on
+// the layout page's invented harbour with a party of five, as the GM.
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 
-// Purpose: on the GM's Scene the words "Marching order" wrap between words only, or not at all, at a phone (375 px),
-// the tablet held upright (834 px) and the tablet held sideways (1024 px); never a word broken in the middle. It keeps
-// a picture of the card at each width (test-results/layout-screens).
+// Purpose: on the marching order's list the words "Marching order" wrap between words only, or not at all, at a phone
+// (375 px), the tablet held upright (834 px) and the tablet held sideways (1024 px); never a word broken in the middle.
+// It keeps a picture of the list at each width (test-results/layout-screens).
 test('"Marching order" never breaks inside a word, at 375, 834 and 1024 px', async ({ page }) => {
   const problems: string[] = [];
   for (const width of [375, 834, 1024]) {
@@ -13,9 +14,13 @@ test('"Marching order" never breaks inside a word, at 375, 834 and 1024 px', asy
     await page.goto('/layout.html?as=gm&placePage=spot&session=running&party=five');
     await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
     await expect(page.getByRole('list', { name: 'Marching order, front to back' })).toBeVisible();
+    await page.locator('section.marching').getByRole('button', { name: 'Edit marching order' }).focus();
+    await page.keyboard.press('Enter');
+    const list = page.getByRole('dialog', { name: 'Marching order' });
+    await expect(list).toBeVisible();
     // The book's faces loaded first: a fallback font wraps the words elsewhere.
     await page.evaluate(() => document.fonts.ready);
-    await page.locator('section.marching').first().screenshot({ path: `test-results/layout-screens/marching-words-${width}.png` });
+    await list.screenshot({ path: `test-results/layout-screens/marching-words-${width}.png` });
     const found = await page.evaluate(() => {
       const broken: string[] = [];
       let seen = 0;
@@ -37,7 +42,7 @@ test('"Marching order" never breaks inside a word, at 375, 834 and 1024 px', asy
           if (lines > 1) broken.push(`"${text.slice(from, to)}" in ${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} over ${lines} lines`);
         }
       }
-      // The card's heading must be there to check.
+      // The list's title must be there to check.
       if (seen === 0) broken.push('no "Marching order" on screen');
       return broken;
     });

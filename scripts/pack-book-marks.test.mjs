@@ -41,12 +41,26 @@ describe('the checker on the test pack', () => {
       `${LOFT} block 13: tap hoard names "No such hoard", which no treasure line of this place names`,
       `${LOFT} block 14: a statLine stands only inside a box`,
       `${LOFT} block 15: a source block is never a row; its id is not read.`,
-      'locations[3].gm.sections[0].text.blocks[0]: a mark (id, aloud, tap, statLine) is read in a place\'s book text (gm.text) only',
+      `${LOFT} block 16: a danger box (tap fight) is never shown to the players; its id is not read.`,
+      `${LOFT} block 16: tap fight should list stat block ids; the tap starts no fight.`,
+      'locations[3].gm.sections[0].text.blocks[0]: a mark (id, aloud, tap, statLine) is read in a place\'s book text (gm.text) only; here an id, aloud or tap means nothing, and a statLine reads as its words.',
     ])
       expect(result.stdout).toContain(note);
     expect(result.stdout).not.toContain('"sl-arrival": gm.text');
     expect(result.stdout).not.toContain('Not ready for the new Scene');
-    expect(bookMarkNotes(pack())).toHaveLength(20);
+    expect(bookMarkNotes(pack())).toHaveLength(22);
+  });
+
+  // Purpose: the checker says "a danger box … its id is not read" for every block the app keeps from the rows for its
+  // tap: a fight beside a second key too, where the tap itself can't be read.
+  it('says the id is not read on a fight beside a second key', () => {
+    const file = pack();
+    file.locations[3].gm.text.blocks = [{ id: 'sl-two', box: [{ p: 'A lurker waits.' }], tap: { fight: ['sl-bog-lurker'], npc: 'sl-npc-wren' } }];
+    file.locations[3].hazards = [];
+    expect(bookMarkNotes(file).filter((n) => n.startsWith(`${LOFT} block 1:`))).toEqual([
+      `${LOFT} block 1: a danger box (tap fight) is never shown to the players; its id is not read.`,
+      `${LOFT} block 1: tap should have one key (fight, npc, item, rule, hoard); it has 2 (fight, npc). The tap is not read.`,
+    ]);
   });
 
   // Purpose: with --previous, a row id the earlier version had and this one lacks is named (a shown row would be

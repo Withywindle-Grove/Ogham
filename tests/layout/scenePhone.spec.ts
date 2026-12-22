@@ -98,7 +98,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await openScene(page, as, 'placePage=spots&session=running&daylight=1');
         await expect(page.locator('.scene-band__light, .scene-bar__light')).toHaveCount(0);
         await expect(page.locator('.time-strip').first()).not.toContainText('of light left');
-        if (as === 'player') await expect(page.getByRole('group', { name: 'Scene facts' })).toContainText('torch');
+        if (as === 'player') await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light:.*torch/ })).toBeVisible();
         else await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
       });
     }

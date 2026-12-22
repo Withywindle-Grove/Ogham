@@ -71,20 +71,19 @@ for (const size of [
     test.describe(`the players' place card (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose: the Location's card and the Area's stand in their columns, every row a 44 px target, and pass the checks,
+      // Purpose: the Location's card and the Area's under it, every row a 44 px target, and pass the checks,
       // with the Area shown, never shown, and with long names and 999.
       test('both cards, in each state', async ({ page }) => {
         for (const state of ['1', 'bare', 'messy']) {
           await page.goto(`/layout.html?placeCard=${state}`);
           const location = page.getByRole('region', { name: /^Where you are: / });
           await location.waitFor();
-          const left = await location.boundingBox();
+          const over = await location.boundingBox();
           const area = page.locator('.players-area');
           await expect(area).toBeVisible();
-          const right = await area.boundingBox();
-          // One column on a phone, the Location first; two side by side on a tablet.
-          if (size.name === 'phone') expect(right!.y).toBeGreaterThan(left!.y);
-          else expect(right!.x).toBeGreaterThan(left!.x);
+          const under = await area.boundingBox();
+          // One under the other in the card's area, the Location first (#1683).
+          expect(under!.y).toBeGreaterThanOrEqual(over!.y + over!.height);
           // sf-10, sc-2: the pair under the place's words, not in the Area's card; Knowledge stands with nothing shared
           // too (sl-11: the bare card), beside Area Rules (sl-10).
           await expect(area.getByRole('button', { name: /Knowledge|Rules/ })).toHaveCount(0);
@@ -141,16 +140,15 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (ppf-6, ppf-4, ppf-1): on the players' Scene the Location's card stands at the left with the trail, its
-      // numbered name and the picture as a small square button level with the name at the head's right, a tap opening
-      // it whole; the Area's card at the right, headed by the Area's name, each known Location's first shown piece on
+      // Purpose (ppf-6, ppf-4, ppf-1): on the players' Scene the Location's card stands with the trail, its numbered name
+      // and the picture as a small square button at the head's right (Move on is a tile of its own, #1683), a tap opening
+      // it whole; the Area's card under it, headed by the Area's name, each known Location's first shown piece on
       // one line under it; with long names too. Nothing scrolls sideways, every tap is 44 px, axe finds nothing.
       for (const ways of ['1', 'messy'] as const) {
         test(`on the players' Scene (${ways === '1' ? 'the jetty' : 'long names'})`, async ({ page }) => {
           await openPlayersScene(page, ways);
-          const left = page.locator('.players-page__column[data-column="left"]');
-          const right = page.locator('.players-page__column[data-column="right"]');
-          const location = left.getByRole('region', { name: 'Where you are: 1. The jetty' });
+          const card = page.locator('.players-page__area[data-area="card"]');
+          const location = card.getByRole('region', { name: 'Where you are: 1. The jetty' });
           await expect(location).toBeVisible();
           await expect(location.getByRole('navigation', { name: 'Where this is' })).toContainText('The Drowned Harbour');
           const picture = location.getByRole('button', { name: 'Open the picture of 1. The jetty' });
@@ -159,29 +157,16 @@ for (const size of [
           // word on one line.
           await expectPair(location, ['Knowledge', 'Area Rules']);
           await page.screenshot({ path: `test-results/layout-screens/players-place-card-page-${ways}-${size.width}-${scheme}.png`, fullPage: true });
-          const moveOn = location.getByRole('button', { name: 'Move on' });
-          const [nameBox, pictureBox, cardBox, moveBox] = await Promise.all([location.locator('.players-place__name').boundingBox(), picture.boundingBox(), location.boundingBox(), moveOn.boundingBox()]);
-          // Square, a tap's size, then Move on (SC2; 81-1 head: the rule's icons, then Move on, as the GM's head) at the
-          // card's right padding: level with the name beside it where the head has room (a tablet), else on the line
-          // under the name, still at the right (the head's rule for its buttons, ap-16); on a phone Move on takes the
-          // whole width on its own line (81-P1 head).
+          await expect(location.getByRole('button', { name: 'Move on' })).toHaveCount(0);
+          const [nameBox, pictureBox, cardBox] = await Promise.all([location.locator('.players-place__name').boundingBox(), picture.boundingBox(), location.boundingBox()]);
+          // Square, a tap's size, the head's last button, at the card's right padding, no higher than the name (ap-16).
           expect(Math.abs(pictureBox!.width - pictureBox!.height)).toBeLessThanOrEqual(1);
           expect(pictureBox!.height).toBeGreaterThanOrEqual(44);
-          expect(moveBox!.height).toBeGreaterThanOrEqual(44);
           const inset = await location.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight) + parseFloat(getComputedStyle(el).borderRightWidth));
-          expect(Math.abs(cardBox!.x + cardBox!.width - inset - (moveBox!.x + moveBox!.width))).toBeLessThanOrEqual(1);
-          if (size.name === 'tablet') {
-            // At 1024 the left column is too narrow for the name's floor and three buttons: they go under the name,
-            // on one line, Move on last (ap-16).
-            expect(pictureBox!.y).toBeGreaterThanOrEqual(nameBox!.y - 1);
-            expect(Math.abs(pictureBox!.y - moveBox!.y)).toBeLessThanOrEqual(1);
-            expect(moveBox!.x).toBeGreaterThan(pictureBox!.x + pictureBox!.width - 1);
-          } else {
-            expect(pictureBox!.y).toBeGreaterThanOrEqual(nameBox!.y);
-            if (size.name === 'phone') expect(moveBox!.y).toBeGreaterThanOrEqual(pictureBox!.y + pictureBox!.height - 1);
-          }
+          expect(Math.abs(cardBox!.x + cardBox!.width - inset - (pictureBox!.x + pictureBox!.width))).toBeLessThanOrEqual(1);
+          expect(pictureBox!.y).toBeGreaterThanOrEqual(nameBox!.y - 1);
           // The Area's card: the Area's name, and each known Location's line on one line, cut with an ellipsis.
-          const area = right.locator('.players-area');
+          const area = card.locator('.players-area');
           await expect(area.getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
           const subs = area.locator('.list-row__sub');
           await expect(subs.first()).toBeVisible();
@@ -203,7 +188,7 @@ for (const size of [
   }
 }
 
-// 77-B1 (fx3-5, F-006; page 77, approved 2026-12-09): on the players' Scene the Area's card under the map is not drawn
+// 77-B1 (fx3-5, F-006; page 77, approved 2026-12-09): on the players' Scene the Area's card is not drawn
 // while it has no row; from its first row it shows as today. At 1180 × 820 and 375 px, light and dark; each saves its
 // picture.
 for (const size of [
@@ -214,16 +199,15 @@ for (const size of [
     test.describe(`the players' Area card, none while empty (77-B1, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose: at the harbour, its Area shown and no other place of it known, no card stands under the map: the
-      // Caller's card comes straight after it (77-B1), and the page passes the checks.
-      test('no card under the map while it has no row', async ({ page }) => {
+      // Purpose: at the harbour, its Area shown and no other place of it known, the Area's card is not drawn (77-B1), and
+      // the page passes the checks.
+      test('no Area card while it has no row', async ({ page }) => {
         await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
         await page.goto('/layout.html?as=player&placePage=spots&session=running&map=shown');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await openTab(page, 'Scene');
         await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
-        const right = page.locator('.players-page__column[data-column="right"]');
-        await expect(right.getByRole('region', { name: 'The map' }).locator('img')).toBeVisible();
+        await expect(page.getByRole('region', { name: 'The map' }).locator('img')).toBeVisible();
         await expect(page.locator('.players-area')).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/players-area-none-77-B1-${size.width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
@@ -234,7 +218,7 @@ for (const size of [
       // its row, a 44 px target.
       test('the card with its first row', async ({ page }) => {
         await openPlayersScene(page, '1');
-        const area = page.locator('.players-page__column[data-column="right"] .players-area');
+        const area = page.locator('.players-page__area[data-area="card"] .players-area');
         await expect(area.getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
         const rows = area.getByRole('button');
         expect(await rows.count()).toBeGreaterThan(0);

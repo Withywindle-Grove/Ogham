@@ -3,18 +3,16 @@
 // frames 01-08 and 01-08j), in a real browser on the layout page's invented harbour with invented actions
 // (?activities=1, =long, =blocks: the setting's common ones; &own=1, =long: the jetty's own). What it checks, in plain
 // words:
-//   * with something of the place shown, the tile stands in the left column under the place's card; on a phone, in the
-//     one column, before the marching order (PL5's order);
-//   * beside the heading "Activities" a bare open book (no box, no fill), a 44 px target named "Common activities";
-//     under them the place's own activities as buttons, each at least 44 px tall, a long name wrapping inside its button
-//     and never past the tile's edge; no button for the common ones;
-//   * the book opens one pop-up, "What anyone can do anywhere", the common activities grouped as the pack groups them,
+//   * with something of the place shown, the tile stands under the place's card, with the place's own activities as
+//     buttons, each at least 44 px tall, a long name wrapping inside its button and never past the tile's edge; no
+//     button for the common ones;
+//   * the Adventure tile (#1683) opens one pop-up, "What anyone can do anywhere", the common activities grouped as the pack groups them,
 //     each a row of at least 44 px;
 //   * a row opens the activity's words over the pop-up, in the same form as the pop-up (CLAUDE.md: a pop-up opened from
 //     inside another keeps its own form), on top of it; closing them goes back to the list;
 //   * an own activity's button opens its rule's sheet: "Activities", the name, the words, the source, and no button but
 //     the ✕; a rule the pack sets out in blocks (d5-16) is drawn block by block as 01-08j;
-//   * before anything is shown the tile is there too, the heading and the book, under "Somewhere new" (d5-18);
+//   * before anything is shown Adventure is there too, and no tile for the place's own (d5-18);
 //   * nothing scrolls sideways, no text is under 14 px, and axe finds no serious problem, at 375, 834 and 1024 px, in
 //     light and dark. Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
@@ -34,24 +32,16 @@ for (const width of [375, 834, 1024] as const) {
     test.describe(`the players' Activities (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1000 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (SC5; 81-1, 81-P1): the tile at the left under the place; the bare book beside the heading, a 44 px
-      // target; the place's own activities as buttons in the pack's order, each a 44 px tap, the long name wrapped
-      // inside its button; no button for the common ones; on a phone before the marching order.
+      // Purpose (SC5; 81-1, 81-P1; #1683): the place's own activities stand in a tile under the place, as buttons in the
+      // pack's order, each a 44 px tap, the long name wrapped inside its button; no button for the common ones, which
+      // are behind the Adventure tile.
       test('the tile under the place', async ({ page }) => {
         await openScene(page, 'spots', '1', 'long');
-        const left = page.locator('.players-page__column[data-column="left"]');
-        const tile = left.getByRole('region', { name: 'Activities' });
+        const card = page.locator('.players-page__area[data-area="card"]');
+        const tile = card.getByRole('region', { name: 'Activities' });
         await expect(tile).toBeVisible();
-        const [placeBox, tileBox] = await Promise.all([left.getByRole('heading', { name: 'The Drowned Harbour' }).boundingBox(), tile.boundingBox()]);
+        const [placeBox, tileBox] = await Promise.all([card.getByRole('heading', { name: 'The Drowned Harbour' }).boundingBox(), tile.boundingBox()]);
         expect(tileBox!.y).toBeGreaterThan(placeBox!.y + placeBox!.height);
-        const book = tile.getByRole('button', { name: 'Common activities' });
-        const [headingBox, bookBox] = await Promise.all([tile.getByRole('heading', { name: 'Activities' }).boundingBox(), book.boundingBox()]);
-        expect(bookBox!.width).toBeGreaterThanOrEqual(44);
-        expect(bookBox!.height).toBeGreaterThanOrEqual(44);
-        expect(bookBox!.x).toBeGreaterThan(headingBox!.x + headingBox!.width - 0.5);
-        expect(Math.abs(bookBox!.y + bookBox!.height / 2 - (headingBox!.y + headingBox!.height / 2))).toBeLessThan(8);
-        // Bare: no box and no fill.
-        expect(await book.evaluate((el) => [getComputedStyle(el).borderTopStyle, getComputedStyle(el).backgroundColor])).toEqual(['none', 'rgba(0, 0, 0, 0)']);
         const own = tile.locator('.players-activities__button');
         await expect(own).toHaveText(['Haul up the skiff', 'Climb the end post', 'Sound the depth under the jetty with the ferryman’s weighted line']);
         await expect(tile.getByRole('button', { name: 'Search' })).toHaveCount(0);
@@ -59,20 +49,16 @@ for (const width of [375, 834, 1024] as const) {
           expect(box!.height).toBeGreaterThanOrEqual(44);
           expect(box!.x + box!.width).toBeLessThanOrEqual(tileBox!.x + tileBox!.width + 0.5);
         }
-        if (width < 768) {
-          const order = await page.getByRole('heading', { name: 'Marching order' }).boundingBox();
-          expect(order!.y).toBeGreaterThan(tileBox!.y + tileBox!.height);
-        }
         await page.screenshot({ path: `test-results/layout-screens/players-activities-${width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (SC5; 81-5): the book opens the common activities in one pop-up, grouped as the pack groups them, the
+      // Purpose (SC5; 81-5; #1683): Adventure opens the common activities in one pop-up, grouped as the pack groups them, the
       // one without rule text left out, each a row of at least 44 px.
       test('the common activities', async ({ page }) => {
         await openScene(page, 'spots', 'long');
-        await page.getByRole('region', { name: 'Activities' }).getByRole('button', { name: 'Common activities' }).click();
+        await page.getByRole('button', { name: 'Adventure' }).click();
         const popUp = page.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' });
         await expect(popUp).toBeVisible();
         await expect(popUp.getByRole('heading', { level: 4 })).toHaveText(['Searching', 'Doors']);
@@ -93,7 +79,7 @@ for (const width of [375, 834, 1024] as const) {
       // the pop-up, in the pop-up's form and on top of it; closing them goes back to the list.
       test('a common activity’s words over the pop-up', async ({ page }) => {
         await openScene(page, 'spots');
-        await page.getByRole('region', { name: 'Activities' }).getByRole('button', { name: 'Common activities' }).click();
+        await page.getByRole('button', { name: 'Adventure' }).click();
         const popUp = page.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' });
         await popUp.getByRole('button', { name: /Force a door/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Force a door' });
@@ -136,7 +122,7 @@ for (const width of [375, 834, 1024] as const) {
       // titled table with its headings and rows inside the sheet, the bold lead-in, the source last, nothing to tap but ✕.
       test('an activity’s rule in blocks', async ({ page }) => {
         await openScene(page, 'spots', 'blocks');
-        await page.getByRole('region', { name: 'Activities' }).getByRole('button', { name: 'Common activities' }).click();
+        await page.getByRole('button', { name: 'Adventure' }).click();
         await page.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' }).getByRole('button', { name: /Force a door/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Force a door' });
         await expect(sheet.getByText('Roll a d6: the door opens on a 1 or a 2.')).toBeVisible();
@@ -155,20 +141,14 @@ for (const width of [375, 834, 1024] as const) {
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
-      // Purpose (d5-18, 2026-11-20; SC5): before anything of the place is shown the tile stands at the left under
-      // "Somewhere new", the heading and the book only (the place's own come with the place), and the place's name is
-      // still nowhere on the page.
-      test('the tile before anything is shown', async ({ page }) => {
+      // Purpose (d5-18, 2026-11-20; #1683): before anything of the place is shown the Adventure tile stands with the common
+      // activities; the place's own come with the place, so their tile is not there, and the place's name is still
+      // nowhere on the page.
+      test('Adventure before anything is shown', async ({ page }) => {
         await openScene(page, 'spot');
-        const left = page.locator('.players-page__column[data-column="left"]');
-        const somewhere = left.getByRole('heading', { name: 'Somewhere new' });
-        const tile = left.getByRole('region', { name: 'Activities' });
-        await expect(somewhere).toBeVisible();
-        await expect(tile).toBeVisible();
-        const [somewhereBox, tileBox] = await Promise.all([somewhere.boundingBox(), tile.boundingBox()]);
-        expect(tileBox!.y).toBeGreaterThan(somewhereBox!.y + somewhereBox!.height);
-        await expect(tile.getByRole('button')).toHaveCount(1);
-        await expect(tile.getByRole('button', { name: 'Common activities' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Somewhere new' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Adventure' })).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Activities' })).toHaveCount(0);
         await expect(page.locator('.players-page')).not.toContainText(/jetty|skiff/i);
         await page.screenshot({ path: `test-results/layout-screens/players-activities-before-shown-${width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);

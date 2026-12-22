@@ -63,7 +63,7 @@ describe('the rows of a place whose marks are wrong', () => {
   it('reads no row, aloud or tap where the format does not allow one', () => {
     const entries = imported();
     const rows = bookRowsOf(placeOf(entries, 'sl-loft'), entries);
-    expect(rows.map((r) => r.id)).toEqual(['sl-beam', null, null, 'sl-dark', null, null, null, null, null, null, null, null, null, null, null]);
+    expect(rows.map((r) => r.id)).toEqual(['sl-beam', null, null, 'sl-dark', null, null, null, null, null, null, null, null, null, null, null, null]);
     expect(rows.some((r) => r.aloud)).toBe(false);
     expect(rows.slice(3, 8).map((r) => r.tap)).toEqual([null, null, null, null, null]);
     expect(rows[9]!.tap).toEqual({ kind: 'npc', id: 'sl-npc-nobody', entry: null });
@@ -75,6 +75,26 @@ describe('the rows of a place whose marks are wrong', () => {
       ['sl-bog-lurker', '1', 'Bog lurker'],
       ['sl-ghost-lurker', '1', null],
     ]);
+  });
+
+  // Purpose: a danger box is decided by the tap as written, not by what it opens: a fight that lists no creature (the
+  // loft's last box), a fight whose value is no list, a fight beside a second key, and a fight on a heading are never a
+  // row the GM can show, though none of them starts a fight (hard rule 5).
+  it('never makes a row of a block whose tap says fight, whatever the fight holds', () => {
+    const entries = imported();
+    const last = bookRowsOf(placeOf(entries, 'sl-loft'), entries)[15]!;
+    expect(last.block.kind).toBe('box');
+    expect([last.id, last.tap]).toEqual([null, null]);
+    const box = [{ p: 'A lurker waits.' }];
+    const blocks = [
+      { id: 'a', box, tap: { fight: [] } },
+      { id: 'b', box, tap: { fight: null } },
+      { id: 'c', box, tap: { fight: [' ', 7] } },
+      { id: 'd', box, tap: { fight: ['sl-bog-lurker'], npc: 'sl-npc-wren' } },
+      { id: 'e', h: 'Danger', tap: { fight: ['sl-bog-lurker'] } },
+      { id: 'f', box, tap: { npc: 'sl-npc-wren' } },
+    ];
+    expect(bookRowsOf({ gm: { text: { blocks } } }, entries).map((r) => r.id)).toEqual([null, null, null, null, null, 'f']);
   });
 
   // Purpose: a place whose book text has its own source block gets no second source line from its `source` field.

@@ -16,7 +16,7 @@
 //   8. With a place shown to Wren's group, the view of Sam's Scene never stays on "Loading the map" (the players' map
 //      read has no form naming a player yet, so the view makes none and shows no map).
 //   9. Before anything is shown to Wren's group, the view of Sam's Scene never says "No map shared yet." (unread, Sam may
-//      still see the map of the last place shown), and draws no dashed map frame.
+//      still see the map of the last place shown), and has nothing in the map's place.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -125,6 +125,19 @@ describe("the Scene in the GM's view (C15f)", () => {
     expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['✓ Group 1, 2', 'Group 2, 1']);
   });
 
+  // Purpose (#1683; mc-76): in his view the GM may still choose the caller, from the Caller tile: a tap opens the party's
+  // circles, a pick is kept in the campaign, closes them, and the tile reads the new caller's name.
+  it('lets the GM choose the caller from the Caller tile', async () => {
+    const t = await table();
+    groups(t, true);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Caller: No caller' }));
+    await user.click(within(screen.getByRole('group', { name: 'Choose the caller' })).getByRole('button', { name: /^Wren/ }));
+    expect(await screen.findByRole('button', { name: 'Caller: Wren' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Choose the caller' })).toBeNull();
+    expect((world.tables.campaigns.find((c) => c.id === t.campaign)!.settings as { caller?: string }).caller).toBe(t.wren);
+  });
+
   it("shows nothing of a place shown only to another group (the GM's own character's)", async () => {
     const t = await table({ split: true, shownTo: 2 });
     const { container } = groups(t, true);
@@ -160,8 +173,7 @@ describe("the Scene in the GM's view (C15f)", () => {
     expect(await screen.findByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByText('No map shared yet.')).toBeNull();
-    expect(container.querySelector('.players-page__no-map')).toBeNull();
-    expect(screen.getByText('Nothing shared yet.')).toBeTruthy();
+    expect(container.querySelector('[data-area="map"]')!.childElementCount).toBe(0);
   });
 
   it('gives the reads as Sam to the GM only, and exactly what Sam reads', async () => {
