@@ -2,7 +2,7 @@
 status: written 2026-12-22 by `/to-spec`, typed by Francis (22:49 UTC). Sitting B is open: "Questions for sitting B", at the end
 loop: the Pack tab
 parent: #1854
-rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-33). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
+rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-34). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
 intent: none of its own; the sitting opened on the audit of 2026-12-21 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/pack-tab-audit/`)
 mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). Francis approved the tablet frames on 2026-12-22 from 20:34 to 22:48 UTC. The phone frames are Claude's to approve. 100-P26, P27 and P29 were drawn after the sitting: "Questions for sitting B"
 migrations: three, KM1 to KM3 below. Each is built and tested on the PC (Home One)
@@ -301,7 +301,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **It opens from** the Load tile, and from the places that open the burden pop-up today: the full sheet and creation's Gear step open it to read, with no minus. The Player tab's Load tile opens the Pack tab (ptb-25), not this pop-up.
 - **The head:** the load, "of 1,200 coins", the key ("Exploring, a turn", "Combat, a round"), the book icon and ✕. The book icon opens the setting's rule on load, with its source. No rule in the pack: no icon.
 - **Each band** is a tile: its name, "up to 450", its two speeds. The band the character is in has the selected look. The speeds come from `turnAndRound` (`packTabView.ts`). A band with no round figure shows one speed. A band with words and no figure shows the words.
-- **Past the last band:** the load and the bars are red, no band is selected, and the alert stands beside the key: "Overburdened:" over "Cannot move!". These words are the app's, and never change (pkb-26). The pack's `overMax` words show in the rule only. In the dark, the alert's glow stays as drawn: its words pass the contrast check only as large words. The Load tile on the page past the limit is 100-P29 (phone 100-Q29): "Overburdened", then "1,510 of 1,450. Cannot move!" in red, with red bars. It has no yes yet: question 4.
+- **Past the last band:** the load and the bars are red, no band is selected, and the alert stands beside the key: "Overburdened:" over "Cannot move!". These words are the app's, and never change (pkb-26). The pack's `overMax` words show in the rule only. In the dark, the alert's glow stays as drawn: its words pass the contrast check only as large words. The Load tile on the page past the limit is 100-P29 (phone 100-Q29): "Overburdened", then "1,510 of 1,450. Cannot move!" in red, with red bars.
 - **What changes the limit:** one is a full row; two or more are half tiles; the last odd one stays at the left. Each has its figure, "+200" or "−50". A tap opens the thing's pop-up, or the rule of what is not a thing. The list comes from the one reader of the load. Today that reader knows things that raise the limit and containers that add room; it knows no score such as "Muscle 16", which 100-P25 draws. That row shows when the strength adjustment is built (Out of Scope).
 - **Every thing that weighs,** heaviest first, then by name. The purse is a row. Each container is a row with its own weight, and its contents are rows too. A bag that weighs by how full it is, or always the same, is one row with that weight, and its contents are not listed. The rows add up to the load. The flat weight for small gear, where the setting has one, is a last row with no minus.
 - **The minus** drops one, with Undo. On a container that holds something it opens the container's pop-up in place of dropping. The Purse has no minus; a tap opens the Purse.
@@ -373,7 +373,7 @@ The pack checker has its own tests, as each format change does. Layout checks op
 1. **Does the plus in the Party Stash take the whole stack, or one?** RULED (Francis on a card, 2026-12-22 23:00 UTC): "One at a time" (pkb-31). A tap on the row takes any number.
 2. **Is 100-P26 right (a thing with a button of its own)?** APPROVED (Francis on a card, 2026-12-22 23:03 UTC; pkb-32), as drawn.
 3. **Is 100-P27 right (a bag's own pop-up, with Empty)?** APPROVED (Francis on a card, 2026-12-22 23:04 UTC; pkb-33), as drawn.
-4. **Is 100-P29 right (the Load tile past the limit)?** Open. Proposed: as drawn.
+4. **Is 100-P29 right (the Load tile past the limit)?** APPROVED (Francis on a card, 2026-12-22 23:07 UTC; pkb-34), as drawn.
 5. **May the parts of 10c and 10d that were not redrawn wait for a later loop?** Open. Proposed: yes.
 6. **Are the two test seams right?** Open. Proposed: yes, the same two as for the Player tab.
 
