@@ -7,6 +7,9 @@ Rule on these as they come up. Move each answer to `09-decisions-log.md`.
 3. ⚑ Symbol family details: small-icon version of the main mark; ogham strokes checked against a scholarly chart; finalised in the style release.
 5. ⚑ Inscription-style display face for the wordmark and loading screen (yes or no).
 
+**Rest in a settlement** (`specs/town-settlement.md`, SM12; ts-61)
+- ⚑ How a rest applies the setting pack's healing rule in parts of the day: how many parts make the rest the pack asks for, and what interrupts it. Its process flow comes before any screen.
+
 **The Scene, point to point** (`design/rulings/scene-point-to-point-2026-11-18.md`)
 - ⚑ **A control's edge on a pop-up in dark is 2.97 to 1, under the 3 to 1 floor** (the critique's finding 24 on page 44, measured 2026-11-25 and again 2026-11-26). It is the tokens' own pair (Control on the pop-up's ground), used across the app: a new value is a change to `06`'s tokens. Not changed on page 44, and left for later by Francis with the page's approval (2026-11-26).
 - ⚑ **A words sweep for "piece"** (scope check; Francis, 2026-11-26, sf-24: "I don't like the term 'pieces', minimize its use"). DT1 is done in its build. Every other place the app shows the word "piece" to a person (a place's pieces, "+ Piece", "Add a piece", "Edit piece", "Remove this piece", the log's lines, the pop-ups) is listed by the builder of the sweep, with a better word each, and comes to him before any screen changes. Nothing else is changed now. `design/rulings/scene-feedback-2026-11-25.md`, sf-24 and sf-27.
