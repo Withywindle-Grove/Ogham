@@ -20,19 +20,18 @@ export function listenAcrossReturns(listen: (joined: () => void) => () => void, 
   let close = listen(() => undefined);
   // Closes the new channels while they are still joining; null when none are.
   let joining: (() => void) | null = null;
-  // The old channels, while they stay open beside the new ones.
-  let leaving: { close: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
-  const leave = () => {
-    if (leaving) clearTimeout(leaving.timer);
-    leaving?.close();
-    leaving = null;
+  // What closes the old channels, while they stay open beside the new ones: each has its own time.
+  const leaving = new Map<() => void, ReturnType<typeof setTimeout>>();
+  const leave = (old: () => void) => {
+    clearTimeout(leaving.get(old));
+    leaving.delete(old);
+    old();
   };
   const rejoin = () => {
     joining?.();
     const closeNew = listen(() => {
       if (joining !== closeNew) return;
-      leave();
-      leaving = { close, timer: setTimeout(leave, HAND_OVER) };
+      leaving.set(close, setTimeout(leave, HAND_OVER, close));
       close = closeNew;
       joining = null;
     });
@@ -65,7 +64,7 @@ export function listenAcrossReturns(listen: (joined: () => void) => () => void, 
     clearTimeout(waiting);
     joining?.();
     joining = null;
-    leave();
+    for (const old of [...leaving.keys()]) leave(old);
     close();
     document.removeEventListener('visibilitychange', woke);
     window.removeEventListener('focus', woke);

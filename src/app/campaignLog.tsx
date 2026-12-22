@@ -107,7 +107,8 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         if (waitFor.delete(channel) && waitFor.size === 0) joined();
       };
       const stopLog = watchLog(db, campaignId, (event) => {
-        // Heard on both the old and the new channel while they change over on a return: taken once.
+        // Heard on both the old and the new channel while they change over on a return: taken once
+        // (the last 50 lines are remembered).
         if (event?.id && heardLines.includes(event.id)) return;
         if (event?.id) heardLines = [...heardLines.slice(-49), event.id];
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));

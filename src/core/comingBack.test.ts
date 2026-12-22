@@ -90,8 +90,9 @@ describe('a return to the app', () => {
     expect([...open]).toEqual([2]);
   });
 
-  // Purpose: a second return during the hand-over keeps the channel that is in, never the older one alone.
-  it('hands over again when a return comes during a hand-over', () => {
+  // Purpose: a second return during the hand-over cuts no channel's time short: each old one closes HAND_OVER after its
+  // own successor is in (delta review 2 of PR 1622).
+  it('gives each old channel its own time when a return comes during a hand-over', () => {
     visible();
     vi.advanceTimersByTime(1000);
     join(2);
@@ -99,8 +100,12 @@ describe('a return to the app', () => {
     visible();
     vi.advanceTimersByTime(1000);
     join(3);
+    // Channel 2 has been in for 2 s, channel 3 for none.
+    vi.advanceTimersByTime(HAND_OVER - 2001);
+    expect([...open]).toEqual([1, 2, 3]);
+    vi.advanceTimersByTime(1);
     expect([...open]).toEqual([2, 3]);
-    vi.advanceTimersByTime(HAND_OVER);
+    vi.advanceTimersByTime(2000);
     expect([...open]).toEqual([3]);
   });
 
