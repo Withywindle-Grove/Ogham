@@ -1,0 +1,183 @@
+// The stand-in's copy of what the GM has shown of a place's book text (M1 of the Scene build, #1657;
+// …_m1_1657_place_rows_shown.sql): the row's words copied from the pack, the show and the hide, a group made from
+// another, and the players' read. Held to the database by src/testing/scenarios/bookRowShows.scenario.ts and its case
+// table, src/testing/bookRowCases.ts. The copies, checked by the function-lineage check:
+// mirrors: private.book_block from 20261223010000_m1_1657_place_rows_shown.sql
+// mirrors: private.place_row_words from 20261223010000_m1_1657_place_rows_shown.sql
+// mirrors: private.carry_place_rows from 20261223010000_m1_1657_place_rows_shown.sql
+// mirrors: public.show_place_row from 20261223010000_m1_1657_place_rows_shown.sql
+// mirrors: public.scene_place_rows from 20261223010000_m1_1657_place_rows_shown.sql
+import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
+
+type Row = Record<string, unknown>;
+
+export interface BookRowTables {
+  places: Row[];
+  group_places: Row[];
+  expeditions: Row[];
+  library_entries: Row[];
+  campaign_packs: Row[];
+  place_row_shows: Row[];
+}
+
+const isObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const isWords = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
+/** private.location_now: the entry by its own id, else the one entry that replaced it. */
+function locationNow(tables: BookRowTables, pack: unknown, entryId: unknown): Row | undefined {
+  const locations = tables.library_entries.filter((e) => e.pack_id === pack && e.kind === 'location');
+  const own = locations.find((e) => e.pack_entry_id === entryId);
+  if (own) return own;
+  const claimed = locations.filter((e) => isObject(e.data) && list(e.data.replaces).includes(entryId));
+  return claimed.length === 1 ? claimed[0] : undefined;
+}
+
+/** The blocks of a place's book text, as the pack wrote them. */
+function bookBlocks(tables: BookRowTables, place: Row): unknown[] {
+  const data = locationNow(tables, place.pack_id, place.pack_entry_id)?.data;
+  const gm = isObject(data) ? data.gm : undefined;
+  const text = isObject(gm) ? gm.text : undefined;
+  return isObject(text) ? list(text.blocks) : [];
+}
+
+const readBlock = (raw: unknown): RuleBlock | undefined => {
+  const { value } = readRuleText({ blocks: [raw] });
+  return value !== null && typeof value !== 'string' ? value.blocks[0] : undefined;
+};
+
+/** A read block as the database keeps it: its own words alone, their link marks plain. */
+function kept(block: RuleBlock, plain: (words: string) => string): Row {
+  const say = (words: string) => plain(words).trim();
+  switch (block.kind) {
+    case 'p':
+    case 'h':
+    case 'source':
+    case 'statLine':
+      return { [block.kind]: say(block.text) };
+    case 'tableRef':
+      return { tableRef: say(block.tableId) };
+    case 'lead':
+      return { lead: say(block.lead), text: say(block.text) };
+    case 'list':
+      return { list: block.items.map(say), ...(block.numbered ? { numbered: true } : {}) };
+    case 'table':
+      return { table: { title: plain(block.title), columns: block.columns.map(plain), rows: block.rows.map((r) => r.map(plain)), ...(block.die ? { die: block.die } : {}) } };
+    case 'box':
+      return { ...(block.title ? { title: say(block.title) } : {}), box: block.blocks.map((b) => kept(b, plain)) };
+  }
+}
+
+/** One table row after its table's name, or why not: no die, no roll column, no range. */
+function tappedWords(tables: BookRowTables, place: Row, block: Extract<RuleBlock, { kind: 'table' | 'tableRef' }>, tapped: number): { title: string; columns: string[]; cells: string[] } | null {
+  if (block.kind === 'table') {
+    const cells = block.rows[tapped];
+    if (!cells) return null;
+    const from = block.die !== null || /^(roll|\d*d\d+%?)$/i.test((block.columns[0] ?? '').trim()) ? 1 : 0;
+    const said = cells.slice(from);
+    return said.length === 0 ? null : { title: block.title, columns: block.columns.slice(from), cells: said };
+  }
+  const attached = new Map(tables.campaign_packs.filter((c) => c.campaign_id === place.campaign_id).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
+  const replaces = (e: Row) => isObject(e.data) && list(e.data.replaces).includes(block.tableId);
+  const [entry] = tables.library_entries
+    .filter((e) => e.kind === 'table' && attached.has(e.pack_id) && (e.pack_entry_id === block.tableId || replaces(e)))
+    .sort(
+      (a, b) =>
+        Number(b.pack_id === place.pack_id) - Number(a.pack_id === place.pack_id) ||
+        Number(b.pack_entry_id === block.tableId) - Number(a.pack_entry_id === block.tableId) ||
+        attached.get(b.pack_id)! - attached.get(a.pack_id)! ||
+        String(a.pack_id).localeCompare(String(b.pack_id)),
+    );
+  if (!entry || !isObject(entry.data)) return null;
+  const row = list(entry.data.rows)[tapped];
+  if (!isObject(row)) return null;
+  const cellsOf = (values: unknown[]) => values.map((v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : ''));
+  const cells = row.results ?? row.cells ?? row.values;
+  if (Array.isArray(cells)) return cells.length === 0 ? null : { title: String(entry.name), columns: cellsOf(list(entry.data.columns)), cells: cellsOf(cells) };
+  const said = row.result ?? row.value;
+  return isWords(said) || typeof said === 'number' ? { title: String(entry.name), columns: [], cells: cellsOf([said]) } : null;
+}
+
+/** private.place_row_words: a row's words as players may read them and its place in the text, or the refusal's words. */
+export function rowWords(tables: BookRowTables, place: Row, rowId: string, tapped: number | null, plain: (words: string) => string): { words: Row; at: number } | string {
+  const blocks = bookBlocks(tables, place);
+  const index = /^[a-z0-9-]+$/.test(rowId) ? blocks.findIndex((raw) => isObject(raw) && typeof raw.id === 'string' && raw.id.trim() === rowId && readBlock(raw) !== undefined) : -1;
+  const raw = blocks[index];
+  const block = readBlock(raw);
+  if (!isObject(raw) || !block || block.kind === 'source' || block.kind === 'statLine') return "That row isn't in the book's text any more.";
+  const tap = isObject(raw.tap) ? raw.tap : {};
+  if ('fight' in tap) return 'Players never see a Danger box.';
+  const aloud = raw.aloud === true && (block.kind === 'p' || block.kind === 'box') ? { aloud: true } : {};
+  const answer = (said: Row) => ({ words: { blocks: [{ ...said, ...aloud }] }, at: index + 1 });
+  if (block.kind === 'table' || block.kind === 'tableRef') {
+    if (tapped === null) return 'Pick a row of the table first.';
+    const said = tappedWords(tables, place, block, tapped);
+    if (!said) return "That row isn't in the table any more.";
+    return answer({ table: { title: plain(said.title).trim(), columns: said.columns.map(plain), rows: [said.cells.map(plain)] } });
+  }
+  if (tapped !== null) return "That row isn't a table.";
+  if (block.kind !== 'box') return answer(kept(block, plain));
+  const person = Object.keys(tap).length === 1 && isWords(tap.npc);
+  const creature = !person && block.blocks.some((b) => b.kind === 'statLine');
+  const left = creature ? ['p', 'h'] : ['p', 'h', 'lead', 'list'];
+  const inner = block.blocks.filter((b) => left.includes(b.kind));
+  if (inner.length === 0 && !block.title) return 'That row has no words players may read.';
+  if (inner.length === 0) return { words: { blocks: [{ h: plain(block.title!).trim() }] }, at: index + 1 };
+  return answer(kept({ ...block, blocks: inner }, plain));
+}
+
+/** private.town_part_of: the place is one level under the town that visit is in, and on the town's list. */
+function townPartOf(tables: BookRowTables, place: Row, visit: Row): Row | null {
+  const town = tables.places.find((t) => t.id === visit.place_id && !t.undone && (t.safety != null || t.settlement != null));
+  if (!town || !isObject(town.town) || place.pack_entry_id == null) return null;
+  const listed = town.town[`place:${String(place.pack_entry_id)}`];
+  return isObject(listed) && place.pack_id === town.pack_id && place.pack_parent_id != null && place.pack_parent_id === town.pack_entry_id ? listed : null;
+}
+
+/** The group's live visits: not undone, on an expedition not undone. */
+const visitsOf = (tables: BookRowTables, campaign: unknown, group: number) =>
+  tables.group_places.filter((v) => v.campaign_id === campaign && Number(v.group_number) === group && !v.undone && !tables.expeditions.some((x) => x.id === v.expedition_id && x.undone));
+
+/** Whether the group has been to the place, or to the town it is in. */
+export const beenThere = (tables: BookRowTables, place: Row, group: number): boolean =>
+  !place.undone && visitsOf(tables, place.campaign_id, group).some((v) => v.place_id === place.id || townPartOf(tables, place, v) !== null);
+
+const live = (s: Row) => !s.undone && !s.replaced;
+
+/** The one live record of a row for a group. */
+export const liveShow = (tables: BookRowTables, place: Row, group: number, rowId: string, tapped: number | null): Row | undefined =>
+  tables.place_row_shows.find((s) => s.place_id === place.id && Number(s.group_number) === group && s.row_id === rowId && (s.table_row ?? null) === tapped && live(s));
+
+/** private.carry_place_rows: the first character into an empty group brings their old group's record along. */
+export function carryBookRows(tables: BookRowTables, campaign: unknown, from: number, to: number, newId: () => string): void {
+  const mine = (group: number) => tables.place_row_shows.filter((s) => s.campaign_id === campaign && Number(s.group_number) === group && live(s));
+  for (const s of mine(to)) s.replaced = true;
+  tables.place_row_shows.push(...mine(from).map((s) => ({ ...structuredClone(s), id: newId(), group_number: to, carried: true })));
+}
+
+/** public.scene_place_rows, for the groups the reader is in. */
+export function shownBookRows(tables: BookRowTables, campaign: unknown, groups: readonly number[], plain: (words: string) => string): Row[] {
+  return tables.place_row_shows
+    .filter((s) => s.campaign_id === campaign && groups.includes(Number(s.group_number)) && s.shown === true && live(s))
+    .flatMap((s) => {
+      const place = tables.places.find((p) => p.id === s.place_id && !p.undone);
+      const known = place && visitsOf(tables, campaign, Number(s.group_number)).some((v) => v.place_id === place.id || townPartOf(tables, place, v)?.shown === true);
+      if (!place || !known) return [];
+      const now = bookBlocks(tables, place).findIndex((raw) => isObject(raw) && typeof raw.id === 'string' && raw.id.trim() === s.row_id);
+      return [{ show: s, place, order: now === -1 ? Number(s.book_order) : now + 1 }];
+    })
+    .sort(
+      (a, b) =>
+        Number(a.show.group_number) - Number(b.show.group_number) ||
+        String(a.place.id).localeCompare(String(b.place.id)) ||
+        a.order - b.order ||
+        Number(a.show.table_row ?? -1) - Number(b.show.table_row ?? -1),
+    )
+    .map(({ show, place }) => ({
+      group_number: Number(show.group_number),
+      place_id: place.id,
+      place_name: plain(String(place.players_name || place.name)),
+      show_id: show.id,
+      words: structuredClone(show.words),
+    }));
+}

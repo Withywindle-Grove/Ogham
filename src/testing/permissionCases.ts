@@ -138,6 +138,7 @@ import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, se
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
+import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
 import { markFindsSeen } from '../modules/characters/findsSeen.ts';
 import { answerRequest, askRequests, enterRequest, sendRequest, withdrawRequest, type Request } from '../modules/requests/requests.ts';
@@ -415,6 +416,11 @@ export interface CaseWorld {
    * the party. Gives back the party's visit to the town and the piece.
    */
   freshTownPart(shown?: boolean): Promise<{ visitId: string; pieceId: string }>;
+  /**
+   * A row of a place's book text (M1 of the Scene build, #1657): a fresh expedition with the party at a place made from
+   * a pack whose book text has one row, hidden or (`shown`) shown to the party. Gives back what the GM's eye sends.
+   */
+  freshBookRow(shown?: boolean): Promise<{ placeId: string; group: number; rowId: string }>;
   /**
    * A secret-activity request Wren (Player A's character) just sent, still waiting, in a fresh expedition with a
    * day started for group 1 (M5b step 3): "Scout ahead", costing 2 points.
@@ -1620,6 +1626,11 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't show a piece of a place in town", 'playerA', showTownPiece, async (w) => ({ campaignId: w.campaignId, ...(await w.freshTownPart()) }), false),
   rule('the GM can hide a piece of a place in town', 'gm', hideTownPiece, async (w) => ({ campaignId: w.campaignId, ...(await w.freshTownPart(true)) }), true),
   rule("a player can't hide a piece of a place in town", 'playerB', hideTownPiece, async (w) => ({ campaignId: w.campaignId, ...(await w.freshTownPart(true)) }), false),
+  // A row of a place's book text (M1 of the Scene build, #1657): the GM shows or hides it to a group; a player can't.
+  rule("the GM can show players a row of a place's book text", 'gm', showBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow()) }), true),
+  rule("a player can't show a row of a place's book text", 'playerA', showBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow()) }), false),
+  rule("the GM can hide a row of a place's book text", 'gm', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), true),
+  rule("a player can't hide a row of a place's book text", 'playerB', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), false),
   rule('the GM can close a place in town', 'gm', openTownPlace, async (w) => {
     const row = await w.freshPlace();
     return { campaignId: w.campaignId, place: row.place!, entry: { key: 'lodging:an inn', name: 'An inn', group: 'lodging' as const }, open: false };

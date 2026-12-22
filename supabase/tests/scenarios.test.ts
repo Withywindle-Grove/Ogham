@@ -58,8 +58,9 @@ describe('the shared scenarios, on the real database', () => {
 });
 
 describe("the scenarios' builder, on the real database", () => {
-  // Purpose: the builder's six kinds each make a row the database takes, with the scenario's values over the defaults.
-  it('makes a campaign with its GM and two players, and a character, an item, a place, a status and a file in it', async () => {
+  // Purpose: the builder's seven kinds each make a row the database takes, with the scenario's values over the defaults;
+  // two visits share the campaign's one expedition.
+  it('makes a campaign with its GM and two players, and a character, an item, a place, its visits, a status and a file in it', async () => {
     const campaign = await ctx.build.campaign();
     const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
     const rope = await ctx.build.item(wren, { qty: 3 });
@@ -77,6 +78,10 @@ describe("the scenarios' builder, on the real database", () => {
     expect(await ctx.stored('actors', { id: wren.id })).toMatchObject([{ name: 'Wren of the Lantern Wardens', owner_user_id: ctx.who('playerA').userId, approval: 'approved' }]);
     expect(await ctx.stored('inventory_lines', { id: rope.id })).toMatchObject([{ actor_id: wren.id, name: rope.name, qty: 3 }]);
     expect(await ctx.stored('places', { id: gallery.id })).toMatchObject([{ campaign_id: campaign.id, name: gallery.name }]);
+    const visits = [await ctx.build.visit(gallery), await ctx.build.visit(gallery)];
+    const [expedition] = await ctx.stored('expeditions', { campaign_id: campaign.id });
+    const kept = await ctx.stored('group_places', { place_id: gallery.id });
+    expect(kept.map((v) => [v.id, v.expedition_id, v.group_number]).sort()).toEqual(visits.map((v) => [v.id, expedition!.id, 1]).sort());
     expect(await ctx.stored('character_statuses', { id: muddy.id })).toMatchObject([{ actor_id: wren.id, name: muddy.name, secret: false }]);
     expect(await ctx.stored('assets', { id: map.id })).toMatchObject([{ campaign_id: campaign.id, visibility: 'gm', storage_path: map.path }]);
   });
