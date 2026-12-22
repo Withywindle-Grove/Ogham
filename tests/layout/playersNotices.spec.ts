@@ -41,6 +41,58 @@ async function checked(page: Page, name: string, within?: string) {
   expect(await accessibilityProblems(page, within)).toEqual([]);
 }
 
+for (const width of [1180, 375] as const) {
+  test.describe(`the Notifications menu and "!" beside it (${width} px, light)`, () => {
+    test.use({ viewport: { width, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
+
+    // Purpose (the empty state): with nothing put away the menu says so in words.
+    test('says so when nothing is closed', async ({ page }) => {
+      await page.goto('/layout.html?as=player&p1=1');
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await openTab(page, 'Scene');
+      await page.locator('.top-row').getByRole('button', { name: 'Notices', exact: true }).click();
+      await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('No closed notifications.')).toBeVisible();
+      await settled(page);
+      await checked(page, `97-P23-menu-empty-${width}-light`, '[role="dialog"]');
+    });
+
+    // Purpose (SB14: what waits for the player now is under "!"): a rest due is in the Urgent pop-up, and its Answer
+    // leaves the pop-up for the Scene.
+    test('a rest due is under "!"', async ({ page }) => {
+      await page.goto('/layout.html?as=player&restDue=1');
+      await page.getByRole('button', { name: /The Weary Causeway/ }).click();
+      await openTab(page, 'Scene');
+      await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
+      const urgent = page.getByRole('dialog', { name: 'Urgent' });
+      await expect(urgent.getByText('Rest due now')).toBeVisible();
+      await settled(page);
+      await checked(page, `1689-urgent-rest-${width}-light`, '[role="dialog"]');
+      await urgent.getByRole('button', { name: 'Answer' }).click();
+      await expect(urgent).toHaveCount(0);
+      await expect(page.locator('.players-facts__time')).toContainText('Rest due now');
+    });
+  });
+}
+
+// Purpose: the Player tab's own notices (two of them) are one row of the menu, which goes to their sheet (a tablet: a
+// phone's Player tab has its box, and tells the Scene no count).
+test.describe('the Player tab’s notices from the menu (1180 px, light)', () => {
+  test.use({ viewport: { width: 1180, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
+  test('are one row that goes there', async ({ page }) => {
+    await page.goto('/layout.html?as=player&p1=finish&notices=1');
+    await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+    await openTab(page, 'Scene');
+    await page.getByRole('button', { name: `Got it: ${HOOK}` }).click();
+    await page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+    const row = page.getByRole('dialog', { name: 'Notifications' }).getByRole('button', { name: /^On the Player tab/ });
+    await expect(row).toBeVisible();
+    await settled(page);
+    await checked(page, '97-P23-menu-others-1180-light', '[role="dialog"]');
+    await row.click();
+    await expect(page.getByRole('dialog', { name: 'Notices' })).toBeVisible();
+  });
+});
+
 for (const width of [1180, 1024, 820, 1440, 375] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`the players' notices (${width} px, ${scheme})`, () => {

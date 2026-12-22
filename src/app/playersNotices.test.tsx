@@ -178,6 +178,18 @@ describe('put away, counted and found again (2; 97-P23)', () => {
     expect(world.tables.player_marks).toHaveLength(1);
   });
 
+  // Purpose: a level put away is found again too: its row closes the menu and opens the same level-up as its tile.
+  it('opens the level-up from a closed level’s row', async () => {
+    levelWaits();
+    const user = await openScene();
+    await user.click(await screen.findByRole('button', { name: 'Put away: Level 4 is ready' }));
+    await waitFor(() => expect(titles()).toEqual([]));
+    const menu = await openMenu(user);
+    await user.click(menu.getByRole('button', { name: 'Level 4 is ready' }));
+    expect(await screen.findByRole('dialog', { name: /reaches level 4$/ })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Notifications' })).toBeNull();
+  });
+
   // Purpose: focus never falls to the top of the page: it goes to the next tile's button, then to the bar's Notices.
   it('moves the focus to the next tile, then to Notices', async () => {
     levelWaits();

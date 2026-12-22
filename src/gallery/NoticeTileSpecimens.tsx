@@ -28,7 +28,9 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
   const tile = (name: string, notice: PlayersNotice) => (
     <Specimen name={name}>
       <BookFaces>
-        <NoticeTile notice={notice} onPutAway={nothing} />
+        <div className="players-notices">
+          <NoticeTile notice={notice} onPutAway={nothing} />
+        </div>
       </BookFaces>
     </Specimen>
   );

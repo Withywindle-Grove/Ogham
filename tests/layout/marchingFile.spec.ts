@@ -176,6 +176,18 @@ for (const size of [
   }
 }
 
+// Purpose (97-G1 draws no button): until it has the focus, the GM's "Edit marching order" takes 1 px and no border, so no
+// browser counts it as a small thing to tap (WebKit measured 3 px with the border). `openList` checks its size with the focus.
+test.describe("the GM's hidden button (1180, light)", () => {
+  test.use({ viewport: { width: 1180, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
+  test('"Edit marching order" takes 1 px until it has the focus', async ({ page }) => {
+    await openScene(page, 'gm', '&party=six');
+    const hidden = (await card(page).getByRole('button', { name: 'Edit marching order' }).boundingBox())!;
+    expect(hidden.width).toBeLessThanOrEqual(1);
+    expect(hidden.height).toBeLessThanOrEqual(1);
+  });
+});
+
 // Purpose (SB12): the GM's mouse picks a circle up with no hold and drops it at the front; a tap without a move is not a drag.
 test.describe("the GM's drag (1180, light)", () => {
   test.use({ viewport: { width: 1180, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });

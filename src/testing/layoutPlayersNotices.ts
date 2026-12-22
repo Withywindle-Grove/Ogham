@@ -2,8 +2,7 @@
 // character's own campaign (`?p1=…`; layoutHarness.tsx reads the flags, src/testing/layoutP1Character.ts makes him):
 //   &notices=1     an expedition at a place its group was shown, and a call to adventure sent there to the party: with
 //                  &levelUp=ready, the two tiles of 97-P1;
-//   &notices=many  the same, and two rumours, one with a very long text, at a place with a very long name;
-//   &friend=timed  with ?p1=timed: another player's character in the party, with the same Mire-sleep on them.
+//   &notices=many  the same, and two rumours, one with a very long text, at a place with a very long name.
 // Made through the app's own commands, as the GM. Every name and word is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -43,13 +42,4 @@ export async function addPlayersNotices(world: FakeWorld, { gm, campaign, flag }
   if (flag === 'many') {
     for (const min of [1, 2]) await runCommand(registry, world.db, asGm, giveRumour, { campaignId: campaign, packId: 'pack-saltwick', tableId: 'quay-talk', min, max: min, actorId: null });
   }
-}
-
-/** Tess's character in the same party, with the Mire-sleep of `?p1=timed` on them too (status-p1-mire's own figures). */
-export function addTimedFriend(world: FakeWorld, campaign: string): void {
-  const tess = world.addPerson('tess@example.com', 'Tess');
-  const friend = world.addCharacter(campaign, 'Moss Underweir', { ownerId: tess, approval: 'approved' });
-  world.addMember(campaign, tess, 'player', friend);
-  const mire = world.tables.character_statuses.find((s) => s.id === 'status-p1-mire')!;
-  world.tables.character_statuses.push({ ...mire, id: 'status-friend-mire', actor_id: friend });
 }
