@@ -7,8 +7,8 @@
 //      function but the two of the app can be called by a signed-in person.
 //   2. A change ticks the group's own signal, never the other group's, so no device learns another group was shown
 //      something.
-//   3. A Join up of everyone into the party when nobody is left in it moves them in one statement: the party then reads
-//      what the group they came from was shown, not what the party was shown before.
+//   3. When one group is left the database makes it the party again, moving everyone in one statement: they then read what
+//      that group was shown, not what the party was shown before.
 //   4. Undo of a split puts the character back with their group, its rows as they were, and the log has no line for the
 //      rows a new group started with.
 //   5. An Undo of a show made for an earlier group of the number is refused, in plain words.
@@ -54,7 +54,7 @@ const undoLatest = async (type: string) => {
 };
 /** Everyone back in the party, and no row shown to anyone. */
 async function afresh() {
-  must(await world.admin.from('party_group_members').update({ group_number: 1 }).eq('campaign_id', world.campaignId).select('id'));
+  for (const character of [wren(), ash()]) await ok(world.gm, chooseGroup, { character, group: 1 });
   must(await world.admin.from('place_row_shows').delete().eq('campaign_id', world.campaignId).select('id'));
 }
 
@@ -83,7 +83,8 @@ describe("what the GM has shown of a place's book text, in the database", () => 
     const forged = { campaign_id: world.campaignId, place_id: place, group_number: 1, row_id: 'arrive', words: { blocks: [{ p: 'Forged.' }] }, book_order: 1 };
     for (const person of [world.gm, world.playerA, world.outsider]) {
       expect((await person.db.from('place_row_shows').insert(forged).select('id')).error).not.toBeNull();
-      expect((await person.db.from('place_row_shows').delete().eq('id', show!).select('id')).error).not.toBeNull();
+      // A delete finds no row it may take: the record below is still whole.
+      expect((await person.db.from('place_row_shows').delete().eq('id', show!).select('id')).data ?? []).toEqual([]);
     }
     expect((await world.gm.db.from('place_row_shows').update({ words: forged.words }).eq('id', show!).select('id')).error).not.toBeNull();
     // A player's update finds no row to change: none is theirs to see.
@@ -114,17 +115,17 @@ describe("what the GM has shown of a place's book text, in the database", () => 
   it('moves everyone into an empty group in one statement, and they read what the group they came from was shown', async () => {
     await afresh();
     await ok(world.gm, showBookRow, eye('wheel'));
-    // One statement for both, as private.tidy_groups and a Join up make it: the party empties, then fills again.
-    must(await world.admin.from('party_groups').upsert({ campaign_id: world.campaignId, number: 2 }, { onConflict: 'campaign_id,number' }).select('number'));
-    const everyone = (group: number) => world.admin.from('party_group_members').update({ group_number: group }).eq('campaign_id', world.campaignId).select('id');
-    must(await everyone(2));
-    expect(await reads(world.playerA)).toEqual(await reads(world.playerB));
-    expect((await records({ group_number: 2, replaced: false })).map((r) => r.row_id)).toEqual(['wheel']);
-    // The second group is shown the arrival and has the wheel hidden; then all of them are the party again.
-    must(await world.admin.from('place_row_shows').update({ shown: false }).eq('campaign_id', world.campaignId).eq('group_number', 2).eq('row_id', 'wheel').select('id'));
-    must(await everyone(1));
-    expect((await records({ group_number: 1, replaced: false })).map((r) => [r.row_id, r.shown])).toEqual([['wheel', false]]);
-    expect(await reads(world.playerA)).toEqual([]);
+    // Wren's new group has the wheel hidden and is shown the arrival.
+    const two = await ok(world.playerA, chooseGroup, { character: wren(), group: null });
+    await ok(world.gm, hideBookRow, eye('wheel', two));
+    await ok(world.gm, showBookRow, eye('arrive', two));
+    expect([await reads(world.playerA), await reads(world.playerB)]).toEqual([['Rain drums on a slate roof.'], ['The wheel turns against the stream.']]);
+    // Ash joins them: one group is left, so the database makes it the party again, both characters in one statement.
+    await ok(world.playerB, chooseGroup, { character: ash(), group: two });
+    const members = must(await world.admin.from('party_group_members').select('group_number').eq('campaign_id', world.campaignId).in('actor_id', [world.wrenId, world.ashId]));
+    expect(members).toEqual([{ group_number: 1 }, { group_number: 1 }]);
+    expect((await records({ group_number: 1, replaced: false })).map((r) => [r.row_id, r.shown]).sort()).toEqual([['arrive', true], ['wheel', false]]);
+    for (const person of [world.playerA, world.playerB]) expect(await reads(person)).toEqual(['Rain drums on a slate roof.']);
   });
 
   it('puts a split back with Undo, the rows as they were, and logs no line for the rows a new group started with', async () => {

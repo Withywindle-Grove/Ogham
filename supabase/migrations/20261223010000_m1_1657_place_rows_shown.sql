@@ -241,7 +241,8 @@ create unique index place_row_shows_one on public.place_row_shows (place_id, gro
 create index place_row_shows_campaign on public.place_row_shows (campaign_id, group_number);
 
 alter table public.place_row_shows enable row level security;
--- No insert for a signed-in person: the words come from the database. Undo runs as the GM and needs select and update.
+-- No insert or delete policy, so neither for a signed-in person: the words come from the database, and nothing is erased.
+-- Undo runs as the GM and needs select and update.
 grant select, update on public.place_row_shows to authenticated;
 grant select, insert, update, delete on public.place_row_shows to service_role;
 
