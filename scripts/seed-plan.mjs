@@ -91,11 +91,11 @@ function typicalScore(rulesSets) {
 function scoresFor(keys, rolls, klass, race) {
   const base = Object.fromEntries(keys.map((key) => [key, Math.min(rolls.max, Math.max(rolls.min, rolls.typical))]));
   for (const [ability, minimum] of Object.entries(isRecord(race?.data.requirements) ? race.data.requirements : {})) {
-    if (typeof minimum === 'number' && ability in base) base[ability] = Math.max(base[ability], minimum);
+    if (typeof minimum === 'number' && Object.hasOwn(base, ability)) base[ability] = Math.max(base[ability], minimum);
   }
   const final = withRace(base, race);
   for (const [ability, minimum] of Object.entries(isRecord(klass.data.requirements) ? klass.data.requirements : {})) {
-    if (typeof minimum === 'number' && ability in base && final[ability] < minimum) base[ability] += minimum - final[ability];
+    if (typeof minimum === 'number' && Object.hasOwn(base, ability) && final[ability] < minimum) base[ability] += minimum - final[ability];
   }
   const after = withRace(base, race);
   const high = keys.find((key) => base[key] > rolls.max);

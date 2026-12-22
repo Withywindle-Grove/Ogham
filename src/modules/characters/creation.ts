@@ -172,7 +172,7 @@ export function raceScores(scores: Record<string, number>, race: CreationEntry |
   const next = { ...scores };
   const capped: Record<string, CappedScore> = {};
   for (const [ability, change] of Object.entries(changes)) {
-    if (typeof change !== 'number' || !Number.isInteger(change) || !(ability in next)) continue;
+    if (typeof change !== 'number' || !Number.isInteger(change) || !Object.hasOwn(next, ability)) continue;
     const rolled = next[ability]!;
     const after = rolled + change;
     const range = limits(ability);

@@ -75,8 +75,8 @@ export async function grantTraitGear(db: Db, user: CurrentUser, setting: Campaig
   const before = grantedOf(found.creation, listId);
   const items = entry?.items ?? [];
   const money = entry?.money ?? 0;
-  const hadMoney = isRecord(found.creation) && isRecord(found.creation.traitMoney) && listId in found.creation.traitMoney;
-  const hadSpell = isRecord(found.creation) && isRecord(found.creation.traitSpells) && listId in found.creation.traitSpells;
+  const hadMoney = isRecord(found.creation) && isRecord(found.creation.traitMoney) && Object.hasOwn(found.creation.traitMoney, listId);
+  const hadSpell = isRecord(found.creation) && isRecord(found.creation.traitSpells) && Object.hasOwn(found.creation.traitSpells, listId);
   if (before.length === 0 && items.length === 0 && money === 0 && !hadMoney && !spell && !hadSpell) return { ok: true, added: [], money: 0 };
   const back = await takeBack(db, user, character, before);
   if (!back.ok) return back;
