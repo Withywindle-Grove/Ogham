@@ -15,7 +15,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { runCommand, type Command, type CurrentUser } from '../core/commands.ts';
-import { describeEntry, loadLogNames, loadTargetLog } from '../core/events.ts';
+import { describeEntry, loadLogNames, loadTargetEnds } from '../core/events.ts';
 import { loadCampaignHeading } from '../core/myCampaigns.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -700,11 +700,11 @@ function useStatusLog(db: Db, user: CurrentUser, campaignId: string, status: Cha
   const [log, setLog] = useState<{ setBy: string | null; line: string | null } | null>(null);
   useEffect(() => {
     let live = true;
-    void Promise.all([loadTargetLog(db, campaignId, 'character_statuses', status.id), loadLogNames(db, campaignId, user.id)]).then(([entries, names]) => {
-      if (!live || !entries || entries.length === 0) return;
-      const first = entries.at(-1)!.main.actorUserId;
+    void Promise.all([loadTargetEnds(db, campaignId, 'character_statuses', status.id), loadLogNames(db, campaignId, user.id)]).then(([ends, names]) => {
+      if (!live || !ends) return;
+      const first = ends.first.main.actorUserId;
       const setBy = !first ? null : first === user.id ? 'You' : (names.people.get(first) ?? null);
-      setLog({ setBy, line: describeEntry(entries[0]!, names, registry) });
+      setLog({ setBy, line: describeEntry(ends.newest, names, registry) });
     });
     return () => {
       live = false;

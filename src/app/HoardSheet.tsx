@@ -187,13 +187,16 @@ export function useHoards({
   useEffect(() => {
     if (!hasTreasure) return;
     let live = true;
-    void loadCommandLog(db, campaign.id, giveFind.name).then((found) => live && found && setEvents(found));
+    const sends = loadCommandLog(db, campaign.id, giveFind.name).then((found) => {
+      if (live && found) setEvents(found);
+      return found && (placeId ? [...sentRows(found, placeId).values()] : []);
+    });
     // The clock's changes, for the turn each send was made in (TR1). Unread, the line names no turn.
-    void loadClockChanges(db, campaign.id).then((found) => live && setClock(found), () => live && setClock(null));
+    void loadClockChanges(db, campaign.id, sends).then((found) => live && setClock(found), () => live && setClock(null));
     return () => {
       live = false;
     };
-  }, [db, campaign.id, hasTreasure, tick, row]);
+  }, [db, campaign.id, hasTreasure, placeId, tick, row]);
 
   const sent = useMemo(() => (placeId ? sentRows(events, placeId) : new Map<string, { to: string | null; eventId: string; seq: number }>()), [events, placeId]);
   /** The turn a send was made in ("turn 3"), counted in the expedition under way; null when it can't be said. */

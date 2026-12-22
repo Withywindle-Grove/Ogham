@@ -357,6 +357,23 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(within(again).queryByText(BEFORE)).toBeNull();
   });
 
+  // Purpose (#1601): in a campaign whose clock had moved more than 1,000 times before the send, her thing's sheet still
+  // names the turn of the clock's newest move before it, not of the 1,000th.
+  it('names the turn a thing was sent in after more than 1,000 moves of the clock', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await sentAtShedNowAtWatch();
+    const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
+    for (let n = 1; n <= 1100; n += 1) {
+      const after = { seconds: n === 1100 ? 1200 : 6000 };
+      world.tables.events.push({ id: `move-${n}`, seq: n - 1101, campaign_id: campaign, type: 'clock.advance', level: 'verbose', audience: 'all', actor_user_id: gmId, target_table: 'campaign_clocks', target_id: clock.id, before: { seconds: 0 }, after, fiat: false, reason: null, reverts_event_id: null, request_id: `move-request-${n}`, created_at: '2026-12-01T10:00:00Z' });
+    }
+    page(trip, row, false, TURNS);
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(await within(await herSheet()).findByRole('button', { name: BEFORE }));
+    const one = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
+    expect(await within(one).findByText('Sent to Wren at 4. The Customs Shed, turn 3.')).toBeTruthy();
+  });
+
   // Purpose: a Take it back the log refuses (Wren's lantern has changed since) gives the error toast with its reason, and
   // her line still says it went.
   it('a refused Take it back gives the error toast with its reason', async () => {

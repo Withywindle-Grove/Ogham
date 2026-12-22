@@ -153,17 +153,27 @@ export function usePersonThings({
   }, [db, userId, campaign.id, people, placePack, version]);
 
   const carrying = !!setting && setting.holds.size > 0;
+  /** The held keys (`heldKey`) of all these people carry: the sends whose turn is told here. */
+  const heldKeys = [...(setting?.holds.values() ?? [])].flatMap(({ holds }) => [...holds.things, ...(holds.treasure ?? [])].map((t) => t.key)).join(' ');
   // The GM's sends at every place (dg-12), and the clock's changes for "Sent to Wren, turn 3." (TR1).
   useEffect(() => {
     if (!carrying) return;
     let live = true;
-    const failed = () => live && setEvents((was) => was ?? 'unread');
-    void loadCommandLog(db, campaign.id, giveFind.name).then((found) => (found ? live && setEvents(found) : failed()), failed);
-    void loadClockChanges(db, campaign.id).then((found) => live && setClock(found), () => live && setClock(null));
+    const failed = () => {
+      if (live) setEvents((was) => was ?? 'unread');
+      return null;
+    };
+    const sends = loadCommandLog(db, campaign.id, giveFind.name).then((found) => {
+      if (!found) return failed();
+      if (live) setEvents(found);
+      const went = sentHeld(found);
+      return heldKeys.split(' ').flatMap((key) => went.get(key) ?? []);
+    }, failed);
+    void loadClockChanges(db, campaign.id, sends).then((found) => live && setClock(found), () => live && setClock(null));
     return () => {
       live = false;
     };
-  }, [db, campaign.id, carrying, tick, row, version]);
+  }, [db, campaign.id, carrying, heldKeys, tick, row, version]);
 
   const read = Array.isArray(events) ? events : null;
   const sent = useMemo(() => sentHeld(read ?? []), [read]);
