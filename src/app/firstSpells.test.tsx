@@ -251,6 +251,10 @@ describe('First spells (cr-13)', () => {
     if (heading() === 'Adjust scores') await next(user);
     await screen.findByRole('heading', { name: 'Who they are' });
     await user.type(screen.getByLabelText('Name'), 'Tam');
+    // Below level 1 the stepper says why (#1474).
+    await user.click(screen.getByRole('button', { name: 'Less starting level' }));
+    expect(document.querySelector('.button-tip__words')?.textContent).toBe('Level 1 is the lowest.');
+    await user.click(document.body);
     await user.click(screen.getByRole('button', { name: 'More starting level' }));
     await next(user);
     await screen.findByRole('heading', { name: 'First spells' });

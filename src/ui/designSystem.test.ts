@@ -124,6 +124,29 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       );
       expect(short).toEqual([]);
     });
+
+    // Purpose (scene-build, #1654; page 97): a raised tile's words are at least 4.5:1 on its fill and on the accent, and
+    // its icons, the quiet eye and the diagram's sun and moon are graphics of at least 3:1.
+    it(`${theme}: the raised tile's words are at least 4.5:1, its icons and the quiet eye 3:1; the diagram's sun and moon 3:1 on the page`, () => {
+      // The dark fill is a mix of the ink over the page: worked out here from the share the token gives.
+      const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      const mixed = (share: number) => `#${channels(c.ink!).map((v, i) => Math.round(v * share + channels(c.page!)[i]! * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
+      const darkAt = tokensCss.indexOf(":root[data-theme='dark'] {");
+      const share = /--tile-fill: color-mix\(in srgb, var\(--ink\) (\d+)%, var\(--page\)\)/.exec(tokensCss.slice(darkAt));
+      expect(share, 'the dark fill is the ink over the page').not.toBeNull();
+      expect(tokensCss.slice(0, darkAt)).toContain('--tile-fill: var(--page);');
+      const fill = theme === 'light' ? c.page! : mixed(Number(share![1]) / 100);
+      const pairs: [string, string, string, number][] = [
+        ['ink on the fill', c.ink!, fill, 4.5],
+        ['on-accent on accent', c['on-accent']!, c.accent!, 4.5],
+        ['muted (icon, quiet eye) on the fill', c.muted!, fill, 3],
+        ['info icon on the fill', c.info!, fill, 3],
+        ['accent icon and edge on the fill', c.accent!, fill, 3],
+        ['sun on the page', c['light-glow']!, c.page!, 3],
+        ['moon on the page', c.moon!, c.page!, 3],
+      ];
+      expect(pairs.filter(([, fg, bg, least]) => contrast(fg, bg) < least).map(([what, fg, bg]) => `${what}: ${contrast(fg, bg).toFixed(2)}`)).toEqual([]);
+    });
   }
 });
 

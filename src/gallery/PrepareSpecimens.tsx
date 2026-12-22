@@ -12,7 +12,8 @@ import { CHOOSE_AT_ONCE, readyAtOnceLine } from '../app/MagicTab.tsx';
 import { PrepareSheet } from '../app/PrepareScreen.tsx';
 import { prepareView } from '../modules/characters/magicView.ts';
 import { Icon } from '../ui/icons.tsx';
-import { ListRow, RowList, Stepper } from '../ui/parts.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
+import { ListRow, RowList } from '../ui/parts.tsx';
 
 const LONG = 'The long lantern of the drowned abbey that burns beneath the black water';
 const SPELLS = new Map([
@@ -60,9 +61,9 @@ export function PrepareSpecimens({ Specimen }: { Specimen: (props: { name: strin
     <>
       <Specimen name="List row, Stepper row variant (control): the words open the row's sheet, − N + at the right; a long name wraps beside it; 0 and 9">
         <RowList>
-          <ListRow title="Mire lamp" sub="6 turns, 30 ft" onOpen={nothing} control={<Stepper label="Mire lamp" value={2} min={0} max={2} onChange={nothing} />} />
-          <ListRow title={LONG} sub="1 night, 50 ft" onOpen={nothing} control={<Stepper label={LONG} value={0} min={0} max={1} onChange={nothing} />} />
-          <ListRow title="Thorn dart" onOpen={nothing} control={<Stepper label="Thorn dart" value={9} min={0} max={9} onChange={nothing} />} />
+          <ListRow title="Mire lamp" sub="6 turns, 30 ft" onOpen={nothing} control={<LimitStepper label="Mire lamp" value={2} min={0} max={2} onChange={nothing} atLeast={{ title: 'None picked.' }} atMost={{ title: '2 at most.' }} />} />
+          <ListRow title={LONG} sub="1 night, 50 ft" onOpen={nothing} control={<LimitStepper label={LONG} value={0} min={0} max={1} onChange={nothing} atLeast={{ title: 'None picked.' }} atMost={{ title: '1 at most.' }} />} />
+          <ListRow title="Thorn dart" onOpen={nothing} control={<LimitStepper label="Thorn dart" value={9} min={0} max={9} onChange={nothing} atLeast={{ title: 'None picked.' }} atMost={{ title: '9 at most.' }} />} />
         </RowList>
       </Specimen>
       <Specimen name="Prepare, a book caster (frame 06): the first line, Same as yesterday with Pick, a stepper a spell by level, the long name wrapping, the foot">

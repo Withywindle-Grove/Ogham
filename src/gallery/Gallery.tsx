@@ -39,7 +39,6 @@ import {
   DamagePad,
   DestinationList,
   GuidedInstruction,
-  HowMany,
   HpBar,
   LoadBar,
   FillBar,
@@ -61,13 +60,13 @@ import {
   StatRow,
   StatTile,
   StatusSymbol,
-  Stepper,
   Switch,
   SyncTag,
   Toast,
   UseDots,
   type Destination,
 } from '../ui/parts.tsx';
+import { HowMany, LimitStepper } from '../ui/LimitStepper.tsx';
 import { PinnedNote, ReviewScreen, RulesForThisCampaign, type RuleGroup } from '../ui/organisms.tsx';
 import { applyTextSize, type TextSize } from '../ui/textSize.ts';
 import { applyThemeChoice } from '../ui/theme.ts';
@@ -91,6 +90,7 @@ import { WildernessSpecimens } from './WildernessSpecimens.tsx';
 import { PlacesSpecimens } from './PlacesSpecimens.tsx';
 import { SourceListSpecimens, StatBlockSpecimens } from './StatBlockSpecimens.tsx';
 import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
+import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
@@ -428,7 +428,7 @@ export function Gallery() {
             <span className="label">Name</span>
             <input className="gallery__input" defaultValue="Wren" />
           </label>
-          <Stepper label="torches" value={count} min={0} max={999} onChange={setCount} />
+          <LimitStepper label="torches" value={count} min={0} max={999} onChange={setCount} atLeast={{ title: 'None picked.', why: 'Tap + to pick some.' }} atMost={{ title: '999 at most.' }} />
           <Switch label="Dim pictures in dark mode" on={on} onChange={setOn} />
           <div className="gallery__row">
             <Chip onClick={() => undefined}>−1</Chip>
@@ -1050,6 +1050,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (page 92 part 2, ⚑ 10; 92-8, 92-P3); new pictures. */}
       <Section id="button-tip" title="The pop-up from the button: a refusal beside the tapped button, until the next tap">
         <ButtonTipSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build, #1654; 97-G1, 97-G5, 97-G9, 97-H1); new pictures. */}
+      <Section id="raised-tiles" title="The raised tile and the time diagram">
+        <RaisedTileSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
