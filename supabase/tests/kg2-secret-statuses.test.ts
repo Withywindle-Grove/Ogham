@@ -56,6 +56,8 @@ import {
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -847,11 +849,31 @@ describe('a secret condition’s old ids are read from the whole entry, trimmed 
   });
 
   // Purpose: a `replaces` that is no list, or lists only a number and blanks, claims nothing, so a patch naming such an
-  // id stays the players'.
-  it('a replaces that is no list, or lists a number and blanks, claims nothing: the patches naming them stay the players’', async () => {
-    const patches = await patchesOf(world.playerA);
-    expect(patches).toContain('fog-old');
-    expect(patches).toContain('"7"');
+  // id reaches no secret condition; one naming an id a real list claims does (asked of the database's own function, as
+  // no player reads any of the three).
+  it('a replaces that is no list, or lists a number and blanks, claims nothing: the patches naming them reach no secret condition', () => {
+    const reaches = JSON.parse(
+      runSql(
+        sqlTarget(),
+        `select pack_entry_id as patch, private.patch_hides_target_field(pack_id, data) as reaches from public.library_entries
+          where pack_id = '${murkPack}' and pack_entry_id in ('fog-mark', 'seven-mark', 'sea-mark') order by pack_entry_id`,
+      ),
+    ) as { patch: string; reaches: boolean }[];
+    expect(reaches).toEqual([
+      { patch: 'fog-mark', reaches: false },
+      { patch: 'sea-mark', reaches: true },
+      { patch: 'seven-mark', reaches: false },
+    ]);
+  });
+
+  // Purpose (review of PR 1629, E1): a patch naming an id no entry has is the GM's, as nothing tells an entry that never
+  // was from a secret one since deleted.
+  it('no player reads a patch naming an id no condition has; the GM reads it', async () => {
+    const [player, gm] = [await patchesOf(world.playerA), await patchesOf(world.gm)];
+    for (const id of ['"fog-old"', '"7"']) {
+      expect(player).not.toContain(id);
+      expect(gm).toContain(id);
+    }
   });
 
   // Purpose (private.condition_whole_in): a status put on by an old id padded with a tab is put on as the secret it is.
