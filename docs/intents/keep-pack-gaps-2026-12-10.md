@@ -1,7 +1,6 @@
 # Intent: keep pack gaps (secret conditions, the hoard's bundles, hidden facts only when asked)
 
-Author: Francis · Date: 2026-12-10 · Status: draft (the Pack Creator's report on the keep pack, 10 December, and the unbuilt part of #905; compiled by Claude for sitting A; placed right after fixes loop 3 in his order)
-
+Author: Francis · Date: 2026-12-10 · Status: done (pull request 1062); the Pack Creator's report on the keep pack, 10 December, and the unbuilt part of #905; compiled by Claude for sitting A; placed right after fixes loop 3 in his order
 ## Problem
 1. Players read every pack condition (09, [perm], "players read the player-facing kinds … conditions"). Some conditions are secrets: a curse, a hidden blessing, a fear. A player reads them in the rules library and on the status sheet.
 2. A hoard row that hands out a bundled item gives single pieces. 07 says a `qty` of a bundled item counts whole bundles. The hoard sends the `qty` as it is, so one bundle of ten arrows arrives as one arrow. A treasure row's `units` is not read.

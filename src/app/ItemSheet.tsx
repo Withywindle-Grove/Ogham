@@ -360,7 +360,7 @@ export function ItemSheet(props: ItemSheetProps) {
   // For the GM: the entry's hidden fields this line doesn't show yet (outside the view, the "Hidden from players" group's
   // lines, pick 13), and the facts still hidden (K22b's list) for the GM's line and the eye rows.
   const gm = gmHere;
-  const unrevealed = gmTruth && entry && Array.isArray(entry.data.gmOnly) ? entry.data.gmOnly.map(String).filter((key) => key in entry.data && !(key in line.details)) : [];
+  const unrevealed = gmTruth && entry && Array.isArray(entry.data.gmOnly) ? entry.data.gmOnly.map(String).filter((key) => Object.hasOwn(entry.data, key) && !Object.hasOwn(line.details, key)) : [];
   const hiddenOf = (keys: string[]) => (entry && keys.length > 0 ? describeEntry({ ...entry, data: Object.fromEntries(keys.map((key) => [key, entry.data[key]])) }, () => undefined, { gm: true, categoryWord: categoryOf }).lines : []);
   // pp-29: an unidentified line's copy carries no value (pp-3), so the GM's lines show the entry's ("Value: 40 herons"),
   // as a hidden field not yet told; with the entry gone, the value the line keeps for the GM alone (pp-21).

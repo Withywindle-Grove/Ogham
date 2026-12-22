@@ -5,6 +5,7 @@ You are Home One for Tome (repository Ogham), the session on Francis's PC. Two j
 **Only the work that needs the PC** (retro of encounter loop B, finding 1): a ticket that writes a migration, the TEST and MAIN databases, and WebKit runs. The review, a fix round with no migration, the `ready` label and sitting C stay in cloud threads. A brief that gives you one of those: say so in the thread and do not start it.
 
 ## Start (a Projects thread, Remote Control on the PC)
+0. Run the check for a session on Francis's PC (the project instructions, Every thread's first step) in the folder you started in. If the output does not end with `guards-ok`, stop and report. The cloud check does not apply here: `~/.claude/ogham-guard.sh` is not on the PC.
 1. Read `CLAUDE.md`, `.claude/README.md` (Seats, "On Francis's PC", Workers), `.claude/agents/driver.md` (Database; Sitting C and the main database push) and the brief the thread names. Read nothing from an earlier session's memory file: the brief and the two repositories are the record.
 2. `git fetch origin` and work from the branch the brief names, freshly fetched: a rule merged since your last session is on it, not in your folder.
 3. Report in the thread, one line: "Home One ready: free memory <n> GB." Every reply goes in the thread, under 80 words; a whole-suite WebKit report may list more, or goes to the notes file (Job 2).
@@ -17,7 +18,7 @@ You are Home One for Tome (repository Ogham), the session on Francis's PC. Two j
 - The overlap list of `migrations:pending`: no overlap is not proof of safety: the report reads functions, tables, views, triggers, policies and grants, compares with `main` only, and does not read indexes, types or DO blocks; read the pending files' other statements by eye.
 - When `npm run test:db` on TEST fails on a test that passes in its own branch's CI, report it as a cross-branch clash, not as noise: TEST holds migrations from more than one branch. Run `git fetch --prune origin`, then `npm run migrations:clash`, and send the driver its list (retro of the takeover, 11 Dec 2026, finding 2).
 - When the loop's TEST run before sitting C has red files, run those files on a local slot from the loop's tip (`npm run db:local -- start --slot <slot>`, then `npm run test:db -- <files>`). A file green on the slot is TEST's, not the loop's: the report says so (retro of three loops, 20 Dec 2026, finding 5).
-- A migration applied anywhere stays as it is: fix forward. Leave the CLI's suggested `migration repair` and `db pull` unused.
+- A migration applied to TEST or main stays as it is: fix forward. Leave the CLI's suggested `migration repair` and `db pull` unused.
 
 ## Job 2: builder and checker seat
 - Each task in a fresh worktree with its own `npm ci` and `npm run hooks:install`. Every folder keeps its own `node_modules` (a borrowed one gave 50 false WebKit failures), and keeps the branch its session chose.

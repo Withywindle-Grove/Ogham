@@ -68,8 +68,8 @@ describe('the workflows read the pick', () => {
   // On the PC a reused folder kept a sparse setting and the next job's full checkout came out almost empty (19 Nov 2026).
   it("the pick job's one-file checkout lives in its own folder, so it never changes the main folder's checkout", () => {
     for (const name of WORKFLOWS) {
-      expect(pickJob(name), name).toContain(
-        '      - uses: actions/checkout@v7\n        with:\n          path: .pick\n          sparse-checkout: scripts/ci-pick-runner.mjs\n',
+      expect(pickJob(name), name).toMatch(
+        /\n {6}- uses: actions\/checkout@[^\n]+\n {8}with:\n {10}path: \.pick\n {10}sparse-checkout: scripts\/ci-pick-runner\.mjs\n/,
       );
     }
   });

@@ -101,7 +101,7 @@ export interface LoadLine {
  * `encumbrance.treasureWeights` names, or an item marked `treasure: true`. Never where an adventure places it.
  */
 export function isTreasure(line: { category: string; treasure?: boolean; details?: Record<string, unknown> }, rules: Pick<EncumbranceRules, 'treasureWeights'>): boolean {
-  return line.category in rules.treasureWeights || line.treasure === true || line.details?.treasure === true;
+  return Object.hasOwn(rules.treasureWeights, line.category) || line.treasure === true || line.details?.treasure === true;
 }
 
 export type CarriedLoad =

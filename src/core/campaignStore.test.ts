@@ -9,6 +9,9 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 });
 
+/** How long the stand-in's channel takes to join (ms). */
+const JOIN = 100;
+
 /** A stand-in database: its tick channel, which the test ticks, and whether anyone listens on it. */
 function tickingDb() {
   const open = new Set<{ handler: (payload?: unknown) => void; filter: string; table: string }>();
@@ -22,8 +25,9 @@ function tickingDb() {
           watcher.table = options.table;
           return channel;
         },
-        subscribe() {
+        subscribe(onStatus?: (status: string) => void) {
           open.add(watcher);
+          setTimeout(() => onStatus?.('SUBSCRIBED'), JOIN);
           return channel;
         },
         watcher,
@@ -209,6 +213,59 @@ describe('the campaign store (seam 2)', () => {
     // A second wake signal of the same return (focus after visible) adds no read.
     window.dispatchEvent(new Event('focus'));
     expect(read.calls).toHaveLength(2);
+    stop();
+  });
+
+  it('listens on the ticks afresh once per return, however many events the return fires', async () => {
+    // Purpose: one return opens one new tick channel, not one per event (#1602), and a tick on it still reads (A12).
+    vi.useFakeTimers();
+    const ticks = tickingDb();
+    const joined = vi.spyOn(ticks.db, 'channel');
+    const read = handRead<string>();
+    const store = storeOn(ticks.db);
+    const stop = store.subscribe('scene', read.reader, () => undefined);
+    await read.answer(0, { value: 'before the nap', tick: 1 });
+    for (let back = 1; back <= 2; back += 1) {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('online'));
+      await read.answer(back, { value: 'back', tick: 1 + back });
+      vi.advanceTimersByTime(60_000);
+      expect(joined).toHaveBeenCalledTimes(1 + back);
+      expect(ticks.listeners()).toHaveLength(1);
+      expect(read.calls).toHaveLength(1 + back);
+    }
+    ticks.tick(9);
+    expect(read.calls).toHaveLength(4);
+    stop();
+  });
+
+  it('hears a tick at every moment between a return and its new channel', async () => {
+    // Purpose: a change made while the rejoin waits or joins is read, once (#1602; review of PR 1622, Important 1).
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const ticks = tickingDb();
+    const read = handRead<string>();
+    const store = storeOn(ticks.db);
+    const stop = store.subscribe('scene', read.reader, () => undefined);
+    await read.answer(0, { value: 'before the nap', tick: 1 });
+    window.dispatchEvent(new Event('focus'));
+    await read.answer(1, { value: 'back', tick: 2 });
+    // The rejoin still waits (150 ms).
+    ticks.tick(3, false, false);
+    vi.advanceTimersByTime(149);
+    expect(ticks.listeners()).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(read.calls).toHaveLength(3);
+    await read.answer(2, { value: 'a door opens', tick: 3 });
+    // The new channel joins (100 ms): both hear the tick, and one read answers it.
+    expect(ticks.listeners()).toHaveLength(2);
+    ticks.tick(4);
+    expect(read.calls).toHaveLength(4);
+    vi.advanceTimersByTime(60_000);
+    expect(read.calls).toHaveLength(4);
+    expect(ticks.listeners()).toHaveLength(1);
+    vi.restoreAllMocks();
     stop();
   });
 

@@ -32,7 +32,7 @@ Claude may change the roles, models and batching below under Technical ownership
 |---|---|---|
 | `driver` | Opus, medium | The one session Francis talks to. Orders the work, briefs and starts workers, looks at pictures, merges |
 | `designer` | Fable, medium | A short design sitting that ends in a ruling file, only for the cases in `designer.md`, Two ways you run. The loop's ordinary sitting (step 1) runs on Opus, medium. As a studio worker started from a brief (Opus), it draws mockups |
-| `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; after each milestone gate and on demand. Reports in `docs/health/project-review-<date>.md` |
+| `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; on demand. Reports in `docs/health/project-review-<date>.md` |
 | `builder` | Sonnet for a row that meets the test in `builder.md`, Sonnet builders; Opus, medium for every other row | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
 | `reviewer` | Fable, high (Francis, 7 Dec 2026) | Read-only review against `REVIEW.md`; each review comment names the model it ran on |
 | Pack Creator | Fable, medium | Makes and updates packs by the pack creation skill (`.claude/skills/pack-creation/`): runs its procedure, starts its roles and the `pack-reviewer`, and hands over |
@@ -46,7 +46,7 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 
 - The driver runs the `reviewer` once on each code pull request before it merges. A spec's pull request is reviewed once, on the whole integration branch, after its last ticket merges (ib-1). A plan batch is reviewed once, after its last row (lc-2). Docs-only and scripts-only pull requests are skipped. A pull request with a migration or access rules is always reviewed.
 - The findings go in one comment on the pull request. The pull request's text says "Reviewed: local reviewer, N findings, fixed / not". For a pull request that draws a screen, the comment names the mockup or ruling it was compared against.
-- The reviewer reports first. Auto-merge is set only after its comment is on the pull request.
+- The reviewer reports first. A pull request that gets a review merges only after its comment is on it (`CLAUDE.md`, Branches and pull requests: on whose word).
 - One fresh worker fixes the findings (`CLAUDE.md`, One integration branch per spec; Plan batches).
 - The CI review runs the same file when its API credit allows. It does not replace the local review.
 
@@ -57,16 +57,15 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 - One heavy job (a full check or a layout run) at a time.
 - Playwright runs use at most `--workers=2`.
 - Each worker has its own file, branch and task. Before the driver starts one, it checks what is in flight.
-- The old driver session only (not a loop's build thread, not the coordinator): builders are subagents of the driver's own session. A separate cloud session is the exception: extra machine power for one whole batch that shares no file with the work in the driver's session, only when the check queue is long. It works from the driver's brief, reports in its pull request's text and pushes nothing after `ready`.
+- A driver session outside Projects only (not a loop's build thread, not the coordinator): builders are subagents of the driver's own session. A separate cloud session is the exception: extra machine power for one whole batch that shares no file with the work in the driver's session, only when the check queue is long. It works from the driver's brief, reports in its pull request's text and pushes nothing after `ready`.
 
-**In the Projects coordinator** (from 2026-12-07, version d of `.claude/project-instructions.md`)
-- The coordinator is the driver of every new loop: it opens one cloud thread per ticket and merges finished ticket branches into the loop's integration branch.
+**In the Projects coordinator** (from 2026-12-07; `.claude/project-instructions.md`)
+- The coordinator is the driver of every loop: it opens one cloud thread per ticket and merges finished ticket branches into the loop's integration branch.
 - A loop's build thread asks the coordinator for one thread per ticket (its brief and branch named), and builds no ticket in its own session.
 - Before it starts a loop's builds, the coordinator runs `npm run loops:overlap -- --branch <integration branch>` and holds a ticket on a file another open loop changes.
 - When a loop's checklist shows a CI run in flight for more than an hour, the coordinator asks its thread.
 - No cap on threads at once unless Francis sets one. Only tickets that share no file, and whose blockers are merged, run at once (to limit rework).
 - The memory and one-slot rules below are for the PC only: each cloud thread has its own container and its own slot.
-- Fixes loop 2 and the performance loop finish in the old driver session.
 
 **On Francis's PC**
 - At most four local sessions at once: the driver, two builders on the same screen (rows that share no file), one reviewer on demand. Cloud builders are outside the four.
@@ -83,7 +82,7 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 The branch rule (one integration branch per spec, a fresh worker per ticket and per fix round, who opens the pull request) is in `CLAUDE.md`; plan work keeps its batches (Plan batches there). A ticket is a row.
 
 - **Brief.** Every worker starts from a brief in a file (`driver.md`, Brief every worker). It keeps its own files in the scratch subfolder its brief names.
-- **Context.** A worker and its ticket are sized to stay near 150,000 tokens (`docs/agents/issue-tracker.md`). No hook counts a worker. A worker past the limit finishes its task and keeps its replies lean (Short conversations).
+- **Context.** A ticket is sized to about 100,000 tokens of its worker's own reading and work, on top of what a thread holds at its start (`docs/agents/issue-tracker.md`). No hook counts a worker. A worker past its ticket's size, or past the session limit (Short conversations), finishes its task and keeps its replies lean.
 - **Push.** A branch with no pull request is pushed each time its check passes (a branch push alone starts no CI run); a ticket's builder opens none. Plan work, once its pull request is open: one push per row, and one per round of review fixes. On a spec's pull request the driver's merges and the fix round are the pushes.
 - **Builders do not wait for CI.** A builder pushes, reports and stops. A Sonnet or Haiku worker watches CI and fetches the pictures. If something fails, the driver starts a fresh worker with the findings.
 - **The check slot.** In a cloud container a worker runs the full check through `scripts/check-slot.sh <command>`, and only the tests it touches while it works; before it queues for the full check it runs `npm run check:quick` (types, lint and related tests on its changes, a few minutes, outside the slot; `docs/testing.md`, The quick check). One slot; each run's time is logged to `/tmp/ogham-check-times.log`. The second slot (`OGHAM_CHECK_SLOTS=2`) was timed on Home One on 28 Nov and dropped: under the PC's memory rule (Seats) the second check was stopped both times, so it gained no time (#213, `docs/09-decisions-log.md`). Leave `OGHAM_CHECK_SLOTS` unset.
@@ -135,7 +134,7 @@ Used on drawings (mockup pages) and as reports on built screens; never handed to
 | Francis's question | Name | On |
 |---|---|---|
 | "Is this drawing good before I approve it?" | `impeccable critique` | a new mockup page |
-| "What's wrong across this whole built screen?" | `impeccable audit` | a built screen, before a retest or a gate |
+| "What's wrong across this whole built screen?" | `impeccable audit` | a built screen, before a retest or sitting C |
 | "It's nearly right, tidy it" | `impeccable polish` | a drawing |
 | "This screen is too busy" | `impeccable quieter` or `distill` | a drawing |
 | "Players keep missing this" | `impeccable bolder` (rare) | a drawing |
@@ -150,7 +149,7 @@ Used on drawings (mockup pages) and as reports on built screens; never handed to
 | When the driver | It offers |
 |---|---|
 | puts a new mockup page to him for approval | for a whole new screen, `hallmark` (`critique` already ran: the designer's findings sit beside the drawing) |
-| tells him a screen is ready to retest, or a gate is near | `audit` |
+| tells him a screen is ready to retest, or sitting C is near | `audit` |
 | hears him say a screen is busy, misaligned or easy to miss | the matching command from the table above |
 | brings a plan or a spec with undrawn states | `harden` |
 
@@ -179,11 +178,12 @@ The retro citations of this file's rules: `.claude/agents/driver-history.md`.
 
 Every reply re-reads the whole conversation, so a session's cost is its length times its replies (token review of 16 Dec 2026, grimoire-notes `scratch/token-usage/report-2026-12-16.md`: sessions past 250,000 tokens held half the spend).
 
-- **The limit is 150,000 tokens** (tu-1). The hook `scripts/context-warn.mjs` warns any session past it; in the cloud, `.claude/cloud/setup.sh` (v2) installs it.
-- **A fresh driver each morning, and at the limit.** At the limit the driver writes its handoff and hands over on its own, without asking.
-- **One session per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. A session that runs a stage (a project thread, for example) writes its handover to the loop's STATUS file (grimoire-notes `scratch/<loop>/STATUS.md`) at the stage's end and stops; the next stage starts fresh from that file. Past the limit it hands over at its next stop, even mid-stage.
+- **The limit is 150,000 tokens** (tu-1). The hook `scripts/context-warn.mjs` warns any session past it; in the cloud, `.claude/cloud/setup.sh` (from v2) installs it.
+- **A fresh driver each morning, and at the limit.** At the limit the driver hands over on its own, without asking: a loop's thread through its STATUS file, the coordinator through the handover (both below).
+- **One session per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. A session that runs a stage (a project thread, for example) writes its handover to the loop's STATUS file (grimoire-notes `scratch/<loop>/STATUS.md`) at the stage's end and stops; the next stage starts fresh from that file. Past the limit it hands over at its next stop, even mid-stage; a ticket's thread finishes its ticket (below, A worker started from a brief).
 - **Few wakes** (tu-3): a session that waits on Francis or on another loop ends its turn and drops its pull request watch until the blocker clears. The coordinator wakes it with one message when the blocker clears. A session waiting on its own CI run lets the pull request watch, or one `send_later`, wake it at the run's end, and never polls (`.claude/agents/driver.md`, Start).
-- **The handoff artifact** is one file the driver writes itself and overwrites each time: `handover-driver.md` in the project's memory folder. A driver starts from it, never from history, and never resumes yesterday's conversation.
+- **The handoff artifact** is grimoire-notes `memory/handover-driver.md`, on that repository's `main`: a short file of the current state, with the newest lines first and older ones moved to `memory/archive/`. The coordinator decides each line, at each step; its handover thread writes and pushes it, and no other thread does. A driver starts from it, never from history, and never resumes yesterday's conversation.
+- **Notes go straight to notes `main`** (Francis, 2026-12-22): a thread commits only files in its own `scratch/<loop>/` folder of grimoire-notes, and pushes them to `main` with no pull request (except as step 5 of the notes README says) and never a force push. The commands and the rest of the rule: grimoire-notes `README.md`.
 - **The fresh context may come from `/clear`** in the same session, after the handoff is pushed with every running worker's ID, row, brief and branch. `/clear` keeps the session's trust card, pull request subscriptions, workers and container; a new session has none of them. Home Two may `/clear` likewise, restarting from the prompt the driver gives Francis.
 - **A worker started from a brief** (builder, reviewer, tester, docs-sync, pack worker) finishes its task past the limit. It does not stop, hand over or start a fresh session for it.
 
@@ -197,13 +197,13 @@ Every reply re-reads the whole conversation, so a session's cost is its length t
 - If the plan drops to a smaller one: `designer` switches to `model: opus`, effort high; Fable only for one or two approved decisions a month on credits.
 - The CI review, triage and CHANGELOG draft run on the repository secret `ANTHROPIC_API_KEY`, with a monthly spend cap set in the Anthropic console. When the cap is reached, the review job goes quiet and the local review is the only review.
 
-## Gate workflow
+## Feedback at a sitting
 
-During a gate, Claude Code collects Francis's feedback without acting on it until the gate is finished or he explicitly says to act on an item, then hands over one grouped list (ruled · needs a ruling · technical) for the designer. Meanwhile it may plan the next milestone (plan plus ⚑ list) and build engine-only pieces (no UI, no migrations) on a separate branch, merged only after the gate passes and its fixes are in. Gate work always comes before the next milestone's work.
+At a sitting or a retest, collect Francis's feedback without acting on it until he says "go" or says to act on an item. Then hand over one grouped list (ruled · needs a ruling · technical) for the designer. There are no milestone gates (`CLAUDE.md`, No milestone gates).
 
 ## Shared files
 
-- **The gate list's numbered lines** (`docs/testing.md`) are edited only by the designer. A pull request's manual checks and its status go in the pull request's own text.
+- A pull request's manual checks and its status go in the pull request's own text.
 - The board (`docs/status/board.md`), the status files (`docs/status/`) and the per-branch test lists (`docs/testing/`) are not used: read them as history only.
 - **Pictures:** what waits for Design before merge and what is reviewed just after is in `docs/testing.md` (The component gallery).
 
@@ -225,7 +225,7 @@ When each check runs (by day, on a merge, at night) is in `CLAUDE.md`, Checks, a
 
 On a branch named `fix-…`, the first commit adds the failing test marked `it.fails` / `test.fails` (the check passes because it fails); the fix commit removes `.fails` and changes nothing else in that test, which must now pass. The history proves the test failed first; nothing is bypassed. The test guard hook (`scripts/guard-tests.mjs`, `docs/testing.md`) allows only those two edits to test files on a fix branch and says how when it blocks one. The commit hook (`scripts/guard-fix-commit.mjs`) refuses, on a fix branch, a commit that adds a test without `.fails` and also changes a file under `src/` outside the tests: the test and its fix in one commit. A ticket that fixes a fault is built on a `fix-<n>-…` branch, which its brief names (`.claude/agents/driver.md`, Brief every worker).
 
-**Test files change only through the Edit or Write tool** (the tools the test guard watches), never by a shell command (`sed`, a heredoc, a script). Write makes a new test file; that is not a breach.
+**Test files change only through the Edit or Write tool** (the tools the test guard watches), never by a shell command (`sed`, a heredoc, a script). Write makes a new test file; that is not a breach. Two shell shapes go through, each alone as the whole command on one line with plain paths: `git mv <test file> <new test file>` (same folder group and ending, not on a fix branch), and `rm [-f] <file> …` of a test file the thread made that no branch holds, while no test file the last commit holds is deleted, staged or not (commit that deletion first; `scripts/guard-test-shell.mjs`, #1568).
 
 A test-only correction, where the test is wrong and the app is right, goes on a branch NOT named `fix-`, which the driver names (e.g. `tests-chrome-borders`): its pull request states the cause in one sentence, and the local review confirms no file under `src/` changed (Francis, "A", 2026-11-28; `docs/09-decisions-log.md`).
 
@@ -234,7 +234,7 @@ A test-only correction, where the test is wrong and the app is right, goes on a 
 - **Every worker's brief starts with `Row: <id>`** (a plan batch: `Row: <id> + <id>`; for a ticket, its issue number). The same line is in the worker's prompt itself: the usage report reads the prompt, not the brief file. A spec's pull request title names every ticket (`Spec: <name> (Rows: #a, #b, …)`); a plan batch's title names every row.
 - The driver runs the usage report (`npm run usage:report`) at each Thursday reset, so a row's cost can be read.
 - **⚑ raised** in a step, which only the builder knows, goes in the ticket's `pr-text.md`, then in the spec's pull request text (plan work: the pull request's text).
-- **First-pass merge** (did a code pull request merge on its first push?) is counted by Project Review from GitHub's Check runs at each gate and reported in `docs/health/project-review-<date>.md`. Francis reads both; a falling first-pass rate or a rising ⚑ count means the specs need work before the builder does.
+- **First-pass merge** (did a code pull request merge on its first push?) is counted by Project Review from GitHub's Check runs at each of its reviews and reported in `docs/health/project-review-<date>.md`. Francis reads both; a falling first-pass rate or a rising ⚑ count means the specs need work before the builder does.
 
 ## Work begun from a plan
 

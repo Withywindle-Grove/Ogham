@@ -130,7 +130,7 @@ export function movementOf(input: {
       const mode = fill.slice('movement.'.length);
       // A key the rules set has no mode for (an old layout's `movement.explore`; no alias, ruled B) leaves no blank
       // row: the rules set's own figure shows in the app's words instead.
-      if (used.has(mode) || !(mode in modes)) continue;
+      if (used.has(mode) || !Object.hasOwn(modes, mode)) continue;
       used.add(mode);
       rows.push(modeRow(mode, field.label, field.key));
     }

@@ -3,6 +3,7 @@ import { configDefaults } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { BRAND, brandPage } from './src/brand.ts';
+import { LIBRARY_CHUNKS } from './src/buildChunks.ts';
 import { buildPages } from './src/buildPages.ts';
 
 // Page colour from src/ui/tokens.css (light theme).
@@ -52,7 +53,8 @@ export default defineConfig({
   ],
   build: {
     // The app, plus the hidden component gallery only when the build asks for it (src/buildPages.ts).
-    rollupOptions: { input: buildPages(process.env) },
+    // The libraries in files of their own, so a release of ours doesn't make devices fetch them again (src/buildChunks.ts).
+    rolldownOptions: { input: buildPages(process.env), output: { codeSplitting: { groups: LIBRARY_CHUNKS } } },
   },
   test: {
     // App tests, plus the tests of the repo's own scripts. Database tests run separately with `npm run test:db`.

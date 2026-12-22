@@ -72,11 +72,6 @@
       "count": 1
     }
   },
-  "src/app/ConvertWithAi.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "src/app/EncounterTables.tsx": {
     "tome/max-lines": {
       "count": 1
@@ -708,7 +703,7 @@
   },
   "tests/layout/layout.spec.ts": {
     "tome/layout-open-tab": {
-      "count": 12
+      "count": 11
     }
   },
   "tests/layout/magic-tab.spec.ts": {

@@ -1,6 +1,6 @@
 # Intent: a setting and an adventure, shaped and taken in well
 
-Author: Francis · Date: 2026-11-30 · Status: accepted
+Author: Francis · Date: 2026-11-30 · Status: done (pull requests 385, 387, 412, 459, 476); accepted
 
 ## Problem
 Loop 7 shapes a supplement. A setting pack (classic-advanced) and an adventure pack (island-keep-adventure) carry shapes that loop 7 does not cover. Both will be rebuilt later (loops 8 and 10), so the gaps must be found and closed first. Two sources, 30 Nov:
