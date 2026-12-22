@@ -49,7 +49,7 @@ const headerRoutes = headerEntries.map(
 // Files under /assets/ carry a hash of their content in their name, so a browser may keep a found one for good. A
 // missing one (a page from before a deploy asks for a piece that is gone) answers 404, never the app's page; it gets
 // no caching header, since "hit" routes run only for a file that was found.
-const ASSETS = '/assets/(.*)';
+const ASSETS = '^/assets/(.*)$';
 const missingAsset = { src: ASSETS, status: 404 };
 const foundAsset = { src: ASSETS, headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true };
 

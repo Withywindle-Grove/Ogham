@@ -40,6 +40,19 @@ async function refusals(page: Page): Promise<string[]> {
   return seen;
 }
 
+/**
+ * That the browser refused nothing so far. It tells of a refusal a moment after it happens (a refused socket throws
+ * nothing), so one picture from elsewhere is refused on purpose, and once word of it comes, any earlier one is there.
+ */
+async function onlyTheMarker(page: Page, refused: string[]) {
+  await page.evaluate(() => {
+    new Image().src = 'https://marker.example/last.png';
+  });
+  const marker = 'img-src: https://marker.example/last.png';
+  await expect.poll(() => refused).toContain(marker);
+  expect(refused).toEqual([marker]);
+}
+
 /** Answers the invented database: a sign-in that works, and nothing stored. */
 async function answerDatabase(page: Page) {
   const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' };
@@ -70,7 +83,7 @@ test('the built app signs a person in and stores itself for offline use, with no
   await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
   // Ready means that the service worker installed, so it fetched and kept every file of the app.
   expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).active !== null)).toBe(true);
-  expect(refused).toEqual([]);
+  await onlyTheMarker(page, refused);
 });
 
 // The Log comes last: it opens over the page and covers the menu.
@@ -88,7 +101,7 @@ for (const [who, tabs] of [
     }
     // The bundled fonts came from the app itself.
     expect(await page.evaluate(() => [...document.fonts].filter((font) => font.status === 'loaded').length)).toBeGreaterThan(0);
-    expect(refused).toEqual([]);
+    await onlyTheMarker(page, refused);
   });
 }
 
@@ -121,7 +134,7 @@ test('pictures and the database are let through', async ({ page }) => {
     { base: SUPABASE, words: svg },
   );
   expect(seen).toEqual({ stored: 10, colour: [0, 128, 0, 255], answer: 200 });
-  expect(refused).toEqual([]);
+  await onlyTheMarker(page, refused);
 });
 
 test('the policy refuses an inline script, and a script, a picture or a request to anywhere else', async ({ page }) => {

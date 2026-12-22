@@ -33,7 +33,7 @@ const everyPathHeaders = (ref) => ({
   'X-Frame-Options': 'DENY',
   'Strict-Transport-Security': 'max-age=63072000',
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
+  'Referrer-Policy': 'strict-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Resource-Policy': 'same-origin',
@@ -82,10 +82,10 @@ describe('the headers on every path', () => {
       expect(routes).toEqual([
         { src: '/(.*)', headers: everyPathHeaders('inventedproject'), continue: true },
         { handle: 'filesystem' },
-        { src: '/assets/(.*)', status: 404 },
+        { src: '^/assets/(.*)$', status: 404 },
         { src: '/(.*)', dest: '/index.html' },
         { handle: 'hit' },
-        { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
+        { src: '^/assets/(.*)$', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
       ])
     } finally {
       rmSync(work, { recursive: true, force: true })
