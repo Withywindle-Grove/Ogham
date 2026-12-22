@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 98, maps the app draws (crosshatch). Francis, 2026-12-22; phone by Claude 2026-12-22.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on pages 90 and 93. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  h3 { font-size:var(--text-16); margin:var(--space-5) 0 var(--space-1); color:#fff; }
+  .note a { color:#6B2A20; }
+</style>
+</head>
+<body>
+<h1>Page 98: maps the app draws (crosshatch)</h1>
+<div class="note"><p><b>What this is.</b> A dungeon level with no usable source map, drawn by the app from the level’s data. The rulings: <code>docs/design/rulings/crosshatch-maps-2026-12-22.md</code>. The level and its names are invented. No picture of anyone’s map is copied.</p>
+<ul>
+<li><b>Only the map counts.</b> The sheet, the key, the eyes, the plan, the doors, the marker and the foot are those of page 97 (97-G60, 97-P31, 97-H21, 97-Q14) and do not change. The card behind the tiles is a stand-in.</li>
+<li><b>Whose yes</b> stands beside each picture in <code>../index.md</code>. No picture waits for Francis; the changed floor greys of 98-1 were shown to him with the tile.</li>
+<li><b>The ground.</b> Light theme: light on the GM’s map, dark on the players’ map and in Players’ view. Dark theme: dark on both. Claude’s rule, told to Francis.</li>
+<li><b>The hatch.</b> Small patches of three to five short strokes, each patch turned another way, about one square deep round every floor the viewer knows. Its place is fixed: a new room adds patches and moves none. On a phone the patches are larger and have three strokes.</li>
+<li><b>98-2, the dots</b> show that a corridor goes on past what the party saw. A way behind a secret door never gets them.</li>
+<li><b>98-3.</b> The drawing is the same as that of a level that never had the secret way and its room.</li>
+<li><b>Measured.</b> Hatch on its ground 3.3:1 (GM, light), 4.5:1 (players, light), 4.0:1 (dark). Words and numbers on a phone 14 px or more. The wall line on the players’ dark ground has 1.3:1 in the light theme; the floor beside it has 12:1 and shows the edge.</li>
+<li><b>Not drawn:</b> traps, a stair that goes up beside one that goes down, a level too large to read at Fit, 1024 px, the PC. Not checked: WebKit, a real phone.</li>
+<li><b>The colours</b> are not tokens yet. The ticket adds them (hard rule 7).</li>
+</ul></div>
+<h2>Tablet</h2>
+<h3>98-1 · The GM’s dungeon map, drawn by the app</h3>
+<div class="row" data-frame="98-1"><div class="frame half"><p class="cap">98-1 · light</p><img loading="lazy" src="png/98-1-1180-light.png" alt="The GM’s dungeon map, drawn by the app, light"></div><div class="frame half"><p class="cap">98-1 · dark</p><img loading="lazy" src="png/98-1-1180-dark.png" alt="The GM’s dungeon map, drawn by the app, dark"></div></div>
+<h3>98-2 · The players’ dungeon map, drawn by the app</h3>
+<div class="row" data-frame="98-2"><div class="frame half"><p class="cap">98-2 · light</p><img loading="lazy" src="png/98-2-1180-light.png" alt="The players’ dungeon map, drawn by the app, light"></div><div class="frame half"><p class="cap">98-2 · dark</p><img loading="lazy" src="png/98-2-1180-dark.png" alt="The players’ dungeon map, drawn by the app, dark"></div></div>
+<h3>98-3 · The players’ map after the GM shows the whole level: no trace of the secret way and its room</h3>
+<div class="row" data-frame="98-3"><div class="frame half"><p class="cap">98-3 · light</p><img loading="lazy" src="png/98-3-1180-light.png" alt="The players’ map after the GM shows the whole level: no trace of the secret way and its room, light"></div><div class="frame half"><p class="cap">98-3 · dark</p><img loading="lazy" src="png/98-3-1180-dark.png" alt="The players’ map after the GM shows the whole level: no trace of the secret way and its room, dark"></div></div>
+<h3>98-4 · The map tile on the GM’s Scene</h3>
+<div class="row" data-frame="98-4"><div class="frame half"><p class="cap">98-4 · light</p><img loading="lazy" src="png/98-4-1180-light.png" alt="The map tile on the GM’s Scene, light"></div><div class="frame half"><p class="cap">98-4 · dark</p><img loading="lazy" src="png/98-4-1180-dark.png" alt="The map tile on the GM’s Scene, dark"></div></div>
+<h3>98-5 · The map tile on a player’s Scene</h3>
+<div class="row" data-frame="98-5"><div class="frame half"><p class="cap">98-5 · light</p><img loading="lazy" src="png/98-5-1180-light.png" alt="The map tile on a player’s Scene, light"></div><div class="frame half"><p class="cap">98-5 · dark</p><img loading="lazy" src="png/98-5-1180-dark.png" alt="The map tile on a player’s Scene, dark"></div></div>
+<h2>Phone</h2>
+<h3>98-P1 · GM, phone</h3>
+<div class="row" data-frame="98-P1"><div class="frame phone"><p class="cap">98-P1 · light</p><img loading="lazy" src="png/98-P1-375-light.png" alt="GM, phone, light"></div><div class="frame phone"><p class="cap">98-P1 · dark</p><img loading="lazy" src="png/98-P1-375-dark.png" alt="GM, phone, dark"></div></div>
+<h3>98-P2 · Player, phone</h3>
+<div class="row" data-frame="98-P2"><div class="frame phone"><p class="cap">98-P2 · light</p><img loading="lazy" src="png/98-P2-375-light.png" alt="Player, phone, light"></div><div class="frame phone"><p class="cap">98-P2 · dark</p><img loading="lazy" src="png/98-P2-375-dark.png" alt="Player, phone, dark"></div></div>
+</body>
+</html>
