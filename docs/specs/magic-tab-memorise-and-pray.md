@@ -214,7 +214,7 @@ PR #1320, merged to `main` 2026-12-20 as fd3a655e. One migration, `2026121706000
 | 84-C2: the sheet says why the book is gone | "Your spell book is not with you.", with no "marked lost since": the book's state comes with 9c | `src/app/MemoriseScreen.tsx:40` |
 | Saving | Nothing saves until Memorise, Pray or Same as today; ✕ drops the draft | `src/app/restChoice.tsx` |
 | 84-D2: what the penalty does | One sentence for every penalty ("You take −1 to rolls, level 1 gives 1 a day and level 2 spells are withheld until you atone."), led by the frowning mask. No rule ⓘ in the head, no Same as today at the foot | `src/app/PrayScreen.tsx:60`, `:127` |
-| Story 55: "demon" for "deity" | "Patron deity" for every patron: no pack field says a patron's kind | `src/app/PatronSheet.tsx:35` |
+| Story 55: "demon" for "deity" | "Patron deity" for every patron: no pack field says a patron's kind. Francis, 22 Dec: "Yes, the pack says which" (#1738, with the Magic tab redesign) | `src/app/PatronSheet.tsx:35` |
 | 84-N1: the facts and the penalty | The facts stand 16 px apart and the penalty is joined with commas (words rule 11) | `src/app/PatronSheet.tsx:41`, `:44` |
 | Story 50: "with a toast and Undo" | No toast: the changed control glows once and the log keeps the Undo (06, Toasts with Undo) | `src/app/GmPatronParts.tsx:116` |
 | Story 51: "keep my words" | Switching Favoured on clears the penalty, the counts, Why and To atone (Francis, 19 Dec) | `src/app/GmPatronParts.tsx:112` |

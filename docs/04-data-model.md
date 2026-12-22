@@ -314,8 +314,6 @@ None of these has a table, a setting or a column in the app today.
 
 **RecurringExpense** — id, campaignId, placeId, amount, period (`day` | `adventure` | `week` | `month` | `session`), reason, nextDue, payee?. Owned by a company treasury or a player's purse.
 
-**LevelRequest** (M7-2, Ask the GM) — id, campaignId, actorId, requestedBy, status (`waiting` | `allowed` | `notYet`), answeredBy. Shown in the GM's Waiting for you list; both answers logged.
-
 **Charter** — companyId, currentVersion, partyName, sigilAssetId. **CharterVersion** — number, sections [{title, body, structured?}], editedBy, editedAt, proposalVoteId (null for the founding version). Structured section in R1: `shareDistribution` (party-fund %; one share per charter member; named exceptions). Freeform section: House Rules and Customs. After the founding version, every change (including restoring an earlier version) is a proposal that passes by unanimous player vote and is saved as a new version. Until M8's votes (M7b-1) a proposal waits for the GM, who applies it: the version records proposedBy and appliedBy, so votes switch on without rework.
 
 **Split Loot draft** (M7b-1, until M8's titles) — a player's Split Loot sent to the GM: companyId, haul lines, shares as proposed, proposedBy, status (`waiting` | `applied` | `declined`). Applying it is the GM's Split Loot (one confirm, then one undoable log step). A haul line that came from a character's pack (claimed coins or gems) records that line and its quantity, so the split takes it out of the pack and undo puts it back; **keepOut** marks a line kept out of the split (ruled 2026-10-29, E45).
