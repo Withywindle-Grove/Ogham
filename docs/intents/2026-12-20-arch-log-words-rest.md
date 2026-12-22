@@ -1,6 +1,6 @@
 # Intent: each module words its own log lines and names its own undo kind
 
-Author: architecture pass 6, from Francis's rulings · Date: 2026-12-20 · Status: accepted (ap6-3, ap6-11; Francis: "Go with your choices")
+Author: architecture pass 6, from Francis's rulings · Date: 2026-12-20 · Status: done (pull request 1540); accepted (ap6-3, ap6-11; Francis: "Go with your choices")
 Source: the architecture review of 20 Dec 2026 (grimoire-notes `scratch/architecture-review-2026-12-20/architecture-review.html`, candidate 1). Ogham `main` at 5050f8e5. Rulings already in force: arch1-5, arch1-6 (the second spec, on Francis's word), ap5-14 (the undo kind on the command definition).
 
 ## Francis's words

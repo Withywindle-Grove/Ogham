@@ -1,6 +1,6 @@
 // #1133 C, group a (Francis, 2026-12-19: "take your advice" on the list's rows R3-23 to R3-37, R4-9 to R4-19 and R4-28
 // to R4-30), in a real browser on the layout page: the GM's Setting rules, its homebrew picker, a pack's import
-// preview, an entry in the rules browser, and the Rules library's Convert with an AI and delete confirm. Purposes:
+// preview, an entry in the rules browser, and the Rules library's delete confirm. Purposes:
 //   Each changed screen has no explainer line on its face, its buttons draw their icons at the left of their words,
 //   nothing scrolls sideways, no tap target is under 44 px and axe finds no serious problem, at 375 px and 1180 px,
 //   light. Saves `test-results/layout-screens/1133c-a-<screen>-<width>-light.png` for Francis's look before any merge.
@@ -8,8 +8,7 @@
 //   clash block, Compare's head (and its ⓘ opened from inside the Compare pop-up), the rules browser's empty wide pane,
 //   the pick list, the player's Setting rules, every opened ⓘ, and (through the page's `la1133cA` scenes) the empty
 //   library, the campaign homebrew's buttons, a preset's pop-up, the optional rules step and "Make your edit count?".
-//   An ⓘ beside a small-caps label draws as every other ⓘ; on a phone, Convert's ⓘ stays on Copy the instructions'
-//   row; each of the rules browser's rows of buttons is one group.
+//   An ⓘ beside a small-caps label draws as every other ⓘ; each of the rules browser's rows of buttons is one group.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
@@ -141,8 +140,7 @@ const glyph = (info: Locator) =>
 
 const ORDER = 'When two have the same entry, the higher one wins.';
 const FROM = 'From your library, or import a JSON or Markdown file. Newer additions sit on top, under any homebrew.';
-const PRIVATE = 'Packs stay private to your account. Keep to what your table needs: names, numbers and short notes.';
-const EMPTY = 'Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI.';
+const EMPTY = 'Import a pack file (JSON or Markdown, made with the converter skill or by hand).';
 const TWO = 'Two packs offer it; one choice counts.';
 const SAME_ID = 'The pack on top wins; the other copy stays one tap away in Rules.';
 const UNDERLINED = 'The book’s changed words are underlined.';
@@ -452,17 +450,7 @@ for (const size of [
       await check(page, 'rules-browser');
     });
 
-    test('the Rules library: Convert with an AI and the delete confirm', async ({ page }) => {
-      await openLibrary(page);
-      await page.getByRole('button', { name: 'Convert a book with an AI' }).click();
-      await expect(page.getByText(/^Packs stay private/)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: /^Packs stay private/ })).toBeVisible();
-      // The ⓘ on Copy the instructions' row at every width, at its right (finding 3).
-      const [copy, info] = await Promise.all([page.getByRole('button', { name: 'Copy the instructions' }).boundingBox(), page.getByRole('button', { name: PRIVATE }).boundingBox()]);
-      expect(Math.abs(copy!.y + copy!.height / 2 - (info!.y + info!.height / 2)), 'one row').toBeLessThanOrEqual(1);
-      expect(info!.x, 'at the right of Copy').toBeGreaterThanOrEqual(copy!.x + copy!.width);
-      await check(page, 'convert');
-      await openInfo(page, PRIVATE, 'Your packs', 'convert-info');
+    test('the Rules library: the delete confirm', async ({ page }) => {
       await openLibrary(page);
       await page.getByRole('button', { name: 'More for River Rules' }).click();
       await page.getByRole('button', { name: /^Delete from your library/ }).click();

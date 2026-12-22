@@ -82,7 +82,7 @@ export function withEntryBlocks(details: Record<string, unknown>, entryData: Rec
     }
     if (!isObject(mine)) continue;
     const always = ENTRY_ALWAYS[block] ?? [];
-    const added = Object.keys(theirs).filter((key) => !(key in mine));
+    const added = Object.keys(theirs).filter((key) => !Object.hasOwn(mine, key));
     const corrected = always.filter((key) => key in mine && key in theirs && !same(mine[key], theirs[key]));
     // A key the entry's block no longer has is dropped from the item too (fp-1: read from the current entry).
     const dropped = always.filter((key) => key in mine && !(key in theirs));

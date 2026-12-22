@@ -1,7 +1,6 @@
 # Intent: dungeon exploration (the dungeon turn and the maps)
 
-Author: Francis · Date: 2026-12-10 · Status: draft (his words to the coordinator, 10 Dec 2026, 03:28 to 03:43 UTC; compiled by Claude for sitting A; loop 11 in his order of 8 December)
-
+Author: Francis · Date: 2026-12-10 · Status: done (pull requests 972, 973), except the caller's path (#961); his words to the coordinator, 10 Dec 2026, 03:28 to 03:43 UTC; compiled by Claude for sitting A; loop 11 in his order of 8 December
 ## Problem
 Play in a dungeon runs on the turn clock, lights, rest and wandering checks (M5), but the map is a picture with numbered points. Nobody can see where the party stands, how far it may move this turn, or what it has explored. Doors, listening, searching and traps are reference text only. Hazards (climbing, falling, darkness, swimming) are words in the pack. Evasion has a ruling and no screen.
 

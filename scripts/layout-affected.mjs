@@ -6,10 +6,13 @@
 // from, else origin/main: scripts/diff-base.mjs, menu put-away retro, change 9)
 // It reads the diff of src/ from the base to the working tree, takes the classes, test ids and quoted words on its
 // removed lines, keeps those no file under src/ still holds, and prints each tests/layout spec, and each speed script
-// (scripts/perf-run.mjs, scripts/bench*.mjs), that names one: "<file>  <name>, <name>". Run those specs in Chromium
-// (docs/testing.md, In a cloud container); read a listed speed script's names by hand. Only a literal name is seen: a
-// name built from a variable (`${PLACE}, turn 2`), or a change made through an argument, is not listed; for the speed
-// scripts, `perf:count` in CI's database shard 1 stays the check.
+// (every scripts/perf-*.mjs and scripts/bench*.mjs), that names one: "<file>  <name>, <name>". Run those specs in
+// Chromium (docs/testing.md, In a cloud container); read a listed speed script's names by hand.
+// Retro of the Notices loop, finding 1: a template string's literal head, before its first `${`, is a name too
+// (`Made the reminder ${label}` gives "Made the reminder"), and the words of a removed toast, `show({ text: … })`,
+// are kept even when src/ still holds them (a log sentence often does), and are listed with "(toast)". Only a literal
+// name is seen: a name that starts with a variable (`${PLACE}, turn 2`), or a change made through an argument, is not
+// listed; for the speed scripts, `perf:count` in CI's database shard 1 stays the check.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -48,6 +51,45 @@ export function tokensFromDiff(diff) {
   return [...removed].filter((name) => !added.has(name)).sort();
 }
 
+/**
+ * The words of the toasts a unified diff's removed lines show, `show({ text: … })` on one line or over several,
+ * minus the toast words its added lines show again (retro of the Notices loop, finding 1c). They are kept even when
+ * src/ still holds them elsewhere: a toast's words often stay in a log sentence after the toast goes.
+ */
+export function toastWordsFromDiff(diff) {
+  const removed = new Set();
+  const added = new Set();
+  const open = { '-': false, '+': false };
+  let file = '';
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('--- ') || line.startsWith('+++ ')) {
+      const name = line.slice(4);
+      if (name !== '/dev/null') file = name.replace(/^[ab]\//, '');
+      continue;
+    }
+    if (line.startsWith('@@')) {
+      open['-'] = open['+'] = false;
+      continue;
+    }
+    const sign = line[0];
+    if (sign !== '-' && sign !== '+') continue;
+    const text = line.slice(1);
+    const at = text.search(/\bshow\(\{/);
+    let part = '';
+    if (at >= 0) {
+      part = text.slice(at);
+      open[sign] = !/\}\)/.test(part);
+    } else if (open[sign]) {
+      part = text;
+      if (/\}\)/.test(text)) open[sign] = false;
+    }
+    if (part === '') continue;
+    const target = sign === '-' ? removed : added;
+    for (const name of namesOn(part, file)) target.add(name);
+  }
+  return [...removed].filter((name) => !added.has(name)).sort();
+}
+
 /** The names on one line of a file. */
 export function namesOn(text, file) {
   const names = [];
@@ -67,42 +109,61 @@ export function namesOn(text, file) {
     }
   }
   for (const m of text.matchAll(/data-testid=["'{`]+([\w-]+)/g)) names.push(m[1]);
+  const readable = (words) => /[A-Za-z]/.test(words) && (/\s/.test(words) || /^[A-Z]/.test(words)) && !/[{}<>=;]/.test(words);
+  const inCode = (index) =>
+    /(?:className|data-testid)=\{?$/.test(text.slice(0, index)) || inClassName.some(([from, to]) => index > from && index < to);
   for (const m of text.matchAll(/(["'`])((?:(?!\1)[^\\$])+)\1/g)) {
-    if (/(?:className|data-testid)=\{?$/.test(text.slice(0, m.index))) continue;
-    if (inClassName.some(([from, to]) => m.index > from && m.index < to)) continue;
+    if (inCode(m.index)) continue;
     const words = m[2].trim();
-    if (/[A-Za-z]/.test(words) && (/\s/.test(words) || /^[A-Z]/.test(words)) && !/[{}<>=;]/.test(words)) names.push(words);
+    if (readable(words)) names.push(words);
+  }
+  // A template string's literal head, before its first `${` (retro of the Notices loop, finding 1a): most toasts are
+  // template strings. Only an opening backtick starts one: an even count of backticks stands before it.
+  for (const m of text.matchAll(/`([^`$\\]*)\$\{/g)) {
+    if ((text.slice(0, m.index).match(/`/g) ?? []).length % 2 !== 0) continue;
+    if (inCode(m.index)) continue;
+    const words = m[1].trim();
+    if (readable(words)) names.push(words);
   }
   // JSX text between tags: words a person reads.
   for (const m of text.matchAll(/>([^<>{}]*[A-Za-z][^<>{}]*)</g)) names.push(m[1].trim());
   return names.filter((n) => n.length >= MIN_LENGTH);
 }
 
+/** A spec line that waits for a toast or a status, or finds a screen by its text. */
+const TOAST_LINE = /\.toast\b|getByRole\(\s*['"]status['"]|getByText\(|toHaveText\(|toContainText\(/;
+
 /**
  * The specs that name a removed name no source file still holds.
  * @param {{tokens: string[], stillHeld: (name: string) => boolean, specs: Record<string, string>}} input
  * @returns {{spec: string, names: string[]}[]} sorted by spec
  */
-export function affectedSpecs({ tokens, stillHeld, specs }) {
+export function affectedSpecs({ tokens, stillHeld, specs, toasts = [] }) {
   // Only a name some spec holds is looked up in src/ (one git grep each).
   const texts = Object.values(specs);
   const gone = tokens.filter((name) => texts.some((text) => text.includes(name))).filter((name) => !stillHeld(name));
+  // A removed toast's words count even when src/ still holds them (finding 1c), but only words of two or more, on a
+  // line that waits for a toast or a status, or finds text: such words alone ("Open") are on many lines that never
+  // wait for a toast. "(toast)" says why it is listed.
+  const kept = toasts.filter((name) => !gone.includes(name) && /\S\s+\S/.test(name));
   const found = [];
   for (const spec of Object.keys(specs).sort()) {
     const names = gone.filter((name) => specs[spec].includes(name));
+    const lines = specs[spec].split('\n').filter((line) => TOAST_LINE.test(line));
+    for (const name of kept) if (lines.some((line) => line.includes(name))) names.push(`${name} (toast)`);
     if (names.length > 0) found.push({ spec, names });
   }
   return found;
 }
 
 /**
- * The speed scripts that also find a screen by its words or classes, from the names in scripts/: perf-run.mjs and
- * every bench*.mjs, their tests left out (retro of the look of the app loop, finding 1: `perf:count` broke the
- * database shard when #902 removed the place name from the band heading, and this list did not read it). It lists
- * only a literal name such a script holds; that fault's name was built from a variable, so it would not have been.
+ * The speed scripts that also find a screen by its words or classes, from the names in scripts/: every perf-*.mjs
+ * and every bench*.mjs, their tests left out (retro of the look of the app loop, finding 1: `perf:count` broke the
+ * database shard when #902 removed the place name from the band heading, and this list did not read it; retro of the
+ * Notices loop, finding 1b: the step that broke was in perf-encounter.mjs, which the list left out).
  */
 export function speedScripts(names) {
-  return names.filter((name) => (name === 'perf-run.mjs' || /^bench.*\.mjs$/.test(name)) && !name.endsWith('.test.mjs')).sort();
+  return names.filter((name) => /^(?:perf-|bench).*\.mjs$/.test(name) && !name.endsWith('.test.mjs')).sort();
 }
 
 /** The layout spec files and helpers under tests/layout, and the speed scripts, with their text. */
@@ -134,7 +195,7 @@ export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
       return false;
     }
   };
-  const found = affectedSpecs({ tokens, stillHeld, specs: layoutSpecs(cwd) });
+  const found = affectedSpecs({ tokens, stillHeld, specs: layoutSpecs(cwd), toasts: toastWordsFromDiff(diff) });
   if (found.length === 0) {
     log(`No layout spec or speed script names a class, test id or word this branch removed from src/ (since ${base.slice(0, 8)}).`);
     return 0;

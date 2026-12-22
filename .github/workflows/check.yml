@@ -59,6 +59,10 @@ concurrency:
   group: check-${{ github.event.pull_request.number || (github.event_name == 'push' && 'main') || github.sha }}${{ github.event_name == 'schedule' && '-night' || '' }}
   cancel-in-progress: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'labeled') }}
 
+# What a job gets when it names no permissions of its own (#1598): its token can only read the code.
+permissions:
+  contents: read
+
 jobs:
   # Names the machines for this whole run (scripts/ci-pick-runner.mjs): always GitHub's, since the PC runners were
   # retired for good (2026-12-02). Every other job reads its answer.
@@ -72,11 +76,12 @@ jobs:
     steps:
       # Its own folder (19 Nov 2026): on the PC a reused folder kept this one-file checkout's sparse setting, and the
       # next job's full checkout came out almost empty (.nvmrc and scripts/ci-jobs.mjs missing, every job failed).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .pick
           sparse-checkout: scripts/ci-pick-runner.mjs
           sparse-checkout-cone-mode: false
+          persist-credentials: false
       - id: pick
         run: |
           set -o pipefail
@@ -133,9 +138,10 @@ jobs:
       issues: read
     steps:
       # The whole tree at the pull request's head: the stale-text step reads the code there.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
       # A warning only, never red (retro of the log words trial, finding 2): backticked code names in the text that the
       # head no longer holds (scripts/pr-text-stale.mjs). The driver runs it with --notes before the label.
       - name: Stale names in the pull request text (a warning)
@@ -208,11 +214,14 @@ jobs:
       database_plan: ${{ steps.plan.outputs.database_plan }}
       layout_plan: ${{ steps.plan.outputs.layout_plan }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The merge commit and its first parent (main before it), to list what a pull request's merge changes. A push
           # to main fetches its base (main's last green run) itself, below.
           fetch-depth: 2
+          # The two fetches below (the scan's and main's last green commit) need no token: the repository is public
+          # (so does the one review-covers.mjs makes in review.yml).
+          persist-credentials: false
       # The private-names scan (Francis, 2026-11-21; docs/testing.md, The private-names scan). The repository is
       # public and a cloud session has no private list for its commit hook, so every pull request is scanned here for
       # what it adds: added lines (in the end result and in each of its commits, fetched below: a name added and
@@ -384,8 +393,10 @@ jobs:
           - part: tests 3/3
             run: npm test -- --shard=3/3 && node scripts/slow-tests.mjs
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -431,9 +442,11 @@ jobs:
           esac
       # A docs-only change's own check: it needs only Node itself, so no packages are installed.
       - if: env.PLAN == 'run' && env.KIND == 'docs'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - if: env.PLAN == 'run' && env.KIND == 'docs'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - if: env.PLAN == 'run' && env.KIND == 'docs'
@@ -474,8 +487,10 @@ jobs:
         run: |
           echo "Outgoing port range: $(cat /proc/sys/net/ipv4/ip_local_port_range)"
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329 || echo "::warning::Couldn't reserve ports 54320-54329."
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -560,7 +575,7 @@ jobs:
       # at the table, finding 4). Kept for a day to read the same day; uploaded on a green run too, when a step was left.
       - name: Keep the request counter's pictures
         if: always() && matrix.shard == 1
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: perf-count
           path: test-results/perf-count/
@@ -636,8 +651,10 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -652,7 +669,7 @@ jobs:
         id: keep_gallery
         # A full artifact store must not turn a run red: the tests decide (2026-11-09). The note below says so.
         continue-on-error: true
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gallery-baselines-${{ matrix.shard }}
           path: tests/layout/gallery-baselines/
@@ -664,7 +681,7 @@ jobs:
         id: keep_screens
         # A full artifact store must not turn a run red: the tests decide (2026-11-09). The note below says so.
         continue-on-error: true
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: layout-screens-${{ matrix.shard }}
           path: test-results/
@@ -681,7 +698,7 @@ jobs:
       - name: Keep the pictures index
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: layout-screens-index-${{ matrix.shard }}
           path: layout-screens-index.txt
@@ -772,7 +789,9 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Each failed job's log, its last 400 lines, into triage/failed.log (the script says how, and why it passes
       # gh's --allow-escape-sequences: without it every log came back empty until December 2026).
       - name: Collect the failed logs
@@ -781,7 +800,7 @@ jobs:
         run: bash .github/scripts/triage-collect.sh triage
       - name: Triage
         id: triage
-        uses: anthropics/claude-code-action@v1.0.290
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
@@ -850,7 +869,7 @@ jobs:
     steps:
       # The pull request's own head (not the merge with main), so the new commit sits right on top of it. No token is
       # left in .git/config: only the push below is handed one (#1082 review).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
@@ -954,6 +973,8 @@ jobs:
       needs.check.result == 'success' && needs.database.result == 'success'
     needs: [pick, check, database]
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    # The GitHub environment that can hold VERCEL_TOKEN for main alone (#1598; docs/testing.md, Deploying).
+    environment: production
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -983,9 +1004,11 @@ jobs:
             echo "Not deployed: main has moved on to $head; that commit's own run deploys it." >> "$GITHUB_STEP_SUMMARY"
           fi
       - if: steps.head_before_build.outputs.current == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - if: steps.head_before_build.outputs.current == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm

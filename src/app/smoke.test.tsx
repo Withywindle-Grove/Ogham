@@ -3987,21 +3987,6 @@ describe('the rules library', () => {
     expect(world.tables.library_entries.map((e) => e.pack_entry_id).sort()).toEqual(['marsh-folk', 'pole-10ft', 'rope-50ft']);
   });
 
-  it('Convert with an AI shows the instructions from the pack spec, with a copy button', async () => {
-    signInAsAGm();
-    const user = openApp();
-    await openLibrary(user);
-    await user.click(screen.getByRole('button', { name: 'Convert a book with an AI' }));
-    expect(await screen.findByRole('heading', { name: 'Convert with an AI' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Copy the instructions' }));
-    expect(await screen.findByText('Instructions copied.')).toBeTruthy();
-    const copied = await navigator.clipboard.readText();
-    expect(copied).toContain('tabletop-pack');
-    expect(copied).toContain('## JSON format (version 1)');
-    await user.click(screen.getByRole('button', { name: '‹ Rules library' }));
-    expect(await screen.findByRole('heading', { name: 'Rules library' })).toBeTruthy();
-  });
-
   it("what a file says about itself beyond the app's keys is kept and shown with the pack; hidden item fields are kept apart", async () => {
     signInAsAGm();
     const user = openApp();

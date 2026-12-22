@@ -1,6 +1,6 @@
 # Intent: the speed batch (fewer waits, nothing a player sees changes)
 
-Author: Francis · Date: 2026-12-09 · Status: accepted (his words of 9 December 2026; compiled by the speed-pass thread)
+Author: Francis · Date: 2026-12-09 · Status: done (pull request 906); accepted (his words of 9 December 2026; compiled by the speed-pass thread)
 
 ## Problem
 The app is still not fast enough at the table. Measured on 9 December, with seven devices on the test project over the real network (grimoire-notes `scratch/performance-2026-12-09/notes.md`):

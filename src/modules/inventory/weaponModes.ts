@@ -123,7 +123,7 @@ export function weaponModesOf(item: Record<string, unknown> | null | undefined):
   // A weapon both melee and missile whose pack writes no modes gets the app's grips, Held and Thrown (#1174).
   if (!block) return weapon && weapon.modes === undefined ? appGrips(weapon, item!) : null;
   const word = text(block.button)?.toLowerCase();
-  if (!word || !(word in MODE_BUTTON_WORDS)) return null;
+  if (!word || !Object.hasOwn(MODE_BUTTON_WORDS, word)) return null;
   const list = (Array.isArray(block.list) ? block.list : []).filter(isRecord).flatMap((m): WeaponMode[] => {
     const id = text(m.id);
     const name = text(m.name);

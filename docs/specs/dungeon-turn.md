@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 82's approval at 15:05 UTC). No interview: everything below was ruled at sitting A. Seams: Further Notes, "Seams".
+status: built, merged 2026-12-12 (PR #973). Written 2026-12-10 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 82's approval at 15:05 UTC). No interview: everything below was ruled at sitting A. Seams: Further Notes, "Seams".
 loop: dungeon exploration (loop 11 of Francis's order of 8 Dec), spec 1 of 2: the dungeon turn (DX-1). Spec 2 is `docs/specs/dungeon-maps.md` (DX-4, with the party on the grid).
 parent: #942
 rulings: docs/design/rulings/dungeon-exploration-a-2026-12-10.md (dxa-6, dxa-7, dxa-13, dxa-14, dxa-15 items 2 and 7, dxa-17, dxa-18, dxa-20, dxa-22, dxa-23; P-1, P-4 (its data half), P-7, P-8, P-11, P-12); 09 lines in docs/09-new/claude-project-thread-ryx031.md. Earlier rulings read with them: DG4 and DG12 (`m5-dungeon-2026-10-30.md`; DG12 "Act…" is unparked for these actions), la-4, la-6, la-7, la-8, la-12, la-13 (page 79), sl-1 (page 81), elb-6 (a lock), ds-2 (the eye), cef-1 to cef-11 (the book format)

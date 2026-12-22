@@ -31,7 +31,7 @@ export function equipCheckWith(context, line, lines) {
   const equipped = {};
   for (const other of lines) {
     const slot = other.details.slot;
-    if (other.equipped && other.id !== line.id && typeof slot === 'string' && !(slot in equipped)) equipped[slot] = other;
+    if (other.equipped && other.id !== line.id && typeof slot === 'string' && !Object.hasOwn(equipped, slot)) equipped[slot] = other;
   }
   if (!context) return { blocked: [], warnings: [], equipped };
   const blocked = equipBlocks(context.character, asItem(line));

@@ -1,6 +1,6 @@
 # Intent: the level-up loop
 
-Author: Francis · Date: 2026-12-08 · Status: accepted (from his planning talk with the coordinator, 8 Dec 2026; written down by the designer)
+Author: Francis · Date: 2026-12-08 · Status: done (pull request 1049); accepted (from his planning talk with the coordinator, 8 Dec 2026; written down by the designer)
 
 ## Problem
 At the table, levelling up goes wrong. Characters miss new abilities, stat changes and modifier changes. Players struggle to find the rules, which sit across sections and sources. The players have never levelled up in the app: this is what happens at tabletop sessions. In the app, nothing of the chain is built yet: 05 "XP and levels" describes Award XP, the XP waiting pot, the "▲ Ready to level" badge and the preview, but they are spec only (`src/core/urgent.ts` lists "Ready to level" as not built).

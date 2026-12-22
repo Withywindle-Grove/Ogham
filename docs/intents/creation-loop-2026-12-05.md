@@ -1,6 +1,6 @@
 # Intent: character creation loop
 
-Author: Francis · Date: 2026-12-05 · Status: accepted (from the grill-me scope sitting with the driver, 5 Dec 2026; compiled by the designer)
+Author: Francis · Date: 2026-12-05 · Status: done (pull request 615); accepted (from the grill-me scope sitting with the driver, 5 Dec 2026; compiled by the designer)
 
 ## Problem
 The rebuilt setting and its supplement carry creation rules the app does not read yet. A setting option that lifts the kindreds' class and level limits leaves the supplement's kindreds limited; a supplement's classes and kindreds sit in lists of their own instead of the setting's; a supplement's changes to the setting's lists stay words; a class that offers a choice of two spell lists gets no class spells at all; a kit's notes show only in the rules browser; a plain class in the "class is the race" method is offered lists meant only for some kindreds; and a kindred's score changes can carry a score past the setting's range.
