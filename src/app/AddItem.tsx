@@ -41,7 +41,6 @@ export function forSale(entry: { data: Record<string, unknown> }): boolean {
 /** "magic-misc" → "Magic misc" when the setting rules give no name. */
 const tidied = (id: string) => (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
 
-
 /** The Add item sheet's creation variant: the shop on the Gear step (the step owns the money and the Undo). */
 export interface ShopMode {
   /** The tally at the top: Gold to spend, the load, Undo last. */
@@ -55,7 +54,7 @@ export interface ShopMode {
   /** Why the character can't use it, or '' ("A Reed Witch can't use it." and the pack's reason; Buy still works, cs-21). */
   note: (entry: ResolvedEntry) => string;
   /** Bought; `said`: what a buy into the hands put away (sc-4), for its toast. */
-  onBought: (entry: ResolvedEntry, line: InventoryLine, qty: number, said?: string) => void;
+  onBought: (entry: ResolvedEntry, line: InventoryLine, qty: number, said?: string) => Promise<unknown>;
   onDone: () => void;
 }
 
@@ -204,12 +203,13 @@ export function AddItem({
     const on = putsAway && line ? await runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier, version: line.version }, equipped: true, lines: [...lines, line], first }) : null;
     setBusy(false);
     if (!added.ok) return setProblem(added.message);
-    if (on && !on.ok) setProblem(on.message);
     if (place !== 'equipped') rememberPlace('put', item.category, place);
     // Bought: back to the shop's list, the step's tally updated.
-    shop.onBought(picked!, added.value, qty, on?.ok ? plan.words : undefined);
+    const told = shop.onBought(picked!, added.value, qty, on?.ok ? plan.words : undefined);
     setPicked(null);
     setQty(1);
+    // Bought but not put on: said after the purchase's own toast, which would take its place.
+    if (on && !on.ok) void told.then(() => setProblem(on.message));
   }
 
   /** The shop's Add on a single item: bought at once, carried (how many is asked only for a stackable one). */
@@ -234,7 +234,7 @@ export function AddItem({
     });
     setBusy(false);
     if (!added.ok) return setProblem(added.message);
-    shop.onBought(entry, added.value, 1);
+    void shop.onBought(entry, added.value, 1);
   }
 
   const row = (entry: ResolvedEntry) => {

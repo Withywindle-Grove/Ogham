@@ -488,10 +488,10 @@ export function StartingGear({
       if (!now) continue;
       // Bought into the hands past two hands (#1016): its put-on is undone first, which brings back what it put away; the
       // row is the one the buy's own add answered, kept in the purchase. A thing with no put-on of its own, or one that
-      // can't be undone any more, only comes out.
+      // can't be undone any more, only comes out. Undone, the line is read again for its new version.
       const off = now.equipped && line.qty >= now.qty ? await undoLatest(registry, db, user, character.campaignId, equipItem.name, onLine(line.id)) : null;
-      const version = off?.kind === 'undone' && off.result.ok ? {} : { version: now.version };
-      const removed = await runCommand(registry, db, user, removeItem, { line: { id: line.id, carrier, ...version }, qty: Math.min(line.qty, now.qty), of: now.qty });
+      const again = off?.kind === 'undone' && off.result.ok ? (await loadInventory(db, character.campaignId))?.lines.find((l) => l.id === line.id) : null;
+      const removed = await runCommand(registry, db, user, removeItem, { line: { id: line.id, carrier, version: (again ?? now).version }, qty: Math.min(line.qty, now.qty), of: now.qty });
       if (!removed.ok) {
         setProblem(removed.message);
         return false;
@@ -963,7 +963,7 @@ export function StartingGear({
             onBought: (entry, line, qty, said) => {
               const price = (priced(entry) ?? 0) * qty;
               // As many as this buy added, not the joined stack's count (caf-1).
-              void recordBuy(shopPurchase(entry.name, qty, price, line, qty * bundleOf(entry)), show(price), false, said ? [said] : []);
+              return recordBuy(shopPurchase(entry.name, qty, price, line, qty * bundleOf(entry)), show(price), false, said ? [said] : []);
             },
             onDone: () => setShopping(false),
           }}
