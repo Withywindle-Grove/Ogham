@@ -4,7 +4,7 @@ Loads when you work in `supabase/`. The root `CLAUDE.md` rules still apply.
 
 - The order for a migration (`docs/testing.md`, The test database):
   1. Test it on a local database of its own, on Francis's PC (a cloud thread runs no database command): `npm run db:local -- start --slot <n>`, then `npm run test:db`. After a change to the migration: `npm run db:local -- reset --slot <n>`.
-  2. Once per loop, before sitting C, put the loop's migrations on the test project: `npm run db:push:test` lists them, `npm run db:push:test -- --yes` applies them from an agent's shell. Then `npm run test:db` there.
+  2. Once per loop, before sitting C, Home One (never a builder) puts the loop's migrations on the test project: `npm run db:push:test` lists them, `npm run db:push:test -- --yes` applies them from an agent's shell. Then `npm run test:db` there.
   3. The main project, on Francis's PC: `npm run db:backup`, then `npm run db:push:main -- <migration file> …`. It runs the push, `db:types` and the security advisor itself. Never type `npm run db:push`: it skips those checks.
 - Never edit an applied migration (anything in `migrations/` that's on `main`, or applied to either project); fix forward with a new one. A Claude Code hook blocks edits to migrations already on `main`.
 - A migration that drops, renames or deletes data needs Francis's explicit OK first, with what it removes said in plain words.

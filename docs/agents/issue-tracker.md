@@ -15,7 +15,7 @@ Read by the loop's skills (`to-spec`, `to-tickets`, `implement-spec`, `code-revi
 ## Conventions
 
 - **Tools.** In a cloud session use `gh api` (REST) only: `gh issue …` and `gh pr …` fail there. On the PC, `gh issue …` works too. The calls (`<path>` is `repos/Withywindle-Grove/Ogham`):
-  - read: `gh api <path>/issues/<n>`; create: `gh api <path>/issues -f title=… -F body=@<file> -f 'labels[]=ready-for-agent'`; comment: `gh api <path>/issues/<n>/comments -F body=@<file>`; close: `gh api -X PATCH <path>/issues/<n> -f state=closed`
+  - read: `gh api <path>/issues/<n>`; create: `gh api <path>/issues -f title=… -F body=@<file>` (a ticket ready to build adds `-f 'labels[]=ready-for-agent'`); comment: `gh api <path>/issues/<n>/comments -F body=@<file>`; close: `gh api -X PATCH <path>/issues/<n> -f state=closed`
   - sub-issue: `gh api <path>/issues/<parent n>/sub_issues -F sub_issue_id=<id>`; blocked by: `gh api <path>/issues/<n>/dependencies/blocked_by -F issue_id=<id>`. Here `<id>` is the issue's `id` field, not its number.
 - **Label.** A ticket ready to build carries `ready-for-agent`. No other triage label is used.
 - **Blocking.** Use GitHub's native "blocked by" link where the tool offers it. If it does not, the first line of the ticket's body is `Blocked by: #<n>, #<n>`. A ticket is startable when every blocker is closed.

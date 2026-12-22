@@ -117,8 +117,8 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 - Tests: `npm test` (it runs the shared scenarios on the stand-in; `npm run test:db` runs them on the real database: `docs/testing.md`, Shared scenarios)
 - Type check: `npm run typecheck`
 - Lint: `npm run lint`
-- Database tests: `npm run test:db`, on a local database started with `npm run db:local -- start --slot <n>` (`docs/testing.md`, A local test database); one file at a time when it runs on the test project
-- Apply a loop's migrations to the test project: `npm run db:push:test` (it lists them and asks at a terminal, or applies nothing from an agent's shell; `-- --yes` applies the list)
+- Database tests: `npm run test:db`, on a local database started with `npm run db:local -- start --slot <n>` (`docs/testing.md`, A local test database); on the test project, one file at a time, except Home One's one whole run per loop before sitting C
+- Apply a loop's migrations to the test project (Home One; a builder never does): `npm run db:push:test` (it lists them and asks at a terminal, or applies nothing from an agent's shell; `-- --yes` applies the list)
 - New command: register it in its module, write its log sentence there (`describe`), not in `describeEntry`, its undo kind on its definition (`undo`), and its row in the database's list in a new migration (if Undo makes or puts back a row), and add allowed/not-allowed cases to `src/testing/permissionCases.ts`; if it's logged, add its row to `public.logged_commands` in a new migration (`supabase/tests/m3-health.test.ts` checks they match)
 - Layout and accessibility checks (real browser): `npm run test:layout`
 - Security advisor (main project): `npx supabase db advisors --linked`
