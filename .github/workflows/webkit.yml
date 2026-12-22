@@ -1,0 +1,125 @@
+# The layout checks in WebKit (Safari's engine) on any branch, started by hand (Francis, 22 Dec 2026: "keep only what
+# needs the PC on the pc"). It took over the WebKit runs of Francis's PC. How to start it and read it:
+# docs/testing.md, A WebKit run by hand.
+#
+# It never runs on a push or a pull request, and nothing waits for it: check.yml's layout job is still the required
+# check, and it alone compares the gallery's approved pictures. No job here is named layout, so a run never counts as one.
+# It is started from main and names the branch to test, so a branch cut before this file existed can be tested too.
+name: WebKit
+
+run-name: WebKit on ${{ inputs.branch }}${{ inputs.specs && ' (named specs)' || ' (whole suite)' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'The branch (or full commit) to test'
+        type: string
+        required: true
+      specs:
+        description: 'Spec files with a space between, e.g. tests/layout/layout.spec.ts; empty runs the whole suite'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  # Names the machines, as in every workflow (scripts/ci-pick-runner.mjs).
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      runs_on: ${{ steps.pick.outputs.runs_on }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .pick
+          sparse-checkout: scripts/ci-pick-runner.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - id: pick
+        run: |
+          set -o pipefail
+          node .pick/scripts/ci-pick-runner.mjs | tee -a "$GITHUB_OUTPUT"
+
+  # The one commit that all shards test, and the shards.
+  plan:
+    needs: pick
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.what.outputs.sha }}
+      shards: ${{ steps.what.outputs.shards }}
+    steps:
+      - id: what
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch }}
+          SPECS: ${{ inputs.specs }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$BRANCH" --jq .sha)
+          if [ -n "$SPECS" ]; then shards='["1/1"]'; else shards='["1/12","2/12","3/12","4/12","5/12","6/12","7/12","8/12","9/12","10/12","11/12","12/12"]'; fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "WebKit on $BRANCH at $sha: ${SPECS:-the whole layout suite}" >> "$GITHUB_STEP_SUMMARY"
+
+  # Six at once, not twelve: GitHub runs a limited number of the organisation's jobs at the same time, and pull requests go first.
+  webkit:
+    needs: [pick, plan]
+    name: webkit shard ${{ matrix.shard }}
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    container:
+      # Exactly @playwright/test's version, as in check.yml (scripts/ci-jobs.test.mjs checks both).
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      # No package cache: a run started from main would save a branch's packages where every other run reads them.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      # A named file that does not exist stops the run: Playwright would test the others and pass.
+      - name: Run the layout checks in WebKit
+        shell: bash
+        env:
+          SPECS: ${{ inputs.specs }}
+          SHARD: ${{ matrix.shard }}
+          PR_BASE: webkit-by-hand # any name but main leaves out the gallery's picture comparison (tests/layout/gallery.spec.ts)
+        run: |
+          read -ra specs <<< "$SPECS"
+          for spec in "${specs[@]}"; do
+            if [[ ! "$spec" =~ ^tests/layout/[A-Za-z0-9._-]+\.spec\.ts$ || ! -f "$spec" ]]; then
+              echo "::error::Not a layout spec on this branch: $spec"
+              exit 1
+            fi
+          done
+          npx playwright test "${specs[@]}" --project=webkit --shard="$SHARD" --trace off
+      - name: Name the shard's artifact
+        if: failure()
+        id: name
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: echo "shard=${SHARD%%/*}" >> "$GITHUB_OUTPUT"
+      - name: Keep a failed shard's pictures
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webkit-screens-${{ steps.name.outputs.shard }}
+          path: test-results/
+          retention-days: 1
+          if-no-files-found: ignore

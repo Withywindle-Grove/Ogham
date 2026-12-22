@@ -611,6 +611,39 @@ describe('the workflow uses the plan', () => {
     expect(layoutShards).not.toContain('playwright install');
   });
 
+  // The WebKit run by hand (22 Dec 2026), which took over the PC's WebKit runs.
+  describe('the WebKit run by hand', () => {
+    const webkit = readFileSync(fileURLToPath(new URL('../.github/workflows/webkit.yml', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+
+    // Purpose: a Playwright update that changes check.yml's image but not this one would leave the run with no browser.
+    it('runs in the same Playwright image as the layout shards', () => {
+      const image = (text) => /image: (mcr\.microsoft\.com\/playwright:\S+)/.exec(text)?.[1];
+      expect(image(webkit)).toBeTruthy();
+      expect(image(webkit)).toBe(image(workflow));
+    });
+
+    // Purpose: it starts by hand only, and takes at most six machines at once, so it never holds up a pull request's checks.
+    it('starts by hand only, on six machines at once', () => {
+      expect(/\non:\n((?: .*\n)+)/.exec(webkit)?.[1].match(/^ {2}\w+/gm)).toEqual(['  workflow_dispatch']);
+      expect(webkit).toContain('      max-parallel: 6\n');
+    });
+
+    // Purpose: the ready label reuses a green check named "layout"; this run leaves out the approved pictures, so it
+    // must never carry that name.
+    it('has no job named as a required check', () => {
+      const names = [...webkit.matchAll(/^ {2}([\w-]+):$/gm), ...webkit.matchAll(/^ {4}name: (.+)$/gm)].map((m) => m[1]);
+      expect(names).toEqual(expect.arrayContaining(['pick', 'webkit']));
+      for (const required of ['check', 'database', 'layout']) expect(names).not.toContain(required);
+    });
+
+    // Purpose: the whole suite is split into every one of its twelve shards; a missing one would leave specs untested
+    // behind a green run.
+    it('names all twelve shards of the whole suite', () => {
+      const shards = JSON.parse(/else shards='(\[[^']+\])'/.exec(webkit)?.[1] ?? '[]');
+      expect(shards).toEqual(Array.from({ length: 12 }, (_, i) => `${i + 1}/12`));
+    });
+  });
+
   // The request counter's gate (ticket #722, Francis 6 Dec): it runs in database shard 1 only, after that shard's
   // database tests, and shards 2 and 3 skip a pull request that changes only screen files.
   it('runs the request counter in database shard 1 only, after its database tests', () => {
