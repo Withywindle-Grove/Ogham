@@ -223,7 +223,7 @@ describe('reordering with a mouse', () => {
   });
 });
 
-// The across variant (the players' marching order as ranks left to right, la-13; 79-12): rows side by side, wrapping.
+// The across variant (the marching order's one file, SB12): rows side by side, wrapping.
 describe('the across variant', () => {
   const ranks = [
     { key: 'a', label: 'Rank one' },
@@ -271,16 +271,25 @@ describe('the across variant', () => {
     expect(onMove).toHaveBeenCalledWith(1, 3);
   });
 
-  // Purpose: the hidden slider says it is horizontal, and the arrow keys move a rank as before (left earlier, right later).
-  it('the keyboard moves a rank as before, and the slider reads horizontal', () => {
-    const onMove = vi.fn();
-    render(<SortableList across items={ranks} label="Marching order, front to back" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
-    const control = screen.getByRole('slider', { name: 'Move Rank two' });
-    expect(control.getAttribute('aria-orientation')).toBe('horizontal');
-    fireEvent.keyDown(control, { key: 'ArrowLeft' });
-    expect(onMove).toHaveBeenLastCalledWith(1, 0);
-    fireEvent.keyDown(control, { key: 'ArrowRight' });
-    expect(onMove).toHaveBeenLastCalledWith(1, 2);
+  // Purpose (SB12): no hidden slider here: the screen gives the keyboard and a screen reader a list with up and down (97-P4).
+  it('has no slider of its own', () => {
+    render(<SortableList across items={ranks} label="Marching order, front to back" onMove={vi.fn()} render={(row) => <span>{row.label}</span>} />);
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  // Purpose (SB12): with `atOnce` a finger's drag lifts the row with no hold; without it the same finger scrolls the page.
+  it('at once: a finger drags with no hold, and not without the prop', () => {
+    for (const atOnce of [true, false]) {
+      const onMove = vi.fn();
+      const { unmount } = render(<SortableList across atOnce={atOnce} items={ranks} label="Marching order, front to back" onMove={onMove} render={(row) => <span>{row.label}</span>} />);
+      const items = sideBySide();
+      fireEvent.pointerDown(items[0]!, { clientX: 50, clientY: 40, pointerId: 1, pointerType: 'touch' });
+      fireEvent.pointerMove(items[0]!, { clientX: 150, clientY: 40, pointerId: 1, pointerType: 'touch' });
+      fireEvent.pointerUp(items[0]!, { clientX: 150, clientY: 40, pointerId: 1, pointerType: 'touch' });
+      if (atOnce) expect(onMove).toHaveBeenCalledExactlyOnceWith(0, 1);
+      else expect(onMove).not.toHaveBeenCalled();
+      unmount();
+    }
   });
 
   // Purpose: without the prop nothing changes: a sideways move is ignored, the drag reads y alone, the others make room, the slider stays vertical.

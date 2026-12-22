@@ -7,7 +7,7 @@
 //      Start encounter naming the room's creature ("Start encounter: Bog lurker ×3"), one group of equal widths, the list
 //      where a word does not fit (B19).
 //   2. The right column (two columns): the map first where there is one, then Player Actions across, with no Waiting for
-//      you beside it (92-1, notices-for-the-gm, #1334); the marching order across ("Front → Rear").
+//      you beside it (92-1, notices-for-the-gm, #1334); the marching order (one file since #1656).
 //   3. The 45-letter name breaks only between words and nothing runs past the card.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820, 1440 × 900 and 375 px, light and dark.
@@ -46,7 +46,7 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       // Purposes 1, 2 and 4 (82-1; 92-1; pp93-1): the card's tiles in order with no encounter check tile, the right
-      // column, the marching order across.
+      // column, the marching order.
       test('82-1: the turn with no check tile, the buttons, From the book, Player Actions across', async ({ page }) => {
         await openPage(page, '1');
         const card = page.locator('.place-page__card');
@@ -95,8 +95,7 @@ for (const size of SIZES) {
         // No "Waiting for you" at any width (92-1): Player Actions takes the row across.
         await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
         expect(Math.abs((await box(actions)).width - (await box(row)).width)).toBeLessThan(2);
-        await expect(page.locator('.marching--across')).toHaveCount(1);
-        await expect(page.locator('.marching__direction')).toContainText('Rear');
+        await expect(page.getByRole('list', { name: 'Marching order, front to back' })).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/92-1-dungeon-place-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

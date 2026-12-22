@@ -249,6 +249,7 @@ export function PartyGroups({
   lead,
   player,
   errorLine = false,
+  openTab,
 }: {
   db: Db;
   user: CurrentUser;
@@ -276,6 +277,8 @@ export function PartyGroups({
    * rows (the ways, the map) are left out and the line stands alone (P8 #731 ⚑2).
    */
   errorLine?: boolean;
+  /** What a tap on a marcher's circle opens in place of the overview (SB12): a player's own, their Player tab; null for anyone else's. */
+  openTab?: (marcher: Marcher) => (() => void) | null;
 }) {
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
   const refusal = usePartRefusal();
@@ -560,9 +563,8 @@ export function PartyGroups({
   // `ownGroup`: a player's own group alone on their page (PL6), its line naming who is elsewhere.
   // `tiles`: the players' page, where the card stands as tiles of the right column (la-7; 79-12), with no Rest under
   // it (sl-2: Rest is on the turn tile while due) and `beside` by the caller's tile (sl-12: Campaign Rules).
-  // `across`: the GM's ranks across, on his place page (la-13; DT6, #952; everywhere on it since #1133 B, G4).
   // `callerApart`: the GM's place page, where the Caller tile heads the right column (pp93-1; GP4 #1388).
-  const marchingOf = (n: number, ownGroup = false, tiles = false, beside?: ReactNode, across = false, callerApart = false) => (
+  const marchingOf = (n: number, ownGroup = false, tiles = false, beside?: ReactNode, callerApart = false) => (
     <MarchingOrder
       db={db}
       user={user}
@@ -575,8 +577,8 @@ export function PartyGroups({
       player={player}
       tiles={tiles}
       beside={beside}
-      across={across}
       callerApart={callerApart}
+      openTab={openTab}
     />
   );
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
@@ -590,7 +592,7 @@ export function PartyGroups({
     const last = lastPlaces.get(n) ?? null;
     if (!expedition && !isSettlement(last?.place)) return null;
     const row = expedition ? (places.get(n) ?? null) : last;
-    // In a dungeon mode (DT6, #952; 82-1): the turn's tiles' reads, and the marching order across (la-13).
+    // In a dungeon mode (DT6, #952; 82-1): the turn's tiles' reads.
     const dungeon: DungeonTurnParts | null =
       expedition && tripMode?.forArea === 'dungeon' && units
         ? {
@@ -633,9 +635,7 @@ export function PartyGroups({
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
         phone={phone}
         oneColumn={day}
-        // #1133 B, G4 (Francis, 2026-12-17): the GM's order on his place page reads as the players' does, Front at the
-        // left and Rear at the right, the direction at the top, in a dungeon or not.
-        marching={marchingOf(n, false, false, undefined, true, true)}
+        marching={marchingOf(n, false, false, undefined, true)}
         turns={turns}
         townRules={townRules}
         town={townOf(row)}

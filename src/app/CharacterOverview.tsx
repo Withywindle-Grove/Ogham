@@ -4,8 +4,7 @@
 // any bonus hit points held (#1128: the marching order's circles no longer show them; the bar keeps the app's rule,
 // as the circle's small bar did), load and
 // speed, the light and its time left (Keep lit went, #1132), and what's at
-// hand; and (M5 step 9) every status with how it ends, tap one for its details, + Status for whoever may. Marching
-// moves (join the row ahead, a row of their own) come from whoever opened it.
+// hand; and (M5 step 9) every status with how it ends, tap one for its details, + Status for whoever may.
 import { useEffect, useMemo, useState } from 'react';
 import { encumbranceModeOf } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
@@ -36,7 +35,6 @@ import { useCharacterLight } from './LightSection.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
 import { CharacterStatuses, useStatusBook } from './Statuses.tsx';
 import './CharacterOverview.css';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
 /** Who the overview is about, as the marching order (or another list) has them. */
 export interface OverviewCharacter {
@@ -65,7 +63,6 @@ export function CharacterOverview({
   showHp,
   refresh,
   bonus = 0,
-  moves = [],
   onClose,
 }: {
   db: Db;
@@ -79,8 +76,6 @@ export function CharacterOverview({
   refresh: number;
   /** Bonus hit points held now (pp-33), said beside the bar; shown only with the HP. */
   bonus?: number;
-  /** Marching moves this viewer may make for the character (each closes the popup). */
-  moves?: { label: string; run: () => void }[];
   onClose: () => void;
 }) {
   const view = useCharacterLight({
@@ -194,22 +189,6 @@ export function CharacterOverview({
             </ul>
           </div>
         )}
-
-        {moves.length > 0 && (
-          <div className="overview__part">
-            <h3 className="label">Marching order</h3>
-            <div className="overview__actions">
-              <ButtonGroup>
-                {moves.map((m) => (
-                  <button key={m.label} type="button" className="button-secondary" onClick={m.run}>
-                    {m.label}
-                  </button>
-                ))}
-              </ButtonGroup>
-            </div>
-          </div>
-        )}
-
       </div>
     </Dialog>
   );

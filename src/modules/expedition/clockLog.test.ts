@@ -148,8 +148,13 @@ describe('the marching order in the log (M5 step 8)', () => {
 
   it('every move says what it did, with the characters named', () => {
     expect(say(event('marching.set', { ...order, before: { rows: [[wren], [ash]] }, after: { rows: [[ash], [wren]] } }))).toBe('Priya moved Ash to the front.');
-    expect(say(event('marching.set', { ...order, before: { rows: [[wren], [ash]] }, after: { rows: [[wren, ash]] } }))).toBe('Priya put Ash beside Wren.');
-    expect(say(event('marching.set', { ...order, before: { rows: [[wren, ash]] }, after: { rows: [[wren], [ash]] } }))).toBe('Priya gave Ash a row of their own.');
+  });
+
+  // Purpose (SB12): an entry from the time of rows of one to three reads as the one file: a move is named, and stepping
+  // beside someone, which moves nobody in a file, is "changed the marching order".
+  it('reads old rows of up to three as one file', () => {
+    expect(say(event('marching.set', { ...order, before: { rows: [[wren, 'actor-moss'], [ash]] }, after: { rows: [[ash], [wren, 'actor-moss']] } }))).toBe('Priya moved Ash to the front.');
+    expect(say(event('marching.set', { ...order, before: { rows: [[wren], [ash]] }, after: { rows: [[wren, ash]] } }))).toBe('Priya changed the marching order.');
   });
 
   it('a saved order used or saved, and the lock', () => {
