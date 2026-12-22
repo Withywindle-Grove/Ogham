@@ -86,6 +86,7 @@ for (const scheme of SCHEMES) {
         const mark = (await down.locator('.status-ring__mark').boundingBox())!;
         expect(mark.x + mark.width).toBeLessThanOrEqual(size.width);
         await expect(page.locator('.player-head .status-ring-more')).toHaveCount(0);
+        await page.locator('.player-head').screenshot({ path: `test-results/layout-screens/97-G76-rings-down-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '.player-head')).toEqual([]);
       });

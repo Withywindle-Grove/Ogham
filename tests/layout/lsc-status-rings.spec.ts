@@ -10,6 +10,7 @@
 //      on a phone.
 //   3. The crowded head (`p1=messy`, nine statuses; 97-H61): four rings and "+5", on a phone on two lines; "+N" and the +
 //      stand on the middle of the last line.
+//   4. A caster whose coat stops the casting (`p1=spells&nocast=1`): the casting ring leads, 84 px, its words spoken only.
 // Each with the shared checks (no sideways scroll, 44 px targets, nothing under 14 px, axe). Named pictures go to
 // test-results/layout-screens/ for sitting C.
 import { expect, type Page } from '@playwright/test';
@@ -101,6 +102,16 @@ for (const size of SIZES) {
           expect(box.right).toBeLessThanOrEqual(size.width);
         }
         await page.locator('.player-head').screenshot({ path: shot(`97-G76-rings-crowded-${size.width}-${scheme}`) });
+        expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      test(`the casting ring: 84 px, first, its words spoken and not drawn (${size.width}, ${scheme})`, async ({ page }) => {
+        await openHead(page, 'spells&nocast=1');
+        const casting = page.locator('.player-head .status-ring').first();
+        await expect(casting).toHaveAccessibleName("Can't kindle, while worn. Details");
+        expect(Math.round((await boxesOf(page, '.status-ring__mark'))[0]!.width)).toBe(84);
+        await expect(page.locator('.player-head').locator('.status-ring__name, .status-ring__words')).toHaveCount(0);
+        await page.locator('.player-head').screenshot({ path: shot(`97-G76-rings-casting-${size.width}-${scheme}`) });
         expect(await layoutProblems(page)).toEqual([]);
       });
     });

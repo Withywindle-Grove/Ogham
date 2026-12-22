@@ -2535,6 +2535,13 @@ if (p1Page && p1Head) {
     line(9003, 'event.undo', gm, 'level_ups', record.id, record, { ...record, undone: true }, 'request-level-4-undo', 'event-9002', 5);
     line(9004, 'event.undo', gm, 'actors', p1Id, { id: p1Id, level: 4, hp_max: 25 }, { id: p1Id, level: 3, hp_max: 22 }, 'request-level-4-undo', 'event-9001', 5);
   }
+  // &nocast=1 with ?p1=spells (SB25; #1797): the coat Brannoch wears stops his casting, so the head leads with the
+  // casting ring.
+  if (new URLSearchParams(window.location.search).get('nocast') === '1') {
+    const warden = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-class-lantern-warden')!;
+    const data = warden.data as { spellcasting: Record<string, unknown> };
+    warden.data = { ...data, spellcasting: { ...data.spellcasting, blockedBy: { armour: 'any' }, statusName: "Can't kindle" } };
+  }
   // &training=plan|short|running|gm|gm-short (LU10, #832; page 75, 75-D1 to D5, P3, P4), with &levelUp=downtime: the training is
   // rolled (1d4 weeks), costs 50 herons a week times the level, and may be done alone (twice the weeks); three mentors
   // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the

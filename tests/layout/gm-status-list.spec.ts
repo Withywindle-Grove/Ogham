@@ -5,7 +5,7 @@
 //   1. The list opens on Until removed: a dash for the number and no eye; the search, Custom and ✕ are the head, with no
 //      title and no Cancel, and the search takes no focus by itself. On a phone the units stand in two rows, and the
 //      sheet is 90% of the screen's height, so the first two rows stay in view over a keyboard of 336 px (97-H62).
-//   2. With 3 Turns the number, the unit and the eye show; at 999 the + says why it stops, and nothing moves out of the
+//   2. A tap on + from the dash starts at 1 Turn. With 3 Turns the number, the unit and the eye show; at 999 the + says why it stops, and nothing moves out of the
 //      card; the eye closes.
 //   3. Custom: the arrow, the name with the words of the search, What it does, the time row, Stacks and one accent, "Add
 //      Tar-soaked"; the arrow goes back to the list.
@@ -96,7 +96,9 @@ for (const size of SIZES) {
 
       test(`${timed}: 3 Turns with the eye; 999 says why it stops (${size.width}, ${scheme})`, async ({ page }) => {
         const add = await openList(page);
-        await add.getByRole('button', { name: 'Turns' }).click();
+        // + on the dash starts the first unit at 1.
+        await add.getByRole('button', { name: 'More time' }).click();
+        await expect(add.getByRole('button', { name: 'Turns', exact: true })).toHaveAttribute('aria-pressed', 'true');
         for (let n = 0; n < 2; n += 1) await add.getByRole('button', { name: 'More turns' }).click();
         const eye = add.getByRole('switch', { name: 'Players see the time left' });
         await expect(eye).toBeVisible();
