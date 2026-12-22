@@ -3,7 +3,8 @@
 // place rule's `text`, an area's `gm.text`, a GM section's `text` (pf-18b), a procedure step's `text` (on a place, a
 // rules set, a mode or its camp), and a class's or a kindred's trait note, `abilities[].note` (tfb-5, 2026-11-19; also
 // a kindred's `optionalAbilities.abilities[].note`), and a common player action's rule, `exploration.playerActions[].text`
-// (d5-16, 2026-11-20), and a class's or a kindred's `spread` and `afterLevel[].text` (FX2-10, #751). A trait note's and an action's links stay with the town check, which reads every string in a
+// (d5-16, 2026-11-20), and a class's or a kindred's `spread` and `afterLevel[].text` (FX2-10, #751),
+// and a patron's and a trait-list entry's `spread` (#1830). A trait note's and an action's links stay with the town check, which reads every string in a
 // pack, so their links are not said twice; everything else is checked here by the one rule.
 // It reads the value the way the app does (src/modules/library/ruleText.ts):
 //   errors    whatever the reader leaves out (a value that is neither words nor { blocks }, a block with no known
@@ -18,6 +19,7 @@
 // scripts/pack-rule-text.test.mjs with invented packs.
 import { LINK_KINDS, linksIn } from '../src/modules/library/linkMarks.ts';
 import { isRuleTextBlocks, readRuleText } from '../src/modules/library/ruleText.ts';
+import { entriesWithSpread, takesAfterLevel } from './pack-spread.mjs';
 import { PART_OF } from './pack-town.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -155,21 +157,14 @@ export function ruleTextFields(file) {
 }
 
 /**
- * A class's and a kindred's spread fields (fx2-19, fx2-23; FX2-10, #751), as [path, value]: `spread` and each
- * `afterLevel[].text`. Their links stay with the town check; their levels are scripts/pack-spread.mjs's.
+ * The spread fields (fx2-19, fx2-23; FX2-10, #751; #1830), as [path, value]: the `spread` of each entry that takes one,
+ * and each `afterLevel[].text` of a class and a kindred. Their links stay with the town check; their levels are scripts/pack-spread.mjs's.
  */
 export function spreadTextFields(file) {
-  if (!isObject(file)) return [];
-  return ['classes', 'races'].flatMap((part) =>
-    list(file[part]).flatMap((entry, i) => {
-      if (!isObject(entry)) return [];
-      const path = `${part}[${i}]`;
-      return [
-        ...(entry.spread !== undefined ? [[`${path}.spread`, entry.spread]] : []),
-        ...list(entry.afterLevel).flatMap((after, j) => (isObject(after) && after.text !== undefined ? [[`${path}.afterLevel[${j}].text`, after.text]] : [])),
-      ];
-    }),
-  );
+  return entriesWithSpread(file).flatMap(({ part, path, entry }) => [
+    ...(entry.spread !== undefined ? [[`${path}.spread`, entry.spread]] : []),
+    ...(takesAfterLevel(part) ? list(entry.afterLevel) : []).flatMap((after, j) => (isObject(after) && after.text !== undefined ? [[`${path}.afterLevel[${j}].text`, after.text]] : [])),
+  ]);
 }
 
 /** Every rule text in the file, checked: `{ errors, warnings }`. */
