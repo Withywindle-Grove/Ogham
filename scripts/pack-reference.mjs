@@ -7,11 +7,11 @@
 // players yet (11 G-247), so every panel stays the GM's today.
 //
 // The gear mark (`rulesFor`, B1 of spec pack-tab-lists-and-rules): a panel or one of its entries may carry it; a value
-// the app doesn't know is a note (`panelMarkNotes`, read through src/modules/library/rulesFor.ts), here and on the
-// top-level panels (scripts/pack-additions.mjs). A part's and a group's are the pack reader's notes.
+// the app doesn't know, or a rule on characters with no chapter or place (#1829), is a note (`panelMarkNotes`, read
+// through src/modules/library/rulesFor.ts), here and on the top-level panels (scripts/pack-additions.mjs). A part's and a group's are the pack reader's notes.
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-reference.test.mjs with invented packs.
-import { readRulesFor } from '../src/modules/library/rulesFor.ts';
+import { readRulesMark } from '../src/modules/library/rulesFor.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -19,15 +19,16 @@ const isText = (value) => typeof value === 'string' && value.trim() !== '';
 export const isPanelText = (text) => isText(text) || (isObject(text) && Array.isArray(text.blocks) && text.blocks.length > 0);
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
 
-/** A panel's gear mark and its entries', where the app doesn't know the value. `where` names the panel. */
+/** What is off in a panel's mark and in its entries' (readRulesMark). `where` names the panel. */
 export function panelMarkNotes(panel, where) {
   if (!isObject(panel)) return [];
-  const own = readRulesFor(panel.rulesFor).note;
+  const own = readRulesMark(panel).notes.map((note) => `${where}: ${note}`);
   const entries = (Array.isArray(panel.entries) ? panel.entries : []).flatMap((entry, e) => {
-    const note = isObject(entry) ? readRulesFor(entry.rulesFor).note : null;
-    return note ? [`${where}, entry ${isText(entry.heading) ? `"${entry.heading.trim()}"` : `#${e + 1}`}: ${note}`] : [];
+    if (!isObject(entry)) return [];
+    const which = `${where}, entry ${isText(entry.heading) ? `"${entry.heading.trim()}"` : `#${e + 1}`}`;
+    return readRulesMark(entry).notes.map((note) => `${which}: ${note}`);
   });
-  return [...(own ? [`${where}: ${own}`] : []), ...entries];
+  return [...own, ...entries];
 }
 
 /** Every rules set's gmReference panels. Never throws on odd input. */
