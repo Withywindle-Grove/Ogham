@@ -1,7 +1,7 @@
 // Sign-in from the link in the email, in WebKit (P24, ruled A, 2026-11-07). Purpose:
 //   A link opened from Mail on an iPhone lands in a browser that shares no cookies or storage with the tab that asked
 //   for the code. Opened in a brand-new browser context, the address's code is read, the email arrives whole (a "+"
-//   kept, raw or percent-encoded) and sign-in finishes to Your campaigns; a wrong code stays filled in, with a clear
+//   kept, raw or percent-encoded) and one tap on Sign in finishes to Your campaigns; a wrong code stays filled in, with a clear
 //   error beside it.
 // Against the stand-in database of the layout checks (layout.html, signed out), whose accepted code is FAKE_EMAIL_CODE.
 import { expect, type Browser, type Page } from '@playwright/test';
@@ -19,8 +19,11 @@ async function openLink(browser: Browser, query: string): Promise<Page> {
   return page;
 }
 
-/** Signs in through the name step (a new person) to Your campaigns, checking the name offered is the whole local part. */
+/** Taps Sign in, then goes through the name step (a new person) to Your campaigns, checking the name offered is the whole local part. */
 async function finishes(page: Page) {
+  // The link fills the code in; the person's tap sends it (#1596).
+  await expect(page.getByLabel('Sign-in code')).toHaveValue(FAKE_EMAIL_CODE);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
   // The name offered is the email's local part: "wren table" would mean the "+" was lost on the way.
   await expect(page.getByLabel('Your name', { exact: true })).toHaveValue('wren+table');
@@ -48,6 +51,7 @@ test.describe('sign-in from the email link, in a fresh browser', () => {
     const page = await openLink(browser, `code=${wrong}&email=${encodeURIComponent(EMAIL)}`);
     await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
     await expect(page.locator('.auth__email')).toHaveText(EMAIL);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByLabel('Sign-in code')).toHaveValue(wrong);
     await expect(page.getByRole('alert')).toContainText('The code from your email is still below');
     await page.context().close();

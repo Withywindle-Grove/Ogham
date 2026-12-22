@@ -4,7 +4,7 @@ How each R1 feature works. Screens are in `06-screens-and-design.md`.
 
 ## Sign-in
 
-- R1 sign-in is by email **6-digit code** only (no passwords, no Google). A code works inside the installed app on iPhone/iPad, where email links open in the browser instead. Devices stay signed in until the user signs out. No tablet lock.
+- R1 sign-in is by email **6-digit code** only (no passwords, no Google). A code works inside the installed app on iPhone/iPad, where email links open in the browser instead. A link that carries a code (`?code=…&email=…`) fills it in; it is sent only when the person taps **Sign in** (#1596). The app never takes a session from an address. Devices stay signed in until the user signs out. No tablet lock.
 - After sign-in, a **campaign picker** lists every campaign with the user's role and active character (and its company; a player's row shows that character's portrait, or the campaign's sigil letter if there's none), "Start a new campaign (as GM)", and a **Have an invite code?** box. An invite link (`/join/CODE`) or a typed code opens a preview (campaign name and GM) with **Join**; Join leads to character creation (see Joining). Signing in first keeps the link's code.
 
 ## Campaigns
