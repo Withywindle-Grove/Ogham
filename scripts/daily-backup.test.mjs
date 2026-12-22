@@ -9,13 +9,17 @@
 //   5. The age check speaks when the newest good copy is more than 3 days old or missing, after it waited for a run.
 //   6. The run works only from a fixed clone linked to the main project, never from a worktree.
 //   7. The daily run's files never count as the fresh backup a push to the main project needs.
-//   8. The Windows tasks start daily and after a missed start, and a path with an apostrophe can't break their command.
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+//   8. The Windows tasks start daily and after a missed start, a path with an apostrophe can't break their command, and
+//      a task that can't start Node does not look successful.
+//   9. pg_dump's own words (a host, a role) never reach the notice or the log; this repository's own sentences do.
+//  10. Unlocked files a killed run left are deleted by the next run or check, even when the settings are damaged; the
+//      files of a run still going are not.
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newKeys, openWithPassword } from './backup-lock.mjs';
-import { copyName, dumpProblem, filesToDelete, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem, TASKS } from './daily-backup-lib.mjs';
+import { copyName, dumpFailure, dumpProblem, filesToDelete, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem, TASKS } from './daily-backup-lib.mjs';
 import { fixedFolderProblem, runCheck, runDaily } from './daily-backup.mjs';
 import { backupFolder, LINKED_REF_FILE, MAIN_PROJECT_REF } from './db-backup-lib.mjs';
 import { freshBackup } from './guard-db-push.mjs';
@@ -163,7 +167,26 @@ describe('a daily run', () => {
     expect(waits).toEqual([]);
   });
 
-  it('puts a notice Windows would not show in the log', async () => {
+  it('deletes unlocked files a killed run left, with damaged settings too, and leaves a run still going alone', async () => {
+    const leave = (name, minutesAgo) => {
+      const folder = join(outside.home, name);
+      mkdirSync(folder);
+      writeFileSync(join(folder, 'main-data.sql'), TEXT.data);
+      const then = new Date(NOW.getTime() - minutesAgo * 60_000);
+      utimesSync(folder, then, then);
+    };
+    leave('work-killed', 121);
+    leave('work-going', 119);
+    writeFileSync(join(outside.home, 'settings.json'), 'not settings');
+    await runDaily(outside);
+    expect(unlocked()).toEqual(['work-going']);
+
+    leave('work-killed', 121);
+    await runCheck(outside);
+    expect(unlocked()).toEqual(['work-going']);
+  });
+
+  it('puts a notice Windows would not show in the log',async () => {
     outside.dump = dumpOf({});
     outside.notice = () => {
       throw new Error('no notices here');
@@ -268,7 +291,19 @@ describe('the commands and the Windows side', () => {
     expect(dumpProblem('data', 'Bog lurker')).not.toMatch(/lurker/);
   });
 
-  it('sets both tasks to start daily and after a missed start, as the signed-in user', () => {
+  it('repeats this repository’s own reasons and never pg_dump’s words', () => {
+    const raw = 'The data backup failed: connection to server at "db.invented.example" (192.0.2.7) failed for user "invented_role"';
+    expect(dumpFailure(`${raw}\n`)).toBe('The data backup failed: pg_dump stopped. Type `npm run db:backup` to see why.');
+    expect(dumpFailure('invented line with a secret')).toBe('db:backup failed. Type `npm run db:backup` to see why.');
+    expect(dumpFailure(undefined)).toMatch(/^db:backup failed\./);
+    expect(dumpFailure('noise\r\ndb:backup stopped: an invented reason.\r\n')).toBe('db:backup stopped: an invented reason.');
+    const login = 'The structure backup failed: the Supabase CLI gave no dump script. Check the network and the login (`npx supabase login`).';
+    expect(dumpFailure(login)).toBe(login);
+    // The sentence db-backup.mjs really prints, so a change there can't quietly hide the reason.
+    expect(readFileSync(new URL('./db-backup.mjs', import.meta.url), 'utf8')).toContain('backup failed: the Supabase CLI gave no dump script.');
+  });
+
+  it('sets both tasks to start dailyand after a missed start, as the signed-in user', () => {
     const script = registerTasksScript({ node: 'C:\\node\\node.exe', script: "C:\\O'Dell\\daily-backup.mjs", at: '13:00' });
     expect(script).toContain('-StartWhenAvailable');
     expect(script).toContain("-Daily -At '13:00'");
@@ -279,9 +314,12 @@ describe('the commands and the Windows side', () => {
     }
     // The path is a literal inside a literal, so its one apostrophe is doubled twice.
     expect(script).toContain("''C:\\O''''Dell\\daily-backup.mjs'' run; exit $LASTEXITCODE");
+    // With no Node at the path nothing else sets the exit code, so it starts at 1.
+    expect(script).toContain("-Command \"$global:LASTEXITCODE = 1; & ''C:\\node\\node.exe''");
   });
 
-  it('puts a notice’s words in as plain text', () => {
+  it('puts a notice’s words in as plain text, curly quotes too: PowerShell ends a text at one', () => {
+    expect(noticeScript('Title', 'Dana\u2019s $(evil)')).toContain("CreateTextNode('Dana\u2019\u2019s $(evil)')");
     expect(noticeScript('Title', "it's $(evil)")).toContain("CreateTextNode('it''s $(evil)')");
   });
 });

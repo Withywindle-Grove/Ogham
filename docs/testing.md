@@ -330,7 +330,7 @@ Once a day, Francis's PC makes a locked (encrypted) copy of the main database in
 
 | Command, in the fixed clone's folder | What it does |
 |---|---|
-| `node scripts/daily-backup.mjs setup --folder="<Drive folder>" [--at=13:00]` | Francis types it in a terminal. It asks for the backup password twice, saves the settings, sets the two Windows tasks and shows a test notice. Typed again, it keeps the password and changes only the folder and the time |
+| `node scripts/daily-backup.mjs setup --folder="<Drive folder>" [--at=13:00]` | Francis types it in a terminal. It asks for the backup password twice, saves the settings, sets the two Windows tasks and shows a test notice. Typed again, it keeps the password, and the folder and time you do not name. Type it again after Node is moved or reinstalled |
 | `node scripts/daily-backup.mjs run` | Makes one copy now (what the first task does) |
 | `node scripts/daily-backup.mjs check` | Shows a notice if the newest good copy is more than 3 days old (what the second task does) |
 | `node scripts/daily-backup.mjs open --file="<copy>" [--to=<folder>]` | Asks for the password and writes the unlocked file, for a restore; without `--to`, into `backups/opened/`. Delete that file afterwards |
@@ -340,7 +340,7 @@ Once a day, Francis's PC makes a locked (encrypted) copy of the main database in
 - **The password** is not on the PC in any form. Setup makes two keys. One locks and is saved in the clear; the other opens, and is saved only locked with the password, inside every copy. So a copy and the password open on any computer, and the daily run needs neither Francis nor a secret. If the password is lost, no copy can be opened. To change it, delete `settings.json` in `.tome-backup` in the Windows user folder and run the setup again; older copies keep the old password.
 - **A good copy:** each half is written as `….part`, read back from the folder, opened and compared with the dump. Only then do both get their final names. **The script cannot see whether Google Drive has uploaded them**: look at the folder on drive.google.com.
 - **What stays:** the newest copy of each of the last 14 days, and of each of the last 12 months, that have one. Only files named `tome-daily-…` are deleted, and only after a good copy. Backups made by hand stay.
-- **When it fails:** three tries, five minutes apart, then a Windows notice with the reason. The log is `.tome-backup/log.txt` in the Windows user folder.
+- **When it fails:** three tries, five minutes apart, then a Windows notice with the reason. `pg_dump`'s own words are never in the notice or the log, because they can name the database's address: type `npm run db:backup` to see them. The log is `.tome-backup/log.txt` in the Windows user folder.
 - **When the PC is off:** the run starts as soon as Francis is signed in again. No copy is made while the PC is off or he is signed out.
 - **The push to main** still needs its own `npm run db:backup`, at most 30 minutes old. A daily run never counts: its unlocked files are in `.tome-backup`, not in `backups/`, and are deleted when it ends.
 

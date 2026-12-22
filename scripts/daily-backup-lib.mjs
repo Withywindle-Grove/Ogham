@@ -58,6 +58,18 @@ export function staleProblem(stamp, now) {
   return age > STALE_DAYS * DAY ? `The newest good copy is ${Math.floor(age / DAY)} days old.` : null;
 }
 
+/**
+ * What to say when db:backup failed, from what it printed. Only this repository's own sentences are repeated: the rest
+ * is pg_dump's or bash's words, which can name the host, the role or more.
+ */
+export function dumpFailure(stderr) {
+  const lines = String(stderr ?? '').split(/\r?\n/);
+  const own = lines.find((line) => /^(db:backup stopped: |pg_dump not found |The (structure|data) backup failed: the Supabase CLI gave no dump script\.)/.test(line));
+  if (own) return own;
+  const kind = lines.map((line) => /^The (structure|data) backup failed: /.exec(line)?.[1]).find(Boolean);
+  return `${kind ? `The ${kind} backup failed: pg_dump stopped.` : 'db:backup failed.'} Type \`npm run db:backup\` to see why.`;
+}
+
 /** Why a dump is not worth keeping, or null. It never repeats a line of the dump. */
 export function dumpProblem(kind, text) {
   const expected = kind === 'data' ? /^COPY /m : /^CREATE TABLE /m;
@@ -79,8 +91,8 @@ export function parseArgs([command, ...rest]) {
   return { command, options };
 }
 
-/** Text as a PowerShell literal. */
-const quoted = (text) => `'${text.replaceAll("'", "''")}'`;
+/** Text as a PowerShell literal. PowerShell takes the curly single quotes for a plain one, so each is doubled too. */
+const quoted = (text) => `'${text.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`;
 
 /**
  * The PowerShell that registers both tasks (again, if they exist). They run as the signed-in user, only while signed
@@ -88,7 +100,8 @@ const quoted = (text) => `'${text.replaceAll("'", "''")}'`;
  */
 export function registerTasksScript({ node, script, at }) {
   const register = (task, command) => {
-    const line = `-NoProfile -WindowStyle Hidden -Command "& ${quoted(node)} ${quoted(script)} ${command}; exit $LASTEXITCODE"`;
+    // The code starts at 1: when Node is no longer at this path nothing sets it, and the task must not look successful.
+    const line = `-NoProfile -WindowStyle Hidden -Command "$global:LASTEXITCODE = 1; & ${quoted(node)} ${quoted(script)} ${command}; exit $LASTEXITCODE"`;
     return [
       `$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ${quoted(line)}`,
       `Register-ScheduledTask -Force -TaskName ${quoted(task)} -Action $action -Trigger $trigger -Settings $settings -Principal $principal | Out-Null`,

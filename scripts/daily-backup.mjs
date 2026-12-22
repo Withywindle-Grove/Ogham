@@ -15,7 +15,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { keysWhole, lock, newKeys, openWithFileKey, openWithPassword } from './backup-lock.mjs';
-import { copyName, dumpProblem, filesToDelete, KINDS, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem } from './daily-backup-lib.mjs';
+import { copyName, dumpFailure, dumpProblem, filesToDelete, KINDS, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem } from './daily-backup-lib.mjs';
 import { LINKED_REF_FILE, linkedProjectProblem } from './db-backup-lib.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
@@ -33,12 +33,10 @@ function powershell(script) {
   if (res.status !== 0) throw new Error(`Windows PowerShell failed: ${(res.stderr || res.error?.message || 'no reason given').trim().slice(0, 500)}`);
 }
 
-/** Runs db:backup into a folder. Only its own known sentences are repeated: another line could hold connection details. */
+/** Runs db:backup into a folder. */
 function dumpMain(into) {
   const res = spawnSync(process.execPath, [join(REPO, 'scripts', 'db-backup.mjs'), `--into=${into}`], { cwd: REPO, encoding: 'utf8', windowsHide: true, timeout: 15 * MINUTE });
-  if (res.status === 0) return;
-  const reason = (res.stderr ?? '').split('\n').find((line) => /^(db:backup stopped: |pg_dump not found |The (structure|data) backup failed: )/.test(line));
-  throw new Error(reason?.trim() ?? 'db:backup failed and gave no reason. Type `npm run db:backup` to see it.');
+  if (res.status !== 0) throw new Error(dumpFailure(res.stderr));
 }
 
 /** Why this folder can't be the task's fixed folder, or null. */
@@ -67,11 +65,21 @@ function listFolder(folder) {
   return readdirSync(folder);
 }
 
+/** Deletes a folder of unlocked files. Windows can hold a new file for a moment, so it tries again before it says so. */
+function deleteWork(outside, path) {
+  try {
+    rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (error) {
+    record(outside, `Unlocked files could not be deleted; the next run tries again: ${words(error)}`);
+  }
+}
+
 /** Unlocked files a killed run left behind. Two hours: the task's own time limit, so a run still going is not touched. */
-function sweepWork(home, now) {
-  for (const name of readdirSync(home)) {
+function sweepWork(outside) {
+  const { home, clock } = outside;
+  for (const name of existsSync(home) ? readdirSync(home) : []) {
     const path = join(home, name);
-    if (name.startsWith('work-') && now.getTime() - statSync(path).mtimeMs > 120 * MINUTE) rmSync(path, { recursive: true, force: true });
+    if (name.startsWith('work-') && clock().getTime() - statSync(path).mtimeMs > 120 * MINUTE) deleteWork(outside, path);
   }
 }
 
@@ -79,7 +87,8 @@ function sweepWork(home, now) {
  * Makes one copy: dumps, locks each half, writes it to the folder under a `.part` name, reads it back, opens it and
  * compares it with the dump. Both halves get their final names only after both passed. The unlocked files always go.
  */
-function makeCopy({ settings, home, dump, read }) {
+function makeCopy(settings, outside) {
+  const { home, dump, read } = outside;
   listFolder(settings.folder);
   const work = mkdtempSync(join(home, 'work-'));
   try {
@@ -105,7 +114,7 @@ function makeCopy({ settings, home, dump, read }) {
     });
     for (const path of written) renameSync(`${path}.part`, path);
   } finally {
-    rmSync(work, { recursive: true, force: true });
+    deleteWork(outside, work);
   }
 }
 
@@ -150,15 +159,15 @@ function ageProblem({ home, clock }) {
 
 /** The daily run: up to three tries, five minutes apart (after a wake, the network or Google Drive can be late). */
 export async function runDaily(outside = REAL) {
-  const { home, repo, dump, read, wait, clock } = outside;
+  const { home, repo, wait, clock } = outside;
   try {
+    sweepWork(outside);
     const problem = fixedFolderProblem(repo);
     if (problem) throw new Error(problem);
     const settings = readSettings(home);
-    sweepWork(home, clock());
     for (let attempt = 1; ; attempt += 1) {
       try {
-        makeCopy({ settings, home, dump, read });
+        makeCopy(settings, outside);
         break;
       } catch (error) {
         if (attempt === TRIES) throw error;
@@ -178,6 +187,7 @@ export async function runDaily(outside = REAL) {
 
 /** The second task: says when the newest copy is old. It first gives a run started at the same time an hour. */
 export async function runCheck(outside = REAL) {
+  sweepWork(outside);
   for (let minute = 0; minute < 60 && ageProblem(outside); minute += 1) await outside.wait(MINUTE);
   const problem = ageProblem(outside);
   if (!problem) return 0;
@@ -214,7 +224,7 @@ function askPassword(question) {
   });
 }
 
-async function setup({ folder, at = '13:00' }) {
+async function setup({ folder, at: newTime }) {
   if (process.platform !== 'win32') throw new Error('The setup works on Windows only.');
   const problem = fixedFolderProblem(REPO);
   if (problem) throw new Error(problem);
@@ -223,6 +233,7 @@ async function setup({ folder, at = '13:00' }) {
   const target = folder ? resolve(folder) : before?.folder;
   if (!target) throw new Error('Name the Google Drive folder: --folder=<path>.');
   listFolder(target);
+  const at = newTime ?? before?.at ?? '13:00';
   let keys = before?.keys;
   if (!keys) {
     const password = await askPassword('New backup password (it is not shown): ');
@@ -233,7 +244,7 @@ async function setup({ folder, at = '13:00' }) {
     if (!openWithPassword(lock(proof, keys).locked, password).equals(proof)) throw new Error('The new key does not open its own test. Nothing was saved.');
   }
   mkdirSync(HOME, { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ folder: target, keys }, null, 2)}\n`, { mode: 0o600 });
+  writeFileSync(file, `${JSON.stringify({ folder: target, at, keys }, null, 2)}\n`, { mode: 0o600 });
   powershell(registerTasksScript({ node: process.execPath, script: SCRIPT, at }));
   REAL.notice('Tome backup is set up', 'This is a test. A notice like this one shows when a backup fails.');
   console.log(`Set up: a copy each day at ${at}, or as soon as the PC is back.${before ? ' The password is the same as before.' : ''}`);
@@ -252,6 +263,7 @@ async function open({ file, to = join(REPO, 'backups', 'opened') }) {
 
 function remove() {
   powershell(removeTasksScript());
+  sweepWork(REAL);
   console.log('The daily backup is off. The copies and the settings are still there.');
 }
 
