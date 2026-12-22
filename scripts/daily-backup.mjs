@@ -3,9 +3,9 @@
 //
 //   node scripts/daily-backup.mjs setup --folder=<Drive folder> [--at=13:00]   asks for the password; sets the tasks
 //   node scripts/daily-backup.mjs run                                          makes one copy (the daily task)
-//   node scripts/daily-backup.mjs check                                        a notice when the newest copy is old
+//   node scripts/daily-backup.mjs check                                        a notice when the newest copy is old or unlocked files are left
 //   node scripts/daily-backup.mjs open --file=<copy> [--to=<folder>]           asks for the password; opens a copy
-//   node scripts/daily-backup.mjs remove                                       takes the tasks away; copies stay
+//   node scripts/daily-backup.mjs remove                                       takes the tasks and unlocked leftovers away; copies stay
 //
 // The settings, the log and the short-lived unlocked files are in ~/.tome-backup, outside the repository. The unlocked
 // files never go to backups/, so a daily run never counts as the fresh backup a push to main needs.
@@ -15,7 +15,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { keysWhole, lock, newKeys, openWithFileKey, openWithPassword } from './backup-lock.mjs';
-import { copyName, dumpFailure, dumpProblem, filesToDelete, KINDS, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem } from './daily-backup-lib.mjs';
+import { copyName, dumpFailure, dumpProblem, filesToDelete, KINDS, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem, startTime } from './daily-backup-lib.mjs';
 import { LINKED_REF_FILE, linkedProjectProblem } from './db-backup-lib.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
@@ -83,12 +83,22 @@ function workFolders(home) {
   }
 }
 
-/** Unlocked files a killed run left behind. Two hours: the task's own time limit, so a run still going is not touched. */
-function sweepWork(outside) {
+/**
+ * Unlocked files a killed run left behind. Two hours: the task's own time limit, so a run still going is not touched.
+ * `works` gets each folder it tried to delete.
+ */
+function sweepWork(outside, works) {
   for (const path of workFolders(outside.home)) {
-    // A run still going can delete its own folder between the list and this look.
-    const made = statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? Infinity;
-    if (outside.clock().getTime() - made > 120 * MINUTE) deleteWork(outside, path);
+    let made;
+    try {
+      made = outside.look(path).mtimeMs;
+    } catch {
+      // Another run is deleting its own folder just now: Windows says "not there" or "access denied". So it is not old.
+      continue;
+    }
+    if (outside.clock().getTime() - made <= 120 * MINUTE) continue;
+    works.push(path);
+    deleteWork(outside, path);
   }
 }
 
@@ -138,6 +148,8 @@ const REAL = {
   dump: dumpMain,
   read: readFileSync,
   erase: rmSync,
+  look: statSync,
+  removeTasks: () => powershell(removeTasksScript()),
   notice: (title, body) => powershell(noticeScript(title, body)),
   wait: sleep,
   clock: () => new Date(),
@@ -174,15 +186,18 @@ function ageProblem({ home, clock }) {
   }
 }
 
-const UNLOCKED_LEFT = 'Unlocked files are still in .tome-backup in your user folder. If no backup is running, delete the folders there that start with work-.';
+/** What to say when some of these folders are still there, by name: another one can be a run's that still goes on. */
+function unlockedLeft(works) {
+  const left = works.filter((work) => existsSync(work)).map((work) => basename(work));
+  return left.length === 0 ? null : `Unlocked files are left. In .tome-backup in your user folder, delete ${left.join(', ')}.`;
+}
 
 /** The daily run: up to three tries, five minutes apart (after a wake, the network or Google Drive can be late). */
 export async function runDaily(outside = REAL) {
   const { home, repo, wait, clock } = outside;
   const works = [];
-  const unlockedLeft = () => (works.some((work) => existsSync(work)) ? UNLOCKED_LEFT : null);
   try {
-    sweepWork(outside);
+    sweepWork(outside, works);
     const problem = fixedFolderProblem(repo);
     if (problem) throw new Error(problem);
     const settings = readSettings(home);
@@ -199,22 +214,25 @@ export async function runDaily(outside = REAL) {
     const old = filesToDelete(listFolder(settings.folder), clock());
     for (const name of old) rmSync(join(settings.folder, name));
     record(outside, `Copy made, read back and opened. Old files deleted: ${old.length}. Google Drive uploads it on its own; this script can't see the upload.`);
-    if (!unlockedLeft()) return 0;
-    report(outside, 'Tome backup left unlocked files', `The new copy is good. ${UNLOCKED_LEFT}`);
+    const left = unlockedLeft(works);
+    if (!left) return 0;
+    report(outside, 'Tome backup left unlocked files', `The new copy is good. ${left}`);
     return 1;
   } catch (error) {
-    report(outside, 'Tome backup failed', [words(error), ageProblem(outside), unlockedLeft()].filter((text, i, all) => text && all.indexOf(text) === i).join(' '));
+    report(outside, 'Tome backup failed', [words(error), ageProblem(outside), unlockedLeft(works)].filter((text, i, all) => text && all.indexOf(text) === i).join(' '));
     return 1;
   }
 }
 
-/** The second task: says when the newest copy is old. It first gives a run started at the same time an hour. */
+/** The second task: says when the newest copy is old, or when unlocked files can't be deleted. It first gives a run started at the same time an hour. */
 export async function runCheck(outside = REAL) {
-  sweepWork(outside);
+  const works = [];
+  sweepWork(outside, works);
   for (let minute = 0; minute < 60 && ageProblem(outside); minute += 1) await outside.wait(MINUTE);
-  const problem = ageProblem(outside);
-  if (!problem) return 0;
-  report(outside, 'Tome backup is old', problem);
+  const old = ageProblem(outside);
+  const problems = [old, unlockedLeft(works)].filter(Boolean);
+  if (problems.length === 0) return 0;
+  report(outside, old ? 'Tome backup is old' : 'Tome backup left unlocked files', problems.join(' '));
   return 1;
 }
 
@@ -256,7 +274,7 @@ async function setup({ folder, at: newTime }) {
   const target = folder ? resolve(folder) : before?.folder;
   if (!target) throw new Error('Name the Google Drive folder: --folder=<path>.');
   listFolder(target);
-  const at = newTime ?? before?.at ?? '13:00';
+  const at = startTime(newTime, before?.at);
   let keys = before?.keys;
   if (!keys) {
     const password = await askPassword('New backup password (it is not shown): ');
@@ -284,14 +302,16 @@ async function open({ file, to = join(REPO, 'backups', 'opened') }) {
   console.log('This file is not locked. It holds emails and sign-in tokens: delete it when you are done.');
 }
 
-function remove() {
+/** Takes the tasks away, and the unlocked files with them: no later run comes to delete those. */
+export function removeTasks(outside = REAL) {
   try {
-    powershell(removeTasksScript());
+    outside.removeTasks();
   } finally {
-    sweepWork(REAL);
-    if (workFolders(HOME).length > 0) console.log(UNLOCKED_LEFT);
+    sweepWork(outside, []);
+    const left = unlockedLeft(workFolders(outside.home));
+    if (left) outside.log(`${left} If a backup is running now, wait until it ends.`);
   }
-  console.log('The daily backup is off. The copies and the settings are still there.');
+  outside.log('The daily backup is off. The copies and the settings are still there.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -300,7 +320,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.error(error);
     process.exitCode = 2;
   } else {
-    const commands = { setup, open, remove, run: () => runDaily(), check: () => runCheck() };
+    const commands = { setup, open, remove: () => removeTasks(), run: () => runDaily(), check: () => runCheck() };
     try {
       process.exitCode = (await commands[command](options)) ?? 0;
     } catch (problem) {
