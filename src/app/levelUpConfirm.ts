@@ -61,19 +61,17 @@ export function levelToastGains(preview: LevelUpPreview, made: readonly (string 
 
 /**
  * The garb the level reaches (lu-27; #1329; review of #1049 delta, Important 1): the library entry id (`entryId`, the id
- * `copyOf` gives an item line) of each item of the garb tiers the preview shows New, through the setting's items. Only
- * an item whose own id is the one the patron names is sent (no `replaces` followed): the database checks the garb by
- * that id, so an item an Update renamed is left out rather than refusing the whole level (delta 2, nit 1). An item
- * this device can't find is left out too (the database takes library entry ids only).
+ * `copyOf` gives an item line) of each item of the garb tiers the preview shows New, through the setting's items. An
+ * item an Update renamed is sent by its own entry: the database follows the rename as `entryByRef` does (#1356, #1646).
+ * An item this device can't find is left out (the database takes library entry ids only).
  */
 export function levelGarbOf(preview: LevelUpPreview, items: readonly ResolvedEntry[]): string[] {
   return preview.abilities
     .filter((a) => a.from === 'garb')
     .flatMap((a) => a.itemIds ?? [])
     .flatMap((id) => {
-      const found = entryByRef(items, 'item', id);
-      // Found through a rename (its own id is another): left out, as the database would refuse it.
-      return found?.entryId && found.packEntryId === id ? [found.entryId] : [];
+      const entryId = entryByRef(items, 'item', id)?.entryId;
+      return entryId ? [entryId] : [];
     });
 }
 

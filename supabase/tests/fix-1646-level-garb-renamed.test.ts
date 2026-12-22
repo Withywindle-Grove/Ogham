@@ -59,7 +59,7 @@ afterAll(async () => {
 describe('a level’s garb that an Update renamed, from the player’s device (lu-27)', () => {
   // Purpose (#1646): a player whose patron names the lamp by its old id takes the level, and the renamed lamp is on the
   // character with the rest of the garb their device can find.
-  it.fails('gives the player the renamed item with the level', async () => {
+  it('gives the player the renamed item with the level', async () => {
     const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Heron Fen', created_by: world.gm.id }).select('id').single()).id as string;
     must(
       await world.admin

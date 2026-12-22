@@ -6,8 +6,8 @@
 //   3. An undone level's record reopens the preview with its picks (lu-31): the roll as typed, each trait pick, the
 //      spells; a record with nothing kept opens on the average, as a fresh level does.
 //   4. The toast says the level, the hit points and the gains in order; with nothing to add, the level alone.
-//   5. The garb sent is the items the patron names by their own ids (a renamed one left out), and its gain's words
-//      name the patron and tier, as "The Heron Mother’s tier 2 garb" (#1378).
+//   5. The garb sent is the items the patron names, one an Update renamed too (#1646), and its gain's words name the
+//      patron and tier, as "The Heron Mother’s tier 2 garb" (#1378).
 //   6. The toast shortens a choice made to its pick alone, never a garb's words: a patron whose name holds ": " keeps
 //      its whole name (#1378).
 import { describe, expect, it } from 'vitest';
@@ -89,17 +89,16 @@ describe('the garb a level sends (lu-27; #1329)', () => {
   };
   const item = (packEntryId: string, entryId: string, data: Record<string, unknown> = {}) => ({ kind: 'item', packId: 'fen', packEntryId, name: packEntryId, data, entryId }) as unknown as ResolvedEntry;
 
-  // Purpose (review of #1049 delta 2, nit 1): only an item whose own id is the one the patron names is sent; one an
-  // Update renamed (its new entry `replaces` the old id) is left out, since the database checks the garb by that id and
-  // would refuse the whole level.
-  it('sends an item by the id the patron names, and leaves out one an Update renamed', () => {
+  // Purpose (#1646, in place of review of #1049 delta 2, nit 1): a tier with an item under the id the patron names and
+  // one an Update renamed (its new entry `replaces` the old id) sends both, in the tier's order.
+  it('sends an item by the id the patron names, and one an Update renamed with it', () => {
     const items = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
-    expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle']);
+    expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle', 'e-cord']);
   });
 
   // Purpose (#1646): an item an Update renamed (its new entry `replaces` the id the patron names) is sent by its own
   // library entry, since the database follows the rename (#1356); an item this device can't find is still left out.
-  it.fails('sends the entry of an item an Update renamed, and leaves out one this device can’t find', () => {
+  it('sends the entry of an item an Update renamed, and leaves out one this device can’t find', () => {
     const items = [item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
     expect(levelGarbOf(garbPreview, items)).toEqual(['e-cord']);
   });
