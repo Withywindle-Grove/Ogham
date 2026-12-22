@@ -13,7 +13,7 @@ import { STILLED_HERON_RING, inventedPack } from './inventedPack.ts';
 import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
-  rule: 'private.gm_only_event, last in supabase/migrations/20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql, read by the policy "events: read what you may see"',
+  rule: 'private.gm_only_event, last in supabase/migrations/20261223040000_fix_1726_log_read_cost.sql, read by the policy "events: read what you may see"',
   test: 'supabase/tests/pack10b-category-sent-back.test.ts C1; supabase/tests/pack10b-fix3.test.ts G1, G2',
 };
 

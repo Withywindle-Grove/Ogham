@@ -41,7 +41,7 @@ export async function markAtRoom(db: Db, user: CurrentUser, campaignId: string, 
   const found = await loadBigMapLevels(db, campaignId, { pack });
   if (!found || found === 'none') return null;
   const level = found.levels[found.at];
-  const room = level?.rooms.find((r) => r.entryId === pack.entryId);
+  const room = level?.rooms.find((r) => r.entryId === found.entryId);
   const middle = room ? roomMiddle(room) : null;
   if (!level?.grid || !room || !middle) return null;
   const at: Square = [Math.floor(middle.x), Math.floor(middle.y)];

@@ -20,7 +20,7 @@ import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
-import { eventReadable, inGroupThen, revealedEvent } from './fakeDb/eventsRead.ts';
+import { eventReadable, hiddenTrap, inGroupThen, revealedEvent } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
 type Row = Record<string, unknown>;
@@ -8329,9 +8329,10 @@ class Query implements PromiseLike<Result> {
       return { data: rows.map((row) => ({ ...row })), error: null };
     }
     if (this.table === 'events') rows = rows.filter((event) => eventReadable(this.tables, event, this.me()));
-    // Like the access rules (M5 step 6): members read the public reminders and the revealed check results only.
+    // Like the access rules (M5 step 6): members read the public reminders and the revealed check results only, never a trap's answer whose
+    // trap the GM has not shown (#1193).
     if (this.table === 'reminders') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.is_public === true && !row.undone));
-    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone));
+    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone && !hiddenTrap(this.tables, row)));
     // Like the access rules (sf-7a): the GM alone reads a reveal's row (it names the hit); players' words come from revealed_words.
     if (this.table === 'check_reveals') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b): every member reads today's weather.
