@@ -70,6 +70,14 @@ export const giveFindSentence: LogSentence = (entry, { gm, names, named, item, p
   return find.to === null ? `${gm} put ${list} in the party stash${where}.` : `${gm} gave ${named(names.characters, find.to, 'a character')} ${list}${where}.`;
 };
 
+// Units of a thing destroyed at a place (M5 of the Scene build, #1659), the GM's log alone: "You destroyed Burnt letter, at
+// Old mill." and, for more than one, "Arrows ×3".
+export const destroyTreasureSentence: LogSentence = (entry, { gm, names, counted }) => {
+  const row = entry.main.after ?? entry.main.before ?? {};
+  const place = typeof row.place_id === 'string' ? names.placeNames?.get(row.place_id) : undefined;
+  return `${gm} destroyed ${counted(typeof row.name === 'string' ? row.name : 'something', row.qty)}${place ? `, at ${place}` : ''}.`;
+};
+
 // A find undone (K16b, pk-12; the GM's own Undo, public.undo_find): "Your GM took back <thing>, <coin>." Coin names its
 // amount only for a reader of the purse's change, as above. On the GM's own log "You took back …" (sitting C of loop 4,
 // ⚑ 10).

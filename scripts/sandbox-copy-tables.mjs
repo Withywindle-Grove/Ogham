@@ -52,6 +52,8 @@ export const COPY_TABLES = [
   'town_piece_shows',
   // M1 of the Scene build: the rows of a place's book text the GM has shown, after the places and the groups.
   'place_row_shows',
+  // M5 of the Scene build (#1659): what was destroyed at a place stays destroyed in the copy.
+  'place_units_gone',
   'travel_groups',
   'travel_group_secrets',
   'expedition_places',
@@ -79,6 +81,8 @@ export const COPY_TABLES = [
   'table_pins',
   'shop_stock',
   'hook_sends',
+  // M7 of the Scene build (#1658): the place each hook or rumour was given at.
+  'hook_send_places',
   'calls_seen',
   'notes',
   // The party XP not yet shared out, and each treasure's mark (LU2, #824): the pool the copy's GM shares next.
@@ -121,6 +125,10 @@ export const SKIP_TABLES = [
   'level_ups',
   // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
   'turn_actions',
+  // M7 of the Scene build (#1658): each player's own marks and Notes, one of a kind for each player. The copy folds every
+  // player into one account, so theirs would meet; and a mark names its send by an id the copy changes.
+  'player_marks',
+  'player_notes',
 ];
 
 /**

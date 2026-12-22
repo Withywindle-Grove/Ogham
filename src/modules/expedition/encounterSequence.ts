@@ -10,9 +10,9 @@
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { methodOfArea, type AreaFields } from './areas.ts';
-import { isPartOfDay } from './clock.ts';
-import { isPointToPoint, modeById, type Mode } from './modes.ts';
+import { isPointToPoint, settingModesFor, type Mode } from './modes.ts';
 import { readRow, rowLabel } from './tables.ts';
+import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 
 /** The step kinds the app has a sheet for (enc-13). */
 export const ENCOUNTER_KINDS = ['surprise', 'distance', 'initiative', 'actions'] as const;
@@ -152,13 +152,12 @@ export function readDistanceRoll(value: unknown): DistanceRoll | null {
 }
 
 /**
- * The distance's unit and numbers for the mode in play (enc-15, enc-23). The unit: the mode's `distanceUnit` as
- * written; else feet where the mode's step is a turn or shorter, yards where it is longer; the app's point to point
- * feet (in an Area, `distanceModeOf` hands this the Area's mode, EB3). The opening number is the roll's average and a
- * step its multiplier; no readable roll, empty and 1.
+ * The distance's unit and numbers for a mode (`distanceModeOf` hands this the one to read) and the way of exploring
+ * (enc-15, enc-23, SB1). The unit: the mode's `distanceUnit` as written; else feet in a Dungeon, yards elsewhere. The
+ * opening number is the roll's average and a step its multiplier; no readable roll, empty and 1.
  */
-export function distanceOf(mode: Mode): DistanceNumbers {
-  const unit = mode.distanceUnit ?? (isPointToPoint(mode) || mode.pace === 'turn' ? 'feet' : 'yards');
+export function distanceOf(mode: Mode, way: WayOfExploring = wayOfMethod(mode)): DistanceNumbers {
+  const unit = mode.distanceUnit ?? (way === 'dungeon' ? 'feet' : 'yards');
   const roll = readDistanceRoll(mode.distanceRoll);
   const surprised = readDistanceRoll(mode.distanceRollSurprised);
   return { unit, average: roll?.average ?? null, step: roll?.multiplier ?? 1, ...(surprised ? { whenSurprised: { average: surprised.average, step: surprised.multiplier } } : {}) };
@@ -177,23 +176,20 @@ export function distanceAfter(numbers: DistanceNumbers, surprise: string | null)
 }
 
 /**
- * The mode whose unit and roll the distance reads (EB3; spec encounter-loop-b, "The distance's unit"; elb-5, 69-7).
- * Where the party plays the app's Point to point and stands in an Area, the Area decides: the mode the Area is played by
- * (`methodOfArea`, EB1) where that is one of the setting's; else a `dungeon` Area keeps point to point's (the setting
- * has no turn-by-turn way), and any other Area takes the setting's longer way: its first mode stepped by more than a
- * turn, never a town's part of the day. With no such mode, or no Area, or a setting's own mode in play: `mode`, as built.
- * `modes` are the campaign's (`readExploration`). Pure.
+ * The mode whose unit and roll the distance reads (SB1; EB3, elb-5). The setting's own mode in play, where it suits the
+ * way of exploring. Else (Point to point, or a place explored another way) one of the setting's modes for that way: the
+ * one the Area is played by (`methodOfArea`) where it is among them, else the first. With none, `mode`. `modes` are the
+ * campaign's (`readExploration`). Pure.
  */
-export function distanceModeOf(mode: Mode, area: Pick<AreaFields, 'mode'> | null, modes: readonly Mode[]): Mode {
-  if (!isPointToPoint(mode) || !area) return mode;
-  const method = methodOfArea(area.mode, modes);
-  if (!isPointToPoint(method)) return modeById(modes, method) ?? mode;
-  if (area.mode === 'dungeon') return mode;
-  return modes.find((m) => !isPointToPoint(m) && m.pace === 'day' && !isPartOfDay(m.step.unit)) ?? mode;
+export function distanceModeOf(mode: Mode, way: WayOfExploring, area: Pick<AreaFields, 'mode'> | null, modes: readonly Mode[]): Mode {
+  if (!isPointToPoint(mode) && (mode.pace === 'turn') === (way === 'dungeon')) return mode;
+  const suited = settingModesFor(modes, way);
+  const played = methodOfArea(area?.mode, modes);
+  return suited.find((m) => m.id === played) ?? suited[0] ?? mode;
 }
 
 /** One step as the sheets read it; null when it has nothing to show. */
-function readStep(raw: Record<string, unknown>, i: number, mode: Mode, tables: readonly EncounterTable[]): EncounterStep | null {
+function readStep(raw: Record<string, unknown>, i: number, mode: Mode, way: WayOfExploring | undefined, tables: readonly EncounterTable[]): EncounterStep | null {
   const kind = text(raw.kind);
   const words = readRuleText(raw.text).value;
   const base = { id: text(raw.id) ?? `step-${i + 1}`, text: words, source: text(raw.source) };
@@ -202,7 +198,7 @@ function readStep(raw: Record<string, unknown>, i: number, mode: Mode, tables: r
     return heading || words ? { ...base, heading: heading ?? '', kind: 'other' } : null;
   }
   const heading = text(raw.name) ?? PLAIN_HEADINGS[kind];
-  if (kind === 'distance') return { ...base, heading, kind, distance: distanceOf(mode) };
+  if (kind === 'distance') return { ...base, heading, kind, distance: distanceOf(mode, way) };
   if (kind === 'actions') {
     const reaction = reactionOf(text(raw.tableId), tables);
     // With neither words nor a table, the step is left out (enc-14).
@@ -216,11 +212,12 @@ function readStep(raw: Record<string, unknown>, i: number, mode: Mode, tables: r
 /**
  * The steps of an encounter to show, in order (enc-13): the merged `encounterSequence` of the campaign's rules sets
  * (lowest first, as `setting.rulesSets`), each step read; with none in the stack, the four plain steps with no rule
- * words. A step the list leaves out is not shown. `tables` are the campaign's tables in play, top pack first.
+ * words. A step the list leaves out is not shown. `tables` are the campaign's tables in play, top pack first; `way` is
+ * how the group explores its place (absent: only the method is known).
  */
-export function encounterSequence(input: { rulesSets: readonly Record<string, unknown>[]; mode: Mode; tables: readonly EncounterTable[] }): EncounterStep[] {
+export function encounterSequence(input: { rulesSets: readonly Record<string, unknown>[]; mode: Mode; way?: WayOfExploring; tables: readonly EncounterTable[] }): EncounterStep[] {
   const said = mergedSteps(input.rulesSets) ?? ENCOUNTER_KINDS.map((kind) => ({ id: kind, kind }));
-  return said.flatMap((raw, i) => readStep(raw, i, input.mode, input.tables) ?? []);
+  return said.flatMap((raw, i) => readStep(raw, i, input.mode, input.way, input.tables) ?? []);
 }
 
 /** A piece of an encounter (a card's Detail row): a stat block or a person, with its entry's name and data when the packs have it. */

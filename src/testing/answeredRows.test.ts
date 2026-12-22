@@ -15,9 +15,11 @@ import { REQUEST_ENCOUNTER_CHECK_ROW_CASES } from './answeredRows/requestsEncoun
 import { SCENE_AND_CAMPAIGN_ROW_CASES } from './answeredRows/sceneAndCampaign.ts';
 import { DUNGEON_MAP_ROW_CASES } from './answeredRows/dungeonMaps.ts';
 import { DUNGEON_TURN_ROW_CASES } from './answeredRows/dungeonTurn.ts';
+import { PLAYER_MARK_ROW_CASES } from './answeredRows/playerMarks.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
 const CASES: RowCase[] = [
+  ...PLAYER_MARK_ROW_CASES,
   ...INVENTORY_ROW_CASES,
   ...CLOCK_AND_SESSION_ROW_CASES,
   ...CHARACTER_ROW_CASES,

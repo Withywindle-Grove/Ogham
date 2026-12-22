@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The reminder card and the GM's reminders on Scene (M5 step 6), clicked through like a person would, against the
 // stand-in database. Invented rules only.
-//   Gate check: a check every 2 turns prompts on turns 2, 4 and 6, with Hit and Miss, and on no other turn.
+//   Which turns a check falls due on is tested without a screen: src/modules/expedition/stepBrings.test.ts.
 //   The GM makes a reminder in a few taps; a reminder has Done, a check has Hit / Miss; Miss says when it's next due
 //   and its Undo puts the line back (the result is marked undone, never removed).
 //   + Modifier counts into the chance and is kept with the result.
@@ -118,30 +118,6 @@ async function nextTurn(user: ReturnType<typeof userEvent.setup>, modeName: stri
 const toastUndo = async (text: string) => within((await screen.findByText(text)).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
 
 describe('the reminder card (M5 step 6)', () => {
-  it('gate check: a check every 2 turns prompts on turns 2, 4 and 6, with Hit and Miss, and on no other turn', async () => {
-    const { gm, campaign } = table();
-    await madeReminder(campaign, gm);
-    const user = await openScene(gm, true);
-    await startExpedition(user);
-    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-    const prompted: number[] = [];
-    for (let turn = 1; turn <= 6; turn += 1) {
-      await user.click(screen.getByRole('button', { name: 'Next turn' }));
-      await screen.findByRole('heading', { name: `Dungeon, turn ${turn + 1}` });
-      // The check is an item in Notices (notices-for-the-gm), when it is due.
-      if (!(await notWaiting(user, 'Wandering check'))) {
-        const due = await openDue(user, 'Wandering check');
-        prompted.push(turn);
-        expect(due.getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
-        await user.click(due.getByRole('button', { name: 'Miss, Wandering check' }));
-        await waitFor(() => expect(card()).toBeNull());
-        await closePopUp(user);
-      }
-    }
-    expect(prompted).toEqual([2, 4, 6]);
-    expect(world.tables.check_results.map((r) => r.outcome)).toEqual(['miss', 'miss', 'miss']);
-  });
-
   // Purpose: the GM makes a reminder in a few taps, shown on the Reminders sheet with no toast (#1342); it comes due
   // with Done.
   it('the GM makes a reminder in a few taps, with no toast; it comes due with Done', async () => {
@@ -200,7 +176,10 @@ describe('the reminder card (M5 step 6)', () => {
     for (const name of ['Save the changes', 'Stop it']) iconFirst(sheet.getByRole('button', { name }));
   });
 
-  it('Miss says when the check is next due; its Undo puts the line back and marks the result undone', async () => {
+  // Purpose: a check that fell due has Hit and Miss and says when it is next due; Miss is recorded and takes the line
+  // off, and its Undo puts it back. Missed again, it is not waiting on the next turn, and is back with Hit and Miss on
+  // the turn it named. (Which turns a check falls due on: src/modules/expedition/stepBrings.test.ts.)
+  it('Miss says when the check is next due and takes the line off; its Undo puts the line back and marks the result undone; missed again, the check comes back on the turn it named, not before', async () => {
     const { gm, campaign } = table();
     await madeReminder(campaign, gm);
     const user = await openScene(gm, true);
@@ -213,31 +192,28 @@ describe('the reminder card (M5 step 6)', () => {
     expect(due.getByText('Roll 1d6, on 1')).toBeTruthy();
     // Counted as the strip counts (m5b-2 Departures item 9): due on turn 3, every 2 turns, so next on the strip's turn 5.
     expect(due.getByText('next at turn 5')).toBeTruthy();
+    expect(due.getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
     await user.click(due.getByRole('button', { name: 'Miss, Wandering check' }));
-    await user.click(await toastUndo('Wandering check: a miss, next at turn 5'));
-    expect((await openDue(user, 'Wandering check')).getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
+    const undo = await toastUndo('Wandering check: a miss, next at turn 5');
+    await waitFor(() => expect(card()).toBeNull());
+    expect(world.tables.check_results.map((r) => r.outcome)).toEqual(['miss']);
+    await user.click(undo);
+    const again = await openDue(user, 'Wandering check');
+    expect(again.getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
     expect(world.tables.check_results[0]!.undone).toBe(true);
-  });
 
-  // Bug fix (2026-11-03, m5b-2 Departures item 9): "next at turn N" counted one lower than the strip.
-  it('a check that says "next at turn 5" falls due when the strip reads turn 5', async () => {
-    const { gm, campaign } = table();
-    await madeReminder(campaign, gm);
-    const user = await openScene(gm, true);
-    await startExpedition(user);
-    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
-    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'Dungeon, turn 3' });
-    const due = await openDue(user, 'Wandering check');
-    expect(due.getByText('next at turn 5')).toBeTruthy();
-    await user.click(due.getByRole('button', { name: 'Miss, Wandering check' }));
+    await user.click(again.getByRole('button', { name: 'Miss, Wandering check' }));
+    await waitFor(() => expect(card()).toBeNull());
     await closePopUp(user);
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'Dungeon, turn 4' });
+    await nextTurn(user, 'Dungeon', 4);
+    // The step's answer, not the heading shown at the tap: what the turn brought is waiting by then.
+    await screen.findByText('The Mustering Field, turn 4, nothing due.');
     expect(await notWaiting(user, 'Wandering check')).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    await screen.findByRole('heading', { name: 'Dungeon, turn 5' });
-    expect((await openDue(user, 'Wandering check')).getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
+    await closePopUp(user);
+    await nextTurn(user, 'Dungeon', 5);
+    const back = await openDue(user, 'Wandering check');
+    expect(back.getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
+    expect(back.getByRole('button', { name: 'Miss, Wandering check' })).toBeTruthy();
   });
 
   it('+ Modifier counts into the chance and is kept with the result; Hit reads the row from the table typed', async () => {

@@ -13,6 +13,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Mode } from './modes.ts';
+import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 import { durationFigures, readDuration, type DurationFigure } from './effects.ts';
 import { STATUS_TONES } from './statusLook.ts';
 import { showTimer, type StatusTimer, type TimerShown } from './statusTimer.ts';
@@ -745,7 +746,7 @@ export interface RestNow {
   every: number;
   /** Rest fell due at the start of this step (the step right after each `every` since the expedition began). */
   due: boolean;
-  /** "Rest this turn" in turn modes, "Rest today" in day modes. */
+  /** "Rest this turn" in a Dungeon, "Rest today" elsewhere (SB1). */
   button: string;
   /** "Resting this turn" / "Resting today". */
   resting: string;
@@ -753,15 +754,15 @@ export interface RestNow {
   condition: string | null;
 }
 
-/** The mode's rest rule now; null when the mode has none (or its length can't be read). */
-export function restNow(mode: Mode | null, units: TimeUnits, startedAt: number, now: number, stepSeconds: number | null): RestNow | null {
+/** The mode's rest rule now, worded for the way of exploring; null when the mode has none (or its length can't be read). */
+export function restNow(mode: Mode | null, units: TimeUnits, startedAt: number, now: number, stepSeconds: number | null, way: WayOfExploring | null = mode && wayOfMethod(mode)): RestNow | null {
   if (!mode?.rest) return null;
   const every = toSeconds(mode.rest.every, units);
   if (!every || every <= 0) return null;
   const since = now - startedAt;
   const step = stepSeconds && stepSeconds > 0 ? stepSeconds : every;
   const due = since >= every && since % every < Math.min(step, every);
-  const day = mode.pace === 'day';
+  const day = way !== 'dungeon';
   return { every, due, button: day ? 'Rest today' : 'Rest this turn', resting: day ? 'Resting today' : 'Resting this turn', condition: mode.rest.condition };
 }
 

@@ -8,6 +8,7 @@ import { loadShownBookRows } from './bookRowShows.ts';
 import { loadPlayersKnowledge, loadPlayersPlaceCards } from './placeKnowledge.ts';
 import { loadLastShownPlaces, loadScenePlaces, loadShownPlaces } from './placePlay.ts';
 import { loadPlayersCheck, loadPlayersRules } from './placeRules.ts';
+import { loadSendPlaces } from './playerMarks.ts';
 import { loadSceneTownParts } from './townParts.ts';
 import { loadSceneTowns } from './townPlaces.ts';
 
@@ -34,6 +35,7 @@ const LOADERS: [string, (db: Db, campaignId: string, asPlayer?: string) => Promi
   ['loadSceneTowns', loadSceneTowns],
   ['loadSceneTownParts', loadSceneTownParts],
   ['loadShownBookRows', loadShownBookRows],
+  ['loadSendPlaces', loadSendPlaces],
 ];
 
 describe("the players' reads as a named player (C15f)", () => {

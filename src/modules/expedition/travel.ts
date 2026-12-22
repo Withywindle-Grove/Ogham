@@ -13,6 +13,7 @@ import { iconForCheck, triggeredPrompts, type Position } from './eventChecks.ts'
 import type { ExplorationRules, Mode, Terrain, WeatherTag } from './modes.ts';
 import type { Forced, Route, Travel } from './wildPack.ts';
 import type { TownSwitches } from './townSwitches.ts';
+import { wayOfMethod } from './wayOfExploring.ts';
 
 /** How the party travels (S3). */
 export type Pace = 'foot' | 'riding' | 'cart';
@@ -103,10 +104,10 @@ export type WeatherTags = Readonly<Record<string, WeatherTag>>;
 
 /**
  * The weather tags that apply in a mode (07 `weather.tags`, read once by modes.ts `readWeather`): the mode's own
- * weather block, else the rules set's default for day-by-day modes, as the weather card uses (procedure.ts).
+ * weather block, else the rules set's default outside a Dungeon, as the weather card uses (procedure.ts).
  */
-export function weatherTagsFor(mode: Pick<Mode, 'weather' | 'pace'>, rules: Pick<ExplorationRules, 'weather'> | null): WeatherTags {
-  return (mode.weather ?? (mode.pace === 'day' ? rules?.weather : null))?.tags ?? {};
+export function weatherTagsFor(mode: Pick<Mode, 'id' | 'pace' | 'forArea' | 'weather'>, rules: Pick<ExplorationRules, 'weather'> | null): WeatherTags {
+  return (mode.weather ?? (wayOfMethod(mode) === 'dungeon' ? null : rules?.weather))?.tags ?? {};
 }
 
 /** Today's budget with its breakdown (S3). With no number to start from, the total is 0 and `ask` says why. */

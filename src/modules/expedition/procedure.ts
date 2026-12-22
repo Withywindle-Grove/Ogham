@@ -16,12 +16,13 @@ import { toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import { endingOnJump, type Effect } from './effects.ts';
 import { hourTrack, type Pip, type TrackEvent } from './hourTrack.ts';
 import { burnOnJump, firstToRunOut, type Lit } from './light.ts';
-import { campOf, isPointToPoint, optionOn, terrainOf, type Check, type ExplorationRules, type Icon, type Mode, type Step, type Weather } from './modes.ts';
+import { campOf, optionOn, terrainOf, type Check, type ExplorationRules, type Icon, type Mode, type Step, type Weather } from './modes.ts';
 import { dueOnJump, mergeDue, nextAfter, occurrences, type Due, type Schedule } from './schedule.ts';
 import { tickTimer, type StatusTimer } from './statusTimer.ts';
 import { runsNow, type TownSwitches } from './townSwitches.ts';
 import { usableActivities, type Usable } from './activities.ts';
 import type { PartyMember } from './partyModifiers.ts';
+import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 
 export interface Situation {
   /** The season (from the calendar, or set by the GM) and the special seasons switched on, by id. */
@@ -69,6 +70,8 @@ export interface Situation {
 export interface Expedition {
   rules: ExplorationRules;
   mode: Mode;
+  /** How the group explores its place (`wayOfExploring`); absent where only the method is known (`wayOfMethod`). */
+  way?: WayOfExploring;
   units: TimeUnits;
   /** Where the campaign clock was when the expedition began (checks and rest count from here). */
   startedAt: number;
@@ -178,17 +181,18 @@ function stepIcons(mode: Mode, modes: readonly Mode[]): Map<string, Icon> {
 }
 
 /**
- * The mode's weather block: its own, else the rules set's default for day-by-day modes; null when there's none.
- * Point to point takes the setting's day weather whatever its unit, rolled at that block's own pace, once a day
- * unless the setting says otherwise (ruled 2026-11-18, the point-to-point plan's flag 10).
+ * The mode's weather block: outside a Dungeon its own, else the rules set's default; in one only a dungeon mode's own
+ * (SB1); null when there's none.
+ * Point to point has none of its own, so it takes the setting's day weather whatever its unit, rolled at that block's
+ * own pace, once a day unless the setting says otherwise (ruled 2026-11-18, the point-to-point plan's flag 10).
  */
-function weatherBlock(expedition: Pick<Expedition, 'mode' | 'rules'>): Weather | null {
-  if (isPointToPoint(expedition.mode)) return expedition.rules.weather;
-  return expedition.mode.weather ?? (expedition.mode.pace === 'day' ? expedition.rules.weather : null);
+function weatherBlock({ mode, rules, way = wayOfMethod(mode) }: Pick<Expedition, 'mode' | 'rules' | 'way'>): Weather | null {
+  if (way !== 'dungeon') return mode.weather ?? rules.weather;
+  return wayOfMethod(mode) === 'dungeon' ? mode.weather : null;
 }
 
-/** The weather that applies: the mode's own, else the rules set's default for day-by-day modes, when its option is on. */
-export function weatherFor(expedition: Pick<Expedition, 'mode' | 'rules' | 'situation'>): Weather | null {
+/** The weather that applies: the mode's own, else the rules set's default outside a Dungeon, when its option is on. */
+export function weatherFor(expedition: Pick<Expedition, 'mode' | 'rules' | 'situation' | 'way'>): Weather | null {
   const weather = weatherBlock(expedition);
   return weather && optionOn(weather.onlyWithOption, expedition.situation?.choices ?? {}) ? weather : null;
 }

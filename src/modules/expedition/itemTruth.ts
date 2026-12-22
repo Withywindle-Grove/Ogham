@@ -9,7 +9,7 @@
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult } from '../../core/commands.ts';
 import type { LogEvent } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
-import { rowKey } from './findSend.ts';
+import { findOf, rowKey } from './findSend.ts';
 import type { HoardRow } from './hoard.ts';
 import { pieceShowOf } from './placePlay.ts';
 import { itemTruthSentence } from './placeLog.ts';
@@ -54,7 +54,7 @@ export function heldLinesOf(events: readonly LogEvent[], placeId: string, entry:
   const out: string[] = [];
   for (const lines of byRequest.values()) {
     if (lines.some((e) => reverted.has(e.id))) continue;
-    const find = lines.map(findRows).find((f) => f !== null && f.placeId === placeId);
+    const find = lines.map(findOf).find((f) => f !== null && f.placeId === placeId);
     if (!find) continue;
     const things = find.rows.filter((r) => r.endsWith(':thing'));
     const at = things.indexOf(wanted);
@@ -64,18 +64,6 @@ export function heldLinesOf(events: readonly LogEvent[], placeId: string, entry:
     if (line) out.push(line);
   }
   return out;
-}
-
-/** The place and rows a send's GM-only line carries (its reason), or null for any other line. */
-function findRows(event: LogEvent): { placeId: string; rows: string[] } | null {
-  if (!event.reason?.startsWith('{')) return null;
-  try {
-    const find = (JSON.parse(event.reason) as { find?: Record<string, unknown> }).find;
-    if (!find || typeof find.placeId !== 'string') return null;
-    return { placeId: find.placeId, rows: Array.isArray(find.rows) ? find.rows.filter((r): r is string => typeof r === 'string') : [] };
-  } catch {
-    return null;
-  }
 }
 
 /**

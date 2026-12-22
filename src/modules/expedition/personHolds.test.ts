@@ -467,13 +467,18 @@ describe('Send all (FX3-11; fx3-12, fx3-14, elb-8)', () => {
   });
 
   // Purpose: one send carries each thing (by its library entry, else its words) with its count, her coin added up by
-  // coin (whole numbers), a lump as a thing by its words (its worth never sent), and every row's key for the log.
-  it('makes one send of all her rows', () => {
+  // coin (whole numbers), a lump as a thing by its words (its worth never sent), and every row's key with its units for
+  // the log; a part of a row (#1659) sends that many of it, and a row none of which goes is left out.
+  it('makes one send of all her rows, or of a part of them', () => {
     expect(heldSendOf([lantern, oil, purse, more, rings])).toEqual({
       things: [{ libraryEntryId: 'entry-lantern', qty: 1 }, { name: 'Oil flask', qty: 999 }, { name: 'A string of rings', qty: 1 }],
       coins: { heron: 242 },
-      rows: [lantern.key, oil.key, purse.key, more.key, rings.key],
+      rows: [
+        { key: lantern.key, qty: 1, of: 1 }, { key: oil.key, qty: 999, of: 999 }, { key: purse.key, coin: 'heron', qty: 240, of: 240 },
+        { key: more.key, coin: 'heron', qty: 2, of: 2 }, { key: rings.key, qty: 1, of: 1 },
+      ],
     });
+    expect(heldSendOf([lantern, oil], (units) => (units.of > 1 ? 4 : 0))).toEqual({ things: [{ name: 'Oil flask', qty: 4 }], coins: {}, rows: [{ key: oil.key, qty: 4, of: 999 }] });
     expect(heldSendOf([])).toEqual({ things: [], coins: {}, rows: [] });
   });
 
@@ -514,7 +519,7 @@ describe('her held bundles (KG-6, P-7)', () => {
     const herons = [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons' }];
     const holds = personHolds(sedge([{ itemId: 'reed-arrow' }, { text: 'A pouch of odd coin', coins: { zz: 7 } }]), [arrows], ORDER)!;
     const rows = heldStates(holds, new Map(), herons);
-    expect(heldSendOf(rows)).toEqual({ things: [{ libraryEntryId: 'lib-reed-arrow', qty: 10 }], coins: {}, rows: rows.map((r) => r.key) });
+    expect(heldSendOf(rows)).toEqual({ things: [{ libraryEntryId: 'lib-reed-arrow', qty: 10 }], coins: {}, rows: [{ key: rows[0]!.key, qty: 10, of: 10 }, rows[1]!.key] });
     expect(personHolds(sedge([]), [arrows], ORDER)).toBeNull();
     const nothing = personHolds(sedge([{ itemId: 'lost-oar' }]), [arrows], ORDER)!;
     expect(carriesAnything(nothing)).toBe(false);

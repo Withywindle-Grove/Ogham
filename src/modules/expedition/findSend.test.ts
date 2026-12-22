@@ -8,7 +8,8 @@ import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames, type LogEvent } from '../../core/events.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { HoardRow } from './hoard.ts';
-import { giveFind, MAX_SEND_PIECES, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, TOO_MANY_WORDS, undoFind } from './findSend.ts';
+import { giveFind, goneUnits, MAX_SEND_PIECES, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, TOO_MANY_WORDS, undoFind } from './findSend.ts';
+import { leftOf, type RowUnits } from './hoardUnits.ts';
 
 const registry = createAppRegistry();
 
@@ -61,14 +62,29 @@ describe('what a hoard sends (K16a rows to K16b)', () => {
   ];
 
   // Purpose: the rows chosen become one send: a known item by its library entry, a one-off by its words, every coin
-  // row's coins added together (an odd coin word sends the coin it is read as), and each row named by its key.
-  it('turns chosen rows into things, coins and row keys', () => {
+  // row's coins added together (an odd coin word sends the coin it is read as), and each row named by its key with all
+  // of its units (M5 of the Scene build).
+  it('turns chosen rows into things, coins and rows with their units', () => {
     expect(sendOf(rows, new Map([['moon-opal', 'entry-opal']]))).toEqual({
       things: [{ libraryEntryId: 'entry-opal', qty: 1 }, { name: 'A silver hook', qty: 1 }],
       coins: { heron: 240 },
-      rows: ['0:coin', '1:coin', '2:thing', '3:thing'],
+      rows: [{ key: '0:coin', coin: 'heron', qty: 40, of: 40 }, { key: '1:coin', coin: 'heron', qty: 200, of: 200 }, { key: '2:thing', qty: 1, of: 1 }, { key: '3:thing', qty: 1, of: 1 }],
     });
     expect(rows.map(rowKey)).toEqual(['0:coin', '1:coin', '2:thing', '3:thing']);
+  });
+
+  // Purpose (#1659): a part of a stack sends that many and says of how many; never more than the row has; a row none of
+  // which goes is left out; a coin row that holds no coin is named by its key alone.
+  it('sends a part of each row', () => {
+    const arrows: HoardRow = { ...(rows[3] as Extract<HoardRow, { kind: 'thing' }>), entry: 4, text: 'Reed arrows', qty: 12 };
+    const part = (n: number) => sendOf([arrows, rows[0]!], new Map(), () => n);
+    expect(part(5)).toEqual({
+      things: [{ name: 'Reed arrows', qty: 5 }], coins: { heron: 5 },
+      rows: [{ key: '4:thing', qty: 5, of: 12 }, { key: '0:coin', coin: 'heron', qty: 5, of: 40 }],
+    });
+    expect(part(999)).toMatchObject({ things: [{ qty: 12 }], coins: { heron: 40 } });
+    expect(part(0)).toEqual({ things: [], coins: {}, rows: [] });
+    expect(sendOf([{ ...(rows[0] as Extract<HoardRow, { kind: 'coin' }>), coins: {} }], new Map()).rows).toEqual(['0:coin']);
   });
 
   // Purpose: a known item whose library entry isn't on this device goes as a one-off by its words, never dropped.
@@ -102,6 +118,28 @@ describe('"Sent to <Name>", read from the log', () => {
       '3:thing': { to: null, eventId: 'e2', seq: 2 },
     });
     expect(sentRows([], 'stair').size).toBe(0);
+  });
+
+  // Purpose (#1659): what is left of a row is what it has, less the live sends' units and the units destroyed here; an
+  // undone send and another place's rows count for nothing, a held thing counts wherever it was sent from, a row sent
+  // before counts were kept is all gone, and a count lowered by a pack update never reads below 0.
+  it('reads what is left of each row', () => {
+    const gm = (id: string, request: string, placeId: string, units: RowUnits[], rows = units.map((u) => u.key)) =>
+      event(id, request, { find: { to: 'wren', placeId } }, { targetTable: 'places', after: { learned: [], rows, units } });
+    const gone = goneUnits(
+      [
+        gm('e1', 'r1', 'stair', [{ key: '2:thing', qty: 5, of: 12 }, { key: '0:coin', coin: 'heron', qty: 10, of: 40 }]),
+        gm('e2', 'r2', 'stair', [{ key: '2:thing', qty: 4, of: 12 }]),
+        event('e3', 'r3', null, { type: 'find.undo', revertsEventId: 'e2', after: null }),
+        gm('e4', 'r4', 'weir', [{ key: '2:thing', qty: 6, of: 12 }, { key: 'held:sedge:oil', qty: 1, of: 3 }]),
+        event('e5', 'r5', { find: { to: 'wren', placeId: 'stair', rows: ['7:thing'] } }),
+      ],
+      [{ placeId: 'stair', key: '2:thing', qty: 1 }, { placeId: 'weir', key: '3:thing', qty: 1 }],
+      'stair',
+    );
+    const left = (key: string, of: number, coin?: string) => leftOf(gone)({ key, qty: of, of, ...(coin ? { coin } : {}) });
+    expect([left('2:thing', 12), left('0:coin', 40, 'heron'), left('0:coin', 40, 'bit'), left('held:sedge:oil', 3), left('3:thing', 2)]).toEqual([6, 30, 40, 2, 2]);
+    expect([left('7:thing', 9), left('2:thing', 4)]).toEqual([0, 0]);
   });
 });
 

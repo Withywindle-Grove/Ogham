@@ -4,13 +4,15 @@
 // hid; the picture its piece (the one taken off, when it is taken off); the map its place, and its share the map's copy;
 // a rule's switch its switch row; a section's share its share row; a town's list the town's row; the town switches the
 // campaign's row; Open the way the way's row; a magic item's truth the piece's show; an eye on a row of a place's book
-// text the row's record for the group (#1657). Every name is invented (hard rule 2).
+// text the row's record for the group (#1657); Destroy the record of the units gone (#1659). Every name is invented
+// (hard rule 2).
 import { setKnowledgeShare } from '../../modules/expedition/placeKnowledge.ts';
 import { setPlaceMap, shareMap } from '../../modules/expedition/placeMap.ts';
 import { moveOn, openWay } from '../../modules/expedition/placeMove.ts';
 import { setPlacePicture } from '../../modules/expedition/placePicture.ts';
 import { addPiece, editPiece, hideAllPieces, hidePiece, removePiece, setPlace, showPiece, toPlace } from '../../modules/expedition/placePlay.ts';
 import { setCheckInForce, setRuleEye } from '../../modules/expedition/placeRules.ts';
+import { destroyTreasure } from '../../modules/expedition/hoardUnits.ts';
 import { showItemTruth } from '../../modules/expedition/itemTruth.ts';
 import { toClock } from '../../modules/expedition/play.ts';
 import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.ts';
@@ -210,4 +212,8 @@ export const PLACE_ROW_CASES: RowCase[] = [
     pieceOf(w, 'piece-truth', 'place-mill', { kind: 'other', lead: 'The Drowned Lamp', body: 'It burns under water.' });
     return { campaignId: w.campaignId, row: { id: visit }, piece: { id: 'piece-truth' }, lines: [] };
   }, { table: 'piece_shows' }),
+  rowCase('the GM destroys a thing found at a place', destroyTreasure, 'gm', (w) => {
+    placeOf(w, 'place-mill');
+    return { campaignId: w.campaignId, placeId: 'place-mill', units: { key: '0:thing', qty: 1, of: 2 }, name: 'Damp letter' };
+  }, { table: 'place_units_gone' }),
 ];
