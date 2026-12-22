@@ -382,7 +382,7 @@ The words "reading N" point to the table "Readings on dungeon movement" at the e
   - The levels, the eye and the close button stand 8 px apart: a tap that slips off the close button must not show the level to the players. Up to three level names wrap on two lines at most. When a name needs a third line, or the names do not fit, the group slides as with more than three (97-H52). It opens with the current level in the middle, clear of the faded edges.
   - The map and the key scroll together between the head line and the foot, which stay in view. A hair rule stands over the foot; the head gets one under it once the page has scrolled. A drag that starts on the map moves the map or draws a plan, and never scrolls the sheet. So the map leaves at least two rows of the key in view, on a short phone too (not drawn).
   - At Fit the whole level stands above the zoom buttons, and they cover none of it. − and + are 48 px.
-  - **Words on the map are 14 px, at any zoom:** a room's number, the S of a secret door, the letter in a circle. The marker is drawn about 28 px wide. (Drawn to the map's scale, a number was 8 px.) A number that would lie under a circle or a line stands beside it in the same room.
+  - **Words on the map are 14 px, at any zoom:** a room's number, the S of a secret door, the letter in a circle. The marker is drawn about 28 px wide, at any zoom too. (Drawn to the map's scale, a number was 8 px.) A number that would lie under a circle or a line stands beside it in the same room.
   - A long name in the key wraps, with 4 px above and under it. The whole row of Players' view and of Familiar ground is the switch.
   - Buttons that do not fit side by side at a larger text size go to the next line, whole (not drawn).
 - **On every device** (Claude's; they follow from `docs/06-screens-and-design.md`):
@@ -459,7 +459,7 @@ The words "reading N" point to the table "Readings on dungeon movement" at the e
 - **What it shows** (97-P31). As built: the explored and shown parts, the levels visited or shown, their own marker, no key, no trap, no hidden word. What a move clears follows the same rule (dxa-10), with the doors of SB21.
 - **Doors have two looks** (pts-24): open (open or broken) and shut (locked, stuck, blocked). A secret door shows only after Reveal.
 - **A room has its number** once the party has entered it (pts-26). A room that the GM only showed has a shape and no number. This changes "no room number" of `dungeon-maps.md`.
-- **On a phone** (97-Q14 to 97-Q16; Claude's): the sizes and the zoom buttons are those of SB20.
+- **On a phone** (97-Q14 to 97-Q16; Claude's): the sizes and the zoom buttons are those of SB20. SB20's "On every device" lines hold on the players' map too.
 - **A line is a suggestion** (pts-8, pts-11, pts-12). A player drags a line from the marker. With no line there is no foot (97-P31). With one the foot reads as the GM's, but it never says that the line stops, or where; the buttons are Clear and "Suggest to Caller" (pts-30; 97-P32). The caller gets the tile of 97-P17; a tap opens the map with the line in the warning colour and the player's circle at its end (97-P33).
   - "Suggest to GM" passes the line on. A drag of the caller's own replaces it, in the accent. "Not now" drops it; the player gets no message.
   - After sending, the foot reads "Suggested to GM", with one button, "Take back" (pts-30; 97-P34).
@@ -660,7 +660,7 @@ Francis was told readings 1 to 9 on 2026-12-22, and has not answered them. Readi
 | 14 | A room that the party only walks through counts as entered, and gets its number | SB21 |
 | 15 | The rows of the door table that no ruling names, and the two Lock rules marked there. He read the table and did not object | SB21 |
 | 16 | A player who draws a line to a stair says aloud whether up or down | SB23 |
-| 17 | A tap on a square draws the shortest way, round shut doors; Undo and roll back give the plan back; no book icon where the pack has no such rule | SB20, SB21 |
+| 17 | A tap on a square draws the shortest way, round shut doors; a tap within a door's 44 px area picks the door and not the square under it; Undo and roll back give the plan back; no book icon where the pack has no such rule | SB20, SB21 |
 
 **The pictures.** Nothing of the dungeon map waits for Francis's yes: he approved the last frames and the parts that were not drawn before (pts-29 to pts-35).
 
