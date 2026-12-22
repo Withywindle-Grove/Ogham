@@ -21,6 +21,9 @@
 //   a secret condition's true name "Marsh lure Q7S####"           its name shown (`shown` holds `name`)
 //   its secret effect              "Q7T#### follows the lights."  never (never shown here)
 //   its condition id               "lure-q7r####"                 back on the status only once nothing is hidden: never here
+//   a level's garb's charges       1907640137                     never (the GM's hidden charges; the one whole number)
+//   a trap's answer                "Q7A####"                      never here (its hazard is never shown)
+// A GM's note on a hidden line carries the true name of its sequence (#1631), so it is told when the name is.
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -36,13 +39,22 @@
 //      found where it is told; each kind that is never told is found by the GM's sweep; and the plain sequences end with
 //      exactly their facts told ("tell": the name and the spark; "tell > spark": the name; "all > hide": the power; "added
 //      only", "tell > hide" and a status only put on: nothing), else a sweep that reads nothing, or a told test that
-//      excuses too much, would pass S1.
+//      excuses too much, would pass S1. Each sequence of its own (#1631) ran to its end, and the GM's sweep finds what it
+//      holds.
+//
+// The sequences of their own (#1631), one each, not an order of steps, and never told:
+//   homebrew   a homebrew item masked only by `startsUnidentified`, saved, changed and deleted (#1584);
+//   update     a pack with two such items, updated: one changed, one left out, one added (#1584);
+//   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356);
+//   trap       a trap's answer, its hazard never shown, with a GM's note on its line, read after Downtime began (#1193).
+// And after each tell and each show, the GM notes that step's own log line with the sequence's true name (#1585).
 //
 // How it runs: each sequence works on its own item or status, so the sequences run side by side (four at once) and one
 // sweep at the end reads each sequence's final state (the same as a sweep after each one: no sequence touches another's
 // rows, and each shorter order is a sequence of its own). A step the database refuses (an Undo once a line changed
 // since, say) ends its sequence there; its prefix is checked as its own sequence. A fact told on any line of a sequence
-// is that sequence's: the lines of one item share its canaries.
+// is that sequence's: the lines of one item share its canaries. The level's garb runs before the expedition starts, the
+// homebrew and the update after the side-by-side ones, and the trap last, as it ends the expedition and starts Downtime.
 //
 // Adding a secret or an action: add one row to ITEM_ACTIONS or STATUS_ACTIONS (its step and its check), or one
 // canary to CANARIES with its told test (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
@@ -56,15 +68,21 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { addNote } from '../../src/core/notes.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
+import { confirmLevel, giveLevel } from '../../src/modules/characters/levelUpData.ts';
 import { useCharge } from '../../src/modules/inventory/charges.ts';
 import { addItem, moveItem, removeItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
-import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { setPlace } from '../../src/modules/expedition/placePlay.ts';
+import { endExpedition, startDowntime, startExpedition } from '../../src/modules/expedition/play.ts';
+import { recordCheck } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
+import { trapKey } from '../../src/modules/expedition/traps.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
-import { importPack } from '../../src/modules/library/library.ts';
+import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
+import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
@@ -118,6 +136,8 @@ const CANARIES = {
   S: { of: 'status', what: "a secret condition's true name", told: 'status' },
   T: { of: 'status', what: "a secret condition's secret effect", told: 'never' },
   R: { of: 'status', what: "a secret condition's id", told: 'never' },
+  X: { of: 'item', what: "a level's garb's hidden charges", told: 'never' },
+  A: { of: 'item', what: "a trap's answer", told: 'never' },
 } satisfies Record<string, { of: 'item' | 'status'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
 const KINDS = Object.keys(CANARIES) as Kind[];
@@ -126,7 +146,9 @@ const ITEM_KINDS = KINDS.filter((kind) => CANARIES[kind].of === 'item');
 /** The kinds a sequence can tell, and the kinds it never tells. */
 const TOLD_KINDS = KINDS.filter((kind) => toldOf(kind) !== 'never');
 const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
-const FIND = /Q7([NPDGST])(\d{4})|magic-q7c(\d{4})|lure-q7r(\d{4})/gi;
+/** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
+const CHARGES = 1_907_640_137;
+const FIND = new RegExp(`Q7([NPDGSTA])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /**
  * A rules set's own list of item categories names each category by its id ({"id":"magic-q7c0001","name":"Grey rods",…}):
  * players read the rules sets (07, rulesSets), and that list says no line is magic. Only that shape is taken out before
@@ -227,11 +249,15 @@ function dayOrNight(): ItemAction[][] {
 }
 const ITEM_ORDERS = dayOrNight();
 const STATUS_ORDERS = statusOrders(3);
+/** The sequences of their own (#1631): their numbers come after the item orders'. */
+const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3 };
 
 // ---- The world -------------------------------------------------------------------------------------------------------
 
 let packId = '';
 let statusPackId = '';
+/** The packs of the sequences of their own. */
+const ownPackIds: string[] = [];
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -253,7 +279,11 @@ function itemPack(count: number) {
         {
           id: 'canary-rules',
           name: 'Canary rules',
-          itemCategories: indexes.map((i) => ({ id: itemWords(i).category, name: 'Grey rods', singular: 'Grey rod', unidentified: true })),
+          // "trinket" is a plain category: an item in it is masked only by what the item itself says.
+          itemCategories: [
+            ...indexes.map((i) => ({ id: itemWords(i).category, name: 'Grey rods', singular: 'Grey rod', unidentified: true })),
+            { id: 'trinket', name: 'Trinkets', singular: 'Trinket' },
+          ],
         },
       ],
       items: indexes.map((i) => ({
@@ -313,6 +343,18 @@ async function eventOf(requestId: string, targetId: string, table?: string) {
   const rows = must(await query.order('seq', { ascending: false }).limit(1)) as { id: string; actor_user_id: string }[];
   return rows[0] ?? null;
 }
+/**
+ * The GM's note, holding a true name, on a log line of a step just made (#1585). A step with no line there fails loudly,
+ * unless it is a `repeat` (told again what was told already, it may change nothing and log nothing).
+ */
+async function noteOn(requestId: string, targetId: string, table: string, text: string, repeat = false) {
+  const line = await eventOf(requestId, targetId, table);
+  if (!line && repeat) return;
+  if (!line) throw new Error(`no log line on ${table} to note: ${text}`);
+  const noted = await as(world.gm, addNote, { campaignId: world.campaignId, text, annotatesEventId: line.id }, crypto.randomUUID());
+  if (!noted.ok) throw new Error(`noting the line of ${text}: ${noted.message}`);
+  count(`${table} note`);
+}
 const personOf = (userId: string) => [world.gm, world.playerA, world.playerB].find((p) => p.id === userId) ?? world.gm;
 
 async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
@@ -332,6 +374,7 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
     }
   };
   await read();
+  let noted = false;
   let last: { requestId: string; target: string } | null = null;
   for (const action of order) {
     const lines = new Map((await linesOf(entryId, known)).map((l) => [l.id, l]));
@@ -388,6 +431,10 @@ async function runItem(index: number, order: ItemAction[]): Promise<Outcome> {
       break;
     }
     count(`item ${action}`);
+    if (action === 'tell' || action === 'all') {
+      await noteOn(requestId, target, 'inventory_lines', itemWords(index).name, noted);
+      noted = true;
+    }
     last = { requestId, target };
     await read();
   }
@@ -410,6 +457,7 @@ async function runStatus(index: number, order: StatusAction[]): Promise<Outcome>
     return rows[0] ? (rows[0].shown ?? []).includes('name') : null;
   };
   let told = (await shown()) ?? false;
+  let noted = false;
   let last: { requestId: string; table: string } | null = null;
   for (const action of order) {
     const requestId = crypto.randomUUID();
@@ -440,12 +488,106 @@ async function runStatus(index: number, order: StatusAction[]): Promise<Outcome>
       break;
     }
     count(`status ${action}`);
+    if (action === 'show') {
+      await noteOn(requestId, statusId, 'character_statuses', words.name, noted);
+      noted = true;
+    }
     last = { requestId, table };
     const now = await shown();
     if (now !== null) told = now;
   }
   if (told) outcome.told.add('S');
   return outcome;
+}
+
+// The sequences of their own (#1631): each runs its steps once and must reach its end; none tells a player anything.
+const own = (index: number, order: string, stoppedAt: string | null = null): Outcome => ({ index, kind: 'item', order, told: new Set(), stoppedAt });
+/** Runs a step that must succeed. */
+async function did<I, T, O>(person: Person, command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<O> {
+  const done = await as(person, command, input, crypto.randomUUID());
+  if (!done.ok) throw new Error(done.message);
+  return done.value;
+}
+function ownPack(name: string, version: string, parts: Record<string, unknown>) {
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name, version }, ...parts }));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+async function attachOwn(pack: ReturnType<typeof ownPack>): Promise<string> {
+  const id = await imported(pack);
+  ownPackIds.push(id);
+  await did(world.gm, attachPack, { campaignId: world.campaignId, packId: id });
+  return id;
+}
+
+/** A homebrew item masked only by `startsUnidentified`: saved, one plain field changed, deleted (#1584). */
+async function runHomebrew(): Promise<Outcome> {
+  const { name, description } = itemWords(OWN.homebrew);
+  const item = { id: 'canary-rod', name, category: 'trinket', description, startsUnidentified: true };
+  for (const weightCoin of [1, 2]) await did(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind: 'item', data: { ...item, weightCoin } });
+  await did(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind: 'item', packEntryId: item.id });
+  return own(OWN.homebrew, 'homebrew save > change > delete');
+}
+
+/** A pack's Update that changes one masked item, leaves one out and adds one (#1584). Its log line holds names only. */
+async function runUpdate(): Promise<Outcome> {
+  const { name, description } = itemWords(OWN.update);
+  const item = (which: string, weightCoin: number) => ({ id: `canary-${which}`, name: `${name} ${which}`, category: 'trinket', description, startsUnidentified: true, weightCoin });
+  const packId = await attachOwn(ownPack('Canary Fen Wares', '1', { items: [item('changed', 1), item('removed', 1)] }));
+  await did(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: ownPack('Canary Fen Wares', '2', { items: [item('changed', 2), item('added', 1)] }) });
+  return own(OWN.update, 'pack update');
+}
+
+/** A level taken with a garb item, the GM's hidden charges set on it, and the player's Undo of the level (#1356). */
+async function runGarb(): Promise<Outcome> {
+  const garbPack = await attachOwn(
+    ownPack('Canary Fen Patrons', '1', {
+      classes: [{ id: 'hedge-caster', name: 'Hedge caster', progression: [{ level: 1, spellSlots: [1] }, { level: 4, spellSlots: [2, 1] }] }],
+      patrons: [{ id: 'heron-mother', name: 'The Heron Mother', holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle', itemIds: ['reed-mantle'] }] }],
+      items: [{ id: 'reed-mantle', name: 'Reed mantle', category: 'clothing', forSale: false }],
+    }),
+  );
+  const mantle = must(await world.admin.from('library_entries').select('id').eq('pack_id', garbPack).eq('pack_entry_id', 'reed-mantle').single()).id as string;
+  const odo = must(
+    await world.admin
+      .from('actors')
+      .insert({
+        campaign_id: world.campaignId, kind: 'pc', name: 'Odo', owner_type: 'user', owner_user_id: world.playerB.id, approval: 'approved', status: 'active', level: 3,
+        classes: [{ classRef: 'hedge-caster', level: 3, xp: 5000 }], hp_max: 8, hp_current: 8, creation: { patron: { id: 'heron-mother', name: 'The Heron Mother' } },
+      })
+      .select('id')
+      .single(),
+  ).id as string;
+  const character = { id: odo, campaignId: world.campaignId, ownerUserId: world.playerB.id };
+  // A level the GM gave has no needs (lu-29), so no downtime or XP stands in the way.
+  await did(world.gm, giveLevel, { character, classIndex: 0, level: 4, reason: 'Held the keep door', gains: [] });
+  await did(world.playerB, confirmLevel, { character, classIndex: 0, level: 4, hpGain: 3, garb: [mantle] });
+  const line = must(await world.admin.from('inventory_lines').select('id').eq('actor_id', odo).single()).id as string;
+  // The GM's row alone, as in fix-1356-confirm-level-checks.test.ts: the app's command marks the line too, and a marked
+  // line refused the Undo before #1356.
+  must(await world.gm.db.from('inventory_line_secrets').insert({ id: line, campaign_id: world.campaignId, charges_total: CHARGES, spent: false }).select('id'));
+  const taken = must(
+    await world.admin.from('events').select('id').eq('campaign_id', world.campaignId).eq('type', 'level.confirm').eq('target_table', 'actors').eq('target_id', odo).order('seq', { ascending: false }).limit(1),
+  )[0]!.id as string;
+  const undone = await as(world.playerB, undoChange, { campaignId: world.campaignId, eventId: taken, authorUserId: world.playerB.id }, crypto.randomUUID());
+  const refused = 'The garb has been used since. Put it back first.';
+  return own(OWN.garb, 'level garb > hidden charges > undo refused', undone.ok ? 'undo: it was not refused' : undone.message === refused ? null : `undo: ${undone.message}`);
+}
+
+/** A trap's answer whose hazard the GM never showed, noted, then the expedition's end and Downtime (#1193). */
+async function runTrap(expedition: Parameters<typeof endExpedition.run>[2]['expedition']): Promise<Outcome> {
+  const word = `Q7A${num(OWN.trap)}`;
+  const placeId = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: 'Flooded crypt (GM)', pack_key: '3' }).select('id').single()).id as string;
+  must(await world.admin.from('place_pieces').insert({ campaign_id: world.campaignId, place_id: placeId, kind: 'hazard', body: 'A seam of loose flagstones', position: 1, gm_value: 'The pit', gm_trigger: 'Stepped on' }).select('id'));
+  const visit = (await did(world.gm, setPlace, { campaignId: world.campaignId, group: 1, name: '', placeId })).id;
+  if (!visit) throw new Error('the party did not move to the trap');
+  const requestId = crypto.randomUUID();
+  const answered = await as(world.gm, recordCheck, { campaignId: world.campaignId, record: { checkKey: trapKey(visit, 'hazard-0'), name: `${word} in 3`, source: 'location', outcome: 'miss', modifiers: [] } }, requestId);
+  if (!answered.ok) throw new Error(answered.message);
+  await noteOn(requestId, answered.value.id, 'check_results', `${word}: they never looked down.`);
+  await did(world.gm, endExpedition, { campaignId: world.campaignId, expedition });
+  await did(world.gm, startDowntime, { campaignId: world.campaignId, refills: {} });
+  return own(OWN.trap, 'trap answer > note > downtime');
 }
 
 /** Runs the jobs `width` at a time. */
@@ -496,10 +638,11 @@ const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: st
   // Told, removed, then the removal undone: the line comes back with its true name off its face (not identified, the
   // name not among its told facts), while the log's lines of the removal and of the Undo still hold the truth for both
   // players. Found 20 Dec 2026, CI run 3 of PR 1501.
-  { sequence: 'item: tell > remove > undo', kinds: ['N', 'C'], places: /^(table events, column (before|after)|function log_names)$/, ticket: '#1510' },
+  // The GM's note on the tell's line follows its line (#1585), so it leaks with it, here and below (22 Dec 2026, #1631).
+  { sequence: 'item: tell > remove > undo', kinds: ['N', 'C'], places: /^(table events, column (before|after)|table notes, column text|function log_names)$/, ticket: '#1510' },
   // The same path after "tell everything": the line comes back with no fact told, so its power and its copy leak too.
   // Only the full set runs it. Found 21 Dec 2026, the full set's first run (76726f0e).
-  { sequence: 'item: all > remove > undo', kinds: ['N', 'C', 'P', 'D'], places: /^(table events, column (before|after)|function log_names)$/, ticket: '#1510' },
+  { sequence: 'item: all > remove > undo', kinds: ['N', 'C', 'P', 'D'], places: /^(table events, column (before|after)|table notes, column text|function log_names)$/, ticket: '#1510' },
 ];
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
@@ -542,8 +685,8 @@ function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
   if (value === null || value === undefined) return;
   const text = (typeof value === 'string' ? value : JSON.stringify(value)).replace(CATEGORY_LIST_ENTRY, '"id":"(a category list)"');
   for (const match of text.matchAll(FIND)) {
-    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : 'R')) as Kind;
-    const index = Number(match[2] ?? match[3] ?? match[4]);
+    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : 'X')) as Kind;
+    const index = Number(match[2] ?? match[3] ?? match[4] ?? OWN.garb);
     const at = match.index ?? 0;
     into.push({ reader, where, kind, index, snippet: text.slice(Math.max(0, at - 40), at + 40) });
   }
@@ -602,7 +745,7 @@ let readables: Readable[] = [];
 let reads: ReadFunction[] = [];
 const players = newSweep();
 const gm = newSweep();
-const seconds = { actions: 0, sweep: 0 };
+const seconds = { actions: 0, own: 0, sweep: 0 };
 
 async function imported(pack: Parameters<typeof importPack.run>[2]['pack']): Promise<string> {
   const done = await as(world.gm, importPack, { pack }, crypto.randomUUID());
@@ -618,6 +761,9 @@ beforeAll(async () => {
     const attached = await as(world.gm, attachPack, { campaignId: world.campaignId, packId: pack }, crypto.randomUUID());
     if (!attached.ok) throw new Error(attached.message);
   }
+  const beforeGarb = Date.now();
+  const garb = await runGarb();
+  seconds.own = Date.now() - beforeGarb;
   const started = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
   if (!started.ok) throw new Error(started.message);
   for (const row of must(await world.admin.from('library_entries').select('id, pack_entry_id').eq('pack_id', packId)) as { id: string; pack_entry_id: string }[]) {
@@ -631,6 +777,9 @@ beforeAll(async () => {
     4,
   );
   seconds.actions = (Date.now() - begun) / 1000;
+  const ownBegun = Date.now();
+  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runTrap(started.value));
+  seconds.own = (seconds.own + Date.now() - ownBegun) / 1000;
 
   // Every table and view `authenticated` may select in `public`, with the columns it may select (a column grant
   // narrows it), and every stable or immutable function in `public` it may run that no extension owns.
@@ -665,7 +814,7 @@ beforeAll(async () => {
   // The GM reads every canary: proof that each kind a player never reads is there to be found.
   await sweepAs(world.gm, 'the GM', gm);
   console.log(
-    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s; ` +
+    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s, the 4 of their own in ${seconds.own.toFixed(1)} s; ` +
       `swept ${readables.length} tables and views and ${reads.filter(sweepable).length} of ${reads.length} read functions for 2 players in ${seconds.sweep.toFixed(1)} s ` +
       `(${players.answered.size} reads answered, ${players.failed.length} failed; the GM's sweep: ${gm.answered.size} answered, ${gm.failed.length} failed). ` +
       `Steps run: ${[...ran].map(([a, n]) => `${a} ${n}`).join(', ')}. ` +
@@ -677,7 +826,7 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!world) return;
   await world.admin.from('campaign_packs').delete().eq('campaign_id', world.campaignId);
-  for (const pack of [packId, statusPackId]) if (pack) await world.admin.from('packs').delete().eq('id', pack);
+  for (const pack of [packId, statusPackId, ...ownPackIds]) if (pack) await world.admin.from('packs').delete().eq('id', pack);
   await tearDownWorld(world);
 }, 300_000);
 
@@ -741,6 +890,20 @@ describe('the hidden-values canary (#1496)', () => {
     }
     // Each kind that is never told is there for the GM to read.
     for (const kind of NEVER_KINDS) expect(gm.hits.some((h) => h.kind === kind), `the GM reads ${CANARIES[kind].what}`).toBe(true);
+    // Each sequence of its own ran to its end, and what it holds is there for the GM to read (#1631).
+    for (const [index, kinds] of [
+      [OWN.homebrew, ['N', 'D']],
+      [OWN.update, ['N', 'D']],
+      [OWN.garb, ['X']],
+      [OWN.trap, ['A']],
+    ] as const) {
+      const outcome = outcomes.find((o) => o.kind === 'item' && o.index === index);
+      expect(outcome?.stoppedAt, outcome?.order).toBeNull();
+      for (const kind of kinds) expect(gm.hits.some((h) => h.kind === kind && h.index === index), `the GM reads ${CANARIES[kind].what} of "${outcome?.order}"`).toBe(true);
+    }
+    // The GM's notes on the lines of the tells, the shows and the trap were made, and the GM reads them.
+    for (const table of ['inventory_lines', 'character_statuses', 'check_results']) expect(ran.get(`${table} note`) ?? 0, `${table} note`).toBeGreaterThan(0);
+    for (const kind of ['N', 'S', 'A'] as const) expect(gm.hits.some((h) => h.kind === kind && h.where === 'table notes, column text'), `a note with ${CANARIES[kind].what}`).toBe(true);
     // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).
     for (const [kind, order, told] of [
       ['item', '(added only)', []],
