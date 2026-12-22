@@ -1,5 +1,6 @@
 // Guards what reaches the live site (code audit of 2026-12-02, findings 3, 4 and 14): the Vercel token never sits on
-// a command line, no other site can show the app inside a frame, and the component gallery is left out of a live build.
+// a command line, every path carries the safety headers (no other site can show the app inside a frame, #1597's
+// report-only policy), and the component gallery is left out of a live build.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,8 +12,32 @@ const workflows = readdirSync(dir)
   .filter((f) => /\.ya?ml$/.test(f))
   .map((f) => [f, readFileSync(join(dir, f), 'utf8')])
 
-// The two headers that stop another site framing the app, and nothing else (a wider policy is its own decision).
-const NO_FRAMING = { 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY' }
+// The headers every path is served with (#1597). The policy that names what the app may load is report-only until a
+// later ticket enforces it; only the ban on framing is enforced today. `ref` is the Supabase project's own name.
+const everyPathHeaders = (ref) => ({
+  'Content-Security-Policy': "frame-ancestors 'none'",
+  'Content-Security-Policy-Report-Only': [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    `img-src 'self' blob: https://${ref}.supabase.co`,
+    "font-src 'self'",
+    `connect-src 'self' https://${ref}.supabase.co wss://${ref}.supabase.co`,
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+  ].join('; '),
+  'X-Frame-Options': 'DENY',
+  'Strict-Transport-Security': 'max-age=63072000',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+})
 
 describe('the Vercel token', () => {
   // Purpose: the token is never on a command line (any process on a shared machine can read one while the deploy
@@ -33,18 +58,20 @@ describe('the Vercel token', () => {
   })
 })
 
-describe('framing by another site', () => {
-  // Purpose: vercel.json tells every path to refuse being shown inside another site's frame, with both headers.
-  it('vercel.json sends both no-framing headers on every path', () => {
+describe('the headers on every path', () => {
+  // Purpose: vercel.json holds the ban on framing, the report-only policy with "<ref>" where the Supabase project's
+  // name goes, and the smaller safety headers, all on every path.
+  it('vercel.json sends the framing ban, the report-only policy and the safety headers on every path', () => {
     const config = JSON.parse(readFileSync('vercel.json', 'utf8'))
     const everyPath = (config.headers ?? []).filter((entry) => entry.source === '/(.*)')
     expect(everyPath).toHaveLength(1)
-    expect(Object.fromEntries(everyPath[0].headers.map(({ key, value }) => [key, value]))).toEqual(NO_FRAMING)
+    expect(Object.fromEntries(everyPath[0].headers.map(({ key, value }) => [key, value]))).toEqual(everyPathHeaders('<ref>'))
   })
 
   // Purpose: a --prebuilt deploy reads the packaged config, not vercel.json, so the packaging script carries the same
-  // two headers onto every path, ahead of the files and the app's fallback.
-  it('the packaged deploy sends them on every path, before the files and the app’s fallback', () => {
+  // headers onto every path, with this build's own Supabase project in the policy, ahead of the files and the app's
+  // fallback. A missing file under /assets/ ends at a 404 before that fallback, and only a found one is kept for good.
+  it('the packaged deploy sends them on every path with its own project, and answers 404 for a missing asset', () => {
     const work = mkdtempSync(join(tmpdir(), 'vercel-output-'))
     try {
       mkdirSync(join(work, 'dist', 'assets'), { recursive: true })
@@ -53,9 +80,12 @@ describe('framing by another site', () => {
       execFileSync(process.execPath, [resolve('scripts/vercel-output.mjs'), 'https://inventedproject.supabase.co'], { cwd: work, stdio: 'pipe' })
       const { routes } = JSON.parse(readFileSync(join(work, '.vercel', 'output', 'config.json'), 'utf8'))
       expect(routes).toEqual([
-        { src: '/(.*)', headers: NO_FRAMING, continue: true },
+        { src: '/(.*)', headers: everyPathHeaders('inventedproject'), continue: true },
         { handle: 'filesystem' },
+        { src: '/assets/(.*)', status: 404 },
         { src: '/(.*)', dest: '/index.html' },
+        { handle: 'hit' },
+        { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
       ])
     } finally {
       rmSync(work, { recursive: true, force: true })
