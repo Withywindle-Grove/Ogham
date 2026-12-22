@@ -355,22 +355,53 @@ describe("the players' copy (sb-1, story 31)", () => {
     world.tables.library_entries.push({ id: 'entry-gt-door', pack_id: 'pack-gull', kind: 'route', pack_entry_id: 'gt-door', name: 'gt-door', removed: false, data: { id: 'gt-door', name: 'gt-door', type: 'secret', hidden: true, from: 'gt-1', to: 'gt-ground', door: { x: 5, y: 3.5 } } });
     const reveal = { id: 'reveal-door', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-door', shown: true, undone: false, version: 1 };
     world.tables.way_reveals.push(reveal);
-    const made: { doors: number[]; at: number }[] = [];
+    const made: number[][] = [];
     const make: CopyMaker = async (grid, _cleared, _campaign, _db, unfound) => {
-      if (grid.id === 'grid-ground') made.push({ doors: [...unfound], at: Date.now() });
+      if (grid.id === 'grid-ground') made.push([...unfound]);
       return new Blob(['a copy'], { type: 'image/png' });
     };
     open(make);
     await loaded();
-    await waitFor(() => expect(made.map((m) => m.doors)).toEqual([[]]), { timeout: 4000 });
+    await waitFor(() => expect(made).toEqual([[]]), { timeout: 4000 });
     world.tables.way_reveals.find((r) => r.id === 'reveal-door')!.undone = true;
-    // Any change makes the map read again: here the cellar is revealed.
+    // From here the short wait never ends, so only a copy sent at once is made.
+    const real = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => real(ms === COPY_WAIT_MS ? () => undefined : run, ms)) as typeof setTimeout);
+    try {
+      // Any change makes the map read again: here the cellar is revealed.
+      const popup = await openReveal();
+      await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
+      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+      await waitFor(() => expect(made).toEqual([[], [0]]), { timeout: 4000 });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('sends the copy again after a reveal is taken back while its copy is being sent', async () => {
+    // Purpose (review of PR 1613, finding 4; hard rule 5): players have a copy of the ground floor; Reveal it whole, and
+    // Undo while the copy with all of it clear is under way: when that send ends, a copy with only the explored square
+    // clear follows, though it is the same as the last one that arrived, so players don't keep the whole level.
+    const made: (Square[] | 'whole')[] = [];
+    let finish = () => {};
+    const make: CopyMaker = async (_grid, cleared) => {
+      made.push(cleared);
+      if (cleared === 'whole') await new Promise<void>((done) => (finish = done));
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    open(make);
+    await loaded();
+    await waitFor(() => expect(tiedCopy('grid-ground')).toBeTruthy(), { timeout: 4000 });
     const popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
-    const tapped = Date.now();
+    await userEvent.click(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }));
     await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
-    await waitFor(() => expect(made.map((m) => m.doors)).toEqual([[], [0]]), { timeout: 4000 });
-    expect(made[1]!.at - tapped).toBeLessThan(COPY_WAIT_MS);
+    await waitFor(() => expect(made).toEqual([[[7, 1]], 'whole']), { timeout: 4000 });
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(liveReveals()).toEqual([]));
+    // The map reads the taken-back reveal while the send is still under way.
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    finish();
+    await waitFor(() => expect(made).toEqual([[[7, 1]], 'whole', [[7, 1]]]), { timeout: 4000 });
   });
 
   it("makes one copy a group: each with its own explored squares and every revealed one, tied to that group", async () => {

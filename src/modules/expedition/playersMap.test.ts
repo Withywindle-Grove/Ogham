@@ -161,6 +161,35 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(wallPatches([{ line: [[5, 3], [5, 3]] }, { line: [] }], { x: 100, y: 100 }, { width: 10, height: 6, walls: [], doors: [] })).toEqual([]);
   });
 
+  it('takes the wall for a secret door from where a wall really runs', () => {
+    // Purpose (#1593; review of PR 1613): each end's own wall first, else the other end's, else a wall that turns away
+    // from the door, else the end's own ground. Checked by where in the picture the paint of the patch's middle line
+    // comes from, 100 pixels a square; the door runs from (4, 3) to (5, 3).
+    const door = { line: [[4, 3], [5, 3]] as [number, number][] };
+    const from = (walls: [number, number][][], doors: [number, number][][] = []) =>
+      wallPatches([door], { x: 100, y: 100 }, { width: 10, height: 6, walls: walls.map((line) => ({ line })), doors: [door, ...doors.map((line) => ({ line }))] }).map((patch) => {
+        const [a, b, c, d, e, f] = patch.transform;
+        const det = a * d - b * c;
+        const mid = { x: patch.corners.reduce((sum, p) => sum + p.x, 0) / 4 - e, y: patch.corners.reduce((sum, p) => sum + p.y, 0) / 4 - f };
+        return { x: (d * mid.x - c * mid.y) / det / 100, y: (a * mid.y - b * mid.x) / det / 100 };
+      });
+    const left: [number, number][] = [[0, 3], [4, 3]];
+    const right: [number, number][] = [[5, 3], [10, 3]];
+    const beforeDoor = (p: { x: number; y: number }) => p.x < 4 && Math.abs(p.y - 3) < 0.01;
+    const afterDoor = (p: { x: number; y: number }) => p.x > 5 && Math.abs(p.y - 3) < 0.01;
+    const both = from([left, right]);
+    expect([beforeDoor(both[0]!), afterDoor(both[1]!)]).toEqual([true, true]);
+    expect(from([right]).every(afterDoor)).toBe(true);
+    // A plain door in the wall on the right: its print is not taken.
+    expect(from([left, right], [[[5, 3], [6, 3]]]).every(beforeDoor)).toBe(true);
+    // A corridor's end: from each side wall, below the door.
+    const turned = from([[[4, 3], [4, 6]], [[5, 3], [5, 6]]]);
+    expect(turned.map((p) => Math.round(p.x))).toEqual([4, 5]);
+    expect(turned.every((p) => p.y > 3.3)).toBe(true);
+    const none = from([]);
+    expect([beforeDoor(none[0]!), afterDoor(none[1]!)]).toEqual([true, true]);
+  });
+
   it('sends at once when a found door is hidden again, and not when one is found', () => {
     // Purpose (#1593): like a square taken back, a door taken back does not wait.
     const { doorsTakenBack } = playersMapModule as unknown as { doorsTakenBack: (before: ReadonlySet<number>, now: ReadonlySet<number>) => boolean };

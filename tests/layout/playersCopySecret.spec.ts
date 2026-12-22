@@ -5,9 +5,9 @@
 //   2. Once it is found, the copy keeps the picture as it is there.
 //   3. The dark squares are still dark, also where the patch reaches into one: the patch is painted before them.
 //   4. The same where the wall runs on past one end only: at a room's corner, at the picture's edge, and beside another
-//      printed door. Where it runs on past neither end (across a corridor's end), no mark is left.
+//      printed door. Where it runs on past neither end (across a corridor's end), a side wall, turned, closes it.
 //   5. The Players' view on the GM's map shows the picture painted the same way, not the mark.
-// The invented picture before and after is saved to test-results/layout-screens for the pull request.
+// The invented pictures before and after, and the Players' view, are saved to test-results/layout-screens for the pull request.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 
@@ -106,10 +106,18 @@ for (const { name, scene } of ONE_END) {
   });
 }
 
-// Purpose 4: across a corridor's end the walls only run away from the door; the mark is still gone.
-test('no mark is left of a printed secret door across a corridor’s end', async ({ page }) => {
+// Purpose 4: at a corner, the wall that turns away keeps its outer side: nothing past the door's end is painted.
+test('a corner’s other wall is not painted over', async ({ page }) => {
+  expect((await copyOf(page, ONE_END[0]!.scene, [[96, 113]], '1593-players-copy-corner'))?.at).toEqual([WALL]);
+});
+
+// Purpose 4: across a corridor's end the walls only run away from the door. One of them, turned, closes the corridor:
+// as a line where walls are lines, and as rock on the far side where the picture fills the rock.
+test('a printed secret door across a corridor’s end is wall, not an opening', async ({ page }) => {
   const scene: Scene = { ...STRAIGHT, drawn: [[96, 100, 8, 100], [146, 100, 8, 100]], walls: [[[2, 2], [2, 4]], [[3, 2], [3, 4]]], cleared: 'whole' };
-  expect((await copyOf(page, scene, []))?.red).toBe(0);
+  expect(await copyOf(page, scene, [[115, 100], [135, 100], [125, 110], [98, 113]], '1593-players-copy-corridor-end')).toEqual({ red: 0, at: [WALL, WALL, FLOOR, WALL] });
+  const rock: Scene = { ...scene, drawn: [[0, 0, 400, 100], [0, 100, 100, 100], [150, 100, 250, 100]] };
+  expect(await copyOf(page, rock, [[115, 95], [135, 95], [125, 105]])).toEqual({ red: 0, at: [WALL, WALL, FLOOR] });
 });
 
 // Purpose 5 (story 32): the GM's Players' view is what players see, so the printed mark is painted over there too, and
@@ -133,6 +141,10 @@ test('the Players’ view shows the picture with the secret door painted over', 
   const dialog = page.getByRole('dialog');
   const map = dialog.locator('img[alt$=", the map"]');
   await expect(map).toBeVisible();
+  await dialog.getByRole('switch', { name: 'Players’ view' }).click();
+  await expect(dialog.locator('.big-map__painted')).toHaveCount(2);
+  await page.screenshot({ path: 'test-results/layout-screens/1593-players-view.png' });
+  await dialog.getByRole('switch', { name: 'Players’ view' }).click();
   // The dark, the grid lines, the doors and the marker lie over the picture: taken away, so only the picture shows.
   await page.addStyleTag({ content: '.big-map__dim, .big-map__over > rect, .big-map__door, .big-map__room, .big-map__marker { display: none !important; }' });
   /** How many red pixels the screen shows of the map. */

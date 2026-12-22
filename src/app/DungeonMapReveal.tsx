@@ -201,7 +201,7 @@ interface SentCopy {
  * - a copy is made for each group with a live move on the level, and for every group while anything of it is revealed;
  * - a growth waits a short time (several changes, one copy); a shrink (an Undo, Hide again, a found secret door hidden
  *   again) is sent at once;
- * - a change taken back inside the wait drops the waiting copy;
+ * - a change taken back inside the wait drops the waiting copy; one taken back while its copy is being sent sends again;
  * - a group's copy of a level it no longer knows at all gets an all-dark copy;
  * - on open, each group's copy is sent once at once (another device may have sent since);
  * - a send that fails is tried again after a short wait, and `failed` is true until it goes.
@@ -236,6 +236,8 @@ export function usePlayersCopies({
   // Keyed by grid and group (`copyFor`).
   const waiting = useRef(new Map<string, { grid: LevelGridRow; group: number; tied: string | null; name: string; cleared: Square[] | 'whole'; unfound: ReadonlySet<number>; key: string }>());
   const sent = useRef(new Map<string, SentCopy>());
+  // The copies being sent now: a change is held against these first, so one taken back during a send is not dropped.
+  const flying = useRef(new Map<string, Omit<SentCopy, 'assetId'>>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sending = useRef(false);
   const again = useRef(false);
@@ -258,6 +260,7 @@ export function usePlayersCopies({
       sending.current = true;
       const jobs = [...waiting.current.values()];
       waiting.current.clear();
+      flying.current = new Map(jobs.map((job) => [copyFor(job.grid.id, job.group), job]));
       const now = latest.current;
       let tied = false;
       let failures = 0;
@@ -283,6 +286,7 @@ export function usePlayersCopies({
         }
       }
       sending.current = false;
+      flying.current.clear();
       setFailed(failures > 0);
       if (tied) now.onTied();
       if (again.current) {
@@ -309,7 +313,7 @@ export function usePlayersCopies({
         const at = copyFor(grid.id, group);
         const tied = tiedTo(group);
         const cleared = copyCleared(moves, reveals, grid.id, group);
-        const before = sent.current.get(at);
+        const before = flying.current.get(at) ?? sent.current.get(at);
         // A level a group never knew has no copy to send; one it no longer knows gets an all-dark copy.
         if (!copyWanted(cleared) && !tied && !before) {
           waiting.current.delete(at);
