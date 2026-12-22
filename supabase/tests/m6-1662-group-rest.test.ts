@@ -20,6 +20,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
+import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { advanceTime, endExpedition, startExpedition, toClock, type Started } from '../../src/modules/expedition/play.ts';
 import { answerGroupRest, answerRest, restArg } from '../../src/modules/expedition/restFlow.ts';
 import { runSql } from './sqlQuery.mjs';
@@ -152,7 +153,7 @@ describe('who answers, asked of the database itself', () => {
     must(await world.admin.from('actors').update({ approval: 'pending' }).eq('id', t.guide.id).select('id'));
     await answerAll(t, 'rest');
     expect(await answersOf(t)).toEqual(['rest', 'rest', null, null]);
-    must(await world.admin.from('party_group_members').upsert({ actor_id: t.moss.id, campaign_id: t.campaignId, group_number: 2 }, { onConflict: 'actor_id' }).select());
+    await ok(run(world.playerB, chooseGroup, { character: t.moss, group: null }));
     await answerAll(t, 'push');
     expect(await answersOf(t)).toEqual(['push', 'rest', null, null]);
   });
