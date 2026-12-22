@@ -1,5 +1,5 @@
 // Three marks of an adventure in the pack checker (spec adventure-format, B2, #373; 07 Adventure packs §3, §5, §7,
-// §7a): a person's `canJoin`, a route's `added` (and its `locked` and `onlyAfter`, EB1, #798), and the `givenAt` of a rumour row or an adventure hook. Each is read by
+// §7a): a person's `canJoin`, a route's `added` (and its `locked` and `onlyAfter`, EB1, #798; and `stuck`, #1795), and the `givenAt` of a rumour row or an adventure hook. Each is read by
 // the app's own reader (packPeople.ts, routes.ts, rumours.ts, adventureHooks.ts) and kept as the GM's; none reaches a
 // player. Notes only: nothing blocks an import, and the exit code stays. The list of added links per Area is
 // `areaAddedLinks` (scripts/pack-areas.mjs), which reads Areas through `areaOf`.
@@ -44,6 +44,12 @@ export function adventureMarkNotes(file) {
       else if (route.locked.keyItemId !== undefined && !isText(route.locked.keyItemId)) notes.push(`${where}: locked.keyItemId should be an item's id; the lock is read with no key.`);
       else if (isText(route.locked.keyItemId) && !items.has(route.locked.keyItemId.trim()) && !requires)
         notes.push(`${where}: locked.keyItemId "${route.locked.keyItemId.trim()}" isn't an item in this pack; the lock names a key no one can carry.`);
+    }
+    // A door the book calls stuck (07 §3, G-314, #1795): a plain true, on a door or a secret door, and never beside a lock.
+    if (route.stuck !== undefined) {
+      if (route.stuck !== true) notes.push(`${where}: stuck should be true (a door the book calls stuck) or left out; ${JSON.stringify(route.stuck)} is read as not stuck.`);
+      else if (route.type !== 'door' && route.type !== 'secret') notes.push(`${where}: stuck is for a route of type "door" or "secret"; on any other it does nothing.`);
+      if (route.stuck === true && isObject(route.locked)) notes.push(`${where}: has both locked and stuck; keep one (the app reads the lock).`);
     }
     if (route.onlyAfter !== undefined && !isObject(route.onlyAfter)) notes.push(`${where}: onlyAfter should be { "note" } (the words for what opens it); it is read as a way that is always there.`);
     if (route.onlyAfter !== undefined && route.opensAfter !== undefined) notes.push(`${where}: has both onlyAfter (the GM opens it) and opensAfter (a visit opens it); keep one.`);

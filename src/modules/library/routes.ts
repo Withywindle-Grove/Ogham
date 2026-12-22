@@ -69,6 +69,13 @@ export interface Route {
    */
   locked?: RouteLock;
   /**
+   * A door the book calls stuck (07 `stuck`, G-314; SB21 of spec scene-build): present, and true, only when the pack
+   * writes `stuck: true` and no lock (a lock wins). On a secret door it says what the door is once revealed. The GM's
+   * alone, as `locked`. Nothing in the app reads it yet: today's `doorStateOf` calls every door with no lock stuck; the
+   * new Scene's door states tell a stuck door from an open one.
+   */
+  stuck?: true;
+  /**
    * A way that waits for the GM to open it (07 `onlyAfter`, G-177, EB1): the pack's words for what opens it ('' when
    * none). Absent: as built (`hidden`, `opensAfter`). Closed until opened (`routeOpen`); the opening is EB8's.
    */
@@ -157,6 +164,7 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
     ...(opensAfter ? { opensAfter } : {}),
     ...(data.added === true ? { added: true as const } : {}),
     ...(locked ? { locked } : {}),
+    ...(data.stuck === true && !locked ? { stuck: true as const } : {}),
     ...(onlyAfter ? { onlyAfter } : {}),
     ...(door ? { door } : {}),
     ...(fromSquare ? { fromSquare } : {}),

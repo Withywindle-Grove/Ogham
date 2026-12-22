@@ -5,6 +5,7 @@ import { BRAND } from '../../brand.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { packFile } from './exportPack.ts';
 import { comparePacks, PLAYER_FACING, readPackJson } from './packFile.ts';
+import sceneFixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
 import { obstacleOf, readBarrier, readRoute, ROUTE_UNITS, routeOpen, routeWays } from './routes.ts';
 
 const jettyIslet = {
@@ -193,6 +194,27 @@ describe('a route that opens after a visit, and ways only some can use (F5, F6; 
     expect(readRoute('mt-a', { ...at, locked: {} })?.locked).toEqual({ keyItemId: null, note: '' });
     expect(readRoute('mt-a', { ...at, locked: { keyItemId: 7, note: 'Barred.' } })?.locked).toEqual({ keyItemId: null, note: 'Barred.' });
     for (const locked of [undefined, true, 'iron-key', ['iron-key']]) expect(readRoute('mt-a', { ...at, ...(locked === undefined ? {} : { locked }) })).not.toHaveProperty('locked');
+  });
+
+  // Purpose (#1795; SB21 of spec scene-build): a door marked `stuck: true` reads as stuck, a secret door too; any other
+  // value is no mark, a route without one reads exactly as before, and beside a lock the lock alone is read.
+  it('reads stuck: true, and nothing else, and lets a lock win over it', () => {
+    const at = { from: 'mt-jetty', to: 'mt-store', type: 'door', travel: { value: 1, unit: 'turn' } };
+    expect(readRoute('mt-a', { ...at, stuck: true })?.stuck).toBe(true);
+    expect(readRoute('mt-a', { ...at, type: 'secret', stuck: true })?.stuck).toBe(true);
+    for (const stuck of [undefined, false, 'yes', 1, 'true']) expect(readRoute('mt-a', { ...at, ...(stuck === undefined ? {} : { stuck }) })).not.toHaveProperty('stuck');
+    const both = readRoute('mt-a', { ...at, stuck: true, locked: { keyItemId: 'iron-key' } })!;
+    expect(both).not.toHaveProperty('stuck');
+    expect(both.locked).toEqual({ keyItemId: 'iron-key', note: '' });
+  });
+
+  // Purpose (#1795): the import keeps the test pack's stuck door as the pack wrote it, and says nothing about it.
+  it('keeps the test pack’s stuck door through the import', () => {
+    const pack = read(sceneFixture);
+    const door = pack.entries.find((e) => e.kind === 'route' && e.packEntryId === 'sl-swollen-door')!;
+    expect(door.data.stuck).toBe(true);
+    expect(readRoute('sl-swollen-door', door.data)?.stuck).toBe(true);
+    expect(pack.warnings.filter((w) => /stuck|swollen/i.test(w))).toEqual([]);
   });
 
   // Purpose (EB1): a route with both an obstacle and a lock reads as one the GM decides, whatever the obstacle's own

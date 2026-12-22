@@ -7,7 +7,7 @@
     "version": "1.0",
     "kind": "adventure",
     "code": "sl",
-    "notes": "Invented test pack for spec pack-format-for-the-scene (pfs-1). One region, one area, two places. The arrival holds every new field written right; the loft holds each one written wrong, except what the checker refuses (a hazard's wrong row, a magic item in an open table), which its own test writes."
+    "notes": "Invented test pack for spec pack-format-for-the-scene (pfs-1). One region, one area, two places, and a small rules set and class for a night's rest. The arrival holds every new field written right; the loft holds each one written wrong, except what the checker refuses (a hazard's wrong row, a magic item in an open table), which its own test writes."
   },
   "statBlocks": [
     { "id": "sl-bog-lurker", "name": "Bog lurker", "text": "A grey thing of reeds and mud that waits under wet straw." },
@@ -57,7 +57,7 @@
           "properties": [ { "id": "sl-dagger-keen", "lead": "Keen", "text": "Its edge never dulls." }, { "id": "sl-dagger-glow", "text": "Held under water, it glows green." } ] } } ],
       "hoards": [ { "name": "Under the straw", "text": "A tin whistle, green with damp." } ],
       "rules": [ { "id": "sl-slick", "name": "Slick slates", "text": "Anyone crossing the wet slates slips on a 1 in 6." } ],
-      "hazards": [ { "name": "Rotten rafter", "trigger": "Climbed", "effect": "It snaps", "row": "sl-arrive" } ],
+      "hazards": [ { "name": "Rotten rafter", "trigger": "Climbed", "effect": "It snaps", "row": "sl-arrive", "kind": "room" } ],
       "quotes": [ { "text": "Keep the lamp lit for the herons.", "kind": "inscription" } ],
       "hiddenUntilSearched": true,
       "gm": { "notes": "Wren lies about the bolt.", "secrets": [ "The bolt was drawn from inside." ],
@@ -125,7 +125,18 @@
                   { "mode": "dungeon", "by": "lower", "name": "Lowering on a rope", "value": 1, "unit": "turn" },
                   { "mode": "dungeon", "by": "jump", "name": "Jumping", "value": 1, "unit": "round" },
                   { "mode": "underwater", "by": "swim", "name": "Swimming", "value": 3, "unit": "turn" } ] },
-    { "id": "sl-gap", "from": "sl-arrival", "to": "sl-loft", "travel": { "value": 2, "unit": "turn" } }
+    { "id": "sl-gap", "from": "sl-arrival", "to": "sl-loft", "travel": { "value": 2, "unit": "turn" } },
+    { "id": "sl-swollen-door", "from": "sl-arrival", "to": "sl-loft", "type": "door", "stuck": true, "travel": { "value": 1, "unit": "turn" } }
+  ],
+  "rulesSets": [
+    { "id": "sl-nights", "name": "Fen nights", "scores": { "dice": "2d8", "min": 2, "max": 16 },
+      "exploration": { "modes": [
+        { "id": "sl-fen-days", "name": "Across the fen", "step": { "value": 1, "unit": "day" },
+          "camp": { "procedure": [ { "id": "sl-sleep", "name": "Sleep", "icon": "rest", "kind": "roll", "newSpellsOnBadRest": true } ] } } ] } }
+  ],
+  "classes": [
+    { "id": "sl-heron-witch", "name": "Heron witch",
+      "spellcasting": { "type": "book", "castingType": "arcane", "recover": "restAndStudy", "recoverMinutes": 45 } }
   ],
   "adventureHooks": [
     { "id": "sl-lost-lamp", "name": "The lost lamp", "giverNpcId": "sl-npc-wren", "pays": "A dry bed for a season",
