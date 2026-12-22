@@ -17,6 +17,7 @@ import type { BigMapLevel, GridMoveRow } from './bigMap.ts';
 import { sendLevelView, setLevelView, type Square } from './dungeonMaps.ts';
 import { andList, copyCleared, copyDark, copyGroups, copyKey, copyWanted, loadPlayersDungeons, paintMask, REVEAL_WORDS, revealChoices, roomSquares, type RevealRow } from './playersMap.ts';
 import * as playersMapModule from './playersMap.ts';
+import { wallPatches } from './wallPatches.ts';
 
 const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
 const LEVELS: BigMapLevel[] = [
@@ -109,9 +110,10 @@ describe("the players' copy (sb-1, story 31)", () => {
 
   it('gives the same key for the same squares in any order, and a new one when they change', () => {
     // Purpose: the copy is sent again only when what it keeps clear changes.
-    expect(copyKey([[1, 0], [0, 0]], 10, 6)).toBe(copyKey([[0, 0], [1, 0]], 10, 6));
-    expect(copyKey([[0, 0]], 10, 6)).not.toBe(copyKey([[0, 0], [1, 0]], 10, 6));
-    expect(copyKey('whole', 10, 6)).toBe('10x6:whole');
+    const none = new Set<number>();
+    expect(copyKey([[1, 0], [0, 0]], 10, 6, none)).toBe(copyKey([[0, 0], [1, 0]], 10, 6, none));
+    expect(copyKey([[0, 0]], 10, 6, none)).not.toBe(copyKey([[0, 0], [1, 0]], 10, 6, none));
+    expect(copyKey('whole', 10, 6, none)).toBe('10x6:whole');
   });
 
   it('gives a new key when a secret door is found, and the same one for the same unfound doors in any order', () => {
@@ -124,12 +126,12 @@ describe("the players' copy (sb-1, story 31)", () => {
   });
 
   it("covers a secret door's whole place with the wall just past each of its ends", () => {
-    // Purpose (#1593; hard rule 5): the patches of a door from (5, 3) to (5, 4) reach past both its ends and a quarter
-    // square to each side, and what they draw is taken from outside the door, so no part of a printed mark is copied.
-    interface Patch { corners: { x: number; y: number }[]; transform: number[] }
-    const { wallPatches } = playersMapModule as unknown as { wallPatches: (doors: { line: number[][] }[], scale: { x: number; y: number }) => Patch[] };
-    for (const line of [[[5, 3], [5, 4]], [[2, 2], [3, 2]], [[1, 1], [2, 2]]]) {
-      const patches = wallPatches([{ line }], { x: 100, y: 100 });
+    // Purpose (#1593; hard rule 5): the patches of an upright, a level and a slanted door reach past both its ends and
+    // 0.3 of a square to each side, and what they draw is taken from outside the door, so no part of a printed mark is
+    // copied.
+    const lines: [number, number][][] = [[[5, 3], [5, 4]], [[2, 2], [3, 2]], [[1, 1], [2, 2]]];
+    for (const line of lines) {
+      const patches = wallPatches([{ line }], { x: 100, y: 100 }, { width: 10, height: 6, walls: [], doors: [] });
       expect(patches).toHaveLength(2);
       const [a, b] = line.map(([x, y]) => ({ x: x! * 100, y: y! * 100 })) as [{ x: number; y: number }, { x: number; y: number }];
       const long = Math.hypot(b.x - a.x, b.y - a.y);
@@ -138,8 +140,8 @@ describe("the players' copy (sb-1, story 31)", () => {
       const reach = patches.flatMap((p) => p.corners.map(place));
       expect(Math.min(...reach.map((r) => r.along))).toBeLessThan(0);
       expect(Math.max(...reach.map((r) => r.along))).toBeGreaterThan(long);
-      expect(Math.min(...reach.map((r) => r.across))).toBeLessThanOrEqual(-25);
-      expect(Math.max(...reach.map((r) => r.across))).toBeGreaterThanOrEqual(25);
+      expect(Math.min(...reach.map((r) => r.across))).toBeCloseTo(-30, 5);
+      expect(Math.max(...reach.map((r) => r.across))).toBeCloseTo(30, 5);
       // The two halves meet in the middle: each reaches it.
       for (const patch of patches) {
         const at = patch.corners.map((c) => place(c).along);
@@ -156,7 +158,7 @@ describe("the players' copy (sb-1, story 31)", () => {
       }
     }
     // A door with no length has no wall to take.
-    expect(wallPatches([{ line: [[5, 3], [5, 3]] }, { line: [] }], { x: 100, y: 100 })).toEqual([]);
+    expect(wallPatches([{ line: [[5, 3], [5, 3]] }, { line: [] }], { x: 100, y: 100 }, { width: 10, height: 6, walls: [], doors: [] })).toEqual([]);
   });
 
   it('sends at once when a found door is hidden again, and not when one is found', () => {

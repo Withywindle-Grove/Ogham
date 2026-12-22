@@ -9,13 +9,11 @@
 // Every example is invented ("The Gull Tower").
 import type { Db } from '../../core/supabase.ts';
 import { dimRuns, type BigMapLevel, type DimRun, type GridMoveRow } from './bigMap.ts';
-import { loadLevelForPlayers, loadLevelsForPlayers, type GridDoor, type PlayersLevel, type Square } from './dungeonMaps.ts';
+import { loadLevelForPlayers, loadLevelsForPlayers, type PlayersLevel, type Square } from './dungeonMaps.ts';
 import type { LevelRoom } from './levelMap.ts';
 import type { MapKeyRow } from './mapKey.ts';
 import { loadPlayersPlaceCards } from './placeKnowledge.ts';
-import { paintWalls } from './wallPatches.ts';
-
-export { wallPatches } from './wallPatches.ts';
+import { paintWalls, type PatchGrid } from './wallPatches.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const squareKey = (s: Square) => `${s[0]},${s[1]}`;
@@ -206,7 +204,7 @@ export function copyShrank(before: Square[] | 'whole', now: Square[] | 'whole'):
  * The copy's key: the same squares clear and the same secret doors not found give the same key, so a copy is sent only
  * when it changes. Pure.
  */
-export function copyKey(cleared: Square[] | 'whole', width: number, height: number, unfound: ReadonlySet<number> = new Set()): string {
+export function copyKey(cleared: Square[] | 'whole', width: number, height: number, unfound: ReadonlySet<number>): string {
   const doors = unfound.size > 0 ? `:doors ${[...unfound].sort((a, b) => a - b).join(';')}` : '';
   return `${width}x${height}:${cleared === 'whole' ? 'whole' : cleared.map(squareKey).sort().join(';')}${doors}`;
 }
@@ -250,10 +248,10 @@ export function paintMask(painter: MaskPainter, runs: readonly DimRun[], scale: 
 }
 
 /**
- * The players' copy (sb-1): the level's picture with every secret door in `unfound` painted over with wall (#1593) and
+ * The players' copy (sb-1): the level's picture with every secret door in `unfound` (indexes of the grid's doors) painted over with wall (#1593) and
  * every square neither explored nor revealed painted dark, as a PNG. Made on the GM's device (a canvas); null when the picture can't be read or painted.
  */
-export async function makePlayersCopy(picture: Blob, grid: { width: number; height: number; pixels: number }, cleared: Square[] | 'whole', fill: string, unfound: readonly Pick<GridDoor, 'line'>[] = []): Promise<Blob | null> {
+export async function makePlayersCopy(picture: Blob, grid: PatchGrid & { pixels: number }, cleared: Square[] | 'whole', fill: string, unfound: ReadonlySet<number>): Promise<Blob | null> {
   if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') return null;
   try {
     const image = await createImageBitmap(picture);
@@ -264,7 +262,7 @@ export async function makePlayersCopy(picture: Blob, grid: { width: number; heig
     if (!context) return null;
     context.drawImage(image, 0, 0);
     const scale = copyScale(image, grid);
-    paintWalls(context, image, unfound, scale);
+    paintWalls(context, image, grid.doors.filter((_, i) => unfound.has(i)), scale, grid);
     // Past the grid's last square (a picture wider than its grid) is dark too: nothing there was explored.
     const gridWidth = Math.floor(grid.width * scale.x);
     const gridHeight = Math.floor(grid.height * scale.y);

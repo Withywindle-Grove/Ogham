@@ -5,7 +5,7 @@
 //     row shown; the toast names them, with Undo (each, newest first). The log's Undo of each line does the same.
 //   * Players' view (82-2 P): the switch is kept on this screen only (never stored); while on, the map is drawn from
 //     the players' own read (public.level_for_players, as the page's group): only explored and revealed squares, the
-//     rest dark; no room number, no secret door, their markers only; nothing moves.
+//     rest dark; no room number, no secret door (a printed one painted over, #1593), their markers only; nothing moves.
 //   * The players' copy (sb-1, hard rule 5): after each change of explored or revealed squares on a level, a short
 //     wait gathers several, then the GM's device paints every square neither explored nor revealed dark on a copy of
 //     the level's picture and sends it (map.sendView; the first one tied to the grid with map.setView). Players read
@@ -170,7 +170,7 @@ export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db,
   try {
     const answer = await fetch(link);
     if (!answer.ok) return null;
-    return await makePlayersCopy(await answer.blob(), grid, cleared, fill, grid.doors.filter((_, i) => unfound.has(i)));
+    return await makePlayersCopy(await answer.blob(), grid, cleared, fill, unfound);
   } catch {
     return null;
   }

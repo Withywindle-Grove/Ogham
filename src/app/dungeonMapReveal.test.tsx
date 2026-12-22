@@ -25,7 +25,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DungeonMap } from './DungeonMap.tsx';
-import type { CopyMaker } from './DungeonMapReveal.tsx';
+import { COPY_WAIT_MS, type CopyMaker } from './DungeonMapReveal.tsx';
 import { registry } from './services.ts';
 
 vi.mock('./services.ts', async () => {
@@ -347,6 +347,30 @@ describe("the players' copy (sb-1, story 31)", () => {
     open(make);
     await loaded();
     await waitFor(() => expect(made).toEqual([[1], []]), { timeout: 4000 });
+  });
+
+  it('makes the copy again without the wait when a found secret door is hidden again while the map is open', async () => {
+    // Purpose (#1593; hard rule 5): the door's way is hidden again from another device; when the map reads again, the
+    // copy with the door painted over goes at once, not after the short wait a growth gets.
+    world.tables.library_entries.push({ id: 'entry-gt-door', pack_id: 'pack-gull', kind: 'route', pack_entry_id: 'gt-door', name: 'gt-door', removed: false, data: { id: 'gt-door', name: 'gt-door', type: 'secret', hidden: true, from: 'gt-1', to: 'gt-ground', door: { x: 5, y: 3.5 } } });
+    const reveal = { id: 'reveal-door', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-door', shown: true, undone: false, version: 1 };
+    world.tables.way_reveals.push(reveal);
+    const made: { doors: number[]; at: number }[] = [];
+    const make: CopyMaker = async (grid, _cleared, _campaign, _db, unfound) => {
+      if (grid.id === 'grid-ground') made.push({ doors: [...unfound], at: Date.now() });
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    open(make);
+    await loaded();
+    await waitFor(() => expect(made.map((m) => m.doors)).toEqual([[]]), { timeout: 4000 });
+    world.tables.way_reveals.find((r) => r.id === 'reveal-door')!.undone = true;
+    // Any change makes the map read again: here the cellar is revealed.
+    const popup = await openReveal();
+    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
+    const tapped = Date.now();
+    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    await waitFor(() => expect(made.map((m) => m.doors)).toEqual([[], [0]]), { timeout: 4000 });
+    expect(made[1]!.at - tapped).toBeLessThan(COPY_WAIT_MS);
   });
 
   it("makes one copy a group: each with its own explored squares and every revealed one, tied to that group", async () => {

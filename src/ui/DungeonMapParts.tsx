@@ -20,10 +20,12 @@ import type { GridDoor, Square } from '../modules/expedition/dungeonMaps.ts';
 import type { DimRun } from '../modules/expedition/bigMap.ts';
 import { doorMiddle } from '../modules/expedition/bigMap.ts';
 import { TAP_MAX_DISTANCE, wheelFactor, type Point } from '../modules/expedition/mapView.ts';
+import type { PatchGrid } from '../modules/expedition/wallPatches.ts';
 import { Dialog } from './Dialog.tsx';
 import { LevelButtons } from './DungeonMapHead.tsx';
 import { StepIcon } from './icons.tsx';
 import { FAILED_NOTE, MapWait, MapZoom, useLoad, useMapKeys, useMapView, type MapSource } from './MapParts.tsx';
+import { PaintedWalls } from './PaintedWalls.tsx';
 import { WarningLine } from './parts.tsx';
 import './MapParts.css';
 import './DungeonMapParts.css';
@@ -47,6 +49,8 @@ export interface BigMapGrid {
   dim: readonly DimRun[];
   /** How the squares players don't see are drawn: dimmed for the GM (DM5), or dark as players see them (82-2 P, 82-6). */
   fog?: 'dim' | 'dark';
+  /** The Players' view: secret doors not found yet, painted over with wall as in the players' copy (#1593). */
+  painted?: { doors: PatchGrid['doors']; grid: PatchGrid };
 }
 
 /** The square under a point of the frame, or null off the grid. Pure. */
@@ -297,6 +301,7 @@ export function BigMap({
                             <path className="big-map__grid" d={`M ${px} 0 L 0 0 0 ${px}`} fill="none" />
                           </pattern>
                         </defs>
+                        {grid.painted && source.src && <PaintedWalls src={source.src} picture={picture} square={px} {...grid.painted} />}
                         <rect x={0} y={0} width={grid.width * px} height={grid.height * px} fill="url(#big-map-grid)" />
                         <path className={grid.fog === 'dark' ? 'big-map__dim big-map__dim--dark' : 'big-map__dim'} d={grid.dim.map((r) => `M${r.x * px} ${r.y * px}h${r.length * px}v${px}h${-r.length * px}z`).join('')} />
                         {grid.doors.map((door, i) => {
