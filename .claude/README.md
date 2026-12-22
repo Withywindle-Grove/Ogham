@@ -57,16 +57,15 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 - One heavy job (a full check or a layout run) at a time.
 - Playwright runs use at most `--workers=2`.
 - Each worker has its own file, branch and task. Before the driver starts one, it checks what is in flight.
-- The old driver session only (not a loop's build thread, not the coordinator): builders are subagents of the driver's own session. A separate cloud session is the exception: extra machine power for one whole batch that shares no file with the work in the driver's session, only when the check queue is long. It works from the driver's brief, reports in its pull request's text and pushes nothing after `ready`.
+- A driver session outside Projects only (not a loop's build thread, not the coordinator): builders are subagents of the driver's own session. A separate cloud session is the exception: extra machine power for one whole batch that shares no file with the work in the driver's session, only when the check queue is long. It works from the driver's brief, reports in its pull request's text and pushes nothing after `ready`.
 
 **In the Projects coordinator** (from 2026-12-07; `.claude/project-instructions.md`)
-- The coordinator is the driver of every new loop: it opens one cloud thread per ticket and merges finished ticket branches into the loop's integration branch.
+- The coordinator is the driver of every loop: it opens one cloud thread per ticket and merges finished ticket branches into the loop's integration branch.
 - A loop's build thread asks the coordinator for one thread per ticket (its brief and branch named), and builds no ticket in its own session.
 - Before it starts a loop's builds, the coordinator runs `npm run loops:overlap -- --branch <integration branch>` and holds a ticket on a file another open loop changes.
 - When a loop's checklist shows a CI run in flight for more than an hour, the coordinator asks its thread.
 - No cap on threads at once unless Francis sets one. Only tickets that share no file, and whose blockers are merged, run at once (to limit rework).
 - The memory and one-slot rules below are for the PC only: each cloud thread has its own container and its own slot.
-- Fixes loop 2 and the performance loop finish in the old driver session.
 
 **On Francis's PC**
 - At most four local sessions at once: the driver, two builders on the same screen (rows that share no file), one reviewer on demand. Cloud builders are outside the four.
@@ -179,9 +178,9 @@ The retro citations of this file's rules: `.claude/agents/driver-history.md`.
 
 Every reply re-reads the whole conversation, so a session's cost is its length times its replies (token review of 16 Dec 2026, grimoire-notes `scratch/token-usage/report-2026-12-16.md`: sessions past 250,000 tokens held half the spend).
 
-- **The limit is 150,000 tokens** (tu-1). The hook `scripts/context-warn.mjs` warns any session past it; in the cloud, `.claude/cloud/setup.sh` (v2) installs it.
+- **The limit is 150,000 tokens** (tu-1). The hook `scripts/context-warn.mjs` warns any session past it; in the cloud, `.claude/cloud/setup.sh` (from v2) installs it.
 - **A fresh driver each morning, and at the limit.** At the limit the driver hands over on its own, without asking: a loop's thread through its STATUS file, the coordinator through the handover (both below).
-- **One session per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. A session that runs a stage (a project thread, for example) writes its handover to the loop's STATUS file (grimoire-notes `scratch/<loop>/STATUS.md`) at the stage's end and stops; the next stage starts fresh from that file. Past the limit it hands over at its next stop, even mid-stage.
+- **One session per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. A session that runs a stage (a project thread, for example) writes its handover to the loop's STATUS file (grimoire-notes `scratch/<loop>/STATUS.md`) at the stage's end and stops; the next stage starts fresh from that file. Past the limit it hands over at its next stop, even mid-stage; a ticket's thread finishes its ticket (below, A worker started from a brief).
 - **Few wakes** (tu-3): a session that waits on Francis or on another loop ends its turn and drops its pull request watch until the blocker clears. The coordinator wakes it with one message when the blocker clears. A session waiting on its own CI run lets the pull request watch, or one `send_later`, wake it at the run's end, and never polls (`.claude/agents/driver.md`, Start).
 - **The handoff artifact** is grimoire-notes `memory/handover-driver.md`, on that repository's `main`: a short file of the current state, with the newest lines first and older ones moved to `memory/archive/`. The coordinator decides each line; its handover thread writes and pushes it, and no other thread does. A driver starts from it, never from history, and never resumes yesterday's conversation.
 - **Notes go straight to notes `main`** (Francis, 2026-12-22): a thread commits only files in its own `scratch/<loop>/` folder of grimoire-notes, and pushes them to `main` with no pull request and never a force push. The commands and the rest of the rule: grimoire-notes `README.md`.
