@@ -51,6 +51,20 @@ export const goTo = async (page, name) => {
   await section(page, name).click();
 };
 
+/**
+ * The GM's step button ("Next turn"; "Next day" on a day's clock), shown: a first tap on Move on unfolds it (#1669;
+ * 97-G25), and it stays unfolded after a step. Where Move on has no step yet (no expedition) it has nothing to unfold,
+ * so this waits until it has. Call it before a counted or timed step, which starts at the step's own tap.
+ */
+export async function openStep(gm) {
+  const step = gm.getByRole('group', { name: 'Move on', exact: true }).getByRole('button', { name: /^Next (turn|day)$/ });
+  const folded = gm.getByRole('button', { name: 'Move on', exact: true, expanded: false });
+  await step.or(folded).first().waitFor({ timeout: 30_000 });
+  if ((await step.count()) === 0) await folded.click();
+  await step.waitFor({ timeout: 30_000 });
+  return step;
+}
+
 /** The band's heading once the turn has moved on (la-15: "Dungeon, turn 2", no place name). */
 export const turnTwo = (page) => page.getByRole('heading', { name: /, turn 2$/ });
 
