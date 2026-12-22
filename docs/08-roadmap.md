@@ -18,7 +18,7 @@ The tables below are the plan of early November 2026. Since 27 November the work
 | Characters: the Player tab, party XP, training, level-up | `player-sitting`, `player-feedback`, `player-pack-loop`, `level-up-loop` |
 | Magic: cantrips, read and cast, memorise and pray | `magic-loop`, `magic-tab-read-and-cast`, `magic-tab-memorise-and-pray` |
 | Pack: one carried load, lists and rules, make, give and reveal | `carrier-load`, `keep-pack-gaps`, `pack-tab-lists-and-rules`, `pack-tab-make-give-reveal` |
-| Scene: encounters, notices, the GM's place page | `scene-pack`, `scene-loop`, `encounter-loop`, `encounter-loop-b`, `encounter-steps`, `notices-for-the-gm`, `gm-place-page` |
+| Scene: encounters, notices, the GM's place page | `scene-pack`, `scene-loop`, `encounter-loop`, `encounter-loop-b`, `encounter-steps`, `notices-for-the-gm`, `gm-place-page`, `scene-advance` |
 | Dungeon: turns, maps, the clock, light | `dungeon-turn`, `dungeon-maps`, `clock-step-plan`, `light-speed-charge` |
 | Town: asking and buying, the town's places | `town-ask-buy`, `town-rest` |
 | Speed, look and fixes | `performance-store`, `speed-batch`, `speed-table`, `device-copy`, `look-of-the-app`, `popups-wide`, `fixes-loop*`, `undo-module`, `log-words-*`, `shared-scenarios` |
@@ -30,7 +30,7 @@ The tables below are the plan of early November 2026. Since 27 November the work
 | Not built: spell books and spell effects on the Magic tab; encumbrance and item condition on the Pack tab | `specs/magic-tab-spell-books.md`, `magic-tab-spell-effects.md`, `pack-tab-encumbrance.md`, `pack-tab-item-condition.md` |
 | Not built: the caller's path on the dungeon map | #961 |
 | Not built: start-up straight into the last campaign | #895 |
-| Planned, not built: the new Scene and its pack format | `specs/scene-build.md`, `specs/scene-advance.md`, `specs/pack-format-for-the-scene.md` |
+| Planned, not built: the new Scene and its pack format | `specs/scene-build.md`, `specs/pack-format-for-the-scene.md` |
 | Not built: the fight screens (below), money (M7b), titles and votes (M8) | the rows below |
 
 Table test 1 is replaced by live play sessions (`09b`, 2026-11-11); its plan is history (`archive/table-test-1.md`).

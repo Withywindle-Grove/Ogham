@@ -1,0 +1,1 @@
+- 2026-12-22 — [core] The project has three phases: full narrative play built on rules and mechanics; then a GM toolkit and random generation that support narrative play; then, optional and not expected in 2028, automated play, almost a parallel project (Francis) — it says what the app is for now, and what waits; `01-product-brief.md`, Vision.
