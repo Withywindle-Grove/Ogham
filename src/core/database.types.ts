@@ -5267,6 +5267,112 @@ export type Database = {
           },
         ]
       }
+      scene_ballots: {
+        Row: {
+          campaign_id: string
+          choice: string | null
+          created_at: string
+          id: string
+          player_user_id: string | null
+          updated_at: string
+          vote_id: string
+        }
+        Insert: {
+          campaign_id: string
+          choice?: string | null
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          updated_at?: string
+          vote_id: string
+        }
+        Update: {
+          campaign_id?: string
+          choice?: string | null
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          updated_at?: string
+          vote_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_ballots_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_ballots_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_ballots_vote_id_fkey"
+            columns: ["vote_id"]
+            isOneToOne: false
+            referencedRelation: "scene_votes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scene_votes: {
+        Row: {
+          called_by: string | null
+          campaign_id: string
+          created_at: string
+          ends_at: string
+          group_number: number
+          id: string
+          result: string | null
+          state: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          called_by?: string | null
+          campaign_id: string
+          created_at?: string
+          ends_at: string
+          group_number?: number
+          id?: string
+          result?: string | null
+          state?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          called_by?: string | null
+          campaign_id?: string
+          created_at?: string
+          ends_at?: string
+          group_number?: number
+          id?: string
+          result?: string | null
+          state?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_votes_called_by_fkey"
+            columns: ["called_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_votes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sessions: {
         Row: {
           campaign_id: string
@@ -6728,6 +6834,82 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      call_scene_vote: {
+        Args: { campaign: string }
+        Returns: {
+          called_by: string | null
+          campaign_id: string
+          created_at: string
+          ends_at: string
+          group_number: number
+          id: string
+          result: string | null
+          state: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "scene_votes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      cast_scene_ballot: {
+        Args: { choice: string; vote: string }
+        Returns: {
+          called_by: string | null
+          campaign_id: string
+          created_at: string
+          ends_at: string
+          group_number: number
+          id: string
+          result: string | null
+          state: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "scene_votes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      end_scene_vote: {
+        Args: { vote: string }
+        Returns: {
+          called_by: string | null
+          campaign_id: string
+          created_at: string
+          ends_at: string
+          group_number: number
+          id: string
+          result: string | null
+          state: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "scene_votes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      scene_votes_now: {
+        Args: { campaign: string }
+        Returns: {
+          called_by: string
+          ends_at: string
+          group_number: number
+          my_choice: string
+          result: string
+          seconds_left: number
+          state: string
+          vote_id: string
+        }[]
       }
       scene_place_rows: {
         Args: { as_player?: string; campaign: string }

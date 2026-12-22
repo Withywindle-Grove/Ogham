@@ -141,6 +141,7 @@ import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
 import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
+import { callSceneVote, castSceneBallot, endSceneVote, type SceneVoteRef } from '../modules/expedition/sceneVotes.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
 import { markFindsSeen } from '../modules/characters/findsSeen.ts';
 import { answerRequest, askRequests, enterRequest, sendRequest, withdrawRequest, type Request } from '../modules/requests/requests.ts';
@@ -240,6 +241,11 @@ export interface CaseWorld {
    * caller, Player B's (`other`) is not.
    */
   freshCaller(): Promise<{ caller: CharacterRef; other: CharacterRef }>;
+  /**
+   * An open vote in a fresh caller's campaign (M8 of the Scene build, #1660): Player A called it and Player B hasn't
+   * voted. `over`: its time has run out.
+   */
+  freshSceneVote(over: boolean): Promise<SceneVoteRef>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -448,7 +454,8 @@ export interface CaseWorld {
  * Account-level changes (your own name) aren't campaign events, nor is a pack's own change (library.update). Nor is the
  * players' copy of a level's picture (map.sendView, log 'none', as library.addPicture): the GM's device sends it again
  * after each move or reveal, which the log already holds; its asset row's line is the table's own (`assets.insert`),
- * not the command's (fix-959-db-red).
+ * not the command's (fix-959-db-red). A ballot (sceneVote.cast, #1660) writes no event at all: the GM reads every event,
+ * and a ballot is its own player's secret.
  */
 export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
   'profile.rename',
@@ -460,6 +467,7 @@ export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
   'rule.skipped',
   'library.addPicture',
   'map.sendView',
+  'sceneVote.cast',
 ]);
 
 export interface PermissionCase {
@@ -490,6 +498,12 @@ const weary: NewStatus = { name: 'Weary', condition: { id: 'weary', name: 'Weary
 
 /** An invented item, copied onto a line. */
 const slingStones: ItemCopy = { libraryEntryId: null, name: 'Sling stones', category: 'gear', weightCoin: 1, slots: null, stack: 20 };
+
+/** A vote to call in a fresh caller's campaign (#1660). */
+const askTheParty = async (w: CaseWorld) => {
+  const { caller } = await w.freshCaller();
+  return { campaignId: caller.campaignId, caller };
+};
 
 /** A character's items as a carrier. */
 const carrierOf = (character: CharacterRef): CarrierRef => ({
@@ -1608,6 +1622,17 @@ export const permissionCases: PermissionCase[] = [
   rule('a player can write their Notes', 'playerA', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), true),
   rule("the GM can't write a player's Notes", 'gm', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), false),
   rule("an outsider can't write Notes", 'outsider', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), false),
+  // Votes and secret ballots (M8 of the Scene build, #1660): the caller alone calls, a player votes, whoever reads it ends it.
+  rule('the caller can call a vote', 'playerA', callSceneVote, askTheParty, true),
+  rule("a player who isn't the caller can't call a vote", 'playerB', callSceneVote, askTheParty, false),
+  rule("the GM can't call a vote", 'gm', callSceneVote, askTheParty, false),
+  rule("an outsider can't call a vote", 'outsider', callSceneVote, askTheParty, false),
+  rule('a player can give their ballot', 'playerB', castSceneBallot, async (w) => ({ vote: await w.freshSceneVote(false), choice: 'nay' as const }), true),
+  rule("the GM can't vote", 'gm', castSceneBallot, async (w) => ({ vote: await w.freshSceneVote(false), choice: 'nay' as const }), false),
+  rule("an outsider can't vote", 'outsider', castSceneBallot, async (w) => ({ vote: await w.freshSceneVote(false), choice: 'nay' as const }), false),
+  rule("a player's device can end a vote whose time is over", 'playerB', endSceneVote, async (w) => ({ vote: await w.freshSceneVote(true) }), true),
+  rule("the GM's device can end a vote whose time is over", 'gm', endSceneVote, async (w) => ({ vote: await w.freshSceneVote(true) }), true),
+  rule("an outsider can't end a vote", 'outsider', endSceneVote, async (w) => ({ vote: await w.freshSceneVote(true) }), false),
   // A shop's stock for the day (W12): the GM sets a thing in or out, or resets the things with a chance; a player can't.
   rule('the GM can set a thing in stock for the day', 'gm', setStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', itemId: `perm-${crypto.randomUUID()}`, day: 1, answer: 'in' as const }), true),
   rule("a player can't set a thing in stock", 'playerA', setStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', itemId: `perm-${crypto.randomUUID()}`, day: 1, answer: 'in' as const }), false),

@@ -797,6 +797,15 @@ beforeAll(async () => {
       must(await world.admin.from('campaigns').update({ settings: { caller: caller!.id } }).eq('id', campaignId).select());
       return { caller: toCharacterRef(caller!), other: toCharacterRef(other!) };
     },
+    async freshSceneVote(over) {
+      // #1660: written as a call would leave it, with its time already over when asked, so no case waits.
+      const { caller } = await this.freshCaller();
+      const endsAt = new Date(Date.now() + (over ? -60_000 : 180_000)).toISOString();
+      const id = must(await world.admin.from('scene_votes').insert({ campaign_id: caller.campaignId, called_by: world.playerA.id, ends_at: endsAt }).select('id').single()).id as string;
+      const ballot = (player: string, choice: string | null) => ({ vote_id: id, campaign_id: caller.campaignId, player_user_id: player, choice });
+      must(await world.admin.from('scene_ballots').insert([ballot(world.playerA.id, 'yay'), ballot(world.playerB.id, null)]).select('id'));
+      return { id, campaignId: caller.campaignId };
+    },
     async freshWeather(rolledBy) {
       const campaignId = await this.freshPlayersCampaign();
       must(await world.admin.from('campaigns').update({ settings: { weatherRolledBy: rolledBy } }).eq('id', campaignId).select());

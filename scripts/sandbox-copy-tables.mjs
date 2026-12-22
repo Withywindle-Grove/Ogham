@@ -129,6 +129,10 @@ export const SKIP_TABLES = [
   // player into one account, so theirs would meet; and a mark names its send by an id the copy changes.
   'player_marks',
   'player_notes',
+  // M8 of the Scene build (#1660): votes and secret ballots. The copy folds every player into one account, which would
+  // then read each player's ballot; and a vote without its ballots says nothing.
+  'scene_votes',
+  'scene_ballots',
 ];
 
 /**

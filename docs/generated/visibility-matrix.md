@@ -86,6 +86,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `reminders` | the GM reads, members the public ones | the GM makes one | the GM changes one | — |
 | `requests` | the GM, the requester, and everyone for the party's | a player sends their own, the GM asks | the GM answers, the requester withdraws or enters | — |
 | `rolls` | read, GM-only ones by the GM | members enter their own; GM-only ones the GM | — | — |
+| `scene_ballots` | their own player reads | — | — | — |
+| `scene_votes` | who votes in it and the GM read | — | an undo by the caller | — |
 | `sessions` | members read | the GM starts one | the GM changes one | — |
 | `sheet_changes` | the GM and the character's player | — | an undo by the GM or the change's player | — |
 | `shop_stock` | the GM reads | — | an undo by the GM | — |
