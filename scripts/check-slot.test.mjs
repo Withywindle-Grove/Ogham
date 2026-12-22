@@ -238,6 +238,17 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(repo, 'check-ran'))).toBe(true);
   });
 
+  // The older way in still works: a ref named with --fixes-red merges onto a conflicting tip.
+  it('still merges the branch named with --fixes-red onto a conflicting tip', () => {
+    const { git, run, runs, repo } = withTip('success', conflict);
+    const before = git('rev-parse', 'HEAD');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', '--fixes-red', 'side');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(git('rev-parse', 'HEAD^1')).toBe(before);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(true);
+  });
+
   // A conflicting tip with another fault still refuses main: a red or running `check`, `database` or layout shard.
   it.each([
     ['check red', [job(1, 'check', 'failure'), job(2, 'database', 'success')]],
@@ -275,6 +286,7 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     ['another branch', ['side']],
     ['another branch beside origin/main', ['origin/main', 'side']],
     ['another branch whose message is origin/main', ['-m', 'origin/main', 'side']],
+    ['no branch and the message origin/main', ['-m', 'origin/main']],
     ['origin/main with a strategy option', ['-X', 'theirs', 'origin/main']],
     ['origin/main with --no-verify', ['--no-verify', 'origin/main']],
     ['origin/main with --squash', ['--squash', 'origin/main']],

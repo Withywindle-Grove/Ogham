@@ -403,7 +403,8 @@ describe('the tip:green command', () => {
     ['a red check and a running database', [done(1, 'check', 'failure'), running(2, 'database')], 1, 'merge the fix of that red first'],
     ['a running check', [running(1, 'check'), done(2, 'database', 'success')], 2, 'not finished, so main waits'],
     ['a running database shard and no database job yet', [done(1, 'check', 'success'), running(3, 'database shard 1/3')], 2, 'not finished, so main waits'],
-    ['only the first job done', [done(1, 'pick', 'success')], 2, 'not finished, so main waits'],
+    ['check and database green and another job running', [done(1, 'check', 'success'), done(2, 'database', 'success'), running(3, 'check part static')], 2, 'not finished, so main waits'],
+    ['only the first job done',[done(1, 'pick', 'success')], 2, 'not finished, so main waits'],
   ])('judges a conflicting tip with %s for a merge of main', (_, checkRuns, exit, words) => {
     const read = { check_runs: checkRuns, pr_open: true, pr_number: 972, mergeable: false };
     const merging = setUp(read);
@@ -412,6 +413,11 @@ describe('the tip:green command', () => {
     rmSync(root, { recursive: true, force: true });
     // Without the flag (a review, any other branch) a conflict exits 1 whatever the checks say.
     expect(setUp(read).code()).toBe(1);
+  });
+
+  // A pull request into another branch conflicts with that branch, so a merge of main is not its cure and is refused.
+  it('exits 1 for a merge of main when the pull request goes into another branch', () => {
+    expect(setUp({ check_runs: [], pr_open: true, pr_number: 972, pr_base: 'some-spec', mergeable: false }).code('--merging-main')).toBe(1);
   });
 
   // The flag excuses a conflict only: with none, or one GitHub has not worked out, the checks decide as before.

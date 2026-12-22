@@ -25,7 +25,7 @@
 // only from announced pictures blocked every merge for about 70 minutes. Any other failure in the shard keeps it red,
 // and so does a log it cannot read for sure (scripts/shard-pictures.mjs; review of PR 1396, finding 1).
 // OGHAM_TIP_GREEN_RUNS (for testing only): a JSON file read in place of GitHub, `{ "check_runs": [...], "pr_open":
-// false, "pr_number": 972, "mergeable": false, "changes_src": true, "layout_full_runs": 0, "pr_body": "<text>", "shard_logs": { "<check run id>": "<log>" },
+// false, "pr_number": 972, "pr_base": "main", "mergeable": false, "changes_src": true, "layout_full_runs": 0, "pr_body": "<text>", "shard_logs": { "<check run id>": "<log>" },
 // "waiting": ["<picture>", …] (in place of the waiting list) }`,
 // or `{ "missing": true }` for a branch not on GitHub.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -156,6 +156,7 @@ function readGitHub(repo, ref) {
   }
   let prOpen = false;
   let prBody = '';
+  let prBase;
   let prNumber;
   let mergeable = null;
   if (!isSha) {
@@ -163,6 +164,7 @@ function readGitHub(repo, ref) {
     if (pulls.error) return { error: pulls.error };
     prOpen = pulls.json.length > 0;
     prBody = pulls.json[0]?.body ?? '';
+    prBase = pulls.json[0]?.base.ref;
     prNumber = pulls.json[0]?.number;
     if (prNumber !== undefined) { // the list leaves `mergeable` out: only the pull request's own read has it
       const readPull = () => {
@@ -177,7 +179,7 @@ function readGitHub(repo, ref) {
     const runs = gh(`repos/${repo}/actions/workflows/check.yml/runs?branch=${encodeURIComponent(ref)}&event=workflow_dispatch&status=success&per_page=1`);
     if (!runs.error) fullRuns = runs.json.total_count;
   }
-  return { sha, checkRuns, prOpen, prBody, prNumber, mergeable, fullRuns, shardLog: (id) => jobLog(repo, id) };
+  return { sha, checkRuns, prOpen, prBody, prBase, prNumber, mergeable, fullRuns, shardLog: (id) => jobLog(repo, id) };
 }
 
 /** A job's log from GitHub (an Actions check run's id is its job's id), or null when it can't be read. */
@@ -255,7 +257,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     log('Merge the fix with: scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>');
   }
   if (conflicts) {
-    log(`tip:green: PR #${prNumber} conflicts with main: merge main in first; no CI runs until then.`);
+    log(`tip:green: PR #${prNumber} conflicts with main${besides === null ? ': merge main in first; no CI runs until then' : ''}.`);
     if (besides === null) log('The driver merges it in: git fetch origin main, then scripts/check-slot.sh git merge --no-ff origin/main');
     if (besides === 'red') log('The tip is red too, so main waits: merge the fix of that red first, then main.');
     if (besides === 'running') log('A run that started before the conflict is not finished, so main waits: run this again when it ends.');
@@ -271,7 +273,8 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     log(`tip:green: could not tell whether PR #${prNumber} conflicts with main; run this again before a merge.`);
   }
   if (!conflicts) return EXIT[verdict];
-  if (!mergingMain) return 1;
+  // A pull request into another branch conflicts with that branch, so main is not its cure.
+  if (!mergingMain || (read.pr_base ?? read.prBase ?? 'main') !== 'main') return 1;
   if (besides === null) log('tip:green: the conflict is the only fault, and merging main in cures it.');
   return besides === null ? 0 : EXIT[besides];
 }
