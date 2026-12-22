@@ -7,9 +7,9 @@ supersedes: once built, the At hand list that fills itself and "Hide from At han
 
 # The Player tab (2026-12-22)
 
-Francis ruled this from 17:27 to 19:54 UTC, on pictures and cards. His last word, "All pictures on one page - approved" (19:54), was on a private page with the coin note, Edit, switching characters, the level tile and Purse. The frames, each with whose yes it has: page 99, `../mockups/december/99-player-tab-sitting-a.html`. Every step, with each picture he saw: the private notes repository, `scratch/player-tab-design/`.
+Francis ruled this from 17:27 to 19:54 UTC, on pictures and cards, and added to it until 20:47 UTC. His last word, "All pictures on one page - approved" (19:54), was on a private page with the coin note, Edit, switching characters, the level tile and Purse. The frames, each with whose yes it has: page 99, `../mockups/december/99-player-tab-sitting-a.html`. Every step, with each picture he saw: the private notes repository, `scratch/player-tab-design/`.
 
-This file gives the end state. An id keeps its number from the sitting; where a later ruling changed an earlier one, only the later form stands here. The notes of the sitting write the ids pt-1 to pt-26; here they are ptb-1 to ptb-26, because pt- is taken (the patrons).
+This file gives the end state. An id keeps its number from the sitting; where a later ruling changed an earlier one, only the later form stands here. The notes of the sitting write the ids pt-1 to pt-26; here they are ptb-1 to ptb-26 (ptb-27 came after the critique), because pt- is taken (the patrons).
 
 ## The page
 
@@ -26,6 +26,16 @@ This file gives the end state. An id keeps its number from the sitting; where a 
 ## Other sizes and the GM
 
 The GM's view, the upright tablet, the PC, the phone, a page with nothing pinned and a tap on a grey tile: "approved" (Francis, 20:39 UTC, on pictures). Page 99 says how each is laid out.
+
+## Five changes after the critique
+
+**ptb-27** Francis chose "Apply all five" on a card (20:47 UTC), on a picture of the tablet. They are in the frames of page 99 on every size.
+
+1. The level tile shows the character's name, above the class and the level.
+2. The pop-up behind the level tile also shows the party's experience: what is not shared out yet, and the last share-out (99-P34).
+3. A figure that holds only at times shows under its figure, as today: "14 in the dark" on Armour class, "11 vs venom" on a save. The tile grows.
+4. A weapon with two grips has its grip switch in the weapon's pop-up (99-P18).
+5. The book icons at Scores and Saves have 8 px more space above and below.
 
 ## Left and right
 
@@ -44,7 +54,7 @@ The GM's view, the upright tablet, the PC, the phone, a page with nothing pinned
 - **ptb-2** "anything can be pinned". A star in a list pins with one tap.
 - **ptb-5 to ptb-7** The star line has a star at each end and a knot in the middle. It is thin, and cut in stone.
 - **ptb-4** A pinned skill shows its percent alone, with no die.
-- **ptb-24** A tap on a row at the left opens one pop-up: the icon, the name, the star, ✕; what is left now (a weapon: its two rolls with their parts); the book's words, whole, with the page; the buttons.
+- **ptb-24** A tap on a row at the left opens one pop-up: the icon, the name, the star, ✕; what is left now (a weapon: its grip switch when it has two grips (ptb-27), then its two rolls with their parts); the book's words, whole, with the page; the buttons.
 
 | Row | Buttons |
 |---|---|
@@ -85,7 +95,7 @@ The GM's view, the upright tablet, the PC, the phone, a page with nothing pinned
 
 | State | The tile | A tap opens |
 |---|---|---|
-| Not enough experience | The figures and the bar | Where the experience came from (Claude's: as today) |
+| Not enough experience | The figures and the bar | Where the experience came from (Claude's: as today), then the party's experience (ptb-27) |
 | Enough, something is still needed | Blue: "Level 4 waits", "Still needed: training" | The list of needs (lu-13 to lu-15) |
 | All requirements met, or a setting with none | Gold: "Level up" | The level-up preview (lu-20) |
 
@@ -116,7 +126,7 @@ Not rulings: Francis can change each at sitting C.
 2. **Packs (07):** a mark for the rules on characters, with chapter and order (today `rulesFor` has `gear` and `adventuring`); each section whole in one panel; the whole printed entry on a class, a race and a patron; `uses` on abilities that say "once per day" in words only; the supplement's panels opened to players.
 3. **Tokens (06):** the light and dark edge of the star line; the gold, red and blue of the parent tiles, so that a later change of the light or status colours does not move them.
 4. **Tickets:** #1057 is needed by Edit. #554, #750 and #846 belong to the book format here. The Down ring's tap needs a new ticket.
-5. **To settle:** where a pinned section of Reference shows (no picture; Claude's proposal: at the right, a half tile with its name); whether an act with its own button and no `uses` stands at the left (Claude proposed it, Francis gave no word); what happens to rows hidden today with "Hide from At hand"; the notice of lu-13 beside the blue tile; the numbered findings on page 99.
+5. **To settle:** where a pinned section of Reference shows (no picture; Claude's proposal: at the right, a half tile with its name); whether an act with its own button and no `uses` stands at the left (Claude proposed it, Francis gave no word); what happens to rows hidden today with "Hide from At hand"; the notice of lu-13 beside the blue tile; where the party's experience shows while the tile is blue or gold, because the tap then opens the needs or the preview; findings 6 and 7 on page 99.
 6. **Not here:** the Purse's own screen (the Pack sitting); #1134 (another session); fights.
 
 ## Docs to update when it is built
