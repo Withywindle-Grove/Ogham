@@ -4,6 +4,8 @@
 # Usage: scripts/check-slot.sh git commit -m "..."   or   scripts/check-slot.sh git merge --no-ff <branch>
 #        or   scripts/check-slot.sh npm run check
 #        or   scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>   (the one merge allowed onto a red tip)
+#        or   scripts/check-slot.sh git merge --no-ff origin/main   (after git fetch origin main; also allowed onto a tip
+#             whose only fault is that its pull request conflicts with main)
 # A docs-only commit skips the slot (the docs fast lane, below).
 # Why one: four at once on four cores made tests time out; two at once (Francis's trial, 24 Nov) still timed out the
 # Scene UI tests, so back to one (docs/09-decisions-log.md, [process], 24 Nov). OGHAM_CHECK_SLOTS=2 allows a second.
@@ -67,6 +69,28 @@ fi
 # `check` and `database` green on CI (scripts/tip-green.mjs), or 6 merges land on a red tip unread. The one merge
 # allowed onto a red or running tip is the fix for it: `git merge --no-ff --fixes-red <fix branch>` (the flag is taken
 # out before git runs; the branch stays). Refused before the lock, with an end line, so a waiting builder sees it.
+# A plain merge of origin/main also passes when the tip's only fault is that its pull request conflicts with main:
+# tip-green judges that, asked with --merging-main (retro of the visual reworks, finding 6a; #1577).
+plain_main_merge() { # "$@" = the whole command; true only for `git merge [-q] [--no-ff] [--no-edit] [-m <msg>] origin/main`
+  local mains=0 main
+  shift 2
+  while [ $# -gt 0 ]; do
+    case $1 in
+    -q | --quiet | --no-ff | --no-edit) ;;
+    -m)
+      [ $# -ge 2 ] || return 1
+      shift
+      ;;
+    origin/main) mains=$((mains + 1)) ;;
+    *) return 1 ;; # another branch, a strategy, --no-verify: not a plain merge of main
+    esac
+    shift
+  done
+  [ "$mains" = 1 ] || return 1
+  # A local branch or a tag named origin/main would win over the fetched one, so it must be the same commit.
+  main=$(git rev-parse --verify --quiet 'refs/remotes/origin/main^{commit}') || return 1
+  [ "$(git rev-parse --verify --quiet 'origin/main^{commit}' 2>/dev/null)" = "$main" ]
+}
 if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
   fixes_red=
   saw_fix=
@@ -97,7 +121,9 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
   *" --abort "* | *" --continue "* | *" --quit "*) ;;
   *)
     into=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
-    tip_out=$(node "$(dirname "$0")/tip-green.mjs" "$into" 2>&1)
+    merging_main=()
+    if [ -z "$saw_fix" ] && plain_main_merge "$@"; then merging_main=(--merging-main); fi
+    tip_out=$(node "$(dirname "$0")/tip-green.mjs" "$into" "${merging_main[@]}" 2>&1)
     tip_rc=$?
     echo "$tip_out"
     if [ "$tip_rc" != 0 ]; then
@@ -109,7 +135,7 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
         {
           echo "$tip_out"
           echo "check-slot: stopped: this merge goes onto a tip of $into that is not green (tip-green exit $tip_rc)."
-          echo "Only the fix of a red tip merges onto it: scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>."
+          echo "Only the fix of a red tip merges onto it: scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>. When a conflict with main is the only fault, main does too: scripts/check-slot.sh git merge --no-ff origin/main."
         } >"$out" 2>/dev/null
         tail -n 2 "$out"
         now=$(date -u +%T)

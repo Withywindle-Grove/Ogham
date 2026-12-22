@@ -6,9 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { excuseShard, githubRepo, judgeTip, readMergeable, run, shardPictures } from './tip-green.mjs';
+import { excuseShard, shardPictures } from './shard-pictures.mjs';
+import { githubRepo, judgeTip, readMergeable, run } from './tip-green.mjs';
 
 const done = (id, name, conclusion) => ({ id, name, status: 'completed', conclusion });
+const running = (id, name) => ({ id, name, status: 'in_progress', conclusion: null });
 
 const STAMP = '2026-12-18T12:43:57.7052100Z ';
 const GALLERY_TEST = (view) => `[webkit] › tests/layout/gallery.spec.ts:55:7 › ${view} › gallery (${view.replace(' ', ', ')}) matches the approved pictures`;
@@ -291,7 +293,7 @@ describe('the tip:green command', () => {
     execFileSync('git', ['init', '-q'], { cwd: root, env });
     execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/example/repo.git'], { cwd: root, env });
     const lines = [];
-    const code = () => run(['some-branch'], { cwd: root, env, log: (line) => lines.push(line) });
+    const code = (...flags) => run(['some-branch', ...flags], { cwd: root, env, log: (line) => lines.push(line) });
     return { code, lines };
   }
 
@@ -383,13 +385,44 @@ describe('the tip:green command', () => {
     const tip = setUp({ check_runs: [], pr_open: true, pr_number: 972, mergeable: false });
     expect(tip.code()).toBe(1);
     expect(tip.lines.join('\n')).toContain('PR #972 conflicts with main: merge main in first; no CI runs until then');
-    expect(tip.lines.join('\n')).toContain('The driver merges it in: git fetch origin main, then scripts/check-slot.sh git merge --no-ff --fixes-red origin/main');
+    expect(tip.lines.join('\n')).toContain('The driver merges it in: git fetch origin main, then scripts/check-slot.sh git merge --no-ff origin/main');
     rmSync(root, { recursive: true, force: true });
 
     // Green runs from before the conflict do not make it green: nothing ran on the merge GitHub would make.
     const green = setUp({ check_runs: [done(1, 'check', 'success'), done(2, 'database', 'success')], pr_open: true, pr_number: 972, mergeable: false });
     expect(green.code()).toBe(1);
     expect(green.lines.join('\n')).not.toContain('is green');
+  });
+
+  // Asked for a merge of main (--merging-main), a conflict that is the only fault exits 0; a red tip still exits 1 and
+  // an unfinished one 2, a run that has not reached `check` or `database` yet included (#1577).
+  it.each([
+    ['no run at all', [], 0, 'the conflict is the only fault'],
+    ['green runs', [done(1, 'check', 'success'), done(2, 'database', 'success')], 0, 'the conflict is the only fault'],
+    ['a red database', [done(1, 'check', 'success'), done(2, 'database', 'failure')], 1, 'merge the fix of that red first'],
+    ['a red check and a running database', [done(1, 'check', 'failure'), running(2, 'database')], 1, 'merge the fix of that red first'],
+    ['a running check', [running(1, 'check'), done(2, 'database', 'success')], 2, 'not finished, so main waits'],
+    ['a running database shard and no database job yet', [done(1, 'check', 'success'), running(3, 'database shard 1/3')], 2, 'not finished, so main waits'],
+    ['only the first job done', [done(1, 'pick', 'success')], 2, 'not finished, so main waits'],
+  ])('judges a conflicting tip with %s for a merge of main', (_, checkRuns, exit, words) => {
+    const read = { check_runs: checkRuns, pr_open: true, pr_number: 972, mergeable: false };
+    const merging = setUp(read);
+    expect(merging.code('--merging-main')).toBe(exit);
+    expect(merging.lines.join('\n')).toContain(words);
+    rmSync(root, { recursive: true, force: true });
+    // Without the flag (a review, any other branch) a conflict exits 1 whatever the checks say.
+    expect(setUp(read).code()).toBe(1);
+  });
+
+  // The flag excuses a conflict only: with none, or one GitHub has not worked out, the checks decide as before.
+  it('gives --merging-main no effect on a tip with no known conflict', () => {
+    for (const mergeable of [true, null]) {
+      expect(setUp({ check_runs: [], pr_open: true, pr_number: 972, mergeable }).code('--merging-main')).toBe(2);
+      rmSync(root, { recursive: true, force: true });
+      const red = [done(1, 'check', 'success'), done(2, 'database', 'failure')];
+      expect(setUp({ check_runs: red, pr_open: true, pr_number: 972, mergeable }).code('--merging-main')).toBe(1);
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   // A pull request with no conflict (or one GitHub has not worked out yet) is judged by its checks as before.
