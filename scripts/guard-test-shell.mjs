@@ -26,7 +26,7 @@
 //     let any edit through, and `guard-fix-commit.mjs` would read its tests as new plain ones. Later edits still go
 //     through Edit or Write.
 //   - `rm [-f] <file> …`: each test file named is a file on disk (not a link), untracked now, and in no commit of any
-//     ref git holds here (`git log --all`, any case), while git lists no tracked test file as missing from disk.
+//     ref git holds here (`git log --all`, any case), while no test file HEAD holds is gone from disk (staged or not).
 // Each path is only letters, digits, `.`, `_`, `-` and `/`, does not start with `-`, has no part but `.` that starts
 // with a dot (no `..`, no dot name or folder), and resolves to itself (no linked folder on the way: `canonicalPath`).
 // When git gives no answer, the command is blocked.
@@ -41,7 +41,8 @@ export const MESSAGE =
   'guard sees the change (CLAUDE.md, hard rules of every brief; retro of device copy two, finding 2). Use Edit or Write; ' +
   'to put a test file back as the last commit holds it, Edit it back. Two shapes go through, each alone as the whole ' +
   'command on one line, plain paths only: `git mv <test file> <new test file>` (same folder group and ending, not on a ' +
-  'fix branch) and `rm [-f] <file> …` of a test file you made that no branch holds. To change a test any other way, ' +
+  'fix branch) and `rm [-f] <file> …` of a test file you made that no branch holds, while no test file the last commit ' +
+  'holds is deleted (commit that deletion first). To change a test any other way, ' +
   'stop and report to the driver.';
 
 /** The words of one command segment, quotes taken off; `quoted` lists the words that were in quotes. */
@@ -130,9 +131,9 @@ const absolute = (base, word) => resolve(base, word);
 
 /**
  * Whether `rm` may take this test file (log words rest retro, finding 3): a path of the one-line shape naming a file on
- * disk that git does not track now and that no commit of any ref holds, while git lists no tracked test file as missing
- * from disk (second review of PR 1572, finding 1: a `git mv` whose staging was dropped leaves the old name missing and
- * the new one untracked). Any question git can't answer blocks.
+ * disk that git does not track now and that no commit of any ref holds, while no test file HEAD holds is gone from
+ * disk, staged or not (second and third reviews of PR 1572, finding 1: a `git mv` whose staging was dropped, wholly or
+ * for the new name only, leaves the new name untracked). Any question git can't answer blocks.
  */
 function isUnheldWord(word, world) {
   if (!isTestFile(word)) return false;
@@ -268,12 +269,13 @@ export function realWorld(cwd = process.cwd(), git = runGit) {
     },
     top: (path) => topOf(path, git),
     canonical: canonicalPath,
-    // The tracked files git lists as missing from disk, from the top; undefined when git can't answer.
+    // The files HEAD holds that are gone from disk, staged or not (only an exact rename reads as R, not D), from the top;
+    // undefined when git can't answer. Against HEAD, not the index: third review of PR 1572, finding 1.
     missing: (path) => {
       const top = topOf(path, git);
       if (!top) return undefined;
       try {
-        return git(['ls-files', '--deleted', '-z'], top).split('\0').filter(Boolean);
+        return git(['diff', 'HEAD', '-M100%', '--name-only', '--diff-filter=D', '-z'], top).split('\0').filter(Boolean);
       } catch {
         return undefined;
       }

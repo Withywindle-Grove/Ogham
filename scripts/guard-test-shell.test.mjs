@@ -9,7 +9,9 @@
 //   6. `git mv` of a test file to a new test file of the same group and ending goes through, off a fix branch; every
 //      other move stays blocked, and so does any move git can't answer for (log words rest retro, finding 3).
 //   7. `rm` of a test file that git does not track and that no commit of any branch holds goes through; a file git
-//      tracks or once held, a folder, a wildcard, `-r`, a `cd`, or no answer from git stays blocked (the same finding).
+//      tracks or once held, a folder, a wildcard, `-r`, a `cd`, or no answer from git stays blocked (the same finding);
+//      so does any `rm` of one while a test file the last commit holds is deleted and not exactly renamed, staged or
+//      not: a move whose staging was dropped, in whole or for the new name only (reviews 2 to 4 of PR 1572).
 //   8. With real git in a throwaway repository, the two new cases read git's answers as the fake ones say, a name in
 //      another case counts as the same name, and a linked file or folder is not let through.
 //   9. The two cases go through only as the whole command on one line, with plain paths that resolve to themselves:
@@ -350,6 +352,44 @@ describe('the test files by shell guard', () => {
       git('reset', '-q');
       expect(real('rm src/log/b2.test.ts')).toBe(MESSAGE);
       expect(real('rm src/log/tmp.test.ts')).toBe(MESSAGE);
+      renameSync(join(dir, 'src/log/b2.test.ts'), join(dir, 'src/log/b.test.ts'));
+      expect(real('rm src/log/tmp.test.ts')).toBeNull();
+    });
+
+    // Third review of PR 1572, finding 1: unstaging only the new name leaves the old one a staged deletion.
+    it('blocks rm of a moved test when only its new name was unstaged, and not after a plain staged move', () => {
+      git('mv', 'src/log/b.test.ts', 'src/log/b2.test.ts');
+      expect(real('rm src/log/tmp.test.ts')).toBeNull();
+      git('reset', '-q', '--', 'src/log/b2.test.ts');
+      expect(real('rm src/log/b2.test.ts')).toBe(MESSAGE);
+      expect(real('rm src/log/tmp.test.ts')).toBe(MESSAGE);
+      git('reset', '-q');
+      renameSync(join(dir, 'src/log/b2.test.ts'), join(dir, 'src/log/b.test.ts'));
+      expect(real('rm src/log/tmp.test.ts')).toBeNull();
+    });
+
+    it.each([
+      ['git reset HEAD -- <new>', ['reset', '-q', 'HEAD', '--', 'src/log/b2.test.ts']],
+      ['git rm --cached <new>', ['rm', '-q', '--cached', 'src/log/b2.test.ts']],
+    ])('blocks rm of a moved test after %s', (_name, unstage) => {
+      git('mv', 'src/log/b.test.ts', 'src/log/b2.test.ts');
+      git(...unstage);
+      expect(real('rm src/log/b2.test.ts')).toBe(MESSAGE);
+      git('reset', '-q');
+      renameSync(join(dir, 'src/log/b2.test.ts'), join(dir, 'src/log/b.test.ts'));
+      expect(real('rm src/log/tmp.test.ts')).toBeNull();
+    });
+
+    // Only an exact rename hides a deletion: a staged copy of the old text under another name does not.
+    it('blocks rm of a moved test when a staged near copy stands where the old name was', () => {
+      git('mv', 'src/log/b.test.ts', 'src/log/b2.test.ts');
+      git('reset', '-q', '--', 'src/log/b2.test.ts');
+      writeFileSync(join(dir, 'src/log/b3.test.ts'), "it('b', () => {});\n// changed\n");
+      git('add', 'src/log/b3.test.ts');
+      expect(real('rm src/log/b2.test.ts')).toBe(MESSAGE);
+      git('rm', '-q', '-f', '--cached', 'src/log/b3.test.ts');
+      rmSync(join(dir, 'src/log/b3.test.ts'));
+      git('reset', '-q');
       renameSync(join(dir, 'src/log/b2.test.ts'), join(dir, 'src/log/b.test.ts'));
       expect(real('rm src/log/tmp.test.ts')).toBeNull();
     });
