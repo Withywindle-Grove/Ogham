@@ -54,13 +54,21 @@
   padding-inline: var(--tail) var(--tip);
 }
 
-/* The arrow, drawn once a line and stretched to the card. */
+/* The arrow, drawn once a line across the card: a band three fifths of the line tall, with a point at the right and a notch
+   at the left. Gradients, not a picture: the app's security policy refuses a picture written into the stylesheet. */
 .marching .sortable::before {
+  --point: calc(var(--line) * 0.47);
+  --notch: calc(var(--line) * 0.195);
+
   content: '';
   position: absolute;
   inset: 0;
   background: color-mix(in srgb, var(--muted) 16%, transparent);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 426 72' preserveAspectRatio='none'%3E%3Cpath d='M0 14H392L426 36L392 58H0L14 36Z'/%3E%3C/svg%3E") 0 0 / 100% var(--line) repeat-y;
+  mask:
+    linear-gradient(transparent 19.5%, var(--ink) 19.5% 80.5%, transparent 80.5%) 0 0 / 100% var(--line) repeat-y intersect,
+    conic-gradient(from 237deg at 100% 50%, var(--ink) 66deg, transparent 66deg) 100% 0 / var(--point) var(--line) repeat-y,
+    conic-gradient(from 212.5deg at 100% 50%, transparent 115deg, var(--ink) 115deg) 0 0 / var(--notch) var(--line) repeat-y,
+    linear-gradient(var(--ink), var(--ink)) var(--notch) 0 / calc(100% - var(--notch) - var(--point)) 100% no-repeat;
 }
 
 .marching .sortable__row {
