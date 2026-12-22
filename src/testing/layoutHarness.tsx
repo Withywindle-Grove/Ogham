@@ -3310,10 +3310,12 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // &camp=quick with it (#1130): the camp's quick-camp rule is on (an option the campaign has chosen), so Make camp opens
   // its sheet, Make camp · Quick camp.
   const quickCamp = new URLSearchParams(window.location.search).get('camp') === 'quick' ? { quick: { option: 'ac-style=desc' } } : {};
+  // &exit=depth with it (#1474): the leaving rule has an escape roll that counts how deep the party is.
+  const escapeByDepth = new URLSearchParams(window.location.search).get('exit') === 'depth' ? { roll: { save: 'Doom' }, depth: { per: 1, value: -1 } } : {};
   if (!outdoors && daylightRules && new URLSearchParams(window.location.search).get('marks') === 'all')
     Object.assign(daylightRules.data as Record<string, unknown>, {
       exploration: { modes: [{ id: 'dungeon', name: 'Down the wells', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], camp: { procedure: [], ...quickCamp } }] },
-      dungeonExit: { safePaths: 'Back the way the party came, one turn a level.' },
+      dungeonExit: { safePaths: 'Back the way the party came, one turn a level.', ...escapeByDepth },
     });
   const modeId = outdoors ? 'fen-walk' : 'dungeon';
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: modeId } as never)) as unknown as { data: { id: string } | null };
@@ -4563,6 +4565,14 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <La1133cEScene scene={new URLSearchParams(window.location.search).get('la1133cE')!} db={harnessDb(world.db)} gm={gm} campaignId={campaign} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('stepperLimit')) {
+  // The steppers' limits no other scene reaches (#1474; stepperLimits.spec.ts), drawn alone (src/testing/stepperLimitScenes.tsx).
+  const { StepperLimitScene } = await import('./stepperLimitScenes.tsx');
+  createRoot(root).render(
+    <StrictMode>
+      <StepperLimitScene scene={new URLSearchParams(window.location.search).get('stepperLimit')!} campaignId={campaign} />
     </StrictMode>,
   );
 } else if (viewPopUps) {

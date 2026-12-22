@@ -78,6 +78,16 @@ describe('the limit stepper and How many (#1474)', () => {
     expect(onChange.mock.calls).toEqual([[2]]);
   });
 
+  // Purpose: a stack that shrank on another device while its sheet is open leaves the count past the limit; + brings it back to the limit, with no pop-up claiming it is there already.
+  it('+ on a count past the stack brings it back to the stack', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<HowMany of={4} value={6} onChange={onChange} />);
+    await user.click(screen.getByRole('button', { name: 'More how many' }));
+    expect(onChange.mock.calls).toEqual([[4]]);
+    expect(tip()).toBeNull();
+  });
+
   // Purpose: How many (Give, Drop, Move, Sell) says the approved words, with the stack's own count.
   it('How many says 1 at least, and the whole stack at most', async () => {
     const user = userEvent.setup();

@@ -24,6 +24,8 @@ export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost
 }) {
   const blocked = useBlockedSheet();
   const explain = (side: 'min' | 'max') => {
+    // A count already past a limit (the stack shrank on another device) comes back to it; there is a change to make.
+    if (value < min || value > max) return onChange(side === 'min' ? min : max);
     const words = side === 'min' ? atLeast : atMost;
     blocked.explain(words.title, words.why ?? '', tappedButton());
   };

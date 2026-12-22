@@ -129,6 +129,7 @@ const opensOnTap = (open?: () => void) =>
       }
     : {};
 const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
+const TOP_LEVEL = LEVELS[LEVELS.length - 1]!;
 const HP_ERROR = 'HP max must be a whole number of at least 1, or left empty.';
 const asRecord = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 /** A character's saved values for the fields left off a form (`off`), to send back unchanged so they stay saved (of-9, cs-3). */
@@ -249,10 +250,10 @@ function CharacterFields({
             label="starting level"
             value={level}
             min={1}
-            max={LEVELS[LEVELS.length - 1]!}
+            max={TOP_LEVEL}
             onChange={onLevel}
             atLeast={{ title: 'Level 1 is the lowest.' }}
-            atMost={{ title: `Level ${LEVELS[LEVELS.length - 1]!} is the highest.` }}
+            atMost={{ title: `Level ${TOP_LEVEL} is the highest.` }}
           />
         )}
         <p className="auth__meta">{levels?.hint ?? "Your GM approves it. Ask them if you're not sure."}</p>

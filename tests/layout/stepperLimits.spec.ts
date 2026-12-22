@@ -15,7 +15,7 @@ const SIZES = [
   { width: 375, height: 812 },
 ] as const;
 
-const SCREENS: { name: string; button: string; words: string; sheet: string | null; open: (page: Page) => Promise<void> }[] = [
+const SCREENS: { name: string; button: string | RegExp; words: string; sheet: string | null; open: (page: Page) => Promise<void> }[] = [
   {
     name: 'give',
     button: 'More how many',
@@ -67,6 +67,67 @@ const SCREENS: { name: string; button: string; words: string; sheet: string | nu
       await openTab(page, 'Rules');
       await page.getByRole('button', { name: /^Characters/ }).click();
       await page.getByRole('radio', { name: /^Fixed level/ }).click();
+    },
+  },
+  {
+    // New campaign's rules step: the same choice before the campaign exists.
+    name: 'new-campaign-level',
+    button: 'Less fixed starting level',
+    words: 'Level 1 is the lowest.',
+    sheet: null,
+    open: async (page) => {
+      await page.goto('/layout.html?as=gm');
+      await page.getByRole('button', { name: '+ Start a new campaign (as GM)' }).click();
+      await page.getByLabel('Campaign name').fill('The Heron Road');
+      await page.getByRole('button', { name: 'Next: setting rules' }).click();
+      await page.getByRole('button', { name: /^Next/ }).click();
+      await page.getByRole('button', { name: /^App, / }).click();
+      await page.getByRole('radio', { name: /^Fixed level/ }).click();
+    },
+  },
+  {
+    // The GM's Leave the dungeon, whose escape roll counts the depth.
+    name: 'leave-dungeon',
+    button: 'Less levels below the first',
+    words: '0 is the first level.Tap + for each level below it.',
+    sheet: 'Leave the dungeon',
+    open: async (page) => {
+      await page.goto('/layout.html?as=gm&placePage=spot&session=running&daylight=1&marks=all&exit=depth');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
+      await page.getByRole('button', { name: 'Leave the dungeon' }).click();
+    },
+  },
+  {
+    // The camp's firewood, from a pack of 3 bundles (src/testing/stepperLimitScenes.tsx).
+    name: 'firewood',
+    button: 'Less bundles of Bog-wood bundle',
+    words: '1 bundle at least.To add none, close this.',
+    sheet: 'Add firewood from packs',
+    open: async (page) => {
+      await page.goto('/layout.html?stepperLimit=camp');
+      await page.getByRole('button', { name: 'Add firewood from packs' }).click();
+    },
+  },
+  {
+    // The camp's food to cook.
+    name: 'cook',
+    button: 'Less Eel to cook',
+    words: 'None picked.Tap + to cook some.',
+    sheet: 'Cook',
+    open: async (page) => {
+      await page.goto('/layout.html?stepperLimit=camp');
+      await page.getByRole('button', { name: 'Cook', exact: true }).click();
+    },
+  },
+  {
+    // An activity's result, counted.
+    name: 'activity',
+    button: /^Less How many Reed bundle/,
+    words: '1 at least.',
+    sheet: 'Gather reeds',
+    open: async (page) => {
+      await page.goto('/layout.html?stepperLimit=activity');
+      await page.getByRole('button', { name: 'Gather reeds' }).click();
     },
   },
 ];
