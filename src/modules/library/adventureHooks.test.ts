@@ -1,6 +1,8 @@
 // An adventure's hooks (pf-7, pf-7a) and the adventureHook link (pf-5a), dec-12 pieces A and B. Invented text only.
 import { describe, expect, it } from 'vitest';
 import { hookEntries, readAdventureHooks, readStoredHook } from './adventureHooks.ts';
+import { hookSendWords } from './callsToAdventure.ts';
+import sceneFixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
 import { packFile } from './exportPack.ts';
 import { LINK_KINDS, linksIn, plainLinks } from './linkMarks.ts';
 import { PACK_PARTS, PLAYER_FACING, playerFacingEntry, readPackJson } from './packFile.ts';
@@ -243,5 +245,86 @@ describe('a hook keeps its part (#1100)', () => {
     expect(written).not.toHaveProperty('order');
     const again = readPackJson(JSON.stringify(file));
     expect(again.ok && again.pack.entries.find((e) => e.packEntryId === 'ew-lost-lantern')?.data.part).toBe('ew-weirs');
+  });
+});
+
+describe("a hook's book words, its may-suit line and its giver in words (PF7, #1563)", () => {
+  /** The invented test pack of spec pack-format-for-the-scene (pfs-1), imported. */
+  const imported = () => {
+    const read = readPackJson(sceneFixture);
+    if (!read.ok) throw new Error('the test pack should import');
+    return read.pack;
+  };
+  const hookEntry = (id: string) => imported().entries.find((e) => e.kind === 'adventureHook' && e.packEntryId === id)!;
+
+  // Purpose: a hook whose text is the book's blocks keeps them on its entry, and reads back as its plain words (the
+  // bold ask as "Term. text") with the blocks beside them; its may-suit line is kept and read the same way.
+  it('keeps text and suits as the book writes them, and reads them as words and blocks', () => {
+    const entry = hookEntry('sl-lost-lamp');
+    expect(entry.data.text).toEqual({ blocks: [{ lead: 'Find the lamp', text: "Wren's second lantern went out on the fen and never came back." }, { p: 'She offers a dry bed for a season.' }] });
+    expect(entry.data.suits).toBe('A party that likes the dark.');
+    const stored = readStoredHook(entry);
+    expect(stored.text).toBe("Find the lamp. Wren's second lantern went out on the fen and never came back. She offers a dry bed for a season.");
+    expect(stored.textBlocks?.blocks.map((b) => b.kind)).toEqual(['lead', 'p']);
+    expect(stored.suits).toBe('A party that likes the dark.');
+    expect(stored.suitsBlocks).toBeUndefined();
+    const ferry = readStoredHook(hookEntry('sl-ferry-call'));
+    expect(ferry.suits).toBe('A party with a boat, or none.');
+    expect(ferry.suitsBlocks?.blocks).toHaveLength(1);
+    expect(ferry.textBlocks).toBeUndefined();
+  });
+
+  // Purpose: a giver the pack names in words is the hook's giver (name, role, and its place as the GM reads it); with
+  // a giverNpcId the person is the giver and the pack's giver is not read.
+  it('reads giver for a hook with no person, and not beside a giverNpcId', () => {
+    expect(readStoredHook(hookEntry('sl-ferry-call')).giver).toEqual({ name: 'Old Moss', role: 'ferryman', place: '0 Arrival' });
+    expect(readStoredHook(hookEntry('sl-both-givers')).giver).toEqual({ name: 'Wren', role: 'Lantern warden', place: '0 Arrival' });
+    expect(readStoredHook(hookEntry('sl-far-giver')).giver).toEqual({ name: 'Tam', role: '', place: '' });
+    expect(readStoredHook(hookEntry('sl-nameless-giver')).giver).toBeNull();
+  });
+
+  // Purpose: a suits or a giver not in its shape is said in the import's warnings, and read as none.
+  it('notes a suits or a giver that is not its shape', () => {
+    const { warnings } = imported();
+    expect(warnings).toContain('adventureHooks: "sl-nameless-giver": giver should be { "name", "role"?, "placeId"? }, with a name; it reads as no giver.');
+    expect(warnings).toContain('adventureHooks: "sl-odd-suits": suits should be words or { "blocks": [ … ] }; it is left out.');
+    expect(readStoredHook(hookEntry('sl-odd-suits')).suits).toBeUndefined();
+  });
+
+  // Purpose: where two hooks have one id, the first is kept whole: its blocks of text and its may-suit line, never the
+  // skipped copy's.
+  it("keeps the first hook's text and suits when an id is repeated", () => {
+    const file = JSON.parse(sceneFixture) as { adventureHooks: Record<string, unknown>[] };
+    const first = { id: 'sl-twice', name: 'Twice told', text: { blocks: [{ p: 'The first telling.' }] }, suits: { blocks: [{ p: 'The first party.' }] }, pays: 'Thanks' };
+    file.adventureHooks = [first, { ...first, text: { blocks: [{ p: 'The second telling.' }] }, suits: 'The second party.' }];
+    const read = readPackJson(JSON.stringify(file));
+    if (!read.ok) throw new Error('the test pack should import');
+    const kept = read.pack.entries.filter((e) => e.kind === 'adventureHook');
+    expect(kept.map((e) => [e.data.text, e.data.suits])).toEqual([[first.text, first.suits]]);
+  });
+
+  // Purpose: a hook's send carries its text and pays alone, never its may-suit line (hard rule 5), from the entry
+  // as stored and from the hook as the GM reads it.
+  it("never sends a hook's suits", () => {
+    const entry = hookEntry('sl-ferry-call');
+    const row = { id: 'row-1', packId: 'pack-1', kind: 'adventureHook' as const, packEntryId: entry.packEntryId, name: entry.name, removed: false, data: entry.data };
+    const words = hookSendWords(row);
+    expect(Object.keys(words).sort()).toEqual(['pays', 'text']);
+    expect(JSON.stringify(words)).not.toContain('boat');
+    expect(readStoredHook(entry).text).not.toContain('boat');
+  });
+
+  // Purpose: an export writes the book's text blocks, its suits and its giver in words back as the pack had them, and
+  // still leaves out the giver the importer found from a person.
+  it('writes the book words, suits and giver back on export', () => {
+    const hooks = imported().entries.filter((e) => e.kind === 'adventureHook');
+    const { file } = packFile({ name: 'The Slate Hut', version: '1', kind: 'adventure' }, hooks);
+    const written = file.adventureHooks as Record<string, unknown>[];
+    const byId = (id: string) => written.find((h) => h.id === id)!;
+    expect(byId('sl-ferry-call').giver).toEqual({ name: 'Old Moss', role: 'ferryman', placeId: 'sl-arrival' });
+    expect(byId('sl-ferry-call').suits).toEqual({ blocks: [{ p: 'A party with a boat, or none.' }] });
+    expect(byId('sl-lost-lamp')).not.toHaveProperty('giver');
+    expect(byId('sl-lost-lamp').text).toEqual(hookEntry('sl-lost-lamp').data.text);
+    expect(byId('sl-far-giver').giver).toEqual({ name: 'Tam', placeId: 'sl-nowhere' });
   });
 });

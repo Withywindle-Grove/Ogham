@@ -9,6 +9,7 @@ import { classLimitNotes } from './classLimits.ts';
 import { raceOptionNotes } from './raceOptions.ts';
 import { hookEntries } from './adventureHooks.ts';
 import { mapEntries } from './packMaps.ts';
+import { readNamedArt, withArtWords, type PackArt } from './packArt.ts';
 import { ID } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
@@ -234,6 +235,8 @@ export interface ReadPack {
   parts?: SupplementPart[];
   /** The pack's groups (sp-10, sp-11), when the file has a `groups` list; absent for a pack without one, which reads as before. */
   groups?: SupplementGroup[];
+  /** The art its stat blocks and people name (PF6), kept with the pack by the import; absent when none is named. */
+  art?: PackArt[];
   /** Things worth knowing that didn't stop anything (e.g. a mismatched version, an unknown part). */
   warnings: string[];
   /** Entries that were skipped, and why. */
@@ -629,6 +632,10 @@ export function readPackJson(fileText: string): ReadResult {
     );
   }
 
+  // A creature's or a person's picture (PF6, packArt.ts): the art an `imageId` names, its alt and title kept on the entry.
+  const { art } = readNamedArt(file);
+  entries.splice(0, entries.length, ...withArtWords(entries, art));
+
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of entries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
 
@@ -650,6 +657,7 @@ export function readPackJson(fileText: string): ReadResult {
       ...(parts ? { parts: parts.parts } : {}),
       ...(groups ? { groups: groups.groups } : {}),
       entries,
+      ...(art.length > 0 ? { art } : {}),
       counts,
       warnings,
       problems,

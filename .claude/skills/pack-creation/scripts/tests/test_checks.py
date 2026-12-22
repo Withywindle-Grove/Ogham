@@ -150,6 +150,32 @@ class AdventureCheck(unittest.TestCase):
             npcs=[{"id": "mf-npc-oswy", "name": "Oswy the reed-cutter", "source": "p. 30"}])
         self.assertTrue(any("Oswy" in line for line in check(pack)["possibleLeaks"]))
 
+    def test_the_marks_in_the_places_book_text_are_counted(self):
+        # The report counts each kind of mark, and names the places whose book text has none.
+        marked = room(gm={"text": {"blocks": [
+            {"id": "mf-rain", "aloud": True, "p": "Rain on slate."},
+            {"id": "mf-oswy", "box": [{"p": "Oswy waits."}], "tap": {"npc": "mf-npc-oswy"}},
+            {"box": [{"p": "A lurker."}, {"statLine": "Bog lurker: 2 dice", "statBlockId": "mf-bog-lurker"}],
+             "tap": {"fight": ["mf-bog-lurker"]}},
+            {"p": "Plain words."}, {"tableRef": "mf-omens"}, {"source": "p. 31"}]}})
+        plain = room(id="mf-weir", gm={"text": "The weir roars."})
+        report = check(adventure(locations=[marked, plain, room(id="mf-pond")]))
+        self.assertEqual(report["marks"], {"places with book text": 2, "blocks": 7, "marked blocks": 3, "rows": 2,
+                                           "read aloud": 1, "tap fight": 1, "tap npc": 1, "stat lines": 1,
+                                           "tables by id": 1})
+        self.assertEqual(report["unmarkedPlaces"], ["mf-weir"])
+
+    def test_a_table_block_names_a_table_of_the_pack_by_its_id(self):
+        # A tableRef block in rule text takes a plain id of the pack's own table (07, pf-18), so it is no error; one
+        # naming no table is; an encounter check's tableRef still needs its pack.
+        place = room(gm={"text": {"blocks": [{"tableRef": "mf-omens"}]}})
+        tables = [{"id": "mf-omens", "name": "Omens", "source": "p. 9"}]
+        self.assertEqual(check(adventure(locations=[place], tables=tables))["errors"], [])
+        self.assertIn("mf-omens isn't in this pack (tables)", " ".join(check(adventure(locations=[place]))["errors"]))
+        checked = room(encounterCheck={"tableRef": "mf-omens"})
+        self.assertIn("should look like <pack id>:<id>",
+                      " ".join(check(adventure(locations=[checked], tables=tables))["errors"]))
+
 
 ONOFF = [{"id": "on", "name": "On"}, {"id": "off", "name": "Off"}]
 

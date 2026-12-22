@@ -6,6 +6,8 @@
 
 One shared, always-current record of the party (who they are, what they carry, what they own, who works for them, what happened) so the table spends its time **playing and talking, not doing paperwork**. Tabletop games are about people, not tablets.
 
+**Three phases (Francis, 2026-12-22).** Phase 1, now: full narrative play, built on rules and mechanics. Phase 2: a GM toolkit and random generation that support narrative play. Phase 3 and later is optional and not expected in 2028: automated play, almost a parallel project built on the app's skeleton. The releases (R1 to R4) are in `08-roadmap.md`.
+
 ## Prime directive
 
 Limit paperwork and distraction to maximize in-person play and conversation. Every screen, feature and notification is judged by: fewer taps, less reading, eyes back on the table.

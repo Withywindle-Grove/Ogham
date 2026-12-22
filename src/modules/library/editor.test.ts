@@ -70,6 +70,13 @@ describe('the editor model', () => {
     expect(keptAsIs('spell', { id: 's', name: 'S', range: { 'lantern-warden': '30 ft' } })).toEqual(['range (differs by class)']);
   });
 
+  // Purpose: the words the import keeps for a stat block's picture (PF6) add nothing to the form's "kept as it is" line:
+  // it reads as it did before them.
+  it('never names the picture words the import added to a stat block', () => {
+    const wight = { id: 'heron-wight', name: 'Heron wight', imageId: 'art-wight' };
+    expect(keptAsIs('statBlock', { ...wight, imageAlt: 'A tall grey figure.', imageTitle: 'The heron wight' })).toEqual(keptAsIs('statBlock', wight));
+  });
+
   it('checks the 7b kinds: whole numbers in maps, durations, and lists of linked entries', () => {
     expect(checkEntry('race', { id: 'marsh-folk', name: 'Marsh folk', abilityMods: { DEX: 1 }, classes: { 'lantern-warden': 8 } })).toEqual([]);
     expect(checkEntry('race', { id: 'marsh-folk', name: 'Marsh folk', abilityMods: { DEX: 'one' } })).toEqual(['Ability changes: DEX must be a whole number.']);

@@ -5,7 +5,7 @@ rulings: docs/design/rulings/scene-redesign-pack-2026-12-21.md (srp-1 to srp-11)
 intents: docs/intents/2026-12-21-pack-format-for-the-scene.md (accepted 2026-12-21)
 gaps: G-304 to G-312 (docs/11-modelling-gaps.md)
 mockups: none: data and logic only (no screen; the Scene build draws these fields)
-rulings-spec: pfs-1 test seam (Francis, 2026-12-21 21:05 UTC, "Checker and import (one test pack)"); pfs-2 notes stop goes live with the new Scene (21:07 UTC, "With the new Scene")
+rulings-spec: pfs-1 test seam (Francis, 2026-12-21 21:05 UTC, "Checker and import (one test pack)"); pfs-2 notes stop goes live with the new Scene (21:07 UTC, "With the new Scene"); pfs-3 a long GM fact is read from the book text (2026-12-22 12:29 UTC, "Read them from the book text")
 migrations: none (Implementation Decisions, "No migration")
 go-live: the new Scene goes live together with the rebuilt packs (Francis, 2026-12-21 21:02 UTC), so nothing here keeps a fallback for the old Scene
 ---
@@ -201,6 +201,7 @@ No new field.
 
 - **Rule:** the import writes nothing from a pack into a place's notes: not `gm.notes`, secrets, creatures, hazards, quotes, the encounter check, "Hidden until searched." or the source. Those are in the place's book text, and the source line is its last block (PF1).
 - **Timing** (Francis, 2026-12-21 21:07 UTC, "With the new Scene"; pfs-2): today's Scene still shows those lines in the GM's notes. This loop writes the rule in 07 and gives `composePackPlace` a choice to write no notes (its test asserts empty notes); the default stays as today. The Scene build turns the default off, so it goes live with the new Scene and the rebuilt packs.
+- **A long GM fact** (pfs-3): a GM-only fact over 1,000 characters is still cut in its piece. The new Scene shows its full words from the place's stored book text (`gm.text`), which the import keeps whole; none of it goes to the notes. The Scene build does this.
 - **Notes already stored** are cleaned in loop 3 (pack updates), with Francis's explicit OK at that loop's spec (it changes stored data).
 
 ### PF9: the docs and the skill
