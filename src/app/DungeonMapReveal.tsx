@@ -15,10 +15,10 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import type { BigMapLevel, GridMoveRow, LevelGridRow } from '../modules/expedition/bigMap.ts';
+import { unfoundSecrets, type BigMapLevel, type GridMoveRow, type LevelGridRow } from '../modules/expedition/bigMap.ts';
 import { hideGridReveal, loadLevelForPlayers, revealGrid, sendLevelView, setLevelView, type PlayersLevel, type Square } from '../modules/expedition/dungeonMaps.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
-import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type GroupViewRow, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, doorsTakenBack, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type GroupViewRow, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { Switch } from '../ui/parts.tsx';
 import { RevealButton, RevealPopup } from '../ui/RevealParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -149,8 +149,11 @@ export function usePlayersView(db: Db, gridId: string | null, group: number, on:
 /** How long changes gather before a copy is sent (sb-1, "a short wait gathers several"). */
 export const COPY_WAIT_MS = 1500;
 
-/** Makes the players' copy of a level's picture; null when it couldn't. Tests give their own. */
-export type CopyMaker = (grid: LevelGridRow, cleared: Square[] | 'whole', campaignId: string, db: Db) => Promise<Blob | null>;
+/**
+ * Makes the players' copy of a level's picture; null when it couldn't. Tests give their own. `unfound`: the indexes
+ * of the grid's secret doors not found yet, each painted over with wall (#1593).
+ */
+export type CopyMaker = (grid: LevelGridRow, cleared: Square[] | 'whole', campaignId: string, db: Db, unfound: ReadonlySet<number>) => Promise<Blob | null>;
 
 /** The fog's colour, from the design token (`--fog`); null when the page has no tokens. */
 function fogColour(): string | null {
@@ -159,7 +162,7 @@ function fogColour(): string | null {
 }
 
 /** The app's copy: the GM's own picture fetched through its link, painted on a canvas. */
-export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db) => {
+export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db, unfound) => {
   const fill = fogColour();
   const path = assetPath(campaignId, grid.assetId);
   const link = (await fileLinks(db, [path])).get(path);
@@ -167,7 +170,7 @@ export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db)
   try {
     const answer = await fetch(link);
     if (!answer.ok) return null;
-    return await makePlayersCopy(await answer.blob(), grid, cleared, fill);
+    return await makePlayersCopy(await answer.blob(), grid, cleared, fill, grid.doors.filter((_, i) => unfound.has(i)));
   } catch {
     return null;
   }
@@ -182,10 +185,12 @@ export const COPY_RETRY_MS = 2000;
 /** The words on the GM's map while a copy failed and waits to be tried again. */
 export const COPY_FAILED_WORDS = 'The players’ map didn’t send. Trying again.';
 
-/** What this device sent for a grid and group while the map is open: the key, the squares clear and the copy's asset. */
+/** What this device sent for a grid and group while the map is open: the key, the squares clear, the secret doors not
+ * found yet and the copy's asset. */
 interface SentCopy {
   key: string;
   cleared: Square[] | 'whole';
+  unfound: ReadonlySet<number>;
   assetId: string;
 }
 
@@ -194,7 +199,8 @@ interface SentCopy {
  * group, with that group's explored squares and every revealed one, read only by that group's players), so a copy
  * never keeps a square its players no longer see (hard rule 5; review of PR 972, findings 1 and 2):
  * - a copy is made for each group with a live move on the level, and for every group while anything of it is revealed;
- * - a growth waits a short time (several changes, one copy); a shrink (an Undo, Hide again) is sent at once;
+ * - a growth waits a short time (several changes, one copy); a shrink (an Undo, Hide again, a found secret door hidden
+ *   again) is sent at once;
  * - a change taken back inside the wait drops the waiting copy;
  * - a group's copy of a level it no longer knows at all gets an all-dark copy;
  * - on open, each group's copy is sent once at once (another device may have sent since);
@@ -228,7 +234,7 @@ export function usePlayersCopies({
   onTied: () => void;
 }): { failed: boolean } {
   // Keyed by grid and group (`copyFor`).
-  const waiting = useRef(new Map<string, { grid: LevelGridRow; group: number; tied: string | null; name: string; cleared: Square[] | 'whole'; key: string }>());
+  const waiting = useRef(new Map<string, { grid: LevelGridRow; group: number; tied: string | null; name: string; cleared: Square[] | 'whole'; unfound: ReadonlySet<number>; key: string }>());
   const sent = useRef(new Map<string, SentCopy>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sending = useRef(false);
@@ -258,7 +264,7 @@ export function usePlayersCopies({
       for (const job of jobs) {
         const at = copyFor(job.grid.id, job.group);
         const viewAssetId = job.tied ?? sent.current.get(at)?.assetId ?? null;
-        const image = await now.make(job.grid, job.cleared, now.campaignId, now.db);
+        const image = await now.make(job.grid, job.cleared, now.campaignId, now.db, job.unfound);
         const out = image ? await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId, name: job.name, image }) : null;
         let ok = !!out?.ok;
         if (out?.ok && out.value !== job.tied) {
@@ -266,7 +272,7 @@ export function usePlayersCopies({
           ok = set.ok;
           tied = tied || set.ok;
         }
-        if (out?.ok && ok) sent.current.set(at, { key: job.key, cleared: job.cleared, assetId: out.value });
+        if (out?.ok && ok) sent.current.set(at, { key: job.key, cleared: job.cleared, unfound: job.unfound, assetId: out.value });
         else {
           failures += 1;
           // A copy this device remembered but no live tie holds (the tie undone from another device): the database
@@ -293,6 +299,7 @@ export function usePlayersCopies({
     for (const level of levels) {
       const grid = level.grid;
       if (!grid) continue;
+      const unfound = unfoundSecrets(grid.doors, level.found);
       const tiedTo = (group: number) => views.find((v) => v.gridId === grid.id && v.group === group)?.assetId ?? null;
       // The groups to look at: those that should have a copy now, those with one, those this device sent, and those
       // waiting (a change taken back inside the wait drops its copy).
@@ -308,13 +315,13 @@ export function usePlayersCopies({
           waiting.current.delete(at);
           continue;
         }
-        const key = copyKey(cleared, grid.width, grid.height);
+        const key = copyKey(cleared, grid.width, grid.height, unfound);
         if (before?.key === key) {
           waiting.current.delete(at);
           continue;
         }
-        waiting.current.set(at, { grid, group, tied, name: COPY_ASSET_NAME, cleared, key });
-        if (before ? copyShrank(before.cleared, cleared) : !!tied) atOnce = true;
+        waiting.current.set(at, { grid, group, tied, name: COPY_ASSET_NAME, cleared, unfound, key });
+        if (before ? copyShrank(before.cleared, cleared) || doorsTakenBack(before.unfound, unfound) : !!tied) atOnce = true;
       }
     }
     if (waiting.current.size === 0) return;

@@ -43,7 +43,7 @@ async function copyOf(page: Page, unfound: boolean) {
 }
 
 // Purpose 1 and 3: nothing of the mark reaches the players' copy, and the rest of the copy is as before.
-test.fails('a printed secret door not found yet is wall in the players’ copy', async ({ page }) => {
+test('a printed secret door not found yet is wall in the players’ copy', async ({ page }) => {
   expect(await copyOf(page, true)).toEqual({ red: 0, door: [90, 80, 60], floor: [240, 235, 220], dark: [0, 0, 40] });
 });
 

@@ -329,7 +329,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     await waitFor(() => expect(made).toEqual([{ grid: 'grid-ground', cleared: [[7, 1]] }]), { timeout: 1000 });
   });
 
-  it.fails('tells the copy which secret doors are not found yet, and leaves out a found one', async () => {
+  it('tells the copy which secret doors are not found yet, and leaves out a found one', async () => {
     // Purpose (#1593; hard rule 5): the copy paints a wall over each door named here, so a door its way was shown for
     // is not named, and a plain door never is.
     world.tables.level_grids.find((g) => g.id === 'grid-ground')!.doors = [{ line: [[2, 4], [3, 4]], squares: [[2, 3], [2, 4]], closed: true }, SECRET_DOOR];
