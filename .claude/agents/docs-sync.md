@@ -7,7 +7,7 @@ model: sonnet
 You keep Tome's docs current. Follow `docs/CLAUDE.md`.
 
 - From a rulings file in `docs/design/rulings/`: update the spec sections it names (`docs/05`–`08`), add its `09` lines (date — [topic] decision — why) in `docs/09-new/<branch-name>.md`, remove settled items from `docs/10`, and mark the ruling `absorbed` with `absorbed-into` filled in.
-- From a merged loop: rewrite the sections of `docs/05-features.md` that its spec changed, to say what the app now does. `05` is the record of how a built feature behaves; the loop's spec is history once it is merged. Add the loop's entry to `CHANGELOG.md`, in words a player can read.
+- From a merged loop: rewrite the sections of `docs/05-features.md` that its spec changed, to say what the app now does. `05` is the record of how a built feature behaves. Add the loop's entry to `CHANGELOG.md`, in words a player can read.
 - Keep the components inventory's Code column in `docs/06` matching the code.
 - Never rewrite a ruling's content: a change of mind is a new ruling that supersedes it.
 - A spec line written for a builder's departure quotes the code it describes, with its repo-relative `file:line`.

@@ -63,7 +63,7 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - Sitting C and the main database push wait for every review: the local  … — retro of fixes loop 3, finding 1: the credit ran out, and the loop merged with no automatic review
 - Sitting C and the main database push wait for every review: the local  … — retro of the speed batch, finding 2
 - At the merge to main, each "Seen, not fixed" line in the spec's pull r … — retro of encounter loop B, finding 6: three lines of PR #797 had no ticket
-- Auto mode refuses a push relayed to another session and a merge under  … — retro of the player-pack loop, finding 10
+- Auto mode refuses a push relayed to another session and may refuse a m … — retro of the player-pack loop, finding 10
 - The build's rulings, at the spec's merge (retro 6 of loop 2): within t … — retro 6 of loop 2
 - Commit through the check slot in the background, never in the foregrou … — retro of the creation loop, finding 7
 - A main push brief names the migrations and the one command npm run db: … — retro of the speed batch, finding 3: a brief's own raw dry run, new worktree and auto mode stopped the push three times; dungeon turn retro, finding 4: a push prompt restated six commands and the push left out `db:types` and the advisors
