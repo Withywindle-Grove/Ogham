@@ -1,5 +1,5 @@
 ---
-status: sitting B done 2026-12-04 (test seams: as described); tickets #589 (#591 to #593)
+status: built, merged 2026-12-04 (PR #597). Sitting B done 2026-12-04 (test seams: as described); tickets #589 (#591 to #593)
 loop: 10, one spec
 rulings: the island keep survey's doubts, ruled with Francis on 2026-12-04 (AS-S1 to S4, AS-F1 to F7) and by the driver (AS-T1 to T4, technical); the private survey and answers files are on the PC and in Drive; the doubt file is in the private notes
 intents: Francis's work order of 2026-12-04, step 2 "Adventure pack import" ("1. Full build 2. Every build needs spec 3. Both can run"); the adventure picked 2026-12-04 ("Island keep")

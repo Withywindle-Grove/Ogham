@@ -1,6 +1,6 @@
 # Intent: one clock-step plan
 
-Author: Francis · Date: 2026-12-11 · Status: accepted (Francis, 11 Dec 2026, 03:41 to 04:02 UTC)
+Author: Francis · Date: 2026-12-11 · Status: done (pull request 1101); accepted (Francis, 11 Dec 2026, 03:41 to 04:02 UTC)
 Source: the architecture review of 11 Dec 2026 (grimoire-notes `scratch/architecture-review-2026-12-11/architecture-review.html`, card 10, with card 7 of 9 Dec folded in). Ogham `main` at a94227b0.
 
 Carried into Ogham with the spec `docs/specs/clock-step-plan.md`; its rulings are ap5-1 and ap5-2 (`docs/design/rulings/arch-pass-5-2026-12-11.md`). The report and this intent's first copy: grimoire-notes `scratch/architecture-review-2026-12-11/` (notes PR 27).
