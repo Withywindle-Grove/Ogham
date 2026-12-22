@@ -1,0 +1,103 @@
+// PF6 of spec pack-format-for-the-scene (#1562; G-312): a creature's or a person's picture. The test seam (pfs-1) is the
+// import, fed the invented test pack scripts/fixtures/pack-format-for-the-scene.fixture.json: what the library entries
+// keep, which pictures are kept with the pack, and what the one reader, pictureOf, gives back. Every name is invented.
+import type { ChangeEvent } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pictureOf } from '../modules/library/packArt.ts';
+import { readPackFile } from '../modules/library/packMarkdown.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { makeZip } from '../testing/makeZip.ts';
+import { ART_SIZE, fitWithin, shrinkArt } from './image.ts';
+import { readChosenPack, savePackPictures } from './packImport.ts';
+// The test pack, as its words (Vite's ?raw), as bookRows.test.ts reads it.
+import FIXTURE from '../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
+
+const asItCame = async (file: Blob) => file;
+
+/** The test pack as the import reads it. */
+function readTestPack() {
+  const read = readPackFile('slate-hut.pack.json', FIXTURE);
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
+/** A file input's change for this one file, as the browser gives it. */
+const chosen = (file: File) => ({ target: { files: [file], value: 'C:\\fakepath\\picked' } }) as unknown as ChangeEvent<HTMLInputElement>;
+
+describe("the import keeps a picture's words on its stat block or person", () => {
+  // Purpose: a stat block or a person whose imageId names revealable art with an alt keeps the image's alt and title
+  // beside imageId; one whose imageId names nothing, a handout, GM-only art or art with no alt keeps no words.
+  it('keeps alt and title beside imageId for art written right, and nothing for the rest', () => {
+    const pack = readTestPack();
+    const data = (id: string) => pack.entries.find((e) => e.packEntryId === id)?.data;
+    expect(data('sl-heron-wight')).toMatchObject({ imageId: 'sl-art-wight', imageAlt: "A tall grey figure with a heron's head, knee-deep in black water.", imageTitle: 'The heron wight' });
+    expect(data('sl-npc-osk')).toMatchObject({ imageId: 'sl-art-osk', imageAlt: 'A thin man with an eel trap on his back.', imageTitle: '' });
+    for (const id of ['sl-reed-hag', 'sl-mud-crab', 'sl-npc-mott', 'sl-npc-fern', 'sl-bog-lurker', 'sl-npc-wren']) {
+      expect(data(id), id).not.toHaveProperty('imageAlt');
+      expect(data(id), id).not.toHaveProperty('imageTitle');
+    }
+  });
+
+  // Purpose: the pack lists only the art a stat block or a person names, written right: the fen at dusk, named by
+  // nothing, is not among them, and neither is the GM-only face nor the art with no alt.
+  it('lists only the art something names', () => {
+    expect(readTestPack().art?.map((a) => a.id)).toEqual(['sl-art-wight', 'sl-art-osk']);
+  });
+
+  // Purpose: the one reader gives a picture's path in pack-files (<pack id>/<image id>), its alt and its title (the
+  // entry's name when the image has none), and nothing for an entry with no picture kept.
+  it('pictureOf gives the path, alt and title, or nothing', () => {
+    const pack = readTestPack();
+    const entry = (id: string) => pack.entries.find((e) => e.packEntryId === id)!;
+    expect(pictureOf(entry('sl-heron-wight'), 'pack-hut')).toEqual({ path: 'pack-hut/sl-art-wight', alt: "A tall grey figure with a heron's head, knee-deep in black water.", title: 'The heron wight' });
+    expect(pictureOf(entry('sl-npc-osk'), 'pack-hut')).toEqual({ path: 'pack-hut/sl-art-osk', alt: 'A thin man with an eel trap on his back.', title: 'Osk' });
+    for (const id of ['sl-reed-hag', 'sl-mud-crab', 'sl-npc-mott', 'sl-npc-fern', 'sl-bog-lurker', 'sl-tin-whistle']) expect(pictureOf(entry(id), 'pack-hut'), id).toBeNull();
+  });
+});
+
+describe("the import keeps a creature's or a person's picture with the pack", () => {
+  let world: FakeWorld;
+  let gm: string;
+
+  beforeEach(() => {
+    world = createFakeDb();
+    gm = world.addPerson('priya@lantern.example', 'Priya');
+    world.tables.packs.push({ id: 'pack-hut', owner_user_id: gm, campaign_id: null, name: 'The Slate Hut (test pack)', version: '1.0', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-12-21T12:00:00Z' });
+    world.signInAs(gm);
+  });
+
+  // Purpose: each named picture the bundle holds is kept at pack-files/<pack id>/<image id>; one it lacks is named as
+  // missing; art that nothing names (the fen at dusk) and art not kept (GM-only, no alt) are never stored, though the
+  // bundle holds them.
+  it('keeps each named picture, names a missing one, and never keeps art nothing names', async () => {
+    const zip = await makeZip({ 'slate-hut.pack.json': FIXTURE, 'art/osk.webp': 'osk', 'art/fen-at-dusk.webp': 'dusk', 'art/mott.webp': 'mott', 'art/fern.webp': 'fern' });
+    const read = await readChosenPack(chosen(new File([zip as BlobPart], 'slate-hut.zip')));
+    if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
+    const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-hut', ownerUserId: gm }, read.pack, read.bundle, asItCame);
+    expect(pictures.art).toEqual({ kept: ['sl-art-osk'], missing: ['sl-art-wight'] });
+    expect([...world.files.keys()]).toEqual(['pack-files/pack-hut/sl-art-osk']);
+    expect(await world.files.get('pack-files/pack-hut/sl-art-osk')?.text()).toBe('osk');
+    // The card's count stays the maps': the test pack has none, so nothing is counted.
+    expect(pictures.found).toEqual([]);
+    expect(pictures.missing).toEqual([]);
+  });
+});
+
+describe("a pack's art is made smaller (07 §9: art up to 1600 px)", () => {
+  // Purpose: art is held to 1600 px on its longest side, keeping the shape.
+  it('fits large art within 1600 px', () => {
+    expect(ART_SIZE).toBe(1600);
+    expect(fitWithin(4800, 3200, ART_SIZE)).toEqual({ width: 1600, height: 1067 });
+  });
+
+  // Purpose: art already within 1600 px goes exactly as it came, never redrawn, as a map does.
+  it('sends art that already fits as it came', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: ART_SIZE, height: 900, close: () => undefined })));
+    try {
+      const file = new Blob(['a wight'], { type: 'image/webp' });
+      expect(await shrinkArt(file)).toBe(file);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -422,7 +422,7 @@ describe('the pack format checks (2026-11-01 additions)', () => {
   it('notes an unknown gear mark on a top-level panel', () => {
     const pack = good();
     pack.gmReference = [{ id: 'tides', title: 'Tides', rulesFor: 'tides', entries: [{ heading: 'High water', text: 'Floods at dusk.' }] }];
-    expect(additionNotes(pack).filter((n) => n.startsWith('gmReference'))).toEqual(['gmReference: "tides": rulesFor "tides" isn\'t a mark the app knows; the one mark is "gear". It is read as no mark.']);
+    expect(additionNotes(pack).filter((n) => n.startsWith('gmReference'))).toEqual(['gmReference: "tides": rulesFor "tides" isn\'t a mark the app knows; the marks are "gear" and "adventuring". It is read as no mark.']);
   });
 
   // Purpose (lb-18, E-D10): a pack's place words are read by its formatVersion. A version 4 pack writing version 3's

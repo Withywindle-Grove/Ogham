@@ -7,6 +7,7 @@
 
 import { APP_MODE_PREFIX } from '../src/modules/expedition/modes.ts';
 import { ROUTE_UNITS } from '../src/modules/library/routes.ts';
+import { magicWordsOf } from '../src/modules/library/magicRows.ts';
 import { PLACE_TYPES, isArea, placeTypeOf } from '../src/modules/expedition/placeTree.ts';
 import { isPanelText, panelMarkNotes } from './pack-reference.mjs';
 
@@ -585,7 +586,8 @@ function hoardNotes(where, loc) {
 export function magicItemNotes(at, magicItem, missingSays = 'so it makes no piece (p2p-29)') {
   const notes = [];
   const magic = isObject(magicItem) ? magicItem : {};
-  const missing = ['name', 'text'].filter((k) => !isText(magic[k]));
+  // With `properties` (PF5), `text` may be left out: the properties' words stand for it.
+  const missing = ['name', 'text'].filter((k) => (k === 'text' ? !magicWordsOf(magic) : !isText(magic[k])));
   if (missing.length > 0) notes.push(`${at}: magicItem should be { name, text, noticed?, source? }: ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} missing, ${missingSays}.`);
   if (magic.source !== undefined && !isText(magic.source)) notes.push(`${at}: magicItem's source should be text.`);
   if (magic.noticed !== undefined && !isText(magic.noticed)) notes.push(`${at}: magicItem's noticed should be text (what the senses tell, b15f-2).`);

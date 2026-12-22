@@ -13,6 +13,7 @@
 import { factFields, hiddenFacts, hiddenLabels } from '../src/modules/inventory/hiddenFacts.ts';
 import { packReferences } from '../src/modules/library/packReferences.ts';
 import { startsUnidentified } from '../src/modules/characters/play.ts';
+import { magicPropertiesOf, magicWordsOf } from '../src/modules/library/magicRows.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -84,7 +85,8 @@ function shownFields(item, code = '') {
 
 /** The magic item on a line, when it has a noticed to read. */
 const noticedOf = (line) => (isObject(line) && isObject(line.magicItem) && isText(line.magicItem.noticed) ? line.magicItem : null);
-const magicTruth = (magic) => hintWords([magic.name, magic.text].filter(isText).join(' '));
+// Its words are its `text`, or its properties' joined when `text` is left out (PF5).
+const magicTruth = (magic) => hintWords([isText(magic.name) ? magic.name : '', magicWordsOf(magic)].filter(isText).join(' '));
 
 /**
  * The one scan (A-D14): each field of a thing, `{ at?, field, text, leakFace?, advice }`, read for words it shares with the
@@ -172,5 +174,35 @@ export function hiddenScanFindings(file) {
       }),
     );
   for (const { at, magic, face } of alone) found.push(...scanHidden({ lead: at, truth: magicTruth(magic), face, fields: [{ field: "magicItem's noticed", text: magic.noticed, advice: SENSES }] }));
+  found.push(...propertyLeadFindings(file));
+  return found;
+}
+
+/**
+ * Each magic item property's `lead` (PF5, G-311), read for words that name the item: a property row may be shown before
+ * the name row, so its lead must not give the name away. A word of the name the thing's face shows anyway (the line's
+ * `text`) is passed over. Leak words are not read: a shown property says what the item does.
+ */
+function propertyLeadFindings(file) {
+  const lines = [];
+  for (const place of entriesOf(file, 'locations'))
+    (Array.isArray(place.treasure) ? place.treasure : []).forEach((line, t) => lines.push({ at: `locations: "${label(place)}": treasure ${t + 1}: `, line }));
+  for (const table of entriesOf(file, 'tables'))
+    (Array.isArray(table.rows) ? table.rows : []).forEach((row, r) =>
+      (isObject(row) && Array.isArray(row.treasure) ? row.treasure : []).forEach((line, t) => lines.push({ at: `tables: "${label(table)}", row ${r + 1}: treasure ${t + 1}: `, line })),
+    );
+  for (const person of entriesOf(file, 'npcs'))
+    (Array.isArray(person.holds) ? person.holds : []).forEach((line, h) => lines.push({ at: `npcs: "${label(person)}": holds line ${h + 1}: `, line }));
+  const found = [];
+  for (const { at, line } of lines) {
+    const magic = isObject(line) && isObject(line.magicItem) && isText(line.magicItem.name) ? line.magicItem : null;
+    if (!magic) continue;
+    const name = hintWords(magic.name);
+    const face = hintWords(isText(line.text) ? line.text : '');
+    for (const property of magicPropertiesOf(magic).filter((p) => p.lead)) {
+      const shared = [...hintWords(property.lead)].filter((word) => name.has(word) && !face.has(word));
+      if (shared.length > 0) found.push({ level: 'warning', text: `${at}magicItem's property "${property.id}" lead shares ${quoted(shared)} with its name; the GM may show a property before the name, so the lead names only the property.` });
+    }
+  }
   return found;
 }
