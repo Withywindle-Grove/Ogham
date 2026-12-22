@@ -1,0 +1,1 @@
+- 2026-12-22 — [packs] The pack format text, which "Convert with an AI" shows, no longer says a trait-list entry's `spells.add` and `spells.replace` are read; it says to write a patron — the app reads neither since the `patrons` kind replaced them (G-204), and `pack:check` already says so (Francis, on a card, 22 Dec; documentation review, area 07, finding 2)

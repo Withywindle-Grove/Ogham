@@ -70,7 +70,7 @@ export function classReachNotes(entries: readonly Entry[], library = false): str
             ? `${where}: raceMaxLevels names "${raceId}", which isn't a race in any of these packs.`
             : `${where}: raceMaxLevels names "${raceId}", which isn't one of this pack's races. Another attached pack must supply it (check them together: npm run pack:check -- <base> <this>).`,
         );
-      } else if (listsClasses(race) && klass.packEntryId in race.data.classMaxLevels) {
+      } else if (listsClasses(race) && Object.hasOwn(race.data.classMaxLevels, klass.packEntryId)) {
         notes.push(`${where}: raceMaxLevels gives "${raceId}" ${JSON.stringify(cap)}, but that race already names this class (${JSON.stringify(race.data.classMaxLevels[klass.packEntryId])}); the race's own limit counts.`);
       } else if (!listsClasses(race)) {
         notes.push(`${where}: raceMaxLevels names "${raceId}", which has no class limits (every class is open to it), so this limit isn't used.`);

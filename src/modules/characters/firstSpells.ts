@@ -205,7 +205,7 @@ const tappedRows = (plan: FirstSpellsPlan, picks: FirstSpellsPicks): RollRow[] =
 /** A value that "differs by class" (07: any spell field may be an object keyed by class id), for this class or list. */
 export function forClass(value: unknown, keys: readonly string[]): unknown {
   if (!isRecord(value)) return value;
-  for (const key of keys) if (key in value) return value[key];
+  for (const key of keys) if (Object.hasOwn(value, key)) return value[key];
   return value;
 }
 

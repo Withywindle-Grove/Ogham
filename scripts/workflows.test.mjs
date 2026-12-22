@@ -39,6 +39,77 @@ export function jobIfsReadingMatrix(text) {
   return bad
 }
 
+// The `uses:` lines not pinned to a full commit SHA with the release in a comment ("owner/action@<40 hex> # v1.2.3").
+// Dependabot reads that comment and updates it with the SHA.
+export function looseActions(text) {
+  return text
+    .split('\n')
+    .flatMap((line) => /^\s*(?:-\s+)?uses:\s+(.*)$/.exec(line)?.[1] ?? [])
+    .filter((value) => !/^[\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/.test(value.trim()))
+}
+
+// The jobs, once for each of their checkouts that leaves the token in .git/config (no `persist-credentials: false`).
+export function checkoutsKeepingToken(text) {
+  const jobs = text.slice(text.indexOf('\njobs:\n')).split(/\n {2}(?=[\w-]+:\n)/).slice(1)
+  return jobs.flatMap((job) =>
+    job
+      .split(/\n {6}- /)
+      .filter((step) => /(^|\n)\s*uses: actions\/checkout@/.test(step) && !/\n {10}persist-credentials: false(\n|$)/.test(step))
+      .map(() => job.slice(0, job.indexOf(':'))),
+  )
+}
+
+describe('the pipeline holds its secrets tightly (#1598)', () => {
+  const read = (f) => readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n')
+  const sha = 'a'.repeat(40)
+
+  // Purpose: a tag can be moved to other code after we chose it, so an action named by tag or branch, or by a SHA with
+  // no release beside it, is caught.
+  it('an action not pinned to a commit with its release beside it is caught', () => {
+    const uses = (value) => looseActions(`    steps:\n      - uses: ${value}\n`)
+    expect(uses(`invented/lantern@${sha} # v1.2.3`)).toEqual([])
+    expect(uses('invented/lantern@v1')).toEqual(['invented/lantern@v1'])
+    expect(uses(`invented/lantern@${sha}`)).toHaveLength(1)
+    expect(uses(`invented/lantern@${sha.slice(1)} # v1.2.3`)).toHaveLength(1)
+    expect(looseActions('      - name: Light\n        uses: invented/lantern@main\n')).toEqual(['invented/lantern@main'])
+  })
+
+  // Purpose: no workflow runs an action whose code can change without a commit here.
+  it.each(files)('%s pins every action to a full commit SHA, with its release in a comment', (f) => {
+    expect(read(f)).toContain('uses: ')
+    expect(looseActions(read(f))).toEqual([])
+  })
+
+  // Purpose: a job that names no permissions of its own gets a token that can only read the code.
+  it.each(['check.yml', 'review.yml', 'changelog-draft.yml'])('%s gives its jobs a read-only token unless one asks for more', (f) => {
+    const top = read(f).slice(0, read(f).indexOf('\njobs:\n') + 1)
+    expect(top).toMatch(/\npermissions:\n {2}contents: read\n(?! )/)
+  })
+
+  // Purpose: a checkout that would leave the token where any later step can read it is caught, and the job is named.
+  it('a checkout that keeps the token is caught', () => {
+    const job = (name, rest) => `  ${name}:\n    steps:\n      - uses: actions/checkout@${sha} # v7.0.1\n${rest}`
+    const off = '        with:\n          persist-credentials: false\n'
+    expect(checkoutsKeepingToken(`on: push\njobs:\n${job('fen', off)}${job('bog', '      - run: npm ci\n')}`)).toEqual(['bog'])
+    expect(checkoutsKeepingToken(`on: push\njobs:\n${job('fen', off + job('x', '').split('steps:\n')[1])}`)).toEqual(['fen'])
+  })
+
+  // Purpose: only the one job that pushes with plain `git push` (the CHANGELOG draft's branch) keeps the token.
+  it.each(files)('%s leaves the token in no checkout, except the CHANGELOG draft that pushes its branch', (f) => {
+    expect(checkoutsKeepingToken(read(f))).toEqual(f === 'changelog-draft.yml' ? ['draft'] : [])
+  })
+
+  // Purpose: the live deploy, and nothing else, runs in the `production` environment, so a token kept there reaches
+  // only that job, and only from main once the environment is limited to main.
+  it('only deploy-production runs in the production environment', () => {
+    const check = read('check.yml')
+    const deploy = check.slice(check.indexOf('\n  deploy-production:\n'))
+    expect(deploy).toMatch(/\n {4}environment: production\n/)
+    const named = files.flatMap((f) => read(f).match(/^ +environment:.*$/gm) ?? [])
+    expect(named).toEqual(['    environment: production'])
+  })
+})
+
 describe('workflow files', () => {
   it('a one-line run command with ": " in it is caught', () => {
     expect(badOneLiners('    steps:\n      - run: echo "a: b"\n')).toEqual([2])

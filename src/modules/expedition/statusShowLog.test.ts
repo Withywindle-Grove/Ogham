@@ -7,8 +7,8 @@
 //   Showing the effect, the length or a level says which, naming the status as each reader sees it now.
 //   Hiding a part says it was hidden again.
 import { describe, expect, it } from 'vitest';
-import { describeEntry, groupEntries, type LogEvent, type LogNames } from './events.ts';
-import { createAppRegistry } from '../app/commandRegistry.ts';
+import { describeEntry, groupEntries, type LogEvent, type LogNames } from '../../core/events.ts';
+import { createAppRegistry } from '../../app/commandRegistry.ts';
 
 // The app's registry, as the log screen reads with it: these lines are the expedition module's words (LW6, #1521).
 const registry = createAppRegistry();

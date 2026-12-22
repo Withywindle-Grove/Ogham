@@ -116,7 +116,7 @@ export function equipCheckWith(context: EquipContext | null, line: EquipLine, li
   for (const other of lines) {
     const slot = other.details.slot;
     // Worn items (mb-5) are never in the way: any number may be worn, so no offer takes one off.
-    if (other.equipped && other.id !== line.id && typeof slot === 'string' && slot !== 'worn' && !(slot in equipped)) equipped[slot] = other;
+    if (other.equipped && other.id !== line.id && typeof slot === 'string' && slot !== 'worn' && !Object.hasOwn(equipped, slot)) equipped[slot] = other;
   }
   if (!context) return { blocked: [], blocks: [], stopsCasting: null, warnings: [], skipped: [], equipped };
   const blocks = equipBlocksApart(context.character, asItem(line, context), context.weaponRules ?? null);

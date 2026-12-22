@@ -49,7 +49,7 @@ export function raceClassLimit(race: Record<string, unknown> | null | undefined,
   if (!race) return OPEN;
   if (Array.isArray(race.npcOnlyClasses) && race.npcOnlyClasses.includes(classId)) return { open: false, soft: false, maxLevel: null, closedBy: 'npc-only' };
   if (!listsClasses(race)) return OPEN;
-  if (!(classId in race.classMaxLevels)) return { open: false, soft: false, maxLevel: null, closedBy: 'unlisted' };
+  if (!Object.hasOwn(race.classMaxLevels, classId)) return { open: false, soft: false, maxLevel: null, closedBy: 'unlisted' };
   const entry = readLimitEntry(race.classMaxLevels[classId]);
   return entry ? { open: true, soft: entry.soft, maxLevel: entry.maxLevel, closedBy: null } : OPEN;
 }

@@ -144,7 +144,7 @@ export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | nu
   if (!line.identified) facts.push({ id: 'name', label: 'Its true name', detail: trueName });
   // A fact said in a visible field's words, not yet on the line (its Bonus or Curse field).
   const ownFields = isRecord(data.fields) ? data.fields : {};
-  const fieldUntold = (fact: string) => (whole ? factFields(whole).some((f) => f.fact === fact && !(f.label in ownFields)) : false);
+  const fieldUntold = (fact: string) => (whole ? factFields(whole).some((f) => f.fact === fact && !Object.hasOwn(ownFields, f.label)) : false);
   if (whole && (BONUS_PATHS.some((path) => has(whole, path) && !has(data, path)) || fieldUntold('bonus'))) {
     facts.push({ id: 'bonus', label: 'Its bonus', detail: bonusWords(whole) });
   }
@@ -168,7 +168,7 @@ export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | nu
     const fields = whole.fields;
     const own = isRecord(data.fields) ? data.fields : {};
     for (const label of hiddenLabels(whole)) {
-      if (label in fields && !(label in own)) facts.push({ id: `fields.${label}`, label, detail: text(fields[label]) });
+      if (Object.hasOwn(fields, label) && !Object.hasOwn(own, label)) facts.push({ id: `fields.${label}`, label, detail: text(fields[label]) });
     }
   }
   return facts;
