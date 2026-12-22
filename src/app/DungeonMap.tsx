@@ -287,7 +287,7 @@ export function DungeonMap({
               {keyRows.length > 0 && <KeyButton onOpen={() => setKeyOpen(true)} />}
               {tools}
               {grid && reveals && (
-                <RevealTool db={db} user={user} campaignId={campaignId} levels={loaded.levels.levels} index={index} reveals={reveals} keyOf={keyOf} onChanged={() => (again(), logChanged())} />
+                <RevealTool db={db} user={user} campaignId={campaignId} dungeon={loaded.levels} index={index} reveals={reveals} moves={loaded.moves} keyOf={keyOf} onChanged={() => (again(), logChanged())} />
               )}
             </>
           ) : undefined

@@ -8,6 +8,7 @@
 //      says how to see the key and the S, nothing else changes in the head.
 //   3. 82-6: the players' map card opens the players' map: the levels they know as buttons, the fog dark, the marker,
 //      no key, no legend, where the party is in the foot.
+//   5. #1785 (pts-22): the whole level shown leaves the room behind the unfound secret door dark.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820 and 375 px, light and dark; a long level name and a long place.
 // Named pictures go to test-results/layout-screens for the pull request's pictures beside the frames.
@@ -69,6 +70,50 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/82-4-reveal-${size.name}-${scheme}.png` });
         await popup.getByRole('button', { name: 'Reveal 2 rooms' }).click();
         await expect(page.getByText('Shown to the players: 2 and 3')).toBeVisible();
+      });
+
+      // Purpose 5 (#1785, pts-22): the whole level leaves the cistern behind the unfound secret door dark, on the GM's
+      // map and in the Players' view; the row then says shown.
+      test('1785: the whole level without the room behind a secret door', async ({ page }) => {
+        await open(page, 'bigMap=plain');
+        const map = page.getByRole('dialog').first();
+        await map.getByRole('button', { name: 'Reveal' }).click();
+        const popup = page.getByRole('dialog', { name: /Reveal to the players/ });
+        await popup.getByRole('checkbox', { name: /The whole Ground floor/ }).check();
+        await popup.getByRole('button', { name: 'Reveal', exact: true }).click();
+        await expect(page.getByText('Shown to the players: Ground floor')).toBeVisible();
+        await map.getByRole('switch', { name: 'Players’ view' }).click();
+        const dim = map.locator('.big-map__dim--dark');
+        await expect(dim).toHaveCount(1);
+        // Whether the middle of a square is dark: the cistern (4, 3) is, the store (16, 4) and the corridor (10, 8) aren't.
+        const dark = await dim.evaluate((el, squares) => {
+          const shapes = [el, ...el.querySelectorAll('*')].filter((s): s is SVGGeometryElement => s instanceof SVGGeometryElement);
+          return squares.map(([x, y]) => shapes.some((s) => s.isPointInFill(new DOMPoint(x! * 50 + 25, y! * 50 + 25))));
+        }, [[4, 3], [16, 4], [10, 8]]);
+        expect(dark).toEqual([true, false, false]);
+        await checked(page);
+        await page.screenshot({ path: `test-results/layout-screens/1785-whole-level-players-view-${size.name}-${scheme}.png` });
+        await map.getByRole('button', { name: 'Reveal' }).click();
+        await expect(popup.locator('label', { hasText: 'The whole Ground floor' })).toContainText('a found map, shown');
+        await popup.getByRole('button', { name: 'About Reveal' }).click();
+        await expect(page.getByText(/a whole level leaves out the rooms that only a secret door leads to/)).toBeVisible();
+        await checked(page);
+        await page.screenshot({ path: `test-results/layout-screens/1785-about-reveal-${size.name}-${scheme}.png` });
+      });
+
+      // Purpose 5 (#1785): a level a found secret door has opened further says "shown in part"; a level with a hidden way
+      // in only is not revealed, and the line under the list says why, with a long level name above it.
+      test('1785: shown in part, and why a level can’t be shown whole', async ({ page }) => {
+        await open(page, 'bigMap=secrets');
+        await page.getByRole('dialog').first().getByRole('button', { name: 'Reveal' }).click();
+        const popup = page.getByRole('dialog', { name: /Reveal to the players/ });
+        await expect(popup.locator('label', { hasText: 'The whole The Ground Floor' })).toContainText('a found map, shown in part');
+        await popup.getByRole('checkbox', { name: /Cellar/ }).check();
+        await popup.getByRole('button', { name: 'Reveal', exact: true }).click();
+        await expect(popup.getByRole('status')).toHaveText('No open way into Cellar is known. Reveal its rooms one by one, or put the party on it first.');
+        await checked(page);
+        await popup.getByRole('status').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `test-results/layout-screens/1785-reveal-why-${size.name}-${scheme}.png` });
       });
 
       // Purpose 2 (82-2 P): the Players' view.
