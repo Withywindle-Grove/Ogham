@@ -127,31 +127,31 @@ describe('stored lines about a homebrew patch players may not read become the GM
     expect(before.player['Secret condition']).toBe(2);
   });
 
-  it.fails('#1723:a player reads no line of a patch on a secret condition, its changed name included', () => {
+  it('#1723:a player reads no line of a patch on a secret condition, its changed name included', () => {
     expect(after.player['Secret condition']).toBe(0);
   });
 
-  it.fails('#1723:a player reads no line of a patch on a secret condition of another pack', () => {
+  it('#1723:a player reads no line of a patch on a secret condition of another pack', () => {
     expect(after.player['Secret in another pack']).toBe(0);
   });
 
-  it.fails('#1723:a player reads no line of such a patch since deleted', () => {
+  it('#1723:a player reads no line of such a patch since deleted', () => {
     expect(after.player['Patch deleted']).toBe(0);
   });
 
-  it.fails('#1723:a player reads no line of such a patch since pointed at an open condition', () => {
+  it('#1723:a player reads no line of such a patch since pointed at an open condition', () => {
     expect(after.player['Patch pointed elsewhere']).toBe(0);
   });
 
-  it.fails('#1723:a player reads no line of a patch on a secret condition since deleted', () => {
+  it('#1723:a player reads no line of a patch on a secret condition since deleted', () => {
     expect(after.player['Condition deleted']).toBe(0);
   });
 
-  it.fails('#1723:a player reads no line of a patch on a secret condition since opened', () => {
+  it('#1723:a player reads no line of a patch on a secret condition since opened', () => {
     expect(after.player['Condition opened']).toBe(0);
   });
 
-  it.fails('#1723:a player reads no line of a patch that names an item not for sale', () => {
+  it('#1723:a player reads no line of a patch that names an item not for sale', () => {
     expect(after.player['Unsold item']).toBe(0);
   });
 
