@@ -3,6 +3,7 @@
 // downloads it. No campaign state goes in it.
 import type { Db } from '../../core/supabase.ts';
 import { loadPackEntries } from './library.ts';
+import { withoutArtWords } from './packArt.ts';
 import { PACK_PARTS, type PackEntry, type PackKind } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
 import { STORED_GROUPS, STORED_LISTS, STORED_PARTS } from './storedLists.ts';
@@ -30,12 +31,25 @@ export function idFromName(name: string, fallback = 'pack'): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || fallback;
 }
 
-/** An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's or a level's `order`). */
+/**
+ * An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's or a level's `order`; a
+ * stat block's or a person's `imageAlt` and `imageTitle`, which are the image's own, PF6).
+ * A hook's giver the pack named in words (PF7, no `giverNpcId`) goes back as the pack wrote it: `{ name, role?, placeId? }`.
+ */
 function withoutImported(kind: string, data: Record<string, unknown>): Record<string, unknown> {
   const level = kind === 'location' && isLevel(data);
+  if (kind === 'statBlock') return withoutArtWords(kind, data);
   if (kind !== 'adventureHook' && kind !== 'npc' && !level) return data;
-  const rest = { ...data };
-  if (kind === 'adventureHook') delete rest.giver;
+  const rest = { ...withoutArtWords(kind, data) };
+  if (kind === 'adventureHook') {
+    const giver = rest.giver;
+    delete rest.giver;
+    const text = (value: unknown) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : '');
+    if (!rest.giverNpcId && typeof giver === 'object' && giver !== null) {
+      const { name, role, placeId } = giver as Record<string, unknown>;
+      if (text(name)) rest.giver = { name: text(name), ...(text(role) ? { role: text(role) } : {}), ...(text(placeId) ? { placeId: text(placeId) } : {}) };
+    }
+  }
   delete rest.order;
   return rest;
 }

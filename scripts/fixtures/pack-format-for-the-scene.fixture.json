@@ -1,0 +1,157 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 4,
+  "meta": {
+    "id": "pack-format-for-the-scene",
+    "name": "The Slate Hut (test pack)",
+    "version": "1.0",
+    "kind": "adventure",
+    "code": "sl",
+    "notes": "Invented test pack for spec pack-format-for-the-scene (pfs-1). One region, one area, two places. The arrival holds every new field written right; the loft holds each one written wrong, except what the checker refuses (a hazard's wrong row, a magic item in an open table), which its own test writes."
+  },
+  "statBlocks": [
+    { "id": "sl-bog-lurker", "name": "Bog lurker", "text": "A grey thing of reeds and mud that waits under wet straw." },
+    { "id": "sl-wren-stats", "name": "Lantern warden", "fields": { "Armour": "9", "Gear": "Hooded lantern, hooked pole" } },
+    { "id": "sl-heron-wight", "name": "Heron wight", "text": "A tall grey shape that stands in the shallows.", "imageId": "sl-art-wight" },
+    { "id": "sl-reed-hag", "name": "Reed hag", "text": "A bent shape in a cloak of rushes.", "imageId": "sl-art-nowhere" },
+    { "id": "sl-mud-crab", "name": "Mud crab", "text": "A crab the size of a cart wheel.", "imageId": "sl-handout-note" }
+  ],
+  "npcs": [
+    { "id": "sl-npc-wren", "name": "Wren", "role": "Lantern warden", "locationId": "sl-arrival", "statBlockId": "sl-wren-stats" },
+    { "id": "sl-npc-osk", "name": "Osk", "role": "Eel catcher", "imageId": "sl-art-osk" },
+    { "id": "sl-npc-mott", "name": "Mott", "role": "Smuggler", "imageId": "sl-art-secret" },
+    { "id": "sl-npc-fern", "name": "Fern", "role": "Reed cutter", "imageId": "sl-art-noalt" }
+  ],
+  "images": [
+    { "id": "sl-art-wight", "file": "art/heron-wight.webp", "type": "art", "title": "The heron wight", "alt": "A tall grey figure with a heron's head, knee-deep in black water.", "visibility": "revealable" },
+    { "id": "sl-art-osk", "file": "art/osk.webp", "type": "art", "alt": "A thin man with an eel trap on his back.", "visibility": "revealable" },
+    { "id": "sl-handout-note", "file": "art/note.webp", "type": "handout", "title": "A wet note", "alt": "A torn note in smudged ink.", "visibility": "revealable" },
+    { "id": "sl-art-secret", "file": "art/mott.webp", "type": "art", "title": "Mott's true face", "alt": "A scarred face under a hood.", "visibility": "gm" },
+    { "id": "sl-art-noalt", "file": "art/fern.webp", "type": "art", "title": "Fern", "visibility": "revealable" },
+    { "id": "sl-art-spare", "file": "art/fen-at-dusk.webp", "type": "art", "title": "The fen at dusk", "alt": "Reeds and pools under a red sky.", "visibility": "revealable" }
+  ],
+  "items": [
+    { "id": "sl-tin-whistle", "name": "Tin whistle", "category": "gear", "weight": 0 },
+    { "id": "sl-glass-dagger", "name": "Green glass dagger", "category": "weapon", "weight": 1 }
+  ],
+  "locations": [
+    { "id": "sl-fen", "name": "The Grey Fen", "type": "region",
+      "gm": { "sections": [ { "heading": "The fen", "text": { "blocks": [ { "p": "Reed beds and black pools for a day's walk." } ] } } ] },
+      "rules": [ { "id": "sl-fen-wander", "name": "Fen wanderers", "encounter": true, "text": { "blocks": [ { "p": "Roll for wanderers each morning: a 1 in 6." } ] } } ],
+      "encounterCheck": { "every": { "value": 1, "unit": "day" }, "chance": { "die": "d6", "on": [1] } } },
+    { "id": "sl-hut", "name": "The Slate Hut", "type": "area", "parentId": "sl-fen", "mode": "pointToPoint", "arrivalId": "sl-arrival",
+      "gm": { "sections": [ { "heading": "The hut", "text": { "blocks": [ { "p": "A warden's hut on a stone island." } ] } } ] },
+      "rules": [
+        { "id": "sl-hut-noise", "name": "Noise in the hut", "encounter": true, "text": { "blocks": [ { "p": "Roll for wanderers every two turns: a 1 in 6." } ] } },
+        { "id": "sl-hut-damp", "name": "Damp", "text": "Tinder kindles on a 1 in 6." } ],
+      "encounterCheck": { "every": { "value": 2, "unit": "turn" }, "chance": { "die": "d6", "on": [1] } } },
+    {
+      "id": "sl-arrival", "name": "Arrival", "key": "0", "type": "location", "parentId": "sl-hut",
+      "playerView": { "name": "Arrival" },
+      "contents": [ { "statBlockId": "sl-bog-lurker", "count": "2" } ],
+      "treasure": [ { "text": "Tin whistle", "itemId": "sl-tin-whistle", "hoard": "Under the straw" },
+                    { "text": "Rusty sickles", "qty": 3, "hoard": "Under the straw" },
+                    { "text": "Four reed baskets", "hoard": "Under the straw" },
+                    { "text": "2 clay jugs and 5 tallow stubs", "qty": 1, "hoard": "Under the straw" },
+        { "text": "Green glass dagger", "itemId": "sl-glass-dagger", "magicItem": { "name": "Sliver of the Slate Mere", "noticed": "Cold, and wet though the hut is dry.",
+          "properties": [ { "id": "sl-dagger-keen", "lead": "Keen", "text": "Its edge never dulls." }, { "id": "sl-dagger-glow", "text": "Held under water, it glows green." } ] } } ],
+      "hoards": [ { "name": "Under the straw", "text": "A tin whistle, green with damp." } ],
+      "rules": [ { "id": "sl-slick", "name": "Slick slates", "text": "Anyone crossing the wet slates slips on a 1 in 6." } ],
+      "hazards": [ { "name": "Rotten rafter", "trigger": "Climbed", "effect": "It snaps", "row": "sl-arrive" } ],
+      "quotes": [ { "text": "Keep the lamp lit for the herons.", "kind": "inscription" } ],
+      "hiddenUntilSearched": true,
+      "gm": { "notes": "Wren lies about the bolt.", "secrets": [ "The bolt was drawn from inside." ],
+        "text": { "blocks": [
+        { "id": "sl-arrive", "aloud": true, "p": "Rain drums on a slate roof. A lantern swings over a bolted door." },
+        { "id": "sl-door", "lead": "Bolted door", "text": "Iron-banded; the bolt is on this side." },
+        { "id": "sl-straw", "lead": "Straw", "text": "Heaped in the corner, damp and sour.", "tap": { "hoard": "Under the straw" } },
+        { "box": [ { "p": "Two bog lurkers wait under the straw." },
+                   { "statLine": "Bog lurker: armour 7, 2 hit dice, 1 bite, moves 30'", "statBlockId": "sl-bog-lurker" } ],
+          "title": "Danger", "tap": { "fight": ["sl-bog-lurker"] } },
+        { "id": "sl-wren", "box": [ { "p": "Wren the lantern warden, wet and wary." } ], "tap": { "npc": "sl-npc-wren" } },
+        { "id": "sl-whistle", "p": "A tin whistle hangs from a nail.", "tap": { "item": "sl-tin-whistle" } },
+        { "box": [ { "p": "Anyone crossing the wet slates slips on a 1 in 6." } ], "title": "Slick slates", "tap": { "rule": "sl-slick" } },
+        { "id": "sl-pegs", "list": ["A wet cloak", "A coil of rope"] }
+      ] } },
+      "source": "p. 4"
+    },
+    {
+      "id": "sl-loft", "name": "The Loft", "key": "1", "type": "location", "parentId": "sl-hut",
+      "playerView": { "name": "A low loft" },
+      "rules": [
+        { "id": "sl-loft-creak", "name": "Creaking boards", "encounter": true, "text": "Roll for wanderers when the boards creak." },
+        { "id": "sl-loft-owl", "name": "The owl", "encounter": true, "text": "Roll for wanderers when the owl calls." },
+        { "id": "sl-loft-draught", "name": "Draught", "encounter": "yes", "text": "Candles gutter here." } ],
+      "treasure": [ { "text": "A bone ring", "magicItem": { "name": "Ring of the Heron Keeper", "properties": "Sees in the dark." } },
+        { "text": "A reed flute", "magicItem": { "name": "Flute of the Fen", "properties": [ { "id": "sl-flute-calm", "text": "Calms a beast that hears it." },
+          { "id": "sl-flute-calm", "text": "Calms a second beast." }, { "text": "Calls the rain." }, { "id": "sl-flute-mute" },
+          { "id": "sl-flute-heron", "lead": "Heron call", "text": "Calls herons to the player's hand." } ] } } ],
+      "hazards": [
+        { "name": "Damp boards", "trigger": "Run across", "effect": "A fall" },
+        { "name": "Cracked beam", "trigger": "Climbed", "effect": "It drops", "row": "sl-beam" } ],
+      "gm": {
+        "sections": [ { "heading": "Loft lore", "text": { "blocks": [ { "id": "sl-lore", "aloud": true, "p": "The loft was a heron keeper's." } ] } } ],
+        "text": { "blocks": [
+          { "id": "sl-beam", "p": "A beam crosses the loft." },
+          { "id": "sl-beam", "p": "A second beam, cracked." },
+          { "id": "Sl_Ladder", "p": "A ladder of lashed reeds." },
+          { "id": "sl-dark", "h": "The dark end", "aloud": true, "tap": { "item": "sl-tin-whistle" } },
+          { "lead": "Nest", "text": "Twigs and string.", "aloud": true },
+          { "p": "A trapdoor, shut.", "tap": {} },
+          { "p": "A rope, frayed.", "tap": { "npc": "sl-npc-wren", "item": "sl-tin-whistle" } },
+          { "p": "A shelf, bare.", "tap": { "open": "sl-shelf" } },
+          { "id": "sl-loft-danger", "box": [ { "p": "A lurker hides in the eaves." },
+                                             { "id": "sl-inner", "statLine": "Eaves lurker: armour 8", "statBlockId": "sl-eaves-lurker" },
+                                             { "statLine": "Bog lurker: armour 7" } ],
+            "tap": { "fight": ["sl-bog-lurker", "sl-ghost-lurker"] } },
+          { "p": "A stranger sleeps here.", "tap": { "npc": "sl-npc-nobody" } },
+          { "p": "A lost thing.", "tap": { "item": "sl-no-such-item" } },
+          { "p": "A loose board.", "tap": { "rule": "sl-no-rule" } },
+          { "p": "A heap of rags.", "tap": { "hoard": "No such hoard" } },
+          { "statLine": "Bog lurker: armour 7", "statBlockId": "sl-bog-lurker" },
+          { "source": "p. 5", "id": "sl-source" },
+          { "id": "sl-loft-rafters", "box": [ { "p": "Something shifts in the rafters." } ], "tap": { "fight": [] } }
+        ] }
+      }
+    },
+    { "id": "sl-reedbed", "name": "The Reed Bed", "type": "area", "parentId": "sl-fen" }
+  ],
+  "routes": [
+    { "id": "sl-ladder", "from": "sl-arrival", "to": "sl-loft", "type": "stairs",
+      "travel": [ { "mode": "dungeon", "by": "climb", "name": "Climbing", "value": 1, "unit": "turn" },
+                  { "mode": "wilderness", "by": "walk", "name": "Walking", "value": 2, "unit": "turn" } ] },
+    { "id": "sl-hatch", "from": "sl-loft", "to": "sl-arrival", "oneWay": true,
+      "travel": [ { "by": "drop", "name": "Dropping", "value": 1, "unit": "round" },
+                  { "mode": "dungeon", "by": "lower", "name": "Lowering on a rope", "value": 1, "unit": "turn" },
+                  { "mode": "dungeon", "by": "jump", "name": "Jumping", "value": 1, "unit": "round" },
+                  { "mode": "underwater", "by": "swim", "name": "Swimming", "value": 3, "unit": "turn" } ] },
+    { "id": "sl-gap", "from": "sl-arrival", "to": "sl-loft", "travel": { "value": 2, "unit": "turn" } }
+  ],
+  "adventureHooks": [
+    { "id": "sl-lost-lamp", "name": "The lost lamp", "giverNpcId": "sl-npc-wren", "pays": "A dry bed for a season",
+      "text": { "blocks": [ { "lead": "Find the lamp", "text": "Wren's second lantern went out on the fen and never came back." },
+                            { "p": "She offers a dry bed for a season." } ] },
+      "suits": "A party that likes the dark." },
+    { "id": "sl-ferry-call", "name": "The ferry call", "text": "A bell rings at the ford each night; no ferry comes.", "pays": "Free crossings",
+      "giver": { "name": "Old Moss", "role": "ferryman", "placeId": "sl-arrival" },
+      "suits": { "blocks": [ { "p": "A party with a boat, or none." } ] } },
+    { "id": "sl-both-givers", "name": "Two givers", "text": "Both want it done.", "pays": "Thanks", "giverNpcId": "sl-npc-wren", "giver": { "name": "Old Moss" } },
+    { "id": "sl-far-giver", "name": "A far giver", "text": "Sent from afar.", "pays": "Thanks", "giver": { "name": "Tam", "placeId": "sl-nowhere" } },
+    { "id": "sl-nameless-giver", "name": "A nameless giver", "text": "Someone asked.", "pays": "Thanks", "giver": { "role": "stranger" } },
+    { "id": "sl-odd-suits", "name": "An odd suits line", "text": "A plain ask.", "pays": "Thanks", "suits": 7 }
+  ],
+  "tables": [
+    { "id": "sl-fen-rumours", "name": "Fen rumours", "uses": "world.rumours", "die": "d6",
+      "description": "Roll 1d6; add 1 for a night spent at the hut. Roll again on a rumour already told.",
+      "rows": [ { "min": 1, "max": 3, "result": "The lantern walks by itself.", "truth": "false" },
+                { "min": 4, "max": 6, "result": "Wren keeps a second lantern.", "truth": "true" } ] },
+    { "id": "sl-quiet-rumours", "name": "Quiet rumours", "uses": "world.rumours", "die": "d6",
+      "rows": [ { "min": 1, "max": 6, "result": "The slates were laid by herons.", "truth": "partial" } ] }
+  ],
+  "gmReference": [
+    { "id": "sl-adventuring", "title": "Adventuring in the fen", "rulesFor": "adventuring",
+      "entries": [ { "heading": "Wet ground", "text": "Each hour on the fen soaks one item." } ] },
+    { "id": "sl-odd-mark", "title": "An odd mark", "rulesFor": "weather",
+      "entries": [ { "heading": "Mist", "text": "Mist lifts at noon." } ] }
+  ]
+}

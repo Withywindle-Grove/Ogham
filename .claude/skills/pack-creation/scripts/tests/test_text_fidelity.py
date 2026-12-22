@@ -67,5 +67,43 @@ class Audit(unittest.TestCase):
         self.assertEqual(len(audit(pack, BOOK)[1]), 1)
 
 
+class PlaceBookText(unittest.TestCase):
+    MARKED, PLAIN = "locations.gm.text (marked)", "locations.gm.text (no mark)"
+
+    def place(self, *blocks):
+        return {"locations": [{"id": "mf-1", "gm": {"text": {"blocks": list(blocks)}}}]}
+
+    def test_marked_and_unmarked_blocks_are_counted_apart_one_a_block(self):
+        # A block with a mark counts once under "marked", whatever its length and however many strings it holds; one
+        # without counts under "no mark"; the source line and a table named by its id count nowhere.
+        stats, misses = audit(self.place(
+            {"id": "mf-ward", "lead": "Ward light", "text": "It lasts until dawn."},
+            {"box": [{"p": "Bog lurkers fear it."}, {"statLine": "they flee on sight", "statBlockId": "mf-lurker"}],
+             "title": "Bog lurkers", "tap": {"fight": ["mf-lurker"]}},
+            {"p": "A warden who breaks the oath loses the light for a moon."},
+            {"tableRef": "mf-omens"}, {"source": "p. 4"}), BOOK)
+        self.assertEqual(dict(stats), {self.MARKED: [2, 0], self.PLAIN: [1, 0]})
+        self.assertEqual(misses, [])
+
+    def test_a_reworded_marked_block_is_a_miss_with_the_path_of_its_words(self):
+        # One reworded string, inside a box or a list too, makes its block a miss and is listed by its path.
+        stats, misses = audit(self.place(
+            {"id": "mf-a", "list": ["It lasts until dawn.", "It hums."]},
+            {"box": [{"p": "The lurkers run away."}], "tap": {"npc": "mf-npc"}}), BOOK)
+        self.assertEqual(dict(stats), {self.MARKED: [0, 2]})
+        self.assertEqual([p for p, _ in misses], ["locations.0.gm.text.blocks.0.list.1",
+                                                  "locations.0.gm.text.blocks.1.box.0.p"])
+
+    def test_a_link_is_read_as_its_label(self):
+        # The book prints a link's label, never its mark.
+        stats, _ = audit(self.place({"id": "mf-a", "p": "[[statBlock:mf-lurker|Bog lurkers]] fear it."}), BOOK)
+        self.assertEqual(stats[self.MARKED], [1, 0])
+
+    def test_book_text_in_plain_words_counts_as_one_block_with_no_mark(self):
+        # An old place's gm.text is a plain string; a place with none counts nowhere.
+        stats, _ = audit({"locations": [{"id": "a", "gm": {"text": "It lasts until dawn."}}, {"id": "b"}]}, BOOK)
+        self.assertEqual(dict(stats), {self.PLAIN: [1, 0]})
+
+
 if __name__ == "__main__":
     unittest.main()

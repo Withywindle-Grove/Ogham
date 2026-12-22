@@ -3,6 +3,7 @@
 // Keys a form doesn't know are kept as they are. Pure: the screen (src/app/EntryEditor.tsx) draws these.
 import { workOut } from './formula.ts';
 import { checkHook } from './hooks.ts';
+import { withoutArtWords } from './packArt.ts';
 import type { EntryKind, PackEntry } from './packFile.ts';
 
 export type Field =
@@ -410,12 +411,15 @@ export function namesToIds(text: string, kind: EntryKind, entries: PackEntry[]):
 
 const words = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
 
-/** The parts of an entry its form doesn't show (kept exactly as they are when saving), in plain words. */
+/**
+ * The parts of an entry its form doesn't show (kept exactly as they are when saving), in plain words. The words the
+ * import adds for a picture (packArt.ts) are kept too, and not named.
+ */
 export function keptAsIs(kind: EntryKind, data: Record<string, unknown>): string[] {
   const fields = fieldsOf(kind, data);
   const covered = new Set(fields.map((field) => field.key.split('.')[0]));
   const kept: string[] = [];
-  for (const [key, value] of Object.entries(data)) {
+  for (const [key, value] of Object.entries(withoutArtWords(kind, data))) {
     if (key === 'id' || isBlank(value)) continue;
     const field = fields.find((f) => f.key === key);
     if (!covered.has(key)) kept.push(words(key));

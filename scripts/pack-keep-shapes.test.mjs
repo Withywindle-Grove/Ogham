@@ -102,11 +102,12 @@ const keep = () => ({
 
 describe("the island keep's shapes, one pack", () => {
   // Purpose: each new field of the spec's format table is read with no note: no "isn't a field", no "unknown", no
-  // "isn't a part", and no format note at all on this pack.
+  // "isn't a part", and no format note on this pack but the one "Not ready for the new Scene" (PF1, #1558: none of its
+  // places marks its book text).
   it('reads every new field with no note', () => {
     const out = run([keep()]);
     expect(out).not.toMatch(/isn't a field|unknown field|isn't a part|kept but not read/);
-    expect(notesOf(out)).toEqual([]);
+    expect(notesOf(out).filter((n) => !n.startsWith('  - Not ready for the new Scene:'))).toEqual([]);
   });
 
   // Purpose (AS-T3, AS-T4): a common thing two people hold and a held line in words raise no warning in a real run.
