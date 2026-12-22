@@ -225,7 +225,7 @@ afterAll(async () => {
 describe('1. the XP the level starts at', () => {
   // Purpose (item 2): a player who calls the function directly, one XP short of the level's start in the class's table,
   // is refused, and nothing changes.
-  it.fails('refuses the owner below the level’s start', async () => {
+  it('refuses the owner below the level’s start', async () => {
     const t = await table({ wren: warden(1999) });
     expect(said(await wrenLevels(t))).toBe(NOT_MET);
     expect(await levelOf(t.wren)).toBe(1);
@@ -263,7 +263,7 @@ describe('1. the XP the level starts at', () => {
 
   // Purpose: when two attached packs give the table different starts, the owner is held to the lower one: which copy the
   // screen reads depends on the packs' order, and a level a screen offers is never refused.
-  it.fails('holds the owner to the lowest start the attached packs give', async () => {
+  it('holds the owner to the lowest start the attached packs give', async () => {
     const enough = await table({ packs: ['kinder'], wren: warden(1000) });
     expect(said(await wrenLevels(enough))).toBe('done');
     const short = await table({ packs: ['kinder'], wren: warden(999) });
@@ -274,7 +274,7 @@ describe('1. the XP the level starts at', () => {
 describe('2. the campaign’s needs', () => {
   // Purpose (item 2, lu-14): with levels only in downtime (the campaign's own switch), the owner is refused during an
   // adventure and let through in downtime.
-  it.fails('refuses the owner in an adventure where the campaign says downtime', async () => {
+  it('refuses the owner in an adventure where the campaign says downtime', async () => {
     const t = await table({ mode: 'adventure', when: 'downtime' });
     expect(said(await wrenLevels(t))).toBe(NOT_MET);
     must(await world.admin.from('campaigns').update({ mode: 'downtime' }).eq('id', t.campaignId).select('id'));
@@ -282,7 +282,7 @@ describe('2. the campaign’s needs', () => {
   });
 
   // Purpose: the same gate from the setting rules.
-  it.fails('refuses the owner in an adventure where the setting rules say downtime', async () => {
+  it('refuses the owner in an adventure where the setting rules say downtime', async () => {
     const t = await table({ packs: ['resting'], mode: 'adventure' });
     expect(said(await wrenLevels(t))).toBe(NOT_MET);
   });
@@ -294,7 +294,7 @@ describe('2. the campaign’s needs', () => {
   });
 
   // Purpose: where two packs speak of the needs, the top one (the last attached) is the one that holds.
-  it.fails('holds the owner to the top pack’s needs alone', async () => {
+  it('holds the owner to the top pack’s needs alone', async () => {
     const freed = await table({ packs: ['mentors', 'free'] });
     expect(said(await wrenLevels(freed))).toBe('done');
     const held = await table({ packs: ['free', 'mentors'] });
@@ -314,13 +314,13 @@ describe('2. the campaign’s needs', () => {
   });
 
   // Purpose (item 2, trap 4): where a level needs training, a call that sends none is refused.
-  it.fails('refuses the owner with no training where the level needs one', async () => {
+  it('refuses the owner with no training where the level needs one', async () => {
     const t = await table({ packs: ['mentors'] });
     expect(said(await wrenLevels(t))).toBe(NOT_MET);
   });
 
   // Purpose: a training the GM allowed meets the need only once its weeks have run on the campaign's clock.
-  it.fails('refuses the owner until the training’s weeks have run', async () => {
+  it('refuses the owner until the training’s weeks have run', async () => {
     const t = await table({ packs: ['mentors'] });
     const weeks = await trained(t, 'Dame Orrin');
     await daysOn(t, 6);
@@ -330,7 +330,7 @@ describe('2. the campaign’s needs', () => {
   });
 
   // Purpose (of-3): a gate with an option holds only while that option is on.
-  it.fails('holds a gate with an option only while the option is on', async () => {
+  it('holds a gate with an option only while the option is on', async () => {
     const off = await table({ packs: ['choosy'] });
     expect(said(await wrenLevels(off))).toBe('done');
     const on = await table({ packs: ['choosy'], choices: { choosy: { mentors: 'on' } } });
@@ -341,7 +341,7 @@ describe('2. the campaign’s needs', () => {
 describe('3. the mentor, after an Undo', () => {
   // Purpose (item 1): the training stays done after the level's Undo (lu-31); sent again for the same level and
   // character, it is accepted and the record names the mentor.
-  it.fails('takes a done training again', async () => {
+  it('takes a done training again', async () => {
     const t = await table();
     const weeks = await trained(t, 'Dame Orrin');
     await ok(wrenLevels(t, { trainingId: weeks.id }));
@@ -351,7 +351,7 @@ describe('3. the mentor, after an Undo', () => {
 
   // Purpose (item 1): the app sends no training after an Undo, so the database finds the done one itself: the record and
   // the log line name the mentor as they did the first time, and the level's Undo still works.
-  it.fails('finds the done training when none is sent, and the log line names the mentor again', async () => {
+  it('finds the done training when none is sent, and the log line names the mentor again', async () => {
     const t = await table({ packs: ['mentors'] });
     const weeks = await trained(t, 'Dame Orrin');
     await daysOn(t, 7);
@@ -367,7 +367,7 @@ describe('3. the mentor, after an Undo', () => {
   });
 
   // Purpose: with two trainings done for the level, the one found is the latest.
-  it.fails('finds the latest of two done trainings', async () => {
+  it('finds the latest of two done trainings', async () => {
     const t = await table();
     for (const name of ['Dame Orrin', 'Gaffer Sedge']) {
       const weeks = await trained(t, name);
@@ -379,7 +379,7 @@ describe('3. the mentor, after an Undo', () => {
 
   // Purpose: a done training meets the training need alone: the level taken again is still refused in an adventure where
   // the campaign says downtime.
-  it.fails('opens no other need with the done training', async () => {
+  it('opens no other need with the done training', async () => {
     const t = await table({ packs: ['mentors'], when: 'downtime' });
     const weeks = await trained(t, 'Dame Orrin');
     await daysOn(t, 7);
@@ -431,7 +431,7 @@ describe('3. the mentor, after an Undo', () => {
 describe('4. the Undo of a level whose garb the GM touched', () => {
   // Purpose (hard rule 4, deletion exception 5): the GM's hidden charges are on a row, and a log line, the player never
   // reads; the owner's Undo is refused all the same, and the garb and the GM's row stay.
-  it.fails('refuses the owner’s Undo once the GM set hidden charges on the garb', async () => {
+  it('refuses the owner’s Undo once the GM set hidden charges on the garb', async () => {
     const t = await table();
     await ok(odoLevels(t, ['reed-mantle']));
     const line = must(await world.admin.from('inventory_lines').select('id').eq('actor_id', t.odo.id).single()).id as string;
@@ -453,7 +453,7 @@ describe('4. the Undo of a level whose garb the GM touched', () => {
 
 describe('5. the garb', () => {
   // Purpose (item 4): the patron still names the lamp by its old id; the item that replaces it is found and given.
-  it.fails('gives an item an Update renamed', async () => {
+  it('gives an item an Update renamed', async () => {
     const t = await table();
     expect(said(await odoLevels(t, ['reed-mantle', 'heron-lamp']))).toBe('done');
     expect(await packOf(t.odo)).toEqual(['Heron lamp', 'Reed mantle']);
@@ -476,7 +476,7 @@ describe('5. the garb', () => {
   });
 
   // Purpose (item 5): another patron's garb is refused, and so is any garb for a character whose record names no patron.
-  it.fails('refuses the owner garb that is not their own patron’s', async () => {
+  it('refuses the owner garb that is not their own patron’s', async () => {
     const t = await table();
     expect(said(await odoLevels(t, ['eel-hood']))).toBe(NO_FIT);
     const none = await table({ odo: { creation: {} } });
@@ -485,13 +485,13 @@ describe('5. the garb', () => {
   });
 
   // Purpose (item 5, lu-27): a tier the level doesn't reach is refused.
-  it.fails('refuses the owner a tier the level does not reach', async () => {
+  it('refuses the owner a tier the level does not reach', async () => {
     const t = await table();
     expect(said(await odoLevels(t, ['reed-crown']))).toBe(NO_FIT);
   });
 
   // Purpose (item 5, lu-27): a tier reached before this level was given then, so it is refused now.
-  it.fails('refuses the owner a tier reached at an earlier level', async () => {
+  it('refuses the owner a tier reached at an earlier level', async () => {
     const t = await table();
     expect(said(await odoLevels(t, ['reed-belt']))).toBe(NO_FIT);
   });
