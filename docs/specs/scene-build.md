@@ -270,8 +270,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
   - **After the last answer** the panel opens at its results, with the foot in view (97-G81; reading 2), not at its top as 97-G19 draws it.
   - **On a phone** (97-H36, 97-H37) the name is 24 px, and Reroll stands above Resolve encounter, each the full width. This replaces the wireframe's two buttons side by side. Owed before the phone's build: `impeccable audit` of both frames; Claude's approval is by eye and by measured targets only.
 - **After the reaction** the players say what they do, and the table plays it. Fight, talk and escape have no button in the panel and no new log line (pts-1, pts-3). Every log line that an encounter has today stays. Fights, morale and chases are not in this loop (reading 4).
-- **Resolve** is the one end once the run has an answer, however the encounter went; the app does not ask how. XP first: a stepper for each kind of foe, starting at the number met, Additional XP, and one line that says where the XP goes. The GM counts foes that were outwitted, captured or scared away like foes killed (reading 3).
-  - **The XP goes to party XP** (`xp.addToParty`, as built); nothing is shared out here (05, Party XP). So the line reads "Their XP goes to party XP, given out back in safety.", and not 97-G20's "Each of 6 characters gets 5 XP" (reading 7).
+- **Resolve** is the one end once the run has an answer, however the encounter went; the app does not ask how. XP first: a stepper for each kind of foe, starting at the number met, and Additional XP. The GM counts foes that were outwitted, captured or scared away like foes killed (reading 3).
+  - **The XP goes to party XP** (`xp.addToParty`, as built); nothing is shared out here (05, Party XP). So 97-G20's line "Each of 6 characters gets 5 XP" goes. The built words on where the XP goes stay behind their ⓘ (`FOES_XP_LEAD`, `src/app/FoesXp.tsx`; reading 7).
   - **What the built Foes' XP has stays** (lu-34 to lu-36): the pack's words on which endings pay, where it has them; "No XP in the pack"; a dice count at its average; the toast "Added 35 XP to party XP." with Undo.
   - Then Treasure: what was not given. A commit or a Skip on one tab opens the other; after both, the encounter ends and the place card is back. Leaving with ✕ ends nothing.
 - **No time passes by itself** (atr-2; 97-G83). When an encounter ends the app adds no turn and offers none: no notice and no toast about time. The toasts of the XP and of the end, with Undo, stay as built. The GM taps Next turn, which also carries out a drawn plan, or Advance time, which does not (SB10). This holds until the combat loop, which looks at it again.
@@ -629,7 +629,7 @@ Francis was told readings 1 to 9 on 2026-12-22. Readings 10 to 17 come from writ
 | 4 | Fights, morale and chases are not in this build | yes, 17:00 UTC; not answered |
 | 5 | Done shows until an answer stands, and ends the encounter with no XP and no treasure step; after that, Reroll and Resolve encounter | no |
 | 6 | The panel has the book icon before the run too (97-G13 is drawn without it); the run's sheets have none | no |
-| 7 | The line under the steppers says that the XP goes to party XP, not what each character gets (97-G20) | no |
+| 7 | No line says what each character gets (97-G20): the XP goes to party XP, and the ⓘ says so, as built | no |
 
 **The pictures.** Francis chose 97-G81 (atr-1) and 97-G83 (atr-2) from two pictures each. Only the panel counts in 97-G81 and G82, and only the open Move on in 97-G83. 97-G82 had no card of its own. Not drawn: 1024 px, the panel before the run with the icon, the reader opened from this icon. The first built pictures of 97-G82 and of the panel before the run go to him at sitting C.
 
