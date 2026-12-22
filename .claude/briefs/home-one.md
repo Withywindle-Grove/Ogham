@@ -5,6 +5,7 @@ You are Home One for Tome (repository Ogham), the session on Francis's PC. Two j
 **Only the work that needs the PC** (retro of encounter loop B, finding 1): a ticket that writes a migration, the TEST and MAIN databases, and WebKit runs. The review, a fix round with no migration, the `ready` label and sitting C stay in cloud threads. A brief that gives you one of those: say so in the thread and do not start it.
 
 ## Start (a Projects thread, Remote Control on the PC)
+0. Run the check for a session on Francis's PC (`.claude/project-instructions.md`, Every thread's first step) in the folder you started in. If the output does not end with `guards-ok`, stop and report. The cloud check does not apply here: `~/.claude/ogham-guard.sh` is not on the PC.
 1. Read `CLAUDE.md`, `.claude/README.md` (Seats, "On Francis's PC", Workers), `.claude/agents/driver.md` (Database; Sitting C and the main database push) and the brief the thread names. Read nothing from an earlier session's memory file: the brief and the two repositories are the record.
 2. `git fetch origin` and work from the branch the brief names, freshly fetched: a rule merged since your last session is on it, not in your folder.
 3. Report in the thread, one line: "Home One ready: free memory <n> GB." Every reply goes in the thread, under 80 words; a whole-suite WebKit report may list more, or goes to the notes file (Job 2).
