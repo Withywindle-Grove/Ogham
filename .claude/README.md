@@ -32,7 +32,7 @@ Claude may change the roles, models and batching below under Technical ownership
 |---|---|---|
 | `driver` | Opus, medium | The one session Francis talks to. Orders the work, briefs and starts workers, looks at pictures, merges |
 | `designer` | Fable, medium | A short design sitting that ends in a ruling file, only for the cases in `designer.md`, Two ways you run. The loop's ordinary sitting (step 1) runs on Opus, medium. As a studio worker started from a brief (Opus), it draws mockups |
-| `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; after each milestone gate and on demand. Reports in `docs/health/project-review-<date>.md` |
+| `project-review` | Fable, high | Reviews how we build, the architecture as built, and the pack pipeline; on demand. Reports in `docs/health/project-review-<date>.md` |
 | `builder` | Sonnet for a row that meets the test in `builder.md`, Sonnet builders; Opus, medium for every other row | Builds one row, as a worker. Fable only on Francis's yes each time (`builder.md`, Escalating to Fable) |
 | `reviewer` | Fable, high (Francis, 7 Dec 2026) | Read-only review against `REVIEW.md`; each review comment names the model it ran on |
 | Pack Creator | Fable, medium | Makes and updates packs by the pack creation skill (`.claude/skills/pack-creation/`): runs its procedure, starts its roles and the `pack-reviewer`, and hands over |
@@ -135,7 +135,7 @@ Used on drawings (mockup pages) and as reports on built screens; never handed to
 | Francis's question | Name | On |
 |---|---|---|
 | "Is this drawing good before I approve it?" | `impeccable critique` | a new mockup page |
-| "What's wrong across this whole built screen?" | `impeccable audit` | a built screen, before a retest or a gate |
+| "What's wrong across this whole built screen?" | `impeccable audit` | a built screen, before a retest or sitting C |
 | "It's nearly right, tidy it" | `impeccable polish` | a drawing |
 | "This screen is too busy" | `impeccable quieter` or `distill` | a drawing |
 | "Players keep missing this" | `impeccable bolder` (rare) | a drawing |
@@ -150,7 +150,7 @@ Used on drawings (mockup pages) and as reports on built screens; never handed to
 | When the driver | It offers |
 |---|---|
 | puts a new mockup page to him for approval | for a whole new screen, `hallmark` (`critique` already ran: the designer's findings sit beside the drawing) |
-| tells him a screen is ready to retest, or a gate is near | `audit` |
+| tells him a screen is ready to retest, or sitting C is near | `audit` |
 | hears him say a screen is busy, misaligned or easy to miss | the matching command from the table above |
 | brings a plan or a spec with undrawn states | `harden` |
 
@@ -183,7 +183,8 @@ Every reply re-reads the whole conversation, so a session's cost is its length t
 - **A fresh driver each morning, and at the limit.** At the limit the driver writes its handoff and hands over on its own, without asking.
 - **One session per loop stage** (tu-2): design sitting, spec and tickets, building and merging, review and fix round, sitting C, retro. A session that runs a stage (a project thread, for example) writes its handover to the loop's STATUS file (grimoire-notes `scratch/<loop>/STATUS.md`) at the stage's end and stops; the next stage starts fresh from that file. Past the limit it hands over at its next stop, even mid-stage.
 - **Few wakes** (tu-3): a session that waits on Francis or on another loop ends its turn and drops its pull request watch until the blocker clears. The coordinator wakes it with one message when the blocker clears. A session waiting on its own CI run lets the pull request watch, or one `send_later`, wake it at the run's end, and never polls (`.claude/agents/driver.md`, Start).
-- **The handoff artifact** is one file the driver writes itself and overwrites each time: `handover-driver.md` in the project's memory folder. A driver starts from it, never from history, and never resumes yesterday's conversation.
+- **The handoff artifact** is grimoire-notes `memory/handover-driver.md`, on that repository's `main`: a short file of the current state, with the newest lines first and older ones moved to `memory/archive/`. The coordinator decides each line; it, or the one handover thread it names, writes and pushes it, and no other thread does. A driver starts from it, never from history, and never resumes yesterday's conversation.
+- **Notes go straight to notes `main`** (Francis, 2026-12-22): a thread commits only files in its own `scratch/<loop>/` folder of grimoire-notes, fetches, merges `origin/main` and pushes to `main`, with no pull request and never a force push. The rest of the rule: grimoire-notes `README.md`.
 - **The fresh context may come from `/clear`** in the same session, after the handoff is pushed with every running worker's ID, row, brief and branch. `/clear` keeps the session's trust card, pull request subscriptions, workers and container; a new session has none of them. Home Two may `/clear` likewise, restarting from the prompt the driver gives Francis.
 - **A worker started from a brief** (builder, reviewer, tester, docs-sync, pack worker) finishes its task past the limit. It does not stop, hand over or start a fresh session for it.
 
@@ -197,13 +198,13 @@ Every reply re-reads the whole conversation, so a session's cost is its length t
 - If the plan drops to a smaller one: `designer` switches to `model: opus`, effort high; Fable only for one or two approved decisions a month on credits.
 - The CI review, triage and CHANGELOG draft run on the repository secret `ANTHROPIC_API_KEY`, with a monthly spend cap set in the Anthropic console. When the cap is reached, the review job goes quiet and the local review is the only review.
 
-## Gate workflow
+## Feedback at a sitting
 
-During a gate, Claude Code collects Francis's feedback without acting on it until the gate is finished or he explicitly says to act on an item, then hands over one grouped list (ruled · needs a ruling · technical) for the designer. Meanwhile it may plan the next milestone (plan plus ⚑ list) and build engine-only pieces (no UI, no migrations) on a separate branch, merged only after the gate passes and its fixes are in. Gate work always comes before the next milestone's work.
+At a sitting or a retest, collect Francis's feedback without acting on it until he says "go" or says to act on an item. Then hand over one grouped list (ruled · needs a ruling · technical) for the designer. There are no milestone gates (`CLAUDE.md`, No milestone gates).
 
 ## Shared files
 
-- **The gate list's numbered lines** (`docs/testing.md`) are edited only by the designer. A pull request's manual checks and its status go in the pull request's own text.
+- A pull request's manual checks and its status go in the pull request's own text.
 - The board (`docs/status/board.md`), the status files (`docs/status/`) and the per-branch test lists (`docs/testing/`) are not used: read them as history only.
 - **Pictures:** what waits for Design before merge and what is reviewed just after is in `docs/testing.md` (The component gallery).
 
@@ -234,7 +235,7 @@ A test-only correction, where the test is wrong and the app is right, goes on a 
 - **Every worker's brief starts with `Row: <id>`** (a plan batch: `Row: <id> + <id>`; for a ticket, its issue number). The same line is in the worker's prompt itself: the usage report reads the prompt, not the brief file. A spec's pull request title names every ticket (`Spec: <name> (Rows: #a, #b, …)`); a plan batch's title names every row.
 - The driver runs the usage report (`npm run usage:report`) at each Thursday reset, so a row's cost can be read.
 - **⚑ raised** in a step, which only the builder knows, goes in the ticket's `pr-text.md`, then in the spec's pull request text (plan work: the pull request's text).
-- **First-pass merge** (did a code pull request merge on its first push?) is counted by Project Review from GitHub's Check runs at each gate and reported in `docs/health/project-review-<date>.md`. Francis reads both; a falling first-pass rate or a rising ⚑ count means the specs need work before the builder does.
+- **First-pass merge** (did a code pull request merge on its first push?) is counted by Project Review from GitHub's Check runs at each of its reviews and reported in `docs/health/project-review-<date>.md`. Francis reads both; a falling first-pass rate or a rising ⚑ count means the specs need work before the builder does.
 
 ## Work begun from a plan
 

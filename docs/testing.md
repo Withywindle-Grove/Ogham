@@ -400,26 +400,15 @@ Three jobs ask Claude, paid from the repository secret `ANTHROPIC_API_KEY` (a [a
 - The local `reviewer` agent reads the same `REVIEW.md`.
 - Each job's cost shows in the Anthropic console (**Usage**); if the cap is reached or the credit runs out, the review says so in its comment on the pull request, triage and the CHANGELOG draft fail quietly, and the checks are unaffected.
 
-## What's coming
-
-- **M1 (done):** click-through smoke tests for every screen, access-rule tests against Supabase's row-level security, and layout checks in a real browser. Purse and GM-notes access tests arrive with those features.
-- **M2 onward:** event-log and undo tests (every change writes an event; rollback creates a reversing event and nothing is erased).
-- **M3 (done):** pack reading (JSON and Markdown), stacking, the formula evaluator, the editor's checks, and access rules for setting rules and homebrew; `npm run pack:check` for real packs.
-- Each later milestone adds tests for its own features, per the rules above.
-
-## Code health check (after every milestone gate)
-
-After a gate passes, start a fresh agent that didn't write the code. It reviews the codebase and writes docs/health/M<n>.md, one screen long: tangled spots, duplication, test gaps (especially permissions and hidden data), risks for the next milestone, and for each item fix now (with rough hours) or later. Francis rules on each item. Fixes that change behaviour need a scope check first. It's an AI reviewing AI-written code: useful, not a senior engineer's review.
-
 ## Manual checklist
 
-Run before each milestone gate, on the real devices. Add the next milestone's items before its gate. For the whole-group test, see `docs/table-test-1.md`.
+**The lists from R0 on are history** (Francis, 2026-12-22: loops replace the milestone gates): they are the gates as they were walked, and none is owed, an unticked line included. A loop's manual checks are in its pull request's text.
 
-**The Tester's pre-walk (ruled 2026-11-10).** Before each gate sitting the Tester (`.claude/agents/tester.md`) walks the app in Chrome as a player and reports to Design, so Francis's time at the gate goes to judgement and not to finding broken counts. It does what it can do alone: guided creation for one character of each class the gate's campaign offers (reading out the saved sheet's lines, the languages among them); the full sheet and At hand; every screen it reaches at 375 px (no sideways scroll, nothing cut, no word broken); and hidden stays hidden as a player. It changes no files and fixes nothing: each finding goes to Design as one message with the gate check's number, what it did, what it saw and what the check says. It runs on the campaign the sitting will use (the live app for a gate walked there, a preview otherwise); Francis signs in first, since it can't read the emailed code. **After a deploy that changes a screen,** Design may ask it for a short look at just that screen before a sitting; not after every merge. **Its limits:** it reads screens as a person does and can miss or misjudge; it is a second pair of eyes, not a regression suite, and the automated checks stay the safety net. First used at the M5b rewalk, where it found nine faults in creation, one of them lost data (given languages overwritten on save), before Francis reached them.
+**The Tester's pre-walk (ruled 2026-11-10).** Before a sitting for which the driver asks it, the Tester (`.claude/agents/tester.md`) walks the app in Chrome as a player and reports to Design, so Francis's time at the gate goes to judgement and not to finding broken counts. It does what it can do alone: guided creation for one character of each class the gate's campaign offers (reading out the saved sheet's lines, the languages among them); the full sheet and At hand; every screen it reaches at 375 px (no sideways scroll, nothing cut, no word broken); and hidden stays hidden as a player. It changes no files and fixes nothing: each finding goes to Design as one message with the gate check's number, what it did, what it saw and what the check says. It runs on the campaign the sitting will use (the live app for a gate walked there, a preview otherwise); Francis signs in first, since it can't read the emailed code. **After a deploy that changes a screen,** Design may ask it for a short look at just that screen before a sitting; not after every merge. **Its limits:** it reads screens as a person does and can miss or misjudge; it is a second pair of eyes, not a regression suite, and the automated checks stay the safety net. First used at the M5b rewalk, where it found nine faults in creation, one of them lost data (given languages overwritten on save), before Francis reached them.
 
 **A walk of creation outside a gate (ruled 2026-11-13).** It runs in a separate test campaign with the same packs and settings as the players' campaign, never in the campaign the players use: Francis makes it and adds the test player; the Tester's characters are named "Test 01", "Test 02"…. The Tester's session is started from inside its own worktree, brought up to `main` first (an agent's tools come from the folder it starts in).
 
-**Every milestone, before its tag:**
+**With every push to the main database:**
 - **Run the security advisor** on the main project and read what it flags: `npx supabase db advisors --linked`, or in the Supabase dashboard **Advisors → Security Advisor**. Known and accepted: the functions deliberately callable by signed-in people, each checking permissions itself (`create_campaign`, `peek_invite`, `redeem_invite`; `undo_request` and `use_ability` run as the caller, so they need no exception) and leaked-password protection (we don't use passwords). Accepted since M4b, each with its tests:
   - `note_rule_skipped`: only a member of the campaign can call it; it writes one GM-only log line, at most once a minute per rule.
   - `found_company`: only for a character the caller may act for (their own approved one, or any for the GM), and only while companies are on.
@@ -437,8 +426,6 @@ Run before each milestone gate, on the real devices. Add the next milestone's it
   - `weather_die`: only a member; gives only the die of one of the setting's weather tables (null for any other table), never a row.
 
   Anything else gets fixed or ruled on.
-- **Fresh-session review:** open a new Claude Code session and ask it to review the milestone's changes (since the previous milestone's tag), especially the access rules.
-- Tag the gate commit and add the CHANGELOG.md entry (see CLAUDE.md, Milestones).
 
 ### R0 — app shell
 
