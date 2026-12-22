@@ -13,6 +13,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { regionTile } from './gmTiles.ts';
 
 async function openTown(page: Page, when: 'under' | 'between', extra = '', larger = false) {
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
@@ -44,10 +45,10 @@ for (const size of [
         await expect(row.locator('.table-item__mark svg')).toBeVisible();
         expect(await row.locator('.table-item__name').evaluate((el) => getComputedStyle(el).fontWeight)).toBe('400');
         expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        await expect(page.locator('.button-primary:visible')).toHaveCount(1);
-        await expect(page.getByRole('button', { name: 'Move on' }).first()).toHaveClass(/button-primary/);
+        await expect(page.locator('.button-primary:visible')).toHaveCount(0);
+        await expect(page.locator('.raised-tile--accent')).toHaveText('Move on');
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '.place-page')).toEqual([]);
+        expect(await accessibilityProblems(page, '.scene-page')).toEqual([]);
         await shot(page, `under-${size.width}-${scheme}`);
       });
 
@@ -56,8 +57,8 @@ for (const size of [
       test('between expeditions: Move on plain and explained, Depart the accent', async ({ page }) => {
         await openTown(page, 'between');
         await expect(card(page).getByRole('group', { name: 'Overview' })).toBeVisible();
-        const moveOn = page.getByRole('button', { name: 'Move on' }).first();
-        await expect(moveOn).not.toHaveClass(/button-primary/);
+        const moveOn = page.getByRole('button', { name: 'Move on' });
+        await expect(moveOn).not.toHaveClass(/raised-tile--accent/);
         await expect(page.getByRole('button', { name: 'Depart' })).toHaveClass(/button-primary/);
         await expect(page.locator('.button-primary:visible')).toHaveCount(1);
         expect(await layoutProblems(page)).toEqual([]);
@@ -82,7 +83,7 @@ for (const size of [
       // Purpose: a hamlet with nothing more to say shows no empty Overview, Tables card or watch's box.
       test('a bare hamlet shows nothing empty', async ({ page }) => {
         await openTown(page, 'under', '&bare=1');
-        await expect(page.getByRole('button', { name: 'Knowledge' })).toBeVisible();
+        await expect(await regionTile(page, 'Knowledge')).toBeVisible();
         await expect(page.getByRole('group', { name: 'Overview' })).toHaveCount(0);
         await expect(page.getByRole('region', { name: 'Tables' })).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'The watch' })).toHaveCount(0);
@@ -100,7 +101,7 @@ test.describe("the GM's town on the place page (375 px, Larger text)", () => {
     await openTown(page, 'under', '&name=long', true);
     await expect(card(page).getByRole('group', { name: 'The watch' })).toBeVisible();
     expect(await layoutProblems(page)).toEqual([]);
-    expect(await accessibilityProblems(page, '.place-page')).toEqual([]);
+    expect(await accessibilityProblems(page, '.scene-page')).toEqual([]);
     await shot(page, 'under-375-larger');
   });
 });

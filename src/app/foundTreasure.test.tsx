@@ -20,6 +20,7 @@ import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { advanceTime } from '../modules/expedition/play.ts';
 import { addPiece, forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { noCaller } from '../testing/noCaller.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage } from './GmPlacePage.tsx';
@@ -82,7 +83,7 @@ async function drawn(trip: string, row: GroupPlace, turns: TurnClock | null) {
   render(
     <ToastHost>
       <SceneWaitingProvider>
-        <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} turns={turns} onChanged={() => undefined} />
+        <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} turns={turns} callerNow={noCaller} onChanged={() => undefined} />
       </SceneWaitingProvider>
     </ToastHost>,
   );

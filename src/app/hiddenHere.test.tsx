@@ -8,8 +8,10 @@
 //   * a tap on a route's eye shows the way to the players through way.reveal with no toast, and a second tap hides it;
 //   * a tap on a hazard's eye shows its look as the piece eye does, with no toast; a hazard with no look says why and
 //     changes nothing;
-//   * a place that hides nothing says so.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+//   * a place that hides nothing says so;
+//   * outside a dungeon (#1669) the button stands only where the pack hides a way or gives a hazard, or can't be read,
+//     and a step of the clock never asks the pack again.
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -84,6 +86,15 @@ function tower({ hides = true }: { hides?: boolean } = {}) {
   line('line-wenna-hark', wenna, 7200, 'hark', 'turn');
   world.signInAs(gmId);
 }
+
+/** A read the server refuses, however it is narrowed. */
+const failed: unknown = new Proxy(
+  {},
+  {
+    get: (_, key) =>
+      key === 'then' ? (done: (answer: unknown) => void) => done({ data: null, error: { message: 'refused' } }) : () => failed,
+  },
+);
 
 /** The mode's count at a clock: a turn of ten minutes, the first turn at 0. */
 const stepAt = (seconds: number) => `turn ${Math.floor(seconds / 600) + 1}`;
@@ -195,5 +206,58 @@ describe('what is hidden here (82-3)', () => {
     const sheet = await draw();
     expect(await within(sheet).findByText('Wenna searched here on turn 14.')).toBeTruthy();
     expect(within(sheet).queryByText(/Pell searched/)).toBeNull();
+  });
+});
+
+describe('Hidden here outside a dungeon (#1669)', () => {
+  const settle = () => act(async () => new Promise((done) => setTimeout(done, 50)));
+  const button = () => screen.queryByRole('button', { name: HIDDEN_HERE_WORDS.open });
+
+  /** The button as the page draws it in any way of exploring but a dungeon. A new `row` and `stepAt` each time, as a step of the clock gives. */
+  async function there() {
+    const row = (await loadGroupPlaces(db(), campaign, 'trip'))!.get(1) as GroupPlace;
+    return <GmHiddenHere db={db()} user={gm()} campaignId={campaign} row={row} setting={SETTING} nameOf={(id) => names.get(id) ?? null} stepAt={(seconds) => stepAt(seconds)} onlyWhereHidden onChanged={() => {}} />;
+  }
+
+  // Purpose: a hidden way alone, and a hazard alone, each bring the button; a place with only plain ways has none.
+  it('stands where the pack hides a way or gives a hazard, and nowhere else', async () => {
+    tower({ hides: false });
+    render(await there());
+    await settle();
+    expect(button()).toBeNull();
+    cleanup();
+
+    tower();
+    world.tables.library_entries.find((e) => e.pack_entry_id === 'gate')!.data = { id: 'gate', name: 'Gate hall', key: '1', hazards: [] };
+    render(await there());
+    await waitFor(() => expect(button()).toBeTruthy());
+    cleanup();
+
+    tower();
+    world.tables.library_entries = world.tables.library_entries.filter((e) => e.pack_entry_id !== 'gate-store');
+    render(await there());
+    await waitFor(() => expect(button()).toBeTruthy());
+  });
+
+  // Purpose: when the pack can't be read the button stays, so the GM is never told by its absence that nothing is hidden.
+  it('stays when the pack can’t be read', async () => {
+    tower({ hides: false });
+    const element = await there();
+    const from = world.db.from.bind(world.db);
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'library_entries' ? { select: () => failed } : from(table as never))) as never);
+    render(element);
+    await waitFor(() => expect(button()).toBeTruthy());
+  });
+
+  // Purpose (#1669, "Reads for a Next turn do not go up"): the same place on a later turn is not asked about again.
+  it('does not read again when only the clock has moved', async () => {
+    const { rerender } = render(await there());
+    await waitFor(() => expect(button()).toBeTruthy());
+    const later = await there();
+    const from = vi.spyOn(world.db, 'from');
+    rerender(later);
+    await settle();
+    expect(from).not.toHaveBeenCalled();
+    expect(button()).toBeTruthy();
   });
 });

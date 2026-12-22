@@ -235,8 +235,8 @@ export function DepartButton({ label, accent, onTap }: { label: string; accent: 
   );
 }
 
-/** The band's three marks. */
-export type BandMark = 'camp' | 'encounter' | 'leave';
+/** The band's marks. */
+export type BandMark = 'camp' | 'encounter';
 
 /**
  * Each mark's whole name, read aloud, and its short word (sf-18; page 44, PS2 D), keyed by the mark, not by its words:
@@ -245,13 +245,12 @@ export type BandMark = 'camp' | 'encounter' | 'leave';
 const BAND_MARKS: Readonly<Record<BandMark, { label: string; word: string }>> = {
   camp: { label: 'Make camp', word: 'Camp' },
   encounter: { label: 'Encounter check', word: 'Encounter' },
-  leave: { label: 'Leave the dungeon', word: 'Leave' },
 };
 
 /**
- * The band's icon buttons (S2, st-4; page 16, T6b): Make camp, Encounter check, Leave the dungeon. Read aloud by their
+ * The band's icon buttons (S2, st-4; page 16, T6b): Make camp, Encounter check. Read aloud by their
  * words; 52 px squares; never the accent. From the band's words line (1180 px wide, sf-18; `SceneBand.css`) each shows
- * its short word at the right of its mark ("Camp", "Encounter", "Leave"), as the stacked button since #1130; narrower,
+ * its short word at the right of its mark ("Camp", "Encounter"), as the stacked button since #1130; narrower,
  * the mark alone.
  * `BandTools` holds them left of Next turn on a tablet and on a row of their own under the date on a phone (T8a). A
  * blocked one stays tappable and says why (the caller's tap).

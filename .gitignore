@@ -14,6 +14,12 @@ playwright-report/
 
 # Main-database backups (npm run db:backup) — never commit
 backups/
+# The daily backup's locked copies (scripts/daily-backup.mjs) — never commit
+*.locked
+*.locked.part
+# Unlocked ones, wherever --into or --to put them: they hold emails and sign-in tokens
+main-????????-????-*.sql
+tome-daily-*.sql
 
 # Local test databases (npm run db:local): each slot's copy of supabase/
 .local-db/

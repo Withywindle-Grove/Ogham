@@ -4,14 +4,16 @@
 //   No Something else… and no Describe (removed at the M5 gate, A5): players' Scene has neither. A line a player
 //   sent before the removal still shows with Cancel, and the GM answers it from Waiting for you with Yes or No and a
 //   note, never a cost in turns; the player reads the answer until "Got it".
-//   Leave the dungeon: only when the pack has the rule; asks one escape roll per character; the player enters the
-//   roll with the pack's modifiers and depth; the GM sends the outcome, and a failure opens the pack's table.
+//   Escape rolls: one per character; the player enters the roll with the pack's modifiers and depth; the GM sends the
+//   outcome, and a failure opens the pack's table. The Scene itself has no "Leave the dungeon" (pts-21, #1669).
 //   Resumed: after End session and Start session mid-dungeon the strip says where and when it resumed.
 //   The GM's Yes and No on a secret activity are one button group of one class (la-4; #1121).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
+import { askEscapeRolls } from '../testing/askEscapeRolls.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
@@ -105,7 +107,7 @@ async function switchTo(who: string, gm: boolean, section: 'Scene' | 'Players' =
 
 async function startExpedition(gm: string, campaign: string) {
   world.signInAs(gm);
-  // The GM's Next turn, the turn count and "Leave the dungeon" show only while a session runs (st-1, st-2).
+  // The GM's Next turn and the turn count show only while a session runs (st-1, st-2).
   await world.db.rpc('start_session', { campaign });
   await world.db.rpc('start_expedition', { campaign, mode_id: 'creep' });
 }
@@ -215,30 +217,24 @@ describe('no Something else… and no Describe (A5)', () => {
   });
 });
 
-describe('Leave the dungeon', () => {
-  // Purpose: without the pack's rule the GM's strip has no Leave button at all (not a disabled one).
-  it('without a dungeon-exit rule there is no Leave the dungeon button', async () => {
-    const t = table();
-    withSetting(t.campaign, t.gm, false);
-    await startExpedition(t.gm, t.campaign);
-    await open(t.gm, true);
-    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    expect(screen.queryByRole('button', { name: 'Leave the dungeon' })).toBeNull();
-  });
-
-  // Purpose: with the rule the button opens the dialog, and Ask for escape rolls makes one request per character.
-  it('with the rule on, Ask for escape rolls creates one request for each player character', async () => {
+describe('Leaving a dungeon', () => {
+  // Purpose (pts-21, #1669): the GM's Scene has no "Leave the dungeon", though the pack has the leaving rule.
+  it('has no Leave the dungeon button, with the rule on', async () => {
     const t = table();
     withSetting(t.campaign, t.gm);
     await startExpedition(t.gm, t.campaign);
-    const user = await open(t.gm, true);
+    await open(t.gm, true);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-    const dialog = within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ }));
-    // Purpose (S2/S3, st-8, page 16 T6b): the pack's safe-paths note is shown beside its button before any tap.
-    expect(dialog.getByText('Follow the chalk marks back.')).toBeTruthy();
-    await user.click(dialog.getByRole('button', { name: 'Ask for escape rolls' }));
-    expect(await screen.findByText(/Asked for 2 escape rolls/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Move on' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Leave the dungeon' })).toBeNull();
+  });
+
+  // Purpose: escape rolls asked for are one request per character, with nothing of the pack's secrets.
+  it('escape rolls asked for are one request for each player character', async () => {
+    const t = table();
+    withSetting(t.campaign, t.gm);
+    await startExpedition(t.gm, t.campaign);
+    await askEscapeRolls(world, t.campaign);
     expect(t.requests().map((r) => [r.kind, r.requester_id]).sort()).toEqual([['escapeRoll', t.jo], ['escapeRoll', t.sam]].sort());
     // Hidden means hidden: the players' rows carry the roll, switches and depth, never the pack's doom table or safe paths.
     for (const r of t.requests()) {
@@ -252,14 +248,9 @@ describe('Leave the dungeon', () => {
     const t = table();
     withSetting(t.campaign, t.gm);
     await startExpedition(t.gm, t.campaign);
-    const gmUser = await open(t.gm, true);
-    await gmUser.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-    // The stepper starts at the first level (sq-1): one tap for the second.
-    await gmUser.click(await screen.findByRole('button', { name: 'More levels below the first' }));
-    await gmUser.click(await screen.findByRole('button', { name: 'Ask for escape rolls' }));
-    await screen.findByText(/Asked for 2 escape rolls/);
+    await askEscapeRolls(world, t.campaign, 1);
 
-    const user = await switchTo(t.sam, false);
+    const user = await open(t.sam, false);
     const roll = within(await screen.findByRole('article', { name: 'Leave the dungeon: your escape roll' }));
     expect(roll.getByText('1 level below the first: −1')).toBeTruthy();
     await user.click(roll.getByRole('switch', { name: 'Has a map (+2)' }));
@@ -298,12 +289,9 @@ describe('Leave the dungeon', () => {
     const t = table();
     withSetting(t.campaign, t.gm);
     await startExpedition(t.gm, t.campaign);
-    const gmUser = await open(t.gm, true);
-    await gmUser.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-    await gmUser.click(await screen.findByRole('button', { name: 'Ask for escape rolls' }));
-    await screen.findByText(/Asked for 2 escape rolls/);
+    await askEscapeRolls(world, t.campaign);
 
-    const user = await switchTo(t.sam, false);
+    const user = await open(t.sam, false);
     await openTab(user, /^Pack/);
     await user.click(await screen.findByRole('button', { name: /^Urgent, \d+ waiting$/ }));
     const pop = within(await screen.findByRole('dialog', { name: 'Urgent' }));
@@ -330,18 +318,11 @@ describe('Leave the dungeon', () => {
     const tobb = world.addCharacter(t.campaign, 'Tobb', { ownerId: t.sam });
     world.tables.actors.find((a) => a.id === tobb)!.kind = 'hireling';
     await startExpedition(t.gm, t.campaign);
-    const user = await open(t.gm, true);
-    expect(strip().queryByRole('button', { name: /waiting, Players ›/ })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-    // At the first level the stepper says why it stops (#1474).
-    await user.click(await screen.findByRole('button', { name: 'Less levels below the first' }));
-    expect(document.querySelector('.button-tip__words')?.textContent).toBe('0 is the first level.Tap + for each level below it.');
-    await user.click(document.body);
-    await user.click(await screen.findByRole('button', { name: 'More levels below the first' }));
-    await user.click(await screen.findByRole('button', { name: 'Ask for escape rolls' }));
-    await screen.findByText(/Asked for 2 escape rolls/);
+    await askEscapeRolls(world, t.campaign, 1);
     // A hireling is never asked (C6): one roll each for Wren and Ash.
     expect(t.requests()).toHaveLength(2);
+    const user = await open(t.gm, true);
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     // Purpose (st-1, superseding the "N waiting, Players ›" line; notices-for-the-gm, #1334): the band has no such
     // line; on Scene the Notices pop-up holds both requests, each drawn whole under its source line.
     expect(strip().queryByRole('button', { name: /waiting, Players ›/ })).toBeNull();
@@ -364,98 +345,17 @@ describe('Leave the dungeon', () => {
     expect(await within(ashs).findByText('Rolled 12 −1 (1 level below the first) = 11')).toBeTruthy();
   });
 
-  // Purpose: End expedition with the rule on offers the Leave dialog first; End without rolls ends it anyway.
-  it('End expedition with the rule on opens the Leave dialog; End without rolls ends it', async () => {
+  // Purpose (pts-21, #1669): End expedition with the leaving rule on ends at once: no sheet asks for escape rolls first.
+  it('End expedition with the rule on ends at once', async () => {
     const t = table();
     withSetting(t.campaign, t.gm);
-    await startExpedition(t.gm, t.campaign);
-    const user = await open(t.gm, true);
-    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await menuItem(user, 'End expedition');
-    const dialog = within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ }));
-    await user.click(dialog.getByRole('button', { name: 'End without rolls' }));
-    expect(await screen.findByText('Expedition ended')).toBeTruthy();
-    expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
-  });
-
-  // Purpose: the stepper counts the levels below the first (of-5, T3) and starts at 0, the first level (sq-1); its
-  // line says so, and 1 means the second level, where the modifier starts.
-  it('the depth stepper reads "levels below the first" and starts at 0', async () => {
-    const t = table();
-    withSetting(t.campaign, t.gm);
-    await startExpedition(t.gm, t.campaign);
-    const user = await open(t.gm, true);
-    await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-    const dialog = within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ }));
-    expect(dialog.getByRole('group', { name: 'levels below the first' })).toBeTruthy();
-    expect(dialog.getByText('0 levels below the first: no change')).toBeTruthy();
-    await user.click(dialog.getByRole('button', { name: 'More levels below the first' }));
-    expect(dialog.getByText('1 level below the first: −1')).toBeTruthy();
-    await user.click(dialog.getByRole('button', { name: 'More levels below the first' }));
-    expect(dialog.getByText('2 levels below the first: −2')).toBeTruthy();
-  });
-
-  // Purpose: a rule with no escape roll still offers Use safe paths (of-5, G-104): no roll asked, the pack's note shown.
-  it('a dungeon-exit rule without a roll offers Use safe paths only', async () => {
-    const t = table();
-    withSetting(t.campaign, t.gm, { safePaths: 'Follow the chalk marks back.' });
-    await startExpedition(t.gm, t.campaign);
-    const user = await open(t.gm, true);
-    await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-    const dialog = within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ }));
-    expect(dialog.getByText('Your rules have no escape roll: the party leaves by safe paths.')).toBeTruthy();
-    expect(dialog.queryByRole('button', { name: 'Ask for escape rolls' })).toBeNull();
-    expect(dialog.queryByRole('group', { name: 'levels below the first' })).toBeNull();
-    // S2/S3 (st-8): the pack's note is shown before the tap, and the tap closes the sheet.
-    expect(dialog.getByText('Follow the chalk marks back.')).toBeTruthy();
-    await user.click(dialog.getByRole('button', { name: 'Use safe paths' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull());
-    expect(t.requests()).toEqual([]);
-  });
-
-  // Purpose: Use safe paths is logged (sq-2): one "expedition.safePaths" line when tapped, with a toast and Undo. Superseded
-  // by st-8 (page 16, T6b): there is no "Hide safe paths" toggle any more; the tap logs once and closes the sheet.
-  it('Use safe paths writes one log line with Undo', async () => {
-    const t = table();
-    withSetting(t.campaign, t.gm, { safePaths: 'Follow the chalk marks back.' });
-    await startExpedition(t.gm, t.campaign);
-    const user = await open(t.gm, true);
-    await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-    const dialog = within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ }));
-    const lines = () => world.tables.events.filter((e) => e.type === 'expedition.safePaths');
-    expect(dialog.queryByRole('button', { name: 'Hide safe paths' })).toBeNull();
-    await user.click(dialog.getByRole('button', { name: 'Use safe paths' }));
-    const toast = (await screen.findByText('Left by safe paths')).closest('.toast-host') as HTMLElement;
-    expect(lines()).toHaveLength(1);
-    expect(world.tables.expeditions[0]!.safe_paths).toBe(true);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull());
-    // The toast's Undo (the strip has its own Undo too), tapped while the toast stands (any tap elsewhere closes it,
-    // page 92 part 2, ⚑ 9).
-    await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.expeditions[0]!.safe_paths).toBe(false));
-    // Used again after the Undo: a line of its own.
-    await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-    await user.click(within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ })).getByRole('button', { name: 'Use safe paths' }));
-    await waitFor(() => expect(world.tables.expeditions[0]!.safe_paths).toBe(true));
-    expect(lines()).toHaveLength(2);
-    // Once per expedition (sq-2): the door opened again and Use safe paths tapped again writes no further line.
-    await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
-    const again = within(await screen.findByRole('dialog', { name: /Leave the dungeon$/ }));
-    await user.click(again.getByRole('button', { name: 'Use safe paths' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull());
-    expect(lines()).toHaveLength(2);
-  });
-
-  // Purpose: with no escape roll to ask for, End expedition ends at once (no Leave dialog in the way).
-  it('End expedition with a no-roll rule ends at once', async () => {
-    const t = table();
-    withSetting(t.campaign, t.gm, { safePaths: 'Follow the chalk marks back.' });
     await startExpedition(t.gm, t.campaign);
     const user = await open(t.gm, true);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await menuItem(user, 'End expedition');
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: 'Leave the dungeon' })).toBeNull();
+    expect(world.tables.expeditions[0]!.ended_at).not.toBeNull();
+    expect(screen.queryByRole('dialog', { name: /Leave the dungeon$/ })).toBeNull();
   });
 });
 
@@ -519,7 +419,7 @@ describe('Resumed mid-dungeon', () => {
     await departStart(user);
     // The heading names the mode and the count, never the place (st-1, la-15).
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     await menuItem(user, 'End session');
     // Said a moment ago (the stand-in's clock can't tell two taps in the same millisecond apart).
@@ -534,7 +434,7 @@ describe('Resumed mid-dungeon', () => {
     await user.click(resume);
     expect(await strip().findByText('Resumed: The Drowned Stair, turn 2.')).toBeTruthy();
     // Said once: the first advance of the session takes it away.
-    await user.click(strip().getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await waitFor(() => expect(strip().queryByText(/^Resumed:/)).toBeNull());
   });
 });

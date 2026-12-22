@@ -1,1 +1,0 @@
-- 2026-12-21 — [packs] The GM notes stop (PF8, #1564) is one constant, `PACK_NOTES_WRITTEN` in `placeFromPack.ts`, the default of `composePackPlace`'s `packNotes` option — technical (Claude, #1564): every caller (make, read ahead, refresh, compare) follows the one default, so the Scene build flips one line and no caller drifts; spec `pack-format-for-the-scene.md`

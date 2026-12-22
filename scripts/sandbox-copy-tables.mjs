@@ -85,6 +85,9 @@ export const COPY_TABLES = [
   'hook_sends',
   // M7 of the Scene build (#1658): the place each hook or rumour was given at.
   'hook_send_places',
+  // #1728: who gave each hook, and the ones the GM ended.
+  'hook_send_givers',
+  'hook_send_ends',
   'calls_seen',
   'notes',
   // The party XP not yet shared out, and each treasure's mark (LU2, #824): the pool the copy's GM shares next.

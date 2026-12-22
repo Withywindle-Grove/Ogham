@@ -16,6 +16,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { regionTile } from './gmTiles.ts';
 
 const box = async (l: Locator) => {
   const b = await l.boundingBox();
@@ -27,7 +28,7 @@ const box = async (l: Locator) => {
 async function openedSections(page: Page) {
   await page.goto('/layout.html?as=gm&townSections=1');
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-  await page.getByRole('button', { name: 'Knowledge' }).click();
+  await (await regionTile(page, 'Knowledge')).click();
   const about = page.getByRole('dialog', { name: 'Reedmouth: Knowledge' });
   await about.waitFor();
   const names = ['The Eel and Lantern', 'The ferry families', 'A brewing trouble', 'Older notes', 'Still to write'];

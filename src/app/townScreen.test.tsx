@@ -102,8 +102,8 @@ async function markSafe() {
   await screen.findByRole('heading', { name: 'Places in town' });
 }
 
-/** The GM's town on the place card (piece F: its places, things to do and Safety and encounters stand in the card). */
-const town = () => screen.getByRole('region', { name: 'Where the party is' });
+/** The GM's town: the place card and, under it, its places, things to do and Safety and encounters (SB2, #1669). */
+const town = () => screen.getByRole('region', { name: 'Where the party is' }).closest<HTMLElement>('[data-area="card"]')!;
 const events = (type: string) => world.tables.events.filter((e) => e.type === type);
 /** The town's place eyes, and those open (the "N of M shown" count went in #1133 B, G3). */
 const eyes = (checked?: boolean) =>
@@ -279,10 +279,10 @@ describe('the town screen (M5b step 6c)', () => {
     await waitFor(() => openWaiting(user, 'Expedition ended'));
     await closePopUp(user);
     // Piece E of loop 5b (TC1): the GM's place page stays where the party stayed, its name on top and Safe in its
-    // Overview; the town's places stand in its card.
+    // Overview; the town's places stand under its card (#1669).
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Where now?' })).toBeNull());
     const card = await screen.findByRole('region', { name: 'Where the party is' });
-    expect(await within(card).findByRole('group', { name: 'Places in town' })).toBeTruthy();
+    expect(await within(town()).findByRole('group', { name: 'Places in town' })).toBeTruthy();
     expect(within(card).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
     expect(within(card).getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     // When the checks come due opens from the ⓘ beside Encounters (#1133 rule 4, R4-48), not as a line.

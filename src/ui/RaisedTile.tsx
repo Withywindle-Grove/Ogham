@@ -1,7 +1,7 @@
 // The raised tile (spec scene-build, "Rules for the whole Scene": Tiles, Tile words; #1654; page 97, 97-G1, 97-G5, 97-G9,
 // 97-H1, approved 2026-12-21): one button, an icon over a word, lifted off the page. Each later piece of the Scene
 // composes it. The page keeps one glow at a time: it says which tile glows, and the tile only draws it.
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import './RaisedTile.css';
 
 /** The smallest a row's words shrink to, as a share of their full size: 16 px of 24. Under it a word wraps. */
@@ -98,7 +98,7 @@ export function RaisedTile({
   wide?: boolean;
   /** A name for its caller to find it by (the Scene puts the focus back on Light), never a look. */
   className?: string;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', open && 'raised-tile--open', wide && 'raised-tile--wide', className];
   return (

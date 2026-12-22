@@ -46,6 +46,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `group_lost` | the GM, and players for their own group while Getting lost is Open | the GM marks it | the GM resolves it | — |
 | `group_place_signals` | the GM, and the group's players | — | — | — |
 | `group_places` | the GM, and players their group's shown place | the GM keeps them | the GM keeps them, again | — |
+| `hook_send_ends` | the GM, and whoever reads the send | — | — | — |
+| `hook_send_givers` | whoever reads the send | — | — | — |
 | `hook_send_places` | the GM reads | — | — | — |
 | `hook_sends` | the GM, the party, and the character's player | — | an undo by the GM | — |
 | `inventory_line_secrets` | the GM | the GM | the GM | the GM |

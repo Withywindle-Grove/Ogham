@@ -11,8 +11,8 @@
 //      stash" again (Home One's audit of #120, finding 1, was a toast over them).
 //   F. At 375 px, an empty Save in Edit piece shows no toast: its refusal says why in a pop-up, whole on screen, and the
 //      form stays with "Remove this piece" and "Kind" (92-8).
-//   G. At 375 px with no sheet open, Remove this piece's toast (92-9, kept with Undo) stands above Move on's bar, not
-//      over it.
+//   G. At 375 px with no sheet open, Remove this piece's toast (92-9, kept with Undo) stands above the tab bar, not over
+//      it (the page has no Move on bar since #1669).
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px (layoutProblems).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -167,17 +167,17 @@ test.describe('sf-8 (phone, 375 px, light): the toast over a sheet', () => {
     await expect(form.getByRole('button', { name: /^Kind/ })).toBeVisible();
   });
 
-  // Purpose: G, with no sheet open the toast still rises above Move on's bar (the #785 review), not over it. An eye shows
-  // no toast now (92-6), so the toast is Remove this piece's (92-9: it leaves the view, its toast keeps Undo).
-  test('G: with no sheet open, the toast after Remove this piece stands above Move on', async ({ page }) => {
+  // Purpose: G, with no sheet open the toast rises above the tab bar, not over it. An eye shows no toast now (92-6), so
+  // the toast is Remove this piece's (92-9: it leaves the view, its toast keeps Undo).
+  test('G: with no sheet open, the toast after Remove this piece stands above the tab bar', async ({ page }) => {
     await openCard(page, 'light', '1');
     await ring(page).getByRole('button', { name: GIVE }).click();
     await page.getByRole('dialog').getByRole('button', { name: "Edit the piece's words" }).click();
     await page.getByRole('dialog', { name: 'Edit piece' }).getByRole('button', { name: 'Remove this piece' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    const bar = page.locator('.place-page__bar');
+    const bar = page.getByRole('navigation', { name: 'Campaign sections' });
     await expect(page.locator('.toast-host > .toast')).toContainText('Piece removed:');
-    const { hit, toast } = await covered(page, { 'Move on': bar });
+    const { hit, toast } = await covered(page, { 'the tab bar': bar });
     expect(hit).toEqual([]);
     expect(toast.y + toast.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
   });

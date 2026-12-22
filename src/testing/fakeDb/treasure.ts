@@ -1,8 +1,8 @@
 // The stand-in's copy of how a treasure's units are counted (M5 of the Scene build, #1659;
-// …_m5_1659_part_of_a_stack.sql): what a counted row looks like, and what is left of it. Held to the database by
-// src/testing/scenarios/partOfAStack.scenario.ts. The copies, checked by the function-lineage check:
+// …_m5_1659_part_of_a_stack.sql; with a gift outside the party, …_give_1732_outside_the_party.sql): what a counted row looks like, and what is left of it. Held to the database by
+// src/testing/scenarios/partOfAStack.scenario.ts and giveOutside.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.is_row_units from 20261223030000_m5_1659_part_of_a_stack.sql
-// mirrors: private.check_units_left from 20261223030000_m5_1659_part_of_a_stack.sql
+// mirrors: private.check_units_left from 20261223100000_give_1732_outside_the_party.sql
 type Row = Record<string, unknown>;
 
 export interface Asked {
@@ -38,7 +38,7 @@ export function unitsRefusal(tables: { events: Row[]; place_units_gone: Row[] },
   );
   const gone: { key: unknown; coin?: unknown; qty: number }[] = tables.place_units_gone
     .filter((g) => g.campaign_id === campaign && !g.undone && here(g.place_id, g.row_key))
-    .map((g) => ({ key: g.row_key, qty: Number(g.qty) }));
+    .map((g) => ({ key: g.row_key, coin: g.coin ?? undefined, qty: Number(g.qty) }));
   const whole = new Set<unknown>();
   for (const e of live) {
     const after = (e.after ?? {}) as { units?: Asked[]; rows?: string[] };

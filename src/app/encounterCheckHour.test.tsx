@@ -13,6 +13,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { encounterTile } from '../testing/nextStep.ts';
 import { closePopUp, openDue } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
@@ -64,13 +65,13 @@ it("the GM's Encounter check offers the night-only check at the night stop and t
   await screen.findByText('Session 1.');
   await startExpedition(user);
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
-  // S2/S3 (page 16, T6b): Make camp and Encounter check are icon buttons in the band's Quick actions, not in ⋯.
+  // S2/S3 (page 16, T6b): Make camp is an icon button in the band's Quick actions, not in ⋯.
   const quick = async (name: string) => within(await screen.findByRole('group', { name: 'Quick actions' })).getByRole('button', { name });
   // The check's line is an item of Notices on the place page (notices-for-the-gm): the pop-up is closed first, so the
-  // band's button is tapped, then the line is opened.
+  // Encounter tile is tapped (#1669), then the line is opened.
   const dueCard = async () => {
     await closePopUp(user);
-    await user.click(await quick('Encounter check'));
+    await user.click(await encounterTile());
     return waitFor(() => openDue(user, /, now$/));
   };
 

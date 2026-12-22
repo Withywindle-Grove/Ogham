@@ -3,15 +3,17 @@
 Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` and take the question out here.
 
 **Before M10**
-1. Backup destination for the weekly database backup (private GitHub repo, Google Drive, or other).
 3. ⚑ Symbol family details: small-icon version of the main mark; ogham strokes checked against a scholarly chart; finalised in the style release.
 5. ⚑ Inscription-style display face for the wordmark and loading screen (yes or no).
 
 **Rest in a settlement** (`specs/town-settlement.md`, SM12; ts-61)
 - ⚑ What interrupts the waking hours of a full day of rest in a settlement (a visit, a custom action, an encounter). The order is ruled: a day of rest, a full sleep, healed on waking (ts-62). The process flow comes before any screen.
 
-**Traps** (`specs/scene-build.md`, SB3; scn-14)
-- ⚑ The trap design session: how the GM springs a trap by hand on the new Scene, what the app then records, and what replaces the trap card (82-8). Process flow before screens.
+**Icons** (`06`, Components, Rule book)
+- ⚑ **Another icon for the Log.** The open book now means "opens the rule" in the whole app (Francis, 2026-12-22 16:26 UTC; `06`, Components, Rule book), and the Log has the same icon. Needs a picture with a few icons to pick from.
+
+**Rumours and hooks from a setting pack** (`11` G-313; `specs/fae-woodland-complete.md`, FW7)
+- ⚑ May the GM give a rumour or a hook to players from a setting pack, as from an adventure pack? The app allows only an adventure pack today. It needs a design ruling and a migration; the pack is built without it.
 
 **The Scene, point to point** (`design/rulings/scene-point-to-point-2026-11-18.md`)
 - ⚑ **A words sweep for "piece"** (scope check; Francis, 2026-11-26, sf-24: "I don't like the term 'pieces', minimize its use"). DT1 is done in its build. Every other place the app shows the word "piece" to a person (a place's pieces, "+ Piece", "Add a piece", "Edit piece", "Remove this piece", the log's lines, the pop-ups) is listed by the builder of the sweep, with a better word each, and comes to him before any screen changes. Nothing else is changed now. `design/rulings/scene-feedback-2026-11-25.md`, sf-24 and sf-27.
@@ -36,14 +38,8 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 - ⚑ **What a rule link opens** (#789, `09` 2026-12-08): a rule's cross-reference in a class's or kindred's text stays plain words until rules have ids.
 - ⚑ **Where a class table's footnote shows** (#562, `09` 2026-12-08): from a level with `conModifierApplies: false` the hit points leave out the CON modifier, and no screen shows the book's footnote.
 
-**Where the specs and the app differ** (documentation review, 2026-12-22; no later ruling found; the specs mark each as "not built" until he rules)
-- ⚑ **Switching characters during an adventure.** The ruling (2026-10-22) asks for the GM's approval; the app switches at once at any time (`src/core/campaignCommands.ts:169`). Still wanted?
-- ⚑ **Taking coin from a Down or dead character.** The command is built, but no screen offers it (`src/app/PurseSheet.tsx:224`). A small ticket now, or with the fight screens?
-- ⚑ **"Ask the GM" for a level during an adventure** (M7-2), in a Downtime-only campaign: no command. Did the level-up loop's training and "Give a level" replace it?
-- ⚑ **A demon as patron.** No pack field says it, so the app always writes "Patron deity" (`specs/magic-tab-memorise-and-pray.md`, story 55). A field, or leave it?
-- ⚑ **Two leftovers of the GM's place page** (PR #1405): the lights line and flame badge on the GM's marching card, against frames 93-23 and 93-P9; and the words of the quiet Light tile's empty pop-up.
-- ⚑ **The encounter card's buttons, icon at the left** (la-1130, `09`): built, marked pending him.
-- ⚑ **The style release's two steps** (`08`) were timed around table test 1, which live play replaced: when?
+**The Style release**
+- ⚑ **When, and whether to keep it** (`08`, Style release): its two steps were timed around table test 1, which live play replaced. To be decided after the previews of 22 Dec 2026 (Francis: "I'll decide whether we keep it or and when we would implement it if so").
 
 **Later**
 - ⚑ **Laptops, widescreen** (2026-11-24, `01` Devices): laptops are the second device, for downtime; how windows scale past the tablet's landscape layout (1024 px and up, `06`) needs a short design session before anything in `06` changes.

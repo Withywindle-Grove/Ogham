@@ -14,7 +14,8 @@
 import { cleanup, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { band, cardLines, openScene, toastUndo } from '../testing/stepScene.tsx';
+import { nextStep } from '../testing/nextStep.ts';
+import { cardLines, openScene, toastUndo } from '../testing/stepScene.tsx';
 import { DAY, fenRules, fenTrekRules, firstDay, stepTable, TURN, underWay } from '../testing/stepWorlds.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -76,7 +77,7 @@ describe('the order of a step: the command and the travel morning', () => {
   it('hands the command over before the travel morning is read; the request waits for the days', async () => {
     const { t, user, record } = await trek();
     const answer = record.hold('travel_groups');
-    await user.click(band().getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await record.quiet();
     expect(record.shown()).toEqual(['band Fen trek, day 2', 'toast Fen trek, day 2. [Undo]']);
     expect(record.readsBefore()).toContain('travel_groups');
@@ -90,7 +91,7 @@ describe('the order of a step: the command and the travel morning', () => {
   it('moves the clock when the travel morning can’t be read, and its toast says the travel didn’t start', async () => {
     const { t, user, record } = await trek();
     record.breakNext('weather_rolls');
-    await user.click(band().getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await record.quiet();
     expect(t.clock()).toBe(DAY);
     expect(record.shown().filter((l) => l.startsWith('toast '))).toEqual([
@@ -106,7 +107,7 @@ describe('the order of a step: Undo', () => {
   it('tapped before the answer: the time goes back at once, and the Undo is sent only after the step has finished', async () => {
     const { t, user, record } = await trek();
     const saved = record.hold('time.advance');
-    await user.click(band().getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(record.shown()).toContain('send time.advance'));
     await user.click(toastUndo());
     expect(record.shown()).toEqual(['band Fen trek, day 2', 'toast Fen trek, day 2. [Undo]', 'send time.advance', 'band Fen trek, day 1', 'toast none']);
@@ -129,7 +130,7 @@ describe('the order of a step: Undo', () => {
   it('tapped before the answer, and a read of the step throws: the Undo still runs', async () => {
     const { t, user, record } = await trek();
     const saved = record.hold('time.advance');
-    await user.click(band().getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(record.shown()).toContain('send time.advance'));
     await user.click(toastUndo());
     // The step's first read once its answer is in: the travel days as they started.
@@ -146,7 +147,7 @@ describe('the order of a step: Undo', () => {
   it('takes back the clock first, then the travel day the card started after the step', async () => {
     const { t, user, record } = await trek();
     record.breakNext('weather_rolls');
-    await user.click(band().getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(t.travelDays()).toEqual(['1: 1']));
     await record.quiet();
     expect(record.shown().filter((l) => /^(send|saved) /.test(l))).toEqual(['send time.advance', 'saved time.advance', 'send travel.dayStart', 'saved travel.dayStart']);
@@ -167,7 +168,7 @@ describe('the order of a step: a refusal', () => {
     await underWay(world, t, 'creep');
     const { user, record } = await openScene(world, t);
     Object.assign(world.tables.campaign_clocks[0]!, { seconds: 2 * TURN, version: 9 });
-    await user.click(band().getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await record.quiet();
     const shown = record.shown();
     expect(shown.slice(0, 5)).toEqual(['band Creeping, turn 2', 'toast Creeping, turn 2. [Undo]', 'send time.advance', 'refused time.advance', 'band Creeping, turn 1']);
@@ -181,7 +182,7 @@ describe('the order of a step: a refusal', () => {
     fenRules(world, t);
     await underWay(world, t, 'drift');
     const { user, record } = await openScene(world, t);
-    await user.click(band().getByRole('button', { name: /^Next / }));
+    await user.click(await nextStep(/^Next /));
     await record.quiet();
     expect(record.lines).toEqual(["tip This mode's step can't be read. Check its setting rules."]);
     expect(t.clock()).toBe(0);

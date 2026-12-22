@@ -10,6 +10,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { regionTile, travelOn } from './gmTiles.ts';
 
 // Node's own bytes, as Playwright takes a picked file. (Declared here so the project needn't add Node's type definitions.)
 declare const Buffer: { from(text: string): never };
@@ -33,7 +34,7 @@ const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowne
 
 /** The GM's town with eight places, one of them opened. */
 async function openTownPlace(page: Page, name: string) {
-  const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+  const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
   await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
   const all = places.getByRole('button', { name: 'Show all 8' });
   if (await all.isVisible()) await all.click();
@@ -78,9 +79,7 @@ const screens: Screen[] = [
     title: "the GM's Rules sheet at the jetty: the harbour's check sentence behind its ⓘ",
     url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:encounterCheck',
     open: async (page) => {
-      // The place card's own Rules button, not a tab: the open-tab rule's name match is a false positive here.
-      // eslint-disable-next-line tome/layout-open-tab
-      await page.locator('.place-page__card').getByRole('button', { name: 'Rules', exact: true }).click();
+      await (await regionTile(page, 'Rules')).click();
     },
     part: '[role="dialog"]',
     fact: (page) => page.getByRole('dialog', { name: 'Rules' }).getByRole('button', { name: 'About Encounter check' }),
@@ -106,7 +105,7 @@ const screens: Screen[] = [
     title: "Move on (GM): the far places' numbers",
     url: '/layout.html?as=gm&placePage=spot&ways=1&session=running&hidden=location:key,location:parentId',
     open: async (page) => {
-      await page.getByRole('button', { name: 'Move on' }).first().click();
+      await travelOn(page);
     },
     part: '[role="dialog"]',
     fact: (page) => page.getByRole('dialog').getByText(/^2\.$/),
@@ -117,7 +116,7 @@ const screens: Screen[] = [
     title: "the place picker: Near here, the places that share the jetty's parent",
     url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:key,location:parentId',
     open: async (page) => {
-      await page.getByRole('button', { name: 'Move on' }).first().click();
+      await travelOn(page);
       await page.getByRole('button', { name: /Somewhere else/ }).click();
     },
     part: '[role="dialog"]',

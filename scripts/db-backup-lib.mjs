@@ -13,6 +13,13 @@ export const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
 /** Where the CLI keeps the linked project's ref (written by `supabase link`). */
 export const LINKED_REF_FILE = 'supabase/.temp/project-ref';
 
+/** The folder the backup saves into, from its arguments: backups/, or `--into=<folder>`; { error } for anything else. */
+export function backupFolder(argv) {
+  if (argv.length === 0) return { folder: 'backups' };
+  const into = argv.length === 1 ? /^--into=(.+)$/s.exec(argv[0])?.[1] : undefined;
+  return into ? { folder: into } : { error: 'it takes no argument but --into=<folder>.' };
+}
+
 /** Why the backup must stop, from the linked ref's text (undefined or null when there is no link), or null to go on. */
 export function linkedProjectProblem(refText) {
   const ref = String(refText ?? '').trim();

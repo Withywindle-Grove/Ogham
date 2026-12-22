@@ -3,12 +3,11 @@
 // what is left of the light, `&outdoors=1` for a day-by-day mode, `&waiting=4` for encounters waiting). What it checks:
 //   * in a dark mode (the harbour's dungeon) the sun's line is gone and Light is the only light fact (⚑ 1 on #958);
 //   * the GM's band (since #1385; gpp-3, 93-P8): the session line, the date and what is left of the light are one small
-//     line at the band's top, over the heading, then Next day (T8a) or Resume session (T8c), the icon buttons under it;
-//     no fold mark, no facts and no strip during an expedition (gpp-5);
+//     line at the band's top, over the heading, then Resume session (T8c), the icon buttons under the heading; no step
+//     (it is behind Move on, #1669), no fold mark, no facts and no strip during an expedition (gpp-5);
 //   * the players' band has no button, so their light stays beside the date (T9d);
-//   * with encounters waiting the place page draws no "Waiting for you" (#1334; the doors are in the top row, #1336), and
-//     Move on is fixed above the tab bar, there still at the foot of the page, with nothing of the page left hidden
-//     under it;
+//   * with encounters waiting the place page draws no "Waiting for you" (#1334; the doors are in the top row, #1336), Move
+//     on stands over the place's card (97-H2, #1669), and nothing of the page is left hidden under the tab bar;
 //   * at Larger text and with the longest place name the same holds; nothing scrolls sideways, every tap is 44 px, and
 //     axe finds no serious problem, in light and dark. Each test saves its picture.
 // The players' paused line under the date (T9e) is checked in playersTop.spec.ts; the facts two by two, the icon
@@ -73,17 +72,16 @@ for (const scheme of ['light', 'dark'] as const) {
 
       // Purpose (T8a, outdoors: the sun's line shows only outside a dark mode; gpp-3, 93-P8, #1385): what is left of the
       // light stands with the session line and the date in the small line at the band's top, over the heading, inside
-      // the band; Next day and the icon buttons come under the heading, the icon buttons under Next day.
+      // the band; the band has no Next day (it is behind Move on, #1669).
       test(`the GM's band: the light in the line at its top${text}`, async ({ page }) => {
         await openScene(page, 'gm', 'placePage=spots&session=running&daylight=1&outdoors=1', larger);
         const band = page.locator('.scene-band');
         const { line, light } = await gmTopLine(page);
         await expect(light).toHaveText(/, 2 hours of light left\.$/);
-        const [top, next, tool, whole] = await Promise.all([box(line), box(page.getByRole('button', { name: 'Next day' })), box(page.getByRole('group', { name: 'Quick actions' })), box(band)]);
+        const [top, whole] = await Promise.all([box(line), box(band)]);
         expect(top.x).toBeGreaterThanOrEqual(whole.x - 1);
         expect(top.x + top.width).toBeLessThanOrEqual(whole.x + whole.width + 1);
-        expect(next.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
-        expect(tool.y).toBeGreaterThanOrEqual(next.y + next.height - 1);
+        await expect(band.getByRole('button', { name: 'Next day' })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/scene-phone-gm-light-${larger ? 'larger-' : ''}${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -133,39 +131,23 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    // Purpose (79-10 P-place, LA7 #903; #1334): with encounters waiting the place page draws no "Waiting for you";
-    // Move on is fixed just above the tab bar, still there at the foot of the page, and the page's last part ends above
-    // it, never hidden under it.
-    test('no Waiting for you, Move on above the tab bar', async ({ page }) => {
+    // Purpose (97-H2, #1669; #1334): with encounters waiting the place page draws no "Waiting for you"; Move on, a tile,
+    // stands over the place's card, and at the foot of the page its last part ends above the tab bar, never hidden under it.
+    test('no Waiting for you, Move on over the card, nothing under the tab bar', async ({ page }) => {
       await openScene(page, 'gm', 'placePage=spot&session=running&daylight=1&waiting=4');
       await expect(page.getByRole('region', { name: 'Where the party is' })).toBeVisible();
       await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
-      const bar = page.locator('.place-page__bar');
-      const move = bar.getByRole('button', { name: 'Move on' });
-      await expect(move).toBeVisible();
+      const [move, card] = await Promise.all([box(page.getByRole('button', { name: 'Move on' })), box(page.getByRole('region', { name: 'Where the party is' }))]);
+      expect(move.y + move.height).toBeLessThanOrEqual(card.y);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       const tabs = page.getByRole('navigation', { name: 'Campaign sections' });
-      // Move on itself stands wholly above the tab bar and close over it (within its bar's padding and a little more:
-      // the bar is placed by the --tab-bar token, the tab bar is as tall as its contents).
-      const overTabs = async () => {
-        const [m, t] = await Promise.all([box(move), box(tabs)]);
-        return t.y - (m.y + m.height);
-      };
-      for (const at of ['top', 'foot'] as const) {
-        if (at === 'foot') {
-          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-          // The bar settles once the scroll has: poll the gap instead of waiting a fixed time.
-          await expect.poll(overTabs, { message: 'Move on settles above the tab bar after the scroll' }).toBeLessThanOrEqual(16);
-        }
-        const gap = await overTabs();
-        expect(gap, `Move on above the tab bar, at the page's ${at}`).toBeGreaterThanOrEqual(0);
-        expect(gap).toBeLessThanOrEqual(16);
-      }
-      // The page's last part ends above the bar at the foot of the page.
-      const lastBottom = await page.locator('.place-page').evaluate((el) => {
-        const parts = [...el.children].filter((c) => !c.classList.contains('place-page__bar'));
-        return Math.max(...parts.map((c) => c.getBoundingClientRect().bottom));
-      });
-      expect(lastBottom).toBeLessThanOrEqual((await box(bar)).y + 1);
+      // Polled: the page settles once the scroll has.
+      await expect
+        .poll(async () => {
+          const last = await page.locator('.scene-page').evaluate((el) => Math.max(...[...el.children].map((c) => c.getBoundingClientRect().bottom)));
+          return last - (await box(tabs)).y;
+        })
+        .toBeLessThanOrEqual(1);
       await page.screenshot({ path: `test-results/layout-screens/scene-phone-waiting-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
@@ -173,7 +155,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
     // Purpose (pp93-1, gpp-5; 93-P8; #1385, which retired the fold's test here): outdoors, with the weather due
     // (`&weather=due`), the GM's band has no fold mark, no facts, no strip and no due lines: the small line at its top,
-    // the heading, Next day, then the icon buttons; nothing scrolls sideways, with the longest place name too.
+    // then the heading, and no Next day (#1669); nothing scrolls sideways, with the longest place name too.
     for (const name of ['', '&name=long']) {
       test(`the GM's band in one row, outdoors${name ? ', the longest place name' : ''}`, async ({ page }) => {
         await openScene(page, 'gm', `placePage=spots&session=running&daylight=1&outdoors=1&weather=due${name}`);
@@ -183,25 +165,7 @@ for (const scheme of ['light', 'dark'] as const) {
         const band = page.locator('.scene-band');
         await expect(band.locator('.scene-band__due-line')).toHaveCount(0);
         await gmTopLine(page);
-        await expect(band.getByRole('button', { name: 'Next day' })).toBeVisible();
-        // The four read in one go, polled until the band settles: read one after the other, the page moved 21 px
-        // between Next day and the icon buttons (Windows WebKit, Home One's run on e3202b5c: the buttons at 368, Next
-        // day's foot at 381), where settled they stand 8 px under it (Chromium: 389 and 381).
-        const inOrder = () =>
-          band.evaluate((el) => {
-            const at = (part: Element | null | undefined) => part?.getBoundingClientRect();
-            const top = at(document.querySelector('.scene-bar--band'));
-            const heading = at(el.querySelector('.scene-band__heading'));
-            const next = at(el.querySelector('.scene-band__next'));
-            const tool = at(el.querySelector('[role="group"][aria-label="Quick actions"]'));
-            if (!top || !heading || !next || !tool) return 'not drawn';
-            const out: string[] = [];
-            if (heading.y < top.bottom - 1) out.push(`the heading (${heading.y}) under the line (${top.bottom})`);
-            if (next.y < heading.bottom - 1) out.push(`Next day (${next.y}) under the heading (${heading.bottom})`);
-            if (tool.y < next.bottom - 1) out.push(`the icon buttons (${tool.y}) under Next day (${next.bottom})`);
-            return out;
-          });
-        await expect.poll(inOrder).toEqual([]);
+        await expect(band.getByRole('button', { name: 'Next day' })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/scene-phone-folded${name ? '-long' : ''}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -209,13 +173,11 @@ for (const scheme of ['light', 'dark'] as const) {
     }
 
     // Purpose (messy data; gpp-3, #1385): with the longest place name the band keeps the light in the small line at its
-    // top, over Next day, and nothing scrolls sideways.
+    // top, over the heading (`gmTopLine`), and nothing scrolls sideways.
     test('the longest place name', async ({ page }) => {
       await openScene(page, 'gm', 'placePage=spots&session=running&daylight=1&outdoors=1&name=long');
-      const { line, light } = await gmTopLine(page);
+      const { light } = await gmTopLine(page);
       await expect(light).toHaveCount(1);
-      const [top, next] = await Promise.all([box(line), box(page.getByRole('button', { name: 'Next day' }))]);
-      expect(next.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
       await page.screenshot({ path: `test-results/layout-screens/scene-phone-long-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

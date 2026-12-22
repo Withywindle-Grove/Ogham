@@ -3,7 +3,8 @@
 // check, in the switch's order, and one row for the fallback after the switch. Each sentence is copied as describeEntry
 // read it at the record's base (6119c5c9), never edited to pass, except the status.show and status.hide rows: those
 // cases came later (KG-4, #970), their rows were added when main was merged into keep-pack-gaps (ad586e9d), and their
-// sentences follow KG-4's own tests (src/modules/expedition/statusShowLog.test.ts). So does find.destroy (#1659).
+// sentences follow KG-4's own tests (src/modules/expedition/statusShowLog.test.ts). So does find.destroy (#1659),
+// and find.giveOutside (#1732) follows src/modules/expedition/findLog.test.ts.
 // Invented names only (hard rule 2).
 import { bySam, event, gmReads, playerReads, type LogRecordRow } from './logRecordParts.ts';
 import type { LogEvent, LogNames } from '../core/events.ts';
@@ -39,6 +40,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('find.undo', 'inventory_lines', 'line-oil', { name: 'Lamp oil', qty: 1, actor_id: 'actor-wren', location_id: null }, null, find('actor-wren'))),
   row('find.destroy', priya, 'You destroyed Damp letter ×2, at Old mill.',
     event('find.destroy', 'place_units_gone', 'gone-1', null, { row_key: '0:thing', qty: 2, name: 'Damp letter', place_id: 'place-mill' })),
+  row('find.giveOutside', priya, 'You gave Damp letter ×2 to Old Marrow, at Old mill.',
+    event('find.giveOutside', 'place_units_gone', 'gone-2', null, { row_key: '0:thing', coin: null, qty: 2, name: 'Damp letter', given_to: 'Old Marrow', place_id: 'place-mill' })),
   row('purse.spend', sam, 'Wren spent 4 heron: a ferry ride',
     event('purse.spend', 'purses', 'purse-wren', coins(10), coins(6), { ...bySam, reason: 'a ferry ride' })),
   row('purse.add', priya, 'You put 20 heron in the stash',
@@ -196,6 +199,9 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('notice.putAway', 'player_marks', 'mark-1', null, { mark: 'putAway', kind: 'level', about: 'level-4', undone: false }, bySam)),
   row('hook.archive', priya, 'Sam archived a call to adventure.',
     event('hook.archive', 'player_marks', 'mark-2', null, { mark: 'archived', kind: 'hook', about: 'send-1', undone: false }, bySam)),
+  // The GM's end of a sent hook (#1728), added after the record's base.
+  row('hook.end', sam, 'Your GM ended a call to adventure.',
+    event('hook.end', 'hook_send_ends', 'end-1', null, { send_id: 'send-1', undone: false })),
   row('playerNotes.write', priya, 'Sam wrote in their Notes.',
     event('playerNotes.write', 'player_notes', 'page-1', { body: 'The bell.' }, { body: 'The bell, the rope.' }, bySam)),
   // Suggestions (M8 part 2 of the Scene build, #1661), added after the record's base.

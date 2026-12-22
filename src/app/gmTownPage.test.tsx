@@ -23,7 +23,9 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetFileLinks } from '../core/files.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
+import { noCaller } from '../testing/noCaller.ts';
 import { typePlace } from '../testing/pickPlace.ts';
+import { regionTile } from '../testing/regionTile.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -101,6 +103,7 @@ function page(trip: string | null, row: GroupPlace | null, rules: TownRules | nu
           townRules={rules}
           town={<section aria-label="The town: stand-in">Places in town</section>}
           marching={<section aria-label="Marching order">Marching order</section>}
+          callerNow={noCaller}
           onChanged={onChanged}
         />
       </SceneWaitingProvider>
@@ -137,7 +140,10 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     expect(document.querySelectorAll('.place-page__piece--picture')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Show players the picture' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Move on' })).toHaveLength(1);
-    expect(within(card()).getByRole('region', { name: 'The town: stand-in' })).toBeTruthy();
+    // The town's own parts stand under the card, not in it (#1669).
+    expect(within(card()).queryByRole('region', { name: 'The town: stand-in' })).toBeNull();
+    const parts = screen.getByRole('region', { name: 'The town: stand-in' });
+    expect(card().compareDocumentPosition(parts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // Purpose (story 4, l5b-2): Overview reads Safe and the cost of living; the town's facts and "About the town" are
@@ -152,7 +158,7 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     expect(within(card()).queryByText(/Warden Halewyn/)).toBeNull();
     expect(within(card()).queryByText('About the town')).toBeNull();
     expect(within(card()).queryByText('The Wardens’ grip')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
+    await user.click(await regionTile('Knowledge'));
     const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
     expect(within(sheet).getByText(/Warden Halewyn/)).toBeTruthy();
     expect(within(sheet).getByText('The Wardens’ grip')).toBeTruthy();
@@ -186,7 +192,7 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     const { trip, row } = await inTown(HAMLET, null);
     page(trip, row, null);
     expect(await screen.findByRole('heading', { name: 'Otter Holm', level: 2 })).toBeTruthy();
-    await screen.findByRole('button', { name: 'Knowledge' });
+    await regionTile('Knowledge');
     // The pack's entry is read once its book row can show; give it a turn, then check nothing empty stands.
     await waitFor(() => expect(screen.queryByText('Still reading the pack…')).toBeNull());
     expect(screen.queryByRole('group', { name: 'The watch' })).toBeNull();
@@ -201,7 +207,7 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     const { row } = await inTown(REEDMOUTH, 'safe', true);
     const { onChanged } = page(null, row);
     const moveOn = await screen.findByRole('button', { name: 'Move on' });
-    expect(moveOn.className).not.toContain('button-primary');
+    expect(moveOn.className).not.toContain('raised-tile--accent');
     const events = world.tables.events.length;
     await user.click(moveOn);
     const why = await screen.findByRole('dialog', { name: NOT_UNDER_WAY.title });
@@ -209,7 +215,7 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     expect(screen.queryByRole('dialog', { name: /Move on/ })).toBeNull();
     expect(world.tables.events.length).toBe(events);
     expect(onChanged).not.toHaveBeenCalled();
-    expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
+    expect(document.querySelectorAll('.button-primary, .raised-tile--accent')).toHaveLength(0);
   });
 
   // Purpose (story 8; gpp-1): between expeditions a piece's eye and the picture's eye each open "Not shown yet" and
@@ -241,8 +247,8 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
   it('during an expedition in a town, Move on is the accent', async () => {
     const { trip, row } = await inTown(REEDMOUTH);
     page(trip, row);
-    expect((await screen.findByRole('button', { name: 'Move on' })).className).toContain('button-primary');
-    expect(document.querySelectorAll('.button-primary')).toHaveLength(1);
+    expect((await screen.findByRole('button', { name: 'Move on' })).className).toContain('raised-tile--accent');
+    expect(document.querySelectorAll('.button-primary, .raised-tile--accent')).toHaveLength(1);
   });
 });
 
@@ -304,7 +310,7 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     // The end card waits in Notices (notices-for-the-gm, #1334), not on the page.
     await waitFor(() => openWaiting(user, 'Expedition ended'));
     await closePopUp(user);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('button-primary'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('raised-tile--accent'));
     expect(within(card()).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe. Living: Comfortable, 2 sp a day.');
     // The old town screen's own card (its name over Safe) is gone: the town's name is the page's heading alone.

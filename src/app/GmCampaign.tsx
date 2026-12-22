@@ -84,6 +84,7 @@ import { PartyGroups } from './PartyGroups.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneLightProvider } from './sceneLight.tsx';
+import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import type { SceneTopWords } from './SceneBarWords.tsx';
@@ -656,12 +657,14 @@ export function GmCampaign({
             <SceneCardProvider>
               <SceneMoveProvider>
                 <SceneLightProvider>
+                <GmScenePageProvider>
                 <PartyGroups
                   db={db}
                   user={user}
                   campaign={campaign}
                   lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={bar ? setSceneTop : undefined} />}
                 />
+                </GmScenePageProvider>
                 </SceneLightProvider>
               </SceneMoveProvider>
             </SceneCardProvider>

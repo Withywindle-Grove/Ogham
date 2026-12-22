@@ -1,14 +1,14 @@
-// The Caller tile over the marching order on the GM's place page (GP4 #1388; pp93-1; frames 93-22, 93-23, 93-23d and
-// 93-P9 of december/93, approved by Francis 2026-12-18, the phone by Claude; the order itself is one file since #1656,
-// page 97: marchingFile.spec.ts), in a real browser on the layout page's invented harbour
+// The Caller tile over the marching order on the GM's Scene page (GP4 #1388; pp93-1; the tile's place and look are
+// page 97's since #1669, frames 97-G1 and 97-H2; the order itself is one file since #1656: marchingFile.spec.ts), in a
+// real browser on the layout page's invented harbour
 // (`?as=gm&placePage=spot&session=running&check=none&dungeon=1&party=six`; src/testing/layoutHarness.tsx). What it
 // checks, in plain words:
-//   1. 93-23: the right column opens with the Caller tile at its left (the mark, "Caller", the name); the marching order
-//      card is under it, with no numbers and no caller banner in the card.
+//   1. The top row opens with the Caller tile at its left (the mark and the name); the marching order card is under the
+//      row, with no numbers and no caller banner in the card.
 //   2. A long caller name wraps inside the tile, whole, never cut.
 //   3. However the rows were stored (one to three a row, `&ranks=four`; one a row, `&ranks=single`), the order draws as
 //      the same one file on one line, inside the card, at 375 too.
-//   4. A tap on the Caller tile opens the party's circles under it, across the column; a pick changes the caller.
+//   4. A tap on the Caller tile opens the party's circles under the row, across it; a pick changes the caller.
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820 (light and dark) and 375 px.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -27,11 +27,14 @@ const box = async (l: Locator) => {
   return b;
 };
 
+const callerTile = (page: Page) => page.getByRole('button', { name: /^Caller: / });
+const topRow = (page: Page) => page.locator('.scene-page__area[data-area="top"]');
+
 async function openPage(page: Page, extra = '') {
   await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=1&party=six&caller=1${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.locator('.caller-tile')).toBeVisible();
+  await expect(callerTile(page)).toBeVisible();
   await expect(page.locator('section.marching .party-circle').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -41,23 +44,22 @@ for (const size of SIZES) {
     test.describe(`the Caller tile and the order (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose 1 (93-23, 93-23d, 93-P9): the Caller tile first; the order under it, no numbers, no banner in the card.
-      test('93-23: the Caller tile first, the order under it, no numbers, no banner in the card', async ({ page }) => {
+      // Purpose 1 (97-G1, 97-H2): the Caller tile first; the order under it, no numbers, no banner in the card.
+      test('the Caller tile first, the order under it, no numbers, no banner in the card', async ({ page }) => {
         await openPage(page);
-        const caller = page.locator('.caller-tile');
-        await expect(caller.getByRole('button', { name: 'Caller: Wren of the Lantern Wardens. Change the caller' })).toBeVisible();
-        await expect(caller).toContainText('Caller');
-        const side = page.locator('.place-page__side-tiles');
+        const caller = page.getByRole('button', { name: 'Caller: Wren of the Lantern Wardens', exact: true });
+        await expect(caller).toHaveText('Wren of the Lantern Wardens');
+        const row = topRow(page);
         const marching = page.locator('section.marching');
         await expect(marching.getByText(/^\d+$/)).toHaveCount(0);
         await expect(marching.locator('.caller')).toHaveCount(0);
         await expect(page.getByText(/^\d+ here$/)).toHaveCount(0);
-        expect((await box(marching)).y).toBeGreaterThan((await box(side)).y);
+        // The Caller tile at the row's left, a third of its width.
+        const [c, r] = [await box(caller), await box(row)];
+        expect((await box(marching)).y).toBeGreaterThanOrEqual(r.y + r.height - 0.5);
+        expect(Math.abs(c.x - r.x)).toBeLessThan(1.5);
+        expect(c.width).toBeLessThan(r.width / 3 + 1);
         if (size.width >= 600) {
-          // The Caller tile at the right column's left, half its width (93-22).
-          const [c, s] = [await box(caller), await box(side)];
-          expect(Math.abs(c.x - s.x)).toBeLessThan(1.5);
-          expect(c.width).toBeLessThan(s.width / 2 + 1);
           await page.screenshot({ path: `test-results/layout-screens/93-23-march-cols-${size.name}-${scheme}.png`, fullPage: true });
         } else {
           await caller.evaluate((el) => el.scrollIntoView({ block: 'start' }));
@@ -70,13 +72,14 @@ for (const size of SIZES) {
       // Purpose 2 (93-22's messy data): a long caller name (45 letters) wraps inside the tile, whole, never cut.
       test('a long caller name wraps inside the tile, never cut', async ({ page }) => {
         await openPage(page, '&stash=1&stashName=long');
-        const name = page.locator('.caller-tile .caller__name');
+        const name = callerTile(page).locator('.raised-tile__word');
         await expect(name).toHaveText('Wren of the Lantern Wardens, Keeper of Fenmor');
-        const [n, t] = [await box(name), await box(page.locator('.caller-tile'))];
+        const [n, t] = [await box(name), await box(callerTile(page))];
         expect(n.x).toBeGreaterThanOrEqual(t.x - 0.5);
         expect(n.x + n.width).toBeLessThanOrEqual(t.x + t.width + 0.5);
-        expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-        await page.locator('.caller-tile').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        expect(n.y + n.height).toBeLessThanOrEqual(t.y + t.height + 0.5);
+        expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+        await callerTile(page).evaluate((el) => el.scrollIntoView({ block: 'start' }));
         await page.screenshot({ path: `test-results/layout-screens/gp4-caller-long-name-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });
@@ -101,14 +104,14 @@ for (const size of SIZES) {
         });
       }
 
-      // Purpose 4 (stories 30, 31): a tap on the Caller tile opens the circles under it, across the column; a pick
-      // changes the caller and closes them.
+      // Purpose 4 (stories 30, 31): a tap on the Caller tile opens the circles under the row, across it; a pick changes
+      // the caller and closes them.
       test('a tap opens the circles under the tile; a pick changes the caller', async ({ page }) => {
         await openPage(page);
-        await page.getByRole('button', { name: 'Caller: Wren of the Lantern Wardens. Change the caller' }).click();
+        await callerTile(page).click();
         const choose = page.getByRole('group', { name: 'Choose the caller' });
         await expect(choose).toBeVisible();
-        const [c, t] = [await box(choose), await box(page.locator('.caller-tile'))];
+        const [c, t] = [await box(choose), await box(callerTile(page))];
         expect(c.y).toBeGreaterThan(t.y + t.height - 1);
         expect(c.width).toBeGreaterThan(t.width - 1);
         await choose.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -116,7 +119,7 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await choose.getByRole('button', { name: 'Ash', exact: true }).click();
-        await expect(page.getByRole('button', { name: 'Caller: Ash. Change the caller' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Caller: Ash', exact: true })).toBeVisible();
         await expect(choose).toHaveCount(0);
       });
     });

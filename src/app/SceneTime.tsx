@@ -1,26 +1,8 @@
-// The time strip on Scene (M5 step 5; docs/05 "Expeditions, time and light"; docs/06 "GM — Adventure console";
-// ruled 2026-10-29: D18–D23, D32, afternoon ruling 1). Everyone sees the time: the expedition's mode and step
-// ("Delve · turn 3") or Downtime, and the day and time of day; changes on another device show within seconds (the
-// log's live updates reload it). The GM also gets:
-//   * Start session (one tap) while none is running; End session in the strip's ⋯.
-//   * Between expeditions: a mode and Start expedition (one tap plus a mode, D21); Downtime's +1 day, +1 week and
-//     To day… (D32: only the GM moves game time).
-//   * During one: the mode's main advance ("Next turn", or the mode's own step), which runs the procedure; a long
-//     press asks how many and runs it for each; Undo; and in ⋯ Advance by… (not a correction), Set time… (a
-//     correction, nothing runs) and End expedition (no confirm: its summary shows with Undo and Full rest, D22).
-// What came due goes on the reminder card (M5 step 6): checks with Hit / Miss and what a hit rolls, the GM's own
-// reminders, the setting's remind hooks and timed recharges, merged with counts. With an expedition under way the GM
-// also sees the hour track (turn modes) or the procedure strip (day modes), the checklist (Procedure, in the top
-// row), and the current encounter table; players see the hour track's public events, the public reminders and the
-// player-facing procedure (the check results revealed in Downtime are in the log; the Scene card went at the M5 gate,
-// B17).
-// M5 step 10 (ruled 2026-10-30, DG1–DG3, S2-7): Start expedition asks the mode and an optional Where? (recent places as
-// chips, picking the mode they started in, or a typed name; the place is the GM's alone); Check now (⋯, or the check
-// marker on the hour track) puts an ad-hoc wandering check on the card, per group after a split, and the schedule
-// carries on; in day modes ⋯ has Travelling in darkness (players' screens dim without a light) and the strip says
-// "Sunset around now" from the pack's daylight. `compact` is the Compact time strip (DG2): the mode and step, the
-// pips and the main advance, on every other GM screen during an adventure; it shares the reminder card with Scene
-// (useSticky) and links there when something is on it.
+// The time strip on Scene (docs/05 "Expeditions, time and light"). Everyone sees the time, within seconds; only the GM
+// moves it (D32): Depart, the mode's main advance with its procedure, Undo, the ⋯ (D22). What is due: the reminder card.
+// While the GM's page stands (gmScenePageNow.tsx, #1669), its tiles hold the advance, the encounter check and the
+// weather, and a town's part of the day, its strip and its step go under the page's card.
+// `compact` is the Compact time strip (DG2), on the GM's other screens; it shares the card with Scene (useSticky).
 import { partyMembersOf } from './partyMembers.ts';
 import { STORED_SEPARATOR } from '../core/storedWords.ts';
 import { possessive } from '../core/nameWords.ts';
@@ -44,10 +26,9 @@ import { addHandModifier, allDone, addCheckNow, checkAgain, checkNowLines, group
 import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.ts';
 import { lightNow } from '../modules/expedition/light.ts';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
-import { DEPTH_LABEL, depthModifier, depthWords, hasRoll, readDungeonExit, type DungeonExit, type RolledExit } from '../modules/expedition/dungeonExit.ts';
-import { askRequests, escapePromptOf } from '../modules/requests/requests.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
-import { moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
+import { GmSceneNowOffer, useOpenDueCheck, useGmScenePage } from './gmScenePageNow.tsx';
+import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { SceneLightOffer } from './sceneLight.tsx';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import type { MethodNow } from '../modules/expedition/moveOnRows.ts';
@@ -104,7 +85,6 @@ import {
   expeditionLine,
   stepOfLine,
   fullRest,
-  leaveBySafePaths,
   clockKey,
   loadScene,
   loadWhoWent,
@@ -161,7 +141,6 @@ import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
 import { SceneBandTopLine, SendSceneTop, type BarDate, type BarSession, type SceneTopWords } from './SceneBarWords.tsx';
-import { loadWayOut } from '../modules/expedition/dungeonWayOut.ts';
 import { applyNightRest, loadRestCharacters, NightRestSheet, REST_READ_FAILED, restListed, type Rester } from './NightRest.tsx';
 import { endCardFor, endCardRows, healingWithSource, restLeftOut, restLine } from '../modules/expedition/endCard.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
@@ -173,7 +152,6 @@ import { loadTravelMorning } from './travelView.ts';
 import { ordinal, watchesOf } from '../modules/expedition/camp.ts';
 import type { NightAsked } from '../modules/expedition/nightCheck.ts';
 import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
-import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Switch, SyncTag } from '../ui/parts.tsx';
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
@@ -328,6 +306,8 @@ export function SceneTime({
   const waitingAccent = useWaitingAccentItem();
   // Opens a "Waiting for you" item from its row's button (a roll's Enter roll… opens its table in the card).
   const openWaitingRow = useWaitingState()?.openRow;
+  const openDueCheck = useOpenDueCheck();
+  const page = useGmScenePage();
   // What the strip changes, the rest of Scene shows at once on this device (the place card, the day's travel; gate
   // walk 2026-11-06), not only when the live connection's echo arrives (a tablet can miss it).
   const logChanged = useLogChanged();
@@ -381,7 +361,7 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
-  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'leave' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | null>(null);
+  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | null>(null);
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
   const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
@@ -401,14 +381,6 @@ export function SceneTime({
   // is the count of scene reads begun when Start's command ended (Infinity while it runs): only a read that shows the
   // expedition, or one begun after that, releases it; a town read begun earlier that lands late does not (fix-bandhold).
   const [heldUntil, setHeldUntil] = useState<number | null>(null);
-  // Leave the dungeon (M5 step 12, DG17): opened from its quick button, or from End expedition while the pack's
-  // dungeon-exit rule is on and no escape rolls were asked for yet; and whether rolls were asked for this expedition.
-  const [leaveFor, setLeaveFor] = useState<'leave' | 'end'>('leave');
-  // Leave the dungeon's sheet (st-4, S2; page 16, T6b): NOT at a way out (the two ways) or CAN'T TELL (a first row that
-  // leaves at once); AT never opens it (the tap leaves).
-  const [leaveCase, setLeaveCase] = useState<'not' | 'cantTell'>('cantTell');
-  const readingWayOut = useRef(false);
-  const [askedRolls, setAskedRolls] = useState(false);
   // Where? (DG1): the place typed or picked for the next Start expedition; recent places to pick from; and where the
   // expedition under way started. All the GM's alone (DG9).
   const [placeText, setPlaceText] = useState('');
@@ -748,7 +720,6 @@ export function SceneTime({
   const [stepMark, setStepMark] = useState<{ version: number; after: number }>({ version: 0, after: 0 });
   if (gmOnStore && stepMark.version !== version) setStepMark({ version, after: gmSceneReads(db, user.id, campaign.id).sent });
   const unitHeld = gmOnStore && pointToPointNow && (!(unitRead?.expeditionId === expeditionId && unitRead.key === moveOnRows?.key) || gmAnswered <= stepMark.after);
-  // Whether an escape roll is asked: from the GM's Scene's slice (ST3b, #1202), below.
   // C5's "N waiting, Players ›" line went with the band (st-1, plan dec-9-the-whole-scene S1): the Players tab says it.
   // The top-row Procedure button went at the M5 gate (B5, B14): the procedure opens from the strip's mode and turn.
   // The compact strip between expeditions shows nothing, so it reads nothing more than the scene.
@@ -817,8 +788,8 @@ export function SceneTime({
   // "Revealed", and the words its line quotes. Matched to a card by its hit, so a reveal from another expedition is
   // never one of this expedition's cards.
   const [reveals, setReveals] = useState<CheckReveal[]>([]);
-  // The card's parts from the GM's Scene's slice (ST3b, #1202): the pins, and during an expedition whether an escape roll
-  // is asked, the cards waiting on it (the expedition under way, the one the band shows) and the reveals that stand. Set
+  // The card's parts from the GM's Scene's slice (ST3b, #1202): the pins, and during an expedition the
+  // cards waiting on it (the expedition under way, the one the band shows) and the reveals that stand. Set
   // while rendering, as React's docs adjust state when other state changes (no effect): each answer, and each change of
   // expedition, is applied once; a tap here sets them at once meanwhile, as before.
   const [cardSeen, setCardSeen] = useState<{ card: GmCard; trip: string | null } | null>(null);
@@ -826,7 +797,6 @@ export function SceneTime({
     setCardSeen({ card: gmCard, trip: expeditionId });
     setPins(gmCard.tablePins);
     if (expeditionId) {
-      setAskedRolls(gmCard.requests.some((r) => r.kind === 'escapeRoll' && r.expeditionId === expeditionId));
       setWaiting(gmCard.waiting.filter((c) => c.encounter.expeditionId === expeditionId));
       setMetCards(gmCard.met.filter((c) => c.encounter.expeditionId === expeditionId));
       setWaitingRead({ expedition: expeditionId, ok: true });
@@ -1830,9 +1800,9 @@ export function SceneTime({
       }
       return endWithToast();
     },
-    // The band's Next turn, from the GM's Player Actions sheet on the place page in a dungeon (DT2, DT6; #952): as the
-    // band's own button, only while a session runs and nothing holds the band; otherwise it says why.
-    next: () => {
+    // Next turn from the place page (DT2, DT6; #952): only while a session runs and nothing holds the band; else it says why.
+    next: (button) => {
+      refusal.from(button);
       if (sessionNow !== 'running' || !expedition || !mode) {
         refusal.refuse(NEXT_TURN_HELD);
         return false;
@@ -1844,6 +1814,13 @@ export function SceneTime({
       advanceNow();
       return true;
     },
+    check: (group, tile) => {
+      refusal.from(tile);
+      if (openDueCheck(checksDue, group)) return;
+      if (sessionNow !== 'running' || !expedition || !mode) refusal.refuse(CHECK_HELD);
+      else if (!bandHeld) checkNowNow();
+    },
+    weather: () => setWeatherOpen(true),
   };
 
   /**
@@ -2007,24 +1984,11 @@ export function SceneTime({
   // A Scene read newer than the slice's (a move not shown at once: Move on, Set the date, the log's Undo) leads (B2).
   const headingNow = sliceBehind !== null ? now : (shownSeconds ?? now);
   const headingTitle = headingNow === now ? title : titleAt(headingNow);
-  // Leave the dungeon (DG17): the pack's dungeon-exit rule, on, in a turn-by-turn mode; absent otherwise (leaving is
-  // narrative then). Resumed mid-dungeon (DG16): the session started after the expedition under way did; said until
+  // Resumed mid-dungeon (DG16): the session started after the expedition under way did; said until
   // the first advance of this session on this device.
-  const exitRule: DungeonExit | null = gm && expedition && mode?.pace === 'turn' ? readDungeonExit(rulesSets, choices) : null;
   const resumed = expedition && mode && session && resumedDone !== session.id && resumedMidDungeon(session, expedition) ? `Resumed: ${startPlace?.name ? `${startPlace.name}, ` : ''}${stepOfLine(title, mode.name)}` : null;
 
-  /** End expedition, from ⋯: the dungeon-exit rule's escape rolls first when on (05). */
-  function askEnd() {
-    // Without an escape roll (of-5: safe paths only) there's nothing to ask first: End expedition ends.
-    if (exitRule && hasRoll(exitRule) && !askedRolls) {
-      setLeaveFor('end');
-      setAsking('leave');
-      return;
-    }
-    void endWithToast();
-  }
-
-  /** End expedition itself (⋯, or the leave sheet's End without rolls): the end, and its toast with Undo (S19, T11). */
+  /** End expedition itself (⋯): the end, and its toast with Undo (S19, T11). */
   async function endWithToast(): Promise<boolean> {
     const ending = await endNow();
     if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void undoNewest('expedition.end', ending.on, unEnd(ending.taken)) });
@@ -2072,45 +2036,6 @@ export function SceneTime({
     return { done, taken, on: ended.on };
   }
 
-  /** Use safe paths (of-5, sq-2): logged once per expedition, with Undo; the pack's note shows either way. */
-  async function safePathsUsed() {
-    if (!expedition || expedition.safePaths) return;
-    const done = await actOn(leaveBySafePaths, { campaignId: campaign.id, expedition });
-    if (done) show({ text: 'Left by safe paths', onUndo: () => void undoNewest('expedition.safePaths', done.on) });
-  }
-
-  /**
-   * Leave the dungeon, the band's door (st-4, st-9; S2): AT a way out the party leaves at once, with Undo; NOT at one,
-   * the sheet with the two ways; where the app CAN'T TELL (or can't read it), the same sheet with a first row that
-   * leaves at once. Only ways shown to the players count (dungeonWayOut.ts).
-   */
-  async function leaveTap() {
-    if (!expedition || readingWayOut.current) return;
-    readingWayOut.current = true;
-    let found: Awaited<ReturnType<typeof loadWayOut>>;
-    try {
-      found = await loadWayOut(db, campaign.id, expedition.id);
-    } catch {
-      // A read that fails is "can't tell" (the sheet with its first row), and never leaves the door deaf.
-      found = null;
-    } finally {
-      readingWayOut.current = false;
-    }
-    if (found?.kind === 'at') return void leaveNow();
-    setLeaveFor('leave');
-    setLeaveCase(found?.kind === 'not' ? 'not' : 'cantTell');
-    setAsking('leave');
-  }
-
-  /** The party leaves: the expedition ends (as End expedition does), its toast with Undo (T6b, case a). */
-  async function leaveNow() {
-    const where = startPlace?.name ?? null;
-    const ending = await endNow();
-    if (!ending) return;
-    // Tracked like End's toast: Start downtime takes it down, so its Undo can't un-end the expedition during downtime.
-    endToast.current = toasts.show({ text: where ? `The party left ${where}.` : 'The party left the dungeon.', onUndo: () => void undoNewest('expedition.end', ending.on, unEnd(ending.taken)) });
-  }
-
   /** The tent (S2): Make camp's sheet where the setting has Quick camp; else it makes camp at once, with Undo. */
   function campTap() {
     if (!perStep) {
@@ -2137,16 +2062,6 @@ export function SceneTime({
     void makeCamp(false);
   }
 
-  /** Leave the dungeon: one escape roll request per character (or one for the party), with the depth worked out. */
-  async function askForRolls(rule: RolledExit, levelsDown: number) {
-    // Only what players need goes in the prompt; the doom table stays with the rule on the GM's side.
-    const askedFor = await actOn(askRequests, { campaignId: campaign.id, kind: 'escapeRoll', who: rule.who, prompt: escapePromptOf(rule, levelsDown) as unknown as Record<string, unknown> });
-    if (!askedFor) return;
-    const asked = askedFor.value;
-    setAsking(null);
-    setAskedRolls(true);
-    show({ text: asked.length === 1 ? 'Asked for the escape roll, answer it under Players' : `Asked for ${asked.length} escape rolls, answer them under Players`, onUndo: () => void undoNewest('request.ask', askedFor.on, () => setAskedRolls(false)) });
-  }
   // Travelling in darkness (S2-7): a switch in day-by-day modes (turn modes are dark without a light anyway).
   const travellingInDarkness = settings?.travellingInDarkness === true;
   // Whether the current mode has a check that reads this town switch (onlyWhen), for the ⋯ items (sw-2).
@@ -2223,30 +2138,6 @@ export function SceneTime({
         waitingForSeason.current = null;
         setAsking(null);
       }}
-    />
-  );
-  const leaveDialog = asking === 'leave' && exitRule && (
-    <LeaveDialog
-      rule={exitRule}
-      over={bandHeadingNow}
-      ending={leaveFor === 'end'}
-      atWayOutRow={leaveFor === 'leave' && leaveCase === 'cantTell'}
-      onLeave={() => {
-        setAsking(null);
-        void leaveNow();
-      }}
-      onAsk={(levels) => {
-        if (hasRoll(exitRule)) void askForRolls(exitRule, levels);
-      }}
-      onEnd={() => {
-        setAsking(null);
-        void endWithToast();
-      }}
-      onSafePaths={() => {
-        setAsking(null);
-        void safePathsUsed();
-      }}
-      onClose={() => setAsking(null)}
     />
   );
   // Make camp's sheet (S2, T6b): only where the setting has two ways to camp (its quick-camp rule).
@@ -2586,7 +2477,7 @@ export function SceneTime({
           </MenuItem>
         )}
         {expedition && (
-          <MenuItem icon="flag-objective" sub="You'll be asked whether the party is somewhere safe" onClick={askEnd}>
+          <MenuItem icon="flag-objective" sub="You'll be asked whether the party is somewhere safe" onClick={() => void endWithToast()}>
             End expedition
           </MenuItem>
         )}
@@ -2620,7 +2511,7 @@ export function SceneTime({
     </MoreMenu>
   );
   const advanceNow = () => void withSeason((engine) => nextStep(engine), advanceLabel(mode!, units), isPartOfDay(mode!.step.unit) ? 'partOfDay' : 'advance');
-  // The band's one step (Next turn, Advance time, Next day), also the folded strip's (FB-6; 94-4).
+  // The band's one step, also the folded strip's (FB-6; 94-4); on the GM's page Move on's, or under the card in a town (#1669).
   const stepButton = (
     <>
       {sessionNow === 'running' && expedition && mode && <NextTurnButton label={advanceLabel(mode, units)} accent={false} onTap={() => !bandHeld && !unitHeld && advanceNow()} />}
@@ -2638,13 +2529,12 @@ export function SceneTime({
       {sessionNow === 'running' && expedition && mode && (
         <BandTools>
           {campRule && <BandTool mark="camp" icon={<UiIcon name="camping-tent" size={24} />} onTap={() => !bandHeld && campTap()} />}
-          <BandTool mark="encounter" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />
+          {!page?.stands && <BandTool mark="encounter" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />}
           {/* No Leave in point to point (p2p-22, B10): leaving is Move on's "End expedition" at a way out. */}
-          {exitRule && !isPointToPoint(mode) && <BandTool mark="leave" icon={<UiIcon name="exit-door" size={24} />} onTap={() => !bandHeld && void leaveTap()} />}
         </BandTools>
       )}
       {sessionNow !== 'running' && <SessionButton resume={sessionNow !== 'none'} accent={owner === 'session'} onTap={() => !bandHeld && void beginSession()} />}
-      {stepButton}
+      {!page?.stands && stepButton}
       {/* Depart (ic-5, T4): opens the Depart sheet; the accent in town, plain in downtime (the lead, 2026-11-15: downtime
           keeps a way to start an expedition). Only while a session runs (p2p-4; page 24, DP2; B6): with no session, or a
           paused one, Start or Resume stands alone. */}
@@ -2724,6 +2614,8 @@ export function SceneTime({
     onDismissCheck: dismissCheck,
   };
   const cardItemsShown = cardShown;
+  const checksDue = cardShown.filter((l) => l.decision === 'check').map((l) => l.key);
+  const stepsByPart = !expedition || isPartOfDay(mode?.step.unit ?? '');
   const cardClearable = cardItemsShown.some((l) => l.decision !== 'check' && l.decision !== 'recharge');
   const accentOn = (id: string) => owner === 'waiting' && waitingAccent === id;
   // The lights' lines are the light's items (below), not reminders.
@@ -3193,9 +3085,17 @@ export function SceneTime({
         )}
     </>
   );
+  // Between expeditions the few facts stand centred (ap-8; T4, T5), then the strip (S7, mc-53). Weather is the page's tile.
+  const betweenParts = !expedition && (
+    <>
+      <FactsRow facts={page?.stands ? bandFacts.filter((f) => f.id !== 'weather') : bandFacts} onOpen={openFact} centred waiting={followingLate ? MOVE_BRINGS : undefined} />
+      <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />
+    </>
+  );
   const gmBand = (
     <BookFaces>
       <SceneLightOffer light={lightOffer} />
+      <GmSceneNowOffer now={{ weather: sessionNow === 'none' ? null : bandWeather(), step: mode && !stepsByPart ? advanceLabel(mode, units) : null, checks: checksDue }} />
       {onTopActions ? <SendSceneTop to={onTopActions} session={barSession} date={barDate} /> : <SceneBandTopLine session={barSession} date={barDate} />}
       {/* One row (pp93-1; 93-18C): the turn title and its buttons. During an expedition no facts, no strip and no fold
           mark (gpp-5); in town and downtime the facts stay under it, with the tap that moves the day on (gpp-4). */}
@@ -3203,10 +3103,8 @@ export function SceneTime({
         {...gmBandProps}
         rootRef={folding?.setBand}
       />
-      {/* Between expeditions the few facts stand centred (ap-8; T4, T5), never stretched. */}
-      {!expedition && <FactsRow facts={bandFacts} onOpen={openFact} centred waiting={followingLate ? MOVE_BRINGS : undefined} />}
-      {/* The strip between expeditions (S7, mc-53; page 16, T4, T5); during one it left the band (pp93-1). */}
-      {!expedition && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
+      {!page?.stands && betweenParts}
+      {page?.timeSlot && stepsByPart && createPortal(<BookFaces>{betweenParts}{stepButton}</BookFaces>, page.timeSlot)}
       {/* During one, the ⋯'s Procedure opens it in a pop-up (gpp-12); a step's text opens over it. */}
       {procedureShown && expedition && (
         <Dialog label="Procedure" onClose={() => setProcedureShown(false)}>
@@ -3216,7 +3114,6 @@ export function SceneTime({
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
       {/* The band's own sheets, inside the book's faces with it (bs-1). */}
       {campDialog}
-      {leaveDialog}
       {noCheckDialog}
       {whyDialog}
       {remindersDialog}
@@ -3305,7 +3202,7 @@ export function SceneTime({
       {(
         <>
           {/* Set date, Set start time, Start and Resume session, Next turn and its Undo are the band's now (S1, S9);
-              "+ Reminder" is the menu's Reminders (S3) and Leave the dungeon the band's door (S2). */}
+              "+ Reminder" is the menu's Reminders (S3). */}
           {/* Start expedition's mode, Where? and button went into the band's Depart sheet (S5, T6). The GM's weather
               card went into the Weather fact's sheet (S10, T6). */}
 
@@ -3653,92 +3550,6 @@ function MainAdvance({ label, quiet = false, plain = false, onTap }: { label: st
     <button type="button" className={quiet ? 'button-secondary time-strip__next time-strip__next--compact' : plain ? 'button-secondary time-strip__next' : 'button-primary time-strip__next'} onClick={onTap}>
       {label}
     </button>
-  );
-}
-
-/**
- * Leave the dungeon (DG17, DG18; redrawn on page 16, T6b, st-4, st-8): a sheet with the two ways as stacked buttons,
- * each with its line beside it, in today's words: Ask for escape rolls (the roll, and how many levels below the first
- * when the rule counts depth; T3) and Use safe paths (the pack's note; logged once per expedition, sq-2). Where the
- * app can't tell whether the party is at a way out, a first row leaves at once (`atWayOutRow`). Opened from End
- * expedition it also offers to end without rolls. A rule with no escape roll (of-5, G-104) offers Use safe paths only.
- */
-function LeaveDialog({
-  rule,
-  over,
-  ending,
-  atWayOutRow,
-  onLeave,
-  onAsk,
-  onEnd,
-  onSafePaths,
-  onClose,
-}: {
-  rule: DungeonExit;
-  /** The band's heading, over the title (T6b). */
-  over: string;
-  ending: boolean;
-  /** CAN'T TELL (st-4, case c): "The party is at a way out" first, which leaves at once. */
-  atWayOutRow: boolean;
-  onLeave: () => void;
-  onAsk: (levelsDown: number) => void;
-  onEnd: () => void;
-  /** Use safe paths was tapped (sq-2: logged once per expedition, with Undo). */
-  onSafePaths: () => void;
-  onClose: () => void;
-}) {
-  // The first level is 0 below it (sq-1): 1 is the second level, and the modifier reads from there.
-  const [levels, setLevels] = useState(0);
-  const depth = depthModifier(rule, levels);
-  const who = rule.who === 'party' ? 'one roll for the party' : 'one roll each';
-  const roll = rule.roll;
-  return (
-    <SheetScope.Provider value>
-      <Dialog label="Leave the dungeon" over={over} onClose={onClose}>
-        {atWayOutRow && (
-          <button type="button" className="button-secondary leave-ways__out" onClick={onLeave}>
-            <span>The party is at a way out</span>
-            <span aria-hidden="true">›</span>
-          </button>
-        )}
-        {!roll && <p className="time-strip__notes">Your rules have no escape roll: the party leaves by safe paths.</p>}
-        <ul className="leave-ways">
-          {roll && (
-            <li className="leave-ways__row">
-              <StackedButton icon="run" label="Ask for escape rolls" onClick={() => onAsk(levels)} />
-              <div className="leave-ways__line">
-                <p className="time-strip__notes">{`${'save' in roll ? `Save: ${roll.save}` : `Check: ${roll.check}`}, ${who}. Players enter their rolls; you send each outcome from Players.`}</p>
-                {rule.depth && (
-                  <LimitStepper
-                    label={DEPTH_LABEL}
-                    value={levels}
-                    min={0}
-                    max={99}
-                    onChange={setLevels}
-                    atLeast={{ title: '0 is the first level.', why: 'Tap + for each level below it.' }}
-                    atMost={{ title: '99 at most.' }}
-                  />
-                )}
-                {rule.depth && <p className="time-strip__notes">{`${depthWords(levels)}: ${depth === 0 ? 'no change' : depth > 0 ? `+${depth}` : `−${-depth}`}`}</p>}
-              </div>
-            </li>
-          )}
-          {rule.safePaths && (
-            <li className="leave-ways__row">
-              <StackedButton icon="trail" label="Use safe paths" onClick={onSafePaths} />
-              <p className="time-strip__notes leave-ways__line">{rule.safePaths}</p>
-            </li>
-          )}
-        </ul>
-        {ending && roll && (
-          <ActionBar>
-            <button type="button" className="button-secondary button-secondary--small" onClick={onEnd}>
-              End without rolls
-            </button>
-          </ActionBar>
-        )}
-      </Dialog>
-    </SheetScope.Provider>
   );
 }
 

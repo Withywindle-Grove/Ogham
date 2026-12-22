@@ -3053,6 +3053,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     world.tables.library_entries.push({ id: 'entry-reed-bog-lurker', pack_id: 'pack-reed', kind: 'statBlock', pack_entry_id: 'reed-bog-lurker', name: 'Bog lurker', data: { id: 'reed-bog-lurker', name: 'Bog lurker' } });
     Object.assign(spots[0]!, {
       ...(dungeonFlag === 'long' ? { name: 'The Flooded Gatehouses of the Drowned Wardens' } : {}), // words: names
+      // The pack's mark (SB1): a room whose Area goes by another method is a Dungeon's only when marked.
+      exploration: 'dungeon',
       playerView: { text: 'The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.' },
       contents: [{ statBlockId: 'reed-bog-lurker', count: 3, appearance: 'Three grey humps in the water, breathing.' }],
       treasure: [],
@@ -3312,20 +3314,24 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // rolled yet, so the Weather fact is due ("To roll") and the folded band shows its one line.
   if (outdoors && daylightRules && new URLSearchParams(window.location.search).get('weather') === 'due')
     (daylightRules.data as Record<string, unknown>).weather = { tables: { any: 'fen-sky' } };
-  // &marks=all with &daylight=1 (sf-18; page 44, PS2 D): the setting's own turn mode with a camp, and the leaving rule, so the band holds
-  // all three marks (Make camp, Encounter check, Leave the dungeon) and their words from 1180 px can be measured.
+  // &marks=all with &daylight=1 (sf-18; page 44, PS2 D): the setting's own turn mode with a camp, so the band holds its mark
+  // (Make camp) and the word from 1180 px can be measured. The leaving rule is there too: the band draws nothing for it.
   // &camp=quick with it (#1130): the camp's quick-camp rule is on (an option the campaign has chosen), so Make camp opens
   // its sheet, Make camp · Quick camp.
   const quickCamp = new URLSearchParams(window.location.search).get('camp') === 'quick' ? { quick: { option: 'ac-style=desc' } } : {};
-  // &exit=depth with it (#1474): the leaving rule has an escape roll that counts how deep the party is.
-  const escapeByDepth = new URLSearchParams(window.location.search).get('exit') === 'depth' ? { roll: { save: 'Doom' }, depth: { per: 1, value: -1 } } : {};
   if (!outdoors && daylightRules && new URLSearchParams(window.location.search).get('marks') === 'all')
     Object.assign(daylightRules.data as Record<string, unknown>, {
       exploration: { modes: [{ id: 'dungeon', name: 'Down the wells', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], camp: { procedure: [], ...quickCamp } }] },
-      dungeonExit: { safePaths: 'Back the way the party came, one turn a level.', ...escapeByDepth },
+      dungeonExit: { safePaths: 'Back the way the party came, one turn a level.' },
     });
   const modeId = outdoors ? 'fen-walk' : 'dungeon';
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: modeId } as never)) as unknown as { data: { id: string } | null };
+  // &scene=messy (scene-build, #1669): the spec's messy data, the caller's long name, session 12, turn 148; with &outdoors=1
+  // and &daylight=1, day 999 and "Freezing fog".
+  if (started.data && new URLSearchParams(window.location.search).get('scene') === 'messy') {
+    const { messyScene } = await import('./messyScene.ts');
+    messyScene(world, campaign, started.data.id, wren, outdoors && daylightRules ? (daylightRules.data as Record<string, unknown>) : null);
+  }
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {
     // B15's pictures (page 30): the party at the wreck; &b15=sent or shown, the hoard sent to Wren, then the lantern named.

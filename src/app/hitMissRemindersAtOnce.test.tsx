@@ -21,6 +21,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { encounterTile, nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
@@ -144,7 +145,7 @@ async function openScene(gm: string): Promise<User> {
 }
 
 async function nextTurn(user: User, modeName: string, to: number) {
-  await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await screen.findByRole('heading', { name: `${modeName}, turn ${to}` });
 }
 
@@ -244,13 +245,13 @@ describe('Hit and Miss show at once (ST4, #1237)', () => {
   });
 
   // Purpose 5.
-  it("Encounter check's Miss (check now) takes its line off the card before the database answers", async () => {
+  it("the Encounter tile's Miss (check now) takes its line off the card before the database answers", async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(within(screen.getByRole('group', { name: 'Quick actions' })).getByRole('button', { name: 'Encounter check' }));
+    await user.click(await encounterTile());
     const recorded = hold('record_check');
     await user.click((await openDue(user, /^Wandering things/)).getByRole('button', { name: 'Miss, Wandering things, now' }));
     await waitFor(() => expect(lineShown('Miss, Wandering things, now')).toBe(false));

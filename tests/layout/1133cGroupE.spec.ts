@@ -6,6 +6,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 import { departStart } from './depart.ts';
+import { stepTile } from './gmTiles.ts';
 import { expectTab, openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -77,9 +78,9 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.getByRole('button', { name: 'Start session' }).click();
       await page.getByRole('button', { name: 'Depart' }).click();
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
       const due = page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' });
       await expect(due.getByRole('button', { name: '+ Modifier, Wandering check' }).locator('svg')).toHaveCount(1);
@@ -159,7 +160,7 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
       await expectTab(page, 'Scene');
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
       await page.getByRole('dialog', { name: 'Urgent' }).getByRole('button', { name: 'Answer, Rest is due' }).click();
       const panel = page.getByRole('dialog', { name: /Rest is due$/ });

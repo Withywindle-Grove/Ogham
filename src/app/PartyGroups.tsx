@@ -22,7 +22,7 @@ import { loadScene, turnClockOf, type Expedition } from '../modules/expedition/p
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import { GmMentors } from './GmMentors.tsx';
-import { GmPlacePage } from './GmPlacePage.tsx';
+import { GmPlacePage, NOT_UNDER_WAY } from './GmPlacePage.tsx';
 import { useExpectPanel } from './sceneWaiting.tsx';
 import { TownLine } from './TownScreen.tsx';
 import { GmTownParts } from './GmTownParts.tsx';
@@ -43,9 +43,10 @@ import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButto
 import type { ActorFacts } from '../modules/expedition/activities.ts';
 import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
-import type { DungeonTurnParts } from './GmPlacePage.tsx';
-import { CallerTile } from './CallerTile.tsx';
-import { LightTile } from './LightTile.tsx';
+import type { DungeonTurnParts, SearchParts } from './GmPlacePage.tsx';
+import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles } from './GmScenePage.tsx';
+import { useGmScenePage, useGmScenePageStands } from './gmScenePageNow.tsx';
+import { useSceneMover } from './sceneMove.tsx';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
 import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay.ts';
@@ -53,6 +54,8 @@ import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
 import { callerOf, circleInitials } from './partyCircles.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Chip, SkeletonRows, StackedButton } from '../ui/parts.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
@@ -74,16 +77,18 @@ import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './Pl
 import { usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { wayOfMethod } from '../modules/expedition/wayOfExploring.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import './PartyGroups.css';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
-/** The players' map, not read: the GM's view as another player has no read naming that player yet (read, none shared). */
-
 /** The party's groups (and with them the place) couldn't be read. */
 const GROUPS_UNREAD = "Couldn't load the party's groups. Check your connection and try again.";
+
+/** A tile's tap with no expedition and no town: nothing to read or run yet. */
+const NOTHING_BETWEEN = 'This works once the party sets out: tap Depart.';
 
 interface Loaded {
   members: GroupOf;
@@ -285,6 +290,9 @@ export function PartyGroups({
 }) {
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
   const refusal = usePartRefusal();
+  const blocked = useBlockedSheet();
+  const sceneMover = useSceneMover();
+  const strip = useGmScenePage()?.now ?? null;
   // The band's facts as the players' page's tiles (la-7; 79-12), from the Scene's time part around it.
   const pageFacts = useContext(PlayersSceneFactsContext);
   const logVersion = useLogVersion();
@@ -382,6 +390,8 @@ export function PartyGroups({
   // shows for a moment first (#1683).
   const claimFacts = pageFacts?.claim;
   const pageStands = !gm && loaded !== 'error';
+  // The GM's page takes the band's step and Encounter check from its first draw too (#1669).
+  useGmScenePageStands(gm && loaded !== 'error');
   useLayoutEffect(() => {
     if (!claimFacts || !pageStands) return;
     claimFacts(true);
@@ -479,7 +489,6 @@ export function PartyGroups({
   // one picked, else the group of the character they play now (a player), else the first.
   const open = gm ? groups : mine.length > 0 ? mine : groups.slice(0, 1);
   const shownFocus = (open.find((g) => g.number === focus) ?? (gm ? undefined : open.find((g) => actor && g.ids.includes(actor.id))) ?? open[0]!).number;
-  const shown = [shownFocus];
 
   /** A character to a group (null: a new one), at once; the groups show it, so no toast, Undo in the log (92-7; #1342). */
   async function choose(marcher: Marcher, to: number | null) {
@@ -507,9 +516,7 @@ export function PartyGroups({
     if (!result.ok) refusal.failed(result.message);
   }
 
-  // Wilderness day on a landscape tablet (06, S7): the GM's day controls left, the location view and marching order
-  // right. Narrower screens stack the two columns, in the same order as before.
-  const day = gm && travel !== null;
+  // A day's travel and its camp: under the card, the GM's and the players'.
   const controlsOf = (n: number) => (
     <>
       {travel && (
@@ -591,93 +598,15 @@ export function PartyGroups({
       openTab={openTab}
     />
   );
+  // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
+  const callerId = callerOf(settings, marchers.filter((m) => m.kind === 'pc' && !m.archived).map((m) => m.id));
+  const callerRow = marchers.find((m) => m.id === callerId);
+  const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
+  const callerInitials = circleInitials(callerPeopleRows);
+  const callerPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }));
+  const callerNow = { people: callerPeople, caller: callerId, onChanged: () => setVersion((v) => v + 1) };
   // The GM's place page (dec-7 piece 5b): wherever the party is during an expedition, and in a town between them, where
-  // the party stayed, its town's parts in the page's card (GmTownParts). The marching order is the last thing in its
-  // right column.
-  // The GM's Mentors list (LU10, #832; 75-D4): in downtime, once, under the party on the first group's place page
-  // (Waiting for you left the place page, 92-1), else under its marching order.
-  const mentorsOf = (n: number) => (gm && !adventure && n === shown[0] ? <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} /> : null);
-  const pageOf = (n: number) => {
-    if (!gm) return null;
-    const last = lastPlaces.get(n) ?? null;
-    if (!expedition && !isSettlement(last?.place)) return null;
-    const row = expedition ? (places.get(n) ?? null) : last;
-    // In a dungeon mode (DT6, #952; 82-1): the turn's tiles' reads.
-    const dungeon: DungeonTurnParts | null =
-      expedition && tripMode?.forArea === 'dungeon' && units
-        ? {
-            modeName: tripMode.name,
-            step: stepNowOf(tripMode, expedition, now, units),
-            turnAt: now,
-            perStep: tripMode.perStep,
-            members: turnTravellers.get(n) ?? [],
-            party: turnPartyOf(marchers, members, me, campaign.id).party,
-            actions: readPlayerActions(setting?.rulesSets ?? []),
-            stepAt: (seconds) => stepNowOf(tripMode, expedition, seconds, units),
-            nameOf: (id) => marchers.find((m) => m.id === id)?.name ?? null,
-            placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
-          }
-        : null;
-    // The Caller tile (GP4 #1388; pp93-1, 93-22): the party's characters (no hirelings, none retired) and the caller,
-    // from what this screen already reads; on the first group's page, as the banner was (mc-76).
-    const callerTile = n === 1 && (
-      <CallerTile
-        db={db}
-        user={user}
-        campaignId={campaign.id}
-        people={callerPeople}
-        caller={callerId}
-        onChanged={() => setVersion((v) => v + 1)}
-      />
-    );
-    return (
-      <GmPlacePage
-        db={db}
-        user={user}
-        campaign={campaign}
-        expeditionId={expedition?.id ?? null}
-        group={n}
-        groupLabel={split ? groupName(n) : null}
-        row={row}
-        checks={checks}
-        recent={recent}
-        regionalTables={regionalTables}
-        terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
-        phone={phone}
-        oneColumn={day}
-        marching={marchingOf(n, { callerApart: true })}
-        turns={turns}
-        townRules={townRules}
-        town={townOf(row)}
-        belowParty={mentorsOf(n)}
-        dungeon={dungeon}
-        caller={callerTile}
-        // The Light tile (GP5 #1389; 93-21, 93-22): this group's lights, as the time strip offers them.
-        light={<LightTile group={n} />}
-        onChanged={() => setVersion((v) => v + 1)}
-      />
-    );
-  };
-  const viewOf = (n: number) =>
-    pageOf(n) ?? (
-      <>
-        {marchingOf(n)}
-        {mentorsOf(n)}
-      </>
-    );
-  const focusChips = (
-    <>
-      {split && open.length > 1 && (
-        <div className="groups__focus" role="group" aria-label="Group in focus">
-          {open.map((g) => (
-            <Chip key={g.number} pressed={g.number === shownFocus} onClick={() => setFocus(g.number)}>
-              {`${g.number === shownFocus ? '✓ ' : ''}${groupName(g.number)}, ${g.ids.length}`}
-            </Chip>
-          ))}
-        </div>
-      )}
-    </>
-  );
+  // the party stayed, its town's parts under the card (GmTownParts).
   const groupActions = (
     <>
       {marchers.length > 0 && (
@@ -702,13 +631,101 @@ export function PartyGroups({
       )}
     </>
   );
+  // The last things under the GM's card: his Mentors list in downtime (LU10, #832; 75-D4), and Split party.
+  const gmFootOf = () => (
+    <>
+      {!adventure && <GmMentors db={db} user={user} campaignId={campaign.id} setting={setting ?? null} />}
+      {groupActions}
+    </>
+  );
+  const pageOf = (n: number) => {
+    const last = lastPlaces.get(n) ?? null;
+    if (!expedition && !isSettlement(last?.place)) return nowhereOf(n);
+    const row = expedition ? (places.get(n) ?? null) : last;
+    const searching: SearchParts | null =
+      expedition && tripMode && units
+        ? {
+            actions: readPlayerActions(setting?.rulesSets ?? []),
+            stepAt: (seconds) => stepNowOf(tripMode, expedition, seconds, units),
+            nameOf: (id) => marchers.find((m) => m.id === id)?.name ?? null,
+          }
+        : null;
+    // The turn's parts (DT6, #952; 82-1), which the page draws in a Dungeon (`wayOfExploring`, SB1). The distance tile
+    // keeps to a mode the pack marks for dungeons: only there are the travellers' speeds read.
+    const dungeon: DungeonTurnParts | null =
+      searching && expedition && tripMode && units
+        ? {
+            ...searching,
+            modeName: tripMode.name,
+            step: stepNowOf(tripMode, expedition, now, units),
+            turnAt: now,
+            perStep: tripMode.forArea === 'dungeon' ? tripMode.perStep : null,
+            members: turnTravellers.get(n) ?? [],
+            party: turnPartyOf(marchers, members, me, campaign.id).party,
+            placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
+          }
+        : null;
+    return (
+      <GmPlacePage
+        db={db}
+        user={user}
+        campaign={campaign}
+        expeditionId={expedition?.id ?? null}
+        group={n}
+        groupLabel={split ? groupName(n) : null}
+        row={row}
+        checks={checks}
+        recent={recent}
+        regionalTables={regionalTables}
+        terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
+        phone={phone}
+        marching={marchingOf(n, { callerApart: true })}
+        turns={turns}
+        townRules={townRules}
+        town={townOf(row)}
+        day={controlsOf(n)}
+        foot={gmFootOf()}
+        dungeon={dungeon}
+        searching={searching}
+        mode={expedition ? tripMode : null}
+        callerNow={callerNow}
+        onChanged={() => setVersion((v) => v + 1)}
+      />
+    );
+  };
+  // The GM's page where the party is at no place (no expedition, and no town they stayed in).
+  const nowhereOf = (n: number) => {
+    const notNow = (tile: Element) => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN, tile);
+    return (
+      <BookFaces>
+        <GmScenePage
+          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
+          bottom={<GmBottomTiles onKnowledge={notNow} onRules={() => undefined} onRegionBlocked={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
+          marching={marchingOf(n, { callerApart: true })}
+          card={
+            <>
+              <GmSceneTime />
+              {gmFootOf()}
+            </>
+          }
+        />
+      </BookFaces>
+    );
+  };
+  const focusChips = (
+    <>
+      {split && open.length > 1 && (
+        <div className="groups__focus" role="group" aria-label="Group in focus">
+          {open.map((g) => (
+            <Chip key={g.number} pressed={g.number === shownFocus} onClick={() => setFocus(g.number)}>
+              {`${g.number === shownFocus ? '✓ ' : ''}${groupName(g.number)}, ${g.ids.length}`}
+            </Chip>
+          ))}
+        </div>
+      )}
+    </>
+  );
 
-  // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
-  const callerId = callerOf(settings, marchers.filter((m) => m.kind === 'pc' && !m.archived).map((m) => m.id));
-  const callerRow = marchers.find((m) => m.id === callerId);
-  const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
-  const callerInitials = circleInitials(callerPeopleRows);
-  const callerPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null }));
   const moveOnCaller = callerRow ? { id: callerRow.id, name: callerRow.name, ownerUserId: callerRow.ownerUserId } : null;
   // A group's place's own activities, then its Area's (SC4, SC5; #915): from the card's read, once something of the
   // place is shown and the read is of the place the group stands at now (matched by the place's id), else none.
@@ -717,9 +734,10 @@ export function PartyGroups({
     const read = areaCards.cards.get(n);
     return here && placeLineShows(here) && read && read.here.placeId === here.placeId ? read.activities : [];
   };
-  // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a dungeon mode only, for each of
-  // the player's characters in play; then the place's own activities and its Area's (as the Activities tile lists them).
-  const turnParty = !gm && tripMode?.forArea === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
+  // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a Dungeon only (a player's
+  // device knows the expedition's method alone, `wayOfMethod`), for each of the player's characters in play; then the
+  // place's own activities and its Area's (as the Activities tile lists them).
+  const turnParty = !gm && tripMode && wayOfMethod(tripMode) === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
   const turnActions =
     turnParty && turnParty.actors.length > 0 ? (
       <PlayerTurnActions
@@ -876,40 +894,23 @@ export function PartyGroups({
   return (
     // The main column stays the first child, as in the loading and error returns above, so the lead (Scene's time part,
     // with an open Depart sheet) keeps its state when the groups arrive (nfg-depart-closes); the refusal sheet goes last.
-    <div className={day ? 'groups-layout groups-layout--day' : 'groups-layout'} onClickCapture={refusal.heard}>
+    <div className="groups-layout" onClickCapture={refusal.heard}>
       <div className="groups-layout__main">
         {lead}
-        <section className="groups" aria-label={day ? 'The day' : split ? 'The party, split into groups' : 'The party'}>
+        <section className="groups" aria-label={split ? 'The party, split into groups' : 'The party'}>
           {/* Piece E (TC1): a refresh that failed keeps the page as it was, with this row and Try again. */}
           {gm && refreshFailed && <RefreshFailedRow words={GROUPS_UNREAD} onRetry={() => setVersion((v) => v + 1)} />}
           {focusChips}
-          {!gm ? (
-            playersPageOf(shownFocus)
+          {gm ? (
+            // One group's page at a time: another group's opens nothing the first had open.
+            <div key={shownFocus} className="groups__group">
+              {pageOf(shownFocus)}
+            </div>
           ) : (
-            <>
-              {shown.map((n) => (
-                <div key={n} className="groups__group">
-                  {controlsOf(n)}
-                  {!day && viewOf(n)}
-                </div>
-              ))}
-              {!day && groupActions}
-            </>
+            playersPageOf(shownFocus)
           )}
         </section>
       </div>
-      {day && (
-        <div className="groups-layout__side">
-          <section className="groups" aria-label="The place and the marching order">
-            {shown.map((n) => (
-              <div key={n} className="groups__group">
-                {viewOf(n)}
-              </div>
-            ))}
-            {groupActions}
-          </section>
-        </div>
-      )}
 
       {splitting && (
         <SplitDialog
@@ -939,6 +940,7 @@ export function PartyGroups({
         </Dialog>
       )}
       {refusal.sheet}
+      {blocked.sheet}
     </div>
   );
 }

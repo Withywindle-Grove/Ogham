@@ -232,21 +232,19 @@ describe("the band's icon buttons (S2)", () => {
     expect(container.innerHTML).toBe('');
   });
 
-  // Purpose (sf-18; page 44, PS2 D): the three marks' words are "Camp", "Encounter" and "Leave", each inside the name
-  // the button is read aloud by, so a voice user can say what they see.
-  it('gives the three marks their short words, each part of the name', () => {
+  // Purpose (sf-18; page 44, PS2 D): the marks' words are "Camp" and "Encounter", each inside the name the button is
+  // read aloud by, so a voice user can say what they see.
+  it('gives the marks their short words, each part of the name', () => {
     render(
       <BandTools>
         <BandTool mark="camp" icon={<svg />} onTap={() => undefined} />
         <BandTool mark="encounter" icon={<svg />} onTap={() => undefined} />
-        <BandTool mark="leave" icon={<svg />} onTap={() => undefined} />
       </BandTools>,
     );
     const buttons = screen.getAllByRole('button');
     expect(buttons.map((b) => [b.getAttribute('aria-label'), b.textContent])).toEqual([
       ['Make camp', 'Camp'],
       ['Encounter check', 'Encounter'],
-      ['Leave the dungeon', 'Leave'],
     ]);
   });
 });

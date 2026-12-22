@@ -1,0 +1,139 @@
+/* The GM's Scene page (scene-build SB2, "Layouts"; #1669; 97-G1, 97-U1, 97-H2). Tokens only. */
+
+/* One column, a phone: the areas in their own order. Each brings the space under it, so an empty one leaves none. */
+.scene-page {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.scene-page__area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin-block-end: var(--space-3);
+}
+
+.scene-page__area:empty {
+  display: none;
+}
+
+.scene-page__tiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* A tablet held upright (97-U1): the top row, the map its fourth tile once there is a map to draw; then the card, the
+   marching order, the bottom row. What stands for a map not added yet is words, so it keeps a line of its own, last. */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .scene-page {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: var(--space-3);
+  }
+
+  .scene-page__area {
+    grid-column: 1 / -1;
+  }
+
+  .scene-page:has(.map-tile) > [data-area='top'] {
+    grid-column: 1 / span 3;
+  }
+
+  .scene-page:has(.map-tile) > [data-area='map'] {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  /* Region a quarter, Move on the rest. */
+  .scene-page__area[data-area='bottom'] .raised-tiles--3 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .scene-page__area[data-area='bottom'] .raised-tile--wide {
+    grid-column: span 3;
+  }
+
+  .scene-page__area[data-area='card'] {
+    grid-row: 2;
+  }
+
+  .scene-page__area[data-area='marching'] {
+    grid-row: 3;
+  }
+
+  .scene-page__area[data-area='bottom'] {
+    grid-row: 4;
+  }
+}
+
+/* Two columns, 7 to 5 (97-G1). The card's height falls in the last row, so it never stretches the right column's. */
+@media (min-width: 1024px) {
+  .scene-page {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: repeat(4, auto) 1fr;
+    column-gap: var(--space-3);
+  }
+
+  .scene-page__area {
+    grid-column: 2;
+  }
+
+  .scene-page__area[data-area='card'] {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .scene-page__area[data-area='top'] {
+    grid-row: 1;
+  }
+
+  .scene-page__area[data-area='map'] {
+    grid-row: 2;
+  }
+
+  .scene-page__area[data-area='marching'] {
+    grid-row: 3;
+  }
+
+  .scene-page__area[data-area='bottom'] {
+    grid-row: 4;
+  }
+}
+
+/* The card, what stands under it and the marching order lift off the page as its tiles do (RaisedTile). */
+.scene-page .place-page__card,
+.scene-page .place-page__box,
+.scene-page .gm-mentors,
+.scene-page .marching {
+  border: 0;
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+}
+
+/* Region's die is a mark here, not a roll: the tiles' own grey. */
+.scene-page__tiles .die-glyph {
+  color: inherit;
+}
+
+/* A town's time under the card: the part of the day, the procedure, the step. Empty but between expeditions and in a
+   town's own mode. */
+.scene-page__time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.scene-page__time .scene-band__next {
+  min-block-size: var(--tap);
+}
+
+.scene-page__time:empty {
+  display: none;
+}

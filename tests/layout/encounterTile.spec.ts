@@ -2,14 +2,14 @@
 // encounter tile"; #1362; page 92, frames 92-12, 92-12b, 92-13, 92-14 approved by Francis 2026-12-18, 92-P6 approved by
 // Claude), in a real browser on the layout page's invented harbour (`&encounter=`, `&dungeon=`;
 // src/testing/layoutHarness.tsx). What it checks, in plain words:
-//   1. Outside a dungeon (92-12) and in one (92-13): the card whole as one outlined tile right under the title row,
-//      the place card's full width, above the turn's tile in a dungeon, else above Knowledge and Rules; "An encounter" with the closed eye
+//   1. Outside a dungeon (92-12) and in one (92-13): the card whole as one outlined tile over the place's card (SB2,
+//      #1669; under its title until then), the place card's full width; "An encounter" with the closed eye
 //      at its right and no Reveal button; after a run the table line and "Change ›" (a quiet link) under the answers,
 //      just above Again (plain) and Done (the accent) on one row of equal widths; Move on keeps its accent.
 //   2. Before a run (92-12b): the table line and Change above one row of Start encounter (the accent) and Done (plain);
 //      on a phone, where "Start encounter" does not fit half the card, one under the other.
 //   3. Nothing waiting (92-14, as built by #1334): no tile; the place text right under the title.
-//   4. The phone (92-P6): the tile under the title, a 45-letter name and a long reaction wrapping inside it, the two
+//   4. The phone (92-P6): the tile over the place's card, a 45-letter name and a long reaction wrapping inside it, the two
 //      buttons side by side; in a dungeon too.
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820 and 1440 × 900 (light and dark) and 375 px.
@@ -52,19 +52,14 @@ for (const size of SIZES) {
       for (const dungeon of [false, true]) {
         const where = dungeon ? 'dungeon' : 'outside';
         // Purposes 1, 4 and 5 (92-12, 92-13, 92-P6).
-        test(`after a run, ${where}: the card a tile under the title, the eye, the table line above Again and Done`, async ({ page }) => {
+        test(`after a run, ${where}: the card a tile over the place’s card, the eye, the table line above Again and Done`, async ({ page }) => {
           await openPage(page, size.width === 375 ? 'long' : 'after', dungeon);
           await expect(tile(page)).toHaveCount(1);
           await expect(tile(page)).toHaveClass(/tile--outlined/);
-          // Under the title row, the card's full width, before the place's own parts.
+          // Over the place's card, its full width (SB2, #1669: it waits before the place; under the title until then).
           const card = await box(page.locator('.place-page__card'));
-          const name = await box(page.locator('.place-page__name'));
           const t = await box(tile(page));
-          expect(t.y).toBeGreaterThanOrEqual(name.y + name.height);
-          // Below it: the turn's tile in a dungeon; elsewhere the foot row of Knowledge and Rules (the card's own tiles
-          // went in pp93-1; the row to the card's foot in GP3, #1387).
-          const below = page.locator(dungeon ? '.place-page__card .tile-grid[aria-label="The turn"]' : '.place-page__card > .button-group');
-          if (await below.count()) expect((await box(below.first())).y).toBeGreaterThanOrEqual(t.y + t.height);
+          expect(card.y).toBeGreaterThanOrEqual(t.y + t.height);
           expect(t.x - card.x).toBeLessThan(40);
           expect(card.x + card.width - (t.x + t.width)).toBeLessThan(40);
           // The head: "An encounter" with the closed eye at its right, and no Reveal button.
@@ -90,7 +85,7 @@ for (const size of SIZES) {
           await expect(tile(page).getByRole('button', { name: /^Again/ })).not.toHaveClass(/button-primary/);
           await expect(tile(page).getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
           // Move on keeps its accent (⚑ 13, taken as drawn).
-          await expect(page.locator('.place-page__move').first()).toHaveClass(/button-primary/);
+          await expect(page.getByRole('button', { name: 'Move on' })).toHaveClass(/raised-tile--accent/);
           if (size.width === 375) {
             // A 45-letter name and a long reaction wrap inside the tile.
             for (const dd of await allOf(tile(page).locator('.waiting-encounter__results dd'), { atLeast: 4 })) {
