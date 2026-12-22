@@ -1,10 +1,10 @@
 ---
 status: sitting B done, ready for tickets (questions answered 2026-12-21 and 22; written 2026-12-21 by `/to-spec`, typed by Francis 23:18 UTC)
 loop: the Scene build (loop 2 of 3 in Francis's order of 2026-12-21: pack format, Scene build, pack updates)
-rulings: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11); the sitting's items GM 1-113 and player P1-P62 (private notes repository, `scratch/scene-sitting/DESIGN.md`), restated here in full; pfs-2; scn-1 to scn-14 (the questions at the end); pts-1 to pts-28, `docs/design/rulings/scene-dungeon-movement-2026-12-22.md` (dungeon movement: SB20 to SB23, with SB5, SB8, SB10, SB14, SB16, SB17)
+rulings: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11); the sitting's items GM 1-113 and player P1-P62 (private notes repository, `scratch/scene-sitting/DESIGN.md`), restated here in full; pfs-2; scn-1 to scn-14 (the questions at the end); pts-1 to pts-28, `docs/design/rulings/scene-dungeon-movement-2026-12-22.md` (dungeon movement: SB20 to SB23, with SB5, SB8, SB10, SB14, SB16, SB17); trp-1 to trp-10, `docs/design/rulings/scene-traps-2026-12-22.md` (traps: SB24, with SB3 and SB14); gms-1 to gms-5, `docs/design/rulings/scene-gm-status-2026-12-22.md` (the GM's statuses: SB25, with SB12)
 intent: docs/intents/2026-12-21-scene-build.md
-mockups: `docs/design/mockups/december/97-scene-sitting-a.html` (pictures, one frame for each screen and state) and `97-scene-wireframe.html` (the approved wireframe, tappable). Approved by Francis 2026-12-21 20:52 UTC (GM and player, tablet); phone (97-H, 97-Q) by Claude the same day. Added later and approved by Francis: the Exploration switch (97-G46, 97-G47; 2026-12-21 23:44 UTC) and the timers (97-G48 to 97-G52, 97-P24 to 97-P30; 2026-12-22 02:05 UTC); their phone frames (97-H11 to 97-H14, 97-Q11 to 97-Q13) by Claude, 2026-12-22. Dungeon movement and the rule reader (97-G60 to G69, 97-P31 to P35; 2026-12-22; whose yes each has stands in `docs/design/mockups/index.md`). **Not yet approved by Francis:** 97-G61, G62, G63, G67, G68, P32 and P34, and the parts that no picture shows ("Waits for Francis's yes", in the dungeon readings at the end); their data, rules and tests may be built, their screens wait; their phone frames (97-H21 to H25, 97-Q14 to Q16) by Claude, 2026-12-22.
-migrations: eleven, M1 to M11 below. Each is built and tested on the PC (Home One).
+mockups: `docs/design/mockups/december/97-scene-sitting-a.html` (pictures, one frame for each screen and state) and `97-scene-wireframe.html` (the approved wireframe, tappable). Approved by Francis 2026-12-21 20:52 UTC (GM and player, tablet); phone (97-H, 97-Q) by Claude the same day. Added later and approved by Francis: the Exploration switch (97-G46, 97-G47; 2026-12-21 23:44 UTC) and the timers (97-G48 to 97-G52, 97-P24 to 97-P30; 2026-12-22 02:05 UTC); their phone frames (97-H11 to 97-H14, 97-Q11 to 97-Q13) by Claude, 2026-12-22. Dungeon movement and the rule reader (97-G60 to G69, 97-P31 to P35; 2026-12-22; whose yes each has stands in `docs/design/mockups/index.md`). **Not yet approved by Francis:** 97-G61, G62, G63, G67, G68, P32 and P34, and the parts that no picture shows ("Waits for Francis's yes", in the dungeon readings at the end); their data, rules and tests may be built, their screens wait; their phone frames (97-H21 to H25, 97-Q14 to Q16) by Claude, 2026-12-22. Traps (97-G70 to G75, 97-P36; 2026-12-22; "Readings on traps" at the end says whose yes each has), their phone frames (97-H26 to H31, 97-Q17) by Claude. The GM's statuses (97-G76 to G80, approved by Francis 2026-12-22 16:52 to 16:57 UTC, but not G77 by itself), their phone frames (97-H32 to H35) by Claude.
+migrations: twelve, M1 to M12 below. Each is built and tested on the PC (Home One).
 order: starts after the pack format loop is on `main` (PR 1570). M1 starts after #1193 is on `main`. Rows that change `src/app/SceneTime.tsx` start after the Scene advance loop is on `main`.
 go-live: together with the rebuilt packs (Francis, 2026-12-21 21:02 UTC). No fallback for an old pack.
 tickets: (from /to-tickets)
@@ -16,7 +16,7 @@ The GM reads the book's own words on one card and taps them to act. A few large 
 
 **In plain words, for Francis:**
 1. This builds the wireframe you approved. Nothing in it is redesigned here.
-2. The database gets eleven new pieces: what you have shown, pictures, votes, timers, suggestions, rest for the whole party, put-away notices and hooks, the Region switches, giving part of a stack, the planned way on a dungeon map, and six door states.
+2. The database gets twelve new pieces: what you have shown, pictures, votes, timers, suggestions, rest for the whole party, put-away notices and hooks, the Region switches, giving part of a stack, the planned way on a dungeon map, six door states, and a trap's state with its alert.
 3. Players' devices never receive a row, a picture, a rumour's true or false mark, or a vote that you have not let them see.
 4. Rolling time back undoes whole moves. If the last move was six turns, you roll back six turns, not two.
 5. No question is left. Your answers are at the end ("Questions for sitting B").
@@ -32,7 +32,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 |---|---|---|---|
 | SB1 | Way of exploring | The app always knows Dungeon, Wilderness or Waterborne: from the pack, unless the GM overrides it, or from the GM's switch. Travelling in darkness goes. | 97-G46, 97-G47 (the switch); the rest: data and logic only |
 | SB2 | The frame | Header, time diagram, ⋯ menu, tiles, notices, upright and phone layouts, the plain ✕. | 97-G1, 97-G2, 97-G39, 97-G40, 97-U1, 97-H1, 97-H2, 97-H9, 97-H10; Start expedition's sheet: 97-G53 to 97-G55, 97-H15 to 97-H17 |
-| SB3 | The place card | The book's words, rows with eyes, boxes and tables. | 97-G1, 97-H2; the trap card: **held** for the trap design session |
+| SB3 | The place card | The book's words, rows with eyes, boxes and tables. | 97-G1, 97-H2; a trap's row: SB24 |
 | SB4 | What a box opens | Creature, person and item sheets, magic item rows, a shown picture, "Who slipped?", a table's rows. | 97-G29 to 97-G34 |
 | SB5 | Finding a place | Breadcrumb, Areas, Locations, reading ahead, the map pop-up. | 97-G35 to 97-G38, 97-H8; in a dungeon SB20 |
 | SB6 | Caller, Weather, Light | Three tiles and their sheets. | 97-G5 to 97-G10, 97-H5, 97-H7 |
@@ -43,7 +43,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | SB11 | Rest | On an expedition: all or none, answered by the caller. | 97-G39, 97-P19, 97-P20 |
 | SB12 | Marching order | One file, front at the right, drag to change. | 97-G1, 97-P1, 97-P3, 97-P4 |
 | SB13 | Hooks and rumours, GM | One sheet to tell them from. | 97-G41 to 97-G44 |
-| SB14 | The player's Scene | Its tiles, its card, browsing, notifications. | 97-P1, 97-P2, 97-P21 to 97-P23, 97-Q1, 97-Q2, 97-Q4, 97-Q10 |
+| SB14 | The player's Scene | Its tiles, its card, browsing, notifications. | 97-P1, 97-P2, 97-P21 to 97-P23, 97-Q1, 97-Q2, 97-Q4, 97-Q10; the trap's alert: 97-P36, 97-Q17 |
 | SB15 | Votes | The caller asks, players answer in secret. | 97-P5 to 97-P8, 97-P24, 97-P25, 97-P28, 97-P29, 97-Q11, 97-Q6 |
 | SB16 | Suggestions | Rest, Wait or Travel, to the caller, then to the GM. | 97-P13 to 97-P17, 97-Q5, 97-Q8 |
 | SB17 | Quest, Adventure, Light, summary | The player's four other sheets. | 97-P9 to 97-P12, 97-P18, 97-P35, 97-Q7, 97-Q9 |
@@ -52,6 +52,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | SB21 | Doors | Six states. A tap shows the state, then only the actions that fit it. | 97-G63, 97-H24; the open door: 97-G60, 97-P31 |
 | SB22 | Stairs and the way out | A small group at the stair. Relocate party is the fast way out. | 97-G64, 97-G66, 97-H25 |
 | SB23 | The players' dungeon map | Two door looks, numbers of entered rooms, a line as a suggestion. | 97-P31 to 97-P34, 97-Q14 to 97-Q16 |
+| SB24 | Traps | The GM taps a trap's name, springs or disarms it, and picks who is caught. Each player who is caught gets a notice. | 97-G70 to 97-G75, 97-P36, 97-H26 to 97-H31, 97-Q17 |
+| SB25 | The GM adds a status | Big rings on the Player tab, the GM's + at their end, one list with a time, a custom status. | 97-G76 to 97-G80, 97-H32 to 97-H35 |
 | SB18 | Old parts go | The replaced screens and settings leave; the import stops writing GM notes; docs. | none: removal |
 
 ## User Stories
@@ -176,6 +178,18 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 95. As a player, I want to see which doors are open, and the numbers of the rooms we entered, so that we can speak about the map.
 96. As a player, I want my own chances beside the rule, and nobody else's, so that I choose for myself.
 
+**Traps**
+97. As a GM, I want a tap on a trap's name to tell me its kind, its state and its chance, so that I run it at once.
+98. As a GM, I want to spring a trap on the people it catches, with each one's damage and effects, so that one tap brings it into the game.
+99. As a GM, I want a sprung trap to stay sprung until I arm it again, so that I do not run it twice.
+100. As a player, I want a notice that a trap caught me and what it did, so that I know my new hit points and effects.
+101. As a player, I want never to learn of a trap from the app before the GM shows it.
+
+**The GM's statuses**
+102. As a GM, I want a character's statuses as big rings, so that I read them at a glance.
+103. As a GM, I want to add a status with one tap from a list, with its time, so that the game does not stop.
+104. As a GM, I want a status of my own words, so that the story is not held to the pack's list.
+
 ## Implementation Decisions
 
 ### Rules for the whole Scene
@@ -214,10 +228,10 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - It draws `gm.text` through `bookRowsOf` and nothing the app rewrote (srp-1): read-aloud, then the ➽ rows with their ▸ lists, then danger, encounter and location rules, then the reference boxes (people, items, tables). Bold and underlined words are emphasis, never links. No book-mode switch. The source line is at the foot.
 - **An eye on each block that has an `id`.** Shut is hidden, open is shown. A tap shows or hides the row for the group on the page, at once, with Undo.
 - **Migration M1: what was shown.** A new command stores the show of one row: campaign, place, group, the row's id and **the row's words, copied by the database from the pack's entry**, never sent by the GM's device. A creature's or person's row stores its name, its description and, for a person, its traits, and never a `statLine` block. A table stores only the row the GM tapped, after the table's name. A Danger box is refused. A row keeps its words if the pack is updated later; hiding and showing again copies the new words.
-- **A trap's reveal follows the new eye.** Whether players may learn that a trap was sprung is #1193's rule. It is not on `main`: it waits on branch `fix-1193-trap-hidden` (its function there is `private.trap_revealed`, which reads the old `piece_shows`). On `main` today an answer reaches players at the next Downtime. #1193 merges first; if it has not, M1's ticket stops and says so. M1 then makes that function count a show of the trap's row; a show in the old store still counts. The four rules of #1193 stay: a show on any visit counts; hiding the row later changes nothing; Undo of the show hides the answer again; a trap with no description for players stays the GM's. So M1 keeps the record of a show after a hide, and tells a hide from an Undo.
+- **A trap's reveal follows the new eye.** Whether players may learn that a trap was sprung is #1193's rule. The one exception is the alert of a player who was caught (SB24), which names no trap. It is not on `main`: it waits on branch `fix-1193-trap-answer` (its function there is `private.trap_revealed`, which reads the old `piece_shows`). On `main` today an answer reaches players at the next Downtime. #1193 merges first; if it has not, M1's ticket stops and says so. M1 then makes that function count a show of the trap's row; a show in the old store still counts. The four rules of #1193 stay: a show on any visit counts; hiding the row later changes nothing; Undo of the show hides the answer again; a trap with no description for players stays the GM's. So M1 keeps the record of a show after a hide, and tells a hide from an Undo.
   - **Who learns it.** Only the players the row was shown to: the group of the show. A row shown to group 1 tells group 2 nothing. This is narrower than the branch, which tells the whole campaign.
   - **The link.** Nothing ties a hazard to its row today (`hazards[]` has a name and a look; a block has an `id`). This spec adds one optional field, `row`, to a `hazards[]` entry: the `id` of the block that describes the trap to players. The checker refuses a `row` that is not a block of the same place, or that two hazards share. When the GM answers, the database reads the hazard's `row` from the pack's entry and keeps it with the answer. It then compares that `row`, at the answer's own place, with the shows. It never matches by the hazard's number or name, because a pack update can move one and two hazards can share the other. An answer kept without a `row` follows the branch's rule for old shows only. A `public` mark (scn-11) is never a show of a trap's row. 07, the checker and the pack-creation skill get the field with M1; the pack updates loop fills it.
-  - **The trap card** (82-8, `src/app/TrapCard.tsx`: Sprung or Not sprung on entering) is **held** (scn-14): the GM springs a trap by hand, and nothing opens by itself when the party enters. Do not build or mount the card on the new page before the trap design session rules what takes its place. Until then the trap's words are read in the place's text. Where Hidden here (`src/app/HiddenHere.tsx`) stays, its eye on a hazard shows the same row. Page 97 draws neither.
+  - **The trap card** (82-8, `src/app/TrapCard.tsx`) has no place on the new Scene: SB24 takes its place. Where Hidden here (`src/app/HiddenHere.tsx`) stays, its eye on a hazard shows the same row; page 97 does not draw it.
 - The players' read of the Scene returns only these stored words, for the player's own group, in the book's order. It never returns that other rows exist.
 - The stored shows of the old pieces (`piece_shows`, `knowledge_shares`) stay in the database. The new player card does not read them. Places visited before the go-live then show no text to players until the GM opens an eye. This is accepted with "no fallback for old packs"; the release note says it.
 - **A settlement is the one exception** (scn-11): what the pack marks public there shows to players on arrival, with no eye tapped. Everywhere else nothing shows until the GM shows it. The settlement loop builds the exception (`town-settlement.md`, SM6), because the `public` mark is its field. Until then a town's places keep today's eyes (`town.showPlace`). The mark makes known that the place is there, with what `town.showPlace` shows of it. It opens no row of the book's words: a row shows only by its eye, through M1, in a settlement too.
@@ -284,7 +298,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - **Readers of the old answers for each character:** the rest pop-up, `restFlow.ts` ("N of M answered"), the step plan, `clockLog.ts`, `campRestStatus.ts` and the "!" item. "Who rests" is always everyone.
 
 ### SB12: marching order
-- One file, front at the right, on both Scenes. Drag changes it: at once for the GM; after a hold for a player. Players also have "Edit marching order", a list with up and down for each row; the GM's keyboard path is the same list. A tap on a circle: the GM opens that character's Player tab; a player opens their own tab, or another's summary.
+- One file, front at the right, on both Scenes. Drag changes it: at once for the GM; after a hold for a player. Players also have "Edit marching order", a list with up and down for each row; the GM's keyboard path is the same list. A tap on a circle: the GM opens that character's Player tab (only once the GM's + is there: SB25, Order rule); a player opens their own tab, or another's summary.
 - No side by side and no ranks. Stored orders keep their rows of one to three; the reader puts them in one file, front row first, left to right. The next change writes rows of one. No migration.
 - **Readers of ranks:** the players' Scene read, the light's reach, the encounter's fight order, the log's sentence, Split party.
 
@@ -299,7 +313,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - **Actions are said aloud** (pts-1). The app asks a player nothing in a turn: "What do you do?", "The party this turn" and the GM's Player Actions (`dungeon-turn.md`, DT2) have no place in the new Scene, in any way of exploring, and neither have a place's own activities, the players' time tile and Split party on the players' page (reading 9). What the app does model it still logs: spells, encounters, the GM's tools (pts-3).
 - **Browsing:** Areas and Locations list only visited places. A read place shows what was shown there and "Back to the Scene". Nothing on it moves the party.
 - **Notes** (Caller tile): one writing box for each player and campaign, the GM's box in look (97-G7), saved as they type. The player and the GM can read it, no other player (scn-3); only the player can write it. The GM reads it in the built view of a player (the View band), not on the GM's own Scene. An ⓘ by the title says "Your GM can read this." It needs one small table, in M7. The older character notes, which everyone reads, stay where they are.
-- **Notifications:** one tile each above the card. ✕ puts it away, stored for the player so that it holds on all their devices. What waits for the player now (a vote, a GM's ask, Rest due) goes to "!"; what can wait (a level, a hook, a rumour) goes to the notices, with a count. A tile that is answered leaves both.
+- **Notifications:** one tile each above the card. ✕ puts it away, stored for the player so that it holds on all their devices. What waits for the player now (a vote, a GM's ask, Rest due) goes to "!"; what can wait (a level, a hook, a rumour) goes to the notices, with a count. A tile that is answered leaves both. A trap's alert (SB24) can wait too: it goes to the notices.
 
 ### SB15: votes
 - **Migration M8** (with SB16). A vote belongs to the group: who called it, its state and its result. A ballot belongs to one player: yay, nay or abstain.
@@ -415,11 +429,57 @@ The words "reading N" point to the table "Readings on dungeon movement" at the e
 - **A stair** (pts-8). A line may end on a stair that the players see. No group opens for them: up or down is said aloud (reading 16), and the GM picks it in SB22.
 - **It replaces the caller's path of `dungeon-maps.md`** (DM8, 82-10, #961): no Move button on a card, no path through a closed door, and every player may drag.
 
+### SB24: traps
+A line marked "reading" points to "Readings on traps" at the end. "Claude's" marks a technical choice.
+
+- **In the place's text** (scn-14, trp-3; 97-G70). Nothing opens when the party enters. The trap's row stands whole, in the book's words, with its eye shut. The name that begins it is underlined, and a tap on the name opens the pop-up. The text shows no kind and no state. The app finds the row by the hazard's `row` (SB3, "The link"). A hazard without a `row` is words only: no pop-up and no state. If the row has a `tap` of its own (a chest's treasure), the name opens the trap and the rest of the row keeps its tap, two buttons side by side (reading 1).
+- **The pop-up** (97-G71 to G74). It has no title. On one line: the kind's icon in a ring, the state as a word, the kind as a word, the eye, the book icon, the close button. Under it the row's whole text, the chance, and the actions.
+  - **Kind** (trp-1): a pit for a room trap, a chest for a treasure trap, from the hazard's `kind` (07). A trap with no `kind` shows no kind's word; the ring then holds a plain trap mark, not drawn (reading 2).
+  - **State** (trp-2, trp-4): Armed glows red, Disarmed green, Sprung blue. The word always stands beside the colour. A trap with no record is armed.
+  - **The chance** shows while the trap is armed: "Springs on 1–2 on d6". It is the trap's own `chance`, else the setting's. No pack field holds the setting's chance as a number yet (`11` G-315); until then a trap with no `chance` shows no such line.
+  - **The eye** is the row's own eye of SB3: one store, two places to tap it.
+  - **The book icon** opens the rule reader at the pack's rule on traps, with the party's figures, for the GM only (SB8). Spoken: "Trap rules". Where the pack has no such rule there is no icon.
+- **The actions** show only where they fit:
+
+  | State | Buttons |
+  |---|---|
+  | Armed | Spring, Disarm |
+  | Sprung | Re-arm |
+  | Disarmed | Re-arm |
+
+  A failed roll, a search that finds nothing and a failed try to disarm need no tap. "Not sprung" is gone.
+- **Spring** opens "Who is caught?" (trp-6, trp-10; 97-G75) with the row's text over the people of the group on the page: characters, hirelings and animals, the last two with a dashed circle. A tap picks a person. Each one picked has a damage stepper from 0, and "+ Effect". The app rolls nothing.
+  - **+ Effect** opens the GM's status list (SB25; 97-G79). A status goes on the character and on the alert. Typed words ("Save vs poison") can go on the alert only. Each effect shows as a small tag with a ✕.
+  - **Apply** names who is caught: "Apply to Ash and Wren"; from four people, "Apply to 5 people" (reading 3). One tap takes the hit points, adds the statuses, marks the trap Sprung and sends the alerts. With nobody picked the button reads "No one is caught", and the trap is Sprung.
+  - ✕ closes it and changes nothing: the trap stays armed.
+- **The player's alert** (trp-8, trp-9; 97-P36, 97-Q17): a notice tile of SB14. "You fell for a trap! Be more careful.", and under it "4 damage taken. On fire for 3 turns." With no damage, only the effects; with neither, only the first line. A tap anywhere on it puts it away, and the notices show it again. Only the players of the characters who are caught get one. For a hireling or an animal no player gets one; the GM's log has it.
+- **What players read** (trp-7). The trap's words come only by its eye. Spring does not open it. The state is never sent to a player. The log's lines of Spring, Disarm and Re-arm, and any note on them, follow the rule of SB3: the GM's until the group was shown the row. The alert holds the damage and the effects and nothing else: no name, id, row or place of the trap. The lines that tell of the lost hit points and the new statuses do not name a trap either.
+- **Migration M12** (Claude's; #1796). It adds the trap's state, by campaign, place and `row`, the GM's alone; and the alert, which its player and the GM read. **Three commands,** `trap.spring`, `trap.disarm` and `trap.rearm`, the GM's, each logged, with Undo. Spring is one request that does all of it or none. It uses the built ways to change hit points and to add a status, and copies neither. One Undo takes all of it back: the state, the hit points, the statuses, the alerts.
+  - **The state belongs to the trap in the campaign,** not to a group or a visit: a pit that one group sprang is sprung for the next. A sandbox copy keeps it.
+  - **Old answers** (`check.record`, "sprung" and "not sprung") stay in the log. They set no state: with them alone a trap is armed, except where the newest one that counts says "sprung" (reading 4).
+- **Rolled dangers that are not traps** (fumes, a weak floor) keep their checks, and "Who slipped?" (SB4) stays as it is.
+
+### SB25: the GM adds a status
+Rulings gms-1 to gms-5, `docs/design/rulings/scene-gm-status-2026-12-22.md`.
+
+- **The way in.** The GM's tap on a circle of the marching order opens that character's Player tab (SB12), in place of today's card. **Order rule:** today's card is the GM's only place to add a status. So the tap changes only in the same ticket that puts the + on the Player tab, or after it, never before.
+- **The rings** (gms-1, gms-2; 97-G76) stand beside the portrait on the Player tab, 84 px, with no names and no section title. A tap on a ring opens its details, as built. Screen readers hear the name, the stacks and the time left. Players get the same rings.
+- **For the GM only,** in the GM's view of the Player tab: a + at the row's end, and the true time left on a status whose time is hidden from players. This is an exception to pg32-3 (the view shows the player's numbers exactly). A status added there is logged as the GM's, not as the player's (Claude's: only the GM may add one).
+- **The list** (gms-3, gms-5; 97-G77, 97-G78). No title and no Cancel. On one line the search field, Custom, the close button. Under it the time, then the rows. The field takes no focus by itself.
+  - **The time** is a number with − and + and one joined group: Turns, Hours, Days, Until rest, Until removed. It is the control of Advance time (97-G3), one listed part. "Other" goes. The list opens on Until removed: the number shows a dash and there is no eye; a tap on + or on a unit starts at 1 (Claude's).
+  - **The eye** at the end of the time row replaces "Hide time left from players".
+  - **A tap on a row adds the status** and closes. A status with a time of its own in the pack keeps that time, shown at the right of its row.
+  - **Kept as built, not drawn:** families; a secret condition's row says what players will read, with the closed eye (KG-5); a condition that asks for its length or figures; "Whose?" for a capped one; a condition whose option is off is not in the list.
+- **Custom** (gms-5; 97-G80) opens a form in place of the list: the name, what it does, the time row, Stacks, "Add <name>". The arrow goes back. Words from the search field go into the name (Claude's). It is kept in the campaign's homebrew, as built.
+- **At a trap** (gms-4; 97-G79) "+ Effect" of SB24 opens the same list. A tap makes a tag in "Who is caught?", and the status is added at Apply (Claude's). Typed words give one row more, "Only on the player's alert.": nothing stays on the character.
+- **One part.** `AddStatusSheet` (`src/app/Statuses.tsx`) serves the Player tab, the trap and the foes of a fight. No migration is expected: the kinds of time and the hidden time exist today. A ticket that finds it needs one stops and says so.
+- **Phone:** 97-H32 to 97-H35; the time group takes two rows. Owed before the phone's build: `impeccable audit` of these frames, and a drawing of the rings at 375 px. Not tried: 1024 px, long names, larger text.
+
 ### SB18: old parts go
 - The import's no-notes choice is switched on (srp-11, pfs-2).
-- Removed with their tests and gallery specimens: the book mode, the place's rewritten pieces on both Scenes, the old encounter sheets, the rest pop-up for each character, "Recently", the reminders entry, the kept darkness switch, the old Move on sheet; from the dungeon: the door pop-up 82-8, the Reveal list 82-4, "Take the stairs?" 82-5, the feet warning 82-2 W, the Leave the dungeon prompt, "What do you do?" and Player Actions; and the field `doors` of the players' read of a level (SB21), in a migration after the go-live. Stored rows stay.
+- Removed with their tests and gallery specimens: the book mode, the place's rewritten pieces on both Scenes, the old encounter sheets, the rest pop-up for each character, "Recently", the reminders entry, the kept darkness switch, the old Move on sheet; from the dungeon: the door pop-up 82-8, the Reveal list 82-4, "Take the stairs?" 82-5, the feet warning 82-2 W, the Leave the dungeon prompt, the trap card 82-8 (`src/app/TrapCard.tsx`), "What do you do?" and Player Actions; and the field `doors` of the players' read of a level (SB21), in a migration after the go-live. Stored rows stay.
 - **Not removed here:** the town parts under the card, the two town switches, Next part of day, and Start and End downtime. They leave with the settlement loop.
-- 03, 04, 05, 06 (layouts, Components with their Code column), 07 (`exploration`, `stuck`), `docs/testing.md`'s checklist and `CHANGELOG.md` are brought up to date.
+- 03, 04, 05, 06 (layouts, Components with their Code column), 07 (`exploration`, `stuck`, a hazard's `kind`), `docs/testing.md`'s checklist and `CHANGELOG.md` are brought up to date.
 
 ### The migrations
 
@@ -436,6 +496,7 @@ The words "reading N" point to the table "Readings on dungeon movement" at the e
 | M9 | The campaign's timer and its vote length; a vote's pause. After M8 | SB19 |
 | M10 | A plan for each group on a dungeon map, and the one function that carries it out | SB20, SB22 |
 | M11 | Six door states and the state under a block; the ties of the file's doors to the routes; the look each group last saw; the hold on levels shown whole before; open or shut, found secret doors and entered rooms' numbers in the players' read of a level | SB21, SB23 |
+| M12 | A trap's state; the one request that springs it; the player's alert. After M1 and M7 | SB24 |
 
 - Each only adds; M1 also widens the one function of #1193, and M11 the check of a door's state, the players' read of a level and the one of its painted copies. Today's Scene keeps its answers, with one exception: **a level shown whole before M11.** That row holds no squares (`grid_reveals.squares` is null), and the players' read turns it into every room, those behind secret doors too. The database cannot tell which rooms those are, not even on a level with no door marked secret (a hidden way may have no door in the file). So M11 sets `hidden` on each live row of that kind, as the GM's own Hide does. The built trigger (`private.hide_players_copy`) then holds back the painted copies, and the device paints new ones without the hidden rooms. The players keep what they explored and the rooms shown one by one; the GM shows the level again when needed. `reveal_grid` refuses a row with no squares from then on, so M11 goes to a database only after the app of #1785, which sends the squares, is live there. Both change what today's Scene does, and the ticket's pull request says so. None drops or renames data, so MAIN can take them before the new Scene goes live and today's Scene keeps working. A ticket that finds it must change what today's Scene reads stops and says so.
 - Every new table has row-level security, is in the sandbox-copy lists, and is on the account-deletion path. Every new logged command is in `logged_commands` with its Undo.
@@ -449,6 +510,9 @@ The words "reading N" point to the table "Readings on dungeon movement" at the e
 
 - **Hidden data comes first.** For M1, M2, M3, M7 and M8, the first scenario of the ticket is the leak: a player reads the Scene, the store and the log, and finds no unshown word, no row count, no answer, log line or note on a line of a trap whose row was never shown to them (SB3: the four rules, the other group, a pack update that reorders the hazards, two hazards with one name, and a public place, one case each; the trap's row joins the hidden-values canary), no true or false mark, no `suits` line, no real item name, no other player's ballot and no other player's Notes. A player of the other group finds nothing of this group's. The GM finds no ballot.
 - **The dungeon map's leaks:** a player reads the level, the suggestions, the log and an error after a refused line, and finds no plan, no state of a door beyond open or shut, no unfound secret door, no square behind one after "whole level", no number of a room that the party has not entered. Also: a level shown whole before M11, by its squares, its walls, its doors and its painted copy, also where the hidden way's door is not marked or is not in the file; `reveal_grid` with no squares, refused; a hidden way whose square misses its door; a level whose ties are not sent yet (the new field is empty); a door shut out of the players' sight; a door explored before M11 that has no kept look; a second group that never saw the door.
+- **Traps' leaks:** a player who is caught, one who is not, and one of the other group each read the Scene, the store, the log and the notices, before and after the GM opens the eye. Until then none finds the trap's name, id, row, place, kind or state, not in the alert, in a line on hit points or a status, or in an error either.
+- **Traps:** each state with each command, a refused one too (Spring on a sprung or a disarmed trap); Spring with nobody, with 0 damage, with an effect only, with typed words, on a hireling and on an animal; a request that fails half-way changes nothing; one Undo; two devices that spring at once (one result); two groups at one trap; a pack update that moves the hazard; a hazard with no `row` and one with no `kind`; an old "sprung" and an old "not sprung".
+- **The GM's statuses:** the + and the true time left are in the GM's view only, never on the player's own Player tab or its data; each kind of time; a status with its own time against the time picked in the list; a hidden time; a secret condition; Custom from typed words; the GM has a way to add a status at every commit where the circle's tap has changed.
 - **The plan and Next turn:** each stop alone and against the next one (a wall, each of the four states that do not let the party through (locked, stuck, secret, blocked), and an open and a broken door that do, the turn's feet); a split party with two plans; a door shut after the plan was drawn; a drag round a corner against a tap on the same square; a refused Next turn, and one whose connection drops, that leave the marker, the place and the clock where they were; one Undo that takes back the marker, the dark, the place, the clock and the lights, and gives back the plan; an old `spiked` door that stays open; a plan left for the next turn; Advance time with a plan waiting. Every door state with every button of SB21's table, and Block then Unblock from each.
 - **Timers and votes with a clock:** the tests set the time; none waits. The cases: a vote ended by the last ballot, by the clock, and by two devices at once (one result); a ballot after the end; a pause longer than the time left; a player who tries to pause.
 - **Rules in order get a pair of cases** where the wrong order gives another answer: the way of exploring up the chain, and a GM's override against a mark on the same place; the narrowest encounter rule; the narrowest switch; roll back's stop.
@@ -459,7 +523,7 @@ The words "reading N" point to the table "Readings on dungeon movement" at the e
 
 ## Out of Scope
 
-- The pack format and its checker, other than `exploration` and a hazard's `row` (loop 1). Rebuilding packs and cleaning old notes (loop 3).
+- The pack format and its checker, other than `exploration` and a hazard's `row` and `kind` (loop 1). Rebuilding packs and cleaning old notes (loop 3).
 - Ad-hoc encounters. The Messages button. Any change to level-up.
 - The town page's own redesign, and downtime's.
 - Charter votes, titles and the company (M8).
@@ -480,7 +544,7 @@ The words "reading N" point to the table "Readings on dungeon movement" at the e
 8. **Answered** (Francis, 2026-12-22 02:49 UTC, scn-10), the Scene's encounter steps in a settlement too: "Yes, one way everywhere", with a "Who" step there. In SB1 and SB7. The sheet named the rules in use; Francis crossed that out on 2026-12-22 at 03:47 UTC (scn-13).
 9. **Answered** (Francis, 2026-12-22 02:51 UTC, scn-11), a settlement's public places on arrival: "Yes, in settlements only". In SB3 and SB14.
 10. **Answered** (Francis, 2026-12-22 03:14 UTC, scn-12), who sets the way of exploring: "Way of exploring is only chosen manually when the location/region/area does not specify or if the gm overrides". In SB1 and SB2.
-11. **Answered** (Francis, 2026-12-22 03:47 UTC, scn-14), traps: "Springing traps is manual by gm, not automatic"; traps get a design session. In SB3.
+11. **Answered** (Francis, 2026-12-22 03:47 UTC, scn-14), traps: "Springing traps is manual by gm, not automatic"; traps get a design session. It was held the same day, 16:17 to 16:37 UTC (trp-1 to trp-10). In SB24.
 
 ### Readings to confirm (built this way unless Francis says no)
 - The sun rises at the right and sets at the left.
@@ -518,10 +582,26 @@ Francis was told readings 1 to 9 on 2026-12-22. Readings 10 to 17 come from writ
 
 **Not asked, taken as the simplest:** a hidden part with its own stair from another level counts as reachable only once the party has used that stair, or it stands in a part already reachable. "Suggest to Caller" and "Suggest to GM" are the words on the dungeon map; the other suggestion buttons keep the words of 97-P14 to P16.
 
+### Readings on traps (no word from Francis; built this way, and he can change each at sitting C)
+
+| # | Reading | Told to him |
+|---|---|---|
+| 1 | A trap's row that also hides treasure: the name opens the trap, the rest of the row opens the treasure | no |
+| 2 | A trap that the pack does not mark shows no kind | yes, 16:22 UTC; the plain mark in the ring, no |
+| 3 | "Apply to 5 people" from four people; "No one is caught" with nobody picked; ✕ leaves the trap armed | that the GM can close it with no one caught, yes |
+| 4 | A trap that today's card recorded as sprung starts as Sprung on the new Scene; "not sprung" is Armed | no |
+| 5 | Only the players of the characters who are caught get the alert | yes, 16:33 UTC |
+| 6 | The state is the trap's in the campaign, for every group | no |
+| 7 | A found secret door gives no alert: the GM shows it by hand (SB21) | no |
+
+**The pictures.** Francis approved 97-G75 and 97-P36 on a card (16:36 UTC), which said that the builders can start on the trap rulings. 97-G70 to G74 are drawn from his words and marks; they had no card of their own, so the first built pictures of them go to him at sitting C. Not drawn: a long trap text, more than eight people, 1024 px, "No one is caught".
+
 ### Order and size
 - **First:** SB1, SB2 and M1. Then SB3. Then the rest side by side where they share no file. The rows that need `SceneTime.tsx` (SB2, SB7, SB10, SB11) run one after the other, after the Scene advance loop.
 - **The dungeon map:** M10 and M11 first (PC), then SB20 with SB21 and SB22 after SB2 and SB10's Next turn, then SB23 after SB16. #1785 can go to `main` before all of them.
+- **Traps:** M12 (#1796, PC) after M1, M7 and the notices of SB14 (#1689); the pack's `kind` (#1795); then the screens (#1697), whose "+ Effect" waits for SB25's list.
+- **The GM's statuses:** the list and the + on the Player tab first, then the tap on the circle (SB25, Order rule). No migration.
 - **SB18 last.** The old Scene stays until the new one covers it, so the branch is always playable.
-- **Tickets, estimate** (written before SB20 to SB23): 18 low, 22 likely, 29 high; 9 of them are on the PC for their migration. Several rows are two tickets: the PC's database part, then the cloud's screen part.
+- **Tickets, estimate** (written before SB20 to SB25): 18 low, 22 likely, 29 high; 9 of them are on the PC for their migration. Several rows are two tickets: the PC's database part, then the cloud's screen part.
 - **The branch lives long.** It cannot merge to `main` before the packs are rebuilt, and the order says that loop 3 starts "after" this one. Read as: loop 3 starts when this loop passes sitting C on its branch, and both go live together. The driver merges `main` into the branch after each group of tickets, so that the branch does not drift.
 - **Not checked at this step:** the wireframe with a screen reader; drag on a real iPad; how the page reads with a long real place text. The first ticket of SB3 checks the last with the longest invented text.
