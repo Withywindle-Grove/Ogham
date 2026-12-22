@@ -127,27 +127,3 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-
-/* Move on (sl-1; #914): the page's one accent button, at the head's right after the rule's icons and the picture,
-   the travel icon left of the word. It keeps to one line; where the head is too narrow it wraps under the name. */
-.players-place__tools > .players-move-on {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-inline: var(--space-4);
-  white-space: nowrap;
-}
-
-/* On a phone Move on takes the whole width on its own line under the name, while the rule's icon and the picture keep
-   their place beside the name (SC2; 81-P1 head; review of PR 1056, finding 5): the tools hand their buttons to the
-   head's own row, where Move on alone wraps. */
-@media (max-width: 599px) {
-  .players-place__tools:has(> .players-move-on) {
-    display: contents;
-  }
-
-  .players-place__tools > .players-move-on {
-    flex: 1 0 100%;
-    justify-content: center;
-  }
-}

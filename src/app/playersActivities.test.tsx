@@ -2,14 +2,13 @@
 // The players' Activities (plan dec-9-the-players-scene, row P6; ruling mc-45a; frames 01-08, 01-08e, 01-08j,
 // approved 2026-11-12). Invented actions only. What it checks, in plain words:
 //   * only the actions whose rule the pack carries are listed, in the pack's order and words;
-//   * the Activities tile (SC5 of docs/specs/scene-loop.md, #915; frames 81-1, 81-5): its three states, the bare book
-//     that opens the common activities grouped as the pack groups them, the place's own activities then its Area's as
-//     buttons, the players' read of them, and none before the place is shown;
-//   * a pack with no such rules and a place with none of its own has no tile at all (01-08e);
+//   * the Adventure tile (scene-build SB14, #1683; 97-P1) opens the common activities grouped as the pack groups them
+//     (81-5), else the campaign's rules; with neither it isn't drawn;
+//   * the Activities card (SC5 of docs/specs/scene-loop.md, #915): the place's own activities then its Area's as
+//     buttons, the players' read of them, none before the place is shown, no card for a place with none;
 //   * a tap opens the rule in the rule's sheet, "Activities" over its name, the pack's words and the source;
 //   * the sheet is a reading aid: nothing on it rolls, proposes or sends (it has no button but the ✕).
-//   * on the party's page a player sees the card at the left under the place's card, and under "Somewhere new" before
-//     anything of the place is shown (d5-18); never when the pack has no such rules.
+//   * on the party's page the tile is there before anything of the place is shown too (d5-18).
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -22,6 +21,8 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
 import { activityBlocks, PlayersActivities } from './PlayersScenePage.tsx';
+import { PlayersBottomTiles } from './PlayersSceneTiles.tsx';
+import { CampaignMenuProvider } from './shellMenu.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -75,57 +76,62 @@ const SLUICE: PlayerAction = { id: 'sluice', name: 'Raise the sluice gate', grou
 const WHEEL: PlayerAction = { id: 'wheel', name: 'Climb the wheel', group: 'Other', text: 'The paddles are slick with weed.', blocks: null, source: null, chance: null };
 const TORCH: PlayerAction = { id: 'torch', name: 'Light a torch', group: 'Light', text: 'A turn to strike a light.', blocks: null, source: null, chance: null };
 
-describe('the Activities tile’s three states (SC5; 81-1)', () => {
-  // Purpose: with no common activities and none of the place's own the tile is absent, with nothing in its place.
-  it('draws nothing when there are no activities at all', () => {
-    const { container } = render(<PlayersActivities common={[]} own={[]} />);
+describe('the place’s own activities (SC5; #1683)', () => {
+  // Purpose: with none of the place's own the card is absent, with nothing in its place.
+  it('draws nothing when the place has none', () => {
+    const { container } = render(<PlayersActivities own={[]} />);
     expect(container.innerHTML).toBe('');
-    expect(screen.queryByRole('region', { name: 'Activities' })).toBeNull();
   });
 
-  // Purpose: with common activities only the tile shows the heading and the bare book, and no other button.
-  it('shows the heading and the book only, when the place has none of its own', () => {
-    render(<PlayersActivities common={[LISTEN, FORCE]} own={[]} />);
+  // Purpose: the place's own activities stand under the heading in the order given, with no way to the common ones
+  // (those are behind the Adventure tile).
+  it('shows the place’s own activities under the heading, in order', () => {
+    render(<PlayersActivities own={[SLUICE, WHEEL]} />);
     const tile = within(screen.getByRole('region', { name: 'Activities' }));
     expect(tile.getByRole('heading', { name: 'Activities' })).toBeTruthy();
-    expect(tile.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Common activities']);
-  });
-
-  // Purpose: with the place's own activities only, the buttons stand under the heading and there is no book.
-  it('shows the place’s own activities with no book when the setting has no common ones', () => {
-    render(<PlayersActivities common={[]} own={[SLUICE, WHEEL]} />);
-    const tile = within(screen.getByRole('region', { name: 'Activities' }));
-    expect(tile.queryByRole('button', { name: 'Common activities' })).toBeNull();
-    expect(tile.getAllByRole('button').map((b) => b.textContent)).toEqual(['Raise the sluice gate', 'Climb the wheel']);
-  });
-
-  // Purpose: the book comes first, beside the heading, then the place's own activities in the order given, and no
-  // "Common" button (the common ones live behind the book).
-  it('puts the book beside the heading, then the own activities in order, and no Common button', () => {
-    render(<PlayersActivities common={[LISTEN]} own={[SLUICE, WHEEL]} />);
-    const tile = within(screen.getByRole('region', { name: 'Activities' }));
-    const names = tile.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
-    expect(names).toEqual(['Common activities', 'Raise the sluice gate', 'Climb the wheel']);
-    expect(tile.queryByRole('button', { name: /^Common$/ })).toBeNull();
-    expect(tile.queryByRole('button', { name: 'Listen' })).toBeNull();
+    expect(tile.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Raise the sluice gate', 'Climb the wheel']);
   });
 
   // Purpose: a long name is shown whole, never cut (messy data; the button wraps between words in the layout check).
   it('shows a long name whole', () => {
     const long = { ...SLUICE, id: 'long', name: 'Listen at the iron-bound door of the Drowned Customs House for a while' };
-    render(<PlayersActivities common={[]} own={[long]} />);
+    render(<PlayersActivities own={[long]} />);
     expect(screen.getByRole('button', { name: long.name })).toBeTruthy();
   });
 });
 
+describe('the Adventure tile (SB14, #1683; 97-P1)', () => {
+  // Purpose: "Each tile opens what exists today": the common activities where the setting has any, else the campaign's
+  // rules; where neither can open the tile is not drawn, so no tap leads nowhere.
+  it('opens the common activities, else the campaign’s rules, and is not drawn with neither', () => {
+    const openRules = vi.fn();
+    const both = render(
+      <CampaignMenuProvider rules={openRules}>
+        <PlayersBottomTiles common={[LISTEN]} moveOn={null} />
+      </CampaignMenuProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Adventure' }));
+    expect(screen.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' })).toBeTruthy();
+    expect(openRules).not.toHaveBeenCalled();
+    both.unmount();
+    const noActivities = render(
+      <CampaignMenuProvider rules={openRules}>
+        <PlayersBottomTiles common={[]} moveOn={null} />
+      </CampaignMenuProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Adventure' }));
+    expect(openRules).toHaveBeenCalledTimes(1);
+    noActivities.unmount();
+    expect(render(<PlayersBottomTiles common={[]} moveOn={null} />).container.innerHTML).toBe('');
+  });
+});
+
 describe('the common activities’ pop-up (SC5; 81-5)', () => {
-  // Purpose: the book opens one pop-up, "What anyone can do anywhere" under "Activities", the actions grouped as the
-  // pack groups them ("Other" last), each a row.
+  // Purpose: the Adventure tile opens one pop-up, "What anyone can do anywhere" under "Activities", the actions grouped
+  // as the pack groups them ("Other" last), each a row.
   it('opens the common activities grouped as the pack groups them', () => {
-    render(<PlayersActivities common={[LISTEN, { ...SLUICE, id: 'loose' }, TORCH, FORCE]} own={[]} />);
-    const book = screen.getByRole('button', { name: 'Common activities' });
-    expect(book.getAttribute('aria-haspopup')).toBe('dialog');
-    fireEvent.click(book);
+    render(<PlayersBottomTiles common={[LISTEN, { ...SLUICE, id: 'loose' }, TORCH, FORCE]} moveOn={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adventure' }));
     const popUp = within(screen.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' }));
     expect(popUp.getByText('Activities')).toBeTruthy();
     expect(popUp.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Doors', 'Light', 'Other']);
@@ -134,8 +140,8 @@ describe('the common activities’ pop-up (SC5; 81-5)', () => {
 
   // Purpose: a row opens that activity's words over the pop-up; closing the words leaves the pop-up open.
   it('opens a row’s words over the pop-up, and closing them goes back to the list', () => {
-    render(<PlayersActivities common={[LISTEN, FORCE]} own={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Common activities' }));
+    render(<PlayersBottomTiles common={[LISTEN, FORCE]} moveOn={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Adventure' }));
     fireEvent.click(screen.getByRole('button', { name: /Force a door/ }));
     const sheet = within(screen.getByRole('dialog', { name: 'Force a door' }));
     expect(sheet.getByText('A stuck door may be forced by one character at a time.')).toBeTruthy();
@@ -173,7 +179,7 @@ describe('an activity’s rule (P6; 01-08j)', () => {
   // Purpose: a tap opens the rule in the rule's sheet: "Activities" over the name, the pack's words as paragraphs, and
   // the source as the setting's.
   it('opens the rule with its words and its source', () => {
-    render(<PlayersActivities common={[]} own={[LISTEN, FORCE]} />);
+    render(<PlayersActivities own={[LISTEN, FORCE]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Force a door' }));
     const sheet = within(screen.getByRole('dialog', { name: 'Force a door' }));
     expect(sheet.getByText('Activities')).toBeTruthy();
@@ -184,7 +190,7 @@ describe('an activity’s rule (P6; 01-08j)', () => {
 
   // Purpose: the sheet is a reading aid: no button to roll, propose or send, only the ✕, which closes it.
   it('has no button but the ✕, which closes it', () => {
-    render(<PlayersActivities common={[]} own={[FORCE]} />);
+    render(<PlayersActivities own={[FORCE]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Force a door' }));
     const dialog = screen.getByRole('dialog', { name: 'Force a door' });
     const buttons = within(dialog).getAllByRole('button');
@@ -222,7 +228,7 @@ describe('an activity’s rule set out in blocks (d5-16; 01-08j)', () => {
   // Purpose: a rule in blocks is set out block by block on its sheet: the paragraphs, the titled table under its
   // column headings, the bold lead-in, then the source as the setting's (01-08j).
   it('sets the rule out block by block', () => {
-    render(<PlayersActivities common={[]} own={[FORCE_BLOCKS]} />);
+    render(<PlayersActivities own={[FORCE_BLOCKS]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Force a door' }));
     const sheet = within(screen.getByRole('dialog', { name: 'Force a door' }));
     expect(sheet.getByText('A stuck door may be forced by one character at a time.')).toBeTruthy();
@@ -288,23 +294,16 @@ const ACTIONS = [
   { id: 'force', name: 'Force a door', group: 'Doors', text: 'Shoulder it. Each try takes a turn and is loud.' },
 ];
 
-const column = (container: HTMLElement, side: 'left' | 'right') => container.querySelector<HTMLElement>(`.players-page__column[data-column="${side}"]`)!;
-
-describe('Activities on the players’ page (P6; PL1, PL2)', () => {
-  // Purpose (PL1, PL5): once something of the place is shown, the card stands at the left under the place's card,
-  // with the actions that carry rule text in the pack's order, and a tap opens the rule.
-  it('stands at the left under the place once something is shown, and opens a rule', async () => {
+describe('Adventure on the players’ page (SB14, #1683)', () => {
+  // Purpose: the tile opens the actions that carry rule text in the pack's order, and a tap opens the rule. A place
+  // made in play has no pack entry, so there is no card of its own activities.
+  it('opens the setting’s activities, and a rule of theirs', async () => {
     const t = await table(ACTIONS);
     await t.showFirst();
-    const { container } = t.open();
-    const card = await screen.findByRole('region', { name: 'Activities' });
-    const left = column(container, 'left');
-    expect(left.contains(card)).toBe(true);
-    const place = within(left).getByRole('heading', { name: PLACE });
-    expect(place.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // A place made in play has no pack entry, so none of its own: the book alone (SC5).
-    expect(within(card).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Common activities']);
-    fireEvent.click(within(card).getByRole('button', { name: 'Common activities' }));
+    t.open();
+    await screen.findByRole('heading', { name: PLACE });
+    expect(screen.queryByRole('region', { name: 'Activities' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Adventure' }));
     const popUp = within(screen.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' }));
     expect(popUp.getAllByRole('button', { name: /Listen|Force a door|Wave a lantern/ }).map((b) => b.textContent)).toEqual(['Listen', 'Force a door']);
     fireEvent.click(popUp.getByRole('button', { name: /Listen/ }));
@@ -313,27 +312,25 @@ describe('Activities on the players’ page (P6; PL1, PL2)', () => {
     expect(sheet.getByText('From your setting: Fen Rules, p. 87')).toBeTruthy();
   });
 
-  // Purpose (d5-18, 2026-11-20): before anything of the place is shown the card is there too, at the left under
-  // "Somewhere new": Activities belong to the setting, not the place, so it never blinks away at a new Location.
-  it('stands under "Somewhere new" before anything of the place is shown', async () => {
+  // Purpose (d5-18): before anything of the place is shown the tile is there too: the activities belong to the setting,
+  // not the place, so it never blinks away at a new Location.
+  it('is there before anything of the place is shown', async () => {
     const t = await table(ACTIONS);
     const { container } = t.open();
-    const card = await screen.findByRole('region', { name: 'Activities' });
-    const left = column(container, 'left');
-    expect(left.contains(card)).toBe(true);
-    const somewhere = within(left).getByRole('heading', { name: 'Somewhere new' });
-    expect(somewhere.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Adventure' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
     expect(container.textContent).not.toContain(PLACE);
   });
 
-  // Purpose (01-08e): a pack whose actions carry no rule text gives no block, with nothing in its place.
+  // Purpose (01-08e; #1683 "A tile with nothing behind it yet is not drawn"): a pack whose actions carry no rule text,
+  // and no way to the campaign's rules, gives no tile, with nothing in its place.
   it('is absent when the pack carries no rules for any action', async () => {
     const t = await table([{ id: 'wave', name: 'Wave a lantern', group: 'Light' }]);
     await t.showFirst();
     t.open();
     await screen.findByRole('heading', { name: PLACE });
     await screen.findByRole('heading', { name: 'Marching order' });
-    expect(screen.queryByRole('region', { name: 'Activities' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Adventure' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Activities' })).toBeNull();
   });
 });
@@ -413,7 +410,7 @@ describe('a place’s own activities on the players’ page (#915; SC5, sb-2)', 
     t.open();
     const tile = await screen.findByRole('region', { name: 'Activities' });
     await within(tile).findByRole('button', { name: 'Raise the sluice gate' });
-    expect(within(tile).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Common activities', 'Raise the sluice gate', 'Climb the wheel', 'Ring the drowned bell']);
+    expect(within(tile).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Raise the sluice gate', 'Climb the wheel', 'Ring the drowned bell']);
     expect(within(tile).queryByRole('button', { name: 'Wade the fen' })).toBeNull();
     fireEvent.click(within(tile).getByRole('button', { name: 'Ring the drowned bell' }));
     expect(within(screen.getByRole('dialog', { name: 'Ring the drowned bell' })).getByText('Far off, something answers.')).toBeTruthy();

@@ -4,7 +4,7 @@
 //
 // Reads the players' ways (`campaign_ways_on` through `loadWaysOn`), which sends nothing a player may not have: no
 // hidden way, no unshown far end's name, no obstacle, no pack id, and no way at all before something of the place the
-// group is at has been shown to it (mc-28b). Move on beside the place's name opens the sheet of ways, the GM's sheet
+// group is at has been shown to it (mc-28b). Move on, a tile of the page's bottom row (SB14, #1683), opens the sheet of ways, the GM's sheet
 // less its two GM rows. A tap moves nothing: the caller's tap asks the GM (request.send, kind `moveOn`; no toast, the
 // player's "Sent to the GM" card shows it, with Cancel, and the log keeps its Undo: page 92 part 2, nfg-7h);
 // another player's tap says who the caller is; with no caller, that the GM chooses one (sb-1); in the GM's view as a
@@ -19,6 +19,7 @@ import { moveOnPromptOf } from '../modules/requests/moveOnAsk.ts';
 import { sendRequest } from '../modules/requests/requests.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StepIcon } from '../ui/icons.tsx';
+import { RaisedTile } from '../ui/RaisedTile.tsx';
 import { AreaRows, DestinationRow } from '../ui/MoveOnParts.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -106,9 +107,26 @@ export interface MoveOnCaller {
 
 type Told = { kind: 'caller'; name: string } | { kind: 'none' } | { kind: 'view' } | null;
 
+export interface PlayersMoveOnProps {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  read: WaysRead;
+  group: number;
+  /** Where the party is, as the place's tile names it; null before anything of it is shown. */
+  here: string | null;
+  caller: MoveOnCaller | null;
+  /** The GM's view as a player: a tap sends nothing. */
+  viewing?: boolean;
+  /** The screen's Error line shows over the Scene: the failed read's row is left out (P8 #731 ⚑2). */
+  lineAbove?: boolean;
+  /** The screen's one accent: false while something else holds it (a prompt in the slot), where the tile is plain. */
+  accent?: boolean;
+}
+
 /**
- * Move on for players (SC2; 81-1 head, 81-2): the accent with the footprints, beside the place's name on its tile
- * (full width under the name on a phone). A tap opens "From <here>, where to?" over "Move on": a row a destination,
+ * Move on for players (SC2, 81-2; scene-build SB14, 97-P1): the accent tile with the footprints, the last of the
+ * page's bottom row, two tiles wide where the row has room. A tap opens "From <here>, where to?" over "Move on": a row a destination,
  * its place as players read it ("4. Unexplored", its way under it; its name once explored), its ways as way buttons
  * with their times, headed by Area where the ways lead into more than one; no "Somewhere else" and no "End
  * expedition" (the GM's rows). While the first read is out, still bars; a failed read says so with Try again, keeping
@@ -127,25 +145,7 @@ export function PlayersMoveOn({
   viewing = false,
   lineAbove = false,
   accent = true,
-}: {
-  db: Db;
-  user: CurrentUser;
-  campaignId: string;
-  read: WaysRead;
-  group: number;
-  /** Where the party is, as the place's tile names it; null before anything of it is shown. */
-  here: string | null;
-  caller: MoveOnCaller | null;
-  /** The GM's view as a player: a tap sends nothing. */
-  viewing?: boolean;
-  /** The screen's Error line shows over the Scene: the failed read's row is left out (P8 #731 ⚑2). */
-  lineAbove?: boolean;
-  /**
-   * The screen's one accent: false while something else holds it (a prompt in the slot) and on a split player's
-   * second card, where Move on is plain (review of PR 1056, finding 2).
-   */
-  accent?: boolean;
-}) {
+}: PlayersMoveOnProps) {
   const show = useToast();
   const [open, setOpen] = useState(false);
   const [told, setTold] = useState<Told>(null);
@@ -179,10 +179,7 @@ export function PlayersMoveOn({
   const failed = read.failed && !lineAbove;
   return (
     <>
-      <button type="button" className={`${accent ? 'button-primary' : 'button-secondary'} players-move-on`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <StepIcon name="travel" size={20} />
-        Move on
-      </button>
+      <RaisedTile look={accent ? 'accent' : 'quiet'} icon={<StepIcon name="travel" size={56} />} word="Move on" wide onClick={() => setOpen(true)} />
       {open && (
         <Dialog label={here ? `From ${here}, where to?` : 'Where to?'} over="Move on" onClose={() => setOpen(false)} wide>
           {read.ways === null ? (

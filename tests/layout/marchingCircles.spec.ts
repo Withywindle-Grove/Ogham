@@ -34,10 +34,14 @@ async function openPlayerScene(page: Page, more = '') {
 const file = (page: Page) => page.getByRole('list', { name: 'Marching order, front to back' });
 /** The names in the file, front first. */
 const names = (page: Page) => file(page).locator('.party-circle').evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? '').split(/[,.]/)[0]!));
-/** "Edit marching order", opened by keyboard: it is out of sight until it has the focus. */
+/** A player's "Edit marching order", the one item of the top row's ⋯ (#1683). */
 async function pressEdit(page: Page) {
-  await page.locator('section.marching').getByRole('button', { name: 'Edit marching order' }).focus();
-  await page.keyboard.press('Enter');
+  // The Scene's ⋯ menu, not the Scene tab.
+  // eslint-disable-next-line tome/layout-open-tab
+  await page.getByRole('button', { name: 'Scene options' }).click();
+  const edit = page.getByRole('button', { name: 'Edit marching order' });
+  await expect(edit).toBeEnabled();
+  await edit.click();
 }
 
 for (const size of [
@@ -103,7 +107,6 @@ for (const size of [
       test('with players reordering off, a player\'s try opens a pop-up that says why', async ({ page }) => {
         await openPlayerScene(page, '&reorder=off');
         const before = await names(page);
-        await expect(page.locator('section.marching').getByRole('button', { name: 'Edit marching order' })).toBeEnabled();
         await pressEdit(page);
         const popUp = page.getByRole('dialog', { name: "Can't move them now" });
         await expect(popUp).toBeVisible();

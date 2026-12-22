@@ -287,6 +287,11 @@ body:has(.creation-step__bar--app) .top-row__back {
 }
 
 /* Outside a campaign's messaging (the gallery) Messages draws nothing: no empty ring. */
+/* The players' Scene's ⋯, put here by its page (#1683): the slot adds no box of its own. */
+.top-row__scene-menu {
+  display: contents;
+}
+
 .top-row__group:empty {
   display: none;
 }

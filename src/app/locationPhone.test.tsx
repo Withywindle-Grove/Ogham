@@ -4,8 +4,8 @@
 // Mirewalk rules:
 //   the empty state reads "Where are we?" with Set place (never "Somewhere unnamed"), and Set place opens Where now?;
 //   on a phone (375 px) in a wilderness day the GM's place page is one open column with Move on above the tab bar (5b,
-//   frame 4c, which replaced the GM's Open card); a player's place is still an Open card that opens a sheet;
-//   a player's sheet holds only what the GM shows their group: no hidden piece, no hidden picture.
+//   frame 4c, which replaced the GM's Open card); a player's place is a card in the page (#1683);
+//   a player's card holds only what the GM shows their group: no hidden piece, no hidden picture.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
@@ -204,9 +204,10 @@ describe('The phone sheet (bq-4, S7)', () => {
     expect(screen.queryByRole('button', { name: /^Moss Landing:/ })).toBeNull();
   });
 
-  // Purpose: a player's sheet at 375 px holds only what the GM shows their group: the shown piece, never the hidden
-  // piece or the hidden picture; with nothing shown there is no card at all.
-  it("a player's sheet shows only the shown piece: no hidden piece, no hidden picture", async () => {
+  // Purpose: a player's place card at 375 px (in the page since #1683, with no sheet to open) holds only what the GM
+  // shows their group: the shown piece, never the hidden piece or the hidden picture; with nothing shown it reads
+  // "Somewhere new" and never the place's name.
+  it("a player's place card shows only the shown piece: no hidden piece, no hidden picture", async () => {
     windowOf(375);
     const { gm, sam } = table();
     let user = await openScene(gm, true);
@@ -216,10 +217,11 @@ describe('The phone sheet (bq-4, S7)', () => {
     for (const text of ['A jetty, rotten', 'A sunken chest under the jetty']) await sheet.findByRole('button', { name: `Edit piece: ${text}` });
     await sheet.findByRole('button', { name: 'Show players the picture' });
 
-    // Nothing shown yet: the player has no place card.
+    // Nothing shown yet: the player's card names no place.
     await openScene(sam, false);
     await screen.findByRole('list', { name: 'Marching order, front to back' });
-    expect(screen.queryByRole('button', { name: /^Where you are/ })).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
+    expect(screen.queryByText(/Moss Landing|jetty/)).toBeNull();
 
     // The GM shows the jetty only.
     user = await openScene(gm, false, true);
@@ -228,15 +230,12 @@ describe('The phone sheet (bq-4, S7)', () => {
     await user.click(within(jetty).getByRole('button', { name: 'Show players' }));
     await waitFor(() => expect(world.tables.piece_shows.some((s) => s.shown === true && !s.undone)).toBe(true));
 
-    user = await openScene(sam, false);
-    await user.click(await screen.findByRole('button', { name: 'Where you are: Moss Landing, A jetty, rotten' }));
-    const mine = within(await screen.findByRole('dialog', { name: 'Where you are' }));
+    await openScene(sam, false);
+    const mine = within(await screen.findByRole('region', { name: 'Where you are: Moss Landing' }));
     expect(mine.getByRole('heading', { name: 'Moss Landing' })).toBeTruthy();
     expect(mine.getByText('A jetty, rotten')).toBeTruthy();
     expect(screen.queryByText(/sunken chest/)).toBeNull();
     expect(screen.queryByRole('button', { name: /picture/ })).toBeNull();
     expect(screen.queryByRole('img', { name: /picture/ })).toBeNull();
-    await user.click(mine.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Where you are' })).toBeNull());
   });
 });

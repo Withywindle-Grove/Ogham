@@ -1,32 +1,89 @@
-/* The players' Scene under its top: the page's structure (plan dec-9-the-players-scene, P1; page 18 of the December
-   mockups, PL1, PL2, PL5, PL5b, PL9, approved 2026-11-14). Tokens only. Drawn inside `.book-faces` (st-8): headings
+/* The players' Scene (scene-build SB14; #1683; 97-P1, 97-Q1). Tokens only. Drawn inside `.book-faces` (st-8): headings
    take the book's face through --font-heading. */
+
+/* The page stands on the page's own ground: today's tinted box round the Scene's time part goes with it. */
+.time-strip:has(.players-page) {
+  padding: 0;
+  background: none;
+}
+
+/* One column, a phone: the areas in their own order. Each brings the space under it, so an empty one leaves none. */
 .players-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   min-width: 0;
 }
 
-/* Two columns of one width (PL1) from 768 px, a tablet held upright: there each column is at least as wide as a
-   phone's page, so today's parts sit in it as they do on a phone (narrower, the marching order's heading breaks inside
-   a word). Under it one column, the left column first and the right after it (PL5, PL5b). */
-@media (min-width: 768px) {
-  .players-page {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
+.players-page__area {
+  min-width: 0;
+  margin-block-end: var(--space-3);
 }
 
-/* Each column is a tile grid (la-7; LA6; 79-12): four columns, 12 px apart, two on a phone (TileGrid.css). Its tiles
-   start at the column's top; a row that is not a tile (Split party) spans the column. */
-.players-page__column {
+.players-page__area:empty {
+  display: none;
+}
+
+.players-page__area.tile-grid {
   align-content: start;
 }
 
-/* The column sets the space between its parts: today's parts bring no outer space of their own into it. */
-.players-page__column > * {
+/* A tablet held upright: the top row, the card, the marching order, the bottom row (97-U1). The map comes last until it
+   is a tile of the top row (#1676). */
+@media (min-width: 600px) {
+  .players-page__area[data-area='card'] {
+    order: 1;
+  }
+
+  .players-page__area[data-area='marching'] {
+    order: 2;
+  }
+
+  .players-page__area[data-area='bottom'] {
+    order: 3;
+  }
+
+  .players-page__area[data-area='map'] {
+    order: 4;
+  }
+}
+
+/* Two columns, 7 to 5 (97-P1). The card's height falls in the last row, so it never stretches the right column's. */
+@media (min-width: 1024px) {
+  .players-page {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: repeat(4, auto) 1fr;
+    column-gap: var(--space-3);
+  }
+
+  .players-page__area {
+    grid-column: 2;
+  }
+
+  .players-page__area[data-area='card'] {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .players-page__area[data-area='top'] {
+    grid-row: 1;
+  }
+
+  .players-page__area[data-area='map'] {
+    grid-row: 2;
+  }
+
+  .players-page__area[data-area='marching'] {
+    grid-row: 3;
+  }
+
+  .players-page__area[data-area='bottom'] {
+    grid-row: 4;
+  }
+}
+
+/* The areas set the space between their parts: today's parts bring no outer space of their own. */
+.players-page__area > * {
   margin-block: 0;
 }
 
@@ -35,14 +92,23 @@
   min-width: 0;
 }
 
-/* The tile grid on a tinted ground (06, Tile grid, "on a tinted ground"): the Scene stands in the band's tinted panel
-   (`.time-strip`), the static tile's own tint, so a static tile here takes the sheet and a hairline edge, a step
-   apart from the panel in light and in dark (where the tint and the sheet are a step apart only by the edge). The
-   outlined tile keeps its own look. */
-.players-page__column > .tile:not(.tile--outlined),
-.players-facts > .tile:not(.tile--outlined) {
-  border: var(--line-hair) solid var(--rule);
-  background: var(--sheet);
+/* The cards, the map and the marching order lift off the page as its tiles do (RaisedTile). */
+.players-page__area > .tile,
+.players-facts > .tile,
+.players-page .marching {
+  border: 0;
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+}
+
+/* The map's own card is the lifted one: no second edge inside it. */
+.players-page__map > .players-page__card:has(> .map-card) {
+  padding: 0;
+}
+
+.players-page__map .map-card {
+  border: 0;
+  background: none;
 }
 
 /* A card in its tile (la-7): the tile gives the tint and the corner; the card its padding and the space between its
@@ -133,47 +199,9 @@
   line-height: var(--line-heading);
 }
 
-.players-page__hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-}
-
-/* Activities (P6; 01-08, PL1, PL5): the buttons in a row that wraps, the 8 px gap between them; each the book mark
-   beside its name, the height of the screen's other large buttons. A long name wraps inside its button between words,
-   never past the card's edge, the mark keeping its size. */
-/* The Activities tile's head (SC5; 81-1): the heading, then the bare open book (no box, no fill; 44 px target). */
-.players-activities__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.players-activities__head > .players-page__heading {
-  margin: 0;
-}
-
-.players-activities__book {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.players-activities__book:active {
-  background: var(--tint);
-}
-
+/* The place's own activities (P6; 01-08): the buttons in a row that wraps, the 8 px gap between them; each the book mark
+   beside its name. A long name wraps inside its button between words, never past the card's edge, the mark keeping its
+   size. */
 .players-activities {
   min-width: 0;
 }
@@ -205,28 +233,16 @@
   flex: none;
 }
 
-/* Where the map will stand (PL2): a dashed frame of the map card's proportions, its one line in the middle. */
-.players-page__no-map {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  aspect-ratio: 6 / 5;
-  padding: var(--space-3);
-  border: var(--line-control) dashed var(--control);
-  text-align: center;
-}
-
 /* The facts' group stands across the column as a grid of its own, on the same four columns. */
 .players-facts {
   grid-column: 1 / -1;
 }
 
-/* The band's facts as tiles (la-7; 79-12): the weather and the light are the band's own fact buttons, each filling its
-   tile (the button is the tile's edge and ground, so the tile adds none). */
+/* Before a session runs the facts are the band's own fact buttons, each filling its tile (the button is the tile's edge
+   and ground, so the tile adds none). */
 .players-facts > .tile.players-facts__fact {
-  border: 0;
   background: none;
+  box-shadow: none;
 }
 
 .players-facts__fact > .scene-fact {
@@ -258,14 +274,6 @@
 .players-facts__line-label {
   color: var(--ink);
   font-weight: var(--weight-bold);
-}
-
-/* Campaign Rules (sl-12; 81-1): the one button of the tile beside the caller's, across the tile, the scales beside the
-   word as in a button group (la-4); the words wrap on a narrow tile rather than run past its edge. */
-.players-rules__campaign {
-  flex-direction: row;
-  gap: var(--space-2);
-  white-space: normal;
 }
 
 /* Rest due (sl-2; 81-1 R): at the turn tile's foot, "▲ Rest due now" (its pop-up as the Rest line's) and the Rest

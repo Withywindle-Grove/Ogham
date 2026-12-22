@@ -36,7 +36,7 @@ for (const size of SIZES) {
       // Purpose 1 (82-13 C): the glowing button in the turn tile, the weather's icon, and the button after Ready.
       test('82-13 C: "What do you do?" glows in the turn tile; after Ready it reads "Search, ready"', async ({ page }) => {
         await page.goto('/layout.html?playerTurn=tile');
-        const tile = page.locator('[data-column="left"] .players-facts__time');
+        const tile = page.locator('.players-facts__time').first();
         await tile.waitFor();
         await page.evaluate(() => document.fonts.ready);
         const button = tile.getByRole('button', { name: 'What do you do?' });
@@ -45,13 +45,13 @@ for (const size of SIZES) {
         const frame = await box(tile);
         expect(b.height).toBeGreaterThanOrEqual(44);
         expect(b.x + b.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
-        await expect(page.locator('[data-column="left"] .scene-fact--weather .scene-fact__icon svg')).toHaveCount(1);
+        await expect(page.getByRole('button', { name: 'Weather: Drizzle' }).locator('svg')).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/82-13c-turn-button-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
 
         await page.goto('/layout.html?playerTurn=ready');
-        const ready = page.locator('[data-column="left"] .players-facts__time').getByRole('button', { name: 'Search, ready' });
+        const ready = page.locator('.players-facts__time').first().getByRole('button', { name: 'Search, ready' });
         await expect(ready).toBeVisible();
         await expect(ready).not.toHaveClass(/turn-actions__button--glow/);
         await page.screenshot({ path: `test-results/layout-screens/82-13c-turn-ready-${size.name}-${scheme}.png`, fullPage: true });
@@ -77,7 +77,7 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
         // Ready with nothing chosen: from the tile, a fresh sheet.
         await page.goto('/layout.html?playerTurn=tile');
-        await page.locator('[data-column="left"]').getByRole('button', { name: 'What do you do?' }).click();
+        await page.locator('.players-facts__time').first().getByRole('button', { name: 'What do you do?' }).click();
         await page.getByRole('dialog', { name: /What do you do\?/ }).getByRole('button', { name: 'Ready' }).click();
         // The refusal opens from Ready itself (92-T, a refusal while its button shows), not a centred pop-up.
         await expect(page.locator('.button-tip').getByText('Pick an action first')).toBeVisible();
@@ -102,10 +102,11 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
 
         await page.goto('/layout.html?playerTurn=tile');
-        await expect(page.locator('[data-column="right"] .turn-actions__button')).toHaveCount(2);
+        await expect(page.locator('.players-facts__time').nth(1).locator('.turn-actions__button')).toHaveCount(2);
 
         await page.goto('/layout.html?playerTurn=icons');
-        await expect(page.locator('.scene-fact--weather .scene-fact__icon svg')).toHaveCount(8);
+        // The seven icons, and the plain cloud where the pack names none.
+        await expect(page.getByRole('button', { name: /^Weather: / }).locator('svg')).toHaveCount(8);
         await page.screenshot({ path: `test-results/layout-screens/weather-icons-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
       });

@@ -6,6 +6,7 @@
   padding-top: var(--space-3);
   border-top: var(--line-hair) solid var(--rule);
   min-width: 0;
+  container: travel / inline-size;
 }
 
 .travel__head {
@@ -118,7 +119,8 @@
 }
 
 /* The players' one button group (M5b step 3; docs/06 "Wilderness on Scene"): the activities by name and Force march,
-   laid out evenly by count: 2 columns on a phone, 3 on a tablet, an odd last button centred. Long names wrap. */
+   laid out evenly by count: 2 columns on a phone, 3 on a tablet, an odd last button centred. Long names wrap. The card's
+   own width decides, not the screen's: beside the tiles (#1683) a tablet's card is as narrow as a phone's row needs. */
 .travel__buttons--group {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -151,10 +153,10 @@
   width: calc(50% - var(--space-1));
 }
 
-/* On a phone, Force march and its ⓘ take the row's whole width (review 5 of PR 1443, Important 1): in half a row, with
+/* In a narrow card, Force march and its ⓘ take the row's whole width (review 5 of PR 1443, Important 1): in half a row, with
    the run icon (#1133 C-12), its words broke inside a word. :nth-child(n) ties with the odd-last-button rule above and
    wins by coming after it. An activity left alone on the row before it stands centred, as an odd last button does. */
-@media (max-width: 719.98px) {
+@container travel (max-width: 719.98px) {
   .travel__buttons--group > .travel__button-with-info:nth-child(n) {
     grid-column: 1 / -1;
     justify-self: stretch;
@@ -168,7 +170,7 @@
   }
 }
 
-@media (min-width: 720px) {
+@container travel (min-width: 720px) {
   .travel__buttons--group {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

@@ -640,7 +640,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=player&restDue=1');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
       await openTab(page, 'Scene');
-      await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Rest: Rest due/ })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'The time' }).getByRole('button', { name: /^Rest: Rest due/ })).toBeVisible();
       await expect(page.locator('.players-facts__time').getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
       // SC-g6-2 (2026-11-03): the group has no light. Circles only (#1128): no words on a circle, so each circle's label
       // says "no light" (what a screen reader hears), and the circle writes nothing beside it.
@@ -1416,15 +1416,11 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The players' side: the shown place as an Open card, its sheet with the description shown (phone); on the page
-    // on a tablet.
-    name: 'player-location-sheet',
+    // The players' side: the shown place's card in the page with its description, on a phone too (#1683).
+    name: 'player-location-card',
     open: async (page) => {
       await openFenTrek(page, 'player', /The Long Fen Road/);
-      if (page.viewportSize()!.width < 600) {
-        await page.getByRole('button', { name: /^Where you are: Heron Rise/ }).click();
-        await expect(page.getByRole('dialog', { name: 'Where you are' }).getByText(/grey herons/)).toBeVisible();
-      } else await expect(page.getByRole('region', { name: 'Where you are' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Where you are: Heron Rise' }).getByText(/grey herons/)).toBeVisible();
     },
   },
   {
