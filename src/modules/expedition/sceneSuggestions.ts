@@ -74,7 +74,7 @@ const undoneLine: LogSentence = (entry, words) => {
 };
 
 /** The player's own character in play in the campaign: who may suggest, and who is the caller. */
-const playsAs = (user: CurrentUser, campaignId: string, as: CharacterRef | null): boolean =>
+export const playsAs = (user: CurrentUser, campaignId: string, as: CharacterRef | null): boolean =>
   isPlayerOf(user, { campaignId }) && as !== null && as.campaignId === campaignId && as.ownerType === 'user' && as.ownerUserId === user.id && as.approval === 'approved' && !as.archived;
 
 /** What the database reads of a suggestion: its fields and nothing else. */

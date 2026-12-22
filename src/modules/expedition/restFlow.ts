@@ -4,13 +4,15 @@
 // each character answers Rest or Push on (or is still waiting); the GM's Next turn applies the answers in the same
 // request as the clock's move (resting counts as rest; Push on and unanswered get the pack's condition, stacked),
 // restarts the countdown and writes one log line. A character who pushed on keeps "Rest due · you pushed on" on their
-// strip until they rest. The pure part (who is in which flow, the marker's words, what Next turn sends) and the two
-// commands (answer, call) live here.
-import { defineCommand, fromError, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+// strip until they rest. The pure part (who is in which flow, the marker's words, what Next turn sends) and the three
+// commands (answer, call, answer for the whole group) live here.
+import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { mayChangeStatus, restStoreChange, toCharacterRest, type CharacterRest, type Condition } from './statusPlay.ts';
+import type { CharacterRef } from '../characters/commands.ts';
 import { dueStep } from './clock.ts';
 import { answerRestSentence, callRestSentence } from './clockLog.ts';
+import { playsAs } from './sceneSuggestions.ts';
 
 /** What a character answered for the rest under way. */
 export type RestAnswer = 'resting' | 'pushing' | 'waiting';
@@ -228,7 +230,29 @@ export const callRest = defineCommand({
   run: (db, _user, input) => restRows(db.rpc('call_rest', { actor: input.character.id })),
 });
 
+/** Whose rest one answer is for: a group, and the caller's character (null: the group has none, or the GM answers). */
+export interface GroupRestTarget {
+  campaignId: string;
+  group: number;
+  caller: CharacterRef | null;
+}
+
+/**
+ * Rest or Push on for everyone in the group, in one answer (#1662; docs/specs/scene-build.md, SB11): the caller's player,
+ * or the GM. The database checks that they play the caller of that group now, and that an expedition is open. Each
+ * character's own rest is written, so the log line is the answer's own. Answers the rests it changed.
+ */
+export const answerGroupRest = defineCommand({
+  name: 'rest.answerGroup',
+  describe: answerRestSentence,
+  log: 'verbose',
+  target: (input: { target: GroupRestTarget; answer: 'rest' | 'push' }) => input.target,
+  allowed: (user: CurrentUser, { campaignId, caller }: GroupRestTarget) => isGm(user, campaignId) || playsAs(user, campaignId, caller),
+  wrote: (_input, rests: CharacterRest[]): ChangeTarget | null => (rests[0] ? { table: 'character_rests', id: rests[0].id } : null),
+  run: (db, _user, input) => restRows(db.rpc('answer_group_rest', { campaign: input.target.campaignId, group_no: input.target.group, answer: input.answer })),
+});
+
 /** The rest payload as the database takes it. */
 export const restArg = (rest: RestApply): Json => rest as unknown as Json;
 
-export const REST_COMMANDS = [answerRest, callRest] as const;
+export const REST_COMMANDS = [answerRest, callRest, answerGroupRest] as const;

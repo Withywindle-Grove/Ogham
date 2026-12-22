@@ -23,7 +23,7 @@ import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWor
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
-import { endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
+import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
@@ -825,6 +825,12 @@ export function createFakeDb(): FakeWorld {
       .filter((e) => e.id === picked.id || (picked.request_id && e.request_id === picked.request_id && e.actor_user_id === picked.actor_user_id))
       .sort((a, b) => Number(b.seq) - Number(a.seq));
     const rowOf = (e: Row) => tables[e.target_table as (typeof LOGGED)[number]].find((r) => (r.id ?? r.actor_id) === e.target_id);
+    // A group's one answer (#1662): the player who gave it, while they are the caller of everyone it was for.
+    // mirrors: private.undo_group_rest from 20261223185000_m6_1662_group_rest.sql
+    if (picked.type === 'rest.answerGroup' && !picked.reverts_event_id && !gm) {
+      const theirs = changes.every((e) => e.target_table === 'character_rests' && callerOf(tables, picked.campaign_id, groupNumberOf(rowOf(e)?.actor_id)) === user);
+      if (!theirs) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+    }
     // Like private.coin_action_lines (the lead, 2026-11-13): an Undo of a coin line can't itself be undone. The GM reads
     // why; a player picking their own reversal gets the plain refusal, as the database's own path gives them.
     if (picked.target_table === 'purses' && picked.reverts_event_id) {
@@ -4050,6 +4056,23 @@ export function createFakeDb(): FakeWorld {
       }
       return { data: touched.map((r) => ({ ...r })), error: null };
     },
+    // The group's one answer (M6 of the Scene build, #1662): the caller's player, or the GM, for everyone in play in it.
+    // mirrors: public.answer_group_rest from 20261223185000_m6_1662_group_rest.sql
+    answer_group_rest: ({ campaign, group_no, answer }, tag) => {
+      withRestRows();
+      const done = requestTargets('character_rests', tag);
+      if (done.length > 0) return { data: tables.character_rests.filter((r) => done.includes(r.id)).map((r) => ({ ...r })), error: null };
+      const group = Number(group_no);
+      if (!isGmOf(campaign) && !(me() !== null && isMemberOf(campaign) && callerOf(tables, campaign, group) === me())) return refused("You don't have permission to do that.");
+      if (answer !== 'rest' && answer !== 'push') return plain('Rest, or push on?');
+      if (!tables.expeditions.some((x) => x.campaign_id === campaign && x.ended_at === null && !x.undone)) return plain('Resting counts during an expedition. Start one first.');
+      const mates = new Set(activeIn(campaign).filter((a) => groupNumberOf(a.id) === group).map((a) => a.id));
+      if (mates.size === 0) return plain('Nobody is in that group.');
+      const now = clockNow(campaign);
+      const changed = tables.character_rests.filter((r) => mates.has(r.actor_id) && (answer === 'rest' ? r.chosen_at : r.pushing_at) === null);
+      for (const r of changed) changeRow('character_rests', r, { chosen_at: answer === 'rest' ? now : null, pushing_at: answer === 'push' ? now : null }, tag);
+      return { data: changed.map((r) => ({ ...r })), error: null };
+    },
     call_rest: (args, tag) => {
       withRestRows();
       const done = requestTargets('character_rests', tag);
@@ -5676,6 +5699,13 @@ export function createFakeDb(): FakeWorld {
       if (typeof place_name === 'string' && place_name.trim().length > 200) return plain("A place's name is at most 200 characters.");
       tables.expeditions.push(row);
       log('expeditions', null, structuredClone(row), tag);
+      // No answer, and no called rest, outlives its expedition (#1517, #1662).
+      // mirrors: private.clear_rest_answers from 20261223185000_m6_1662_group_rest.sql
+      for (const r of tables.character_rests) {
+        if (r.campaign_id === campaign && [r.chosen_at, r.pushing_at, r.called_at, r.called_by].some((v) => v !== null)) {
+          changeRow('character_rests', r, { chosen_at: null, pushing_at: null, called_at: null, called_by: null }, tag);
+        }
+      }
       // Like the database (M5 step 10, DG1): the optional place, the GM's alone.
       if (typeof place_name === 'string' && place_name.trim()) {
         const place: Row = { id: newId('place'), campaign_id: campaign, expedition_id: row.id, name: place_name.trim(), mode: row.mode, undone: false, created_by: me(), created_at: new Date(Date.now() + nextId).toISOString() };

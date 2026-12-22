@@ -3,7 +3,7 @@
 // row, the campaign's settings the campaign's row, the day's weather its roll. Every name is invented (hard rule 2).
 import { updateCampaign } from '../../core/campaignCommands.ts';
 import { addReminder, editReminder, toReminder } from '../../modules/expedition/reminderPlay.ts';
-import { callRest } from '../../modules/expedition/restFlow.ts';
+import { answerGroupRest, callRest } from '../../modules/expedition/restFlow.ts';
 import { pinTable, readTableByHand, toTablePin, unpinTable } from '../../modules/expedition/tablePins.ts';
 import { correctWeather, enterWeather, toWeatherRoll } from '../../modules/expedition/weatherPlay.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -73,6 +73,12 @@ export const SCENE_AND_CAMPAIGN_ROW_CASES: RowCase[] = [
   rowCase('a player calls a rest for the group', callRest, 'player', (w) => {
     underWay(w);
     return { character: wrenOf(w) };
+  }, { table: 'character_rests' }),
+  rowCase('the caller answers a rest for the group', answerGroupRest, 'player', (w) => {
+    underWay(w);
+    w.fake.tables.campaigns.find((c) => c.id === w.campaignId)!.settings = { caller: w.wrenId };
+    const caller = { ...wrenOf(w), ownerType: 'user' as const, approval: 'approved' as const, archived: false };
+    return { target: { campaignId: w.campaignId, group: 1, caller }, answer: 'rest' as const };
   }, { table: 'character_rests' }),
   rowCase("the GM changes the campaign's settings", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, settings: { travelInDarkness: true } }), { table: 'campaigns' }),
   rowCase("the GM renames the campaign", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, name: 'The Reed Weirs' }), { table: 'campaigns' }),

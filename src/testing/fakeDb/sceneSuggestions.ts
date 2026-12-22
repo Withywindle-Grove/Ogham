@@ -43,7 +43,7 @@ const playerGroup = (tables: SceneSuggestionTables, actor: unknown): number | nu
 };
 
 /** private.scene_caller: the player who is the caller of a group now; null while it has none. */
-const callerOf = (tables: SceneSuggestionTables, campaign: unknown, group: number | null): unknown => {
+export const callerOf =(tables: SceneSuggestionTables, campaign: unknown, group: number | null): unknown => {
   const settings = tables.campaigns.find((c) => c.id === campaign)?.settings as { caller?: unknown } | undefined;
   const caller = tables.actors.find((a) => a.campaign_id === campaign && a.id === settings?.caller);
   return caller && group !== null && playerGroup(tables, caller.id) === group ? caller.owner_user_id : null;

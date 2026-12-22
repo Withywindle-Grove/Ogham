@@ -7929,6 +7929,31 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      answer_group_rest: {
+        Args: { answer: string; campaign: string; group_no: number }
+        Returns: {
+          actor_id: string
+          called_at: number | null
+          called_by: string | null
+          campaign_id: string
+          chosen_at: number | null
+          created_at: string
+          id: string
+          next_due: Json | null
+          period_from: number | null
+          pushed_on_at: number | null
+          pushing_at: number | null
+          rested_at: number | null
+          updated_at: string
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "character_rests"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       answer_invitation: {
         Args: { accept: boolean; invitation: string }
         Returns: undefined

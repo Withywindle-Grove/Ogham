@@ -126,7 +126,7 @@ import {
 } from '../modules/expedition/marchingPlay.ts';
 import type { Rows } from '../core/marchingRows.ts';
 import { addStatus, chooseRest, hideStatusPart, pushOn, removeStatus, setStatusTime, showStatusPart, stepStatus, type CharacterStatus, type NewStatus } from '../modules/expedition/statusPlay.ts';
-import { answerRest, callRest } from '../modules/expedition/restFlow.ts';
+import { answerGroupRest, answerRest, callRest } from '../modules/expedition/restFlow.ts';
 import { addPiece, backAtPlace, editPiece, editPlace, hideAllPieces, hidePiece, removePiece, setPlace, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { addPlacePicture, setPlacePicture } from '../modules/expedition/placePicture.ts';
 import { addPlaceMap, setPlaceMap, shareMap } from '../modules/expedition/placeMap.ts';
@@ -513,6 +513,12 @@ const askTheParty = async (w: CaseWorld) => {
   return { campaignId: caller.campaignId, caller };
 };
 
+/** Answer Rest for the party of a fresh caller's campaign, on an expedition (#1662), naming its caller's character or none. */
+const groupRestAs = (named: 'caller' | 'nobody') => async (w: CaseWorld) => {
+  const { caller } = await w.freshCaller();
+  await w.freshExpedition(caller.campaignId);
+  return { target: { campaignId: caller.campaignId, group: 1, caller: named === 'caller' ? caller : null }, answer: 'rest' as const };
+};
 /** Suggest a wait as the caller's character, or as the other's, in a fresh caller's campaign (#1661). */
 const suggestAs = (whose: 'caller' | 'other') => async (w: CaseWorld) => ({ character: (await w.freshCaller())[whose], what: { kind: 'wait' as const, wait: 'dusk' as const } });
 /** Act on Player B's suggestion (#1661) as its writer does (`mine`), or as another person: only the caller names the caller's character. */
@@ -1456,6 +1462,12 @@ export const permissionCases: PermissionCase[] = [
     await w.freshExpedition(w.campaignId);
     return { character: w.wren };
   }, false),
+  // One answer for the whole group (M6 of the Scene build, #1662): the caller's player, or the GM.
+  rule('the caller can answer a rest for the whole group', 'playerA', answerGroupRest, groupRestAs('caller'), true),
+  rule('the GM can answer a rest for the whole group', 'gm', answerGroupRest, groupRestAs('nobody'), true),
+  rule("a player who isn't the caller can't answer for the group", 'playerB', answerGroupRest, groupRestAs('caller'), false),
+  rule("a player can't answer for the group where they know no caller", 'playerB', answerGroupRest, groupRestAs('nobody'), false),
+  rule("an outsider can't answer for the group", 'outsider', answerGroupRest, groupRestAs('caller'), false),
   // Places (M5 step 11; 03: the current location, Show players: the GM's). Players read a place only once shown.
   rule('the GM can move a group to another place (Where now?)', 'gm', setPlace, async (w) => {
     await w.freshPlace();

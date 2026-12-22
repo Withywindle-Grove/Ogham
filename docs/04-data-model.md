@@ -272,7 +272,7 @@ One line each; every column is in `src/core/database.types.ts`, and who writes e
 | `character_play` | `form_id`, `form_name` (the class form in use) |
 | `inventory_lines` | `how_got` (`bought`, `found`, `given`), `given_to` (who outside the party it went to), `last_roll` (the charge roll's words) |
 | `expeditions` | `ended_safe` (In a safe place?, empty: not answered), `safe_paths` (left by safe paths), `steps_from` (where the turn or watch count starts after a change of method) |
-| `character_rests` | `called_at`, `pushing_at`, `pushed_on_at`, `period_from` (all on the campaign clock) |
+| `character_rests` | `called_at`, `pushing_at`, `pushed_on_at`, `period_from` (all on the campaign clock); an answer (`chosen_at`, `pushing_at`) and a called rest are cleared when the next expedition starts (#1662) |
 | `place_pieces` | `gm_value`, `gm_trigger`, `gm_stat_line` (the GM's alone, never shown) |
 | `check_results` | `row_text` (the row read), `revealed_by_hand` (the GM revealed it, not Downtime) |
 
