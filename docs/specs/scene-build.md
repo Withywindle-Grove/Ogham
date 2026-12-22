@@ -293,8 +293,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - **Knowledge** and **Rules** show the book's sections by level, narrowest first (`levelsAt`), and leave out a level with nothing of its own. Of several encounter rules only the narrowest shows (srp-9). The area's arrival read-aloud is not knowledge.
 - **A level's short facts** ("Tides. Two a day.") stand first under its name on Knowledge, with no heading and no eye (rgs-1). A level with facts alone shows too.
 - **An eye stands at the right end of each heading**, on Knowledge and on Rules, the place card's eye (rgs-2). There is no count and no line under it. A tap writes at once, with Undo in the log.
-  - A Knowledge section starts shut. Open, it is shared with the group (`placeKnowledge.eye`, as built).
-  - A rule starts open, as built (mc-51). Shut, it is closed to every player (`placeRule.eye`). A rule that the book keeps for the GM has the crossed eye, and its tap says so.
+  - A Knowledge section starts shut (rgs-3). Open, it is shared with the group (`placeKnowledge.eye`, as built).
+  - A rule starts open, as built (mc-51, rgs-3). Shut, it is closed to every player (`placeRule.eye`). A rule that the book keeps for the GM has the crossed eye, and its tap says so.
   - No migration: both stores are built (`knowledge_shares`, `place_rule_switches`).
 - **Migration M4: the two switches.** Encounters and Resting are set for the region or area the party is in. Off means: no check falls due, no glow and no check at Move on; or no rest falls due. It extends the built switches (`place_rule_switches`), which know one rule at one location today. The narrowest set switch counts. All readers go through one function: the step's schedule, the step plan, Move on, the rest flow, and the tile.
 
