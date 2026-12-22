@@ -97,10 +97,10 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 - **An account-deletion migration so every kept log line reads "A former player"** (Francis, 2026-11-25: "77 accept"; #77 does it for the call card's "Got it" line only; #84 keeps every row). Needs a plan and his yes to the migration in plain words (CLAUDE.md, Database changes).
 - **The eyes on a keeper's lines in town** (`plans/dec-16-town-carry.md`, row TC6; Francis, 2026-11-25: "Approve with your recommendations"). It needs a migration on a table that is now on the main database (a store of which of a person's lines are open, a read for players of the opened lines only, and one index replaced; it removes no data). **Ask Francis again, in plain words, before the migration is written:** his earlier yes (idx-1) was given while the table had not reached main. Until then the GM reads a keeper's lines aloud.
 - ⚑ **A patron's weapon rule beside the class's** (Francis, 2026-11-12): a patron's `weaponsAllowed` is in the format (`11` G-204); when the class and the patron differ, which wins? For the demon patrons' pack.
-- **Tags on notes, and a filter by tag** (Francis, 2026-11-12). A design sitting first.
-- **A "Priority" sheet to order a campaign's packs**, and a line that names the primary setting (Francis, 2026-11-13; `09b`). With the Rules screens, next line.
+- **Tags on notes, and a filter by tag** (mc-68a, Francis, 2026-11-12). A design sitting first.
+- **A "Priority" sheet to order a campaign's packs**, and a line that names the primary setting (Francis, 2026-11-13; `09b`). With the campaign's Rules screens, below.
 - **Share a map with one group** (sm-2: today every member reads a shared map). Needs a migration.
-- **A setting's own named hours** (dawn, noon, dusk): a pack field; see first what the new Scene's time diagram settles (`specs/scene-build.md`).
+- **A setting's own named hours** (hr-1; dawn, noon, dusk): a pack field; see first what the new Scene's time diagram settles (`specs/scene-build.md`).
 - **A pack check that an ability is listed once** (Francis, 2026-12-05): not built.
 - **Rework the campaign's Rules screens** (Francis, 2026-11-18: "note for post dec 5 we need to rework the campaign rules screens"). No detail given: ask him what bothered him before any design; it likely sits with the "Priority" sheet ruled 2026-11-13 (09). A design sitting and mockups first.
 - **Light sources offered as weapon-proficiency picks** (Francis, 2026-11-18: "leave it for now revisit after the fifth"). In creation's proficiency step, a pack's light source that carries a weapon line (a torch, a flask of oil) is offered as a pick. To decide then: keep it, leave lights or improvised things out of the list in the app, or change the pack.

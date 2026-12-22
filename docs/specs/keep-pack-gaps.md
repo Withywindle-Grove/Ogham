@@ -160,10 +160,10 @@ PR #1062 (tickets #964 to #971, #535; review rounds `kpg-review-fixes`, `kpg-rev
 
 | Spec line | Built as | Where |
 |---|---|---|
-| Format: "a `gmOnly` entry that names no part the condition has" | Two wordings of one check: an entry outside the four (a misspelling, or `icon`, `tone`, `stacks`, `family`: kpg-5) says only name, notes, duration or levels can be secret; one of the four the condition lacks says "it has no <part>" | `src/modules/library/packFile.ts:307`, `:309` |
+| Format: "a `gmOnly` entry that names no part the condition has" | Two wordings of one check: an entry outside the four (a misspelling, or `icon`, `tone`, `stacks`, `family`: kpg-5) says only name, notes, duration or levels can be secret; one of the four the condition lacks says "it has no <part>" | `src/modules/library/packFile.ts:308`, `:310` |
 | Hoard: "`pack:check` notes" a row with both `units` and `qty` | Not built (the checker's files were #964's in this loop). The app reads it: `units` wins. A ticket owes the note and a check that `units` is a whole number of 1 or more | `src/modules/expedition/hoard.ts:141` |
 | Hoard: the app multiplies before the send | A person's held thing counts the same way; the setting tells the hoard each item's `bundle` (`bundles`, by the same keys as `items`) | `src/modules/expedition/hoard.ts:143`, `src/modules/expedition/personHolds.ts:31` |
-| Hoard: no migration | Over 100,000 pieces in one send is now said plainly and sends nothing (sitting C, 12 Dec). The cap is the database's own, written twice | `src/modules/expedition/findSend.ts:100`, `:103`, `:113` |
+| Hoard: no migration | Over 100,000 pieces in one send is now said plainly and sends nothing (sitting C, 12 Dec). The cap is the database's own, written twice | `src/modules/expedition/findSend.ts:101`, `:104`, `:114` |
 | Hoard: Seams, "the hoard's send" | The layout spec of a single bundled row (the count sheet, not "One thing") was added by the review | `tests/layout/kg6-bundle-hoard.spec.ts` |
 | 1a: "The shared read gives the hidden part only when asked" | The GM's own reads keep the whole type. A place maker's readable entry is cut from the whole read (`readablePart`), not read readable, so a place stores what it stored before | `src/modules/library/entryRead.ts:166`, `src/modules/expedition/placePlay.ts:303` |
 | 1a: a type check refuses a leak | The mark is a type only: a value rebuilt field by field into a plain record is no longer typed whole. `composePackPlace` still cuts `readablePart` itself | `src/modules/library/hiddenOnAsk.test.ts` |
