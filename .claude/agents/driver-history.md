@@ -72,6 +72,7 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - Before the briefs, the open loops' shared files: … Before a migration brief … — retro of the keep pack gaps loop, finding 2: SB-3 replaced `campaign_library` from `main`'s copy over KG-2's change, and players read every secret condition on TEST
 - A hard rule 5 fix brief lists the whole set: every path the review n … — retro of the keep pack gaps loop, finding 1b: five rounds, five migrations, about 31 hours, one sibling per round
 - The fix worker's brief: the review-fix branch is never `fix-…` … — retro of log words, the rest, finding 5 (#1569)
+- The fix worker's brief: after its push it updates the pull request's text itself … — visual reworks retro, finding 2 (#1575): in 6 of 14 pull requests the second review had an Important finding for old text; the brief had asked only for a report in a comment
 
 ## .claude/README.md
 

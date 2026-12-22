@@ -64,22 +64,24 @@ export function deltaCommits(cwd, { head, reviewed, reviewedShas = [], base }) {
 export const REDRAW_SUBJECT = 'Redraw the announced gallery pictures';
 export const REDRAW_AUTHOR = 'github-actions[bot]';
 
+/** Whether a commit is the one CI's redraw job makes. */
+const isRedraw = (cwd, sha) => git(cwd, 'show', '--no-patch', '--format=%an%x09%s', sha) === `${REDRAW_AUTHOR}\t${REDRAW_SUBJECT}`;
+
 /**
- * The shas the pull request's text may name as its head, newest first: `head`, and while the commit is a merge of
- * `base` or CI's redraw commit, the one under it. The last is the pull request's own newest commit. Empty when that
- * walk reaches a commit `reviewed` holds: nothing of the pull request's own came after the review.
+ * The shas the pull request's text may name as its head, newest first: `head`, and while the commit is CI's redraw
+ * commit or a merge that brings in only commits of `base` and redraws, the one under it. The last is the pull
+ * request's own newest commit. Empty when that walk reaches a commit `reviewed` holds: nothing of the pull request's
+ * own came after the review.
  */
 export function headsToName(cwd, { head, reviewed, base }) {
   const reaches = (from, sha) => git(cwd, 'rev-list', '--max-count=1', sha, `^${from}`) === '';
-  const hasBase = Boolean(base) && isCommit(cwd, base);
+  const notBase = base && isCommit(cwd, base) ? [`^${base}`] : [];
   const heads = [];
   for (let sha = head; !reaches(reviewed, sha); ) {
     heads.push(sha);
-    const [parents, author, subject] = git(cwd, 'show', '--no-patch', '--format=%P%x09%an%x09%s', sha).split('\t');
-    const [first, ...merged] = parents.split(' ');
-    const ofBase = merged.length > 0 && hasBase && merged.every((p) => reaches(base, p));
-    const redraw = merged.length === 0 && author === REDRAW_AUTHOR && subject === REDRAW_SUBJECT;
-    if (!ofBase && !redraw) return heads;
+    const [first, ...merged] = git(cwd, 'show', '--no-patch', '--format=%P', sha).split(' ');
+    const brought = merged.length ? git(cwd, 'rev-list', ...merged, `^${first}`, ...notBase).split('\n').filter(Boolean) : [sha];
+    if (!brought.every((c) => isRedraw(cwd, c))) return heads;
     sha = first;
   }
   return [];
@@ -177,6 +179,7 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     const heads = headsToName(cwd, { head, reviewed: last.sha, base: read.base });
     if (heads.length && !namesOne(read.body ?? '', heads)) {
       log(`review:delta: #${n}: the text does not name the head ${heads.at(-1).slice(0, 8)}: update it before the review`);
+      if (heads.length > 1) log(`  (the pull request's own newest commit; only merges of ${read.base} and CI's redraws came after it)`);
       log(`  (head, pictures, Screens affected, departures: .claude/agents/driver.md, The fix worker's brief), then run this again.`);
       return 1;
     }

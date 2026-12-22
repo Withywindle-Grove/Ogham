@@ -18,6 +18,7 @@
 // - A first review (no `Reviewed:` line in the head's history) still exits 2, whatever the text names.
 // - A merge of main or CI's redraw commit on top of the head needs no new text, one or both; the text may also name
 //   that newest commit. The commit under them must still be named.
+// - A merge that brings in only CI's redraw commit needs no new text; the local commit under it must be named.
 // - A merge of another branch, or a person's commit with the redraw's subject, is a head the text must name.
 // - When only a merge of main or a redraw came after the reviewed head, there is nothing to name.
 // - The redraw's subject and author are the ones check.yml's redraw job commits with.
@@ -241,6 +242,19 @@ describe("review:delta: the pull request's text names the head", () => {
     const behind = review('No sha here.');
     expect(behind.code).toBe(1);
     expect(behind.out).toContain(complaint(fix));
+  });
+
+  it('names the local commit, not the merge, when the pushed redraw is merged into a branch that moved on', () => {
+    const fix = commit('src/c.ts', 'c\n', 'a fix');
+    git('checkout', '-q', '-b', 'pushed');
+    redraw();
+    git('checkout', '-q', 'spec');
+    const local = commit('src/d.ts', 'd\n', 'a second fix');
+    git('merge', '-q', '--no-ff', '-m', 'merge the pushed redraw', 'pushed');
+    expect(review(`Head: ${local}`).code).toBe(0);
+    const behind = review(`Head: ${fix}`);
+    expect(behind.code).toBe(1);
+    expect(behind.out).toContain(complaint(local));
   });
 
   it('needs new text for a merge of another branch', () => {
