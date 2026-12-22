@@ -116,7 +116,7 @@ Rule: core code never imports a module. Modules plug in through the registry and
 
 ## Rule-hook engine
 
-Interprets a setting's hooks (fill, warn, factor, remind) through the shared formula evaluator; no executable content in packs. See `07-content-packs.md`. Built: `fill` hooks in character creation (`src/modules/library/fills.ts`) and `remind` hooks on the clock (`src/modules/expedition/reminders.ts`). Planned, not built: `warn` and `factor` hooks run nowhere; the import only checks them.
+Interprets a setting's hooks (fill, warn, factor, remind) through the shared formula evaluator; no executable content in packs. See `07-content-packs.md`. Built: `fill` hooks in character creation (`src/modules/library/fills.ts`) `warn` hooks when something is equipped (`src/modules/inventory/equipWarnings.ts`) and `remind` hooks on the clock (`src/modules/expedition/reminders.ts`). Planned, not built: `factor` hooks run nowhere; the import only checks them (`11` G-242).
 
 ## Sign-in
 

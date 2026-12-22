@@ -47,7 +47,7 @@ The rulings of the foundations still in force (superseded ones left out; the dat
 - [packs] Stacking: one order per campaign, homebrew on top; per-entry exceptions in the setting-rules browser; the campaign's own homebrew pack is made on first save and stays with its campaign (it can be copied to the Rules library as an independent pack) — 2026-10-22, 2026-10-25
 - [packs] The in-app editor covers every kind and saves into the campaign's homebrew; editing another pack's entry makes a homebrew version that wins; imported homebrew is edited only from the Rules library — 2026-10-21, 2026-10-22, 2026-10-25
 - [packs] Formulas: our own small evaluator; never rolls; fractions round down and say so; unreadable formulas stay text — 2026-10-22
-- [packs] Rule hooks (fill, warn, factor, remind) are data, never code, in the settled spec in 07 (fields, events, test language, fixed functions); warnings never block, GM fiat wins; as built `fill` hooks run in character creation and `remind` hooks on the clock, `warn` and `factor` are only checked at import (not built) — 2026-10-21, 2026-10-22
+- [packs] Rule hooks (fill, warn, factor, remind) are data, never code, in the settled spec in 07 (fields, events, test language, fixed functions); warnings never block, GM fiat wins; as built `fill` hooks run in character creation, `warn` hooks when something is equipped and `remind` hooks on the clock; `factor` hooks are only checked at import (not built, `11` G-242) — 2026-10-21, 2026-10-22
 - [packs] A pack carries the book's exact words in every pack kind, except the fields that are the app's or the pack's own (07, "whose words each field holds"); new kinds are JSON only, Markdown stays version 1 — 2026-10-18; words 2026-11-03 `[ip]` and 2026-12-03 (7c-8)
 
 **Play (later milestones)**
@@ -55,7 +55,7 @@ The rulings of the foundations still in force (superseded ones left out; the dat
 - [xp] Level-up fills values from class progression; for each value the player edited, they choose the setting's or theirs — 2026-10-18
 - [items] Equipping against the class's rules is blocked (the pop-up says why); gear that stops casting can be worn, with a derived "Can't cast" status; a two-handed weapon with a shield offers Stow the shield — 2026-10-21, 2026-10-25
 - [expedition] Time is set as durations (defaults 6-second round, 10-minute turn, 24-hour day) and the app works out the ratios; one seconds counter underneath, one main advance per mode that runs the procedure (Advance by… for odd amounts), Set time… for corrections only; only the GM moves game time (no real time between sessions) — 2026-10-17, 2026-10-29
-- [core] The full log is one tap away inside a campaign (`06`, Navigation) — 2026-10-18, 2026-10-22
+- [core] The full log is one tap away on a phone and on a sub-screen; at a campaign's top level on a tablet and a PC it is in the ≡ drawer (mpd-1; `06`, Navigation) — 2026-10-18, 2026-10-22, 2026-12-11
 - [perm] Planned, not built (votes): secret ballots are hidden from everyone, the GM included; joining and title votes pass by simple majority, charter changes are unanimous — 2026-10-17, 2026-10-18
 - [expedition] No light relights itself: when one burns out, someone taps Refill or Light (Keep lit is gone, #1132) — 2026-12-11
 - [expedition] No saved marching orders on any screen; the stored orders, their commands and events stay (FB-9) — 2026-12-18

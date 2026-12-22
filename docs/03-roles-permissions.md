@@ -139,7 +139,7 @@ No command exists for these yet.
 | Refresh an ability's uses by hand | ✅ | — | — | — |
 | Restore a character from a file (arrives waiting for approval) | ✅ approves | ✅ | — | — |
 | Combat: enter initiative | ✅ | ✅ own (individual mode) | — | — |
-| Combat: record damage to or heal a character | ✅ (overrides or takes over; logged) | ✅ own characters; a hireling's HP: the employer's player | — | — (a hireling's HP, while its employer is Down or not at the table) |
+| Combat: record damage to or heal a character on the fight screen (a character's HP is changed today with `character.setHp`) | ✅ (overrides or takes over; logged) | ✅ own characters; a hireling's HP: the employer's player | — | — (a hireling's HP, while its employer is Down or not at the table) |
 | Combat: adjust foe HP, Mark as | ✅ | — (a player may tap a foe as their target, optional: it shows on the GM's screen and pre-selects the foe on the GM's damage pad) | — | — (same) |
 | Combat: a foe's + Status and Note | ✅ (a Note is GM-only by default; the GM can share it) | — | — | — (players see the statuses and any shared Note) |
 | Combat: end a turn (side initiative: End our turn; individual: End turn for a character) | ✅ any turn, and Next round as an override | ✅ any player for the party side; End turn for their own characters | — | ✅ (side initiative: any player for the party) |

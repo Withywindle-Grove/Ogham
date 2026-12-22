@@ -1,6 +1,6 @@
 # Changelog
 
-What's new in Grimoire, newest first, in plain words. Each loop gets an entry when it is merged.
+What's new in Tome, newest first, in plain words. Each loop gets an entry when it is merged.
 
 ## Coming next
 
