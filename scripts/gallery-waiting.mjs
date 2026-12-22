@@ -13,6 +13,7 @@ export const WAITING = {
   'spell-lists': 'new section (RC-4 #982, 84-H1): its pictures are committed from the labelled CI run',
   'button-tip': 'new section (#1332, page 92 part 2, 92-8 and 92-P3): the labelled CI run draws its four pictures',
   'raised-tiles': 'new section (scene-build, #1654; 97-G1, 97-G5, 97-H1): the labelled CI run draws its four pictures',
+  'notice-tiles': 'new section (scene-build, #1689; 97-P1): the labelled CI run draws its four pictures',
 };
 
 /** The four views each gallery section is drawn in. */

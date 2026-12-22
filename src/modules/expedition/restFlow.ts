@@ -19,7 +19,7 @@ export const answerOf = (rest: CharacterRest | undefined): RestAnswer =>
   !rest ? 'waiting' : rest.chosenAt !== null ? 'resting' : rest.pushingAt !== null ? 'pushing' : 'waiting';
 
 /** Whether a character answered Rest or Push on at or after `from` (the countdown's start). */
-const answeredSince = (rest: CharacterRest | undefined, from: number): boolean => {
+export const answeredSince = (rest: CharacterRest | undefined, from: number): boolean => {
   const at = rest?.chosenAt ?? rest?.pushingAt ?? null;
   return at !== null && at >= from;
 };

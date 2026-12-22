@@ -107,7 +107,7 @@ function gmWrites(t: ReturnType<typeof table>, count: number) {
 describe("a player's phone", () => {
   // Purpose: at 375 px the player's top row has ≡ and the character's name, no back link, no Log and no ⋯; the tab bar
   // has Player, Scene, Pack and Log, with Player current; Log opens the log full screen and closing it comes back to
-  // the tab, focus on Log; on Scene the title is the campaign's name.
+  // the tab, focus on Log; on Scene the bar has Notices beside ≡ and no name (#1689; 97-Q4).
   it("has ≡ with the character's name, no ⋯, and four tabs with Log among them", async () => {
     windowOf(375);
     const t = table();
@@ -136,7 +136,8 @@ describe("a player's phone", () => {
     await user.click(within(nav).getByRole('button', { name: 'Scene' }));
     expect(within(nav).getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('button', { name: 'Player' }).getAttribute('aria-current')).toBeNull();
-    expect(screen.getByText(LONG, { selector: '.top-row__title' })).toBeTruthy();
+    expect(document.querySelector('.top-row__title')?.textContent ?? '').toBe('');
+    expect(within(document.querySelector('.top-row') as HTMLElement).getByRole('button', { name: 'Notices' })).toBeTruthy();
     // On Pack the title is the character's pack (Design on #549).
     await user.click(within(nav).getByRole('button', { name: 'Pack' }));
     expect(screen.getByText('Oswin Adderbald’s pack', { selector: '.top-row__title' })).toBeTruthy();

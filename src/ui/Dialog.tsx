@@ -258,6 +258,7 @@ export function Dialog({
   onEscape,
   drawer = false,
   table = false,
+  menu = false,
   headAction,
   titleIcon,
   titleMark,
@@ -305,6 +306,12 @@ export function Dialog({
    * on a tablet, up to the page's; on a phone it is the sheet from the bottom.
    */
   table?: boolean;
+  /**
+   * Variant "Menu" (scene-build SB14, #1689; page 97, 97-P23): a short list that drops from the top row's left end,
+   * under the row, its title a small muted line. On a phone the screen's width less its margins. With `noClose`: a row,
+   * a tap outside or Escape closes it.
+   */
+  menu?: boolean;
   /** A button beside ✕ in the head (the drawer's gear, for the GM). */
   headAction?: ReactNode;
   /**
@@ -379,13 +386,13 @@ export function Dialog({
   useStackedFeet(card);
   const long = useFit(card);
   // The sheet from the bottom on a phone (under 700 px, Dialog.css); from 700 px it is a card like any other.
-  const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture;
+  const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture && !menu;
   // One rule off the phone (pw-1 to pw-4, loop 6): every card on every screen opens in the middle (the dimmed page
   // centres it; nothing places it beside its button) and fits its content, 440 to 720 px (`.dialog--centred`, from
   // 700 px). Wide keeps its own 720 px (and the phone's whole screen), centred but never fitted to its content; Full,
   // Table, Picture and the drawer keep their own forms, and Hit points its keypad's width (PlayerScreen.css). The Side
   // panel at the right is retired (fx3-7, #813): what opened there opens here.
-  const centred = !full && !preview && !drawer && !picture && !table && !wide;
+  const centred = !full && !preview && !drawer && !picture && !table && !wide && !menu;
   const faces = useContext(BookFacesScope);
   const book = useContext(BookTypeScope) ? ' book-type' : faces ? ' book-faces' : '';
   // The book's pop-ups (tfb-1): the red heading on a card (never the navigation drawer or a full screen's bar), and
@@ -498,7 +505,7 @@ export function Dialog({
     // there to take that click and the tap never also lands on what lies under it; a mouse closes it on the press, as
     // before (its click doesn't fall through).
     <div
-      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${book}`}
+      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${menu ? ' dialog__backdrop--menu' : ''}${book}`}
       onPointerDown={(event) => {
         const outside = event.target === event.currentTarget;
         const finger = event.pointerType === 'touch' || event.pointerType === 'pen';
@@ -521,7 +528,7 @@ export function Dialog({
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${menu ? ' dialog--menu' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={over ? `${over}: ${label}` : label}
