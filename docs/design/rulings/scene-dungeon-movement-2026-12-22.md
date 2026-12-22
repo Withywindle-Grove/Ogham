@@ -17,7 +17,7 @@ Francis ruled this step by step, 13:36 to 16:17 UTC, on pictures and cards. His 
 - **pts-4** (13:57) A player sees their own figures beside the rule. The book's text and layout are whole; the app only adds. No player's screen compares characters ("what i do not want is quarterbacking at the table").
 - **pts-5** (14:02) The GM's d20 tile is named Rules. It opens a placeholder, Region (map icon; one sheet, tabs Knowledge and Rules) and Adventure (the rule reader with the party's figures, for the GM only).
 - **pts-6** (14:05) The placeholder is the wizard hat with no word. The Region sheet has no title; its close button stands on the tabs' line.
-- **pts-7** (14:08) No titles on sheets that repeat what was tapped. On the map: the levels are one button group, the eye is bare, the close button stands on the buttons' line, the key is a list beside the map.
+- **pts-7** (14:08) No title that repeats what was just tapped ("trust that the users know what they are looking at"). On the map: the levels are one button group, the eye is bare, the close button stands on the buttons' line, the key is a list beside the map.
 - **pts-8** (14:18) A path and a stair are suggestions: a player to the caller, the caller to the GM. A path may enter the unrevealed part and stops at any door. Secret is a door state that the GM reveals. Travel and the map tile follow the way of moving.
 - **pts-9** (14:30) A drag and a move request are queued; the move happens on Next turn, with the durations and the checks. The marker stops at the turn's distance; the warning past it goes. "Spiked" becomes "blocked". In a dungeon Travel opens the map.
 - **pts-10** (14:34, "looks good") One plan a group; the GM's drag waits too; the accent to the turn's feet, grey past it and kept; Clear; Next turn on the map; one Undo; "put anywhere" stays at once; nothing is queued outside a dungeon.
@@ -40,11 +40,13 @@ Francis ruled this step by step, 13:36 to 16:17 UTC, on pictures and cards. His 
 - **pts-27** (16:11) Players' view and Familiar ground stand in the right column, under the key.
 - **pts-28** (16:15) The GM's dungeon map is approved as 97-G60 draws it: both switches fixed at the foot of the right column, a long key scrolling above them.
 
+- **Rule book** (16:26, on the trap's pop-up, for the whole app) "Just the book icon, no box or words. Make this our standard (display rules pop up) icon." The door pop-up's Doors button becomes that icon. The rule: `docs/06-screens-and-design.md`, Components, Rule book.
+
 **On hold** (16:16): "Hold on wilderness and water for now we won't use them for several sessions". Point-to-point movement was not walked.
 
 ## Not ruled
 
-Nine readings of Claude's were told to Francis, and he has not answered them. They stand, with the parts not drawn, in the spec: `docs/specs/scene-build.md`, "Readings on dungeon movement". A reading is not a ruling: Francis can change each at sitting C.
+Nine readings of Claude's were told to Francis, and he has not answered them. Seven more come from writing the spec. All stand, with the pictures that wait for his yes, in the spec: `docs/specs/scene-build.md`, "Readings on dungeon movement". A reading is not a ruling: Francis can change each at sitting C.
 
 ## What this replaces, on the new Scene
 
@@ -56,9 +58,9 @@ Today's Scene keeps its built parts until the new one goes live.
 | dxa-7, 82-8: four door states, four actions with their chances | Six states, the state first, then what fits it (pts-9, pts-16 to pts-19) |
 | dxa-12, dxa-15 item 6, 82-10: only the caller drags, past a closed door; the GM taps Move | Every player may suggest; a line stops at a door; the GM drags (pts-8, pts-12) |
 | dxa-13, 82-3, 82-11: "What do you do?", Player Actions | No place (pts-1) |
-| dxa-22, 82-2 K, 82-4: the Key pop-up, the Reveal list | The key beside the map, with eyes (pts-7, pts-25) |
-| dxa-3, 82-5: "Take the stairs?" | The group at the stair (pts-20) |
-| dxa-21, 82-6: no number on the players' map | The number of an entered room (pts-26) |
+| dxa-22's map half, 82-2 K, 82-4: the Key pop-up, the Reveal list | The key beside the map, with eyes (pts-7, pts-25) |
+| P-6, 82-5: "Take the stairs?" | The group at the stair (pts-20) |
+| P-9, 82-6: no number on the players' map | The number of an entered room (pts-26) |
 | DG17 to DG19: Leave the dungeon, its escape rolls | Relocate party; the rule as words (pts-21) |
 
 Docs to update: `docs/specs/scene-build.md` (done with this file); 03, 04, 05 and 06 by each ticket for its part, because they say what is built; 07 and 11 (the pack's marks, done as "not built yet").
