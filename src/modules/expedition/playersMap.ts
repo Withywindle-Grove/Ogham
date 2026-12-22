@@ -3,7 +3,8 @@
 //   * Reveal's choices (82-4): each room of the level by its number, the whole level (a found map), and each other
 //     level with a grid; whether each is shown now (a live reveal of the same squares, or of the whole level);
 //   * the squares the players' copy of a level's picture keeps clear (sb-1): every square a group explored, and every
-//     square revealed; the rest is painted dark on the GM's device (`paintMask`) and the copy uploaded;
+//     square revealed; the rest is painted dark on the GM's device (`paintMask`) and the copy uploaded; a secret door
+//     not found yet is painted over with the wall beside it, so a mark the picture prints there never shows (#1593);
 //   * the players' levels (DM6): the levels they know that have a copy, named by the copy, and where their marker is.
 // Every example is invented ("The Gull Tower").
 import type { Db } from '../../core/supabase.ts';
@@ -12,6 +13,7 @@ import { loadLevelForPlayers, loadLevelsForPlayers, type PlayersLevel, type Squa
 import type { LevelRoom } from './levelMap.ts';
 import type { MapKeyRow } from './mapKey.ts';
 import { loadPlayersPlaceCards } from './placeKnowledge.ts';
+import { paintWalls, type PatchGrid } from './wallPatches.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const squareKey = (s: Square) => `${s[0]},${s[1]}`;
@@ -198,11 +200,17 @@ export function copyShrank(before: Square[] | 'whole', now: Square[] | 'whole'):
   return before.some((s) => !keep.has(squareKey(s)));
 }
 
-/** The copy's key: the same squares clear give the same key, so a copy is sent only when it changes. Pure. */
-export function copyKey(cleared: Square[] | 'whole', width: number, height: number): string {
-  if (cleared === 'whole') return `${width}x${height}:whole`;
-  return `${width}x${height}:${cleared.map(squareKey).sort().join(';')}`;
+/**
+ * The copy's key: the same squares clear and the same secret doors not found give the same key, so a copy is sent only
+ * when it changes. Pure.
+ */
+export function copyKey(cleared: Square[] | 'whole', width: number, height: number, unfound: ReadonlySet<number>): string {
+  const doors = unfound.size > 0 ? `:doors ${[...unfound].sort((a, b) => a - b).join(';')}` : '';
+  return `${width}x${height}:${cleared === 'whole' ? 'whole' : cleared.map(squareKey).sort().join(';')}${doors}`;
 }
+
+/** Whether a secret door that was found is not found any more: sent at once, as a square taken back is. Pure. */
+export const doorsTakenBack = (before: ReadonlySet<number>, now: ReadonlySet<number>): boolean => [...now].some((door) => !before.has(door));
 
 /** The dark squares of the copy, as runs along each row (none when the whole level is revealed). Pure. */
 export const copyDark = (width: number, height: number, cleared: Square[] | 'whole'): DimRun[] =>
@@ -240,10 +248,10 @@ export function paintMask(painter: MaskPainter, runs: readonly DimRun[], scale: 
 }
 
 /**
- * The players' copy (sb-1): the level's picture with every square neither explored nor revealed painted dark, as a
- * PNG. Made on the GM's device (a canvas); null when the picture can't be read or painted.
+ * The players' copy (sb-1): the level's picture with every secret door in `unfound` (indexes of the grid's doors) painted over with wall (#1593) and
+ * every square neither explored nor revealed painted dark, as a PNG. Made on the GM's device (a canvas); null when the picture can't be read or painted.
  */
-export async function makePlayersCopy(picture: Blob, grid: { width: number; height: number; pixels: number }, cleared: Square[] | 'whole', fill: string): Promise<Blob | null> {
+export async function makePlayersCopy(picture: Blob, grid: PatchGrid & { pixels: number }, cleared: Square[] | 'whole', fill: string, unfound: ReadonlySet<number>): Promise<Blob | null> {
   if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') return null;
   try {
     const image = await createImageBitmap(picture);
@@ -253,8 +261,9 @@ export async function makePlayersCopy(picture: Blob, grid: { width: number; heig
     const context = canvas.getContext('2d');
     if (!context) return null;
     context.drawImage(image, 0, 0);
-    // Past the grid's last square (a picture wider than its grid) is dark too: nothing there was explored.
     const scale = copyScale(image, grid);
+    paintWalls(context, image, grid.doors.filter((_, i) => unfound.has(i)), scale, grid);
+    // Past the grid's last square (a picture wider than its grid) is dark too: nothing there was explored.
     const gridWidth = Math.floor(grid.width * scale.x);
     const gridHeight = Math.floor(grid.height * scale.y);
     context.fillStyle = fill;

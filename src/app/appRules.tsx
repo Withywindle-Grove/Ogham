@@ -23,7 +23,7 @@ import { gettingLostOf } from '../modules/expedition/travelPlay.ts';
 import { weatherRolledByOf } from '../modules/expedition/weatherPlay.ts';
 import type { CampaignRule, RuleGroup } from '../ui/organisms.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
-import { Stepper } from '../ui/parts.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
 
 /** What a company is (A14, text ruled 2026-10-26): the Companies rule's ⓘ. */
 export function CompaniesAbout({ onClose }: { onClose: () => void }) {
@@ -89,7 +89,15 @@ export function appRuleGroups(
           ? `Every new character starts at level ${startLevelFixedOf(settings)}, capped at each class's maximum.`
           : 'The player picks; you approve or ask for another.';
   const fixedLevel: ReactNode = (
-    <Stepper label="fixed starting level" value={startLevelFixedOf(settings)} min={1} max={20} onChange={(value) => set('startLevelFixed', value)} />
+    <LimitStepper
+      label="fixed starting level"
+      value={startLevelFixedOf(settings)}
+      min={1}
+      max={20}
+      onChange={(value) => set('startLevelFixed', value)}
+      atLeast={{ title: 'Level 1 is the lowest.' }}
+      atMost={{ title: 'Level 20 is the highest.', why: 'Each class can stop sooner.' }}
+    />
   );
 
   const groups: RuleGroup[] = [

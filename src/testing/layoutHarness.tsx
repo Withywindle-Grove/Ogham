@@ -36,6 +36,7 @@
 //   ?bigMap=plain|past|split|long|large|nogrid  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
 //               82-2 D, 82-2 K, 82-12), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
+//   ?stepperLimit=camp|activity  a player's camp card or activity buttons alone, for their steppers' limits (#1474; src/testing/stepperLimitScenes.tsx)
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
 //   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list (a plain way has no step
@@ -3310,10 +3311,12 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // &camp=quick with it (#1130): the camp's quick-camp rule is on (an option the campaign has chosen), so Make camp opens
   // its sheet, Make camp · Quick camp.
   const quickCamp = new URLSearchParams(window.location.search).get('camp') === 'quick' ? { quick: { option: 'ac-style=desc' } } : {};
+  // &exit=depth with it (#1474): the leaving rule has an escape roll that counts how deep the party is.
+  const escapeByDepth = new URLSearchParams(window.location.search).get('exit') === 'depth' ? { roll: { save: 'Doom' }, depth: { per: 1, value: -1 } } : {};
   if (!outdoors && daylightRules && new URLSearchParams(window.location.search).get('marks') === 'all')
     Object.assign(daylightRules.data as Record<string, unknown>, {
       exploration: { modes: [{ id: 'dungeon', name: 'Down the wells', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], camp: { procedure: [], ...quickCamp } }] },
-      dungeonExit: { safePaths: 'Back the way the party came, one turn a level.' },
+      dungeonExit: { safePaths: 'Back the way the party came, one turn a level.', ...escapeByDepth },
     });
   const modeId = outdoors ? 'fen-walk' : 'dungeon';
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: modeId } as never)) as unknown as { data: { id: string } | null };
@@ -4563,6 +4566,14 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <La1133cEScene scene={new URLSearchParams(window.location.search).get('la1133cE')!} db={harnessDb(world.db)} gm={gm} campaignId={campaign} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('stepperLimit')) {
+  // The steppers' limits no other scene reaches (#1474; stepperLimits.spec.ts), drawn alone (src/testing/stepperLimitScenes.tsx).
+  const { StepperLimitScene } = await import('./stepperLimitScenes.tsx');
+  createRoot(root).render(
+    <StrictMode>
+      <StepperLimitScene scene={new URLSearchParams(window.location.search).get('stepperLimit')!} campaignId={campaign} />
     </StrictMode>,
   );
 } else if (viewPopUps) {

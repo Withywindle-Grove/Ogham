@@ -302,6 +302,7 @@ export function DungeonMap({
                 pixels: grid.pixels,
                 doors: seen.doors,
                 unfound: new Set<number>(),
+                painted: { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
                 rooms: [],
                 dim: dimRuns(grid.width, grid.height, seen.squares, { whole: seen.whole, squares: [] }),
                 fog: 'dark',
