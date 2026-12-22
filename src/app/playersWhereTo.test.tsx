@@ -120,14 +120,15 @@ async function sheet(heading: string | RegExp) {
 const moveOnAsks = () => world.tables.requests.filter((r) => (r as { kind?: string }).kind === 'moveOn');
 
 describe("a player's Move on on the Scene (SC2)", () => {
-  // Purpose (SC2; sl-3): Move on stands in the place's head as the accent, and the old "Where to?" list is gone.
-  it('stands at the head of the place tile, with no Where to? list on the Scene', async () => {
+  // Purpose (SB14, 97-P1; sl-3): Move on stands in the page's bottom row as the accent tile, no longer in the place's
+  // head, and the old "Where to?" list is gone.
+  it('is the accent tile of the bottom row, with no Where to? list on the Scene', async () => {
     const t = await harbour();
     await t.showFirst();
     const { container } = open(t, 'sam');
     const button = await screen.findByRole('button', { name: 'Move on' });
-    expect(button.closest('.players-place__tools')).toBeTruthy();
-    expect(button.classList.contains('button-primary')).toBe(true);
+    expect(button.closest('[data-area="bottom"]')).toBeTruthy();
+    expect(button.classList.contains('raised-tile--accent')).toBe(true);
     expect(container.querySelector('.where-to')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Where to?' })).toBeNull();
   });

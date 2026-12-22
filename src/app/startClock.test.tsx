@@ -25,6 +25,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { setPlace } from '../modules/expedition/placePlay.ts';
+import { POINT_TO_POINT_ID } from '../modules/expedition/modes.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
@@ -359,19 +360,31 @@ describe('Travelling in darkness and the daylight hint (S2-7)', () => {
 });
 
 describe('darkness on the player\'s screen (DG7)', () => {
-  /** An expedition under way in the creeping mode, and Wren with four rushlights. */
-  async function delving(t: ReturnType<typeof table>, race: string | null = null) {
+  /** An expedition under way in the creeping mode (or another), and Wren with four rushlights. */
+  async function delving(t: ReturnType<typeof table>, race: string | null = null, mode = 'creep') {
     withSetting(t.campaign, t.gm);
     Object.assign(world.tables.actors.find((a) => a.id === t.wren)!, { race_ref: race });
     world.tables.inventory_lines.push({ id: 'line-rush', campaign_id: t.campaign, actor_id: t.wren, location_id: null, name: 'Rushlights', category: 'light', qty: 4, stack: 10, approval: 'approved', item_data: { lightTypeId: 'rushlight' }, source_entry_id: null, version: 1 });
     world.signInAs(t.gm);
-    await world.db.rpc('start_expedition', { campaign: t.campaign, mode_id: 'creep' }).setHeader('x-grimoire-command', tag('expedition.start'));
+    await world.db.rpc('start_expedition', { campaign: t.campaign, mode_id: mode }).setHeader('x-grimoire-command', tag('expedition.start'));
     world.signInAs(t.sam);
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     return user;
   }
+
+  // Purpose (SB1): point to point steps by turns and is still no Dungeon, and a day by day trip is none even with the old
+  // Travelling in darkness setting stored on: with nothing lit, the player's "!" holds no "No light".
+  it.each([POINT_TO_POINT_ID, 'roam'])('says no "No light" outside a Dungeon (%s)', async (mode) => {
+    const t = table();
+    Object.assign(world.tables.campaigns.find((c) => c.id === t.campaign)!, { settings: { travellingInDarkness: true } });
+    await delving(t, null, mode);
+    expect(await screen.findByRole('button', { name: 'Urgent, nothing waiting' })).toBeTruthy();
+    // Long enough for the reads behind the "!" to land.
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByRole('button', { name: 'Urgent, 1 waiting' })).toBeNull();
+  });
 
   // With no light, the page doesn't darken; "No light" stands behind the player's "!" (notices-for-the-gm, 92-11), not
   // on the Player tab, and lighting one from the Urgent pop-up ends it.

@@ -312,7 +312,9 @@ const facts = async () => within(await screen.findByRole('group', { name: 'Scene
 /** Waits until the players' page has taken the facts as its tiles (la-7, #902): the band's own row goes then, so a
  * fact found before that would be the band's, gone by the tap. */
 const pageFactsIn = () => waitFor(() => expect(document.querySelector('.players-facts')).not.toBeNull());
-const factNamed = async (label: string) => (await facts()).findByRole('button', { name: new RegExp(`^${label}:`) });
+/** A fact by its label: the weather and the light in the page's top row, the rest on its time tile (#1683). */
+const factNamed = async (label: string) =>
+  within(await screen.findByRole('group', { name: label === 'Weather' || label === 'Light' ? 'Scene facts' : 'The time' })).findByRole('button', { name: new RegExp(`^${label}:`) });
 
 describe("the players' top (S15, T9a)", () => {
   // Purpose: the players' band has no button and no menu, and the facts show as the GM sees them, the weather as its

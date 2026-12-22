@@ -27,7 +27,17 @@ export interface RouteWay {
    * when the pack names none. The GM's read only: a player's device is sent by, name, value and unit, and no word.
    */
   requires?: string;
+  /**
+   * The exploration mode this way's time is for (PF3 of spec pack-format-for-the-scene, G-308): one of WAY_MODES, as
+   * written. Absent when the pack names none, or another word (pack:check names it). Read by `travelFor`; the GM's read
+   * only, as `icon`: a player's device is sent by, name, value and unit.
+   */
+  mode?: WayMode;
 }
+
+/** The exploration modes a way's time may be for (PF3, G-308): the three the spec names (pack-format-for-the-scene, PF3). */
+export const WAY_MODES = ['dungeon', 'wilderness', 'waterborne'] as const;
+export type WayMode = (typeof WAY_MODES)[number];
 
 /** A route as the app reads it. */
 export interface Route {
@@ -108,11 +118,22 @@ export function routeWays(travel: unknown): RouteWay[] {
       seen.add(by);
       const icon = words((raw as Record<string, unknown>).icon);
       const requires = words((raw as Record<string, unknown>).requires);
-      return [{ by, name: words((raw as Record<string, unknown>).name) || by, ...time, ...(icon ? { icon } : {}), ...(requires ? { requires } : {}) }];
+      const mode = (raw as Record<string, unknown>).mode;
+      const known = (WAY_MODES as readonly unknown[]).includes(mode);
+      return [{ by, name: words((raw as Record<string, unknown>).name) || by, ...time, ...(icon ? { icon } : {}), ...(requires ? { requires } : {}), ...(known ? { mode: mode as WayMode } : {}) }];
     });
   }
   const time = amount(travel);
   return time ? [{ by: '', name: '', ...time }] : [];
+}
+
+/**
+ * A route's time in one exploration mode (PF3, G-308): the way for that mode; else the first way with no mode; else
+ * nothing ("no time for this mode"). A route with one amount reads as one way with no mode, so its amount answers every
+ * mode. Ways keep the pack's order, so of two ways for one mode the first answers (pack:check names the second).
+ */
+export function travelFor(route: Pick<Route, 'ways'>, mode: WayMode): RouteWay | null {
+  return route.ways.find((way) => way.mode === mode) ?? route.ways.find((way) => way.mode === undefined) ?? null;
 }
 
 /** A route entry's data as the app reads it; null without an id, a `from` or a `to`. */

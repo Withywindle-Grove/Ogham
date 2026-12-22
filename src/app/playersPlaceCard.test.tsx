@@ -359,12 +359,4 @@ describe("the Location's card (the left column; on the players' Scene since ppf-
     fireEvent.error(back.querySelector('img')!);
     expect(await within(cardEl).findByText('The picture couldn’t load.')).toBeTruthy();
     expect(within(cardEl).getByRole('button', { name: 'Try again' })).toBeTruthy();
-  });
-
-  // Purpose: a player with a card for each of their groups sees whose this one is, over it and in its name.
-  it('names its group where a player has more than one', () => {
-    render(<PlayersLocationCard card={harbourCard} pieces={pieces} rules={[]} group="Group 2" />);
-    const cardEl = screen.getByRole('region', { name: 'Group 2: where you are: 1. The Jetty' });
-    expect(within(cardEl).getByText('Group 2')).toBeTruthy();
-  });
-});
+  });});

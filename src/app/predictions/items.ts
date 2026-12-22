@@ -2,7 +2,7 @@
 // count, give away to someone outside the party, and use one up. Each shows at once on the one slice that holds the
 // campaign's lines, the Scene's (`shared.inventory.lines`), which the Pack, At hand and the stash read.
 //
-//   - Put on or take off (`inventory.equip`): the line's `equipped`; put on, it also leaves any container, as the
+//   - Put on or take off (`inventory.equip`; `inventory.equipAnyway` past a warning, #1078): the line's `equipped`; put on, it also leaves any container, as the
 //     command writes; a Wield's put-away (fx3-11) is taken out of hand with it (#1064).
 //   - Hide from At hand (`inventory.atHand`): the line's `atHandHidden`.
 //   - A stack's count (`inventory.setQty`): the line's `qty`.
@@ -130,12 +130,16 @@ function onOneLine<P extends { lineId: string }>(shown: (payload: P) => StorePre
   };
 }
 
+/** Put on or taken off, a warning passed or not (#1078): the same change, shown and undone the same way. */
+const equipShown = onOneLine<EquipChange>(equipOnScene, (change, was) => {
+  // The Wield's line and each line it put away, in one Undo on the one slice.
+  const back = [...fieldsBack(change.lineId, change.equipped ? ['equipped', 'containerLineId'] : ['equipped'], was), ...(change.putAway ?? []).flatMap((id) => fieldsBack(id, ['equipped'], was))];
+  return back.length <= 1 ? back : [{ screen: SCENE_SLICE, apply: back.reduce<StorePrediction>((all, { apply }) => (value) => apply(all(value)), (value) => value) }];
+});
+
 export const group: PredictionGroup = {
-  'inventory.equip': onOneLine<EquipChange>(equipOnScene, (change, was) => {
-    // The Wield's line and each line it put away, in one Undo on the one slice.
-    const back = [...fieldsBack(change.lineId, change.equipped ? ['equipped', 'containerLineId'] : ['equipped'], was), ...(change.putAway ?? []).flatMap((id) => fieldsBack(id, ['equipped'], was))];
-    return back.length <= 1 ? back : [{ screen: SCENE_SLICE, apply: back.reduce<StorePrediction>((all, { apply }) => (value) => apply(all(value)), (value) => value) }];
-  }),
+  'inventory.equip': equipShown,
+  'inventory.equipAnyway': equipShown,
   'inventory.atHand': onOneLine<AtHandChange>(atHandOnScene, (change, was) => fieldsBack(change.lineId, ['atHandHidden'], was)),
   'inventory.setQty': onOneLine<QtyChange>(qtyOnScene, (change, was) => fieldsBack(change.lineId, ['qty'], was)),
   'inventory.giveAway': onOneLine<LeaveChange>(leaveOnScene, (change, was) => {

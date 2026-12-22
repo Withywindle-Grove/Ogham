@@ -151,7 +151,7 @@ const SCREENS: Screen[] = [
       await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await openTab(page, 'Scene');
-      await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Encounter check/ }).click();
+      await page.getByRole('group', { name: 'The time' }).getByRole('button', { name: /^Encounter check/ }).click();
       const pop = page.getByRole('dialog').last();
       await settle(page, pop);
       return pop;

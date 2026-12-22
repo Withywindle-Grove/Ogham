@@ -6,6 +6,7 @@
 // prediction, and the toast's words. At hand's Wield, the item sheet's Hold and the equip warning's "anyway" and "offer"
 // pass only the line and the lines (sc-3); no screen works out what is put away.
 import type { InventoryLine } from './inventory.ts';
+import { listWords } from '../../core/nameWords.ts';
 import { isWeapon, isWornSlot, shownName, wornText } from './packView.ts';
 
 /** The hands a character has for weapons (fx3-11: "while both fit two hands"). */
@@ -17,6 +18,9 @@ export function handsOf(line: Pick<InventoryLine, 'details'>): number {
   return typeof hands === 'number' && Number.isInteger(hands) && hands >= 1 ? hands : 1;
 }
 
+/** What the plan reads of the thing put on: a line carried, or one about to be bought into the hands (#1016). */
+export type PutOnLine = Pick<InventoryLine, 'id' | 'name' | 'category' | 'details' | 'equipped'>;
+
 /** What putting `line` on does beside it: the lines it takes out of hand, and the toast's words (sc-4). */
 export interface EquipPlan {
   putAway: InventoryLine[];
@@ -25,10 +29,11 @@ export interface EquipPlan {
 
 /**
  * The plan of putting `line` on, beside the carrier's `lines` as the screen shows them. `first`: the ids the equip
- * warning's offer takes off before it (they still count in the hands, as before LR-12, and are not put away again).
+ * warning's offer takes off before it: they are out of hand by then, so they count for no hands and are not put away
+ * again (#1021, #1098).
  */
-export function equipPlan(line: InventoryLine, lines: readonly InventoryLine[], first: readonly string[] = []): EquipPlan {
-  const putAway = putAwayOnWield(line, lines).filter((l) => !first.includes(l.id));
+export function equipPlan(line: PutOnLine, lines: readonly InventoryLine[], first: readonly string[] = []): EquipPlan {
+  const putAway = putAwayOnWield(line, lines.filter((l) => !first.includes(l.id)));
   return { putAway, words: inHandWords(line, putAway) };
 }
 
@@ -37,7 +42,7 @@ export function equipPlan(line: InventoryLine, lines: readonly InventoryLine[], 
  * hands (armour, a worn weapon, a shield or a torch put on puts nothing away), and none while the weapons in hand (worn
  * ones aside, pib-1) and `line` fit `HANDS`; else every weapon in hand but `line`.
  */
-function putAwayOnWield(line: InventoryLine, lines: readonly InventoryLine[]): InventoryLine[] {
+function putAwayOnWield(line: PutOnLine, lines: readonly InventoryLine[]): InventoryLine[] {
   if (line.equipped || !isWeapon(line) || isWornSlot(line.details.slot)) return [];
   const others = lines.filter((l) => l.id !== line.id && isWeapon(l) && wornText(l) === 'In hand');
   const used = others.reduce((sum, l) => sum + handsOf(l), handsOf(line));
@@ -48,7 +53,5 @@ function putAwayOnWield(line: InventoryLine, lines: readonly InventoryLine[]): I
 export function inHandWords(line: Pick<InventoryLine, 'name'>, putAway: readonly Pick<InventoryLine, 'name'>[]): string {
   const said = `${shownName(line.name)} in hand`;
   if (putAway.length === 0) return said;
-  const names = putAway.map((l) => shownName(l.name));
-  const away = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)!}`;
-  return `${said}; ${away} put away`;
+  return `${said}; ${listWords(putAway.map((l) => shownName(l.name)))} put away`;
 }

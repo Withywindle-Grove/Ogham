@@ -165,6 +165,9 @@ test('a strip wider than its box keeps its first step reachable (600 px, Larger 
   await openTab(page, 'Scene');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole('group', { name: 'Sequence of play' }).locator('.procedure-strip__step')).toHaveCount(7);
+  // Since #1683 the players' page gives the strip the screen's whole width and these seven steps just fit, so the box is
+  // made narrower here, as longer words or one step more would do.
+  await page.addStyleTag({ content: '.procedure-strip { max-width: 500px; }' });
   const drawn = await page.evaluate(() => {
     const strip = document.querySelector('.procedure-strip')!;
     const box = strip.getBoundingClientRect();

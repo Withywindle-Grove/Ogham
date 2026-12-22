@@ -4,8 +4,7 @@
 //     scrolling sideways, every tap 44 px, axe content; the Light pop-up's "Light" button at its foot's right, on the
 //     card's inner edge as every pop-up's foot buttons; "Which light?" a step inside the same pop-up (Back, Escape
 //     back, one ✕), and focus back on the Light fact once lit, by keyboard;
-//   * the shared map: first in the right column (under the left one on a phone), its picture and its title, no tools
-//     cut, the pop-up opening on a tap;
+//   * the shared map in its area, its picture and its title, no tools cut, the pop-up opening on a tap;
 //   * at 375, 834 and 1024 px, in light and dark. Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -29,7 +28,7 @@ for (const width of [375, 834, 1024] as const) {
       // and nothing in it is cut or scrolls sideways.
       test('the Encounter check pop-up', async ({ page }) => {
         await openHarbour(page, false);
-        await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Encounter check:/ }).click();
+        await page.getByRole('group', { name: 'The time' }).getByRole('button', { name: /^Encounter check:/ }).click();
         const pop = page.getByRole('dialog', { name: 'Encounter check' });
         await expect(pop.getByText('When.')).toBeVisible();
         await expect(pop.getByText('Chance.')).toBeVisible();
@@ -118,15 +117,12 @@ for (const width of [375, 834, 1024] as const) {
         await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toHaveCount(0);
       });
 
-      // Purpose (P5; PL1, PL5b): the shared map stands first in the right column with its picture and title; a tap on
-      // it opens the pop-up.
+      // Purpose (P5; 97-P1): the shared map stands in its area with its picture and title; a tap on it opens the pop-up.
       test('the shared map', async ({ page }) => {
         await openHarbour(page, true);
-        const right = page.locator('.players-page__column[data-column="right"]');
-        const map = right.getByRole('region', { name: 'The map' });
+        const map = page.locator('.players-page__area[data-area="map"]').getByRole('region', { name: 'The map' });
         await expect(map.locator('img')).toBeVisible();
         await expect(map.locator('.map-tools > .map-tools__title')).toHaveText('The Drowned Harbour, the harbour chart');
-        expect(await right.locator('> *').first().locator('.map-card').count()).toBe(1);
         await map.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/players-map-${width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);

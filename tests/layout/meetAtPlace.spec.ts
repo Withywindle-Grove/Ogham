@@ -133,7 +133,8 @@ for (const size of [
       // encounter stood, the names in one column at the left and the results at the right, inside the card; the
       // buttons' row is Again (plain) then Done (the accent), on one line, 44 px each (F-059's tiers, 92-12); no
       // Reveal and no Message. The run is answered through its sheets as the GM would (a distance typed, as this setting
-      // gives no average). The card waits behind the "!", on a phone in its top row (#1336).
+      // gives no average; in yards, as a place with no mark and no dungeon Area is explored as Wilderness: SB1). The card
+      // waits behind the "!", on a phone in its top row (#1336).
       test('one person: after a run, the results, Again and Done', async ({ page }) => {
         await openWreck(page, 'carries');
         await start(page).click();
@@ -151,7 +152,7 @@ for (const size of [
         await expect(card).toHaveCount(1);
         await expect
           .poll(() => card.locator('.waiting-encounter__results dt').evaluateAll((dts) => dts.map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`)))
-          .toEqual(['Surprise: Party surprised', 'Distance: 30 feet', 'Initiative: Party first']);
+          .toEqual(['Surprise: Party surprised', 'Distance: 30 yards', 'Initiative: Party first']);
         await expect(card.getByText('At 2. The Wreck.')).toBeVisible();
         await expect(card.getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
         await expect(card.getByRole('button', { name: /Reveal|Message/ })).toHaveCount(0);

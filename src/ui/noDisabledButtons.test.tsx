@@ -21,10 +21,16 @@ const code = Object.keys(import.meta.glob(['/src/**/*.{ts,tsx,css}', '!/src/**/*
 const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
 describe('no disabled buttons anywhere', () => {
-  it('no control in the app is given `disabled` or `aria-disabled`, and no style greys out a disabled one', () => {
+  // The controls whose unavailable look Francis approved (hr10-1): `aria-disabled` there, never `disabled`, each with its
+  // own test that a tap says why. A new one needs its approved frame.
+  const LOOKS_UNAVAILABLE = ['/src/app/MarchingOrderList.tsx']; // 97-P4, 2026-12-21: the first row's up, the last row's down.
+
+  // Purpose (hard rule 10): `disabled` is on no control, and `aria-disabled` only where an approved frame draws the look.
+  it('no control in the app is given `disabled`, nor `aria-disabled` without an approved look, and no style greys out a disabled one', () => {
     const found = code.flatMap(([path, text]) =>
       uncommented(text)
         .split(/\r?\n/)
+        .filter((line) => !(LOOKS_UNAVAILABLE.includes(path) && /\baria-disabled=\{/.test(line)))
         .filter((line) => /\bdisabled=|\bdisabled>|\bdisabled\s*$|aria-disabled|:disabled\b/.test(line))
         .map((line) => `${path}: ${line.trim()}`),
     );

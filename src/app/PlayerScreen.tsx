@@ -519,7 +519,14 @@ export function PlayerScreen({
     step: stepOf(storeTime?.scene ?? null, setting, lightView.units),
   });
   // The player's own screen only: the GM's view of a player keeps the GM's bar words (page 32).
-  const urgent = view ? undefined : <PlayerUrgentDoor items={urgentItems} />;
+  // On the Scene tab the page's ⋯ stands left of the "!" (97-P3): its place here, its item from the marching order.
+  const [sceneMenu, setSceneMenu] = useState<HTMLElement | null>(null);
+  const urgent = (
+    <>
+      {tab === 'scene' && <span ref={setSceneMenu} className="top-row__scene-menu" />}
+      {!view && <PlayerUrgentDoor items={urgentItems} />}
+    </>
+  );
   // What brings the top row back when it has slid away (#1461): a new urgent item, or one more notice (one id each).
   const alerts = [...urgentItems.map((item) => `urgent:${item.key}`), ...Array.from({ length: Math.min(noticesCount, 100) }, (_, i) => `notice:${i + 1}`)];
   // Ready to level (LU9, #831; 75-C1 to C3, G4): the notice and its pop-up, read only while the XP is there.
@@ -1017,7 +1024,7 @@ export function PlayerScreen({
                   <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
                 ],
                 light: lightView,
-                body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} />,
+                body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} />,
               }}
             />
             {/* In the GM's view of a player's Scene, no Recently lines: they would be his own log (⚑ 52, ruled 2026-11-24).

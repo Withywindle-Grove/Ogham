@@ -2,7 +2,7 @@
 // page (`layout.html?playerTurn=tile`, `ready`, `sheet`, `messy`, `icons`; src/testing/layoutHarness.tsx). An invented
 // party, place and actions; nothing is sent (Ready closes the sheet here only). Not in the gallery: the gallery's
 // pictures are unchanged.
-//   tile    82-13 C: the turn tile with "What do you do?" glowing, beside the weather tile with its icon, the light under
+//   tile    the time tile with "What do you do?" glowing (82-13 C), the weather and the light in the page's top row (#1683)
 //   ready   after Ready: "Search, ready", no glow
 //   sheet   82-3: the sheet open, Search chosen, "The party this turn" under Ready
 //   messy   long names and words: a long place activity, Something else… with its field, a long line in the party, and
@@ -13,7 +13,10 @@ import { WEATHER_ICONS, type WeatherIcon } from '../modules/expedition/modes.ts'
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import { weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { CHOOSING, turnChoices, type PartyTurnRow } from '../modules/expedition/turnActions.ts';
-import { PlayersSceneFacts, PlayersScenePage } from '../app/PlayersScenePage.tsx';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { PlayersSceneFacts, PlayersScenePage, type PlayersSceneFactsView } from '../app/PlayersScenePage.tsx';
+import { PlayersTopTiles } from '../app/PlayersSceneTiles.tsx';
 import { TurnActionButton, TurnActionsSheet } from '../app/PlayerTurnActions.tsx';
 
 /** The layout page's states this file draws. */
@@ -37,6 +40,13 @@ function facts(icon: WeatherIcon | null, value = 'Drizzle'): Fact[] {
 }
 
 const view = (icon: WeatherIcon | null, value?: string) => ({ time: { label: 'Dungeon', figure: 'Turn 14' }, facts: facts(icon, value), onOpen: () => undefined, claim: () => undefined });
+
+const USER: CurrentUser = { id: 'gallery-user', roles: { gallery: 'player' } };
+
+/** The page's top row over a view's facts; nobody is the caller and nothing is read. */
+function TopTiles({ view }: { view: PlayersSceneFactsView }) {
+  return <PlayersTopTiles db={{} as Db} user={USER} campaignId="gallery" people={[]} caller={null} gm={false} view={view} onChanged={() => undefined} />;
+}
 
 function TurnTile({ label, glows, names }: { label: string; glows: boolean; names?: string[] }) {
   const [open, setOpen] = useState(false);
@@ -73,27 +83,22 @@ export function PlayerTurnLayoutPage({ state }: { state: string }) {
   if (state === 'icons') {
     return (
       <PlayersScenePage
-        left={
-          <>
-            {[...WEATHER_ICONS, null].map((icon) => (
-              <PlayersSceneFacts key={icon ?? 'none'} view={{ time: null, facts: [weatherFact({ kind: 'in', result: icon ? `${icon.charAt(0).toUpperCase()}${icon.slice(1)}` : 'Murk', line: null, icon })!], onOpen: () => undefined, claim: () => undefined }} />
-            ))}
-          </>
-        }
-        right={null}
+        top={[...WEATHER_ICONS, null].map((icon) => (
+          <TopTiles key={icon ?? 'none'} view={{ time: null, facts: [weatherFact({ kind: 'in', result: icon ? `${icon.charAt(0).toUpperCase()}${icon.slice(1)}` : 'Murk', line: null, icon })!], onOpen: () => undefined, claim: () => undefined }} />
+        ))}
       />
     );
   }
   const ready = state === 'ready';
   return (
     <PlayersScenePage
-      left={
-        <PlayersSceneFacts
-          view={view('rain')}
-          turn={<TurnTile label={ready ? 'Search, ready' : 'What do you do?'} glows={!ready} />}
-        />
+      top={<TopTiles view={view('rain')} />}
+      card={
+        <>
+          <PlayersSceneFacts view={view('rain')} turn={<TurnTile label={ready ? 'Search, ready' : 'What do you do?'} glows={!ready} />} />
+          <PlayersSceneFacts view={view(null)} turn={<TurnTile label="What do you do?" glows names={['Wenna', 'Bartholomew of the drowned marsh']} />} />
+        </>
       }
-      right={<PlayersSceneFacts view={view(null, 'Freezing fog over the drowned marsh')} turn={<TurnTile label="What do you do?" glows names={['Wenna', 'Bartholomew of the drowned marsh']} />} />}
     />
   );
 }

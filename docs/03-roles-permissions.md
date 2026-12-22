@@ -134,7 +134,7 @@ No command exists for these yet.
 | Call a vote | ✅ | ✅ | ✅ | ✅ |
 | Cast a vote | ❌ | ✅ | ✅ | ✅ |
 | Sanction / overrule a vote | ✅ | — | — | — |
-| Ask the GM to allow a level-up during an adventure, in a Downtime-only campaign (M7-2) | ✅ allows | ✅ own | — | — |
+| Switch the active character during an adventure (#1737; the approval has no command: `member.setActiveCharacter` switches at once) | ✅ approves | ✅ asks, own approved characters | — | — |
 | Refresh an ability's uses by hand | ✅ | — | — | — |
 | Restore a character from a file (arrives waiting for approval) | ✅ approves | ✅ | — | — |
 | Combat: enter initiative | ✅ | ✅ own (individual mode) | — | — |

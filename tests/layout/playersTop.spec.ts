@@ -4,9 +4,8 @@
 //   * a player's top at the harbour (?placePage=spots): the band without a button or menu, the heading naming the
 //     shown harbour and its turn, the facts with the harbour's own check, the strip; no accent in the top;
 //   * paused (&session=paused): today's words in the band, on a line of their own under the date on a phone (T9e);
-//   * the facts' tiles with the longest weather and the shortest ("Fair"): each value and small line on one line
-//     inside its tile, the long one a step smaller and cut, its whole words in the tile's name; the player's (the GM's
-//     band has no facts during an expedition since gpp-5, #1385);
+//   * the Weather tile (#1683) with the longest weather and the shortest ("Fair"): the words whole and inside the tile,
+//     the long ones on several lines, never under 16 px;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, at 375, 680, 834 and 1024 px, in
 //     light and dark. Each test saves its picture.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -23,27 +22,29 @@ async function openHarbour(page: Page, session: 'running' | 'paused') {
   await expect(page.getByRole('group', { name: 'Scene facts' })).toBeVisible();
 }
 
-async function openDryFord(page: Page, as: 'player' | 'gm', fair: boolean) {
-  await page.goto(`/layout.html?as=${as}${fair ? '&weather=fair' : ''}`);
+async function openDryFord(page: Page, fair: boolean) {
+  await page.goto(`/layout.html?as=player${fair ? '&weather=fair' : ''}`);
   await page.getByRole('button', { name: /The Dry Ford/ }).click();
-  if (as === 'player') await openTab(page, 'Scene');
+  await openTab(page, 'Scene');
   const weather = page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Weather: / });
   await expect(weather).toBeVisible();
   return weather;
 }
 
-/** A tile's value and small line: each on one line, inside the tile; whether the value dropped a step or was cut. */
+/** A raised tile's words, measured on their own letters: the lines they take, whether they are inside the tile, their size. */
 async function tileFit(tile: Locator) {
   return tile.evaluate((el) => {
     const tileBox = el.getBoundingClientRect();
-    const one = (part: Element | null) => {
-      if (!part) return null;
-      const node = part as HTMLElement;
-      const box = node.getBoundingClientRect();
-      return { lines: Math.round(box.height / parseFloat(getComputedStyle(node).lineHeight)), inside: box.right <= tileBox.right + 0.5 && box.left >= tileBox.left - 0.5, cut: node.scrollWidth > node.clientWidth + 1 };
+    const word = el.querySelector('.raised-tile__word') as HTMLElement;
+    const range = document.createRange();
+    range.selectNodeContents(word.firstChild!);
+    const rects = [...range.getClientRects()];
+    return {
+      words: word.textContent,
+      lines: new Set(rects.map((r) => Math.round(r.top))).size,
+      inside: rects.every((r) => r.left >= tileBox.left - 0.5 && r.right <= tileBox.right + 0.5 && r.bottom <= tileBox.bottom + 0.5),
+      size: parseFloat(getComputedStyle(word).fontSize),
     };
-    const value = el.querySelector('.scene-fact__value-text') as HTMLElement;
-    return { value: one(value), sub: one(el.querySelector('.scene-fact__sub-text')), smaller: value.dataset.fit === 'smaller', size: parseFloat(getComputedStyle(value).fontSize), height: tileBox.height };
   });
 }
 
@@ -61,7 +62,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await expect(time.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
         for (const name of ['Next turn', 'Time options', 'Resume session', 'Encounter check']) await expect(time.getByRole('button', { name, exact: true })).toHaveCount(0);
         await expect(time.locator('.scene-band .button-primary')).toHaveCount(0);
-        await expect(page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: 'Encounter check: On every move. 1 in 6' })).toBeVisible();
+        await expect(page.getByRole('group', { name: 'The time' }).getByRole('button', { name: 'Encounter check: On every move. 1 in 6' })).toBeVisible();
         await expect(time.getByRole('group', { name: 'Sequence of play' })).toBeVisible();
         await expect(page.getByRole('list', { name: 'This hour' })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/players-top-${width}-${scheme}.png` });
@@ -69,8 +70,8 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (sf-11, F11 a; page 44, PS1, PS2 A, PS3 A and B): at the jetty with three facts, the third takes the
-      // row's whole width on a phone; the fold mark stands at the band's right (the heading's right on a phone) with no
+      // Purpose (sf-11, F11 a; page 44, PS1, PS2 A, PS3 A and B; 97-Q1): at the jetty Caller, Weather and Light stand on
+      // one row of three equal tiles, on a phone too; the fold mark stands at the band's right (the heading's right on a phone) with no
       // rule beside it; folded, the facts and the strip go, the weather's due line stays in the band, and the place's
       // card moves up. Open and folded each pass the checks.
       test('the fold, and three facts', async ({ page }) => {
@@ -80,11 +81,9 @@ for (const width of [375, 680, 834, 1024] as const) {
         const facts = page.getByRole('group', { name: 'Scene facts' });
         await expect(facts.getByRole('button')).toHaveCount(3);
         await page.evaluate(() => document.fonts.ready);
-        if (width < 600) {
-          const [row, first, third] = await Promise.all([facts.boundingBox(), facts.getByRole('button').nth(0).boundingBox(), facts.getByRole('button').nth(2).boundingBox()]);
-          expect(Math.abs(third!.width - row!.width)).toBeLessThan(1);
-          expect(third!.y).toBeGreaterThan(first!.y);
-        }
+        const [first, third] = await Promise.all([facts.getByRole('button').nth(0).boundingBox(), facts.getByRole('button').nth(2).boundingBox()]);
+        expect(Math.abs(third!.width - first!.width)).toBeLessThan(1);
+        expect(Math.abs(third!.y - first!.y)).toBeLessThan(1);
         const time = page.getByRole('region', { name: 'Time' });
         await expect(time.locator('.scene-band__rule')).toHaveCount(0);
         const [mark, band, heading] = await Promise.all([time.getByRole('button', { name: 'Fold the top away' }).boundingBox(), time.locator('.scene-band').boundingBox(), time.locator('.scene-band__heading').boundingBox()]);
@@ -122,30 +121,25 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (tv-1): with the longest weather, the value keeps one line inside its tile, a step smaller and cut,
-      // never under 16, and its small line keeps one line too; the tile's name holds the whole weather. (The GM's tile,
-      // the same part, was checked here too until gpp-5, #1385: during an expedition the GM's band has no facts.)
-      for (const as of ['player'] as const) {
-        test(`the longest weather, ${as}`, async ({ page }) => {
-          const tile = await openDryFord(page, as, false);
-          expect(await tile.getAttribute('aria-label')).toContain(LONG);
-          const fit = await tileFit(tile);
-          expect(fit.value).toMatchObject({ lines: 1, inside: true, cut: true });
-          expect(fit.smaller || width < 600).toBe(true);
-          expect(fit.size).toBeGreaterThanOrEqual(16);
-          if (fit.sub) expect(fit.sub).toMatchObject({ lines: 1, inside: true });
-          await page.screenshot({ path: `test-results/layout-screens/players-top-weather-long-${as}-${width}-${scheme}.png` });
-          expect(await layoutProblems(page)).toEqual([]);
-          expect(await accessibilityProblems(page)).toEqual([]);
-        });
-      }
-
-      // Purpose (tv-1): the shortest weather, "Fair", stays whole at its full size.
-      test('the shortest weather', async ({ page }) => {
-        const tile = await openDryFord(page, 'player', true);
+      // Purpose (97-P1's messy data; the raised tile's rule): the longest weather is whole in its tile, wrapping between
+      // words, never cut and never under 16 px; the tile's name holds it too.
+      test('the longest weather', async ({ page }) => {
+        const tile = await openDryFord(page, false);
+        expect(await tile.getAttribute('aria-label')).toContain(LONG);
         const fit = await tileFit(tile);
-        expect(fit.value).toMatchObject({ lines: 1, inside: true, cut: false });
-        expect(fit.smaller).toBe(false);
+        expect(fit).toMatchObject({ words: LONG, inside: true });
+        expect(fit.size).toBeGreaterThanOrEqual(16);
+        await page.screenshot({ path: `test-results/layout-screens/players-top-weather-long-player-${width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (97-P1): the shortest weather, "Fair", stands on one line, larger than the longest's least size.
+      test('the shortest weather', async ({ page }) => {
+        const tile = await openDryFord(page, true);
+        const fit = await tileFit(tile);
+        expect(fit).toMatchObject({ words: 'Fair', lines: 1, inside: true });
+        expect(fit.size).toBeGreaterThan(16);
         await page.screenshot({ path: `test-results/layout-screens/players-top-weather-fair-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });

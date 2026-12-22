@@ -2,8 +2,8 @@
 // 81-P1 head, 81-P2, approved 2026-12-09), which replaced the players' "Where to?" list (plan dec-9-the-players-scene,
 // row P2), in a real browser on the layout page's invented harbour (?placePage=spot&ways=…). Sam plays Wren, the caller.
 // What it checks, in plain words:
-//   * Move on stands in the place's head as the accent with its icon, 44 px high, its word on one line, inside the
-//     place's tile; no "Where to?" list is left on the Scene;
+//   * Move on is a raised tile, the page's accent (#1683), not in the place's card; no "Where to?" list is left on the
+//     Scene;
 //   * once a piece of the jetty is shown (&ways=1): the sheet "From The jetty, where to?" lists a row a destination,
 //     each with its map number, each way a button with its picture, word and time, at least 44 px; the far end not shown
 //     reads "4. Unexplored", its way under it; the hidden way to the sea cave is nowhere; Wren's tap closes the sheet
@@ -40,18 +40,18 @@ for (const width of [375, 834, 1180] as const) {
     test.describe(`a player's Move on (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1000 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (SC2; 81-1 head, 81-P1 head): Move on is the accent in the place's head, 44 px high, its icon left of
-      // its word on one line, inside the place's tile; the old list is gone; the page passes the checks.
-      test('Move on in the place tile', async ({ page }) => {
+      // Purpose (97-P1, 97-Q1; #1683): Move on is a raised tile, the page's accent, on the row under the marching order
+      // (on a phone over it), once, and not in the place's card; the old list is gone; the page passes the checks.
+      test('Move on as the accent tile', async ({ page }) => {
         await openScene(page, '1');
         const button = page.getByRole('button', { name: 'Move on' });
-        const [box, tile] = await Promise.all([button.boundingBox(), page.locator('.players-place').first().boundingBox()]);
-        expect(box!.height).toBeGreaterThanOrEqual(44);
-        expect(box!.x).toBeGreaterThanOrEqual(tile!.x);
-        expect(box!.x + box!.width).toBeLessThanOrEqual(tile!.x + tile!.width + 1);
-        expect(await button.evaluate((el) => el.classList.contains('button-primary') && el.scrollWidth <= el.clientWidth)).toBe(true);
-        const icon = await button.locator('svg').first().boundingBox();
-        expect(icon!.x + icon!.width / 2).toBeLessThan(box!.x + box!.width / 2);
+        await expect(button).toHaveCount(1);
+        await expect(button).toHaveClass(/raised-tile--accent/);
+        await expect(page.locator('.players-place').getByRole('button', { name: 'Move on' })).toHaveCount(0);
+        const [box, order] = await Promise.all([button.boundingBox(), page.locator('section.marching').boundingBox()]);
+        if (width < 600) expect(box!.y + box!.height).toBeLessThanOrEqual(order!.y);
+        else expect(box!.y).toBeGreaterThanOrEqual(order!.y + order!.height);
+        expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
         await expect(page.getByRole('region', { name: 'Where to?' })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/players-move-on-${width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);

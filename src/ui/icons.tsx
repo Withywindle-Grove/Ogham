@@ -80,10 +80,20 @@ export type IconName =
   | 'refresh'
   // A table's row on the place page's Tables card (loop 5b piece E; page 19, TW1, approved ap-8): a grid of rows.
   | 'table'
+  // "Edit marching order" in the players' ⋯ (97-P3): three in a file over an arrow.
+  | 'marching'
   // The big map's Key (dungeon-maps DM9; frame 82-2): a key, its bow at the left.
   | 'key';
 
 const PATHS: Record<IconName, ReactNode> = {
+  marching: (
+    <>
+      <circle cx="5" cy="12" r="2.5" />
+      <circle cx="12" cy="12" r="2.5" />
+      <circle cx="19" cy="12" r="2.5" />
+      <path d="M3 18h18M17 15l3 3-3 3" />
+    </>
+  ),
   // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).
   key: (
     <>

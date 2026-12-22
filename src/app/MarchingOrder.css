@@ -1,45 +1,14 @@
-/* Marching order on Scene (M5 step 8; as circles, S12: page 16 T10, R1): a card of ranks of 1–3 party circles, front
-   to back; hold a rank to move it. Tokens only. */
+/* Marching order on Scene (SB12, #1656; page 97, 97-G1, 97-P1, 97-H1): one file of party circles on an arrow, the front
+   at the right; and its list, "Edit marching order" (97-P4). Tokens only. */
 .marching {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3) var(--space-4) var(--space-4);
+  padding: var(--space-4);
   border: var(--line-hair) solid var(--rule);
   border-radius: var(--radius-card);
   background: var(--sheet);
-}
-
-/* The head wraps only when the heading's longest word, ⓘ and "Front → Rear" can't share one row (fix-marching-order-wrap;
-   Saved orders left the head in FB-9, #1379). */
-.marching__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-block-size: var(--tap);
-}
-
-/* The card's heading: the book's sub-heading, as "Waiting for you" and "Spots here" (page 16's final pictures). It
-   wraps between words only, never inside one ("Marchi / ng" at 834 px), and takes the row's room up to its one-line
-   width: a zero basis, so only its longest word decides when the head wraps. */
-.marching__title {
-  flex: 1 1 0;
-  max-width: max-content;
-  margin: 0;
-  color: var(--book-subhead);
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
-  font-weight: var(--weight-book-name);
-  line-height: var(--line-heading);
-  overflow-wrap: break-word;
-}
-
-/* Keeps the gap before "Front → Rear"; the room left over goes to its margin. */
-.marching__spacer {
-  flex: none;
 }
 
 .marching__note {
@@ -49,7 +18,7 @@
   line-height: var(--line-body);
 }
 
-/* The lights lit, over the ranks ("One light lit: Ash's torch, 4 turns."). */
+/* A split party: the group's name, or who is elsewhere. */
 .marching__say {
   margin: 0;
   color: var(--muted);
@@ -57,137 +26,239 @@
   line-height: var(--line-body);
 }
 
-/* "↑ Front" and "Rear". */
-.marching__way {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-}
-
-/* A rank is its own box; the list's row adds no rule or page colour of its own here. */
-.marching .sortable {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.marching .sortable__row {
-  border-bottom: 0;
-  background: none;
-}
-
-.marching__rank {
-  display: grid;
-  grid-template-columns: var(--space-5) minmax(0, 1fr);
-  align-items: center;
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.marching__place {
-  color: var(--muted);
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
-  font-weight: var(--weight-heading);
-  text-align: center;
-}
-
-/* A rank's circles side by side, centred (circles only, #1128: three 64 px circles fit a phone's card). */
-.marching__abreast {
-  display: flex;
-  gap: var(--space-2);
-  justify-content: center;
-  align-items: center;
-  min-width: 0;
-  padding-block: var(--space-2);
-}
-
-/* The rows as one block, for the fade of a move that went back (review S1 of the device copy loop; page 71's pst-8). */
+/* The file as one block, for the fade of a move that went back (review S1 of the device copy loop; page 71's pst-8). */
 .marching__rows {
   display: block;
 }
 
-/* As ranks left to right (LA-T7 #899; la-13, 79-12): the players' card. "Front → Rear" on the title line; one column
-   per rank, front first, wrapping where they don't fit (six ranks of one on a phone); the circles of a rank stacked
-   in its column, centred (circles only, #1128). The GM's card is above. */
-.marching__direction {
-  margin-inline-start: auto;
-  color: var(--muted);
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-  white-space: nowrap;
+.marching__file {
+  display: block;
+  container-type: inline-size;
 }
 
-.marching--across .marching__head .button-secondary {
-  margin-inline-start: 0;
-}
+/* The circles share the card's width: 56 px each where they fit (44 px on a phone, 97-H1), never under a tap's 44 px,
+   with the room left between them, 8 px at most. More than fit at 44 px go on in a second line, from the right. */
+.marching .sortable {
+  --tip: calc(var(--space-6) + var(--space-2));
+  --tail: var(--space-4);
+  --most: calc(var(--space-7) + var(--space-2));
+  --least-apart: calc(var(--space-1) / 2);
+  --room: calc(100cqi - var(--tip) - var(--tail) - var(--line-hair));
+  --circle: clamp(var(--tap), calc((var(--room) - var(--gaps) * var(--least-apart)) / var(--count)), var(--most));
+  --line: calc(var(--circle) + var(--space-4));
 
-.marching--across .sortable {
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* A column a little wider than its circle (circles only, #1128), so three ranks share the GM's narrow column. */
-/* The columns of one line share its height, the circles centred in each (93-23). */
-.marching--across .sortable__row {
-  flex: 1 1 5rem;
-  align-items: stretch;
-  min-inline-size: 0;
-}
-
-.marching--across .sortable__content {
+  position: relative;
   display: flex;
+  flex-flow: row-reverse wrap;
+  column-gap: clamp(var(--least-apart), calc((var(--room) - var(--count) * var(--circle)) / var(--gaps)), var(--space-2));
+  padding-inline: var(--tail) var(--tip);
 }
 
-/* The column's box is fainter than a rank's top to bottom (gpp-6; 93-23): its fill at 40%, its edge at half strength,
-   on the GM's card and the players' alike. */
-.marching--across .marching__rank {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  border: var(--line-hair) solid var(--rank-edge-faint);
-  background: var(--rank-fill-faint);
+/* The arrow, drawn once a line across the card: a band three fifths of the line tall, with a point at the right and a notch
+   at the left. Gradients, not a picture: the app's security policy refuses a picture written into the stylesheet. */
+.marching .sortable::before {
+  --point: calc(var(--line) * 0.47);
+  --notch: calc(var(--line) * 0.195);
+
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  mask:
+    linear-gradient(transparent 19.5%, var(--ink) 19.5% 80.5%, transparent 80.5%) 0 0 / 100% var(--line) repeat-y intersect,
+    conic-gradient(from 237deg at 100% 50%, var(--ink) 66deg, transparent 66deg) 100% 0 / var(--point) var(--line) repeat-y,
+    conic-gradient(from 212.5deg at 100% 50%, transparent 115deg, var(--ink) 115deg) 0 0 / var(--notch) var(--line) repeat-y,
+    linear-gradient(var(--ink), var(--ink)) var(--notch) 0 / calc(100% - var(--notch) - var(--point)) 100% no-repeat;
 }
 
-.marching--across .marching__abreast {
-  flex-direction: column;
+.marching .sortable__row {
+  flex: none;
   align-items: center;
-  padding: var(--space-2);
-  /* 8 px between the stacked circles: each is a tap (06, 8 px between targets). */
-  gap: var(--space-2);
-}
-
-/* A phone's column holds a 56 px circle (79-12 phone): six ranks of one wrap onto a second line. On the GM's place
-   page four ranks share one line at 375 (93-P9; review of PR 1405, finding 4): the column's basis is its circle, with
-   4 px each side of it. The players' card keeps its own columns (79-12). */
-@media (max-width: 599px) {
-  .marching--across .party-circle {
-    --circle: calc(var(--space-7) + var(--space-2));
-  }
-
-  .place-page .marching--across .sortable__row {
-    flex-basis: calc(var(--space-7) + var(--space-2));
-  }
-
-  .place-page .marching--across .marching__abreast {
-    padding-inline: var(--space-1);
-  }
-}
-
-/* In tiles (la-7; LA-T6 #902; 79-12): on the players' Scene the order's own box is its tile, so the card drops its
-   edge and ground and keeps its padding. The tile beside the caller's (sl-12; 81-1: Campaign Rules) centres what it
-   holds, as the caller's banner stands in the middle of its own. */
-.players-marching__order > .marching {
-  border: 0;
+  block-size: var(--line);
+  border-bottom: 0;
   background: none;
 }
 
-.players-marching__beside {
+/* The lifted circle's shadow is a circle's. */
+.marching .sortable__row--lifted {
+  box-shadow: none;
+}
+
+.marching .sortable__row--lifted .party-circle__disc {
+  border-radius: 50%;
+  box-shadow: var(--shadow-popup);
+}
+
+.marching .party-circle {
+  --circle: inherit;
+}
+
+.marching .party-circle__disc {
+  inset: 0;
+}
+
+/* A player's own circle with a light lit: the accent's ring inside the light's, so both show. */
+.marching .party-circle--you.party-circle--lit .party-circle__disc {
+  inset: var(--space-1);
+}
+
+.marching .party-circle__disc .portrait {
+  background: var(--sheet);
+}
+
+/* The keyboard's and a screen reader's way in: out of sight until it has the focus (97-G1 draws no button here).
+   No border: with one it is 3 px tall on WebKit, big enough to count as something to tap. */
+.marching__edit:not(:focus-visible) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .marching {
+    padding: var(--space-3) var(--space-2);
+  }
+
+  .marching .sortable {
+    --tip: calc(var(--space-5) + var(--space-1));
+    --tail: var(--space-1);
+    --most: var(--tap);
+  }
+}
+
+/* "Edit marching order" (97-P4). */
+.marching-list {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marching-list__end {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+.marching-list__row {
+  display: grid;
+  grid-template-columns: var(--space-5) auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.marching-list__place {
+  color: var(--muted);
+  font-size: var(--text-16);
+  text-align: center;
+}
+
+.marching-list__circle {
+  display: flex;
+}
+
+.marching-list__circle .portrait {
+  inline-size: calc(var(--space-7) + var(--space-1));
+  block-size: calc(var(--space-7) + var(--space-1));
+  border: var(--line-selected) solid var(--control);
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.marching-list__circle--lit .portrait {
+  border-color: var(--light-glow);
+}
+
+.marching-list__circle--you .portrait {
+  border: var(--line-strong) solid var(--accent);
+}
+
+.marching-list__name {
+  min-width: 0;
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  overflow-wrap: break-word;
+}
+
+.marching-list__steps {
+  display: flex;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--control);
+  border-radius: var(--radius-pill);
+}
+
+.marching-list__step {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--space-7) + var(--space-3));
+  block-size: calc(var(--space-7) + var(--space-1));
+  padding: 0;
+  border: 0;
+  background: var(--button-fill);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.marching-list__step + .marching-list__step {
+  border-inline-start: var(--line-hair) solid var(--control);
+}
+
+/* The pill's round ends, for the focus ring. */
+.marching-list__step:first-child {
+  border-start-start-radius: var(--radius-pill);
+  border-end-start-radius: var(--radius-pill);
+}
+
+.marching-list__step:last-child {
+  border-start-end-radius: var(--radius-pill);
+  border-end-end-radius: var(--radius-pill);
+}
+
+.marching-list__step:focus-visible {
+  outline: var(--line-selected) solid var(--selected-edge);
+  outline-offset: calc(var(--line-selected) * -2);
+}
+
+/* The front's up and the rear's down: they look unavailable (97-P4) and say why on a tap. */
+.marching-list__step--end {
+  opacity: 0.4;
+}
+
+.marching-list__why {
+  grid-column: 1 / -1;
+  padding-block-start: var(--space-2);
+}
+
+@media (max-width: 599px) {
+  .marching-list__row {
+    grid-template-columns: var(--space-4) auto minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+
+  .marching-list__circle .portrait {
+    inline-size: var(--tap);
+    block-size: var(--tap);
+  }
+
+  /* A long name keeps its words whole beside the arrows. */
+  .marching-list__name {
+    font-size: var(--text-16);
+  }
+
+  .marching-list__step {
+    inline-size: var(--tap);
+  }
 }
