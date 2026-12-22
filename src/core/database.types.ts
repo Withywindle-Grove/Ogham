@@ -5377,6 +5377,166 @@ export type Database = {
           },
         ]
       }
+      scene_suggestions: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          doors: Json | null
+          ended_at: string | null
+          ended_by: string | null
+          feet: number | null
+          grid_id: string | null
+          id: string
+          kind: string
+          passed_at: string | null
+          passed_by: string | null
+          path: Json | null
+          player_user_id: string | null
+          rest_length: string | null
+          route_id: string | null
+          to_gm: boolean
+          undone: boolean
+          updated_at: string
+          wait_for: string | null
+          way_by: string | null
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          doors?: Json | null
+          ended_at?: string | null
+          ended_by?: string | null
+          feet?: number | null
+          grid_id?: string | null
+          id?: string
+          kind: string
+          passed_at?: string | null
+          passed_by?: string | null
+          path?: Json | null
+          player_user_id?: string | null
+          rest_length?: string | null
+          route_id?: string | null
+          to_gm?: boolean
+          undone?: boolean
+          updated_at?: string
+          wait_for?: string | null
+          way_by?: string | null
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          doors?: Json | null
+          ended_at?: string | null
+          ended_by?: string | null
+          feet?: number | null
+          grid_id?: string | null
+          id?: string
+          kind?: string
+          passed_at?: string | null
+          passed_by?: string | null
+          path?: Json | null
+          player_user_id?: string | null
+          rest_length?: string | null
+          route_id?: string | null
+          to_gm?: boolean
+          undone?: boolean
+          updated_at?: string
+          wait_for?: string | null
+          way_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_suggestions_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_passed_by_fkey"
+            columns: ["passed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scene_suggestions_put_away: {
+        Row: {
+          by_gm: boolean
+          by_user_id: string | null
+          campaign_id: string
+          created_at: string
+          id: string
+          suggestion_id: string
+          undone: boolean
+        }
+        Insert: {
+          by_gm: boolean
+          by_user_id?: string | null
+          campaign_id: string
+          created_at?: string
+          id?: string
+          suggestion_id: string
+          undone?: boolean
+        }
+        Update: {
+          by_gm?: boolean
+          by_user_id?: string | null
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          suggestion_id?: string
+          undone?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_suggestions_put_away_by_user_id_fkey"
+            columns: ["by_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_put_away_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_put_away_suggestion_id_fkey"
+            columns: ["suggestion_id"]
+            isOneToOne: false
+            referencedRelation: "scene_suggestions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       scene_votes: {
         Row: {
           called_by: string | null
@@ -6952,6 +7112,123 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "scene_votes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      scene_suggestions_now: {
+        Args: { campaign: string }
+        Returns: {
+          actor_id: string
+          doors: Json
+          feet: number
+          grid_id: string
+          group_number: number
+          kind: string
+          mine: boolean
+          passed: boolean
+          path: Json
+          rest_length: string
+          route_id: string
+          said_at: string
+          suggestion_id: string
+          to_gm: boolean
+          wait_for: string
+          way_by: string
+        }[]
+      }
+      pass_on_scene_suggestion: {
+        Args: { suggestion: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          doors: Json | null
+          ended_at: string | null
+          ended_by: string | null
+          feet: number | null
+          grid_id: string | null
+          id: string
+          kind: string
+          passed_at: string | null
+          passed_by: string | null
+          path: Json | null
+          player_user_id: string | null
+          rest_length: string | null
+          route_id: string | null
+          to_gm: boolean
+          undone: boolean
+          updated_at: string
+          wait_for: string | null
+          way_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "scene_suggestions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      put_away_scene_suggestion: {
+        Args: { suggestion: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          doors: Json | null
+          ended_at: string | null
+          ended_by: string | null
+          feet: number | null
+          grid_id: string | null
+          id: string
+          kind: string
+          passed_at: string | null
+          passed_by: string | null
+          path: Json | null
+          player_user_id: string | null
+          rest_length: string | null
+          route_id: string | null
+          to_gm: boolean
+          undone: boolean
+          updated_at: string
+          wait_for: string | null
+          way_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "scene_suggestions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      send_scene_suggestion: {
+        Args: { actor: string; what: Json }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          doors: Json | null
+          ended_at: string | null
+          ended_by: string | null
+          feet: number | null
+          grid_id: string | null
+          id: string
+          kind: string
+          passed_at: string | null
+          passed_by: string | null
+          path: Json | null
+          player_user_id: string | null
+          rest_length: string | null
+          route_id: string | null
+          to_gm: boolean
+          undone: boolean
+          updated_at: string
+          wait_for: string | null
+          way_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "scene_suggestions"
           isOneToOne: true
           isSetofReturn: false
         }

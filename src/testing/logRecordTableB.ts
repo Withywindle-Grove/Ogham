@@ -198,6 +198,13 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('hook.archive', 'player_marks', 'mark-2', null, { mark: 'archived', kind: 'hook', about: 'send-1', undone: false }, bySam)),
   row('playerNotes.write', priya, 'Sam wrote in their Notes.',
     event('playerNotes.write', 'player_notes', 'page-1', { body: 'The bell.' }, { body: 'The bell, the rope.' }, bySam)),
+  // Suggestions (M8 part 2 of the Scene build, #1661), added after the record's base.
+  row('sceneSuggestion.send', priya, 'Sam suggested resting until morning.',
+    event('sceneSuggestion.send', 'scene_suggestions', 'suggestion-1', null, { kind: 'rest', rest_length: 'morning', undone: false }, bySam)),
+  row('sceneSuggestion.passOn', priya, 'Sam passed a suggestion on to the GM.',
+    event('sceneSuggestion.passOn', 'scene_suggestions', 'suggestion-1', { to_gm: false }, { to_gm: true }, bySam)),
+  row('sceneSuggestion.putAway', priya, 'You put away a suggestion.',
+    event('sceneSuggestion.putAway', 'scene_suggestions_put_away', 'put-away-1', null, { suggestion_id: 'suggestion-1', by_gm: true, undone: false })),
   // Votes (M8 of the Scene build, #1660), added after the record's base. The end's line has no author.
   row('sceneVote.call', priya, 'Sam called a vote.',
     event('sceneVote.call', 'scene_votes', 'vote-1', null, { group_number: 1, state: 'open', result: null, undone: false }, bySam)),

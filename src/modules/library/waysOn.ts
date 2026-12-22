@@ -2,7 +2,7 @@
 // leaving the place the reader's group is in, asked of the database by campaign (`campaign_ways_on`). The database
 // never sends a hidden route or the pack's own ids; the far end comes with its place and name only once that place
 // has been shown to the reader's group. Each way comes with how it is travelled and how long it takes (ruled mc-28a,
-// 2026-11-12): by, name, value and unit, and nothing else of the route's travel. The GM's Move on sheet reads the routes
+// 2026-11-12), and which mode that time is for (#1661): by, name, value, unit and mode, nothing else of its travel. The GM's Move on sheet reads the routes
 // themselves (routes.ts); this is the narrow read for everyone else. No screen here: the sheet draws it.
 // Since sf-9 (Scene feedback ⚑ 6 and sf-19, ruled 2026-11-26; 03, The ways on): a way also comes with the far place's
 // map number, for a place explored or in an Area the group knows (one it has been at a place of), and with whether it
@@ -10,7 +10,7 @@
 // Area's name. A way into an Area the group knows also comes with that Area's players' name, where the Area was given
 // one (#122's ⚑ 1, Francis "Send a visited Area's name", 2026-11-26); never the Area's own name.
 import type { Db } from '../../core/supabase.ts';
-import { ROUTE_UNITS, type RouteWay } from './routes.ts';
+import { ROUTE_UNITS, wayModeOf, type RouteWay } from './routes.ts';
 
 /** One way on from where a group is. */
 export interface WayOn {
@@ -40,14 +40,14 @@ export interface WayOn {
   ways: RouteWay[];
 }
 
-/** The ways of moving as sent: only whole entries of the four fields are kept. */
+/** The ways of moving as sent: only whole entries of the four fields are kept, with the mode its time is for when it names one. */
 function readWays(raw: unknown): RouteWay[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((way: unknown) => {
     if (typeof way !== 'object' || way === null) return [];
-    const { by, name, value, unit } = way as Record<string, unknown>;
+    const { by, name, value, unit, mode } = way as Record<string, unknown>;
     return typeof by === 'string' && typeof name === 'string' && Number.isInteger(value) && typeof unit === 'string' && ROUTE_UNITS.includes(unit)
-      ? [{ by, name, value: value as number, unit }]
+      ? [{ by, name, value: value as number, unit, ...wayModeOf(mode) }]
       : [];
   });
 }

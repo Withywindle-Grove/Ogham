@@ -142,6 +142,7 @@ import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
 import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
+import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import { callSceneVote, castSceneBallot, endSceneVote, type SceneVoteRef } from '../modules/expedition/sceneVotes.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
 import { markFindsSeen } from '../modules/characters/findsSeen.ts';
@@ -247,6 +248,8 @@ export interface CaseWorld {
    * voted. `over`: its time has run out.
    */
   freshSceneVote(over: boolean): Promise<SceneVoteRef>;
+  /** Player B's suggestion to wait until dusk, in a fresh caller's campaign (M8 part 2 of the Scene build, #1661): with the caller, Player A. */
+  freshSceneSuggestion(): Promise<{ id: string; campaignId: string; caller: CharacterRef }>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -504,6 +507,14 @@ const slingStones: ItemCopy = { libraryEntryId: null, name: 'Sling stones', cate
 const askTheParty = async (w: CaseWorld) => {
   const { caller } = await w.freshCaller();
   return { campaignId: caller.campaignId, caller };
+};
+
+/** Suggest a wait as the caller's character, or as the other's, in a fresh caller's campaign (#1661). */
+const suggestAs = (whose: 'caller' | 'other') => async (w: CaseWorld) => ({ character: (await w.freshCaller())[whose], what: { kind: 'wait' as const, wait: 'dusk' as const } });
+/** Act on Player B's suggestion (#1661) as its writer does (`mine`), or as another person: only the caller names the caller's character. */
+const onSuggestion = (as: 'writer' | 'caller' | 'neither') => async (w: CaseWorld) => {
+  const { id, campaignId, caller } = await w.freshSceneSuggestion();
+  return { suggestion: { id, campaignId, mine: as === 'writer' }, caller: as === 'caller' ? caller : null };
 };
 
 /** A character's items as a carrier. */
@@ -1630,6 +1641,21 @@ export const permissionCases: PermissionCase[] = [
   rule('a player can write their Notes', 'playerA', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), true),
   rule("the GM can't write a player's Notes", 'gm', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), false),
   rule("an outsider can't write Notes", 'outsider', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), false),
+  // Suggestions (M8 part 2 of the Scene build, #1661): a player's, as their own character; the caller alone passes one on;
+  // its writer, the caller and the GM put one away.
+  rule('a player can suggest a wait to the caller', 'playerB', sendSceneSuggestion, suggestAs('other'), true),
+  rule('the caller can suggest a wait to the GM', 'playerA', sendSceneSuggestion, suggestAs('caller'), true),
+  rule("a player can't suggest as another player's character", 'playerB', sendSceneSuggestion, suggestAs('caller'), false),
+  rule("the GM can't suggest", 'gm', sendSceneSuggestion, suggestAs('other'), false),
+  rule("an outsider can't suggest", 'outsider', sendSceneSuggestion, suggestAs('other'), false),
+  rule("the caller can pass a player's suggestion on to the GM", 'playerA', passOnSceneSuggestion, onSuggestion('caller'), true),
+  rule("a player who isn't the caller can't pass one on", 'playerB', passOnSceneSuggestion, onSuggestion('writer'), false),
+  rule("the GM can't pass one on", 'gm', passOnSceneSuggestion, onSuggestion('neither'), false),
+  rule("an outsider can't pass one on", 'outsider', passOnSceneSuggestion, onSuggestion('neither'), false),
+  rule('its writer can take a suggestion back', 'playerB', putAwaySceneSuggestion, onSuggestion('writer'), true),
+  rule('the caller can put a suggestion away', 'playerA', putAwaySceneSuggestion, onSuggestion('caller'), true),
+  rule('the GM can put a suggestion away', 'gm', putAwaySceneSuggestion, onSuggestion('neither'), true),
+  rule("an outsider can't put a suggestion away", 'outsider', putAwaySceneSuggestion, onSuggestion('neither'), false),
   // Votes and secret ballots (M8 of the Scene build, #1660): the caller alone calls, a player votes, whoever reads it ends it.
   rule('the caller can call a vote', 'playerA', callSceneVote, askTheParty, true),
   rule("a player who isn't the caller can't call a vote", 'playerB', callSceneVote, askTheParty, false),

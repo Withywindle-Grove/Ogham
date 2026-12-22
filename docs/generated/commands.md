@@ -219,6 +219,9 @@ Every change goes through one of these commands, which checks `can(user, command
 | `rules.reorder` | simple | GM: the GM can move setting rules in the stack | Player A: a player can't move setting rules in the stack |
 | `rules.setOptions` | simple | GM: the GM can change optional rules | Player A: a player can't change optional rules |
 | `rumour.give` | simple | GM: the GM can give a rumour to the party<br>GM: the GM can give a rumour to one character | Player A: a player can't give a rumour<br>Outsider: an outsider can't give a rumour |
+| `sceneSuggestion.passOn` | verbose | Player A: the caller can pass a player's suggestion on to the GM | Player B: a player who isn't the caller can't pass one on<br>GM: the GM can't pass one on<br>Outsider: an outsider can't pass one on |
+| `sceneSuggestion.putAway` | verbose | Player B: its writer can take a suggestion back<br>Player A: the caller can put a suggestion away<br>GM: the GM can put a suggestion away | Outsider: an outsider can't put a suggestion away |
+| `sceneSuggestion.send` | verbose | Player B: a player can suggest a wait to the caller<br>Player A: the caller can suggest a wait to the GM | Player B: a player can't suggest as another player's character<br>GM: the GM can't suggest<br>Outsider: an outsider can't suggest |
 | `sceneVote.call` | simple | Player A: the caller can call a vote | Player B: a player who isn't the caller can't call a vote<br>GM: the GM can't call a vote<br>Outsider: an outsider can't call a vote |
 | `sceneVote.cast` | none | Player B: a player can give their ballot | GM: the GM can't vote<br>Outsider: an outsider can't vote |
 | `sceneVote.end` | simple | Player B: a player's device can end a vote whose time is over<br>GM: the GM's device can end a vote whose time is over | Outsider: an outsider can't end a vote |

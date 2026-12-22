@@ -23,6 +23,7 @@ import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWor
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
+import { endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, inGroupThen, revealedEvent } from './fakeDb/eventsRead.ts';
@@ -140,6 +141,8 @@ export interface FakeWorld {
     | 'player_notes'
     | 'scene_votes'
     | 'scene_ballots'
+    | 'scene_suggestions'
+    | 'scene_suggestions_put_away'
     | 'finds_seen'
     | 'calls_seen'
     | 'shop_stock'
@@ -350,6 +353,9 @@ export function createFakeDb(): FakeWorld {
     // M8 of the Scene build (…_m8v_1660_votes.sql): a group's votes, and each player's ballot (theirs alone to read).
     scene_votes: [],
     scene_ballots: [],
+    // M8 part 2 (…_m8s_1661_suggestions.sql): the players' suggestions, and who put one away from their own view.
+    scene_suggestions: [],
+    scene_suggestions_put_away: [],
     // The seen mark (K20, pk-13): one row per character, written only by mark_finds_seen.
     finds_seen: [],
     // The seen mark on a call (P7, p7-1): one row a send and a player, written only by mark_call_seen.
@@ -497,11 +503,19 @@ export function createFakeDb(): FakeWorld {
     // group's: read by the players in the group when the line is written, and the GM.
     // So is a vote's (M8 of the Scene build, private.log_audience_scene_votes): read by who votes in it, and the GM.
     const groupLine = table === 'scene_votes' || (table === 'travel_groups' && (reverting ? reverting.audience === 'group' : TRAVEL_GROUP_LINES.includes(String(tag?.type))));
+    // And a suggestion's (M8 part 2): read by its writer, the caller and the GM; an ending's, by the GM alone.
+    const suggestionLine = table === 'scene_suggestions' ? sceneSuggestionLine(tables, before, after) : null;
     const audience =
       table === 'notes'
         ? String(row.audience)
-        : groupLine
+        : groupLine || suggestionLine
           ? 'group'
+        : table === 'scene_suggestions'
+          ? 'gm'
+        : table === 'scene_suggestions_put_away'
+          ? row.by_gm === true
+            ? 'gm'
+            : 'owner'
         : // Like the database (M5b step 0c): an alignment's lines are its owner's (the GM reads every line).
           table === 'character_alignments'
           ? row.owner_user_id
@@ -635,11 +649,11 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id ?? row.by_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
-      group_number: groupLine ? Number(row.group_number) : null,
-      group_user_ids: audience !== 'group' ? null : table === 'notes' ? ((row.group_user_ids as string[] | null) ?? []) : table === 'scene_votes' ? sceneVoteReaders(tables, row) : groupReaders(campaignId, Number(row.group_number)),
+      group_number: suggestionLine ? suggestionLine.group : groupLine ? Number(row.group_number) : null,
+      group_user_ids: suggestionLine ? suggestionLine.readers : audience !== 'group' ? null : table === 'notes' ? ((row.group_user_ids as string[] | null) ?? []) : table === 'scene_votes' ? sceneVoteReaders(tables, row) : groupReaders(campaignId, Number(row.group_number)),
       // Like the database (M5 step 6): a check result's lines reach players once the campaign goes into Downtime.
       reveal_at: table === 'check_results' && row.revealed !== true ? 'downtime' : 'now',
       request_id: tag?.requestId ?? null,
@@ -981,7 +995,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'player_marks', 'player_notes', 'scene_votes', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1013,6 +1027,10 @@ export function createFakeDb(): FakeWorld {
     // Like private.scene_vote_rules (M8 of the Scene build): a call is taken back by its caller alone, while it is open.
     for (const change of changes.filter((e) => e.target_table === 'scene_votes')) {
       const refusal = sceneVoteUndoRefusal(rowOf(change), user);
+      if (refusal) return { data: null, error: refusal };
+    }
+    for (const change of changes.filter((e) => SCENE_SUGGESTION_TABLES.includes(String(e.target_table)))) {
+      const refusal = sceneSuggestionUndoRefusal(tables, change, rowOf(change), user, !!gm);
       if (refusal) return { data: null, error: refusal };
     }
     // Like the database (fm-1, private.undo_check_march): a forced march whose points were spent since (a later
@@ -1159,6 +1177,7 @@ export function createFakeDb(): FakeWorld {
       if (change.target_table === 'character_lights' && was.spell_id && was.line_id === null && was.before_cast && JSON.stringify(row.before_cast ?? null) !== JSON.stringify(was.before_cast)) {
         Object.assign(row, lightGivenBack(row, was.before_cast as Row));
       }
+      if (change.target_table === 'scene_suggestions') Object.assign(row, givenBack(tables, was, row));
       // Like the database (…_m8b_0_safe_place_answer.sql): an expedition under way again forgets In a safe place?.
       if (change.target_table === 'expeditions' && row.ended_at === null && row.ended_safe != null) row.ended_safe = null;
       if (['campaign_clocks', 'sessions', 'expeditions', 'reminders', 'check_results', 'marching_orders', 'party_group_members', 'weather_rolls', 'table_pins', 'waiting_encounters', 'encounter_answers', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'purses', 'player_notes'].includes(String(change.target_table))) row.version = Number(row.version ?? 1) + 1;
@@ -1437,6 +1456,7 @@ export function createFakeDb(): FakeWorld {
       | 'weather_rolls'
       | 'requests'
       | 'sheet_changes'
+      | 'scene_suggestions'
       | 'travel_groups'
       | 'travel_group_secrets'
       | 'group_lost'
@@ -1457,6 +1477,9 @@ export function createFakeDb(): FakeWorld {
     if ('version' in row) row.version = Number(row.version) + 1;
     log(table, was, structuredClone(row), tag);
   };
+  // Like private.end_scene_suggestions_at (M8 part 2 of the Scene build): what a move, a rest, a wait or the clock ends.
+  const changeSuggestion = (row: Row, patch: Row, tag: Tag) => changeRow('scene_suggestions', row, patch, tag);
+  const endSuggestions = (campaign: unknown, group: number | null, why: Ending, tag: Tag, onlyPaths = false) => endSceneSuggestions(tables, changeSuggestion, tag, campaign, group, why, onlyPaths);
   // Places (M5 step 11): a place of that name for the campaign (made if new), and a group put at it, hidden.
   // Like …_m8b_0_places_from_packs.sql: a typed name finds a typed place first, else the one pack place of that name.
   const namePlace = (campaign: unknown, name: string, tag: Tag): Row => {
@@ -1507,6 +1530,7 @@ export function createFakeDb(): FakeWorld {
     const made: Row = { id: newId('group-place'), campaign_id: campaign, expedition_id: expedition, group_number: group, place_id: placeId, shown: false, moved_on: false, undone: false, created_at: new Date(Date.now() + nextId).toISOString() };
     tables.group_places.push(made);
     log('group_places', null, structuredClone(made), tag);
+    endSuggestions(campaign, group, 'moved', tag);
     return made;
   };
   /**
@@ -1550,6 +1574,8 @@ export function createFakeDb(): FakeWorld {
     if (now !== from) {
       for (const t of tables.turn_actions) if (t.campaign_id === campaign && t.closed === null && !t.undone) changeRow('turn_actions', t, { closed: 'turn' }, tag);
       for (const s of tables.turn_states) if (s.campaign_id === campaign && !s.closed && !s.undone) changeRow('turn_states', s, { closed: true }, tag);
+      if (['time.advanceBy', 'time.partOfDay'].includes(String(tag?.type))) endSuggestions(campaign, null, 'waited', tag);
+      else endSuggestions(campaign, null, 'turn', tag, true);
     }
     if (now > from) burnLights(campaign, now, tag);
     // Like the database (M5 step 9): an advance applies the rest choices; any move forwards ends the status timers
@@ -2009,10 +2035,12 @@ export function createFakeDb(): FakeWorld {
         // only what that group's players may read of it.
         const forPlayers = enteringNameForPlayers(campaign, Number(group_no), place_id, name);
         changeRow('travel_groups', row, { spent: Number(row.spent) + pay, pending_place_name: forPlayers, pending_place_id: null, pending_terrain_id: terrain_id ?? null, pending_route_id: route_id ?? null, pending_owed: owed }, tag);
+        endSuggestions(campaign, Number(group_no), 'moved', tag);
         changeRow('travel_group_secrets', travelSecretOf(row), { pending_place_name: name, pending_place_id: place_id ?? null }, tag);
         return copy(row);
       }
       changeRow('travel_groups', row, { spent: Number(row.spent) + pay, terrain_id: terrain_id ?? null, route_id: route_id ?? null, ...noPending }, tag);
+      endSuggestions(campaign, Number(group_no), 'moved', tag);
       changeRow('travel_group_secrets', travelSecretOf(row), { pending_place_name: null, pending_place_id: null }, tag);
       if (place_id) goesToId(campaign, Number(group_no), place_id, tag);
       else goesTo(campaign, Number(group_no), name, tag);
@@ -2143,6 +2171,7 @@ export function createFakeDb(): FakeWorld {
     };
     tables.grid_moves.push(row);
     log('grid_moves', null, structuredClone(row), tag);
+    endSuggestions(args.campaign, Number(args.party_group), 'moved', tag);
     return copy(row);
   };
   const groupRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
@@ -3045,6 +3074,17 @@ export function createFakeDb(): FakeWorld {
         for (const watcher of watchers) if (watcher.campaignId === vote.campaign_id && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
       },
     }),
+    // A player's suggestions (M8 part 2 of the Scene build): sent, passed on and put away; and the read.
+    ...sceneSuggestionRpcs<Tag>(tables, {
+      me,
+      newId: () => newId('scene-suggestion'),
+      madeBefore: (table, tag) => madeBy(table, tag)?.target_id,
+      logMade: (table, row, tag) => log(table, null, structuredClone(row), tag),
+      change: changeSuggestion,
+      waysOn: (campaign) => (campRpcs.campaign_ways_on!({ campaign }, null).data ?? []) as Row[],
+      gridKnown,
+      onExpedition: (campaign) => tripOf(campaign) !== undefined,
+    }),
     // The way of exploring (M4 of the Scene build): the GM's choice, each group's way, and the visited places' names.
     ...explorationRpcs<Tag>(tables, {
       me,
@@ -3625,6 +3665,7 @@ export function createFakeDb(): FakeWorld {
     for (const r of rows) {
       if (r.chosen_at !== null) {
         changeRow('character_rests', r, { rested_at: from, chosen_at: null, pushing_at: null, pushed_on_at: null, period_from: from, called_at: null, called_by: null, next_due: nextDue }, restTag);
+        endSuggestions(campaign, groupNumberOf(r.actor_id), 'rested', restTag);
         for (const st of tables.character_statuses) {
           if (st.actor_id === r.actor_id && (st.source === 'rest' || st.until_rest === true) && st.ended_at === null && !st.undone) changeRow('character_statuses', st, { ended_at: from, end_reason: 'rested' }, restTag);
         }
@@ -4400,6 +4441,7 @@ export function createFakeDb(): FakeWorld {
     if (campaign && (campaign.mode ?? 'downtime') !== mode) {
       // Like the database (M5b step 6.0, sw-3): going into Downtime turns the town switches off, in the same change.
       changeRow('campaigns', campaign, mode === 'downtime' ? { mode, out_day: false, active_night: false } : { mode }, tag);
+      if (mode === 'downtime') endSuggestions(campaignId, null, 'rested', tag);
       // Like the database (M5 step 6): going into Downtime reveals the check results so far (not logged).
       if (mode === 'downtime') for (const r of tables.check_results) if (r.campaign_id === campaignId && !r.revealed) r.revealed = true;
     }
@@ -5579,6 +5621,7 @@ export function createFakeDb(): FakeWorld {
       if (isStale(row, seen_version)) return staleResult;
       const now = Math.max(Number(row.started_at), Number(tables.campaign_clocks.find((c) => c.campaign_id === row.campaign_id)?.seconds ?? 0));
       changeRow('expeditions', row, { ended_at: now, summary: { seconds: now - Number(row.started_at) } }, tag);
+      endSuggestions(row.campaign_id, null, 'tripEnded', tag);
       // M5b step 6a (dt-2): the campaign stays in Adventure; Start downtime is its own tap.
       return copy(row);
     },
@@ -6074,9 +6117,9 @@ export function createFakeDb(): FakeWorld {
           );
           if (farArea && end(farArea.arrivalId) === farEntry && leftByGroup) continue;
           const far = byOwnId(madeFrom(farEntry).filter((p) => shownToGroup(p.id)), farEntry);
-          // mc-28a: how the way is travelled and how long it takes, the four fields alone. The route's reader also
-          // keeps a way's `icon` (pf-25), which the database does not send, so it is left behind here.
-          const ways = routeWays(whole.travel).map(({ by, name, value, unit }) => ({ by, name, value, unit }));
+          // mc-28a: how the way is travelled and how long it takes, the four fields alone, and the mode its time is for
+          // (#1661). The route's reader also keeps a way's `icon` (pf-25), which the database does not send.
+          const ways = routeWays(whole.travel).map(({ by, name, value, unit, mode }) => ({ by, name, value, unit, ...(mode ? { mode } : {}) }));
           // sf-9, sf-19: the far place as the pack has it, read here and never sent as written.
           const farLocation = tables.library_entries.find((e) => e.pack_id === here.pack_id && e.kind === 'location' && e.pack_entry_id === farEntry);
           const containerOf = (entry: Row) => end((entry.data as Row | undefined)?.parentId);
@@ -8228,7 +8271,7 @@ class Query implements PromiseLike<Result> {
     // Like the database (K20): a seen mark has no write grant; only mark_finds_seen writes it.
     // A reveal's words (sf-7a) likewise: only show_check_words and take_back_check_words write it.
     // So do where a send was given, a player's marks and their Notes (M7 of the Scene build), and the units destroyed (M5).
-    if ((this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
+    if ((this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || SCENE_SUGGESTION_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -8483,6 +8526,7 @@ class Query implements PromiseLike<Result> {
       rows = rows.filter((row) => !this.patch && !this.deleting && (this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.player_user_id === this.me())));
     }
     if (SCENE_VOTE_TABLES.includes(this.table)) rows = rows.filter((row) => sceneVoteReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
+    if (SCENE_SUGGESTION_TABLES.includes(this.table)) rows = rows.filter((row) => sceneSuggestionReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (OWN_ROW_TABLES.includes(this.table)) rows = rows.filter((row) => ownRowReadable(this.table, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
     // Like the access rules (W12, 20261115110000_dec_3_w12_shop_stock.sql): the GM reads every line (fix-856-1,
     // 20261118090000_fix_856_1_shop_stock_gm_read.sql: only the GM); a player none, and reads stock through shop_stock_in; nothing is written through the table (the functions do it; an undo puts back).
@@ -8791,7 +8835,7 @@ const LOGGED = [
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views',
-  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'player_marks', 'player_notes', 'scene_votes', 'place_moves', 'purses',
+  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',

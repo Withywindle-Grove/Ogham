@@ -16,10 +16,12 @@ import { SCENE_AND_CAMPAIGN_ROW_CASES } from './answeredRows/sceneAndCampaign.ts
 import { DUNGEON_MAP_ROW_CASES } from './answeredRows/dungeonMaps.ts';
 import { DUNGEON_TURN_ROW_CASES } from './answeredRows/dungeonTurn.ts';
 import { PLAYER_MARK_ROW_CASES } from './answeredRows/playerMarks.ts';
+import { SCENE_SUGGESTION_ROW_CASES } from './answeredRows/sceneSuggestions.ts';
 import { SCENE_VOTE_ROW_CASES } from './answeredRows/sceneVotes.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
 const CASES: RowCase[] = [
+  ...SCENE_SUGGESTION_ROW_CASES,
   ...SCENE_VOTE_ROW_CASES,
   ...PLAYER_MARK_ROW_CASES,
   ...INVENTORY_ROW_CASES,

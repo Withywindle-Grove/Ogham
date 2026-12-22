@@ -101,6 +101,9 @@ beforeAll(async () => {
   // A vote Player A called and voted in, still open (#1660).
   const vote = (must(await world.admin.from('scene_votes').insert({ campaign_id: c, called_by: world.playerA.id, ends_at: new Date(Date.now() + 180_000).toISOString() }).select('id').single()) as { id: string }).id;
   must(await world.admin.from('scene_ballots').insert({ vote_id: vote, campaign_id: c, player_user_id: world.playerA.id, choice: 'nay' }).select('id'));
+  // A suggestion Player A sent and passed on, and their own mark of putting it away (#1661).
+  const suggestion = (must(await world.admin.from('scene_suggestions').insert({ campaign_id: c, player_user_id: world.playerA.id, actor_id: world.wrenId, kind: 'wait', wait_for: 'dusk', to_gm: true, passed_by: world.playerA.id, passed_at: new Date().toISOString() }).select('id').single()) as { id: string }).id;
+  must(await world.admin.from('scene_suggestions_put_away').insert({ campaign_id: c, suggestion_id: suggestion, by_user_id: world.playerA.id, by_gm: false }).select('id'));
 }, 300_000);
 
 afterAll(async () => {
@@ -140,6 +143,8 @@ describe('deleting an account keeps every row it is linked to', () => {
     expect(await own('player_notes', 'body, player_user_id')).toEqual([{ body: 'The eels know the stair.', player_user_id: null }]);
     expect(await own('scene_votes', 'called_by, state')).toEqual([{ called_by: null, state: 'open' }]);
     expect(await own('scene_ballots', 'choice, player_user_id')).toEqual([{ choice: 'nay', player_user_id: null }]);
+    expect(await own('scene_suggestions', 'wait_for, player_user_id, passed_by')).toEqual([{ wait_for: 'dusk', player_user_id: null, passed_by: null }]);
+    expect(await own('scene_suggestions_put_away', 'by_gm, by_user_id')).toEqual([{ by_gm: false, by_user_id: null }]);
   });
 
   it("after that player's deletion, the GM's Undo of an earlier change to their character still works", async () => {

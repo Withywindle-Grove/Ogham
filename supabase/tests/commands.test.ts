@@ -804,6 +804,13 @@ beforeAll(async () => {
       must(await world.admin.from('scene_ballots').insert([ballot(world.playerA.id, 'yay'), ballot(world.playerB.id, null)]).select('id'));
       return { id, campaignId: caller.campaignId };
     },
+    async freshSceneSuggestion() {
+      // #1661: Player B's own, sent as the app sends it, so it is with the caller.
+      const { caller, other } = await this.freshCaller();
+      const sent = await world.playerB.db.rpc('send_scene_suggestion', { actor: other.id, what: { kind: 'wait', wait: 'dusk' } });
+      if (sent.error) throw sent.error;
+      return { id: (sent.data as { id: string }).id, campaignId: caller.campaignId, caller };
+    },
     async freshWeather(rolledBy) {
       const campaignId = await this.freshPlayersCampaign();
       must(await world.admin.from('campaigns').update({ settings: { weatherRolledBy: rolledBy } }).eq('id', campaignId).select());
