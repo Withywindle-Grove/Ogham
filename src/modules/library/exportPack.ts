@@ -3,6 +3,7 @@
 // downloads it. No campaign state goes in it.
 import type { Db } from '../../core/supabase.ts';
 import { loadPackEntries } from './library.ts';
+import { withoutArtWords } from './packArt.ts';
 import { PACK_PARTS, type PackEntry, type PackKind } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
 import { STORED_GROUPS, STORED_LISTS, STORED_PARTS } from './storedLists.ts';
@@ -37,8 +38,9 @@ export function idFromName(name: string, fallback = 'pack'): string {
  */
 function withoutImported(kind: string, data: Record<string, unknown>): Record<string, unknown> {
   const level = kind === 'location' && isLevel(data);
-  if (kind !== 'adventureHook' && kind !== 'npc' && kind !== 'statBlock' && !level) return data;
-  const rest = { ...data };
+  if (kind === 'statBlock') return withoutArtWords(kind, data);
+  if (kind !== 'adventureHook' && kind !== 'npc' && !level) return data;
+  const rest = { ...withoutArtWords(kind, data) };
   if (kind === 'adventureHook') {
     const giver = rest.giver;
     delete rest.giver;
@@ -48,11 +50,7 @@ function withoutImported(kind: string, data: Record<string, unknown>): Record<st
       if (text(name)) rest.giver = { name: text(name), ...(text(role) ? { role: text(role) } : {}), ...(text(placeId) ? { placeId: text(placeId) } : {}) };
     }
   }
-  if (kind === 'npc' || kind === 'statBlock') {
-    delete rest.imageAlt;
-    delete rest.imageTitle;
-  }
-  if (kind !== 'statBlock') delete rest.order;
+  delete rest.order;
   return rest;
 }
 

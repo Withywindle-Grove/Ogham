@@ -70,13 +70,24 @@ export function readNamedArt(file: unknown): { art: PackArt[]; notes: string[] }
   return { art, notes };
 }
 
-/** The entries with each named picture's `alt` and `title` kept beside the stat block's or person's `imageId`. */
+/** A stat block's or a person's data without the words the import adds for its picture; another kind's data as it is. */
+export function withoutArtWords(kind: string, data: Record<string, unknown>): Record<string, unknown> {
+  if (!NAMING_KINDS.includes(kind) || !('imageAlt' in data || 'imageTitle' in data)) return data;
+  return Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'imageAlt' && key !== 'imageTitle'));
+}
+
+/**
+ * The entries with each named picture's `alt` and `title` kept beside the stat block's or person's `imageId`. The words
+ * are the import's alone: any the file wrote are dropped, or `pictureOf` would give a path for a picture not kept as
+ * art (a GM's map, which sits in the same folder of `pack-files`; hard rule 5).
+ */
 export function withArtWords(entries: PackEntry[], art: readonly PackArt[]): PackEntry[] {
-  if (art.length === 0) return entries;
   const byId = new Map(art.map((a) => [a.id, a]));
   return entries.map((entry) => {
-    const found = NAMING_KINDS.includes(entry.kind) ? byId.get(words(entry.data.imageId)) : undefined;
-    return found ? { ...entry, data: { ...entry.data, imageAlt: found.alt, imageTitle: found.title } } : entry;
+    const data = withoutArtWords(entry.kind, entry.data);
+    const found = NAMING_KINDS.includes(entry.kind) ? byId.get(words(data.imageId)) : undefined;
+    if (found) return { ...entry, data: { ...data, imageAlt: found.alt, imageTitle: found.title } };
+    return data === entry.data ? entry : { ...entry, data };
   });
 }
 

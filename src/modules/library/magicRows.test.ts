@@ -93,7 +93,7 @@ describe('a magic item in a table open to players (hard rule 5)', () => {
     pack.tables = [
       {
         id: 'sl-finds', name: 'Finds in the fen', die: 'd6', gmOnly: false,
-        rows: [{ min: 1, max: 6, result: 'A green blade', treasure: [{ text: 'Green glass dagger', magicItem: { name: 'Sliver of the Slate Mere', properties: [{ id: 'sl-sliver-keen', text: 'Its edge never dulls.' }] } }] }],
+        rows: [{ min: 1, max: 6, result: 'A green blade', treasure: [{ text: 'Green glass dagger', magicItem: { name: 'Sliver of the Slate Mere', properties: [{ id: 'sl-dagger-keen', text: 'Its edge never dulls.' }] } }] }],
       },
     ];
     const { entries, warnings } = imported(JSON.stringify(pack));

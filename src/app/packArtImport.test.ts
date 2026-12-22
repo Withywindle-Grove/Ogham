@@ -57,7 +57,7 @@ describe("the import keeps a picture's words on its stat block or person", () =>
   });
 
   // Purpose: an export leaves out the words the import added (imageAlt, imageTitle) on a stat block and a person, and
-  // keeps the imageId the pack wrote, so a file edited by hand can't carry stale words back in.
+  // keeps the imageId the pack wrote.
   it('writes imageId back on export, without the words the import added', () => {
     const { file } = packFile({ name: 'The Slate Hut', version: '1', kind: 'adventure' }, readTestPack().entries);
     const written = (part: string, id: string) => (file[part] as Record<string, unknown>[]).find((e) => e.id === id)!;
@@ -66,6 +66,26 @@ describe("the import keeps a picture's words on its stat block or person", () =>
       expect(entry).not.toHaveProperty('imageAlt');
       expect(entry).not.toHaveProperty('imageTitle');
     }
+  });
+
+  // Purpose: picture words written in the file are never kept: a person whose imageId names GM-only art, and a stat block
+  // whose imageId names a GM's map, get no picture from pictureOf, also in a pack that keeps no art at all (hard rule 5:
+  // the map sits in the same folder of pack-files). The words the import adds are the image's own, whatever the file says.
+  it('drops picture words the file wrote itself', () => {
+    const file = JSON.parse(FIXTURE) as Record<'statBlocks' | 'npcs' | 'images', Record<string, unknown>[]>;
+    const written = { imageAlt: 'Written by hand.', imageTitle: 'By hand' };
+    const find = (part: 'statBlocks' | 'npcs', id: string) => file[part].find((e) => e.id === id)!;
+    Object.assign(find('npcs', 'sl-npc-mott'), written);
+    Object.assign(find('statBlocks', 'sl-heron-wight'), written);
+    Object.assign(find('statBlocks', 'sl-reed-hag'), written, { imageId: 'sl-map-gm' });
+    const map = { id: 'sl-map-gm', file: 'maps/hut.webp', type: 'map', title: 'The hut', alt: 'A plan of the hut.', visibility: 'gm', locationIds: ['sl-hut'] };
+    const pictures = (images: Record<string, unknown>[]) => {
+      const read = readPackFile('slate-hut.pack.json', JSON.stringify({ ...file, images }));
+      if (!read.ok) throw new Error(read.message);
+      return ['sl-npc-mott', 'sl-reed-hag', 'sl-heron-wight'].map((id) => pictureOf(read.pack.entries.find((e) => e.packEntryId === id)!, 'pack-hut')?.title ?? null);
+    };
+    expect(pictures([...file.images, map])).toEqual([null, null, 'The heron wight']);
+    expect(pictures([map])).toEqual([null, null, null]);
   });
 
   // Purpose: art that is named but not kept (Mott's GM-only face, Fern's with no alt) is counted among the pictures the

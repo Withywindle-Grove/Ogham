@@ -61,6 +61,9 @@ describe('the checker on the magic items of the test pack', () => {
     expect(idsOf(named)).toEqual([
       { level: 'warning', text: `locations: "sl-arrival": treasure ${dagger + 1}: magicItem's property "sl-sliver-keen" id shares "sliver" with its name; the GM may show a property before the name, so the id names only the property.` },
     ]);
+    named.locations[2].treasure[dagger].magicItem.name = 'Dagger of the Slate Mere';
+    named.locations[2].treasure[dagger].magicItem.properties[0].id = 'sl-dagger-keen';
+    expect(idsOf(named)).toEqual([]);
     const coded = pack();
     coded.meta.code = 'mere';
     coded.locations[2].treasure[dagger].magicItem.properties[0].id = 'mere-dagger-keen';
@@ -77,7 +80,7 @@ describe('a magic item in a table open to players (hard rule 5)', () => {
       const open = pack();
       const table = {
         id: 'sl-finds', name: 'Finds in the fen', die: 'd6', description: 'What the fen gives up.',
-        rows: [{ min: 1, max: 6, result: 'A green blade', treasure: [{ text: 'Green glass dagger', magicItem: { name: 'Sliver of the Slate Mere', properties: [{ id: 'sl-sliver-keen', text: 'Its edge never dulls.' }] } }] }],
+        rows: [{ min: 1, max: 6, result: 'A green blade', treasure: [{ text: 'Green glass dagger', magicItem: { name: 'Sliver of the Slate Mere', properties: [{ id: 'sl-dagger-keen', text: 'Its edge never dulls.' }] } }] }],
       };
       open.tables = [{ ...table, gmOnly: false }];
       const file = join(dir, 'open.pack.json');
