@@ -21,6 +21,7 @@ import { searchDone } from '../ui/searchDone.ts';
 import './PackScreen.css';
 import { useErrorToast } from '../ui/ToastHost.tsx';
 import { isWornSlot, roomLeft } from '../modules/inventory/packView.ts';
+import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { DestinationList, StockRow, type Destination } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -40,7 +41,6 @@ export function forSale(entry: { data: Record<string, unknown> }): boolean {
 /** "magic-misc" → "Magic misc" when the setting rules give no name. */
 const tidied = (id: string) => (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
 
-
 /** The Add item sheet's creation variant: the shop on the Gear step (the step owns the money and the Undo). */
 export interface ShopMode {
   /** The tally at the top: Gold to spend, the load, Undo last. */
@@ -53,7 +53,8 @@ export interface ShopMode {
   cost: (entry: ResolvedEntry, qty: number) => string;
   /** Why the character can't use it, or '' ("A Reed Witch can't use it." and the pack's reason; Buy still works, cs-21). */
   note: (entry: ResolvedEntry) => string;
-  onBought: (entry: ResolvedEntry, line: InventoryLine, qty: number) => void;
+  /** Bought; `said`: what a buy into the hands put away (sc-4), for its toast. */
+  onBought: (entry: ResolvedEntry, line: InventoryLine, qty: number, said?: string) => Promise<unknown>;
   onDone: () => void;
 }
 
@@ -179,6 +180,11 @@ export function AddItem({
         return setProblem(off.message);
       }
     }
+    // Into the hands by the two-hands rule (#1016; sc-3): past two hands it is added carried, on a line of its own, then
+    // put on as the item sheet's In hand does, so what that puts away comes back with the put-on's Undo.
+    const first = takeOff.map((l) => l.id);
+    const plan = equipPlan({ id: 'new', name: item.name, category: item.category, details: picked?.data ?? {}, equipped: false }, lines, first);
+    const putsAway = place === 'equipped' && plan.putAway.length > 0;
     const added = await runCommand(registry, db, user, addItem, {
       carrier,
       item,
@@ -187,18 +193,23 @@ export function AddItem({
       howGot: 'bought',
       cost: shop.cost(picked!, qty),
       containerLineId: place === 'carried' || place === 'equipped' ? null : place,
-      equipped: place === 'equipped',
+      equipped: place === 'equipped' && !putsAway,
+      join: !putsAway,
       // The setting rules hide this kind of item's charges: its total will be the GM's.
       chargesHidden: setting.charges.hidden && chargesOf({ category: item.category, details: picked?.data ?? {} }, setting.charges) !== null,
       baseArmourId: bases ? baseArmour : null,
     });
+    const line = added.ok ? added.value : null;
+    const on = putsAway && line ? await runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier, version: line.version }, equipped: true, lines: [...lines, line], first }) : null;
     setBusy(false);
     if (!added.ok) return setProblem(added.message);
     if (place !== 'equipped') rememberPlace('put', item.category, place);
     // Bought: back to the shop's list, the step's tally updated.
-    shop.onBought(picked!, added.value, qty);
+    const told = shop.onBought(picked!, added.value, qty, on?.ok ? plan.words : undefined);
     setPicked(null);
     setQty(1);
+    // Bought but not put on: said after the purchase's own toast, which would take its place.
+    if (on && !on.ok) void told.then(() => setProblem(on.message));
   }
 
   /** The shop's Add on a single item: bought at once, carried (how many is asked only for a stackable one). */
@@ -223,7 +234,7 @@ export function AddItem({
     });
     setBusy(false);
     if (!added.ok) return setProblem(added.message);
-    shop.onBought(entry, added.value, 1);
+    void shop.onBought(entry, added.value, 1);
   }
 
   const row = (entry: ResolvedEntry) => {

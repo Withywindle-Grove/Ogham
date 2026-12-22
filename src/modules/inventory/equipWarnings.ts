@@ -3,7 +3,7 @@
 // don't block: the player does it anyway (logged), takes the hook's one-tap offer (swap, or stow the other item),
 // or keeps things as they are. A hook that can't run is skipped and the GM is told. Armour or a weapon the class
 // can't use is blocked instead (equipBlocks; ruled 2026-10-25, A10). Pure.
-import { withThe, withTheStart } from '../../core/nameWords.ts';
+import { listWords, withThe, withTheStart } from '../../core/nameWords.ts';
 import { namesIn, parseExpression, testHolds, type Value } from '../library/expression.ts';
 import { isAmmunition } from '../../core/useWords.ts';
 
@@ -231,8 +231,6 @@ export function weaponBar(rules: Value, cls: Value, race: Value, item: Value): W
 
 /** A bar in words, under the block's title: "The Hand-cannon rule bars lettered classes." and the rule's note. */
 const barWords = (bar: WeaponBar): string => [`${withTheStart(bar.rule.category)} rule bars ${bar.who}.`, bar.rule.note].filter(Boolean).join(' ');
-
-const listWords = (words: string[]) => (words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)!}`);
 
 /**
  * The weapon rule that lets this character use a weapon its class's list (in its current form) lacks, or null: for
