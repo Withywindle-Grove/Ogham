@@ -98,13 +98,16 @@
   background: var(--sheet);
 }
 
-/* The keyboard's and a screen reader's way in: out of sight until it has the focus (97-G1 draws no button here). */
+/* The keyboard's and a screen reader's way in: out of sight until it has the focus (97-G1 draws no button here).
+   No border: with one it is 3 px tall on WebKit, big enough to count as something to tap. */
 .marching__edit:not(:focus-visible) {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
+  min-inline-size: 0;
   min-block-size: 0;
   padding: 0;
+  border: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
