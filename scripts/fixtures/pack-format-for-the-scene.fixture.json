@@ -57,7 +57,7 @@
           "properties": [ { "id": "sl-sliver-keen", "lead": "Keen", "text": "Its edge never dulls." }, { "id": "sl-sliver-glow", "text": "Held under water, it glows green." } ] } } ],
       "hoards": [ { "name": "Under the straw", "text": "A tin whistle, green with damp." } ],
       "rules": [ { "id": "sl-slick", "name": "Slick slates", "text": "Anyone crossing the wet slates slips on a 1 in 6." } ],
-      "hazards": [ { "name": "Rotten rafter", "trigger": "Climbed", "effect": "It snaps" } ],
+      "hazards": [ { "name": "Rotten rafter", "trigger": "Climbed", "effect": "It snaps", "row": "sl-arrive" } ],
       "quotes": [ { "text": "Keep the lamp lit for the herons.", "kind": "inscription" } ],
       "hiddenUntilSearched": true,
       "gm": { "notes": "Wren lies about the bolt.", "secrets": [ "The bolt was drawn from inside." ],
@@ -86,6 +86,14 @@
         { "text": "A reed flute", "magicItem": { "name": "Flute of the Fen", "properties": [ { "id": "sl-flute-calm", "text": "Calms a beast that hears it." },
           { "id": "sl-flute-calm", "text": "Calms a second beast." }, { "text": "Calls the rain." }, { "id": "sl-flute-mute" },
           { "id": "sl-flute-heron", "lead": "Heron call", "text": "Calls herons to the player's hand." } ] } } ],
+      "hazards": [
+        { "name": "Damp boards", "trigger": "Run across", "effect": "A fall" },
+        { "name": "Cracked beam", "trigger": "Climbed", "effect": "It drops", "row": "sl-beam" },
+        { "name": "Wasp nest", "trigger": "Shaken", "effect": "Stings", "row": "sl-beam" },
+        { "name": "Loose plank", "trigger": "Stepped on", "effect": "It tips", "row": "sl-no-such-row" },
+        { "name": "Straw pit", "trigger": "Stepped on", "effect": "A fall", "row": "sl-straw" },
+        { "name": "Eaves drop", "trigger": "Leaned on", "effect": "Slates slide", "row": "sl-loft-danger" },
+        { "name": "Odd snare", "trigger": "Pulled", "effect": "It tightens", "row": 3 } ],
       "gm": {
         "sections": [ { "heading": "Loft lore", "text": { "blocks": [ { "id": "sl-lore", "aloud": true, "p": "The loft was a heron keeper's." } ] } } ],
         "text": { "blocks": [
