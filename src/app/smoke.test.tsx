@@ -629,6 +629,11 @@ describe('invites', () => {
     const more = await start.findByRole('button', { name: 'More fixed starting level' });
     expect(start.getByRole('radio', { name: /^Fixed level/ }).compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(more.compareDocumentPosition(start.getByRole('radio', { name: /^Player proposes/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Below level 1 the stepper says why, and saves nothing (#1474).
+    await user.click(start.getByRole('button', { name: 'Less fixed starting level' }));
+    expect(document.querySelector('.button-tip__words')?.textContent).toBe('Level 1 is the lowest.');
+    expect(world.tables.campaigns.find((c) => c.id === campaign)!.settings).not.toHaveProperty('startLevelFixed');
+    await user.click(document.body);
     for (let i = 0; i < 3; i++) await user.click(await start.findByRole('button', { name: 'More fixed starting level' }));
     await waitFor(() => expect(world.tables.campaigns.find((c) => c.id === campaign)!.settings).toMatchObject({ startLevel: 'fixed', startLevelFixed: 4 }));
     cleanup();

@@ -122,6 +122,41 @@ describe('the camp card (M5b step 4)', () => {
     expect(await screen.findByText('2 bundles on the fire, from Reed the Ferrywarden’s pack')).toBeTruthy();
   });
 
+  // Purpose (#1474): the firewood stepper says why it stops at 1 bundle and at the stack, in the approved words.
+  it('the firewood stepper says why at each limit', async () => {
+    show();
+    const user = userEvent.setup();
+    const tip = () => document.querySelector('.button-tip__words')?.textContent;
+    await user.click(screen.getByRole('button', { name: 'Add firewood from packs' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Add firewood from packs' }));
+    await user.click(await sheet.findByRole('button', { name: 'Less bundles of Bog-wood bundle' }));
+    expect(tip()).toBe('1 bundle at least.To add none, close this.');
+    await user.click(document.body);
+    const more = sheet.getByRole('button', { name: 'More bundles of Bog-wood bundle' });
+    await user.click(more);
+    await user.click(more);
+    expect(tip()).toBeUndefined();
+    await user.click(more);
+    expect(tip()).toBe("3 bundles at most.That's the whole stack.");
+  });
+
+  // Purpose (#1474): the cooking stepper says why it stops at none and at the stack, in the approved words.
+  it('the food to cook says why at each limit', async () => {
+    show();
+    const user = userEvent.setup();
+    const tip = () => document.querySelector('.button-tip__words')?.textContent;
+    await user.click(screen.getByRole('button', { name: 'Cook' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Cook' }));
+    await user.click(await sheet.findByRole('button', { name: 'Less Eel to cook' }));
+    expect(tip()).toBe('None picked.Tap + to cook some.');
+    await user.click(document.body);
+    const more = sheet.getByRole('button', { name: 'More Eel to cook' });
+    await user.click(more);
+    await user.click(more);
+    await user.click(more);
+    expect(tip()).toBe("2 at most.That's the whole stack.");
+  });
+
   it('suggests a portion from the pot first; a character who ate reads what they ate', async () => {
     show([entry('cook', { qty: 2 })]);
     expect(screen.getByText('The pot: 2 of 2 portions left')).toBeTruthy();

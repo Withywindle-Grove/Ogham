@@ -250,7 +250,7 @@ export function ButtonRow<T extends string>({
 
 /**
  * − N +, whole numbers between min and max; the number is tabular so it doesn't jitter. A step past a limit stays
- * tappable (never greyed): it stops at the limit, and `onLimit` (bq3-4) lets the screen say why.
+ * tappable (never greyed): at a limit it never calls `onChange` (#1474), and `onLimit` (bq3-4; required) says why (`LimitStepper` does it for a caller with no form of its own).
  * Variant **figure stepper** (G-208, ex-3; mockup december/29 X1–X5): `figure` shows what the count makes in the
  * middle (a skill's figure in its pack's style, "2-in-6", "5+") in place of the count itself; the count still steps.
  */
@@ -260,14 +260,14 @@ export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
   min: number;
   max: number;
   onChange: (value: number) => void;
-  /** A step tapped at the limit ('min' or 'max'): the screen explains it. */
-  onLimit?: (side: 'min' | 'max') => void;
+  /** A step tapped at the limit ('min' or 'max'): the caller says why (hard rule 10). */
+  onLimit: (side: 'min' | 'max') => void;
   /** The figure variant: the words shown between − and + in place of the count. */
   figure?: string;
 }) {
   const step = (by: number) => {
-    if (by < 0 && value <= min && onLimit) return onLimit('min');
-    if (by > 0 && value >= max && onLimit) return onLimit('max');
+    if (by < 0 && value <= min) return onLimit('min');
+    if (by > 0 && value >= max) return onLimit('max');
     onChange(Math.min(max, Math.max(min, value + by)));
   };
   return (
@@ -1533,16 +1533,6 @@ export function DestinationList({
             ))}
         </section>
       ))}
-    </div>
-  );
-}
-
-/** How many, for Give, Drop and Move: a stepper starting at the whole stack, plus "All N". */
-export function HowMany({ of, value, onChange }: { of: number; value: number; onChange: (value: number) => void }) {
-  return (
-    <div className="how-many">
-      <Stepper label="how many" value={value} min={1} max={of} onChange={onChange} />
-      <Chip onClick={() => onChange(of)}>All {of}</Chip>
     </div>
   );
 }

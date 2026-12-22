@@ -82,7 +82,8 @@ import { useLogVersion } from './campaignLog.tsx';
 import { playersSceneFromBefore, usePlayersScene } from './useCampaignStore.ts';
 import { CastingStatus, equipCheckWith } from './EquipWarning.tsx';
 import { StatusMarks, useStatusBook } from './Statuses.tsx';
-import { Breakdown, ChoiceCard, StackedButton, Stepper } from '../ui/parts.tsx';
+import { Breakdown, ChoiceCard, StackedButton } from '../ui/parts.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { forgetKept, keptWhen, keptWords, readKept, type KeptPicks } from './keptCreation.ts';
 import { AVERAGE_LINE, ApprovalFold, AverageStepper, BookType, CreationLeave, CreationLoading, CreationStep, useBackWord, useCreationLeave, useLeaveWord, DerivedFields, DetailRow, EntryPanel, PickGroup, PickRow, StartOverCallout, TableFold, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
@@ -244,7 +245,15 @@ function CharacterFields({
         {setLevel !== null ? (
           <p className="character-level">You start at level {setLevel}.</p>
         ) : (
-          <Stepper label="starting level" value={level} min={1} max={LEVELS[LEVELS.length - 1]!} onChange={onLevel} />
+          <LimitStepper
+            label="starting level"
+            value={level}
+            min={1}
+            max={LEVELS[LEVELS.length - 1]!}
+            onChange={onLevel}
+            atLeast={{ title: 'Level 1 is the lowest.' }}
+            atMost={{ title: `Level ${LEVELS[LEVELS.length - 1]!} is the highest.` }}
+          />
         )}
         <p className="auth__meta">{levels?.hint ?? "Your GM approves it. Ask them if you're not sure."}</p>
       </div>

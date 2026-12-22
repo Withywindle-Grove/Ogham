@@ -60,9 +60,9 @@ export function PrepareSpecimens({ Specimen }: { Specimen: (props: { name: strin
     <>
       <Specimen name="List row, Stepper row variant (control): the words open the row's sheet, − N + at the right; a long name wraps beside it; 0 and 9">
         <RowList>
-          <ListRow title="Mire lamp" sub="6 turns, 30 ft" onOpen={nothing} control={<Stepper label="Mire lamp" value={2} min={0} max={2} onChange={nothing} />} />
-          <ListRow title={LONG} sub="1 night, 50 ft" onOpen={nothing} control={<Stepper label={LONG} value={0} min={0} max={1} onChange={nothing} />} />
-          <ListRow title="Thorn dart" onOpen={nothing} control={<Stepper label="Thorn dart" value={9} min={0} max={9} onChange={nothing} />} />
+          <ListRow title="Mire lamp" sub="6 turns, 30 ft" onOpen={nothing} control={<Stepper label="Mire lamp" value={2} min={0} max={2} onChange={nothing} onLimit={nothing} />} />
+          <ListRow title={LONG} sub="1 night, 50 ft" onOpen={nothing} control={<Stepper label={LONG} value={0} min={0} max={1} onChange={nothing} onLimit={nothing} />} />
+          <ListRow title="Thorn dart" onOpen={nothing} control={<Stepper label="Thorn dart" value={9} min={0} max={9} onChange={nothing} onLimit={nothing} />} />
         </RowList>
       </Specimen>
       <Specimen name="Prepare, a book caster (frame 06): the first line, Same as yesterday with Pick, a stepper a spell by level, the long name wrapping, the foot">
