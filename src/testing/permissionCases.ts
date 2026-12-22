@@ -139,6 +139,8 @@ import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamilia
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
+import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
 import { markFindsSeen } from '../modules/characters/findsSeen.ts';
 import { answerRequest, askRequests, enterRequest, sendRequest, withdrawRequest, type Request } from '../modules/requests/requests.ts';
@@ -1586,6 +1588,19 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't mark a call to another player's character as seen", 'playerB', markCallSeen, async (w) => ({ send: await w.freshCallSend('wren') }), false),
   rule("the GM can't mark a call as seen", 'gm', markCallSeen, async (w) => ({ send: await w.freshCallSend('party') }), false),
   rule("an outsider can't mark a call as seen", 'outsider', markCallSeen, async (w) => ({ send: await w.freshCallSend('party') }), false),
+  // A player's own marks and Notes (M7 of the Scene build, #1658): a player's, never the GM's nor an outsider's.
+  rule('a player can put a notice away', 'playerA', putNoticeAway, async (w) => ({ campaignId: w.campaignId, kind: 'hook' as const, about: (await w.freshCallSend('wren')).id }), true),
+  rule("the GM can't put a notice away", 'gm', putNoticeAway, async (w) => ({ campaignId: w.campaignId, kind: 'hook' as const, about: (await w.freshCallSend('party')).id }), false),
+  rule("an outsider can't put a notice away", 'outsider', putNoticeAway, (w) => ({ campaignId: w.campaignId, kind: 'vote' as const, about: 'vote-lantern' }), false),
+  rule('a player can archive a hook sent to the party', 'playerB', archiveHook, async (w) => ({ send: await w.freshCallSend('party') }), true),
+  rule('a player can archive a hook sent to their own character', 'playerA', archiveHook, async (w) => ({ send: await w.freshCallSend('wren') }), true),
+  rule("a player can't archive a hook sent to another player's character", 'playerB', archiveHook, async (w) => ({ send: await w.freshCallSend('wren') }), false),
+  rule("the GM can't archive a hook", 'gm', archiveHook, async (w) => ({ send: await w.freshCallSend('party') }), false),
+  rule("an outsider can't archive a hook", 'outsider', archiveHook, async (w) => ({ send: await w.freshCallSend('party') }), false),
+  // The only save of these cases in the campaign, so it is that player's first.
+  rule('a player can write their Notes', 'playerA', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), true),
+  rule("the GM can't write a player's Notes", 'gm', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), false),
+  rule("an outsider can't write Notes", 'outsider', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), false),
   // A shop's stock for the day (W12): the GM sets a thing in or out, or resets the things with a chance; a player can't.
   rule('the GM can set a thing in stock for the day', 'gm', setStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', itemId: `perm-${crypto.randomUUID()}`, day: 1, answer: 'in' as const }), true),
   rule("a player can't set a thing in stock", 'playerA', setStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', itemId: `perm-${crypto.randomUUID()}`, day: 1, answer: 'in' as const }), false),

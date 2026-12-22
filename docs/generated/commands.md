@@ -97,6 +97,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `find.undo` | simple | GM: the GM can undo a send | Player A: a player can't undo a send<br>Outsider: an outsider can't undo a send |
 | `homebrew.delete` | simple | GM: the GM can delete an entry from the campaign's homebrew | Player A: a player can't delete an entry from the campaign's homebrew |
 | `homebrew.save` | simple | GM: the GM can save an entry to the campaign's homebrew | Player A: a player can't save an entry to the campaign's homebrew |
+| `hook.archive` | verbose | Player B: a player can archive a hook sent to the party<br>Player A: a player can archive a hook sent to their own character | Player B: a player can't archive a hook sent to another player's character<br>GM: the GM can't archive a hook<br>Outsider: an outsider can't archive a hook |
 | `hook.seen` | verbose | Player A: a player marks a call to the party as seen<br>Player A: a player marks a call to their own character as seen | Player B: a player can't mark a call to another player's character as seen<br>GM: the GM can't mark a call as seen<br>Outsider: an outsider can't mark a call as seen |
 | `hook.send` | simple | GM: the GM can send a call to adventure to the party<br>GM: the GM can send a call to adventure to one character | Player A: a player can't send a call to adventure<br>Outsider: an outsider can't send a call to adventure |
 | `inventory.add` | simple | Player A: a player can add an item to their own character<br>GM: the GM can add an item to anyone's character<br>Player B: any player can put an item in the Party stash | Player A: a player can't add an item to someone else's character<br>Outsider: an outsider can't put anything in the Party stash<br>Player A: a player can't add items to their archived character |
@@ -157,6 +158,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `message.send` | simple | GM: the GM can write to a character<br>Player A: a player can write to the GM as their own character | Player B: a player can't write as another player's character<br>Outsider: an outsider can't write to anyone |
 | `note.add` | simple | Player A: a player can write a note | Outsider: an outsider can't write a note |
 | `note.edit` | verbose | Player A: a player can edit their own note<br>GM: the GM can edit a player's note | Player B: a player can't edit another player's note |
+| `notice.putAway` | verbose | Player A: a player can put a notice away | GM: the GM can't put a notice away<br>Outsider: an outsider can't put a notice away |
 | `party.chooseGroup` | simple | Player A: a player can split their own character off<br>GM: the GM can move anyone's character | Player A: a player can't move another player's character<br>Outsider: an outsider can't move a character |
 | `party.joinUp` | simple | Player B: a player can join up the groups while they are together<br>GM: the GM can join up the groups | Outsider: an outsider can't join up the groups |
 | `party.place` | simple | GM: the GM can place the party on any square | Player B: a player can't place the party on the map |
@@ -185,6 +187,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `placeKnowledge.eye` | simple | GM: the GM can share a section of a place's knowledge with a group | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
 | `placeRule.eye` | simple | GM: the GM can open or close a place's rule to players | Player A: a player can't open a place's rule<br>Outsider: an outsider can't open a place's rule |
 | `placeRule.inForce` | simple | GM: the GM can switch a place's own check off | Player B: a player can't switch a place's own check |
+| `playerNotes.write` | verbose | Player A: a player can write their Notes | GM: the GM can't write a player's Notes<br>Outsider: an outsider can't write Notes |
 | `profile.rename` | none | Player A: a person can change their own display name | Player A: a person can't change someone else's display name |
 | `purse.add` | simple | GM: the GM can give coin to a character<br>GM: the GM can give coin to the Party stash | Player A: a player can't make coin from nothing |
 | `purse.give` | simple | Player A: a player can give coin to another character<br>Player A: a player can put coin in the Party stash | Player B: a player can't give away someone else's coin<br>Player A: a player can't give from their archived character's purse<br>Player A: a player can't give coin to an archived character |

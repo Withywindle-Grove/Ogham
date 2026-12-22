@@ -2763,6 +2763,49 @@ export type Database = {
           },
         ]
       }
+      hook_send_places: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          place_id: string
+          send_id: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          place_id: string
+          send_id: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          place_id?: string
+          send_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hook_send_places_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hook_send_places_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hook_send_places_send_id_fkey"
+            columns: ["send_id"]
+            isOneToOne: true
+            referencedRelation: "hook_sends"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hook_sends: {
         Row: {
           actor_id: string | null
@@ -4740,6 +4783,105 @@ export type Database = {
           },
         ]
       }
+      player_marks: {
+        Row: {
+          about: string
+          campaign_id: string
+          created_at: string
+          id: string
+          kind: string
+          mark: string
+          player_user_id: string | null
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          about: string
+          campaign_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          mark: string
+          player_user_id?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          about?: string
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          mark?: string
+          player_user_id?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_marks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_marks_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_notes: {
+        Row: {
+          body: string
+          campaign_id: string
+          created_at: string
+          id: string
+          player_user_id: string | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          body?: string
+          campaign_id: string
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          body?: string
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_notes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_notes_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_asset_id: string | null
@@ -6518,6 +6660,83 @@ export type Database = {
           show_id: string
           words: Json
         }[]
+      }
+      archive_hook: {
+        Args: {
+          send: string
+        }
+        Returns: {
+          about: string
+          campaign_id: string
+          created_at: string
+          id: string
+          kind: string
+          mark: string
+          player_user_id: string | null
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "player_marks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      put_notice_away: {
+        Args: {
+          campaign: string
+          notice_about: string
+          notice_kind: string
+        }
+        Returns: {
+          about: string
+          campaign_id: string
+          created_at: string
+          id: string
+          kind: string
+          mark: string
+          player_user_id: string | null
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "player_marks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      send_places: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          clock_seconds: number
+          place_name: string
+          send_id: string
+        }[]
+      }
+      write_player_notes: {
+        Args: {
+          body: string
+          campaign: string
+          was_version?: number
+        }
+        Returns: {
+          body: string
+          campaign_id: string
+          created_at: string
+          id: string
+          player_user_id: string | null
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "player_notes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       send_level_view: {
         Args: { asset: string; grid: string }

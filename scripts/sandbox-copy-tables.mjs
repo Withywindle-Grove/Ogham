@@ -79,6 +79,8 @@ export const COPY_TABLES = [
   'table_pins',
   'shop_stock',
   'hook_sends',
+  // M7 of the Scene build (#1658): the place each hook or rumour was given at.
+  'hook_send_places',
   'calls_seen',
   'notes',
   // The party XP not yet shared out, and each treasure's mark (LU2, #824): the pool the copy's GM shares next.
@@ -121,6 +123,10 @@ export const SKIP_TABLES = [
   'level_ups',
   // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
   'turn_actions',
+  // M7 of the Scene build (#1658): each player's own marks and Notes, one of a kind for each player. The copy folds every
+  // player into one account, so theirs would meet; and a mark names its send by an id the copy changes.
+  'player_marks',
+  'player_notes',
 ];
 
 /**

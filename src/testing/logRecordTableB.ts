@@ -185,6 +185,13 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('message.read', 'messages', 'message-1', { read_at: null }, { read_at: '2026-12-11T19:30:00Z' }, bySam)),
   row('hook.seen', priya, 'Sam marked a call as seen.',
     event('hook.seen', 'hook_seen', 'seen-1', null, { actor_id: 'actor-wren' }, bySam)),
+  // A player's own marks and Notes (M7 of the Scene build, #1658), added after the record's base.
+  row('notice.putAway', priya, 'Sam put away a notice.',
+    event('notice.putAway', 'player_marks', 'mark-1', null, { mark: 'putAway', kind: 'level', about: 'level-4', undone: false }, bySam)),
+  row('hook.archive', priya, 'Sam archived a call to adventure.',
+    event('hook.archive', 'player_marks', 'mark-2', null, { mark: 'archived', kind: 'hook', about: 'send-1', undone: false }, bySam)),
+  row('playerNotes.write', priya, 'Sam wrote in their Notes.',
+    event('playerNotes.write', 'player_notes', 'page-1', { body: 'The bell.' }, { body: 'The bell, the rope.' }, bySam)),
   row('sheet.requestChange', priya, 'Sam asked the GM to change Wren’s Strength from 9 to 11.',
     event('sheet.requestChange', 'sheet_changes', 'change-1', null, { actor_id: 'actor-wren', label: 'Strength', from_value: 9, to_value: 11, status: 'waiting' }, bySam)),
   row('sheet.takeBackChange', priya, 'Sam took back the change to Wren’s Strength.',

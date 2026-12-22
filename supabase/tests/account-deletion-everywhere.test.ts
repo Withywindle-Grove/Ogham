@@ -6,8 +6,8 @@
 //   1. Every link starts set to the account that made the row (the GM's rows, Player A's character, note, sheet change
 //      and the question the GM asked them), so the deletions below have something to empty.
 //   2. A link to an account that still stands can't be emptied by hand, by the GM or with the secret key.
-//   3. Deleting a player who made a character, a note and a sheet change, and was asked a question, succeeds; each row
-//      stays, with its link to them emptied.
+//   3. Deleting a player who made a character, a note and a sheet change, was asked a question, and has a put-away mark
+//      and Notes of their own (#1658), succeeds; each row stays, with its link to them emptied.
 //   4. After that player's deletion, the GM's Undo of an earlier change to the player's character still works (the
 //      database's own lines for the emptied links are not later changes).
 //   5. After that player's deletion, another player can't read or change the GM's question to them: a question with
@@ -90,6 +90,11 @@ beforeAll(async () => {
   const asked = await a.rpc('request_sheet_change', { actor: world.wrenId, field: 'hpMax', label: 'Max HP', to_value: 12 });
   if (asked.error) throw asked.error;
   sheetChange = (must(await world.admin.from('sheet_changes').select('id').eq('actor_id', world.wrenId))[0] as { id: string }).id;
+  // Player A's own mark and Notes (#1658).
+  const away = await a.rpc('put_notice_away', { campaign: c, notice_kind: 'level', notice_about: 'level-4' });
+  if (away.error) throw away.error;
+  const wrote = await a.rpc('write_player_notes', { campaign: c, body: 'The eels know the stair.' });
+  if (wrote.error) throw wrote.error;
 }, 300_000);
 
 afterAll(async () => {
@@ -124,6 +129,9 @@ describe('deleting an account keeps every row it is linked to', () => {
     expect(await rowOf('notes', note, 'text, created_by')).toEqual([{ text: 'The eels follow the lantern.', created_by: null }]);
     expect(await rowOf('sheet_changes', sheetChange, 'to_value, requester_id, created_by')).toEqual([{ to_value: 12, requester_id: null, created_by: null }]);
     expect(await rowOf('requests', question, 'requester_id, created_by')).toEqual([{ requester_id: null, created_by: world.gm.id }]);
+    const own = async (table: string, columns: string) => must(await world.admin.from(table).select(columns).eq('campaign_id', world.campaignId)) as unknown as Record<string, unknown>[];
+    expect(await own('player_marks', 'about, player_user_id')).toEqual([{ about: 'level-4', player_user_id: null }]);
+    expect(await own('player_notes', 'body, player_user_id')).toEqual([{ body: 'The eels know the stair.', player_user_id: null }]);
   });
 
   it("after that player's deletion, the GM's Undo of an earlier change to their character still works", async () => {

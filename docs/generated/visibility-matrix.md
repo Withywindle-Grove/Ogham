@@ -45,6 +45,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `group_lost` | the GM, and players for their own group while Getting lost is Open | the GM marks it | the GM resolves it | — |
 | `group_place_signals` | the GM, and the group's players | — | — | — |
 | `group_places` | the GM, and players their group's shown place | the GM keeps them | the GM keeps them, again | — |
+| `hook_send_places` | the GM reads | — | — | — |
 | `hook_sends` | the GM, the party, and the character's player | — | an undo by the GM | — |
 | `inventory_line_secrets` | the GM | the GM | the GM | the GM |
 | `inventory_lines` | read like the carrier | add to a carrier you may change | change, or hand on, what you may change | remove from a carrier you may change |
@@ -77,6 +78,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `place_row_shows` | the GM reads | — | an undo by the GM | — |
 | `place_rule_switches` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
+| `player_marks` | the player and the GM read | — | an undo by the player | — |
+| `player_notes` | the player and the GM read | — | an undo by the player | — |
 | `profiles` | read own and fellow members | — | edit own | — |
 | `purses` | owner and GM, all for the stash and the Down or dead | — | — | — |
 | `reminders` | the GM reads, members the public ones | the GM makes one | the GM changes one | — |
