@@ -1,0 +1,116 @@
+---
+status: pending
+milestone: the Player tab loop (its spec comes from /to-spec)
+absorbed-into: nothing yet
+supersedes: once built, the At hand list that fills itself and "Hide from At hand" (05, At hand; tfh-1 to tfh-6 in part); the right column's list of pinned blocks and rows (pg28-1 to pg28-8, in part); the typed hit point total of 2026-11-08 (06, HP box); the Attack button of the weapon in hand (dec-13 C14); the Down ring with no tap (pss-7); the Player tab's Details, Skills, Abilities and traits lists on the page
+---
+
+# The Player tab (2026-12-22)
+
+Francis ruled this from 17:27 to 19:54 UTC, on pictures and cards. "All pictures on one page - approved" (19:54). The frames: page 98, `../mockups/december/98-player-tab-sitting-a.html`. Every step, with each picture he saw: the private notes repository, `scratch/player-tab-design/`.
+
+This file gives the end state. An id keeps its number from the sitting; where a later ruling changed an earlier one, only the later form stands here. The notes of the sitting write the ids pt-1 to pt-26; here they are ptb-1 to ptb-26, because pt- is taken (the patrons).
+
+## The page
+
+| Part | Ruled |
+|---|---|
+| Header | The Scene's: menu and notices, session and turn, the day's arc, the date, ⋯ and "!" |
+| Top row | The portrait and the status rings (84 px, no names, gms-2). At the right the Scene's map tile: a tap opens the Scene (ptb-1) |
+| Tile labels | Small capitals, apart from the quiet line under a figure (ptb-1: "i'd like to distinguish the two") |
+| Vitals | Hit points; Armour class; Attack: the bonus, then melee and missile, "in case players pick up a random weapon" (ptb-1); the light; Movement, one figure |
+| Left | The weapon in hand always; then what is pinned (ptb-22 to ptb-24) |
+| Right | Scores, Saves, the star line, the pinned traits, the three parent tiles |
+| Foot, left | The level tile; Load with its bar; a tap opens the Pack (ptb-1; ptb-25: "this should take the player to the pack tab") |
+
+## Left and right
+
+- **ptb-22, ptb-24** "At hand should always show, and everything else shows when pinned, agreed." **Left** is what a character spends, does, wears or has for a time. **Right** is what is intrinsic.
+
+| Thing | Where | When it shows |
+|---|---|---|
+| A weapon in hand (a torch wielded as a weapon too) | Left, first | Always |
+| Another weapon, an item, a spell | Left | When pinned |
+| An ability with `uses` in the pack (ptb-23) | Left | When pinned |
+| A skill, an ability with no `uses`, a detail | Right, a half tile | When pinned |
+| A lit light | Its own tile only | While lit |
+
+- **ptb-22** "i really like the icons used": every row at the left starts with an icon for its kind. The tiles at the right have none.
+- **ptb-2** "anything can be pinned". A star in a list pins with one tap. With nothing pinned at the right, the star line does not show.
+- **ptb-5 to ptb-7** The star line has a star at each end and a knot in the middle. It is thin, and cut in stone. Its spoken name is "Pinned".
+- **ptb-4** A pinned skill shows its percent alone, with no die.
+- **ptb-24** A tap on a row at the left opens one pop-up: the icon, the name, the star, ✕; what is left now (a weapon: its two rolls with their parts); the book's words, whole, with the page; the buttons.
+
+| Row | Buttons |
+|---|---|
+| Weapon in hand | Put away, Give, Drop |
+| Item | Its own button, Give, Drop |
+| Spell, ability | Its own button alone |
+
+## The three parent tiles
+
+- **ptb-18, ptb-19, ptb-21, ptb-26** One parent opens at a time, below itself. A second tap closes it.
+
+| Parent | Icon and colour | Opens |
+|---|---|---|
+| Character | Crown (`queen-crown`), gold | Skills, Abilities, Details |
+| Domain | Tower with a flag (`tower-flag`), red | Purse; Retinue (`rally-the-troops`); Strongholds (`medieval-gate`) |
+| Rules | d20, blue | Notes, Reference, Magic (the Magic tab) |
+
+- The tiles inside stay stone. The GM's own d20 on the Scene stays stone.
+- **Grey tiles:** Retinue and Strongholds until each has a page; Magic for a character without magic. A grey tile stays tappable, and a tap says why (hard rule 10).
+- **ptb-25** "we may remove the pack icon from "Domain" but leave it for now": ptb-26 then made it Purse. Ask again when Retinue and Strongholds are built.
+
+## The lists and the books
+
+- **ptb-2, ptb-3** Skills and Abilities: one sheet, no title. The names at the left with their stars; the whole text of the chosen one at the right, in the book's format. "At level N" stands at the right side.
+- **ptb-3, ptb-4** A chance reads as a percent, "42% or lower", also where the book rolls another die. The book's own roll stays in the text.
+- **ptb-3, ptb-4, ptb-14** Details is an open book: the categories alone at the left, the text at the right. It "should contain verbatim and formatted book sources entries for a given characters race, class, patron, etc": the whole entry of each thing this character has (race, class, patron, outlook, languages, trade, background).
+- **ptb-13** Reference holds every section of the setting's source on making and advancing a character, word for word, by chapter. A supplement's matching sections stand in the same chapter, below a thin line, under the supplement's name. The source line names the book and the page.
+- **ptb-26** Players may read a supplement's rules on characters that only the GM can read today ("yes").
+
+## Hit points and Down
+
+- **ptb-15** − and + change one point. A tap on the figure opens one pop-up: Harm 1 to 20, Healing 1 to 20. One tap on a number applies it and closes the pop-up.
+- **ptb-16** At 0 the Down ring stands first. A tap opens the setting's own rule, whole. Only the GM has Dies there. Nothing dies by itself. Healing or Undo takes Down away. This is the ring's tap of #165.
+
+## The level tile
+
+- **ptb-26** "it glows blue as soon as the xp is sufficient to hit next level, and glows gold/orange when all requirements are met."
+
+| State | The tile | A tap opens |
+|---|---|---|
+| Not enough experience | The figures and the bar | Where the experience came from, as today |
+| Enough, something is still needed | Blue: "Level 4 waits", "Still needed: training" | The list of needs (lu-13 to lu-15) |
+| All requirements met, or a setting with none | Gold: "Level up" | The level-up preview (lu-20) |
+
+## Coin, Edit, switching
+
+- **ptb-26** Coin and items that a player adds count at once. The GM gets a note with Undo and ✕.
+- **ptb-26** Edit opens from ⋯ on the tab. Points a player moves count at once, with a note to the GM. A changed score waits for the GM.
+- **ptb-26** Switching characters during an adventure (#1737): Play asks; the row says "Waits for the GM" with Take back; the present character stays. The GM's note has Yes and No.
+
+## Claude's readings
+
+Not rulings: Francis can change each at sitting C.
+
+- Harm takes bonus hit points first. Healing stops at the most. One log line, one Undo. More than 20 is a second tap.
+- The pop-ups at the left show no weight, value or slot (tfh-1), and "Put in" stays in the Pack.
+- Past five uses the marks are counted, "×6 ×2".
+- In Details the player's own words (name, looks, party) stand below a thin line, and a row shows only when the character has the thing.
+- A patron's `cult` and `statBlockId` stay with the GM (07, Patrons).
+- A dead present character, or none, also needs the GM's yes for a switch. A character the GM approves during the adventure, for a player who has none, needs no second yes. A request still open when the expedition ends takes effect then.
+- The phone, the upright tablet, the PC and the GM's view: page 98.
+
+## For the spec
+
+1. **Database (Home One):** pins of the kinds skill and detail (today `spell` and `trait` only); coin that a player adds; an item that counts at once; points moved by a player; the request of #1737.
+2. **Packs (07):** a mark for the rules on characters, with chapter and order (today `rulesFor` has `gear` and `adventuring`); each section whole in one panel; the whole printed entry on a class, a race and a patron; `uses` on abilities that say "once per day" in words only; the supplement's panels opened to players.
+3. **Tokens (06):** the light and dark edge of the star line; the gold, red and blue of the parent tiles, so that a later change of the light or status colours does not move them.
+4. **Tickets:** #1057 is needed by Edit. #554, #750 and #846 belong to the book format here. #165: the ring's tap.
+5. **To settle:** what happens to rows hidden today with "Hide from At hand"; the notice of lu-13 beside the blue tile; the numbered findings on page 98.
+6. **Not here:** the Purse's own screen (the Pack sitting); #1134 (another session); fights.
+
+## Docs to update when it is built
+
+`05`: At hand; Pinned abilities and traits; The Player screen; Down; Party XP. `06`: Player (Layouts); HP box; Status ring; Weapon in hand; At hand pop-up; Pinned mark, block and row; Player tab pop-ups. `04` and `07`: the shapes in "For the spec". `10`: nothing is open there from this sitting.
