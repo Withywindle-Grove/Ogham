@@ -191,12 +191,12 @@ describe.each([
   { what: 'on the log line of a hidden note', at: () => onHiddenNote },
 ])('a GM’s note $what (#1585)', ({ at }) => {
   // Purpose: a player who may not read the line does not read the note on it.
-  it.fails('no player reads the note',async () => {
+  it('no player reads the note',async () => {
     for (const { who, person } of players()) expect(await readsNote(person, at().note), who).toBe(false);
   });
 
   // Purpose: nor do they read the note's own log lines, which hold its words, old and new.
-  it.fails('no player reads the note’s own log lines',async () => {
+  it('no player reads the note’s own log lines',async () => {
     for (const { who, person } of players()) expect(await noteLines(person, at().note), who).toEqual([]);
   });
 
@@ -210,7 +210,7 @@ describe.each([
 describe('a player and a line they may not read (#1585)', () => {
   // Purpose: a player's own note follows its line too: once the line is hidden, neither the other player nor its
   // writer reads it (its words may repeat what the line said).
-  it.fails('a player’s own note, on a line hidden since, is read by no player',async () => {
+  it('a player’s own note, on a line hidden since, is read by no player',async () => {
     for (const { who, person } of players()) {
       expect(await readsNote(person, playersOnTell.note), who).toBe(false);
       expect(await noteLines(person, playersOnTell.note), who).toEqual([]);
@@ -218,7 +218,7 @@ describe('a player and a line they may not read (#1585)', () => {
   });
 
   // Purpose: with the note's row gone nothing says which line it was on, so its log lines stay closed, not open.
-  it.fails('the log lines of a note that is gone are read by no player',async () => {
+  it('the log lines of a note that is gone are read by no player',async () => {
     for (const { who, person } of players()) expect(await noteLines(person, goneNote), who).toEqual([]);
   });
 
@@ -232,7 +232,7 @@ describe('a player and a line they may not read (#1585)', () => {
   });
 
   // Purpose: the refusal doesn't say that a hidden line is there: it is word for word the one for a line that isn't.
-  it.fails('the refusal is the same as for a line that doesn’t exist',async () => {
+  it('the refusal is the same as for a line that doesn’t exist',async () => {
     const tryOn = async (line: string) => {
       const { error } = await world.playerA.db.from('notes').insert({ campaign_id: world.campaignId, text: 'What was this?', annotates_event_id: line }).select('id');
       return { code: error?.code, message: error?.message };
