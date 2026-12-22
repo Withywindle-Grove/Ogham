@@ -52,6 +52,7 @@ import { readPackJson, type ReadPack } from '../modules/library/packFile.ts';
 import { markCallSeen, type CallSendRef } from '../modules/library/callCards.ts';
 import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { giveRumour } from '../modules/library/rumours.ts';
+import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
 import { arrangeScreen } from '../modules/characters/screenLayout.ts';
@@ -149,7 +150,7 @@ import { approveSheetChange, HP_MAX_FIELD, refuseSheetChange, requestSheetChange
 import { askFor, chooseStay, replyRequest, undoBuy } from '../modules/requests/townRequests.ts';
 import { setSpellBook } from '../modules/characters/spellBook.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
-import { destroyTreasure } from '../modules/expedition/hoardUnits.ts';
+import { destroyTreasure, giveOutside } from '../modules/expedition/hoardUnits.ts';
 import { showItemTruth } from '../modules/expedition/itemTruth.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type TakeFrom } from '../modules/inventory/purse.ts';
 import { divideStash } from '../modules/inventory/stashDivide.ts';
@@ -741,6 +742,10 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can destroy a thing found at a place', 'gm', destroyTreasure, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshPlace()).placeId!, units: { key: '0:thing', qty: 1, of: 2 }, name: 'Damp letter' }), true),
   rule("a player can't destroy a thing found at a place", 'playerA', destroyTreasure, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshPlace()).placeId!, units: { key: '0:thing', qty: 1, of: 2 }, name: 'Damp letter' }), false),
   rule("an outsider can't destroy a thing found at a place", 'outsider', destroyTreasure, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshPlace()).placeId!, units: { key: '0:thing', qty: 1, of: 2 }, name: 'Damp letter' }), false),
+  // #1732: treasure given from a place to someone outside the party, the GM's alone.
+  rule('the GM can give treasure from a place to someone outside the party', 'gm', giveOutside, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshPlace()).placeId!, to: 'Old Marrow', units: [{ key: '0:thing', qty: 1, of: 2 }], name: 'Damp letter' }), true),
+  rule("a player can't give treasure from a place to someone outside the party", 'playerA', giveOutside, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshPlace()).placeId!, to: 'Old Marrow', units: [{ key: '0:thing', qty: 1, of: 2 }], name: 'Damp letter' }), false),
+  rule("an outsider can't give treasure from a place to someone outside the party", 'outsider', giveOutside, async (w) => ({ campaignId: w.campaignId, placeId: (await w.freshPlace()).placeId!, to: 'Old Marrow', units: [{ key: '0:thing', qty: 1, of: 2 }], name: 'Damp letter' }), false),
   rule('the GM can undo a send', 'gm', undoFind, async (w) => ({ campaignId: w.campaignId, eventId: await w.freshFind() }), true),
   rule("a player can't undo a send", 'playerA', undoFind, async (w) => ({ campaignId: w.campaignId, eventId: await w.freshFind() }), false),
   rule("an outsider can't undo a send", 'outsider', undoFind, async (w) => ({ campaignId: w.campaignId, eventId: await w.freshFind() }), false),
@@ -1618,6 +1623,11 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't archive a hook sent to another player's character", 'playerB', archiveHook, async (w) => ({ send: await w.freshCallSend('wren') }), false),
   rule("the GM can't archive a hook", 'gm', archiveHook, async (w) => ({ send: await w.freshCallSend('party') }), false),
   rule("an outsider can't archive a hook", 'outsider', archiveHook, async (w) => ({ send: await w.freshCallSend('party') }), false),
+  // The GM ends a sent hook (#1728): the GM's alone, whoever it was sent to.
+  rule('the GM can end a hook sent to the party', 'gm', endHook, async (w) => ({ send: await w.freshCallSend('party') }), true),
+  rule('the GM can end a hook sent to one character', 'gm', endHook, async (w) => ({ send: await w.freshCallSend('wren') }), true),
+  rule("a player can't end a hook sent to their own character", 'playerA', endHook, async (w) => ({ send: await w.freshCallSend('wren') }), false),
+  rule("an outsider can't end a hook", 'outsider', endHook, async (w) => ({ send: await w.freshCallSend('party') }), false),
   // The only save of these cases in the campaign, so it is that player's first.
   rule('a player can write their Notes', 'playerA', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), true),
   rule("the GM can't write a player's Notes", 'gm', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), false),
