@@ -59,7 +59,7 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 - Each worker has its own file, branch and task. Before the driver starts one, it checks what is in flight.
 - The old driver session only (not a loop's build thread, not the coordinator): builders are subagents of the driver's own session. A separate cloud session is the exception: extra machine power for one whole batch that shares no file with the work in the driver's session, only when the check queue is long. It works from the driver's brief, reports in its pull request's text and pushes nothing after `ready`.
 
-**In the Projects coordinator** (from 2026-12-07, version d of `.claude/project-instructions.md`)
+**In the Projects coordinator** (from 2026-12-07; `.claude/project-instructions.md`)
 - The coordinator is the driver of every new loop: it opens one cloud thread per ticket and merges finished ticket branches into the loop's integration branch.
 - A loop's build thread asks the coordinator for one thread per ticket (its brief and branch named), and builds no ticket in its own session.
 - Before it starts a loop's builds, the coordinator runs `npm run loops:overlap -- --branch <integration branch>` and holds a ticket on a file another open loop changes.

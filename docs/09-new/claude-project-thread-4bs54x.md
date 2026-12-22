@@ -1,0 +1,1 @@
+- 2026-12-22 — [process] The root `project-instructions.md` (the text of the old claude.ai planning Project) moves to `docs/archive/`; the live one is `.claude/project-instructions.md` — nothing live cites the root file, and a reader who opened it got the wrong loop (documentation review, area 01, finding 12)
