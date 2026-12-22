@@ -4484,6 +4484,88 @@ export type Database = {
           },
         ]
       }
+      place_row_shows: {
+        Row: {
+          book_order: number
+          campaign_id: string
+          carried: boolean
+          created_at: string
+          created_by: string | null
+          group_number: number
+          id: string
+          place_id: string
+          replaced: boolean
+          replaced_at: string | null
+          row_id: string
+          shown: boolean
+          shown_at: string
+          table_row: number | null
+          undone: boolean
+          updated_at: string
+          words: Json
+        }
+        Insert: {
+          book_order: number
+          campaign_id: string
+          carried?: boolean
+          created_at?: string
+          created_by?: string | null
+          group_number: number
+          id?: string
+          place_id: string
+          replaced?: boolean
+          replaced_at?: string | null
+          row_id: string
+          shown?: boolean
+          shown_at?: string
+          table_row?: number | null
+          undone?: boolean
+          updated_at?: string
+          words: Json
+        }
+        Update: {
+          book_order?: number
+          campaign_id?: string
+          carried?: boolean
+          created_at?: string
+          created_by?: string | null
+          group_number?: number
+          id?: string
+          place_id?: string
+          replaced?: boolean
+          replaced_at?: string | null
+          row_id?: string
+          shown?: boolean
+          shown_at?: string
+          table_row?: number | null
+          undone?: boolean
+          updated_at?: string
+          words?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "place_row_shows_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "place_row_shows_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "place_row_shows_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       place_rule_switches: {
         Row: {
           campaign_id: string
@@ -6427,6 +6509,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      scene_place_rows: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          group_number: number
+          place_id: string
+          place_name: string
+          show_id: string
+          words: Json
+        }[]
+      }
       send_level_view: {
         Args: { asset: string; grid: string }
         Returns: undefined
@@ -6476,6 +6568,39 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "level_grids"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      show_place_row: {
+        Args: {
+          book_row: string
+          party_group: number
+          show_it: boolean
+          tapped_row?: number
+          the_place: string
+        }
+        Returns: {
+          book_order: number
+          campaign_id: string
+          carried: boolean
+          created_at: string
+          created_by: string | null
+          group_number: number
+          id: string
+          place_id: string
+          replaced: boolean
+          row_id: string
+          shown: boolean
+          shown_at: string
+          table_row: number | null
+          undone: boolean
+          updated_at: string
+          words: Json
+        }
+        SetofOptions: {
+          from: "*"
+          to: "place_row_shows"
           isOneToOne: true
           isSetofReturn: false
         }

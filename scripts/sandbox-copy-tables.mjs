@@ -50,6 +50,8 @@ export const COPY_TABLES = [
   'group_places',
   'piece_shows',
   'town_piece_shows',
+  // M1 of the Scene build: the rows of a place's book text the GM has shown, after the places and the groups.
+  'place_row_shows',
   'travel_groups',
   'travel_group_secrets',
   'expedition_places',

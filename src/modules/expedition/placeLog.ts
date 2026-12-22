@@ -8,6 +8,7 @@ import { METHOD_WORDS, MOVE_ON_WORDS, WAY_LOG_WORDS } from '../../core/moveWords
 import { possessive } from '../../core/nameWords.ts';
 import { groupName } from '../../core/partyGroups.ts';
 import { timeWords } from '../../core/timeWords.ts';
+import { readRuleText, ruleTextParagraphs } from '../library/ruleText.ts';
 import { ranOutWords } from './ranOutLog.ts';
 
 /** The entry's main change, and its values before and after (an empty object for none). */
@@ -181,6 +182,22 @@ export const townPieceSentence =
     const text = named(names.pieces ?? new Map(), made?.piece_id, '');
     const what = text ? `“${text}”` : 'a piece of a place in town';
     return show ? by(`showed ${group} ${what}`) : by(`hid ${what} from ${group}`);
+  };
+
+/**
+ * A row of a place's book text shown or hidden (M1 of the Scene build, SB3): the GM's lines alone. The row's words and
+ * the group when this line made the record; a change of it holds only what changed (a show after a hide may hold new
+ * words, never the group).
+ */
+export const bookRowSentence =
+  (show: boolean): LogSentence =>
+  (entry, { by }) => {
+    const change = entry.events.find((e) => e.targetTable === 'place_row_shows');
+    const after = change?.after ?? {};
+    const group = typeof after.group_number !== 'number' ? 'players' : after.group_number !== 1 ? groupName(after.group_number) : 'the party';
+    const words = ruleTextParagraphs(readRuleText(after.words).value).join(' ');
+    const what = words ? `“${words.length > 80 ? `${words.slice(0, 79).trimEnd()}…` : words}”` : 'a row of a place’s book text';
+    return by(show ? `showed ${group} ${what}` : `hid ${what} from ${group}`);
   };
 
 /**

@@ -74,6 +74,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `place_moves` | the GM reads | — | only the GM's Undo marks one | — |
 | `place_notes` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_pieces` | the GM reads | the GM keeps them | the GM keeps them, again | — |
+| `place_row_shows` | the GM reads | — | an undo by the GM | — |
 | `place_rule_switches` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `profiles` | read own and fellow members | — | edit own | — |

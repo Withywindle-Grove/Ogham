@@ -3,7 +3,8 @@
 // row; an eye on a piece the piece's show on that visit (a place's, or a place in town's); Hide all one of the shows it
 // hid; the picture its piece (the one taken off, when it is taken off); the map its place, and its share the map's copy;
 // a rule's switch its switch row; a section's share its share row; a town's list the town's row; the town switches the
-// campaign's row; Open the way the way's row; a magic item's truth the piece's show. Every name is invented (hard rule 2).
+// campaign's row; Open the way the way's row; a magic item's truth the piece's show; an eye on a row of a place's book
+// text the row's record for the group (#1657). Every name is invented (hard rule 2).
 import { setKnowledgeShare } from '../../modules/expedition/placeKnowledge.ts';
 import { setPlaceMap, shareMap } from '../../modules/expedition/placeMap.ts';
 import { moveOn, openWay } from '../../modules/expedition/placeMove.ts';
@@ -12,6 +13,7 @@ import { addPiece, editPiece, hideAllPieces, hidePiece, removePiece, setPlace, s
 import { setCheckInForce, setRuleEye } from '../../modules/expedition/placeRules.ts';
 import { showItemTruth } from '../../modules/expedition/itemTruth.ts';
 import { toClock } from '../../modules/expedition/play.ts';
+import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.ts';
 import { hideTownPiece, showTownPiece } from '../../modules/expedition/townParts.ts';
 import { openTownPlace, showTownPlace } from '../../modules/expedition/townPlaces.ts';
 import { resetTownSwitches, setActiveNight, setOutDay } from '../../modules/expedition/townPlay.ts';
@@ -72,6 +74,24 @@ const packWith = (w: RowWorld, location: Row, more: Row[] = []) => {
   w.fake.tables.campaign_packs.push({ id: 'link-weirs', campaign_id: w.campaignId, pack_id: 'pack-weirs', pack_name: 'The Weirs', option_choices: {}, overrides: {}, priority: 1 });
   w.fake.tables.library_entries.push({ id: 'entry-lock', pack_id: 'pack-weirs', kind: 'location', pack_entry_id: 'lock-house', name: 'The Lock House', data: { id: 'lock-house', name: 'The Lock House', ...location } }, ...more);
   return { campaignId: w.campaignId, packId: 'pack-weirs', entryId: 'lock-house' };
+};
+
+/** The party at the Lock House, whose book text has one row; what the GM's eye on it sends. */
+const atTheLockHouse = (w: RowWorld) => {
+  packWith(w, { gm: { text: { blocks: [{ id: 'gauge', p: 'The gauge is painted over.' }] } } });
+  placeOf(w, 'place-lock', { name: 'The Lock House', pack_id: 'pack-weirs', pack_entry_id: 'lock-house' });
+  visitAt(w, 'place-lock');
+  return { campaignId: w.campaignId, placeId: 'place-lock', group: 1, rowId: 'gauge' };
+};
+
+/** That row's record, shown or hidden. */
+const bookRowShown = (w: RowWorld, shown: boolean) => {
+  const input = atTheLockHouse(w);
+  w.fake.tables.place_row_shows.push({
+    id: 'row-show-gauge', campaign_id: w.campaignId, place_id: 'place-lock', group_number: 1, row_id: 'gauge', table_row: null, words: { blocks: [{ p: 'The gauge is painted over.' }] },
+    book_order: 1, shown, shown_at: AT, undone: false, replaced: false, replaced_at: null, carried: false, created_by: w.gm.id,
+  });
+  return input;
 };
 
 /** A town of a pack (the Lock House) holding one place in town (the Chandler's) in its list, the party there. */
@@ -171,6 +191,9 @@ export const PLACE_ROW_CASES: RowCase[] = [
     showOf(w, 'town-show-candles', visit, part, true, 'town_piece_shows');
     return { campaignId: w.campaignId, visitId: visit, pieceId: part };
   }, { table: 'town_piece_shows' }),
+  rowCase("the GM shows a row of a place's book text", showBookRow, 'gm', atTheLockHouse, { table: 'place_row_shows' }),
+  rowCase("the GM shows a row of a place's book text again, hidden earlier", showBookRow, 'gm', (w) => bookRowShown(w, false), { table: 'place_row_shows' }),
+  rowCase("the GM hides a row of a place's book text", hideBookRow, 'gm', (w) => bookRowShown(w, true), { table: 'place_row_shows' }),
   rowCase('the GM turns Out and about today on', setOutDay, 'gm', (w) => ({ campaignId: w.campaignId, on: true }), { table: 'campaigns' }),
   rowCase('the GM turns Active tonight on', setActiveNight, 'gm', (w) => ({ campaignId: w.campaignId, on: true }), { table: 'campaigns' }),
   rowCase("the morning resets the town's switches", resetTownSwitches, 'gm', (w) => {

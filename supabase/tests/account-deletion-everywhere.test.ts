@@ -74,6 +74,9 @@ beforeAll(async () => {
   await make('table_reads', 'created_by', { table_id: 'bog-things', roll: '3', row_text: 'A heron' });
   await make('expedition_places', 'created_by', { expedition_id: expedition, name: 'The Drowned Stair', mode: 'dungeon' });
   await make('gm_messages', 'created_by', { body: 'The water rises.' });
+  // A row of the place's book text shown (#1657): no signed-in person may insert one, so the secret key does, as the GM's.
+  const bookRow = { campaign_id: c, place_id: place, group_number: 1, row_id: 'arrive', words: { blocks: [{ p: 'Water on the stair.' }] }, book_order: 1, created_by: world.gm.id };
+  gmRows.place_row_shows = { id: (must(await world.admin.from('place_row_shows').insert(bookRow).select('id').single()) as { id: string }).id, link: 'created_by' };
   question = await make('requests', 'created_by', { kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
   // The party's request: the GM asks everyone, no player and no character.
   partyAsk = (must(await gm.from('requests').insert({ campaign_id: c, kind: 'escapeRoll', direction: 'gmAsks', text: 'Everyone: swim for it.' }).select('id').single()) as { id: string }).id;

@@ -519,6 +519,20 @@ beforeAll(async () => {
       if (shown) must(await world.admin.from('town_piece_shows').insert({ campaign_id: world.campaignId, group_place_id: visit.id, piece_id: piece.id, group_number: 1 }).select('id'));
       return { visitId: visit.id as string, pieceId: piece.id as string };
     },
+    async freshBookRow(shown = false) {
+      // A place made from a pack, its book text one row, the party there on a fresh expedition; the row hidden or
+      // (`shown`) shown to the party (a store row, as the GM's show writes it).
+      const { packId } = await this.freshAttachedPack();
+      const entryId = `eel-mill-${crypto.randomUUID().slice(0, 8)}`;
+      const words = { blocks: [{ p: 'Rain drums on a slate roof.' }] };
+      const data = { id: entryId, name: 'The Eel Mill', type: 'location', gm: { text: { blocks: [{ id: 'arrive', ...words.blocks[0] }] } } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: entryId, name: 'The Eel Mill', data }).select('id'));
+      const expedition = await this.freshExpedition(world.campaignId);
+      const mill = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: `The Eel Mill ${entryId}`, pack_id: packId, pack_entry_id: entryId }).select('id').single());
+      must(await world.admin.from('group_places').insert({ campaign_id: world.campaignId, expedition_id: expedition.id, group_number: 1, place_id: mill.id }).select('id'));
+      if (shown) must(await world.admin.from('place_row_shows').insert({ campaign_id: world.campaignId, place_id: mill.id, group_number: 1, row_id: 'arrive', words, book_order: 1 }).select('id'));
+      return { placeId: mill.id as string, group: 1, rowId: 'arrive' };
+    },
     async freshSecretRequest() {
       // A day started for group 1, then Wren's own request to Scout ahead (2 points), as send_request would store it.
       const travel = await this.freshTravel();

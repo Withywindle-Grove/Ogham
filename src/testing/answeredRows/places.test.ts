@@ -12,7 +12,7 @@ const registry = createAppRegistry();
 
 /** The rows these commands change, with the real time of day each was written left out (the two runs differ by ms). */
 const TABLES = [
-  'campaigns', 'campaign_clocks', 'expeditions', 'places', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows',
+  'campaigns', 'campaign_clocks', 'expeditions', 'places', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows',
   'place_rule_switches', 'knowledge_shares', 'way_states', 'assets', 'inventory_lines',
 ] as const;
 

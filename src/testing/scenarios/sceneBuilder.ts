@@ -1,5 +1,5 @@
 // The typed scene builder (spec docs/specs/shared-scenarios.md, SC-B; ap6-2): one way in for each kind of given row a
-// scenario needs (a campaign, a character, an item, a place, a status, a file). A scenario gives only the values its rule
+// scenario needs (a campaign, a character, an item, a place, a visit, a status, a file). A scenario gives only the values its rule
 // needs; the defaults below fill the rest, once, one function per kind. Only the writing differs by side: the stand-in
 // writer (`standInWriter`, here) fills the columns the database fills itself and pushes the rows; the real writer
 // (supabase/tests/scenarios.test.ts) inserts them with the secret key and reads back the made rows, which proves the
@@ -47,6 +47,12 @@ export interface PlaceHandle {
   campaignId: string;
   name: string;
 }
+export interface VisitHandle {
+  id: string;
+  campaignId: string;
+  placeId: string;
+  group: number;
+}
 export interface StatusHandle {
   id: string;
   campaignId: string;
@@ -79,6 +85,8 @@ export interface SceneBuilder {
   item(carrier: CharacterHandle, values?: Values<'inventory_lines'>): Promise<ItemHandle>;
   /** A plain place. */
   place(campaign: CampaignHandle, values?: Values<'places'>): Promise<PlaceHandle>;
+  /** A group's visit to a place (group 1 unless said), on the campaign's expedition (made if none is under way). */
+  visit(place: PlaceHandle, values?: Values<'group_places'>): Promise<VisitHandle>;
   /** A plain status (no secret condition). */
   status(character: CharacterHandle, values?: Values<'character_statuses'>): Promise<StatusHandle>;
   /** A file: its asset row and its stored bytes. */
@@ -113,6 +121,8 @@ export const sceneRows = {
     ...values,
   }),
   place: (campaignId: string, values: Values<'places'> = {}): Row => ({ campaign_id: campaignId, name: 'The Moth Gallery', ...values }),
+  expedition: (campaignId: string, values: Values<'expeditions'> = {}): Row => ({ campaign_id: campaignId, mode: 'dungeon', ...values }),
+  visit: (place: PlaceHandle, expeditionId: string, values: Values<'group_places'> = {}): Row => ({ campaign_id: place.campaignId, place_id: place.id, expedition_id: expeditionId, group_number: 1, ...values }),
   status: (character: CharacterHandle, values: Values<'character_statuses'> = {}): Row => ({ campaign_id: character.campaignId, actor_id: character.id, name: 'Muddy boots', ...values }),
   file: (campaignId: string, shownTo: string[], values: FileValues): Row => ({
     campaign_id: campaignId,
@@ -134,6 +144,8 @@ const one = async (writer: SceneWriter, table: TableName, row: Row): Promise<Row
 
 /** The builder, on a writer; `userId` names the people (the GM, Player A, Player B). */
 export function sceneBuilder(writer: SceneWriter, userId: (who: Who) => string): SceneBuilder {
+  /** Each campaign's expedition under way, made with its first visit. */
+  const underWay = new Map<string, string>();
   return {
     async campaign(values) {
       const made = await one(writer, 'campaigns', sceneRows.campaign(userId('gm'), values));
@@ -153,6 +165,12 @@ export function sceneBuilder(writer: SceneWriter, userId: (who: Who) => string):
     async place(campaign, values) {
       const made = await one(writer, 'places', sceneRows.place(campaign.id, values));
       return { id: String(made.id), campaignId: campaign.id, name: String(made.name) };
+    },
+    async visit(place, values) {
+      const expedition = underWay.get(place.campaignId) ?? String((await one(writer, 'expeditions', sceneRows.expedition(place.campaignId))).id);
+      underWay.set(place.campaignId, expedition);
+      const made = await one(writer, 'group_places', sceneRows.visit(place, expedition, values));
+      return { id: String(made.id), campaignId: place.campaignId, placeId: place.id, group: Number(made.group_number) };
     },
     async status(character, values) {
       const made = await one(writer, 'character_statuses', sceneRows.status(character, values));
@@ -220,6 +238,8 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
     }),
   },
   places: { prefix: 'place', fill: (at) => ({ description: '', town: {}, undone: false, version: 1, created_at: at, updated_at: at }) },
+  expeditions: { prefix: 'expedition', fill: (at) => ({ session_id: null, started_at: 0, ended_at: null, who_went: [], summary: null, started_by: null, undone: false, version: 1, created_at: at, updated_at: at }) },
+  group_places: { prefix: 'visit', fill: (at) => ({ shown: false, moved_on: false, undone: false, created_by: null, created_at: at, updated_at: at }) },
   character_statuses: {
     prefix: 'status',
     fill: (at) => ({
