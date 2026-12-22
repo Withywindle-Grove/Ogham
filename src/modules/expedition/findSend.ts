@@ -7,8 +7,9 @@
 // while nothing it made has changed since, with the knowledge of an item it taught (uf-2). No screen: the sheets are K16c.
 import { defineCommand, fromError, isGm, isMember, ok, failed, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import { loadTargetLog, type LogEvent } from '../../core/events.ts';
+import { loadTargetEvents, type LogEvent } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
+import { secondsAt } from '../inventory/stashHistory.ts';
 import { thingPieces, type Coins, type HoardRow } from './hoard.ts';
 import { giveFindSentence, undoFindSentence } from './findLog.ts';
 
@@ -229,19 +230,44 @@ function liveSends(events: readonly LogEvent[]): { to: string | null; placeId: s
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** The campaign clock now and its changes, oldest first; `cut`: older changes may exist that were not read. */
+export interface ClockChanges {
+  seconds: number;
+  changes: LogEvent[];
+  cut: boolean;
+}
+
+/** Whether these changes hold one before this place in the log that gives the clock's time, the one `secondsAt` looks for. */
+const reachesBack = (changes: readonly LogEvent[], seq: number): boolean => changes.some((e) => e.seq < seq && typeof e.after?.seconds === 'number');
+
+/** The clock's seconds at a send; null when it can't be said, as when the changes read don't go back to it. */
+export function secondsAtSend(seq: number, clock: ClockChanges): number | null {
+  return clock.cut && !reachesBack(clock.changes, seq) ? null : secondsAt({ seq }, clock.changes, clock.seconds);
+}
+
 /**
  * The campaign clock now and its changes in the log (sf-8, TR1: when a find was sent, "Sent to Wren, turn 3."): the
- * send stores no game time, so the clock at a send is read from the clock's own changes around it (`secondsAt`). Null
- * when either can't be read.
+ * send stores no game time, so the clock at a send is read from the clock's own changes around it (`secondsAtSend`). The
+ * changes go back only as far as the oldest of `sends` needs, since the clock gains one at each move. `sends` is
+ * awaited after the first page, so the two reads run side by side; null (the sends couldn't be read) reads every
+ * change. Null when the clock or its changes can't be read.
  */
-export async function loadClockChanges(db: Db, campaignId: string): Promise<{ seconds: number; changes: LogEvent[] } | null> {
+export async function loadClockChanges(
+  db: Db,
+  campaignId: string,
+  sends: Promise<readonly { seq: number }[] | null>,
+): Promise<ClockChanges | null> {
   const clock = await db.from('campaign_clocks').select('id, seconds').eq('campaign_id', campaignId).maybeSingle();
   if (clock.error || !clock.data) return null;
   const row = clock.data as { id: string; seconds: number };
-  const log = await loadTargetLog(db, campaignId, 'campaign_clocks', row.id);
-  if (!log) return null;
-  const changes = log.flatMap((entry) => entry.events).filter((e) => e.targetTable === 'campaign_clocks' && e.targetId === row.id);
-  return { seconds: Number(row.seconds), changes: [...new Map(changes.map((e) => [e.id, e])).values()].sort((a, b) => a.seq - b.seq) };
+  let cut = false;
+  const changes = await loadTargetEvents(db, campaignId, 'campaign_clocks', row.id, async (page) => {
+    const wanted = await sends;
+    if (!wanted) return false;
+    cut = reachesBack(page, Math.min(...wanted.map((s) => s.seq)));
+    return cut;
+  });
+  return changes && { seconds: Number(row.seconds), changes, cut };
 }
 
 /**

@@ -15,6 +15,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { giveFind } from '../modules/expedition/findSend.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { advanceTime } from '../modules/expedition/play.ts';
 import { addPiece, forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
@@ -182,6 +183,23 @@ describe('found treasure (sf-8)', () => {
     const trip = String(world.tables.expeditions[0]!.id);
     cleanup();
     await drawn(trip, (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!, TURNS);
+    await userEvent.click(sentArrow('Bronze ring'));
+    expect(await within(sheet()).findByText('In the party stash, turn 3.')).toBeTruthy();
+  });
+
+  // Purpose (#1601): a piece sent more than 1,000 moves of the clock ago still names the turn it was sent in: the read
+  // of the clock's moves goes back to the oldest send from this place.
+  it('a piece sent more than 1,000 moves of the clock ago names its turn', async () => {
+    const { trip, row } = await atShed();
+    const sent = await runCommand(registry, world.db, gm(), giveFind, { campaignId: campaign, to: null, placeId: row.place!.id, things: [{ name: 'Bronze ring', qty: 1 }], coins: {}, rows: ['0:thing'] });
+    if (!sent.ok) throw new Error(sent.message);
+    const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
+    const move = (seq: number, seconds: number) =>
+      world.tables.events.push({ id: `move-${seq}`, seq, campaign_id: campaign, type: 'clock.advance', level: 'verbose', audience: 'all', actor_user_id: gmId, target_table: 'campaign_clocks', target_id: clock.id, before: { seconds: 0 }, after: { seconds }, fiat: false, reason: null, reverts_event_id: null, request_id: `move-request-${seq}`, created_at: '2026-12-01T10:00:00Z' });
+    // Twenty minutes in at the send, the third turn of ten minutes; then the clock's later moves.
+    move(-1, 1200);
+    for (let n = 0; n < 1100; n += 1) move(1_000_000 + n, 6000);
+    await drawn(trip, row, TURNS);
     await userEvent.click(sentArrow('Bronze ring'));
     expect(await within(sheet()).findByText('In the party stash, turn 3.')).toBeTruthy();
   });
