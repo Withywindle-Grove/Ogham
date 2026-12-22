@@ -1691,6 +1691,12 @@ if (new URLSearchParams(window.location.search).get('gear') === '1') {
     );
 }
 
+// A weapon bought into the hands (#1016; sc-3, sc-4), only with ?gear=1&darts=1: two weapons that stack, so each opens the
+// count screen with Where it goes; the Warden's kit has a spear in hand already. Invented names and figures.
+if (new URLSearchParams(window.location.search).get('darts') === '1')
+  for (const [id, name] of [['bog-dart', 'Bog dart'], ['eel-dart', 'Eel dart']] as const)
+    world.tables.library_entries.push({ id: `entry-gear-item-${id}`, pack_id: 'pack-fen-gear', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'weapon', slot: 'hand', stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
+
 // One carried load (spec carrier-load, page 59), only with ?gear=1&armour=on|off: The Fen Muster's load in armour mode
 // by invented rows (the Waxed coat, light, worn moves 5 paces without treasure, 3 with; 999 coins' weight at most; a gem
 // is treasure). Once Jo's character is made (Who they are), `window.__gmSetsTreasure()` sets the GM's Carrying treasure
@@ -4086,6 +4092,15 @@ if (lr7 === 'quiver') {
   });
   line('line-lr7-heron', wren, 'Heron-fletched arrows', { category: 'ammunition', weight_coin: 1, qty: 18, stack: 20, source_entry_id: 'lr7-heron-arrows', container_line_id: 'line-quiver' });
   line('line-lr7-silver', wren, 'Silver-tipped arrows', { category: 'ammunition', weight_coin: 1, qty: 4, stack: 20, source_entry_id: 'lr7-silver-arrows', container_line_id: 'line-quiver' });
+}
+
+// Two weapons and the hands rule (#1021; sc-3, sc-4), only with ?hands=1: Wren holds two one-handed weapons and carries a
+// two-handed one, all with long names, so In hand on its sheet puts both away and the toast names them. Invented.
+if (new URLSearchParams(window.location.search).get('hands') === '1') {
+  const held = (id: string, name: string, hands: number, equipped: boolean) => line(id, wren, name, { category: 'weapon', weight_coin: 30, equipped, item_data: { slot: 'hand', hands, weapon: { damage: '1d6' } } });
+  held('line-hands-hook', 'Boat hook of the seven drowned lantern cairns', 1, true);
+  held('line-hands-spear', 'Reed spear of the old water gates at the weir', 1, true);
+  held('line-hands-maul', 'Bog maul of the last keeper of the long marsh', 2, false);
 }
 
 // Add item (LR-8, #1029; page 85, 85-C1, 85-G3, 85-P2), only with ?lr8=1: lanterns from both packs (the River's storm

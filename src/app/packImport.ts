@@ -1,5 +1,6 @@
 import type { ChangeEvent } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { listWords } from '../core/nameWords.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
 import { isZip, readBundle, type PackBundle } from '../modules/library/packBundle.ts';
@@ -270,9 +271,6 @@ export const oneAtATimeWords = (name: string, step: ImportStep): string =>
   `One import at a time: ${name} is still ${step.kind === 'maps' ? 'saving its maps' : 'being saved'}.`;
 
 const KIND_LEADS: Record<string, string> = { Adventure: 'An adventure', Setting: 'Setting rules', Homebrew: 'Homebrew', Overlay: 'An overlay' };
-
-/** "A, B and C". */
-const listWords = (parts: readonly string[]): string => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
 
 /** What came in, one line by kind (B30; 72-H2): "An adventure: 14 places, 22 people, 9 tables and 5 maps." */
 export function cameInLine(pack: Pick<ReadPack, 'meta' | 'counts'>): string {

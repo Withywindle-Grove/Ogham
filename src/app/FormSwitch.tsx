@@ -17,7 +17,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asItem, loadEquipContext } from './EquipWarning.tsx';
 import { registry } from './services.ts';
-import { possessive } from '../core/nameWords.ts';
+import { listWords, possessive } from '../core/nameWords.ts';
 import { onScreen } from '../ui/onScreen.ts';
 
 /** What the switch to a form takes off: each worn or held line the form can't use, with the reason. */
@@ -32,8 +32,6 @@ export async function gearOffIn(db: Db, user: CurrentUser, character: { id: stri
       return why ? [{ id: l.id, name: l.name, version: l.version, why }] : [];
     });
 }
-
-const listWords = (words: string[]) => (words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)!}`);
 
 export function FormSwitch({
   db,

@@ -15,6 +15,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { withThe } from '../core/nameWords.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
+import { undoLatest } from '../core/undo.ts';
 import type { Db } from '../core/supabase.ts';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { loadCreationRecord } from '../core/characterSheet.ts';
@@ -70,7 +71,7 @@ import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { SPECIAL_NOTE, withStepApprovals, type SpecialApproval } from '../modules/characters/creationSteps.ts';
 import { diceAverage, diceRange, diceTimes, diceWithoutCoin, outsideDice } from '../modules/characters/creationRules.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
-import { addItem, loadInventory, loadInventorySettings, removeItem, setItemQty, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { addItem, equipItem, loadInventory, loadInventorySettings, onLine, removeItem, setItemQty, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLoad, isContainer } from '../modules/inventory/packView.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
@@ -485,7 +486,12 @@ export function StartingGear({
       const now = inventory.lines.find((l) => l.id === line.id);
       // Already gone (dropped from the pack): nothing to take out.
       if (!now) continue;
-      const removed = await runCommand(registry, db, user, removeItem, { line: { id: line.id, carrier, version: now.version }, qty: Math.min(line.qty, now.qty), of: now.qty });
+      // Bought into the hands past two hands (#1016): its put-on is undone first, which brings back what it put away; the
+      // row is the one the buy's own add answered, kept in the purchase. A thing with no put-on of its own, or one that
+      // can't be undone any more, only comes out. Undone, the line is read again for its new version.
+      const off = now.equipped && line.qty >= now.qty ? await undoLatest(registry, db, user, character.campaignId, equipItem.name, onLine(line.id)) : null;
+      const again = off?.kind === 'undone' && off.result.ok ? (await loadInventory(db, character.campaignId))?.lines.find((l) => l.id === line.id) : null;
+      const removed = await runCommand(registry, db, user, removeItem, { line: { id: line.id, carrier, version: (again ?? now).version }, qty: Math.min(line.qty, now.qty), of: now.qty });
       if (!removed.ok) {
         setProblem(removed.message);
         return false;
@@ -954,10 +960,10 @@ export function StartingGear({
               const said = classEntry ? `${classEntry.name} can't use ${entry.name}` : '';
               return said && why.startsWith(said) ? `${/^[aeiou]/i.test(classEntry!.name) ? 'An' : 'A'} ${classEntry!.name} can't use it${why.slice(said.length)}` : why;
             },
-            onBought: (entry, line, qty) => {
+            onBought: (entry, line, qty, said) => {
               const price = (priced(entry) ?? 0) * qty;
               // As many as this buy added, not the joined stack's count (caf-1).
-              void recordBuy(shopPurchase(entry.name, qty, price, line, qty * bundleOf(entry)), show(price));
+              return recordBuy(shopPurchase(entry.name, qty, price, line, qty * bundleOf(entry)), show(price), false, said ? [said] : []);
             },
             onDone: () => setShopping(false),
           }}

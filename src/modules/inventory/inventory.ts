@@ -563,24 +563,30 @@ export const equipItem = defineCommand({
   describe: equipSentence,
   target: (input: { line: LineRef; equipped: boolean } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
-  change: (input) => {
-    const putAway = putAwayOf(input).map((other) => other.id);
-    return lineTap<EquipChange>(input.line, 'inventory.equip', { lineId: input.line.id, equipped: input.equipped, ...(putAway.length > 0 ? { putAway } : {}) }, putAway.map(lineKey));
-  },
+  change: (input) => equipTap('inventory.equip', input),
   wrote: (input) => onLine(input.line.id),
-  run: async (db, _user, given, meta): Promise<CommandResult<boolean>> => {
-    const input = atSend(given, meta);
-    const requestId = requestIdOf(meta);
-    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
-    if (!saved.ok) return saved;
-    // The put-away's versions taken at send time too, where newer than its copy's (#1064; `meta.seenVersions`). One with
-    // none taken at send time (a line the slice does not hold) keeps its copy's, as before.
-    const seen = meta?.seenVersions;
-    const putAway = putAwayOf(input).map((other) => (seen && (seen[other.id] ?? 0) > other.version ? { ...other, version: seen[other.id]! } : other));
-    const away = await putAwayAll(db, input.line, putAway, requestId);
-    return away.ok ? ok(saved.value.equipped) : away;
-  },
+  run: (db, _user, input, meta) => writeEquip(db, input, meta),
 });
+
+/** A put-on or take-off shown at once, its put-aways with it (#1064, #1078). */
+function equipTap(kind: string, input: { line: LineRef; equipped: boolean } & EquipBeside) {
+  const putAway = putAwayOf(input).map((other) => other.id);
+  return lineTap<EquipChange>(input.line, kind, { lineId: input.line.id, equipped: input.equipped, ...(putAway.length > 0 ? { putAway } : {}) }, putAway.map(lineKey));
+}
+
+/** The write of `inventory.equip` and `inventory.equipAnyway`: the line, then what it puts away, in one request. */
+async function writeEquip(db: Db, given: { line: LineRef; equipped: boolean } & EquipBeside, meta?: RunMeta): Promise<CommandResult<boolean>> {
+  const input = atSend(given, meta);
+  const requestId = requestIdOf(meta);
+  const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: input.equipped, container_line_id: null }, 'equipped', requestId);
+  if (!saved.ok) return saved;
+  // The put-away's versions taken at send time too, where newer than its copy's (#1064; `meta.seenVersions`). One with
+  // none taken at send time (a line the slice does not hold) keeps its copy's, as before.
+  const seen = meta?.seenVersions;
+  const putAway = putAwayOf(input).map((other) => (seen && (seen[other.id] ?? 0) > other.version ? { ...other, version: seen[other.id]! } : other));
+  const away = await putAwayAll(db, input.line, putAway, requestId);
+  return away.ok ? ok(saved.value.equipped) : away;
+}
 
 /** Takes `putAway` out of hand under the put-on's request, after it (fx3-11, sc-3): one Undo brings them back. */
 async function putAwayAll(db: Db, line: LineRef, putAway: readonly { id: string; version?: number }[], requestId: string): Promise<CommandResult<null>> {
@@ -594,21 +600,17 @@ async function putAwayAll(db: Db, line: LineRef, putAway: readonly { id: string;
 
 /**
  * Put an item on despite a setting's warning (ruled 2026-10-21): the same change, logged as an override. Its plan as
- * `inventory.equip`'s, from the same `lines`: the hands rule holds here too (sc-3).
+ * `inventory.equip`'s, from the same `lines`: the hands rule holds here too (sc-3), shown at once and sent with the
+ * put-aways' fresh versions as there (#1078).
  */
 export const equipAnyway = defineCommand({
   name: 'inventory.equipAnyway',
   describe: equipAnywaySentence,
   target: (input: { line: LineRef } & EquipBeside) => input.line.carrier,
   allowed: mayChangeCarrier,
+  change: (input) => equipTap('inventory.equipAnyway', { ...input, equipped: true }),
   wrote: (input) => onLine(input.line.id),
-  run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
-    const requestId = requestIdOf(meta);
-    const saved = await changeLine<{ equipped: boolean }>(db, input.line, { equipped: true, container_line_id: null }, 'equipped', requestId);
-    if (!saved.ok) return saved;
-    const away = await putAwayAll(db, input.line, putAwayOf(input), requestId);
-    return away.ok ? ok(saved.value.equipped) : away;
-  },
+  run: (db, _user, input, meta) => writeEquip(db, { ...input, equipped: true }, meta),
 });
 
 /** Tells the GM a setting's rule couldn't be checked (docs/07: skipped, never guessed); the database writes the line. */

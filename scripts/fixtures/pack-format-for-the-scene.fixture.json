@@ -54,7 +54,7 @@
                     { "text": "Four reed baskets", "hoard": "Under the straw" },
                     { "text": "2 clay jugs and 5 tallow stubs", "qty": 1, "hoard": "Under the straw" },
         { "text": "Green glass dagger", "itemId": "sl-glass-dagger", "magicItem": { "name": "Sliver of the Slate Mere", "noticed": "Cold, and wet though the hut is dry.",
-          "properties": [ { "id": "sl-sliver-keen", "lead": "Keen", "text": "Its edge never dulls." }, { "id": "sl-sliver-glow", "text": "Held under water, it glows green." } ] } } ],
+          "properties": [ { "id": "sl-dagger-keen", "lead": "Keen", "text": "Its edge never dulls." }, { "id": "sl-dagger-glow", "text": "Held under water, it glows green." } ] } } ],
       "hoards": [ { "name": "Under the straw", "text": "A tin whistle, green with damp." } ],
       "rules": [ { "id": "sl-slick", "name": "Slick slates", "text": "Anyone crossing the wet slates slips on a 1 in 6." } ],
       "hazards": [ { "name": "Rotten rafter", "trigger": "Climbed", "effect": "It snaps", "row": "sl-arrive" } ],
@@ -109,7 +109,8 @@
           { "p": "A loose board.", "tap": { "rule": "sl-no-rule" } },
           { "p": "A heap of rags.", "tap": { "hoard": "No such hoard" } },
           { "statLine": "Bog lurker: armour 7", "statBlockId": "sl-bog-lurker" },
-          { "source": "p. 5", "id": "sl-source" }
+          { "source": "p. 5", "id": "sl-source" },
+          { "id": "sl-loft-rafters", "box": [ { "p": "Something shifts in the rafters." } ], "tap": { "fight": [] } }
         ] }
       }
     },
