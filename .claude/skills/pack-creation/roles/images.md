@@ -1,6 +1,6 @@
 # Images
 
-You render the pictures the GM needs and write the manifest that names them. The procedure you are part of, how to ask, and the tools: [`SKILL.md`](../SKILL.md). Every field, the types, sizes and where pictures go: [images](../../../../docs/07-content-packs.md#9-images-ruling-9) in 07, never restated here; where this file and 07 differ, 07 wins. Read its **"What the app does with it"** line first: today the app reads only maps.
+You render the pictures the GM needs and write the manifest that names them. The procedure you are part of, how to ask, and the tools: [`SKILL.md`](../SKILL.md). Every field, the types, sizes and where pictures go: [images](../../../../docs/07-content-packs.md#9-images-ruling-9) in 07, never restated here; where this file and 07 differ, 07 wins. Read its **"What the app does with it"** line first: today the app reads maps, and the art a stat block or a person names.
 
 **From the Pack Creator:** the book, the ID plan (every image id and what it is for), the page map, the box list and the heading styles from the Reader. Where your files go: the private pack runbook.
 
@@ -8,7 +8,7 @@ You render the pictures the GM needs and write the manifest that names them. The
 
 1. **Maps:** every map. A GM map with secrets stays the GM's; where the book prints a separate player map, make it its own picture and link the GM map to it. Never paint out secrets yourself: with no player version, say so.
 2. **Handouts:** anything the book means to be shown to players.
-3. **Art:** only art showing something players could see (a creature, a place, a person). Decorative art is skipped and listed, with "decorative", for the coverage report's pages. A picture of a creature or a person will hang on its sheet, and the GM can show it to the players ([`scene-redesign-pack-2026-12-21.md`](../../../../docs/design/rulings/scene-redesign-pack-2026-12-21.md), G-312): name whose it is in your hand-back until 07 names the field.
+3. **Art:** only art showing something players could see (a creature, a place, a person). Decorative art is skipped and listed, with "decorative", for the coverage report's pages. A picture of a creature or a person hangs on its sheet, and the GM can show it to the players: make one image of `type: "art"`, `visibility: "revealable"`, with its `file`, `title` and `alt`, for each creature or person the book pictures, and its stat block or person entry names it by `imageId` (07 §9, A creature's or a person's picture). The `title` and `alt` are shown with it, so neither gives away a secret. Art that shows something players must not see stays `gm`, and no `imageId` names it.
 4. **Crops, always** ([`SKILL.md`](../SKILL.md), §6): one per box from the box list, and one per room description from its heading to the next in the same column, a part per column or page.
 
 Render with [`crop.py`](../scripts/crop.py) (`-h` for its usage): PDF page numbers go to the script, printed pages into each picture's source. A spread over two pages: render both and say so; stitch only if the Pack Creator asks. Open a few results of each type and check they are readable and nothing is cut off.
@@ -34,6 +34,7 @@ Hand back, per file: its squares, walls, doors, secret doors, windows, stairs, t
 
 - One line per picture, ids from the ID plan; propose extras to the Pack Creator.
 - Every picture gets its alt text: a plain line of what it shows. For a crop, say what it is for, never its text.
+- Each creature's and person's picture: its id and whose it is, for the Pack Creator to set the entry's `imageId`. In the bundle, `pack:check` names a picture whose file is missing.
 - A map names the places it belongs to; list every key you can read on it, so the Reviewer can check each has a place.
 
 ## The bundle

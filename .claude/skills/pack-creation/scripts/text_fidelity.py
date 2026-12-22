@@ -1,5 +1,5 @@
-"""Book-text fidelity for setting and homebrew packs (ruled 2026-11-03: rules text is the book's exact words; app
-text is the pack's own). Three parts, all without PyMuPDF:
+"""Book-text fidelity for a pack (ruled 2026-11-03: rules text is the book's exact words; app
+text is the pack's own). Its parts, all without PyMuPDF:
 
 - strip_page_numbers(lines, pageno): drop printed page numbers from one page of a text dump without dropping table
   data. A number-only line is a page number only at the page's edge (first or last three non-empty lines) AND close
@@ -8,6 +8,9 @@ text is the pack's own). Three parts, all without PyMuPDF:
   curly quotes, dashes and primes are evened out, spaces collapse, case folds.
 - is_rules_text(path, value): which strings are rules text: every key but app text, names and references, and
   every word cell of a lookup table.
+- gm_blocks(place) and is_marked(block): the blocks of a place's book text (`gm.text`), and whether the new Scene has a
+  mark on one (07 §2, Marks in a place's book text). Each block counts once, whatever its length, marked and unmarked
+  apart, so the marks show how much of the text they reach; it is the book's words when every string in it is.
 - is_verbatim(text, book): the whole text is in the book, or (a passage the pack joined from several places) every
   sentence of it is. Sentences split after . ! ? : and at footnote marks.
 
@@ -82,6 +85,39 @@ def is_rules_text(path, v):
     return len(v) >= (25 if last in RULES_KEYS else MIN_LEN)
 
 
+MARKS = ("id", "aloud", "tap", "statLine")
+# What a block holds that is not the book's words: ids, marks, the page, and a title the pack may give (07, whose words).
+NOT_WORDS = {"id", "aloud", "tap", "statBlockId", "tableRef", "source", "title", "die"}
+
+
+def gm_blocks(place):
+    """[(path under gm.text, block)] of a place's book text; a plain string is one block; [] when it has none."""
+    gm = place.get("gm") if isinstance(place, dict) else None
+    text = gm.get("text") if isinstance(gm, dict) else None
+    if isinstance(text, str):
+        return [([], {"p": text})] if text.strip() else []
+    blocks = text.get("blocks") if isinstance(text, dict) else None
+    return [(["blocks", i], b) for i, b in enumerate(blocks) if isinstance(b, dict)] if isinstance(blocks, list) else []
+
+
+def is_marked(block):
+    """A block with a mark of its own, or a box holding a stat line (07 §2, Marks in a place's book text)."""
+    inner = block.get("box")
+    return any(k in block for k in MARKS) or any(isinstance(b, dict) and "statLine" in b
+                                                 for b in (inner if isinstance(inner, list) else []))
+
+
+def block_words(node, path):
+    """[(path, text)]: a block's strings that are the book's words, a link read as its label."""
+    if isinstance(node, dict):
+        return [x for k, v in node.items() if k not in NOT_WORDS for x in block_words(v, path + [k])]
+    if isinstance(node, list):
+        return [x for i, v in enumerate(node) for x in block_words(v, path + [i])]
+    if isinstance(node, str) and re.search(r"[A-Za-z]{3,}", node):
+        return [(path, re.sub(r"\[\[[^|\]]*\|([^\]]*)\]\]", r"\1", node))]
+    return []
+
+
 def audit(pack, book):
     """Returns ({group: [verbatim, not]}, [(path, text) not verbatim])."""
     stats, misses = defaultdict(lambda: [0, 0]), []
@@ -106,6 +142,14 @@ def audit(pack, book):
     for k in KINDS:
         if k in pack:
             walk(pack[k], [k])
+    for n, place in enumerate(pack.get("locations") or []):
+        for at, block in gm_blocks(place):
+            words = block_words(block, ["locations", n, "gm", "text"] + at)
+            if not words:
+                continue
+            bad = [(".".join(str(x) for x in path), text) for path, text in words if not is_verbatim(text, book)]
+            stats[f"locations.gm.text ({'marked' if is_marked(block) else 'no mark'})"][1 if bad else 0] += 1
+            misses += bad
     return stats, misses
 
 

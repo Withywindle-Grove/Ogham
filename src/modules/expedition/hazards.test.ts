@@ -1,7 +1,25 @@
 // A place's hazards as the pack writes them (07, Locations: `hazards`; DT5 of docs/specs/dungeon-turn.md): the reader the
 // trap card and "Hidden here" use. Invented places only (hard rule 2).
 import { describe, expect, it } from 'vitest';
+import { readPackFile } from '../library/packMarkdown.ts';
+import fixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
 import { readHazards } from './hazards.ts';
+
+describe("a hazard's row (PF10 of spec pack-format-for-the-scene, #1653)", () => {
+  // Purpose: the import keeps a hazard's `row` on the GM's place entry as the pack wrote it, right or wrong, and a
+  // hazard with none gains none; the import says nothing about it (the Scene build reads it from there).
+  it('is kept on the place entry as written, with no import note', () => {
+    // The wrong rows are written here, not in the test pack: the checker refuses them (#1565), the import does not.
+    const pack = JSON.parse(fixture) as { locations: { id: string; hazards?: Record<string, unknown>[] }[] };
+    pack.locations.find((l) => l.id === 'sl-loft')!.hazards!.push({ name: 'Loose plank', row: 'sl-no-such-row' }, { name: 'Odd snare', row: 3 });
+    const read = readPackFile('pack-format-for-the-scene.pack.json', JSON.stringify(pack));
+    if (!read.ok) throw new Error(read.message);
+    const hazardsOf = (id: string) => read.pack.entries.find((e) => e.kind === 'location' && e.packEntryId === id)!.data.hazards as Record<string, unknown>[];
+    expect(hazardsOf('sl-arrival')).toEqual([{ name: 'Rotten rafter', trigger: 'Climbed', effect: 'It snaps', row: 'sl-arrive' }]);
+    expect(hazardsOf('sl-loft').map((h) => h.row)).toEqual([undefined, 'sl-beam', 'sl-no-such-row', 3]);
+    expect(read.pack.warnings.filter((w) => /hazard/i.test(w))).toEqual([]);
+  });
+});
 
 describe('readHazards', () => {
   // Purpose: a hazard keeps its name, look, trigger, effect and page, and gains its chance (the checks' chance format)

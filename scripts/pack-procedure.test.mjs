@@ -198,7 +198,7 @@ describe('a procedure on a place and on the rules set (pf-14)', () => {
   // Purpose: a block with no known marker key is one error naming the block, in the shared words.
   it("refuses a step's block with no known marker, once", () => {
     expect(refused({ blocks: [{ lead: 'Eels', text: 'They bite.' }, { anything: 'goes' }] })).toEqual({
-      errors: [`${AT}: block 2 ({"anything":"goes"}) has no known marker (p, h, lead, list, table, tableRef, box, source); left out.`],
+      errors: [`${AT}: block 2 ({"anything":"goes"}) has no known marker (p, h, lead, list, table, tableRef, box, source, statLine); left out.`],
       warnings: [],
     });
   });
