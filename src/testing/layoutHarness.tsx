@@ -36,6 +36,7 @@
 //   ?bigMap=plain|past|split|long|large|nogrid  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
 //               82-2 D, 82-2 K, 82-12), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
+//   ?stepperLimit=camp|activity  a player's camp card or activity buttons alone, for their steppers' limits (#1474; src/testing/stepperLimitScenes.tsx)
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
 //   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list (a plain way has no step

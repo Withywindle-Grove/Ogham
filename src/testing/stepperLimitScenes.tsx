@@ -1,6 +1,7 @@
 // The layout page's scenes for the steppers' limits (#1474; `?stepperLimit=<scene>`): the pop-ups no other scene reaches,
-// drawn on the app's own card so their pictures can be taken (tests/layout/stepperLimits.spec.ts). The stand-in answers
-// each read with the packs below and saves nothing. Invented names and rules only (hard rule 2).
+// the app's own camp card and activity buttons drawn alone, with no page frame round them, so their pictures can be taken
+// (tests/layout/stepperLimits.spec.ts). The stand-in answers each read with the packs below and saves nothing: seeding
+// the layout page's own world would need a running expedition and a camp for two sheets that only read a pack. Invented names and rules only (hard rule 2).
 //   camp      a player's camp with firewood and food in the pack: Add firewood from packs, and Cook
 //   activity  a player's activity whose result is counted: Gather reeds
 import type { CurrentUser } from '../core/commands.ts';
@@ -14,6 +15,8 @@ import { CampCard } from '../app/CampCard.tsx';
 import { campInfo } from '../app/campView.ts';
 import type { TravelView } from '../app/travelView.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
+// The activity sheet's styles are in the travel card's file, which only that card loads.
+import '../app/TravelCard.css';
 import { entryOf, settingOfEntries } from './settingFixture.ts';
 
 const nothing = () => undefined;

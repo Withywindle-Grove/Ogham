@@ -1,5 +1,6 @@
 // The steppers that say why they stop (#1474; words approved by Francis, 2026-12-22, in the blocked action's pop-up
-// form of page 92): one tap past a limit on the real screens, on a tablet held sideways (1180 × 820) and a phone
+// form of page 92): one tap past a limit on the app's screens (the camp's two sheets and the activity's from the
+// app's own parts drawn alone, src/testing/stepperLimitScenes.tsx), on a tablet held sideways (1180 × 820) and a phone
 // (375 × 812). Purposes, in plain words:
 //   At a limit the pop-up opens from the tapped button with the approved words, whole inside the screen, over the
 //   sheet or page it was opened from; the count does not move; the next tap closes the pop-up only, and a sheet stays.
