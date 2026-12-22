@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-12 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (spd-0 to spd-5) or is technical (Claude's). Test seams agreed by Francis on 2026-12-12 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #1198 to #1205 made 2026-12-12 from `/to-tickets` (Francis, "File them").
+status: built and merged (PR 1208, merge commit cfdee759, 16 Dec 2026), with the departures in "Built, with departures" below; ST6 (#1205) not built, still open (Francis, 13 Dec, "Ship without it"). Written 2026-12-12 from the `/to-spec` step (Francis typed it in the sitting's thread). No interview: everything below was ruled at sitting A (spd-0 to spd-5) or is technical (Claude's). Test seams agreed by Francis on 2026-12-12 ("Yes, the three seams"; Further Notes, "Seams"). Tickets #1198 to #1205 made 2026-12-12 from `/to-tickets` (Francis, "File them").
 loop: fast at the table (the speed loop of 12 Dec 2026; one spec)
 parent: #1196
 rulings: docs/design/rulings/speed-table-a-2026-12-12.md (spd-0 to spd-5). Earlier rulings read with them: dc-1 to dc-5 (docs/design/rulings/device-copy-a-2026-12-09.md); pst-1 to pst-14 (docs/design/rulings/perf-states-a-2026-12-06.md); pa-1 to pa-4 and pa-9 (docs/design/rulings/performance-architecture-2026-12-06.md)
@@ -96,13 +96,13 @@ The bigger database is held until the other changes are made. The game of Sunday
 - The request counter's run adds a fixed delay to each request to the database (150 ms, about the measured round trip of 0.13 s plus the database's time), so a chain of round trips shows as time.
 - It times, for each step it runs, the moment the result is on screen: a tap on the tapper's device; another person's change on each other device; an open after the first.
 - Budgets: tap 0.1 s, another person's change 0.5 s, open after the first 0.3 s. A step over its budget fails the gate, with the step, the device and the time in the report.
-- A step not yet built to meet its budget is listed by name as owed, with the ticket that will meet it; the gate fails on a step that is neither met nor listed. The list only shrinks.
+- A step not yet built to meet its budget is listed by name as owed, with the ticket that will meet it; the gate fails on a step that is neither met nor listed. The list only shrinks. (Built: it grew by two, the GM's encounter taps under #1270, ruled by Francis on 13 Dec; see the departures.)
 - The GM's device joins the request count gate at its measured figure (after stage 0a).
 - Technical; no visible change; no migration.
 
 ### ST2: a found item no longer makes every device download every pack (spd-6)
 - Each change to `known_items` (an item the party first holds) bumps the campaign's seen stamp today (`private.bump_seen_rev`, migration `20261107120000_perf_pack_stamps.sql`), so every device's next rules read downloads every pack again. It stops bumping the seen stamp.
-- The campaign's rules read sends, beside the packs, the item entries the person may read that became known since the device's held known-items stamp, with the player's face (an item that starts unidentified stays hidden). One read, one database function changed (migration, Home One).
+- Settled (spd-6; the ⚑ of #1199's stop report, Francis, "Yes: fix the re-download (PC)"): the second option, one function changed. The campaign's rules read sends, beside the packs, the item entries the person may read that became known since the device's held known-items stamp, with the player's face (an item that starts unidentified stays hidden). One read, one database function changed (migration, Home One).
 - The device patches its kept copy and its stored pack copies with them, so a found item is in each player's item lists at once, without a reload.
 - Not the cause first named (corrected 2026-12-12 by #1199's stop report): no player's device forgets its kept rules on an item told or found; `known_items` has no log line a player receives.
 - Readers of the setting rules' item lists: 29 lines in 18 files, found by `grep -rnE "setting\??\.items\b|\.setting\??\.items\b|\{ *items *\} *= *setting|setting\.items\." src --include=*.ts --include=*.tsx | grep -v "\.test\."` on 505eafb1. Each list that offers found items gets a test that it shows one after a find.
@@ -111,14 +111,14 @@ The bigger database is held until the other changes are made. The game of Sunday
 - A read function for the GM's Scene returns, in one request, everything its effects read today, under the GM's own rights, with the campaign's tick (as the players' read functions do).
 - It becomes a store slice of the GM's (beside the GM's clock slice). The GM's Scene reads it through the store, so a change brings one read after the settle, not about 25.
 - The parts of the GM's Scene that today read on the reload count read from the slice. Commands still answer as today; the slice's read follows.
-- Nothing the GM sees changes. The catching-up pill and the error line follow page 71, as on the players' screens.
+- Nothing the GM sees changes. The catching-up pill and the error line follow page 71, as on the players' screens. Sitting C (Francis, 16 Dec): the GM's pill left of his top-row icons, its sentence in a pop-up under it on a tablet, is approved as built; a refused read on his Scene keeps the Scene's own error line, for good.
 - The players' view of the GM (the GM's view as a player, ⚑ 17 of the performance store) stays as built.
 - The read function is a migration (Home One). The parts move in tickets that share no file where possible; the ticket list splits the GM's Scene by area (the band and clock, the card and checks, the encounter, the place and travel, the rest and camp).
 - Request count after: about 5 per change on the GM's device, set in the gate from its measured figure.
 
 ### ST4: encounter taps and reveals show at once (spd-3)
 - A prediction group for the encounter and check commands listed above, on the GM's Scene slice (ST3): each tap's change shows on the slice at once; its Undo shows at once where the command has an Undo today.
-- A refused tap goes back with page 71's states: the fade, the error toast with its words.
+- A refused tap goes back with page 71's states: the fade, the error toast with its words. (Built for the taps whose card stays; see the departures for Done, Hit and Miss.)
 - `check.showWords` shows "Revealed" at once; `check.takeBackWords` shows "Reveal…" at once.
 - Each command in the group gets a timed step in ST1's gate (budget 0.1 s).
 
@@ -167,3 +167,35 @@ The bigger database is held until the other changes are made. The game of Sunday
 **Clashes.** `src/app/SceneTime.tsx` is changed by the keep pack gaps, scene, level-up and dungeon turn loops. ST3 and ST4 move many of its parts: each of their tickets runs `npm run loops:overlap` and the driver holds a ticket on a file another open loop changes (`.claude/README.md`, Seats). ST5 touches the players' parts only.
 
 **The game of 20 December.** What can be on `main`: stage 0a, #886, ST1, ST2, ST5, and ST3 if its migration and parts land. ST4 and ST6 follow ST3.
+
+## Built, with departures
+
+Merged to `main` as PR 1208 (cfdee759, 16 Dec 2026): ST1 #1198, ST2 #1199, ST3 #1200, #1202, #1203, ST4 #1204, #1237, #1238, ST5 #1201. ST6 #1205 is not built (open).
+
+| Ticket | Spec said | Built (code) | Settled by |
+|---|---|---|---|
+| ST1 #1198 | Budgets fail a build | Fail on a local database only; on the test project times are reported (`const result = { ...resultOf(browsers.records, times), read, timeGated: project.local };`, `scripts/perf-run.mjs:361`) | Ruling B8 |
+| ST1 #1198 | A step not built is owed; the list only shrinks | `'reveal.tap.gm-scene': '#1270', 'take-back.tap.gm-scene': '#1270',` beside `'next-turn.change.players-scene': '#1209'` (`scripts/perf-count.mjs:245-246`): the list grew by two, the run never sees the encounter card on the GM's Scene | Francis, 13 Dec 11:54 UTC, "Merge 1270" (ruled) |
+| ST1 #1198 | Every step is timed | An untimed step fails unless owed, except a reopen whose mark showed early: `if (m.untimed && m.kind !== 'reopen' && steps.includes(stepId(m)))` (`scripts/perf-count.mjs:266`) | Review fix round (finding 4) |
+| ST1 #1198 | GM's device joins the count gate | `'gm-scene': { turn: 47, move: 44 }` (`scripts/perf-count.mjs:40`); players' Scene 9 / 10, Player tab 6 / 7, Pack tab 6 / 9 (`:41-43`). The GM's figure fell from 80 / 78 with ST3; the players' move rose by one for ST2's stamps read | 09 lines st1, st2-move-reads, st3 |
+| ST1 #1198 | Players' Next turn in 0.5 s | Owed under #1209, after the push trial (`scripts/perf-count.mjs:245`) | #1209 |
+| ST2 #1199 | The device patches its kept copy | The kept copy is forgotten and rebuilt from the patched stored copies, one path for every forget; a line that may make an item known checks two stamps in one read and forgets only if one moved: `else if (player && mayMakeItemKnown(event)) void checkKnownItems(…)` (`src/app/campaignLog.tsx:105`) | Review fix round (findings 2, 3: `useRulesEpoch`, `src/app/campaignSetting.ts:351`; a find undone also checks, `:307`) |
+| ST2 #1199 | Migration before the device part | The migration `20261213010000_st2_1199_known_items_read.sql` reaches main first, then the device part, back to back; reversed from the brief's order | Speed thread, 13 Dec (09) |
+| ST2 #1199 | (not named) | `watchLog` hands on a line's `before` and `after` (`src/core/events.ts:382`; the type `LoggedChange`, `:371`), a file the brief did not name | Technical |
+| ST3 #1200 | Everything the GM's Scene reads is in the function | The setting rules and the pack entries are not (pa-9); `requests` is the players' part, newest 200, not the GM's old 50 with every column (`'requests', private.scene_part_requests(campaign),`, `supabase/migrations/20261212120000_st3a_1200_scene_for_gm.sql:265`) | pa-9 |
+| ST3 #1200 | The Scene reads the slice | The compact strip keeps its own reads: `const clockOnStore = gm && !compact;` (`src/app/SceneTime.tsx:312`) | Technical |
+| ST3 #1200 | Slice replaces the clock read | The clock slice is read again when the Scene's clock is newer than the slice's: `if (sliceBehind !== null) retryClock();` (`src/app/SceneTime.tsx:990`) | Technical (a tap shown at once keeps its version) |
+| ST3 #1200 | Pill and error line follow page 71 | The pill sits left of the GM's top-row icons (`const pill = catchingUp && <OfflinePill kind="catching-up" … />;`, `src/app/TopRow.tsx:215`); a refused read keeps the Scene's own error, "Couldn't load the time…" (`src/app/SceneTime.tsx:1019`), not page 71's emptied screen | Sitting C, 16 Dec: both kept (11:51 and 11:53 UTC). Follow-ups #1281 (pill shrinks the campaign name on a phone), #1282 (log-Undo test for `inventory.recharge`) |
+| ST3 #1202 | The GM's card and checks read the slice | Make camp's "what waits couldn't be read" can no longer happen (it comes in the band's read); the place's chain is read on a change of place, a new read of the rules or Make camp's ask, not every change | Technical |
+| ST3 #1203 | The place, travel, rest and camp read the slice | The slice reads at once after any command of this device, not only the Scene's own: `onOwnWrite(() => setOwnWrites((n) => n + 1))` (`src/app/SceneTime.tsx:938`); the status book and the weather no longer read at the tap itself, only with the slice's answer | Technical |
+| ST3 (merge of keep pack gaps) | (not named) | The marching order's status book reads the same slice as the time strip's: `const fromGm = useGmScene(db, gmOnStore ? user.id : null, campaign.id);` (`src/app/MarchingOrder.tsx:166`), a file outside every ticket | 09, 2026-12-15 |
+| ST4 #1204 | Every encounter command shows at once | Seven of 20 do (`src/app/predictions/encounters.ts`); the rest are listed with why in `UNTIMED_TAPS` (`scripts/perf-encounter.mjs:19`); Hit, Miss and the reminders came in #1237 | #1237, #1238 |
+| ST4 #1204 | Refused tap: fade and error toast | The words are page 71's (`wentBackWords`) for the taps in `AT_ONCE_ON_SCENE` only (`src/app/SceneTime.tsx:249`, `:1104`); a tap that words its own refusal keeps its words. No fade for a refused Done, Hit or Miss: the card or line comes back drawn anew and `ValueReturn` does not fade it (`src/app/EncounterCardReturn.tsx:21`) | #1237, departures 1 and 3 |
+| ST4 #1237 | (not named) | A reminder's sheet closes at the tap; refused, the typed words are not kept. `reminder.add` is timed; `check.record`, `check.again`, `check.now` and `reminder.edit` are not (`scripts/perf-encounter.mjs:19`) | #1237 |
+| ST4 #1238 | (⚑ of #1204) The run's steps wait for each answer | Surprise, Distance, Initiative and the reaction move on at the tap; a run ended while an answer saves hides its sheet at once and calls `onEnd` once the answers are saved: `void chain.current.then(() => {` (`src/app/EncounterRun.tsx:156`) | Francis, 12 Dec 22:06 UTC, "Yes, move on at the tap" |
+| ST4 #1204 | Timed step for each command | Two timed steps ("Show players", "Take a reveal back"), now owed under #1270 (`scripts/perf-count.mjs:246`); the reminder step is timed too (`timeGmReminder`, `scripts/perf-encounter.mjs:81`) | Francis, 13 Dec (ruled) |
+| ST5 #1201 | Each place a reveal lands glows | The map tile, the place's picture button and a told bonus (`revealedFields`) do not glow; a part that mounts with a reveal already in it takes it as present at open (`useRevealGlow`, `src/app/revealGlow.ts:25`; `REVEAL_GLOW_MS = 1000`, `:16`) | Technical; 09 line st5 |
+| ST5 #1201 | Page 90 draws the revealed card only | The other places use the same class on their own box; a piece shown glows on the Location's card too (`<ShownPiecesText pieces={pieces} />`, `src/app/PlayersPlaceCard.tsx:147`) | The brief names the place card |
+| ST6 #1205 | The push trial | Not built; #1205 is open | Francis, 13 Dec 03:27 UTC, "Ship without it" |
+
+Rows left out: the first-run departures a later round undid (the toast's own words for a refused encounter tap, #1204 departure 1; "Make camp couldn't be read", #1202 round 2's test).

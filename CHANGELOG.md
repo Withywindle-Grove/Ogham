@@ -1,12 +1,22 @@
 # Changelog
 
-What's new in Grimoire, newest first, in plain words. Each milestone gets an entry when its gate passes.
+What's new in Tome, newest first, in plain words. Each milestone gets an entry when its gate passes.
 
 ## Coming next
 
 - **Party, everywhere.** The app now says Party everywhere, never Company. Buttons say their words plainly, with no "…" after them ("Enter roll", "Give to").
 - **What waits for the GM.** A "!" in the top bar lights up when something needs the GM now (a light about to go out, an encounter, a player's roll); Notices gathers the rest. Fewer messages pop up at the bottom: a change shows where it happens, and a refusal opens beside the button you tapped. Players get their own "!" for a light going out or a roll the GM asks for.
 - **Lights.** A light no longer relights itself, and its Keep lit switch is gone. When one burns out, tap Refill or Light another. A lantern with oil left keeps its Refill button on its tile.
+- **A top bar with a drawer.** On a tablet or a computer, the side menu and the row of tabs are gone: ≡ opens them. The top bar slides away as you scroll down and comes back when you scroll up.
+- **Opens at once.** A campaign shows what your device saw last time straight away, then catches up. Many taps show their result at once, and the game is quicker with a full table.
+- **A new look for buttons and screens.** Icons stand left of their words, related buttons sit in groups, and on a tablet the Pack and Player tabs scroll as one page. On Give, Move and Drop, the main button sits at the bottom.
+- **The Scene.** The caller can ask the GM to move the party, a place's activities have their own buttons, and what you know about a place opens from its tile.
+- **The GM's place page.** The place page is laid out in tiles, and "From the book, for the GM" shows the book's text whole.
+- **Dungeons.** A dungeon turn shows how far the party can go, and players choose what they do. The GM can add a level's map: it stays dark until explored or revealed, and players see their own copy.
+- **The Magic tab.** Your spells sit beside tiles for what you have in memory and what the next rest brings. Cast is one tap, and embers show the castings left. Memorise or Pray chooses the next rest's spells, and a patron can be pleased or displeased with you.
+- **The Pack tab.** A sortable list with your containers as boxes, a load bar, and tiles for your purse and the Party Stash. You can make an item for the GM to approve, and divide the stash. The GM reveals what is hidden on an item one fact at a time.
+- **Light and speed.** A light shows as a ring with its turns left: tap it to light it or put it out. Movement shows your pace in a fight and out of one.
+- **Levels.** XP the party earns waits in one pot until the GM shares it out. Some settings ask for training first, and a preview shows what a new level brings before you take it.
 
 ## M5 — into the dungeon (November 1, 2026)
 

@@ -1,6 +1,6 @@
 # Intent: log words with their module, the trial
 
-Author: Francis · Date: 2026-12-11 · Status: accepted (Francis, 11 Dec 2026, 04:16 UTC)
+Author: Francis · Date: 2026-12-11 · Status: done (pull request 1102); accepted (Francis, 11 Dec 2026, 04:16 UTC)
 Source: the architecture review of 11 Dec 2026 (notes repository `scratch/architecture-review-2026-12-11/architecture-review.html`, candidate 4; card 4 of 9 Dec). Ogham `main` at a94227b0. Rulings already in force: arch1-5, arch1-6 and arch1-7 (`docs/design/rulings/arch-pass-1-2026-11-28.md`, 28 Nov 2026), never specced until now.
 
 Spec: `docs/specs/log-words-trial.md`. The technical line below is in `docs/09-new/claude-project-thread-ulj6km.md`.

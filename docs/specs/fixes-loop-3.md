@@ -1,5 +1,5 @@
 ---
-status: sitting B approved 2026-12-09 (Francis, card: "Yes, approve as is"; fx3-7 scope "Keep columns, centre pop-ups"). Written 2026-12-09 from the `/to-spec` step (Francis typed it, 16:25 UTC: "/to-spec fixes loop 3"). No interview: everything below was ruled at sitting A (fx3-1 to fx3-14), in the Pack item rows ruling (pir-1 to pir-3), or filed as a fault with Francis's word to fix it here. The same message said yes to the three pending retros: the fixes loop 2 retro's finding 1b puts #791 in this loop (FX3-17). The test seams are four, all existing ones (Testing Decisions); agreed by Francis on 2026-12-09 ("Yes, the four seams").
+status: built, merged 2026-12-10 (PR #931). Sitting B approved 2026-12-09 (Francis, card: "Yes, approve as is"; fx3-7 scope "Keep columns, centre pop-ups"). Written 2026-12-09 from the `/to-spec` step (Francis typed it, 16:25 UTC: "/to-spec fixes loop 3"). No interview: everything below was ruled at sitting A (fx3-1 to fx3-14), in the Pack item rows ruling (pir-1 to pir-3), or filed as a fault with Francis's word to fix it here. The same message said yes to the three pending retros: the fixes loop 2 retro's finding 1b puts #791 in this loop (FX3-17). The test seams are four, all existing ones (Testing Decisions); agreed by Francis on 2026-12-09 ("Yes, the four seams").
 loop: fixes loop 3 (item 5 of Francis's order of 8 Dec; one spec)
 parent: #859
 rulings: docs/design/rulings/fixes-loop-3-a-2026-12-09.md (fx3-1 to fx3-14); docs/design/rulings/pack-item-rows-2026-12-09.md (pir-1 to pir-3); 09 lines in docs/09-new/claude-project-thread-5flfpo.md and docs/09-new/claude-project-thread-fuws4x.md. Read with them: ar-1 to ar-1g (replaced by fx3-1), pw-1 to pw-8 (pop-up widths), HM5 and page 50 (a person's sheet), fxl-1, fxl-6, fxl-7, 67-3 (the place card's rows), sf-6b (lines at hand), elb-8 (encounter loop B: coin a person carries)
@@ -61,6 +61,8 @@ And Francis asked for one new look: the Pack's item rows show the weight at the 
 **An item's row says its bonus and its name** (FX3-9, F-014, fx3-9, fx3-13; 77-G). An item's row reads "Bonus +1" before Damage and Range, the item sheet's own word. A thing's row always reads its name and count, "Lamp oil ×12".
 
 **The book fold says nothing twice** (FX3-10, F-016, fx3-10; 77-H). On a place with pieces, "From the book, for the GM" keeps only the stat lines and items that no piece names, not the book's words. Folded, its quiet line names those rows. With no rows left, the fold is not drawn.
+
+*Replaced by bk-1 (20 Dec), here and wherever this spec repeats it:* the book's text shows whole, word for word; the stat lines and items no piece names still follow it.
 
 **The GM gives what a person carries** (FX3-11, fx3-12, fx3-14; 77-E, 77-I). A piece that names a thing carries Give… where its arrow stands. A person's sheet gets Send all, its one accent, into the built Send step. In Give's sheets and a person's sheet, each thing's row ends with the open-palm give icon.
 
