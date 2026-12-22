@@ -1,7 +1,7 @@
 // Reveal (dungeon-maps DM6; frame 82-4 of december/82, redrawn and approved 17 Dec 2026; #959): the big map's Reveal
 // button (the app's eye at the left of its word, in the head after Key) and its pop-up, "Reveal to the players" over
 // the level's name: one row a room by its number, the whole level (a found map), and each other level with a grid; a
-// row players see already says "shown". Tick rows, then Reveal (the accent) shows those not shown yet, or Hide again
+// row players see already says "shown" ("shown in part" when a secret door found since opens more of the level, #1785). Tick rows, then Reveal (the accent) shows those not shown yet, or Hide again
 // takes back those shown. Neither is ever a dead button: with nothing to act on it says why under the list. Pure parts;
 // the wiring is src/app/DungeonMapReveal.tsx.
 import { useState } from 'react';
@@ -42,8 +42,9 @@ export function RevealPopup({
   const [why, setWhy] = useState<string | null>(null);
   const [info, setInfo] = useState(false);
   const picked = choices.filter((c) => ticked.has(c.id));
-  const toReveal = picked.filter((c) => !c.shown);
-  const toHide = picked.filter((c) => c.shown);
+  const toReveal = picked.filter((c) => c.more);
+  const toHide = picked.filter((c) => c.shown.length > 0);
+  const blocked = toReveal.find((c) => c.why)?.why ?? null;
   const rooms = toReveal.filter((c) => c.kind === 'room').length;
   const tick = (id: string, on: boolean) => {
     setWhy(null);
@@ -58,7 +59,7 @@ export function RevealPopup({
     <Dialog label={REVEAL_WORDS.title} over={level} preview={preview} onClose={onClose}>
       <ul className="reveal__list" aria-label={REVEAL_WORDS.title}>
         {choices.map((choice) => {
-          const note = [choice.note, choice.shown ? REVEAL_WORDS.shownNote : null].filter(Boolean).join(', ');
+          const note = [choice.note, choice.shown.length === 0 ? null : choice.more ? REVEAL_WORDS.partNote : REVEAL_WORDS.shownNote].filter(Boolean).join(', ');
           return (
             <li key={choice.id} className="reveal__row">
               <label className="check reveal__check">
@@ -76,7 +77,7 @@ export function RevealPopup({
         <InfoButton label="Reveal" onOpen={() => setInfo(true)} />
       </span>
       {info && (
-        <Dialog label="What Reveal shows" onClose={() => setInfo(false)}>
+        <Dialog label="What Reveal shows" untitled onClose={() => setInfo(false)}>
           <p>{REVEAL_WORDS.about}</p>
         </Dialog>
       )}
@@ -98,7 +99,7 @@ export function RevealPopup({
           <button
             type="button"
             className="button-primary"
-            onClick={() => (toReveal.length === 0 ? setWhy(REVEAL_WORDS.nothingToReveal) : onReveal(toReveal))}
+            onClick={() => (toReveal.length === 0 ? setWhy(REVEAL_WORDS.nothingToReveal) : blocked ? setWhy(blocked) : onReveal(toReveal))}
           >
             <Icon name="eye" size={20} />
             {REVEAL_WORDS.reveal(rooms, toReveal.length - rooms)}

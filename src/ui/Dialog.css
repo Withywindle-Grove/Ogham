@@ -63,6 +63,26 @@
   background: var(--dialog-ground);
 }
 
+/* Variant "Untitled": no title; the note's words begin on the ✕'s line and take the width the ✕ leaves. The words
+   start as far under the card's top as a title does, so their first line stands beside the ✕. */
+.dialog__head--untitled {
+  margin-block-end: 0;
+}
+
+.dialog__lead {
+  flex: 1;
+  min-width: 0;
+  padding-block-start: var(--space-2);
+}
+
+.dialog__lead > :first-child {
+  margin-block-start: 0;
+}
+
+.dialog__lead > :last-child {
+  margin-block-end: 0;
+}
+
 /* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, Got it's), directly in the card or at
    the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding. */
 .dialog:not(.dialog--preview, .dialog--full) > .dialog__actions:last-child,

@@ -1,16 +1,18 @@
 // Reveal and the players' map (dungeon-maps DM6; sb-1; frames 82-2 P, 82-4 and 82-6 of december/82, redrawn and
 // approved 17 Dec 2026; #959). What the screens read and work out, apart from how they are drawn:
 //   * Reveal's choices (82-4): each room of the level by its number, the whole level (a found map), and each other
-//     level with a grid; whether each is shown now (a live reveal of the same squares, or of the whole level);
+//     level with a grid; whether each is shown now (a live reveal of the same squares, or of the whole level); the whole
+//     level leaves out what only an unfound secret door leads to (#1785, pts-22; `levelReach.ts`);
 //   * the squares the players' copy of a level's picture keeps clear (sb-1): every square a group explored, and every
 //     square revealed; the rest is painted dark on the GM's device (`paintMask`) and the copy uploaded; a secret door
 //     not found yet is painted over with the wall beside it, so a mark the picture prints there never shows (#1593);
 //   * the players' levels (DM6): the levels they know that have a copy, named by the copy, and where their marker is.
 // Every example is invented ("The Gull Tower").
 import type { Db } from '../../core/supabase.ts';
-import { dimRuns, type BigMapLevel, type DimRun, type GridMoveRow } from './bigMap.ts';
+import { dimRuns, type BigMapLevel, type BigMapLevels, type DimRun, type GridMoveRow } from './bigMap.ts';
 import { loadLevelForPlayers, loadLevelsForPlayers, type PlayersLevel, type Square } from './dungeonMaps.ts';
 import type { LevelRoom } from './levelMap.ts';
+import { openSquares, REVEAL_MOST_SQUARES } from './levelReach.ts';
 import type { MapKeyRow } from './mapKey.ts';
 import { loadPlayersPlaceCards } from './placeKnowledge.ts';
 import { paintWalls, type PatchGrid } from './wallPatches.ts';
@@ -27,11 +29,17 @@ export const REVEAL_WORDS = {
   wholeNote: 'a found map',
   otherNote: 'another level',
   shownNote: 'shown',
+  /** A level shown before a secret door on it was found: Reveal shows the rest (#1785). */
+  partNote: 'shown in part',
   room: (key: string, name: string | null) => (name ? `${key}. ${name}` : `Room ${key}`),
   reveal: (rooms: number, others: number) => (others === 0 && rooms > 1 ? `Reveal ${rooms} rooms` : others === 0 && rooms === 1 ? 'Reveal 1 room' : 'Reveal'),
   hide: 'Hide again',
   /** A tap on Reveal with nothing ticked that isn't shown yet. */
   nothingToReveal: 'Tick a room or a level that players don’t see yet.',
+  /** A tap on Reveal for a level no open way is known into (#1785). */
+  noWayIn: (level: string) => `No open way into ${level} is known. Reveal its rooms one by one, or put the party on it first.`,
+  /** A tap on Reveal for a level with more open squares than one reveal may hold. */
+  tooLarge: (level: string) => `${level} is too large to show at once. Reveal its rooms one by one.`,
   /** A tap on Hide again with nothing ticked that is shown. */
   nothingToHide: 'Tick something shown to hide it again.',
   /** The toasts (an effect out of view, `redraw-17-dec`), with Undo. */
@@ -41,7 +49,7 @@ export const REVEAL_WORDS = {
   playersView: 'Players’ view',
   playersViewLine: 'Players’ view: switch off to see the key and the S',
   /** Reveal's ⓘ (82-4; traps are off, dm-t-1, and a found secret door does not reach players yet, fix line 3). */
-  about: 'A revealed room shows its walls and doors. Secret doors stay hidden.',
+  about: 'A revealed room shows its walls and doors. Secret doors stay hidden, and a whole level leaves out the rooms that only a secret door leads to.',
   /** The players' map's foot: where the group is (82-6). */
   where: (who: string, place: string) => `${who}: ${place}`,
 } as const;
@@ -103,18 +111,31 @@ export interface RevealChoice {
   short: string;
   note: string | null;
   gridId: string;
-  /** The squares a reveal of it sends; null for a whole level. */
+  /** The squares a reveal of it sends; null for a whole level with nothing secret left to find. */
   squares: Square[] | null;
-  /** The live reveal that shows it now; null while players don't see it. */
-  shown: RevealRow | null;
+  /** The live reveals that show it now, each hidden by Hide again; none while players don't see it. */
+  shown: RevealRow[];
+  /** A reveal would show something its live reveals don't (always, while none does). */
+  more: boolean;
+  /** Why it can't be revealed as a whole, said in place of revealing it; null when it can. */
+  why: string | null;
 }
 
 /**
  * Reveal's rows for the level shown (82-4): its rooms by number (the key's names), the whole level, then each other
- * level with a grid (another level). A row is shown while a live reveal of the same squares (or the whole level) is.
+ * level with a grid (another level). A room is shown while a live reveal of the same squares is. A whole level sends
+ * the squares `openSquares` gives (#1785); every live reveal of its grid that is no room's outline is the level's, so
+ * one made before a secret door was found still says shown (in part) and is still hidden by Hide again.
  * Pure.
  */
-export function revealChoices(levels: readonly BigMapLevel[], index: number, reveals: readonly RevealRow[], keyOf: (entryId: string) => readonly MapKeyRow[]): RevealChoice[] {
+export function revealChoices(
+  dungeon: Pick<BigMapLevels, 'levels' | 'links'>,
+  index: number,
+  reveals: readonly RevealRow[],
+  moves: readonly GridMoveRow[],
+  keyOf: (entryId: string) => readonly MapKeyRow[],
+): RevealChoice[] {
+  const { levels } = dungeon;
   const level = levels[index];
   if (!level?.grid) return [];
   const gridId = level.grid.id;
@@ -122,6 +143,7 @@ export function revealChoices(levels: readonly BigMapLevel[], index: number, rev
   const here = reveals.filter((r) => r.gridId === gridId);
   const rooms: RevealChoice[] = level.rooms.map((room) => {
     const squares = roomSquares(room);
+    const shown = here.filter((r) => r.squares !== null && sameSquares(r.squares, squares));
     return {
       id: `room:${room.key}`,
       kind: 'room',
@@ -130,19 +152,31 @@ export function revealChoices(levels: readonly BigMapLevel[], index: number, rev
       note: null,
       gridId,
       squares,
-      shown: here.find((r) => r.squares !== null && sameSquares(r.squares, squares)) ?? null,
+      shown,
+      more: shown.length === 0,
+      why: null,
     };
   });
-  const whole = (l: BigMapLevel, note: string): RevealChoice => ({
-    id: `level:${l.grid!.id}`,
-    kind: 'level',
-    label: l === level ? REVEAL_WORDS.wholeLevel(l.name) : l.name,
-    short: l.name,
-    note,
-    gridId: l.grid!.id,
-    squares: null,
-    shown: reveals.find((r) => r.gridId === l.grid!.id && r.squares === null) ?? null,
-  });
+  const whole = (l: BigMapLevel, note: string): RevealChoice => {
+    const squares = openSquares(dungeon, levels.indexOf(l), moves);
+    const outlines = l.rooms.map(roomSquares);
+    const shown = reveals.filter(
+      (r) => r.gridId === l.grid!.id && (r.squares === null || (squares !== null && sameSquares(r.squares, squares)) || !outlines.some((o) => sameSquares(r.squares!, o))),
+    );
+    const seen = new Set(shown.flatMap((r) => r.squares ?? []).map(squareKey));
+    return {
+      id: `level:${l.grid!.id}`,
+      kind: 'level',
+      label: l === level ? REVEAL_WORDS.wholeLevel(l.name) : l.name,
+      short: l.name,
+      note,
+      gridId: l.grid!.id,
+      squares,
+      shown,
+      more: shown.length === 0 || (shown.every((r) => r.squares !== null) && (squares === null || squares.some((s) => !seen.has(squareKey(s))))),
+      why: squares?.length === 0 ? REVEAL_WORDS.noWayIn(l.name) : squares && squares.length > REVEAL_MOST_SQUARES ? REVEAL_WORDS.tooLarge(l.name) : null,
+    };
+  };
   const others = levels.filter((l) => l !== level && l.grid).map((l) => whole(l, REVEAL_WORDS.otherNote));
   return [...rooms, whole(level, REVEAL_WORDS.wholeNote), ...others];
 }
