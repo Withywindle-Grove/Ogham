@@ -123,10 +123,16 @@ test('a printed secret door across a corridor is wall, not an opening', async ({
   const rock: Scene = { ...scene, drawn: [[0, 0, 400, 100], [0, 100, 100, 100], [150, 100, 250, 100]] };
   expect(await copyOf(page, rock, [[115, 95], [135, 95], [125, 105]])).toEqual({ red: 0, at: [WALL, WALL, FLOOR] });
   const through: Scene = { ...scene, drawn: [[0, 0, 100, 200], [150, 0, 250, 200]], walls: [[[2, 0], [2, 4]], [[3, 0], [3, 4]]] };
-  const read = await copyOf(page, through, [[115, 93], [135, 93], [115, 107], [135, 107]]);
-  expect(read?.red).toBe(0);
-  expect(read?.at[0]).toEqual(read?.at[1]);
-  expect(read?.at[2]).toEqual(read?.at[3]);
+  // Wall from one side of the corridor to the other, with no gap at its ends.
+  const across: [number, number][] = [[102, 93], [115, 93], [135, 93], [148, 93]];
+  expect(await copyOf(page, through, [...across, [115, 107], [135, 107]], '1593-players-copy-corridor-through')).toEqual({ red: 0, at: [WALL, WALL, WALL, WALL, FLOOR, FLOOR] });
+});
+
+// Purpose 4: where a thin wall crosses the door's thin wall at the door's end, both walls stay whole.
+test('two thin walls that cross at a printed secret door’s end stay whole', async ({ page }) => {
+  const scene: Scene = { ...STRAIGHT, drawn: [[0, 98, 400, 4], [98, 0, 4, 200]], walls: [[[0, 2], [8, 2]], [[2, 0], [2, 4]]], cleared: 'whole' };
+  const onWalls: [number, number][] = [[93, 100], [97, 100], [103, 100], [106, 100], [125, 100], [100, 90], [100, 96], [100, 104], [100, 110]];
+  expect(await copyOf(page, scene, onWalls, '1593-players-copy-crossing')).toEqual({ red: 0, at: onWalls.map(() => WALL) });
 });
 
 // Purpose 5 (story 32): the GM's Players' view is what players see, so the printed mark is painted over there too, and

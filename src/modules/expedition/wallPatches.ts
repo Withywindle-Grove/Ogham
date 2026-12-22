@@ -22,9 +22,12 @@ export interface PatchGrid {
 }
 type Point = readonly [number, number];
 type Line = Pick<GridDoor, 'line'>;
+const times = ([x, y]: Point, by: number): Point => [x * by, y * by];
 
 /** How far from a strip's middle a wall or door may be drawn and still count as there, in squares. */
 const NEAR = 0.35;
+/** How far from the door's line a wall that meets its end is drawn again, in squares: the door's own wall keeps its middle. */
+const CORE = 0.04;
 
 /** Whether one of `lines` passes near `at`, running the way `along` points when it is given. Pure. */
 function passes(lines: readonly Line[], at: Point, along?: Point): boolean {
@@ -76,14 +79,17 @@ function stripsTurned(end: Point, across: Point, door: Line, grid: PatchGrid): S
   });
 }
 
-const times = ([x, y]: Point, by: number): Point => [x * by, y * by];
-
 /**
  * A strip painted over a box: the box runs from `at` along `run`, `length` long, from `sides[0]` to `sides[1]` beside
  * it. The strip is stretched to that length; what lies beside it in the picture on the side `beside` points to goes to
  * the side `to` points to. Worked out in squares: a picture's two scales differ by less than a pixel a square. Pure.
  */
-function paintStrip(strip: Strip, box: { at: Point; run: Point; length: number; sides: readonly [number, number] }, [beside, to]: readonly [Point, Point], scale: { x: number; y: number }): WallPatch {
+function paintStrip(
+  strip: Strip,
+  box: { at: Point; run: Point; length: number; sides: readonly [number, number] },
+  [beside, to]: readonly [Point, Point],
+  scale: { x: number; y: number },
+): WallPatch {
   const { at, run, length, sides } = box;
   const p = strip.along;
   const stretch = length / PATCH.strip;
@@ -118,7 +124,13 @@ export function wallPatches(doors: readonly Line[], scale: { x: number; y: numbe
     const line: Point = [(last[0] - first[0]) / length, (last[1] - first[1]) / length];
     const across: Point = [-line[1], line[0]];
     // Each end: the way to the other end, the strip past it and the walls that turn away there.
-    const ends = [[first, line] as const, [last, times(line, -1)] as const].map(([at, inward]) => ({ at, inward, past: stripPast(at, times(inward, -1), door, grid), turned: stripsTurned(at, across, door, grid) }));
+    const ends = [[first, line] as const, [last, times(line, -1)] as const].map(([at, inward]) => ({
+      at,
+      inward,
+      past: stripPast(at, times(inward, -1), door, grid),
+      turned: stripsTurned(at, across, door, grid),
+    }));
+    const straightWall = ends.some((end) => end.past?.wall);
     const halves = ends.flatMap((end, i): WallPatch[] => {
       const other = ends[1 - i]!;
       const straight = [end.past, other.past].find((s) => s?.wall);
@@ -127,12 +139,22 @@ export function wallPatches(doors: readonly Line[], scale: { x: number; y: numbe
       if (!strip) return [];
       // Past the door's end only where its own wall runs on: elsewhere that is another wall's place, or a plain door's.
       const past = strip === end.past ? PATCH.past : 0;
-      // A hair past the middle, so the two halves leave no seam.
-      const box = { at: [end.at[0] - end.inward[0] * past, end.at[1] - end.inward[1] * past] as const, run: end.inward, length: length / 2 + past + 0.01, sides: [-PATCH.side, PATCH.side] as const };
+      const start = times(end.inward, -past);
+      const box = {
+        at: [end.at[0] + start[0], end.at[1] + start[1]] as const,
+        run: end.inward,
+        // Half a pixel past the middle at least, so the two halves leave no seam.
+        length: length / 2 + past + Math.max(0.01, 0.5 / Math.min(scale.x, scale.y)),
+        sides: [-PATCH.side, PATCH.side] as const,
+      };
       return [paintStrip(strip, box, corner && strip === corner.turned[0] ? [corner.inward, strip.along] : [across, across], scale)];
     });
+    // Where the halves are a turned wall themselves, only the walls on their own side: the others' ground would cut them.
     const again = ends.flatMap((end) =>
-      end.turned.map((strip) => paintStrip(strip, { at: end.at, run: strip.along, length: PATCH.side, sides: [-PATCH.past, PATCH.past] }, [line, line], scale)),
+      (straightWall ? end.turned : end.turned.slice(0, 1)).map((strip) => {
+        const at = [end.at[0] + strip.along[0] * CORE, end.at[1] + strip.along[1] * CORE] as const;
+        return paintStrip(strip, { at, run: strip.along, length: PATCH.side - CORE, sides: [-PATCH.past, PATCH.past] }, [line, line], scale);
+      }),
     );
     return [...halves, ...again];
   });

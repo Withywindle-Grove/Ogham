@@ -378,6 +378,48 @@ describe("the players' copy (sb-1, story 31)", () => {
     }
   });
 
+  it('still sends at once when more is revealed while the copy for a door hidden again is being made', async () => {
+    // Purpose (fourth review of PR 1613, finding A; hard rule 5): players hold a copy with a found door; it is hidden
+    // again, and while that copy is being made the whole level is revealed: the newer copy, door painted over, doesn't wait.
+    world.tables.library_entries.push({ id: 'entry-gt-door', pack_id: 'pack-gull', kind: 'route', pack_entry_id: 'gt-door', name: 'gt-door', removed: false, data: { id: 'gt-door', name: 'gt-door', type: 'secret', hidden: true, from: 'gt-1', to: 'gt-ground', door: { x: 5, y: 3.5 } } });
+    world.tables.way_reveals.push({ id: 'reveal-door', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-door', shown: true, undone: false, version: 1 });
+    const made: { doors: number[]; squares: number | 'whole' }[] = [];
+    let finish = () => {};
+    const make: CopyMaker = async (grid, cleared, _campaign, _db, unfound) => {
+      if (grid.id === 'grid-ground') {
+        made.push({ doors: [...unfound], squares: cleared === 'whole' ? cleared : cleared.length });
+        if (made.length === 2) await new Promise<void>((done) => (finish = done));
+      }
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    const revealRow = async (name: RegExp) => {
+      const popup = await openReveal();
+      await userEvent.click(within(popup).getByRole('checkbox', { name }));
+      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    };
+    open(make);
+    await loaded();
+    await waitFor(() => expect(tiedCopy('grid-ground')).toBeTruthy(), { timeout: 4000 });
+    world.tables.way_reveals.find((r) => r.id === 'reveal-door')!.undone = true;
+    // From here the short wait never ends, so only a copy sent at once is made.
+    const real = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => real(ms === COPY_WAIT_MS ? () => undefined : run, ms)) as typeof setTimeout);
+    try {
+      // The room revealed here makes the map read again, so it sees the door hidden. No new copy is tied after it, as a
+      // tie makes the map read once more.
+      await revealRow(/Gate hall/);
+      await waitFor(() => expect(made.map((m) => m.doors)).toEqual([[], [0]]), { timeout: 4000 });
+      await revealRow(/The whole Ground floor/);
+      await waitFor(() => expect(liveReveals()).toHaveLength(2));
+      await act(() => new Promise((done) => real(done, 300)));
+      finish();
+      await waitFor(() => expect(made).toHaveLength(3), { timeout: 4000 });
+      expect(made[2]).toEqual({ doors: [0], squares: 'whole' });
+    } finally {
+      spy.mockRestore();
+    }
+  }, 15_000);
+
   it('tries a failed copy again when the map reads again while the next group’s copy is being sent', async () => {
     // Purpose (third review of PR 1613, finding 1): two groups' copies go in one batch; the first can't be made, and the
     // map reads again during the second's send: the first is still tried again.

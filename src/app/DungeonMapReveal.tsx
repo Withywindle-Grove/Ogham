@@ -238,6 +238,8 @@ export function usePlayersCopies({
   const sent = useRef(new Map<string, SentCopy>());
   // The copies being sent now: a change is held against these first, so one taken back during a send is not dropped.
   const flying = useRef(new Map<string, Omit<SentCopy, 'assetId'>>());
+  // The grids and groups a copy went to: an all-dark copy is owed only to these.
+  const went = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sending = useRef(false);
   const again = useRef(false);
@@ -268,7 +270,7 @@ export function usePlayersCopies({
         const at = copyFor(job.grid.id, job.group);
         const viewAssetId = job.tied ?? sent.current.get(at)?.assetId ?? null;
         // A newer state waits for this copy, or there is nothing to take back (it never went): this one isn't sent.
-        const overtaken = () => waiting.current.has(at) || (!copyWanted(job.cleared) && !viewAssetId);
+        const overtaken = () => waiting.current.has(at) || (!copyWanted(job.cleared) && !viewAssetId && !went.current.has(at));
         if (overtaken()) {
           flying.current.delete(at);
           continue;
@@ -280,6 +282,7 @@ export function usePlayersCopies({
         }
         const out = image ? await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId, name: job.name, image }) : null;
         let ok = !!out?.ok;
+        if (ok) went.current.add(at);
         if (out?.ok && out.value !== job.tied) {
           const set = await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, group: job.group, assetId: out.value });
           ok = set.ok;
@@ -335,7 +338,9 @@ export function usePlayersCopies({
           continue;
         }
         waiting.current.set(at, { grid, group, tied, name: COPY_ASSET_NAME, cleared, unfound, key });
-        if (before ? copyShrank(before.cleared, cleared) || doorsTakenBack(before.unfound, unfound) : !!tied) atOnce = true;
+        // Against the copy players hold too: a growth may overtake a take-back that is still being sent.
+        const held = [before, sent.current.get(at)].filter((copy) => copy !== undefined);
+        if (before ? held.some((copy) => copyShrank(copy.cleared, cleared) || doorsTakenBack(copy.unfound, unfound)) : !!tied) atOnce = true;
       }
     }
     if (waiting.current.size === 0) return;
