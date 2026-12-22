@@ -8,6 +8,7 @@ import { db, missingSettings } from './connection.ts';
 import { ShellMenuItems, ShellMenuProvider } from './shellMenu.tsx';
 import { lazyScreen } from './lazyScreen.tsx';
 import { SignIn } from './SignIn.tsx';
+import { dropCodeFromAddress } from './signInAddress.ts';
 import './App.css';
 import { BRAND } from '../brand.ts';
 import { MenuItem } from '../ui/MoreMenu.tsx';
@@ -113,6 +114,10 @@ export function Root({ db }: { db: Db }) {
   // Fetch the signed-in screens while the person types their email and code, so they're there when needed.
   useEffect(() => {
     if (userId === null) void SignedIn.preload();
+  }, [userId]);
+  // A sign-in link opened by someone already signed in is dropped, so its code isn't waiting when they sign out (#1596).
+  useEffect(() => {
+    if (userId) dropCodeFromAddress();
   }, [userId]);
   // The signed-in screens register how to open "Rules library" from the ⋯ menu, and say when it can open.
   // Everyone has a library of their own (2026-10-22: players may import packs too).

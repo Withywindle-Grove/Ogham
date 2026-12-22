@@ -3,6 +3,7 @@
 //   A link with the code and the email fills the code in and sends nothing until the person taps Sign in (#1596); the
 //   code leaves the address on opening.
 //   A code that fails stays filled in, with a clear line saying what to do; nothing is cleared.
+//   Opened by someone already signed in, the link is dropped, so its code isn't waiting when they sign out (#1596).
 //   Opened in a fresh browser (no email in the link), the email is asked first and finishes with the same code: no new
 //   code is sent.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
@@ -61,6 +62,17 @@ describe('signing in from a link with the code (P1)', () => {
     expect((screen.getByLabelText('Sign-in code') as HTMLInputElement).value).toBe('111111');
     expect(screen.getByRole('alert').textContent).toContain('The code from your email is still below: check it, or send a new one.');
     expect(screen.queryByLabelText('Your name')).toBeNull();
+  });
+
+  it('opened by someone already signed in, the link is dropped: signing out asks for an email, with no code waiting', async () => {
+    const user = userEvent.setup();
+    world.signInAs(world.addPerson('wren@lantern.example', 'Wren'));
+    open('/?code=111111&email=stranger%40lantern.example');
+    await user.click(await screen.findByRole('button', { name: 'Account and device options' }));
+    expect(window.location.search).toBe('');
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('');
+    expect(screen.queryByLabelText('Sign-in code')).toBeNull();
   });
 
   it('opened in a fresh browser (no email), the email finishes it with the same code; no new code is sent', async () => {

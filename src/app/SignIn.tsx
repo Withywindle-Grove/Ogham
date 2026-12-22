@@ -3,6 +3,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { CODE_LENGTH, RESEND_SECONDS, codeFromAddress, isCompleteCode, normalizeCode, normalizeEmail, sendCode, verifyCode } from '../core/auth.ts';
 import type { Db } from '../core/supabase.ts';
 import { pendingInvite } from './pendingInvite.ts';
+import { dropCodeFromAddress } from './signInAddress.ts';
 import './SignIn.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -25,14 +26,7 @@ export function SignIn({ db }: { db: Db }) {
   const [invite] = useState(pendingInvite);
 
   // The code leaves the address at once, so it isn't kept in the history or a shared link.
-  useEffect(() => {
-    if (!fromLink) return;
-    const params = new URLSearchParams(window.location.search);
-    params.delete('code');
-    params.delete('email');
-    const rest = params.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
-  }, [fromLink]);
+  useEffect(dropCodeFromAddress, []);
 
   // Tick once a second on the code step, for the "Send a new code" countdown.
   useEffect(() => {
