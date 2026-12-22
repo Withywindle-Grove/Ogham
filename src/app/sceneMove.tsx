@@ -74,6 +74,9 @@ export function moveToastLine(request: Pick<MoveRequest, 'way' | 'time' | 'extra
 /** Said where Next turn can't run from outside the band: no session runs, or no expedition is under way. */
 export const NEXT_TURN_HELD = 'Next turn runs during a session on an expedition. Start or resume the session first.';
 
+/** Said where an encounter check can't run from the page's tile, for the same two reasons. */
+export const CHECK_HELD = 'An encounter check runs during a session on an expedition. Start or resume the session first.';
+
 /** What the strip offers Move on. */
 export interface SceneMover {
   /** Runs the move through the strip's advance; false when it was refused before it was sent (the strip says why). */
@@ -85,9 +88,14 @@ export interface SceneMover {
   leave: () => Promise<boolean>;
   /**
    * The band's own Next turn (the mode's main advance, with its procedure): the GM's Player Actions sheet on the place
-   * page in a dungeon (DT2, DT6; #952) runs it. False when it didn't run (the strip says why).
+   * page in a dungeon (DT2, DT6; #952) runs it, and the Move on tile's step (#1669). False when it didn't run (the
+   * strip says why, from the tapped button).
    */
-  next: () => boolean;
+  next: (button?: Element | null) => boolean;
+  /** The Encounter tile (#1669): the check due for the group opens where it waits; with none due, a check now. */
+  check: (group: number, tile?: Element | null) => void;
+  /** The Weather tile (#1669): the weather's sheet. */
+  weather: () => void;
 }
 
 // Two contexts, as sceneCard.tsx keeps one: the mover's ref (read at the moment of use) and the check (state, so the

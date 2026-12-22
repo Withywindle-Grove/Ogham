@@ -2,9 +2,9 @@
 // S5, the town's and downtime's top (plan docs/plans/dec-9-the-whole-scene.md row S5; page 16, T4, T5 and T6's Start
 // sheet; st-1, st-8, mc-69, ic-5; the lead's rulings of 2026-11-15), clicked through like a person would, against the
 // stand-in database. Invented rules only.
-//   In town the band names the part of the day, its step reads "Advance time" (whatever the step's length) and is
-//   quiet, and "Depart" is the page's one accent; the facts are the part of the day (and Weather where it has a view);
-//   there is no Light fact and no safety fact.
+//   In town the part of the day and its step stand under the place's card (#1669): the step reads "Advance time"
+//   (whatever its length) and is quiet, and the band's "Depart" is the page's one accent; Weather, where it has a view,
+//   is the page's tile; there is no Light fact and no safety fact.
 //   Depart opens the Depart sheet (p2p-5; page 24, DP1, B7): Where? first and required (Locations only, under their
 //   Area, where a pack gives any), then "Exploration method" (the setting's ways and Point to point, filled in from
 //   the place), then Start; with nothing picked, Start explains in a pop-up.
@@ -12,7 +12,7 @@
 //   kept per expedition).
 //   The mode's own advance words stay where they were: an expedition in a town mode still says "Next part of day".
 //   Depart only while a session runs (p2p-4; page 24, DP2, approved 2026-11-18; B6): with no session the band shows
-//   Start alone, paused Resume alone, running in town Advance time and Depart; the same in downtime.
+//   Start alone, paused Resume alone, running in town Depart, with Advance time under the card; the same in downtime.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { departModes, openDepart, startExpedition } from '../testing/depart.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import { Root } from './App.tsx';
@@ -105,12 +106,15 @@ const factLabels = () => [...(facts()?.querySelectorAll('.scene-fact__label') ??
 const accents = () => [...document.querySelectorAll('.button-primary')].filter((b) => !b.closest('[role="dialog"]'));
 
 describe("the town's top (S5, T4)", () => {
-  // Purpose: in town the band names the part of the day, its step reads "Advance time" and is quiet, Depart is the
-  // one accent, and the facts are the part of the day alone: no Light fact (mc-69), no safety fact.
-  it('names the part of the day, with Advance time quiet and Depart the one accent; no Light or safety fact', async () => {
+  // Purpose: in town the part of the day and its step stand under the place's card (#1669), not on the band; the step
+  // reads "Advance time" and is quiet, Depart is the one accent, and the facts are the part of the day alone: no Light
+  // fact (mc-69), no safety fact.
+  it('names the part of the day under the card, with Advance time quiet and Depart the one accent; no Light or safety fact', async () => {
     const { gm } = table();
     await openGm(gm);
-    const step = await band().findByRole('button', { name: 'Advance time' });
+    const step = await nextStep('Advance time');
+    expect(step.closest('.scene-page__time')).not.toBeNull();
+    expect(facts()!.closest('.scene-page__time')).not.toBeNull();
     expect(step.className).not.toContain('button-primary');
     const depart = band().getByRole('button', { name: 'Depart' });
     expect(depart.className).toContain('button-primary');
@@ -132,7 +136,7 @@ describe("the town's top (S5, T4)", () => {
   it('reads Advance time for a two-part step, and moves two parts', async () => {
     const { gm } = table({ parts: 2 });
     const user = await openGm(gm);
-    await user.click(await band().findByRole('button', { name: 'Advance time' }));
+    await user.click(await nextStep('Advance time'));
     expect(screen.queryByRole('button', { name: 'Next 2 parts of the day' })).toBeNull();
     await waitFor(() => expect(screen.getByText(', Night.')).toBeTruthy());
     expect(band().queryByText(/Night\./)).toBeNull();
@@ -176,7 +180,7 @@ describe("the town's top (S5, T4)", () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Market town, morning' });
     expect(world.tables.expeditions.at(-1)!.mode).toBe('quay');
-    await user.click(band().getByRole('button', { name: 'Next part of day' }));
+    await user.click(await nextStep('Next part of day'));
     // During an expedition the toast says "nothing due"; no line stands on the Scene (sf-3, ⚑ 4).
     await waitFor(() => expect(Array.from(document.querySelectorAll('.toast')).some((t) => /, nothing due\./.test(t.textContent ?? ''))).toBe(true));
     expect(screen.queryByText('Next part of day, nothing due')).toBeNull();
@@ -196,27 +200,31 @@ describe("the band by the session's state (p2p-4; page 24, DP2)", () => {
     expect(accents()).toEqual([start]);
   });
 
-  // Purpose: with the session paused, the band shows Resume alone, the one accent; Resume brings back Advance time and
-  // Depart, with Depart the accent again.
-  it('paused: Resume alone, the accent; Resume brings Depart back', async () => {
+  // Purpose: with the session paused, the band shows Resume alone, the one accent, and no step stands under the card;
+  // Resume brings back Depart, the accent again, and Advance time under the card (#1669).
+  it('paused: Resume alone, the accent; Resume brings Depart back, and Advance time under the card', async () => {
     const { gm } = table();
     const user = await openGm(gm);
-    expect(bandButtons()).toEqual(['Advance time', 'Depart', 'Time options']);
+    expect(bandButtons()).toEqual(['Depart', 'Time options']);
+    expect(await nextStep('Advance time')).toBeTruthy();
     await user.click(band().getByRole('button', { name: 'Time options' }));
     await user.click(await screen.findByRole('button', { name: 'End session' }));
     const resume = await band().findByRole('button', { name: 'Resume session' });
     expect(resume.className).toContain('button-primary');
     expect(bandButtons()).toEqual(['Resume session', 'Time options']);
     expect(screen.queryByRole('button', { name: 'Depart' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Advance time' })).toBeNull();
     expect(accents()).toEqual([resume]);
     await user.click(resume);
     expect(await screen.findByText('Session 2.')).toBeTruthy();
-    await waitFor(() => expect(bandButtons()).toEqual(['Advance time', 'Depart', 'Time options']));
+    await waitFor(() => expect(bandButtons()).toEqual(['Depart', 'Time options']));
+    expect(await nextStep('Advance time')).toBeTruthy();
     expect(band().getByRole('button', { name: 'Depart' }).className).toContain('button-primary');
   });
 
-  // Purpose: in downtime too, Depart waits for a session: with none, Start alone; once it runs, Next day and Depart.
-  it('downtime: Start alone with no session, then Next day and Depart', async () => {
+  // Purpose: in downtime too, Depart waits for a session: with none, Start alone; once it runs, Depart, and Next day
+  // under the card (#1669).
+  it('downtime: Start alone with no session, then Depart, and Next day under the card', async () => {
     const { gm } = table({ mode: 'downtime' });
     const user = await openScene(gm);
     await band().findByRole('button', { name: 'Start session' });
@@ -224,7 +232,8 @@ describe("the band by the session's state (p2p-4; page 24, DP2)", () => {
     expect(screen.queryByRole('button', { name: 'Depart' })).toBeNull();
     await user.click(band().getByRole('button', { name: 'Start session' }));
     await screen.findByText('Session 1.');
-    await waitFor(() => expect(bandButtons()).toEqual(['Next day', 'Depart', 'Time options']));
+    await waitFor(() => expect(bandButtons()).toEqual(['Depart', 'Time options']));
+    expect(await nextStep('Next day')).toBeTruthy();
   });
 });
 
@@ -442,7 +451,7 @@ describe("the Depart sheet's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)
     await screen.findByRole('heading', { name: /^Point to point, / });
     const clock = () => Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds);
     const before = clock();
-    await user.click(await band().findByRole('button', { name: 'Next hour' }));
+    await user.click(await nextStep('Next hour'));
     await waitFor(() => expect(clock()).toBe(before + 3600));
   });
 });
@@ -461,7 +470,7 @@ describe("the Depart sheet's pick stays in the sheet (#864's review)", () => {
     await user.click(sheet.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Depart$/ })).toBeNull());
     expect(factLabels()).toEqual(['Part of the day']);
-    await user.click(band().getByRole('button', { name: 'Advance time' }));
+    await user.click(await nextStep('Advance time'));
     await waitFor(() => expect(within(facts()!).getByText('Afternoon')).toBeTruthy());
     expect(world.tables.events.filter((e) => e.type === 'time.partOfDay')).toHaveLength(1);
     expect(chosen(await departModes(user))).toEqual([]);
@@ -514,7 +523,7 @@ describe("downtime's top (S5, T5; a placeholder, dw-1)", () => {
   it('Next day and Depart, neither the accent; no fact but Weather', async () => {
     const { gm } = table({ mode: 'downtime' });
     const user = await openGm(gm);
-    const next = await band().findByRole('button', { name: 'Next day' });
+    const next = await nextStep('Next day');
     expect(next.className).not.toContain('button-primary');
     const depart = band().getByRole('button', { name: 'Depart' });
     expect(depart.className).not.toContain('button-primary');

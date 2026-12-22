@@ -8,6 +8,7 @@
 //
 // A part: the GM's place page (5b) mounts it where the map will stand, and reads the place's map again on `onAdded`.
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
@@ -19,7 +20,7 @@ import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PlaceMapState, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import { LevelFileFound, LevelFileTile, MapCard, MapPopup, MapWanted, type MapSource } from '../ui/MapParts.tsx';
+import { LevelFileFound, LevelFileTile, MapCard, MapPopup, MapTile, MapWanted, type MapSource } from '../ui/MapParts.tsx';
 import { EyeToggle } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -160,9 +161,8 @@ export const MAP_EYE_LABEL = 'The map shown to the players';
  * Undo, the eye):
  *   no map: nothing (a place made by hand with none, or a pack place no map names);
  *   wanted: the row with "+ Map" (AddPlaceMap);
- *   added: the map card, its tools the magnifiers and the eye (no locate: the party has no position on a map, so it
- *     opens whole, ruling (c)), a tap opening the pop-up with the eye beside the ✕; on a phone (`phone`) a button
- *     "The map" in its place, opening the same pop-up.
+ *   added: the map tile, the picture alone (#1669; 97-G1; no locate: the party has no position on a map, so it opens
+ *     whole, ruling (c)); a tap opens the pop-up with the eye beside the ✕.
  * `upTrail` lets a spot show the map of the place it is in; `nameOf` names that place over the pop-up's title.
  * `keyOf` gives the key of the map of a pack place, by its entry id (FX3-6, fx3-6): the pop-up lists it beside the map.
  */
@@ -174,21 +174,22 @@ export function PlaceMapPart({
   upTrail,
   nameOf,
   keyOf,
-  phone = false,
   onOpen,
+  eyeSlot,
 }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   place: Pick<Place, 'id' | 'name' | 'version' | 'pack'>;
-  /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The card only opens it. */
+  /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The tile only opens it. */
   onOpen?: () => void;
+  /** Where the big map keeps the eye, which the pop-up holds elsewhere (#1669: the tile has no tools). */
+  eyeSlot?: HTMLElement | null;
   upTrail?: UpTrail;
   /** The name of a pack place by its entry id (the place whose map a spot shows). */
   nameOf?: (entryId: string) => string | null;
   /** The key of the map that belongs to a pack place, by its entry id (the GM's map key, FX3-6). */
   keyOf?: (entryId: string) => readonly MapKeyRow[];
-  phone?: boolean;
 }) {
   const show = useToast();
   // Read again on each change: `round` moves on, and the reads below are keyed by it.
@@ -349,13 +350,8 @@ export function PlaceMapPart({
 
   return (
     <>
-      {phone ? (
-        <button type="button" className="button-secondary place-map__open" onClick={onOpen ?? (() => setOpen(true))}>
-          The map
-        </button>
-      ) : (
-        <MapCard source={source} title={state.title} tools={eyeButton} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} />
-      )}
+      <MapTile source={source} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} />
+      {eyeSlot && createPortal(eyeButton, eyeSlot)}
       {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onClose={() => setOpen(false)} onRetry={retry} />}
       {addLevelFile(state.title, state.from ? null : state.assetId)}
     </>

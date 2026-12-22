@@ -123,8 +123,8 @@ describe("the band's hold outlasts an older town read (st-11)", () => {
     await waitFor(() => expect(gate.waiting.length).toBeGreaterThan(0));
     expect(band().getByRole('heading', { level: 2 }).textContent).toBe(townHeading);
 
-    // A hurried tap on the old button: there and tappable, and ignored.
-    const next = band().getByRole('button', { name: 'Advance time' });
+    // A hurried tap on the old button (under the place's card, #1669): there and tappable, and ignored.
+    const next = screen.getByRole('button', { name: 'Advance time' });
     expect(next.hasAttribute('disabled')).toBe(false);
     fireEvent.click(next);
     await new Promise((settle) => setTimeout(settle, 20));

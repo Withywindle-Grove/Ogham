@@ -4,9 +4,7 @@
 // a person), the caller now marked by a second ring in ink and the name in bold, and "No caller" as an empty dashed
 // circle last; a press on one changes it at once (the caller of `onChoose` gives the Undo toast) and closes the
 // circles; ✕ closes them with nothing changed. The caller is kept in the campaign's settings (the lead, 2026-11-14).
-// The tile look (`look="tile"`; GP4 #1388; pp93-1, frame 93-22, approved 2026-12-18): the Caller tile at the top left of
-// the GM's place page's right column: the banner's mark centred with no flourishes, "Caller" under it, then the name,
-// wrapping, never cut. The tile draws no circles of its own: the page puts `CallerPicker`, the same circles, under it.
+// The Caller tile of the Scene's pages puts `CallerPicker`, the same circles, under its row.
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
 import { CloseButton } from '../ui/parts.tsx';
@@ -29,7 +27,6 @@ export function CallerBanner({
   onPress,
   onClose,
   onChoose,
-  look = 'banner',
 }: {
   db: Db;
   campaignId: string;
@@ -43,24 +40,21 @@ export function CallerBanner({
   onPress: () => void;
   onClose: () => void;
   onChoose: (id: string | null) => void;
-  /** `tile`: the Caller tile (93-22): the mark alone, the words stacked, and no circles (the page draws them). */
-  look?: 'banner' | 'tile';
 }) {
   const name = people.find((p) => p.id === caller)?.name ?? 'No caller';
-  const tile = look === 'tile';
   return (
-    <div className={tile ? 'caller caller--tile' : 'caller'}>
+    <div className="caller">
       <button type="button" className="caller__banner" aria-label={`Caller: ${name}. Change the caller`} aria-expanded={open} onClick={onPress}>
         <span className="caller__mark" aria-hidden="true">
-          {!tile && <span className="caller__flourish" />}
-          <Icon name="knight-banner" size={tile ? 32 : 52} />
-          {!tile && <span className="caller__flourish caller__flourish--right" />}
+          <span className="caller__flourish" />
+          <Icon name="knight-banner" size={52} />
+          <span className="caller__flourish caller__flourish--right" />
         </span>
         <span className="caller__who" aria-hidden="true">
           <span className="caller__word">Caller</span> <b className="caller__name">{name}</b>
         </span>
       </button>
-      {open && !tile && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={onClose} onChoose={onChoose} />}
+      {open && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={onClose} onChoose={onChoose} />}
     </div>
   );
 }

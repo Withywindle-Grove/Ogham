@@ -16,6 +16,7 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { EncounterWaitingSource } from './EncounterWaiting.tsx';
 import { foesOnCard, foesXpAskOf, FoesXpPopUp, type FoesXpAsk } from './FoesXp.tsx';
 import { openTab } from '../testing/playerTabs.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
@@ -280,7 +281,7 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     await screen.findByText('Session 1.');
     await startExpedition(user);
     await screen.findByRole('heading', { name: /, turn 1$/ });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     // The due check is in Notices (notices-for-the-gm: the place page has no Waiting for you).
     await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
@@ -329,7 +330,7 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     await screen.findByText('Session 1.');
     await startExpedition(user);
     await screen.findByRole('heading', { name: /, turn 1$/ });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
     const encounter = world.tables.waiting_encounters[0]!;

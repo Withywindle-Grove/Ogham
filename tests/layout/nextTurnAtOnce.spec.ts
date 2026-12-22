@@ -20,13 +20,14 @@
 //      the tap in the heading and the date (in the Menu bar since #1385, gpp-3), with the toast in the heading's words
 //      and Undo (review ⚑ 3); C2, P3: after a second the heading keeps the new day and the camp card has no tag; the
 //      Rest fact the tag stood on left the GM's band with #1385, and since gpp-12 (#1416) the tag stands beside the
-//      band's ⋯, which holds Rest, and since gpp-12 (GP5 #1389) the Light's on the place page's Light tile (two tags on
-//      the page); C4: no answer puts the day back with the fade and the error in the pop-up from Next day. Outdoors on
+//      band's ⋯, which holds Rest, the one tag on the page (in the wild the Weather tile stands in the Light's place,
+//      #1669); C4: no answer puts the day back with the fade and the error in the pop-up from Next day. Outdoors on
 //      the harbour, after Next day the GM's band has no facts row; the Light's tag stands on the Light tile.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { stepTile } from './gmTiles.ts';
 
 const TABLET = { width: 1180, height: 820 };
 const PHONE = { width: 375, height: 812 };
@@ -40,7 +41,7 @@ async function open(page: Page, size: Size, scheme: Scheme) {
   await page.goto('/layout.html?as=gm&placePage=spots&session=running&taps=live');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Next turn' })).toBeVisible();
+  await expect(await stepTile(page)).toBeVisible();
 }
 
 /**
@@ -53,7 +54,7 @@ async function openCamp(page: Page, size: Size, scheme: Scheme) {
   await page.setViewportSize(size);
   await page.goto('/layout.html?as=gm&placePage=spots&session=running&taps=live');
   await page.getByRole('button', { name: /The Reed Camp/ }).click();
-  await page.getByRole('button', { name: 'Next day', exact: true }).click();
+  await (await stepTile(page, 'Next day')).click();
   await page.getByRole('button', { name: 'Notices, 1 waiting' }).click();
   const notices = page.getByRole('dialog', { name: 'Notices' });
   await notices.getByRole('button', { name: 'Miss' }).click();
@@ -93,7 +94,7 @@ for (const scheme of ['light', 'dark'] as const) {
       const before = await turnShown(page);
       expect(Number.isFinite(before)).toBe(true);
       await advanceFromNow(page, 'hold');
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
       const toast = page.locator('.toast');
       // Review ⚑ 3 (Francis, 9 Dec): the toast at the tap repeats the heading's new time.
@@ -113,7 +114,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('answered: the tags go and the new turn stays', async ({ page }) => {
       await open(page, TABLET, scheme);
       const before = await turnShown(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
       await expect(page.locator('.toast')).toContainText(`${(await heading(page).textContent())?.trim()}`);
       await page.waitForTimeout(1200);
@@ -127,7 +128,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await open(page, TABLET, scheme);
       const before = await turnShown(page);
       await advanceFromNow(page, 'hold');
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
       await expect(buttonTip(page).getByRole('status')).toContainText("Not saved: the server didn't answer.", { timeout: 15_000 });
       await expect(heading(page)).toContainText(`turn ${before}`);
@@ -140,7 +141,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await open(page, PHONE, scheme);
       const before = await turnShown(page);
       await advanceFromNow(page, 'hold');
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
       await page.waitForTimeout(1200);
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
@@ -151,12 +152,12 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 
   test.describe(`Next day at once (${scheme})`, () => {
-    // Purpose 6, C1 and C2 (the date in the Menu bar since #1385; the Rest tag beside ⋯ since gpp-12, #1416; the Light
-    // tag on the Light tile since GP5 #1389).
-    test('the new day at the tap in the heading and the Menu bar, then the Rest tag beside ⋯, the Light tag on its tile and the camp card untagged', async ({ page }) => {
+    // Purpose 6, C1 and C2 (the date in the Menu bar since #1385; the Rest tag beside ⋯ since gpp-12, #1416; no Light
+    // tile in the wild since #1669).
+    test('the new day at the tap in the heading and the Menu bar, then the Rest tag alone beside ⋯, the camp card untagged', async ({ page }) => {
       await openCamp(page, TABLET, scheme);
       await advanceFromNow(page, 'hold');
-      await page.getByRole('button', { name: 'Next day', exact: true }).click();
+      await (await stepTile(page, 'Next day')).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await expect(page.locator('.scene-bar__day').first()).toHaveText('Day 2');
       const toast = page.locator('.toast');
@@ -166,12 +167,11 @@ for (const scheme of ['light', 'dark'] as const) {
       await checked(page, `80-C1-next-day-at-once-tablet-${scheme}`);
       await page.waitForTimeout(1200);
       // ⚑ 1 (Francis, 9 Dec): Light and Rest only; the camp card stays up, untagged. gpp-12 (#1416): the fen trek's rest
-      // rule puts Rest in the band's ⋯, so its waiting tag stands beside ⋯; the Light's stands on the Light tile (GP5
-      // #1389): two tags on the page.
+      // rule puts Rest in the band's ⋯, so its waiting tag stands beside ⋯. In the wild the Weather tile stands in the
+      // Light's place (97-G1, #1669): one tag on the page.
       await expect(page.getByText('Pitch camp')).toBeVisible();
       await expect(page.locator('.scene-band__menu-waiting .sync-tag--waiting')).toHaveCount(1);
-      await expect(page.locator('.light-tile .sync-tag--waiting')).toHaveCount(1);
-      await expect(page.locator('.sync-tag--waiting')).toHaveCount(2);
+      await expect(page.locator('.sync-tag--waiting')).toHaveCount(1);
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await checked(page, `80-C2-next-day-follows-tablet-${scheme}`);
     });
@@ -180,7 +180,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('no answer: the day goes back with the fade and the error in the pop-up from Next day', async ({ page }) => {
       await openCamp(page, TABLET, scheme);
       await advanceFromNow(page, 'hold');
-      await page.getByRole('button', { name: 'Next day', exact: true }).click();
+      await (await stepTile(page, 'Next day')).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await expect(buttonTip(page).getByRole('status')).toContainText("Not saved: the server didn't answer.", { timeout: 15_000 });
       await expect(heading(page)).toHaveText('Fen trek, day 1');
@@ -190,17 +190,16 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     // Purpose 6 at 375 px (P3; the day in the band's top line since #1385; the Rest tag beside ⋯ since gpp-12, #1416;
-    // the Light tag on the Light tile since GP5 #1389).
-    test('on a phone: the new day in the heading and the line at the top, the Rest tag beside ⋯, the Light tag on its tile', async ({ page }) => {
+    // no Light tile in the wild since #1669).
+    test('on a phone: the new day in the heading and the line at the top, the Rest tag alone beside ⋯', async ({ page }) => {
       await openCamp(page, PHONE, scheme);
       await advanceFromNow(page, 'hold');
-      await page.getByRole('button', { name: 'Next day', exact: true }).click();
+      await (await stepTile(page, 'Next day')).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await expect(page.locator('.scene-bar--band .scene-bar__day')).toHaveText('Day 2');
       await page.waitForTimeout(1200);
       await expect(page.locator('.scene-band__menu-waiting .sync-tag--waiting')).toHaveCount(1);
-      await expect(page.locator('.light-tile .sync-tag--waiting')).toHaveCount(1);
-      await expect(page.locator('.sync-tag--waiting')).toHaveCount(2);
+      await expect(page.locator('.sync-tag--waiting')).toHaveCount(1);
       await checked(page, `80-P3-next-day-follows-375-${scheme}`);
     });
   });
@@ -212,9 +211,8 @@ test('Next day outdoors: no facts row on the GM band, the waiting tag on the Lig
   await page.setViewportSize(TABLET);
   await page.goto('/layout.html?as=gm&placePage=spots&session=running&daylight=1&outdoors=1&taps=live');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('button', { name: 'Next day', exact: true })).toBeVisible();
   await advanceFromNow(page, 'hold');
-  await page.getByRole('button', { name: 'Next day', exact: true }).click();
+  await (await stepTile(page, 'Next day')).click();
   await expect(heading(page)).toContainText('day 2');
   await page.waitForTimeout(1200);
   await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);

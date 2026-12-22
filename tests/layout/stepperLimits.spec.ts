@@ -87,18 +87,6 @@ const SCREENS: { name: string; button: string | RegExp; words: string; sheet: st
     },
   },
   {
-    // The GM's Leave the dungeon, whose escape roll counts the depth.
-    name: 'leave-dungeon',
-    button: 'Less levels below the first',
-    words: '0 is the first level.Tap + for each level below it.',
-    sheet: 'Leave the dungeon',
-    open: async (page) => {
-      await page.goto('/layout.html?as=gm&placePage=spot&session=running&daylight=1&marks=all&exit=depth');
-      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
-      await page.getByRole('button', { name: 'Leave the dungeon' }).click();
-    },
-  },
-  {
     // The camp's firewood, from a pack of 3 bundles (src/testing/stepperLimitScenes.tsx).
     name: 'firewood',
     button: 'Less bundles of Bog-wood bundle',

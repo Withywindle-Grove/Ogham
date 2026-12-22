@@ -109,7 +109,7 @@ for (const size of SIZES) {
       // keeps the 720 px cap.
       test("a place in town, the GM's", async ({ page }) => {
         await openCampaign(page, size, scheme, 'as=gm&gmTown=under&townPlaces=8&placePicture=1');
-        const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+        const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
         await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
         await places.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
         await expectCentred(page, page.getByRole('dialog', { name: /1\. The Lantern Chapel/ }), size, scheme, 'town-gm');

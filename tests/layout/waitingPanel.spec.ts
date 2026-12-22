@@ -7,7 +7,7 @@
 //     one under another, its head counting them; nothing in it is the accent, and Move on is the page's one accent;
 //   * the encounter's one card in the pop-up (sf-4; page 44, EN1 B, EN4 C): its answers on one row, each at least 88 px
 //     wide (a card too narrow for that stands them one under another); "Change" opens the table's pop-up, centred, with
-//     the picked row ticked and no accent in it; the band's Encounter check waits in Notices, its Hit there;
+//     the picked row ticked and no accent in it; the Encounter tile's check (#1669) waits in Notices, its Hit there;
 //   * the eye beside "An encounter" opens "Reveal to players", its "Show players" the accent; after it the eye stands
 //     open and the answers keep their places;
 //   * nothing waiting: no panel, the "!" quiet, Move on the accent;
@@ -26,7 +26,7 @@ async function openScene(page: Page, waiting: 0 | 2 | 4 | 6) {
 }
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Waiting for you' });
-const moveOn = (page: Page) => page.locator('.place-page__move');
+const moveOn = (page: Page) => page.getByRole('button', { name: 'Move on' });
 
 /** Opens the "!" (named by its count) and gives its pop-up. */
 async function openUrgent(page: Page, count: number) {
@@ -46,7 +46,7 @@ async function shoot(page: Page, name: string) {
   await unstick.evaluate((el) => (el as HTMLElement).remove());
 }
 /** The visible accent buttons on the page (one accent a screen), less the encounter tiles' cards' own (F-059's tiers). */
-const accents = (page: Page) => page.locator('.button-primary:visible:not(.encounter-tile .button-primary)');
+const accents = (page: Page) => page.locator('.button-primary:visible:not(.encounter-tile .button-primary), .raised-tile--accent:visible');
 
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
@@ -66,7 +66,7 @@ for (const size of [
         await openScene(page, 4);
         await expect(panel(page)).toHaveCount(0);
         await expect(page.locator('.encounter-tile')).toHaveCount(4);
-        await expect(moveOn(page)).toHaveClass(/button-primary/);
+        await expect(moveOn(page)).toHaveClass(/raised-tile--accent/);
         await expect(accents(page)).toHaveCount(1);
         await shoot(page, `waiting-four-page-${size.width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
@@ -96,16 +96,16 @@ for (const size of [
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
-      // Purpose (S8b; sf-4, EN1 B and EN4 C; #1334): a mix of kinds: the band's Encounter check waits in Notices with
+      // Purpose (S8b; sf-4, EN1 B and EN4 C; #1334): a mix of kinds: the Encounter tile's check waits in Notices with
       // its Hit, not on the page; an encounter in the "!" is whole, as its one card ("An encounter" with its eye, the
       // picked line with Change, then Done alone (no Message, es-2; no Reveal button, F-059), at least 88 px wide, no
       // accent in the pop-up with no run to start (review of c6ad5cef, P3); no Start). Change opens the table's pop-up, centred, with the row ticked and
       // no accent of its own.
       test('a mix of kinds (T2)', async ({ page }) => {
         await openScene(page, 2);
-        await page.getByRole('group', { name: 'Quick actions' }).getByRole('button', { name: 'Encounter check' }).click();
+        await page.getByRole('button', { name: 'Encounter', exact: true }).click();
         await expect(panel(page)).toHaveCount(0);
-        await expect(page.locator('.place-page section[aria-label="Due"]')).toHaveCount(0);
+        await expect(page.locator('.scene-page section[aria-label="Due"]')).toHaveCount(0);
         await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
         const notices = page.getByRole('dialog', { name: 'Notices' });
         await expect(notices.getByRole('button', { name: /^Hit, Encounter check, now/ })).toBeVisible();
@@ -169,7 +169,7 @@ for (const size of [
       test('nothing waits', async ({ page }) => {
         await openScene(page, 0);
         await expect(panel(page)).toHaveCount(0);
-        await expect(moveOn(page)).toHaveClass(/button-primary/);
+        await expect(moveOn(page)).toHaveClass(/raised-tile--accent/);
         await expect(page.getByRole('button', { name: 'Urgent, nothing waiting' })).toBeVisible();
         await shoot(page, `waiting-none-${size.width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);

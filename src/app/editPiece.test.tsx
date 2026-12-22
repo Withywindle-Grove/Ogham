@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetPackPlaces, loadGroupPlaces, PIECE_KIND_WORDS, PIECE_KINDS, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { noCaller } from '../testing/noCaller.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage } from './GmPlacePage.tsx';
@@ -60,7 +61,7 @@ async function page() {
   function Page() {
     const [now, setNow] = useState(row);
     const changed = () => void loadGroupPlaces(world.db, campaign, trip).then((rows) => setNow(rows!.get(1)!));
-    return <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} onChanged={changed} />;
+    return <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} callerNow={noCaller} onChanged={changed} />;
   }
   render(
     <ToastHost>
@@ -216,17 +217,17 @@ describe('Edit piece behind the arrow (sf-16)', () => {
   // is the accent again (page 44, TR1's note; the local review of #120, finding 3).
   it('Move on is plain while Edit piece or a find sheet is open', async () => {
     await page();
-    const moveOn = () => document.querySelector<HTMLElement>('.place-page__move')!;
-    expect(moveOn().className).toContain('button-primary');
+    const moveOn = () => screen.getByRole('button', { name: 'Move on', hidden: true });
+    expect(moveOn().className).toContain('raised-tile--accent');
     await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
-    expect(moveOn().className).toContain('button-secondary');
+    expect(moveOn().className).not.toContain('raised-tile--accent');
     expect(document.querySelectorAll('.button-primary, .stacked-button--primary')).toHaveLength(1);
     await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
-    expect(moveOn().className).toContain('button-primary');
+    expect(moveOn().className).toContain('raised-tile--accent');
     await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
-    expect(moveOn().className).toContain('button-secondary');
+    expect(moveOn().className).not.toContain('raised-tile--accent');
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Close/ }));
-    expect(moveOn().className).toContain('button-primary');
+    expect(moveOn().className).toContain('raised-tile--accent');
   });
 
   // Purpose: the X with nothing changed only closes: no toast.

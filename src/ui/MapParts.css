@@ -222,6 +222,31 @@
   background: var(--surface);
 }
 
+/* The map tile (#1669; 97-G1): a raised tile's size, corner and lift, the picture over the whole of it, cut at its edges. */
+.map-tile {
+  min-inline-size: 0;
+}
+
+.map-tile__open {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--tile-height);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--neutral-3);
+  box-shadow: var(--shadow-tile);
+  cursor: pointer;
+}
+
+.map-tile__picture {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
 /* The pop-up: the picture fills what the head and the foot leave. */
 .map-popup__body {
   display: flex;

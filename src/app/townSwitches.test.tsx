@@ -9,6 +9,7 @@
 //   off too: since M5b step 6a it is its own tap, timeInTown.test.tsx.)
 //   A player's Scene shows the quiet line while a switch is on, and nothing about the checks; their ⋯ has no switch.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -160,7 +161,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     await startIn(user, 'In the quay');
     // Wait for the band to settle on the new expedition (its Next day button is replaced while it loads).
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     // S8b: each line of the card is its own item of "Waiting for you", opened to be read (past four, from "N more").
     await waitFor(() => openWaiting(user, 'Gull thieves'));
     expect(within(card()!).getByRole('button', { name: 'Hit, Gull thieves' })).toBeTruthy();
@@ -169,7 +170,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
 
     await menuItem(user, 'Active tonight: Off');
     await waitFor(() => expect(strip().getByText('Active tonight')).toBeTruthy());
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => openWaiting(user, 'Lamplit trouble'));
     expect(within(card()!).getByRole('button', { name: 'Hit, Lamplit trouble' })).toBeTruthy();
     expect(await notWaiting(user, /^Market trouble( ×\d+)?$/)).toBe(true);
@@ -182,7 +183,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await menuItem(user, 'Out and about today: Off');
     await waitFor(() => expect(strip().getByText('Out and about today')).toBeTruthy());
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     // S8b: each line of the card is its own item of "Waiting for you", opened to be read.
     await waitFor(() => openWaiting(user, 'Market trouble'));
     expect(within(card()!).getByRole('button', { name: 'Hit, Market trouble' })).toBeTruthy();
@@ -201,7 +202,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await menuItem(user, 'Out and about today: Off');
     await waitFor(() => expect(strip().getByText('Out and about today')).toBeTruthy());
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(row().out_day).toBe(false));
     const undos = [...document.querySelectorAll('.toast')].flatMap((toast) => within(toast as HTMLElement).queryAllByRole('button', { name: 'Undo' }));
     await user.click(undos[undos.length - 1]!);
@@ -221,7 +222,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     // Left on from before: it shows, so the GM can turn it off.
     world.signInAs(gm);
     await world.db.from('campaigns').update({ active_night: true }).eq('id', campaign).select('id');
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: /Under the quay, turn 2/ });
     await menuItem(user, 'Active tonight: On');
     await waitFor(() => expect(row().active_night).toBe(false));

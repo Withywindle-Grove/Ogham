@@ -25,6 +25,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { departStart } from './depart.ts';
+import { stepTile } from './gmTiles.ts';
 import { expectTab, openTab } from './playerTabs.ts';
 import { layoutProblems } from './checks.ts';
 
@@ -339,9 +340,9 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: 'Start session' }).click();
         await page.getByRole('button', { name: 'Depart' }).click();
         await departStart(page);
-        await page.getByRole('button', { name: 'Next turn' }).click();
+        await (await stepTile(page)).click();
         await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
-        await page.getByRole('button', { name: 'Next turn' }).click();
+        await (await stepTile(page)).click();
         await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
         const due = page.getByRole('dialog', { name: 'Notices' }).getByRole('region', { name: 'Due' });
         await due.getByRole('button', { name: '+1 face, Wandering check' }).click();
@@ -402,8 +403,8 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-// Purpose (I4): the scene band's quick actions (Make camp, Encounter check, Leave the dungeon) carry their mark at the
-// left of their word from 1180 px, the band's one height; at 1024 px the marks stand alone, as before. Light and dark.
+// Purpose (I4): the scene band's quick action (Make camp; Encounter is a tile, #1669) carries its mark at the left of its
+// word from 1180 px, the band's one height; at 1024 px the mark stands alone, as before. Light and dark.
 for (const scheme of ['light', 'dark'] as const) {
   for (const width of [1180, 1024] as const) {
     test(`the scene band’s quick actions (${width} px, ${scheme})`, async ({ page }) => {
@@ -412,7 +413,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4&daylight=1&marks=all');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       const tools = page.getByRole('group', { name: 'Quick actions' }).getByRole('button');
-      await expect(tools).toHaveCount(3);
+      await expect(tools).toHaveCount(1);
       await settle(page);
       await page.locator('.scene-band').first().screenshot({ path: shotPath('scene-band', width, scheme) });
       const facts = await tools.evaluateAll((els) =>

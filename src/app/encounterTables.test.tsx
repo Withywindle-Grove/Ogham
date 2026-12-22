@@ -18,6 +18,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 
@@ -117,9 +118,9 @@ async function hitOnTurn3(user: ReturnType<typeof userEvent.setup>) {
   }
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await screen.findByRole('heading', { name: 'Creeping, turn 2' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   // The check's line is an item of Notices on the place page (notices-for-the-gm), opened to be read.
   const due = await waitFor(() => openDue(user, 'Wandering things'));
   await user.click(due.getByRole('button', { name: 'Hit, Wandering things' }));
@@ -359,7 +360,7 @@ describe('a supplement’s articles on the Scene (docs/specs/supplement-switches
     await screen.findByText('Session 1.');
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
     // The hook's reminder is an item of Notices (notices-for-the-gm).
     await waitFor(() => openWaiting(user, /Mind the reeds/));

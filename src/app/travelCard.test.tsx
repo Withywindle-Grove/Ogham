@@ -7,6 +7,7 @@
 //   A player sees the points left, the ground around them and Force march (counts once); Lost is secret unless Open.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openLog, openTab } from '../testing/playerTabs.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -363,7 +364,7 @@ describe('The travel card (M5b step 1)', () => {
 
     const user = await openScene(gm, true, /^Trekking, /);
     await card();
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(wearyOn(wren)).toHaveLength(1));
     expect(wearyOn(ash)).toHaveLength(1);
     expect(world.tables.character_statuses.filter((st) => st.source === 'rest' && !st.undone).map((st) => st.actor_id).sort()).toEqual([ash, wren].sort());
@@ -382,10 +383,10 @@ describe('The travel card (M5b step 1)', () => {
     const user = await openScene(gm, true);
     await startTrip(user);
     const clockAt = () => Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1 }));
     const afterOne = clockAt();
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 2 }));
     const secondDay = world.tables.events.filter((e) => e.type === 'travel.dayStart').at(-1)!;
     await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
@@ -418,7 +419,7 @@ describe('The travel card (M5b step 1)', () => {
     await card();
     // The strip has no Undo of its own now (st-1): the newest toast carries it.
     const stripUndo = () => screen.getAllByRole('button', { name: 'Undo' }).at(-1)!;
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1, forced: 0 }));
     // Undo: only the newest toast holds it, so one Next day at a time (a second day's toast replaces the first's).
     await user.click(stripUndo());
@@ -435,7 +436,7 @@ describe('The travel card (M5b step 1)', () => {
     // Next day again starts the second day afresh: its own points, no forced march.
     user = await openScene(gm, true, /^Trekking, /);
     await card();
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1, total: 9, spent: 0, forced: 0 }));
   });
 
@@ -449,7 +450,7 @@ describe('The travel card (M5b step 1)', () => {
     const clockAt = () => Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
     // Downtime's one band button is Next day (st-1), which does what "+1 day" did; it needs a running session.
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(clockAt()).toBeGreaterThan(0));
     await startTrip(user);
     const firstDay = world.tables.events.find((e) => e.type === 'travel.dayStart' && e.target_table === 'travel_groups')!;
@@ -484,7 +485,7 @@ describe('The travel card (M5b step 1)', () => {
     };
     await moveIntoBog();
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 0, spent: 3 }));
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1, spent: 0 }));
     // The strip has no Undo of its own now (st-1) and a move's own toast would replace Next day's, so the move on the
     // second day is made from another device (a row and an event written as the move writes them) while Next day's
@@ -512,7 +513,7 @@ describe('The travel card (M5b step 1)', () => {
     // No forced march, no camp: Next day applies no rest.
     let user = await openScene(gm, true, /^Trekking, /);
     await card();
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(rowOf().day).toBe(1));
     expect(world.tables.character_statuses.filter((st) => st.source === 'rest')).toEqual([]);
     expect(world.tables.events.filter((e) => e.type === 'rest.applied')).toEqual([]);
@@ -533,7 +534,7 @@ describe('The travel card (M5b step 1)', () => {
 
     user = await openScene(gm, true, /^Trekking, /);
     await card();
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(wearyOn(ash)).toHaveLength(1));
     expect(wearyOn(wren)).toEqual([]);
   });

@@ -15,6 +15,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { regionTile, stepTile } from './gmTiles.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -49,9 +50,7 @@ for (const size of SIZES) {
       test("gpp-7: the check's sentence behind an ⓘ under its switch on the Rules sheet", async ({ page }) => {
         await open(page, '/layout.html?as=gm&placePage=spot&session=running');
         await expect(page.locator('.place-page__name')).toBeVisible();
-        // The place card's own Rules button, not a tab: the open-tab rule's name match is a false positive here.
-        // eslint-disable-next-line tome/layout-open-tab
-        await page.locator('.place-page__card').getByRole('button', { name: 'Rules', exact: true }).click();
+        await (await regionTile(page, 'Rules')).click();
         const sheet = page.getByRole('dialog', { name: 'Rules' });
         const toggle = sheet.getByRole('switch', { name: 'Encounter check' });
         await expect(toggle).toBeVisible();
@@ -71,7 +70,7 @@ for (const size of SIZES) {
       // Purpose 2 (gpp-12).
       test("gpp-12: the band's ⋯ holds Procedure, which opens the place's strip in a pop-up", async ({ page }) => {
         await open(page, '/layout.html?as=gm&placePage=spots&session=running&strip=long');
-        await expect(page.getByRole('button', { name: 'Next turn' })).toBeVisible();
+        await expect(await stepTile(page)).toBeVisible();
         // The band keeps no strip during an expedition (gpp-5).
         await expect(page.locator('.scene-band').first().getByRole('group', { name: 'Sequence of play' })).toHaveCount(0);
         await page.getByRole('button', { name: 'Time options' }).click();

@@ -22,6 +22,7 @@ import { BookDetailPopUp } from './BookDetail.tsx';
 import type { EncounterCard, MetCard } from '../modules/expedition/encounterPlay.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { typePlace } from '../testing/pickPlace.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
@@ -116,7 +117,7 @@ async function hitAndRoll(user: ReturnType<typeof userEvent.setup>, afterStart?:
   // B7: the heading names where the expedition started (the test's own place, or the helper's).
   await screen.findByRole('heading', { name: /, turn 1$/ });
   afterStart?.();
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   // The due check is in Notices (notices-for-the-gm: the place page has no Waiting for you).
   const due = await openDue(user, 'Wandering things');
   await user.click(due.getByRole('button', { name: 'Hit, Wandering things' }));
@@ -380,13 +381,13 @@ describe('Encounter waiting (M5b step 2)', () => {
     });
     const card = within(await screen.findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
     await screen.findByRole('group', { name: 'Overview' });
-    expect(document.querySelector('.place-page')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Next turn' }).className).not.toContain('button-primary');
-    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('button-primary');
+    expect(document.querySelector('.scene-page')).not.toBeNull();
+    expect((await nextStep()).className).not.toMatch(/button-primary|raised-tile--accent/);
+    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('raised-tile--accent');
     // The card's row names a creature: Start encounter leads its row, the card's accent (EN4; F-059's tiers).
     expect(card.getByRole('button', { name: 'Start encounter' }).className).toContain('button-primary');
     expect(card.getByRole('button', { name: 'Done' }).className).toBe('button-secondary waiting-encounter__done');
-    expect([...document.querySelectorAll('.button-primary')].map((b) => b.textContent)).toEqual(['Move on', 'Start encounter']);
+    expect([...document.querySelectorAll('.button-primary, .raised-tile--accent')].map((b) => b.textContent)).toEqual(['Move on', 'Start encounter']);
   });
 
   // Purpose (sf-6a; EN3, F5 c; sf-4: on the card itself): the creature's detail row on the card is one button, "<name>: read it"; its
@@ -485,12 +486,12 @@ describe('Encounter waiting (M5b step 2)', () => {
     await startSession(user);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Miss, Wandering things' }));
     await screen.findByText(/Wandering things: a miss/);
     expect(world.tables.waiting_encounters).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     await user.click((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));

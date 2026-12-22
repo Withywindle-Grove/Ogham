@@ -75,7 +75,8 @@ describe("the band's button holds after Start expedition (st-11)", () => {
       () => {
         const heading = band().getByRole('heading', { level: 2 }).textContent;
         if (heading === townHeading) {
-          const next = band().getByRole('button', { name: 'Advance time' });
+          // Under the place's card since the GM's new page (#1669); the band holds it all the same.
+          const next = screen.getByRole('button', { name: 'Advance time' });
           expect(next.hasAttribute('disabled')).toBe(false);
           fireEvent.click(next);
           taps += 1;

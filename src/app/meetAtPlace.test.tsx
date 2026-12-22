@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { noCaller } from '../testing/noCaller.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -77,7 +78,7 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
   function Place() {
     const [now, setNow] = useState(t.row);
     const changed = () => void loadGroupPlaces(world.db, t.campaign, t.trip).then((rows) => setNow(rows!.get(1)!));
-    return <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} onChanged={changed} />;
+    return <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} callerNow={noCaller} onChanged={changed} />;
   }
   /** The Menu bar's two doors and their pop-ups, the place page's way to what waits (notices-for-the-gm). */
   function Doors() {
@@ -109,28 +110,27 @@ const placeCard = () => document.querySelector<HTMLElement>('.place-page__card')
 const card = () => document.querySelector<HTMLElement>('.waiting-pop .waiting-encounter')!;
 
 describe('Start encounter on the place card', () => {
-  // Purpose: the piece-kind rule on the page: a treasure, a hazard and a description are no one to meet, so the foot
-  // row holds Knowledge and Rules and no Start encounter.
+  // Purpose: the piece-kind rule on the page: a treasure, a hazard and a description are no one to meet, so the card has
+  // no Start encounter.
   it('has no Start encounter at a place with only a treasure, a hazard and a description', async () => {
     const t = await table({ playerView: { text: SHED_WORDS }, treasure: [{ text: 'A purse of tin coins' }], hazards: [{ name: 'Rotten boards', appearance: 'The boards sag by the door.' }] });
     scene(t);
-    await waitFor(() => expect(within(placeCard()).getByRole('button', { name: 'Knowledge' })).toBeTruthy());
     await waitFor(() => expect(document.querySelectorAll('.place-page__piece').length).toBe(3));
     // The campaign's entries are read by now (the pieces' lines): still no button.
     await new Promise((r) => setTimeout(r, 50));
     expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull();
   });
 
-  // Purpose (gm-place-page GP3, #1387; pp93-1; 93-22): Knowledge, Rules and Start encounter are one button group at the
-  // card's foot, in that order, after the last piece and straight above Notes; Start encounter keeps its horn and word
-  // on one line, plain, so Move on keeps the card's one accent.
-  it('puts Knowledge, Rules and Start encounter in one group after the pieces, straight above Notes', async () => {
+  // Purpose (#1669; 97-G22): Knowledge and Rules are the Region tile's, so Start encounter stands alone at the card's
+  // foot, after the last piece and straight above Notes, with its horn and word on one line, plain: Move on keeps the
+  // page's one accent.
+  it('puts Start encounter alone after the pieces, straight above Notes', async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
     scene(t);
     const start = await within(placeCard()).findByRole('button', { name: 'Start encounter' });
     const group = start.parentElement!;
     expect(group.classList.contains('button-group')).toBe(true);
-    expect([...group.children].map((b) => b.textContent)).toEqual(['Knowledge', 'Rules', 'Start encounter']);
+    expect([...group.children].map((b) => b.textContent)).toEqual(['Start encounter']);
     expect(start.classList.contains('button-secondary')).toBe(true);
     expect(start.classList.contains('button-primary')).toBe(false);
     expect(start.classList.contains('stacked-button')).toBe(false);
@@ -157,16 +157,14 @@ describe('Start encounter on the place card', () => {
     expect(document.querySelector('.place-page__foot')).toBeNull();
   });
 
-  // Purpose (FX3-7, "shown when it is shown today"; FX3 review, nit 3): in the foot row, as before, Start encounter steps
-  // aside while a piece's edit is open, and comes back when it closes; Knowledge and Rules stay.
+  // Purpose (FX3-7, "shown when it is shown today"; FX3 review, nit 3): at the card's foot, as before, Start encounter
+  // steps aside while a piece's edit is open, and comes back when it closes.
   it("hides Start encounter while a piece's edit is open", async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
     scene(t);
     await within(placeCard()).findByRole('button', { name: 'Start encounter' });
     await userEvent.click(within(placeCard()).getAllByRole('button', { name: /^Edit piece/ })[0]!);
     await waitFor(() => expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull());
-    expect(within(placeCard()).getByRole('button', { name: 'Knowledge' })).toBeTruthy();
-    expect(within(placeCard()).getByRole('button', { name: 'Rules' })).toBeTruthy();
     // The edit is a sheet (sf-16); Escape closes it.
     await screen.findByRole('dialog', { name: 'Edit piece' });
     await userEvent.keyboard('{Escape}');

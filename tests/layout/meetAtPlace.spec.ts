@@ -2,9 +2,8 @@
 // fx3-4, #863; page 77, frame 77-A1, approved 2026-12-09), in a real browser on the layout page's invented wreck:
 // `&carries=1` puts Mother Sedge there (one person to meet); `&details=1` the Ferryman ×3, the Mud crab ×4, an Eel and
 // Old Harl (four). What it checks, in plain words:
-//   * the foot row (GP3, #1387; 93-22, 93-P8): Knowledge, Rules and Start encounter one group of equal widths above
-//     Notes, one row on a tablet and a PC, a list on a phone; Start encounter plain, the horn beside its word on one
-//     line; no "+ Piece", "+ Picture" or "Hide all" (gpp-1);
+//   * the card's foot: Start encounter alone, across, above Notes (Knowledge and Rules are behind Region, #1669), plain,
+//     the horn beside its word on one line; no "+ Piece", "+ Picture" or "Hide all" (gpp-1);
 //   * one person: the tap opens the run's first sheet; the run left, the new "An encounter" card is the place page's
 //     tile and waits behind the "!" (notices-for-the-gm, #1334; F-059, 92-12), reads "At 2. The Wreck." with her
 //     Detail row, and has no Change and no reveal (65-7 C);
@@ -43,44 +42,29 @@ for (const size of [
     test.describe(`Start encounter at a place (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (gm-place-page GP3, #1387; pp93-1, gpp-1; 93-22, 93-P8): Knowledge, Rules and Start encounter are one
-      // group of equal widths after the pieces, straight above Notes; one row on a tablet and a PC, the list one under
-      // another on a phone; each 44 px or more and none cut; Start encounter plain, the horn beside its word on one
-      // line. No "+ Piece", "+ Picture" or "Hide all" on the card.
-      test('the foot row: Knowledge, Rules and Start encounter above Notes, no + Piece row', async ({ page }) => {
+      // Purpose (#1669; gm-place-page GP3, #1387; gpp-1): Start encounter stands alone after the pieces, straight above
+      // Notes, 44 px or more and not cut, plain, the horn beside its word on one line. No Knowledge, Rules, "+ Piece",
+      // "+ Picture" or "Hide all" on the card.
+      test('the foot row: Start encounter alone above Notes, no + Piece row', async ({ page }) => {
         await openWreck(page, 'carries');
         await expect(start(page)).toBeVisible();
         await expect(start(page)).not.toHaveClass(/button-primary/);
         const card = page.locator('.place-page__card');
-        for (const name of ['+ Piece', '+ Picture', 'Hide all']) await expect(card.getByRole('button', { name })).toHaveCount(0);
-        await expect(page.locator('.place-page__foot')).toHaveCount(0);
-        // The `has` locator is read inside each group, so it starts from the page, not the card.
-        const group = card.locator('.button-group', { has: page.getByRole('button', { name: 'Start encounter' }) });
-        await expect(group.locator('> button')).toHaveText(['Knowledge', 'Rules', 'Start encounter']);
-        await group.scrollIntoViewIfNeeded();
-        await page.screenshot({ path: `test-results/layout-screens/93-22-place-foot-${size.name}-${scheme}.png` });
-        const three = await group.locator('> button').evaluateAll((els) =>
-          els.map((el) => {
-            const r = el.getBoundingClientRect();
-            return { top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width), height: Math.round(r.height), cut: el.scrollWidth > el.clientWidth + 1 };
-          }),
-        );
-        expect(new Set(three.map((b) => b.width)).size, `widths: ${three.map((b) => b.width)}`).toBe(1);
-        for (const b of three) expect(b.height).toBeGreaterThanOrEqual(44);
-        expect(three.filter((b) => b.cut)).toEqual([]);
-        if (size.width === 375) {
-          // The list (93-P8): one under another, 8 px apart.
-          expect(three[1]!.top).toBeGreaterThanOrEqual(three[0]!.bottom + 8);
-          expect(three[2]!.top).toBeGreaterThanOrEqual(three[1]!.bottom + 8);
-        } else {
-          expect(new Set(three.map((b) => b.top)).size, `tops: ${three.map((b) => b.top)}`).toBe(1);
-        }
+        for (const name of ['+ Piece', '+ Picture', 'Hide all', 'Knowledge', 'Rules']) await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0);
+        await start(page).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `test-results/layout-screens/gm-scene-place-foot-${size.name}-${scheme}.png` });
+        const foot = await start(page).evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), cut: el.scrollWidth > el.clientWidth + 1 };
+        });
+        expect(foot.height).toBeGreaterThanOrEqual(44);
+        expect(foot.cut).toBe(false);
         // After the last piece, straight above Notes.
         const lastPiece = await page.locator('.place-page__card .place-page__piece').last().evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
         const notes = await box(page, '.place-page__card .place-page__notes');
-        expect(three[0]!.top).toBeGreaterThanOrEqual(lastPiece);
-        expect(notes.top).toBeGreaterThanOrEqual(three[2]!.bottom);
-        expect(notes.top - three[2]!.bottom).toBeLessThan(40);
+        expect(foot.top).toBeGreaterThanOrEqual(lastPiece);
+        expect(notes.top).toBeGreaterThanOrEqual(foot.bottom);
+        expect(notes.top - foot.bottom).toBeLessThan(40);
         // The horn beside its word, on one line (not over it, as a stacked button has it).
         const parts = await start(page).evaluate((el) => {
           const icon = el.querySelector('svg')!.getBoundingClientRect();
