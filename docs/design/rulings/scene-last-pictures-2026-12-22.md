@@ -20,8 +20,8 @@ Francis answered eight questions, 17:10 to 17:19 UTC, one picture and one card a
 - **pts-35** (17:17, card) More levels than fit: "Yes, slide sideways" (97-G103).
 - **trp-11** (17:18, on the picture: "show me other button options"; 17:19: "I like B") The trap pop-up has one row of the three states, Armed, Disarmed and Sprung. A tap on the new state changes it (97-G71 to G74). The buttons Spring, Disarm and Re-arm of the first drawing go.
 
-Claude approved the phone frames the same day: 97-H21 to H25, 97-H27 to H30, 97-H50 to H52, 97-Q15 and 97-Q16.
+Claude approved the phone frames the same day, by eye and by measured targets; their `impeccable audit` is owed before the build: 97-H21 to H25, 97-H27 to H30, 97-H50 to H52, 97-Q15 and 97-Q16.
 
 ## Not ruled
 
-What Claude decided to finish these rulings stands in the spec, "Readings on traps", 12 and 13, and as "Claude's" in SB20 and SB21. 97-G70, the underlined name in the place's text, had no card of its own.
+What Claude decided to finish these rulings stands in the spec, "Readings on traps", 12 and 13, and as "Claude's" in SB20 and SB21. 97-G70, the underlined name in the place's text, has no yes of its own; the spec, "The pictures", says how it is built.
