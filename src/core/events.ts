@@ -418,6 +418,8 @@ export function statusRowName(row: { name?: unknown; levels?: unknown; level?: u
  * none: an insert has no `before`; a change keeps only the values that changed).
  */
 export interface LoggedChange {
+  /** The line's own id: the same line can be heard twice, on two channels. */
+  id?: string;
   targetTable?: string;
   requestId?: string;
   before?: Record<string, unknown> | null;
@@ -437,6 +439,7 @@ export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChang
       const row = payload?.new;
       const values = (key: string) => (typeof row?.[key] === 'object' && row[key] !== null && !Array.isArray(row[key]) ? (row[key] as Record<string, unknown>) : null);
       onNew({
+        id: typeof row?.id === 'string' ? row.id : undefined,
         targetTable: typeof row?.target_table === 'string' ? row.target_table : undefined,
         requestId: typeof row?.request_id === 'string' ? row.request_id : undefined,
         before: values('before'),
@@ -456,7 +459,7 @@ export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChang
  * Realtime applies the same rules as reading). For what reaches players without a log line of theirs (M5 step 11: a
  * place the GM shows or hides, a message that burns after reading). Returns a function that stops listening.
  */
-export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void): () => void {
+export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void, onReady?: () => void): () => void {
   let channel = db.channel(`rows-${campaignId}-${crypto.randomUUID()}`);
   for (const table of tables) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => {
@@ -464,7 +467,9 @@ export function watchRows(db: Db, campaignId: string, tables: readonly string[],
       onChange(table);
     });
   }
-  channel.subscribe();
+  channel.subscribe((status) => {
+    if (status === 'SUBSCRIBED') onReady?.();
+  });
   return () => {
     void db.removeChannel(channel);
   };

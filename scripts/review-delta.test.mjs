@@ -11,13 +11,24 @@
 // - With no `--body-out` it writes the text to `test-results/review/pr-<n>-body.md` under the folder it runs in.
 // - With no `Reviewed:` line in the head's history (exit 2) it still writes the text.
 // - `--body-out` with no file after it is the usage line, exit 3, and writes nothing.
+// Visual reworks retro of 21 Dec 2026, finding 2 (the second review found old text in 6 of 14 pull requests):
+// - When the text names the head (8 characters of its sha or more), it exits 0; when it names only an older commit, a
+//   longer word that is not the sha, or fewer than 8 characters, it prints the range, writes the text, says so and
+//   exits 1.
+// - A first review (no `Reviewed:` line in the head's history) still exits 2, whatever the text names.
+// - A merge of main or CI's redraw commit on top of the head needs no new text, one or both; the text may also name
+//   that newest commit. The commit under them must still be named.
+// - A merge that brings in only CI's redraw commit needs no new text; the local commit under it must be named.
+// - A merge of another branch, or a person's commit with the redraw's subject, is a head the text must name.
+// - When only a merge of main or a redraw came after the reviewed head, there is nothing to name.
+// - The redraw's subject and author are the ones check.yml's redraw job commits with.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { run } from './review-delta.mjs';
+import { REDRAW_AUTHOR, REDRAW_SUBJECT, run } from './review-delta.mjs';
 
 let dir;
 const git = (...args) => execFileSync('git', args, { cwd: dir, env: withoutGitVariables(process.env), encoding: 'utf8' }).trim();
@@ -55,7 +66,7 @@ describe('review:delta', () => {
     const reviewed = commit('src/c.ts', 'c\n', 'second fix');
     commit('src/c.test.ts', 'test\n', 'a test change');
     const head = commit('src/d.ts', 'd\n', 'third fix');
-    const { code, out } = delta({ head, comments: [`Reviewed: ${first}`, `<!-- local-review -->\nReviewed: ${reviewed}`] });
+    const { code, out } = delta({ head, body: `Head: ${head}`, comments: [`Reviewed: ${first}`, `<!-- local-review -->\nReviewed: ${reviewed}`] });
     expect(code).toBe(0);
     expect(out).toContain(`the delta brief's range is ${reviewed}..${head}`);
     expect(out).toContain('a test change');
@@ -73,7 +84,7 @@ describe('review:delta', () => {
     git('merge', '-q', '--no-ff', '-m', 'merge side into spec', 'side');
     const head = git('rev-parse', 'HEAD');
     const merge = head.slice(0, 8);
-    const { code, out } = delta({ head, comments: [`Reviewed: ${reviewed}`, `Reviewed: ${sideReviewed}`] });
+    const { code, out } = delta({ head, body: `Head: ${head}`, comments: [`Reviewed: ${reviewed}`, `Reviewed: ${sideReviewed}`] });
     expect(code).toBe(0);
     expect(out).not.toContain('main moved on');
     expect(out).not.toContain('side fix, reviewed alone');
@@ -152,5 +163,127 @@ describe("review:delta: the pull request's live text", () => {
     expect(res.code).toBe(3);
     expect(res.out).toBe('Usage: npm run review:delta -- <pull request number> [--body-out <file>]');
     expect(existsSync(join(dir, 'test-results'))).toBe(false);
+  });
+});
+
+describe("review:delta: the pull request's text names the head", () => {
+  let reviewed;
+  const complaint = (sha) => `the text does not name the head ${sha.slice(0, 8)}: update it before the review`;
+  const review = (body) => delta({ head: git('rev-parse', 'HEAD'), body, comments: [`Reviewed: ${reviewed}`] });
+  const mergeOnTop = (branch) => {
+    git('checkout', '-q', '-b', branch, 'main');
+    commit(`src/${branch}.ts`, 'x\n', `work on ${branch}`);
+    if (branch === 'main-next') git('branch', '-f', 'main', 'main-next');
+    git('checkout', '-q', 'spec');
+    git('merge', '-q', '--no-ff', '-m', `merge ${branch}`, branch);
+    return git('rev-parse', 'HEAD');
+  };
+  const mergeMain = () => mergeOnTop('main-next');
+  const redraw = (author = REDRAW_AUTHOR) => {
+    git('config', 'user.name', author);
+    const sha = commit('tests/layout/gallery-baselines/phone-light-atoms.png', 'new\n', REDRAW_SUBJECT);
+    git('config', 'user.name', 'Test');
+    return sha;
+  };
+
+  beforeEach(() => {
+    reviewed = commit('src/b.ts', 'b\n', 'spec work');
+  });
+
+  it('exits 0 when the text names the head, by 8 characters or its whole sha', () => {
+    const fix = commit('src/c.ts', 'c\n', 'a fix');
+    for (const named of [fix.slice(0, 8), fix]) {
+      const { code, out } = review(`Branch \`x\`, head ${named}.`);
+      expect(code).toBe(0);
+      expect(out).not.toContain('does not name the head');
+    }
+  });
+
+  it('exits 1 after the range and the text file when the text names only the reviewed commit', () => {
+    const fix = commit('src/c.ts', 'c\n', 'a fix');
+    const body = `Head: ${reviewed}`;
+    const { code, out } = review(body);
+    expect(code).toBe(1);
+    expect(out).toContain(`the delta brief's range is ${reviewed}..${fix}`);
+    expect(out).toContain('a fix');
+    expect(out).toContain(complaint(fix));
+    expect(readFileSync(join(dir, 'test-results', 'review', 'pr-1349-body.md'), 'utf8')).toBe(body);
+  });
+
+  it('does not take 7 characters, or a longer word that only starts like the sha, for the head', () => {
+    const fix = commit('src/c.ts', 'c\n', 'a fix');
+    const other = fix[8] === '0' ? '1' : '0';
+    for (const named of [fix.slice(0, 7), `${fix.slice(0, 8)}${other}`]) expect(review(`Head: ${named}`).code).toBe(1);
+  });
+
+  it('still exits 2 on a first review, whatever the text names', () => {
+    const head = commit('src/c.ts', 'c\n', 'a fix');
+    const { code, out } = delta({ head, body: 'No sha here.' });
+    expect(code).toBe(2);
+    expect(out).not.toContain('does not name the head');
+  });
+
+  it('needs no new text for a merge of main on top of the named head', () => {
+    const fix = commit('src/c.ts', 'c\n', 'a fix');
+    const merge = mergeMain();
+    expect(review(`Head: ${fix}`).code).toBe(0);
+    expect(review(`Head: ${merge}`).code).toBe(0);
+    const behind = review(`Head: ${reviewed}`);
+    expect(behind.code).toBe(1);
+    expect(behind.out).toContain(complaint(fix));
+  });
+
+  it("needs no new text for CI's redraw commit on top of the named head, nor for a merge of main on top of both", () => {
+    const fix = commit('src/c.ts', 'c\n', 'a fix');
+    redraw();
+    expect(review(`Head: ${fix}`).code).toBe(0);
+    mergeMain();
+    expect(review(`Head: ${fix}`).code).toBe(0);
+    const behind = review('No sha here.');
+    expect(behind.code).toBe(1);
+    expect(behind.out).toContain(complaint(fix));
+  });
+
+  it('names the local commit, not the merge, when the pushed redraw is merged into a branch that moved on', () => {
+    const fix = commit('src/c.ts', 'c\n', 'a fix');
+    git('checkout', '-q', '-b', 'pushed');
+    redraw();
+    git('checkout', '-q', 'spec');
+    const local = commit('src/d.ts', 'd\n', 'a second fix');
+    git('merge', '-q', '--no-ff', '-m', 'merge the pushed redraw', 'pushed');
+    expect(review(`Head: ${local}`).code).toBe(0);
+    const behind = review(`Head: ${fix}`);
+    expect(behind.code).toBe(1);
+    expect(behind.out).toContain(complaint(local));
+  });
+
+  it('needs new text for a merge of another branch', () => {
+    const fix = commit('src/c.ts', 'c\n', 'a fix');
+    const merge = mergeOnTop('ticket');
+    const { code, out } = review(`Head: ${fix}`);
+    expect(code).toBe(1);
+    expect(out).toContain(complaint(merge));
+  });
+
+  it("needs new text for a person's commit with the redraw's subject", () => {
+    const fix = commit('src/c.ts', 'c\n', 'a fix');
+    const byHand = redraw('Test');
+    const { code, out } = review(`Head: ${fix}`);
+    expect(code).toBe(1);
+    expect(out).toContain(complaint(byHand));
+  });
+
+  it('has nothing to name when only a redraw and a merge of main came after the reviewed head', () => {
+    redraw();
+    mergeMain();
+    const { code, out } = review('No sha here.');
+    expect(code).toBe(0);
+    expect(out).toContain('2 commit(s) in it that no earlier range holds');
+  });
+
+  it("knows the redraw commit by the subject and author check.yml's redraw job uses", () => {
+    const workflow = readFileSync(new URL('../.github/workflows/check.yml', import.meta.url), 'utf8');
+    expect(workflow).toContain(`git config user.name '${REDRAW_AUTHOR}'`);
+    expect(workflow).toContain(`git commit -q -m "${REDRAW_SUBJECT}"`);
   });
 });
