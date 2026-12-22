@@ -65,32 +65,43 @@ function listFolder(folder) {
   return readdirSync(folder);
 }
 
-/** Deletes a folder of unlocked files. Windows can hold a new file for a moment, so it tries again before it says so. */
+/** Deletes a folder of unlocked files. Windows can hold a new file for a moment, so it tries again. */
 function deleteWork(outside, path) {
   try {
-    rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    outside.erase(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   } catch (error) {
-    record(outside, `Unlocked files could not be deleted; the next run tries again: ${words(error)}`);
+    record(outside, `Unlocked files could not be deleted: ${words(error)}`);
+  }
+}
+
+/** The folders of unlocked files that are there now; none when the home folder can't be read (reading the settings says so). */
+function workFolders(home) {
+  try {
+    return readdirSync(home).filter((name) => name.startsWith('work-')).map((name) => join(home, name));
+  } catch {
+    return [];
   }
 }
 
 /** Unlocked files a killed run left behind. Two hours: the task's own time limit, so a run still going is not touched. */
 function sweepWork(outside) {
-  const { home, clock } = outside;
-  for (const name of existsSync(home) ? readdirSync(home) : []) {
-    const path = join(home, name);
-    if (name.startsWith('work-') && clock().getTime() - statSync(path).mtimeMs > 120 * MINUTE) deleteWork(outside, path);
+  for (const path of workFolders(outside.home)) {
+    // A run still going can delete its own folder between the list and this look.
+    const made = statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? Infinity;
+    if (outside.clock().getTime() - made > 120 * MINUTE) deleteWork(outside, path);
   }
 }
 
 /**
  * Makes one copy: dumps, locks each half, writes it to the folder under a `.part` name, reads it back, opens it and
- * compares it with the dump. Both halves get their final names only after both passed. The unlocked files always go.
+ * compares it with the dump. Both halves get their final names only after both passed.
+ * `works` gets the folder of the unlocked files, which goes at the end.
  */
-function makeCopy(settings, outside) {
+function makeCopy(settings, outside, works) {
   const { home, dump, read } = outside;
   listFolder(settings.folder);
   const work = mkdtempSync(join(home, 'work-'));
+  works.push(work);
   try {
     dump(work);
     const written = KINDS.map((kind) => {
@@ -126,16 +137,22 @@ const REAL = {
   repo: REPO,
   dump: dumpMain,
   read: readFileSync,
+  erase: rmSync,
   notice: (title, body) => powershell(noticeScript(title, body)),
   wait: sleep,
   clock: () => new Date(),
   log: console.log,
 };
 
+/** Writes a line to the log. A log that can't be written (a full disk, a held file) never stops a copy or a notice. */
 function record({ home, clock, log }, line) {
   log(line);
-  mkdirSync(home, { recursive: true });
-  appendFileSync(join(home, 'log.txt'), `${clock().toISOString()} ${line}\n`);
+  try {
+    mkdirSync(home, { recursive: true });
+    appendFileSync(join(home, 'log.txt'), `${clock().toISOString()} ${line}\n`);
+  } catch (error) {
+    log(`The log could not be written: ${words(error)}`);
+  }
 }
 
 /** Says a problem in the log and in a Windows notice; a notice that can't be shown is in the log too. */
@@ -157,9 +174,13 @@ function ageProblem({ home, clock }) {
   }
 }
 
+const UNLOCKED_LEFT = 'Unlocked files are still in .tome-backup in your user folder. If no backup is running, delete the folders there that start with work-.';
+
 /** The daily run: up to three tries, five minutes apart (after a wake, the network or Google Drive can be late). */
 export async function runDaily(outside = REAL) {
   const { home, repo, wait, clock } = outside;
+  const works = [];
+  const unlockedLeft = () => (works.some((work) => existsSync(work)) ? UNLOCKED_LEFT : null);
   try {
     sweepWork(outside);
     const problem = fixedFolderProblem(repo);
@@ -167,7 +188,7 @@ export async function runDaily(outside = REAL) {
     const settings = readSettings(home);
     for (let attempt = 1; ; attempt += 1) {
       try {
-        makeCopy(settings, outside);
+        makeCopy(settings, outside, works);
         break;
       } catch (error) {
         if (attempt === TRIES) throw error;
@@ -178,9 +199,11 @@ export async function runDaily(outside = REAL) {
     const old = filesToDelete(listFolder(settings.folder), clock());
     for (const name of old) rmSync(join(settings.folder, name));
     record(outside, `Copy made, read back and opened. Old files deleted: ${old.length}. Google Drive uploads it on its own; this script can't see the upload.`);
-    return 0;
+    if (!unlockedLeft()) return 0;
+    report(outside, 'Tome backup left unlocked files', `The new copy is good. ${UNLOCKED_LEFT}`);
+    return 1;
   } catch (error) {
-    report(outside, 'Tome backup failed', [words(error), ageProblem(outside)].filter((text, i, all) => text && all.indexOf(text) === i).join(' '));
+    report(outside, 'Tome backup failed', [words(error), ageProblem(outside), unlockedLeft()].filter((text, i, all) => text && all.indexOf(text) === i).join(' '));
     return 1;
   }
 }
@@ -262,8 +285,12 @@ async function open({ file, to = join(REPO, 'backups', 'opened') }) {
 }
 
 function remove() {
-  powershell(removeTasksScript());
-  sweepWork(REAL);
+  try {
+    powershell(removeTasksScript());
+  } finally {
+    sweepWork(REAL);
+    if (workFolders(HOME).length > 0) console.log(UNLOCKED_LEFT);
+  }
   console.log('The daily backup is off. The copies and the settings are still there.');
 }
 

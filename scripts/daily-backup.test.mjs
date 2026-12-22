@@ -13,7 +13,8 @@
 //      a task that can't start Node does not look successful.
 //   9. pg_dump's own words (a host, a role) never reach the notice or the log; this repository's own sentences do.
 //  10. Unlocked files a killed run left are deleted by the next run or check, even when the settings are damaged; the
-//      files of a run still going are not.
+//      files of a run still going are not. A run whose unlocked files stay behind says so in a notice.
+//  11. A log that can't be written stops neither the copy nor a notice.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -61,6 +62,7 @@ describe('a daily run', () => {
       repo,
       dump: dumpOf(TEXT),
       read: readFileSync,
+      erase: rmSync,
       notice: (title, body) => notices.push(`${title}: ${body}`),
       wait: (ms) => {
         waits.push(ms);
@@ -150,7 +152,7 @@ describe('a daily run', () => {
     }
   });
 
-  it('says so when Google Drive is not there,and does not make the folder', async () => {
+  it('says so when Google Drive is not there, and does not make the folder', async () => {
     rmSync(drive, { recursive: true });
     expect(await runDaily(outside)).toBe(1);
     expect(notices).toEqual(['Tome backup failed: The Google Drive folder is not there. Is Google Drive running on this PC?']);
@@ -184,6 +186,52 @@ describe('a daily run', () => {
     leave('work-killed', 121);
     await runCheck(outside);
     expect(unlocked()).toEqual(['work-going']);
+  });
+
+  it('says so in a notice when the copy is good but its unlocked files could not be deleted', async () => {
+    outside.erase = () => {
+      throw new Error('the file is in use');
+    };
+    expect(await runDaily(outside)).toBe(1);
+    expect(readdirSync(drive).sort()).toEqual(pair(STAMP).sort());
+    expect(notices).toEqual([expect.stringMatching(/^Tome backup left unlocked files: The new copy is good/)]);
+    expect(waits).toEqual([]);
+  });
+
+  it('still says so when the files left are an earlier try’s, and in the notice of a run that failed', async () => {
+    let tries = 0;
+    outside.dump = (into) => {
+      tries += 1;
+      if (tries === 1) throw new Error('no network');
+      dumpOf(TEXT)(into);
+    };
+    outside.erase = (...args) => {
+      if (tries === 1) throw new Error('the file is in use');
+      rmSync(...args);
+    };
+    expect(await runDaily(outside)).toBe(1);
+    expect(notices).toEqual([expect.stringMatching(/^Tome backup left unlocked files: The new copy is good/)]);
+
+    notices.length = 0;
+    outside.dump = dumpOf({});
+    tries = 1;
+    expect(await runDaily(outside)).toBe(1);
+    expect(notices).toEqual([expect.stringMatching(/^Tome backup failed: .*Unlocked files are still in/)]);
+  });
+
+  it('shows the notice, and still makes the copy, when the log can’t be written', async () => {
+    mkdirSync(join(outside.home, 'log.txt'));
+    expect(await runDaily(outside)).toBe(0);
+    expect(readdirSync(drive).sort()).toEqual(pair(STAMP).sort());
+
+    outside.dump = dumpOf({});
+    expect(await runDaily(outside)).toBe(1);
+    expect(notices).toEqual([expect.stringMatching(/^Tome backup failed: /)]);
+
+    notices.length = 0;
+    for (const name of readdirSync(drive)) rmSync(join(drive, name));
+    expect(await runCheck(outside)).toBe(1);
+    expect(notices).toEqual(['Tome backup is old: There is no good copy yet.']);
   });
 
   it('puts a notice Windows would not show in the log',async () => {
@@ -303,7 +351,7 @@ describe('the commands and the Windows side', () => {
     expect(readFileSync(new URL('./db-backup.mjs', import.meta.url), 'utf8')).toContain('backup failed: the Supabase CLI gave no dump script.');
   });
 
-  it('sets both tasks to start dailyand after a missed start, as the signed-in user', () => {
+  it('sets both tasks to start daily and after a missed start, as the signed-in user', () => {
     const script = registerTasksScript({ node: 'C:\\node\\node.exe', script: "C:\\O'Dell\\daily-backup.mjs", at: '13:00' });
     expect(script).toContain('-StartWhenAvailable');
     expect(script).toContain("-Daily -At '13:00'");
