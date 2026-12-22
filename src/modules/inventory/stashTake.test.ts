@@ -33,7 +33,7 @@ async function newestLine(user: CurrentUser): Promise<string> {
   world.signInAs(user.id);
   const log = await loadLog(world.db, campaign);
   const names = await loadLogNames(world.db, campaign, user.id);
-  return describeEntry(groupEntries(log!.events)[0]!, names);
+  return describeEntry(groupEntries(log!.events)[0]!, names, registry);
 }
 const line = (id: string) => world.tables.inventory_lines.find((l) => l.id === id);
 function stashLine(id: string, name: string, qty: number, item_data: Row = {}) {

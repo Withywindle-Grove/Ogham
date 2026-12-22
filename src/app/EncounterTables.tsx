@@ -24,6 +24,7 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DiceWords, RollRow, dieOf } from '../ui/dice.tsx';
 import { Chip } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { searchDone } from '../ui/searchDone.ts';
 import './SceneExplore.css';
 import './EncounterTables.css';
 
@@ -567,7 +568,7 @@ export function EncounterTables({
   return (
     <Dialog key="list" full label={title} meta={meta} onClose={onClose}>
       {tables.size === 0 ? (
-        <p className="table-rows__lead">No encounter tables in this setting. A pack with tables adds them here.</p>
+        <p className="table-rows__lead">No encounter tables in this setting.</p>
       ) : (
         <div className="table-list">
           {list.map((row) => {
@@ -651,13 +652,13 @@ export function TablesLibrary({
       {open && !table && (
         <Dialog key="library" full label="Table library" meta={list.length === 1 ? '1 in this setting' : `${list.length} in this setting`} onClose={close}>
           {list.length === 0 ? (
-            <p className="table-rows__lead">No tables in your setting rules yet. A pack with tables adds them here.</p>
+            <p className="table-rows__lead">No tables in your setting rules yet.</p>
           ) : (
             <div className="table-list">
               {list.length > 8 && (
                 <label className="field" htmlFor={findId}>
                   <span className="label">Find a table</span>
-                  <input id={findId} className="field__input" type="search" value={find} onChange={(e) => setFind(e.target.value)} />
+                  <input id={findId} className="field__input" type="search" {...searchDone} value={find} onChange={(e) => setFind(e.target.value)} />
                 </label>
               )}
               {shown.length === 0 && <p className="table-rows__lead">{`No table's name has "${find.trim()}" in it.`}</p>}

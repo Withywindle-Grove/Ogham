@@ -44,6 +44,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { registry } from './services.ts';
 import { usePlayersScene } from './useCampaignStore.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './TownScreen.css';
 import { sayFailed } from '../ui/onScreen.ts';
 
@@ -300,7 +301,7 @@ function AskFor({ shops, setting, onAsk, onClose }: { shops: readonly AskShop[];
         <label className="label" htmlFor={findId}>
           Find an item
         </label>
-        <input id={findId} className="field__input" autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} />
+        <input id={findId} className="field__input" {...searchDone} autoComplete="off" value={find} onChange={(e) => setFind(e.target.value)} />
       </div>
       <div role="radiogroup" aria-label="Items">
         {matches.map((e) => (
@@ -444,7 +445,6 @@ function WhereYouStay({
         <OptionRow name="Somewhere else" summary="A friend, a temple cot, your own hall: the GM says yes" selected={pick === 'elsewhere'} onPick={() => setPick('elsewhere')} />
       </div>
       {pick === 'elsewhere' && <SomethingField label="Where" value={elsewhere} onChange={setElsewhere} />}
-      <p className="place-card__hint">The cost is noted in words for now; purses come later. Change any time.</p>
       <Problem text={problem} />
       <div className="pack__actions">
         <button

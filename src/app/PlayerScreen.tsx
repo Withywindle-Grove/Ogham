@@ -14,9 +14,8 @@ import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { CompanyPage } from './CompanyPage.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import { LogSheet, useLogVersion } from './campaignLog.tsx';
+import { LogSheet, useLevelVersion, useLogVersion, usePartyXpVersion } from './campaignLog.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
-import { useCutEdges } from './useCutEdges.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { hasSpells, MagicTab } from './MagicTab.tsx';
@@ -64,9 +63,13 @@ import { CampaignGone, CatchingUpSay, PlayerStateLine } from './player/PlayerSta
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
-import { useCatchingUp, useNoAnswerAt, usePack, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
+import { useCatchingUp, useNoAnswerAt, usePack, usePackSlicePurse, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
 import { findsCount } from '../modules/characters/findsSeen.ts';
+import { usePartyXp } from './usePartyXp.ts';
+import { useLastShare } from './useLastShare.ts';
+import { useLevelNotice } from './LevelNotice.tsx';
+import { useXpGivenToast } from './ShareXp.tsx';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 type Tab = Exclude<PlayerTab, 'log'>;
@@ -379,15 +382,15 @@ export function PlayerScreen({
   const [drawn, setDrawn] = useState<ReadonlySet<Tab>>(() => new Set());
   const [readAgain, setReadAgain] = useState(0);
   const onPackRead = useCallback(() => setPackRead(true), []);
-  // The left column, where it scrolls by itself (a landscape tablet, the Player tab): a fade on an edge only while
-  // something is cut there (plan dec-14 row 5, frame 38-5).
-  const [playColumn, setPlayColumn] = useState<HTMLElement | null>(null);
-  const cut = useCutEdges(playColumn);
-  // A tab shown again opens at its top, as when it was drawn afresh (SB-5): the play column that scrolls by itself.
+  // A tab shown again opens at its top on a landscape tablet, as when it was drawn afresh (SB-5): since the play column
+  // scrolls with the page (ps-scroll-1), the page itself. Skipped on the first draw, which keeps the browser's own place.
+  const shownTab = useRef(tab);
   useLayoutEffect(() => {
-    // (jsdom has no scrollTo on an element.)
-    if (playColumn && 'scrollTo' in playColumn) playColumn.scrollTo({ top: 0 });
-  }, [tab, playColumn]);
+    if (shownTab.current === tab) return;
+    shownTab.current = tab;
+    // (jsdom has no page scroll; it would log one that is not built.)
+    if (wide && !navigator.userAgent.includes('jsdom')) window.scrollTo({ top: 0 });
+  }, [tab, wide]);
 
   // Read again when the kept rules are forgotten (review of PR 1208, finding 2), not only on open.
   const rulesEpoch = useRulesEpoch(campaign.id);
@@ -426,6 +429,11 @@ export function PlayerScreen({
       current = false;
     };
   }, [db, character.id, logVersion, playVersion, readAgain, onStore]);
+  // Party XP for the level block's row (LU3, 75-A1): the campaign's lines, read again with the log, only while the Player tab shows.
+  const partyXpVersion = usePartyXpVersion();
+  const partyXp = usePartyXp(db, tab === 'player' ? campaign.id : null, setting, storeLines, { xpVersion: partyXpVersion, logVersion, readAgain });
+  // Last share-out (LU13, lu-37; 86-C1): this character's last share, read again with a log line about party XP.
+  const lastShare = useLastShare(db, tab === 'player' ? character.id : null, character.name, setting, { xpVersion: partyXpVersion, readAgain });
   const failed = !opened && (settingRead === 'failed' || playFailed || linesFailed);
   const opening = !opened && !failed && (settingRead === 'reading' || play === null || sheetPhase === 'opening' || !packRead);
   // Opened once every read is in: kept from then on (set while rendering, React's way to adjust state to what changed).
@@ -512,12 +520,22 @@ export function PlayerScreen({
   });
   // The player's own screen only: the GM's view of a player keeps the GM's bar words (page 32).
   const urgent = view ? undefined : <PlayerUrgentDoor items={urgentItems} />;
+  // What brings the top row back when it has slid away (#1461): a new urgent item, or one more notice (one id each).
+  const alerts = [...urgentItems.map((item) => `urgent:${item.key}`), ...Array.from({ length: Math.min(noticesCount, 100) }, (_, i) => `notice:${i + 1}`)];
+  // Ready to level (LU9, #831; 75-C1 to C3, G4): the notice and its pop-up, read only while the XP is there.
+  // The class's XP table, as the sheet reads it (the figures are worked out again only when the setting or the character changes).
+  const levelXpTable = useMemo(() => characterFigures(setting, character, fieldDefs).explaining.xpTable, [setting, character, fieldDefs]);
+  // Read again after a line about levels, trainings, requests or time, not every log move (review of #1049, nit 3).
+  const levelVersion = useLevelVersion();
+  const level = useLevelNotice({ db, user, character, setting, xpTable: levelXpTable, weekSeconds: lightView.units.week ?? null, active: tab === 'player', readKey: `${levelVersion}:${readAgain}`, fieldDefs });
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
   const statuses = useStatusBook(db, user, campaign.id, onStore ? 0 : logVersion, onStore ? storeTime : undefined);
   // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab.
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
+  // Party XP given out (LU4, story 32): the player's quiet "+77 XP", on any tab; not on the GM's view of a character.
+  useXpGivenToast(isGm(user, campaign.id) ? null : character.id);
   // The derived casting status (B25) joins the Statuses row as a ring (plan m5b-creation-retest-3 F).
   // On the Player and Magic tabs its sheet is the store's too (P4): until that read is in, it waits. On the Scene and
   // the Pack it is the screen's character (from the store's host, P3d), which carries what the check reads (P3f).
@@ -528,6 +546,8 @@ export function PlayerScreen({
     if (tabFailed) return { lines: storeLines, play, sheet: null };
     return playerTab ? { lines: storeLines, play, sheet: playerTab.sheets.get(character.id) ?? null } : null;
   }, [storeLines, play, onTab, tabFailed, playerTab, character]);
+  // Movement's coin (FB-11), watched: drawn again when the Pack tab's slice answers, though nothing reads it here.
+  const slicePurse = usePackSlicePurse(db, onTab ? user.id : null, campaign.id, character.id);
   // The hosted sheet's reads from the store (P4): its own parts and the Scene's; a refused read is the sheet's error.
   const storedSheet = useMemo((): StoredSheet | null | undefined => {
     if (!onTab || tab !== 'player') return undefined;
@@ -545,9 +565,11 @@ export function PlayerScreen({
       play: storePlay,
       lines: shared.inventory?.lines ?? [],
       treasureSwitch: playerTab.treasure.get(character.id) ?? null,
+      // Their coin for Movement's load (FB-11): the Pack tab's slice, watched with no read of its own.
+      purse: slicePurse,
       retry,
     };
-  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, tabRetry, storeRetry]);
+  }, [onTab, tab, tabFailed, playerTab, shared, storePlay, character.id, tabRetry, storeRetry, slicePurse]);
   // At hand's reads from the store (P4): the Scene's lines and carriers, the tab's switches. The Pack tab's (P5): the
   // Scene's lines, carriers, what is new, the clock and the GMs, the Pack's switches and coin; the screen's character as
   // the equip checks' sheet (as the casting status's, P3f).
@@ -621,20 +643,20 @@ export function PlayerScreen({
       ) : (
         notices
       );
-      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} />;
+      return <TopRow onBack={view ? (onYourCampaigns ?? onBack) : onBack} named={Boolean(view)} drawer={heading ? heading.name : campaign.name} title={playerTitle} catchingUp={pill} menuBar={{ sections, notices: start, urgent }} alerts={alerts} />;
+    }
+    // On the stash's screen (K11, PK4): the bar reads "Party Stash"; its way back, in words, returns to the pack:
+    // "‹ Wren’s pack", on a phone too, in ≡'s place (fx3-8, frame 77-F1); in the GM's view too (ff-10), before its bar.
+    if (tab === 'pack' && stashOpen) {
+      return <TopRow back={`${possessive(character.name)} pack`} worded onBack={() => setStashOpen(false)} menuLabel="Character options" drawer={campaign.name} title="Party Stash" logTab standard catchingUp={pill} />;
     }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
     // GM's own Log, ✉ and Reference; the band sits under the row (its host's BelowTopRowProvider).
     if (view) return <TopRow back="Players" named onBack={onBack} menuLabel="Character options" title={title ?? ''} logTab standard />;
     // Creation's standard (plan m5b-players-screens-standard A1): the title centred, ⋯ a sheet; the same bar on every tab
     // so it never jumps between them.
-    // On the stash's screen (K11, PK4): the bar reads "Party stash"; its way back, in words, returns to the pack:
-    // "‹ Wren’s pack", on a phone too, in ≡'s place (fx3-8, frame 77-F1).
-    if (tab === 'pack' && stashOpen) {
-      return <TopRow back={`${possessive(character.name)} pack`} worded onBack={() => setStashOpen(false)} menuLabel="Character options" drawer={campaign.name} title="Party stash" logTab standard catchingUp={pill} />;
-    }
     // The phone's top row (and a phone on its side): the "!" before ✉, no Notices there (notices-for-the-gm, The phone).
-    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} actions={urgent} />;
+    return <TopRow campaign={{ db, campaign, heading }} onBack={onBack} menuLabel="Character options" drawer={campaign.name} title={title} logTab standard catchingUp={pill} actions={urgent} alerts={alerts} />;
   };
   // The figure the hit points box shows, as it moves (a tap counts at once, before the burst is sent): one copy, kept
   // here and handed to the box (PlayerVitals), so the head's Down ring follows it (pss-7).
@@ -870,12 +892,7 @@ export function PlayerScreen({
         </KeptTab>
       )}
       <div
-        ref={wide && current === 'player' ? setPlayColumn : undefined}
-        className={
-          current === 'player'
-            ? `player__pane player__pane--play${cut.above ? ' player__pane--cut-above' : ''}${cut.below ? ' player__pane--cut-below' : ''}`
-            : 'player__pane'
-        }
+        className={current === 'player' ? 'player__pane player__pane--play' : 'player__pane'}
       >
         {/* The pill's sentence on a phone, the page's first line (pst-12); on a tablet it opens under the pill. */}
         {phone && sayShown && <CatchingUpSay />}
@@ -963,9 +980,13 @@ export function PlayerScreen({
               traits={traitsProps ? (pinnable) => <PlayerTraits {...traitsProps} pinnable={pinnable} /> : undefined}
               pins={sheetPins}
               stored={storedSheet}
-              // The GM's view of a player has no "!": "No light" stays in the box there (review ⚑ 6).
-              notices={view && noLight ? [noLightNotice(noLight)] : []}
+              partyXp={partyXp}
+              lastShare={lastShare}
+              // The GM's view of a player has no "!": "No light" stays in the box there (review ⚑ 6). The level notice
+              // (LU9) stays in the box on both.
+              notices={[...(view && noLight ? [noLightNotice(noLight)] : []), ...(level.notice ? [level.notice] : [])]}
             />
+            {level.popUp}
           </TabPopUps>
           </div>
           </KeptTab>
@@ -1023,6 +1044,7 @@ export function PlayerScreen({
             weaponBreakdown={weaponParts}
             weaponRolls={weaponRollsOf}
             stored={storedPack}
+            player={scenePlayer}
           />
           </KeptTab>
         )}

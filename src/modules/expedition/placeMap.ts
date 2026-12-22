@@ -15,6 +15,7 @@ import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
 import type { Place } from './placePlay.ts';
+import { setMapSentence, shareMapSentence } from './placeLog.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
@@ -52,6 +53,7 @@ export const addPlaceMap = defineCommand({
  */
 export const setPlaceMap = defineCommand({
   name: 'place.setMap',
+  describe: setMapSentence,
   log: 'verbose',
   target: (input: { campaignId: string; place: Pick<Place, 'id' | 'version'>; assetId: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -74,6 +76,7 @@ export const setPlaceMap = defineCommand({
  */
 export const shareMap = defineCommand({
   name: 'place.shareMap',
+  describe: shareMapSentence,
   log: 'verbose',
   target: (input: { campaignId: string; assetId: string; shown: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

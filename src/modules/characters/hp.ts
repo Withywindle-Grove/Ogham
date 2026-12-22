@@ -3,6 +3,7 @@
 import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { gmRuling, isOwner, type CharacterRef } from './commands.ts';
 import { diceRange } from './creationRules.ts';
+import { grantBonusHpSentence, setHpSentence } from './characterLog.ts';
 
 /** An empty current HP shows as full; null when there's no max either. */
 export function shownHp(current: number | null, max: number | null): number | null {
@@ -64,6 +65,7 @@ export const hpKey = (characterId: string): string => `hp:${characterId}`;
  */
 export const setHp = defineCommand({
   name: 'character.setHp',
+  describe: setHpSentence,
   log: 'verbose',
   target: (input: SetHpInput) => input.character,
   // The character's own row (FX3-15, #941).
@@ -180,6 +182,7 @@ export interface BonusChange {
  */
 export const grantBonusHp = defineCommand({
   name: 'character.grantBonusHp',
+  describe: grantBonusHpSentence,
   log: 'simple',
   target: (input: GrantBonusInput) => input.character,
   wrote: (input) => ({ table: 'actors', id: input.character.id }),

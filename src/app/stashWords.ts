@@ -3,9 +3,10 @@
 // read from the stash's history (`stashHistory.ts`, K14), so the screen and its tests say the same. And the stash
 // toast's words (K18e of docs/specs/scene-pack.md, piece F; page 45's FD2, FD2b), read from the log's find lines.
 import { describeEntry, groupEntries, type LogEntry, type LogEvent } from '../core/events.ts';
+import { registry } from './services.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { countWords, stackable } from '../modules/inventory/packView.ts';
-import { whenWords, type StashMove } from '../modules/inventory/stashHistory.ts';
+import { DIVIDE, whenWords, type StashMove } from '../modules/inventory/stashHistory.ts';
 
 const capital = (text: string) => (text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}` : text);
 
@@ -39,12 +40,15 @@ export function putInWords(line: InventoryLine, who: string | null, move: StashM
 }
 
 /**
- * One of the stash's recent lines (frame PK4, PK9b): "Tam put in Silver ewer.", "Ash took Torches ×2." A thing that
+ * One of the stash's recent lines (frame PK4, PK9b): "Tam put in Silver ewer.", "Ash took Torches ×2.", "Sam divided the
+ * stash." (one line a division, #1437; the screen keeps one a request). A thing that
  * left play from the stash (dropped, used up) has no line here: the log says how it went. "Someone" where the log
  * can't say who (as the log's own lines).
  */
 export function recentWords(move: StashMove, who: string | null, thing: string): string | null {
   if (move.leftPlay) return null;
+  // A division reads as one division, not a take by each who got a thing (#1437): "Sam divided the stash."
+  if (move.type === DIVIDE) return `${who ?? 'Someone'} divided the stash.`;
   return `${who ?? 'Someone'} ${move.direction === 'in' ? 'put in' : 'took'} ${thing}.`;
 }
 
@@ -78,9 +82,10 @@ export function stashSends(events: readonly LogEvent[]): LogEntry[] {
 /**
  * The stash toast's words (K18e, FD2, FD2b): "Your GM put Lamp oil ×8 in the party stash.", the things as the log's
  * line lists them (each as it appears, a stack with ×N, coin as the log says it, `coinAmount` the setting's coin
- * words), with no place: the log's own sentence, read with no place's or hoard's name to give.
+ * words), with no place: the log's own sentence, read with no place's or hoard's name to give, through the app's
+ * registry (LW4), so it keeps its words once `find.give`'s sentence moves to its module.
  */
 export function stashToastWords(send: LogEntry, coinAmount?: (key: string, n: number) => string): string {
   const none = new Map<string, string>();
-  return describeEntry(send, { me: '', people: none, characters: none, companies: none, fields: none, packs: none, items: none, places: none, ...(coinAmount ? { coinAmount } : {}) });
+  return describeEntry(send, { me: '', people: none, characters: none, companies: none, fields: none, packs: none, items: none, places: none, ...(coinAmount ? { coinAmount } : {}) }, registry);
 }

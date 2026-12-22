@@ -75,7 +75,7 @@ async function logLines(t: Table, user: CurrentUser): Promise<string[]> {
   t.world.signInAs(user.id);
   const log = await loadLog(t.world.db, t.campaign, { verbose: true });
   const names = { ...(await loadLogNames(t.world.db, t.campaign, user.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])) };
-  return groupEntries(log!.events).map((entry) => describeEntry(entry, names));
+  return groupEntries(log!.events).map((entry) => describeEntry(entry, names, registry));
 }
 const undoMove = async (t: Table) => {
   t.world.signInAs(t.gm.id);
@@ -172,7 +172,7 @@ describe('Move on: one Undo', () => {
     const before = currentPlace(t);
     await runCommand(registry, t.world.db, t.gm, moveOn, rowing(t, 3));
     const events = t.world.tables.events.filter((e) => e.request_id === requestsOf(t, 'place.moveOn')[0]);
-    expect(mayUndo('place.moveOn', events.map((e) => ({ before: e.before, after: e.after, targetId: e.target_id as string })))).toBe(true);
+    expect(mayUndo('place.moveOn', events.map((e) => ({ before: e.before, after: e.after, targetId: e.target_id as string })), registry.undoKinds())).toBe(true);
     expect(await undoMove(t)).toMatchObject({ ok: true });
     expect(currentPlace(t)).toBe(before);
     expect(before).toBe(placeId(t, 'The Reed Stair'));

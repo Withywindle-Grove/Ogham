@@ -83,7 +83,7 @@ async function newestLine(user: CurrentUser): Promise<string> {
   world.signInAs(user.id);
   const log = await loadLog(world.db, campaign);
   const names = await loadLogNames(world.db, campaign, user.id);
-  return describeEntry(groupEntries(log!.events)[0]!, names);
+  return describeEntry(groupEntries(log!.events)[0]!, names, registry);
 }
 async function newestEntryEvents(user: CurrentUser) {
   world.signInAs(user.id);
@@ -147,7 +147,7 @@ describe('an added thing joins a same-name stack (sw-1, fb5-1)', () => {
     await add(sam, wren, 'e-torch', 2);
     await add(sam, wren, 'e-torches', 3);
     const entry = await newestEntryEvents(sam);
-    expect(mayUndo(entry.main.type, entry.events)).toBe(true);
+    expect(mayUndo(entry.main.type, entry.events, registry.undoKinds())).toBe(true);
     expect(await undo(sam)).toMatchObject({ ok: true, value: { left: 3, of: 3 } });
     expect(counts(wren)).toEqual([['Reed torch', 2]]);
     expect(await loads(wren)).toEqual({ coin: 2, slot: 1 });
@@ -352,7 +352,7 @@ describe('a give or a move joins where it lands (sw-6, sw-9)', () => {
     const removal = world.tables.events.find((e) => e.target_id === given.value.id && e.after === null);
     expect(removal?.before).toMatchObject({ name: 'Reed torch', qty: 3, actor_id: wren.actorId });
     const entry = await newestEntryEvents(sam);
-    expect(mayUndo(entry.main.type, entry.events)).toBe(true);
+    expect(mayUndo(entry.main.type, entry.events, registry.undoKinds())).toBe(true);
     expect(await newestLine(sam)).toBe('You moved Reed torch ×3 to Ash.');
     expect(await undo(sam)).toMatchObject({ ok: true });
     expect(counts(wren)).toEqual([['Reed torch', 3]]);
@@ -418,12 +418,14 @@ describe('a give or a move joins where it lands (sw-6, sw-9)', () => {
 });
 
 describe('the log and Undo read a join', () => {
-  // Purpose: a join's change is told apart from any other count change (an add's or a move's raise only).
+  // Purpose: a join's change is told apart from any other count change (an add's or a move's raise only), the move read
+  // as the app's split (the registry's lists; LW8 moved it to its definition).
   it('isJoin', () => {
-    expect(isJoin('inventory.add', { before: { qty: 2 }, after: { qty: 5 } })).toBe(true);
-    expect(isJoin('inventory.move', { before: { qty: 2 }, after: { qty: 5 } })).toBe(true);
-    expect(isJoin('inventory.move', { before: { qty: 5 }, after: { qty: 3 } })).toBe(false);
-    expect(isJoin('inventory.setQty', { before: { qty: 2 }, after: { qty: 5 } })).toBe(false);
-    expect(isJoin('inventory.add', { before: null, after: { qty: 5 } })).toBe(false);
+    const kinds = registry.undoKinds();
+    expect(isJoin('inventory.add', { before: { qty: 2 }, after: { qty: 5 } }, kinds)).toBe(true);
+    expect(isJoin('inventory.move', { before: { qty: 2 }, after: { qty: 5 } }, kinds)).toBe(true);
+    expect(isJoin('inventory.move', { before: { qty: 5 }, after: { qty: 3 } }, kinds)).toBe(false);
+    expect(isJoin('inventory.setQty', { before: { qty: 2 }, after: { qty: 5 } }, kinds)).toBe(false);
+    expect(isJoin('inventory.add', { before: null, after: { qty: 5 } }, kinds)).toBe(false);
   });
 });

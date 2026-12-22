@@ -274,6 +274,9 @@ const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user,
 /** Who hears it? (hook.send): the GM sends a hook to a character or to the party. Logged; Undo marks it undone. */
 export const sendHook = defineCommand({
   name: 'hook.send',
+  // Calls to adventure (dec-12 piece B): a hook sent to a character or the party (Undo marks the send undone). The
+  // database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: SendHookInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

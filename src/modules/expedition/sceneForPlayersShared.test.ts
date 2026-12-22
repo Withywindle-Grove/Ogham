@@ -42,7 +42,7 @@ describe("the shared readers' parts (P3b)", () => {
   // Purpose 3.
   it('picks the carriers as loadCarriers does', () => {
     const actors = [actor('ash', 'Ash'), actor('moss', 'Moss', { status: 'archived' }), actor('reed', 'Reed', { approval: 'draft' })];
-    expect(carriersOf('c1', actors, [{ id: 'stash', name: 'Party stash' }]).map((c) => c.name)).toEqual(['Ash', 'Party stash']);
+    expect(carriersOf('c1', actors, [{ id: 'stash', name: 'Party stash' }]).map((c) => c.name)).toEqual(['Ash', 'Party Stash']);
   });
 
   // Purpose 4.

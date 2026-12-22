@@ -8,6 +8,7 @@
 // marks a made pin or read undone, and undoing Unpin pins it again.
 import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
+import { pinSentence, readByHandSentence } from './clockLog.ts';
 
 export interface TablePin {
   id: string;
@@ -52,6 +53,9 @@ const onRead = (id: string): ChangeTarget => ({ table: 'table_reads', id });
 /** Pin a table for this session (the Table library ›, prep). Logged Verbose; Undo takes the pin away. */
 export const pinTable = defineCommand({
   name: 'tables.pin',
+  describe: pinSentence,
+  // Undo marks the pin it made undone (M5b step g3); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'verbose',
   target: (input: { campaignId: string; tableId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -62,6 +66,7 @@ export const pinTable = defineCommand({
 /** Unpin it. Logged Verbose; Undo pins it again. */
 export const unpinTable = defineCommand({
   name: 'tables.unpin',
+  describe: pinSentence,
   log: 'verbose',
   target: (input: { campaignId: string; pin: TablePin }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -72,6 +77,9 @@ export const unpinTable = defineCommand({
 /** A row read from a table opened without a hit: "rolled by hand". Logged Simple; Undo takes it back. */
 export const readTableByHand = defineCommand({
   name: 'tables.readByHand',
+  describe: readByHandSentence,
+  // Undo marks the read it made undone (M5b step g3); the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: { campaignId: string; tableId: string; roll: string; rowText: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, read: { id: string }) => onRead(read.id),

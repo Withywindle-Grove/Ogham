@@ -1,6 +1,6 @@
-// What the GM's place page's turn and party tiles read outside a dungeon (LA7, #903; 79-9 B).
+// What the GM's place page's party tile reads outside a dungeon (LA7, #903; 79-9 B; the turn tile went, pp93-1).
 import { describe, expect, it } from 'vitest';
-import { hereWords, hurtWords, partyTileOf, turnFigure, turnTileOf } from './gmPlaceTiles.ts';
+import { hereWords, hurtWords, partyTileOf } from './gmPlaceTiles.ts';
 
 const member = (name: string, hpCurrent: number | null, hpMax: number | null, archived = false) => ({ name, hpCurrent, hpMax, archived });
 
@@ -23,21 +23,5 @@ describe('the party tile', () => {
   it('a group with no characters in play: no tile', () => {
     expect(partyTileOf([])).toBeNull();
     expect(partyTileOf([member('Wenna', 9, 9, true)])).toBeNull();
-  });
-});
-
-describe('the turn tile', () => {
-  // Purpose: the figure is the band's count with a capital first letter, as 79-9 B writes it ("Turn 14").
-  it('writes the count with a capital: Turn 14', () => {
-    expect(turnFigure('turn 14')).toBe('Turn 14');
-  });
-
-  // Purpose (review of #1280, round 2, Important 1): only a mode that goes turn by turn has a turn tile; a day-by-day
-  // mode, whose count reads "day 1", has none, and neither has a mode with no count.
-  it('a turn-by-turn mode has the tile; a day-by-day mode or no count has none', () => {
-    expect(turnTileOf({ name: 'Dungeon', pace: 'turn' }, 'turn 14')).toEqual({ modeName: 'Dungeon', step: 'turn 14' });
-    expect(turnTileOf({ name: 'Walking the fen', pace: 'day' }, 'day 1')).toBeNull();
-    expect(turnTileOf({ name: 'Dungeon', pace: 'turn' }, null)).toBeNull();
-    expect(turnTileOf(null, 'turn 14')).toBeNull();
   });
 });

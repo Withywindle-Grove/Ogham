@@ -174,6 +174,32 @@ describe('the reminder card (M5 step 6)', () => {
     await waitFor(() => expect(card()).toBeNull());
   });
 
+  // Purpose (#1133 C-8, C-43; Francis's pick of 19 Dec 2026): the reminder sheet's Make the reminder, and a made one's
+  // Save the changes and Stop it, each draw their icon first; what each kind shows is off the face, behind the ⓘ under
+  // the Kind choice.
+  it('the reminder sheet: its buttons draw their icon first; the Kind line opens from its ⓘ', async () => {
+    const { gm } = table();
+    const user = await openScene(gm, true);
+    const iconFirst = (button: HTMLElement) => expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg');
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    await user.click(screen.getByRole('button', { name: 'Reminders' }));
+    await user.click(within(screen.getByRole('dialog', { name: /Reminders$/ })).getByRole('button', { name: '+ Reminder' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'New reminder' }));
+    expect(dialog.queryByText(/shows Done when it comes due\.$/)).toBeNull();
+    const about = 'A check shows Hit and Miss when it comes due. A reminder shows Done when it comes due.';
+    await user.click(dialog.getByRole('button', { name: about }));
+    const kind = await screen.findByRole('dialog', { name: 'Kind' });
+    expect(within(kind).getByText(about)).toBeTruthy();
+    await user.click(within(kind).getByRole('button', { name: /^Close/ }));
+    iconFirst(dialog.getByRole('button', { name: 'Make the reminder' }));
+    await user.type(dialog.getByLabelText('What to remember'), 'Eat a ration');
+    await user.click(dialog.getByRole('button', { name: 'Make the reminder' }));
+    await waitFor(() => expect(world.tables.reminders).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: /^Eat a ration: / }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Change the reminder' }));
+    for (const name of ['Save the changes', 'Stop it']) iconFirst(sheet.getByRole('button', { name }));
+  });
+
   it('Miss says when the check is next due; its Undo puts the line back and marks the result undone', async () => {
     const { gm, campaign } = table();
     await madeReminder(campaign, gm);
@@ -330,14 +356,16 @@ describe('the reminder card (M5 step 6)', () => {
     expect(await screen.findByRole('dialog', { name: 'Table library' })).toBeTruthy();
   });
 
-  // Purpose (S7, S18; page 16, T1 and T2): the GM's Scene in a turn mode shows the strip of the procedure in force and
-  // no hour track (its pips went); the procedure still opens by tapping the mode and turn.
-  it("the GM's turn shows the strip and no hour track, and the heading opens the procedure", async () => {
+  // Purpose (S18; page 16, T1 and T2; gpp-5, #1385): the GM's Scene in a turn mode shows no strip (it left the band
+  // during an expedition, 93-18C) and no hour track (its pips went); the procedure still opens by tapping the mode and
+  // turn.
+  it("the GM's turn shows no strip and no hour track, and the heading opens the procedure", async () => {
     const { gm, campaign } = table();
     await madeReminder(campaign, gm);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    expect(await screen.findByRole('group', { name: 'Sequence of play' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Dungeon, turn 1' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Sequence of play' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
     // B5, B14: the procedure opens by tapping the mode and turn (no Procedure button).
     expect(screen.queryByRole('button', { name: 'Procedure' })).toBeNull();

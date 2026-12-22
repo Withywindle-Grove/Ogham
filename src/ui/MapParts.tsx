@@ -36,8 +36,14 @@ import {
 } from '../modules/expedition/mapView.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { Dialog } from './Dialog.tsx';
-import { WarningLine } from './parts.tsx';
+import { ButtonGroup } from './ButtonGroup.tsx';
+import { Icon } from './icons.tsx';
+import { InfoButton, WarningLine } from './parts.tsx';
+import { InfoWords } from './InfoWords.tsx';
 import './MapParts.css';
+
+/** Behind the ⓘ on a picked file with no grid (frame 82-7's line; #1133 C-58, Francis 2026-12-19). */
+export const PICTURE_ONLY_WORDS = 'It is a picture only. It shows as today’s map, with no squares, walls or marker.';
 
 const NO_SIZE: Size = { width: 0, height: 0 };
 
@@ -55,7 +61,7 @@ type Load = 'loading' | 'ready' | 'failed';
  * One map's view: the picture's and the frame's sizes as they're measured, and the view (Fit's until zoomed; Fit
  * again when zoomed back out to it). Fit follows the frame when it changes size; a zoomed view is kept and clamped.
  */
-function useMapView(options: FitOptions) {
+export function useMapView(options: FitOptions) {
   const [picture, setPicture] = useState<Size>(NO_SIZE);
   const [frame, setFrame] = useState<Size>(NO_SIZE);
   // null: fitted. Otherwise the view as last zoomed or moved.
@@ -84,10 +90,10 @@ function useMapView(options: FitOptions) {
     moveBy: (dx: number, dy: number, from: View = view) => keep(pan(from, dx, dy, picture, frame)),
   };
 }
-type MapViewState = ReturnType<typeof useMapView>;
+export type MapViewState = ReturnType<typeof useMapView>;
 
 /** The two magnifiers (mc-43): zoom out, then zoom in, square 44 px buttons with their icons. */
-function Magnifiers({ map }: { map: MapViewState }) {
+export function Magnifiers({ map }: { map: MapViewState }) {
   return (
     <>
       <button type="button" className="button-secondary map-tool" aria-label="Zoom out" onClick={() => map.zoomOut()}>
@@ -310,7 +316,7 @@ function MapPicture({
 }
 
 /** The loading and failed frames (mockup december/01, frames 5 and 6), in place of the picture. */
-function MapWait({ load, onRetry, failedNote }: { load: 'loading' | 'failed'; onRetry: () => void; failedNote: string }) {
+export function MapWait({ load, onRetry, failedNote }: { load: 'loading' | 'failed'; onRetry: () => void; failedNote: string }) {
   if (load === 'loading')
     return (
       <div className="map-wait" role="status" aria-busy="true">
@@ -332,7 +338,7 @@ function MapWait({ load, onRetry, failedNote }: { load: 'loading' | 'failed'; on
 }
 
 /** The picture's load: loading until the picture has come (or the caller has none yet), ready, or failed. */
-function useLoad(source: MapSource, onRetry?: () => void) {
+export function useLoad(source: MapSource, onRetry?: () => void) {
   const [load, setLoad] = useState<Load>('loading');
   const [attempt, setAttempt] = useState(0);
   // A new address starts loading again (set while drawing, so the old address's state never shows for the new one).
@@ -350,7 +356,7 @@ function useLoad(source: MapSource, onRetry?: () => void) {
   return { load, shown, setLoad, attempt, retry };
 }
 
-const FAILED_NOTE = 'Everything else about the place still works: the locations are in the list.';
+export const FAILED_NOTE = 'Everything else about the place still works: the locations are in the list.';
 
 /**
  * The map card (mc-44, mc-44a; mockup december/01 frames 14 and 14c): the picture alone, fitted to the card's width
@@ -489,26 +495,7 @@ export function MapPopup({
     latest.current = map;
   });
 
-  // The keys (M5): + and − zoom about the middle, the arrows move, 0 is Fit. Not while a field or the key has them.
-  useEffect(() => {
-    if (preview || shown !== 'ready') return;
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      // In the key (FX3-6) the arrows scroll its rows, as in any list: the map keeps still.
-      if (target?.closest?.('.map-key')) return;
-      const m = latest.current;
-      const action = mapKeyAction(event.key, m.frame, { ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey });
-      if (!action) return;
-      event.preventDefault();
-      if (action.kind === 'in') m.zoomIn();
-      else if (action.kind === 'out') m.zoomOut();
-      else if (action.kind === 'fit') m.toFit();
-      else m.moveBy(action.dx, action.dy);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [preview, shown]);
+  useMapKeys(latest, !preview && shown === 'ready');
 
   return (
     <Dialog label="The map" over={place} picture preview={preview} onClose={onClose} headAction={headTools}>
@@ -528,26 +515,59 @@ export function MapPopup({
       {shown === 'ready' && (
         <div className="map-popup__foot">
           <span className="map-popup__say">{say}</span>
-          <div className="map-popup__zoom" role="group" aria-label="Zoom">
-            <span className="map-popup__percent" aria-live="polite">
-              {zoomPercent(map.view)}
-            </span>
-            <Magnifiers map={map} />
-            <button type="button" className="button-secondary button-secondary--small" aria-pressed={map.fitted} onClick={map.toFit}>
-              Fit
-            </button>
-          </div>
+          <MapZoom map={map} />
         </div>
       )}
     </Dialog>
   );
 }
 
+/** The pop-up's zoom (mc-43a): the figure, zoom out, zoom in, then Fit (pressed when fitted). The big map's foot too. */
+export function MapZoom({ map }: { map: MapViewState }) {
+  return (
+    <div className="map-popup__zoom" role="group" aria-label="Zoom">
+      <span className="map-popup__percent" aria-live="polite">
+        {zoomPercent(map.view)}
+      </span>
+      <Magnifiers map={map} />
+      <button type="button" className="button-secondary button-secondary--small" aria-pressed={map.fitted} onClick={map.toFit}>
+        Fit
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The keys (M5): + and − zoom about the middle, the arrows move, 0 is Fit, while `on`. Not while a field or the key has
+ * them. Shared by the map pop-up and the big map (fix line 1 of the PR 972 review).
+ */
+export function useMapKeys(latest: { readonly current: ReturnType<typeof useMapView> }, on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      // In the key (FX3-6) the arrows scroll its rows, as in any list: the map keeps still.
+      if (target?.closest?.('.map-key')) return;
+      const m = latest.current;
+      const action = mapKeyAction(event.key, m.frame, { ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey });
+      if (!action) return;
+      event.preventDefault();
+      if (action.kind === 'in') m.zoomIn();
+      else if (action.kind === 'out') m.zoomOut();
+      else if (action.kind === 'fit') m.toFit();
+      else m.moveBy(action.dx, action.dy);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [latest, on]);
+}
+
 /**
  * The map's key (FX3-6, fx3-6; frame 77-C1): "Key", then one row a place, its number and the app's full stop, then its
  * name. Words only: nothing in it is tapped. It takes the keyboard's focus to scroll; the arrows then leave the map be.
  */
-function MapKey({ rows }: { rows: readonly MapKeyRow[] }) {
+export function MapKey({ rows }: { rows: readonly MapKeyRow[] }) {
   const heading = useId();
   return (
     // Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable): beside the map it scrolls
@@ -610,8 +630,12 @@ export function MapWanted({
             {sendingWords}
           </p>
         ) : (
-          <button type="button" className="button-secondary button-secondary--small" onClick={onAdd}>
-            {addLabel}
+          // #1133 C-22 (Francis, 2026-12-19): the easel at the left of the words; "or choose a file" stays the retry's quiet
+          // second way (fl-1), with no icon. With the icon the drawn words drop the "+" (as #1133 B, I1); the name a screen
+          // reader says keeps it ("+ Map").
+          <button type="button" className="button-secondary button-secondary--small" aria-label={addLabel} onClick={onAdd}>
+            <Icon name="easel" size={20} />
+            {addLabel.replace(/^\+ /, '')}
           </button>
         )}
         {!sending && onChoose && (
@@ -621,5 +645,113 @@ export function MapWanted({
         )}
       </span>
     </div>
+  );
+}
+
+/**
+ * A level's map file (dungeon-maps DM1, P-10; frame 82-7, approved 2026-12-10, redrawn 17 Dec): where the level's map
+ * stands while the pack names a VTT file the level hasn't kept a grid from. A tile: "This level's map file", ⓘ at the
+ * right with the pack's file named behind it, and "Add the map file" across the tile, the easel at its left; while the
+ * file is read and sent, one line in the button's place (finding 7 of the PR 972 review).
+ */
+export function LevelFileTile({ file, sending, sendingWords = 'Adding the map…', onAdd }: { file: string; sending: boolean; sendingWords?: string; onAdd: () => void }) {
+  const [info, setInfo] = useState(false);
+  return (
+    <div className="level-file">
+      <span className="level-file__head">
+        <b>This level’s map file</b>
+        <InfoButton label="this level’s map file" onOpen={() => setInfo(true)} />
+      </span>
+      {sending ? (
+        <p className="level-file__sending" role="status">
+          {sendingWords}
+        </p>
+      ) : (
+        <button type="button" className="button-secondary button-secondary--small level-file__add" onClick={onAdd}>
+          <Icon name="easel" size={20} />
+          Add the map file
+        </button>
+      )}
+      {info && (
+        <Dialog label="This level’s map file" onClose={() => setInfo(false)}>
+          <p>The pack names {file}. Add it once from this device; it stays with the campaign.</p>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What a picked map file holds (frame 82-7, redrawn 17 Dec), before it is kept: over the title, the file's name. A file
+ * with a grid: "What the file holds", its lines, ⓘ at the right with the note behind it, then one `ButtonGroup`,
+ * "Pick another file" (refresh) and "Use this map" (the accent, a tick), with ✕. A picture with no grid: "This file has
+ * no grid", its line behind an ⓘ (#1133 C-58), then "Pick another file" and "Use it as a picture" (the easel), no ✕ (as 82-7 draws it; Escape
+ * and a tap outside still close it).
+ */
+export function LevelFileFound({
+  fileName,
+  found,
+  onPickAnother,
+  onUse,
+  onClose,
+}: {
+  fileName: string;
+  found: { kind: 'map'; lines: readonly string[]; rooms: boolean } | { kind: 'picture' };
+  onPickAnother: () => void;
+  onUse: () => void;
+  onClose: () => void;
+}) {
+  const [info, setInfo] = useState(false);
+  const pickAnother = (
+    <button type="button" className="button-secondary" onClick={onPickAnother}>
+      <Icon name="refresh" size={20} />
+      Pick another file
+    </button>
+  );
+  if (found.kind === 'picture')
+    return (
+      <Dialog label="This file has no grid" over={fileName} onClose={onClose} noClose plainTitle>
+        {/* #1133 C-58 (Francis, 2026-12-19): the line behind an ⓘ, in the place the map's own ⓘ stands. */}
+        <span className="level-file__info">
+          <InfoWords title="Use it as a picture" words={PICTURE_ONLY_WORDS} />
+        </span>
+        <div className="dialog__actions">
+          <ButtonGroup>
+            {pickAnother}
+            <button type="button" className="button-secondary" onClick={onUse}>
+              <Icon name="easel" size={20} />
+              Use it as a picture
+            </button>
+          </ButtonGroup>
+        </div>
+      </Dialog>
+    );
+  return (
+    <Dialog label="What the file holds" over={fileName} onClose={onClose} plainTitle>
+      <ul className="level-file__found">
+        {found.lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <span className="level-file__info">
+        <InfoButton label="what happens next" onOpen={() => setInfo(true)} />
+      </span>
+      <div className="dialog__actions">
+        <ButtonGroup>
+          {pickAnother}
+          <button type="button" className="button-primary" onClick={onUse}>
+            <Icon name="check-mark" size={20} />
+            Use this map
+          </button>
+        </ButtonGroup>
+      </div>
+      {info && (
+        <Dialog label="What happens next" onClose={() => setInfo(false)}>
+          <p>
+            {found.rooms ? 'The pack’s room numbers sit on the map’s squares. ' : ''}Nothing reaches players until the party explores or you reveal.
+          </p>
+        </Dialog>
+      )}
+    </Dialog>
   );
 }

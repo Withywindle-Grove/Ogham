@@ -210,6 +210,8 @@ export const sendMessages = defineCommand({
   name: 'message.send',
   log: 'simple',
   describe: sendSentence,
+  // Undo marks the messages it made undone (M5 step 11; M5b g4); the database lists it in public.undoable_makings.
+  undo: ['making'],
   target: (input: { campaignId: string; to: { id: string; ownerUserId: string }[]; draft: Draft }) => ({
     campaignId: input.campaignId,
     attaching: input.draft.attachment !== null,

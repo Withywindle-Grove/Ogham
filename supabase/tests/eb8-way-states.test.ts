@@ -15,7 +15,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { UNDOABLE_MAKINGS, undoChange } from '../../src/core/undo.ts';
+import { undoChange } from '../../src/core/undo.ts';
 import { openRoutes } from '../../src/modules/expedition/moveOnWays.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
 import { moveOn, openWay, type MoveOnInput } from '../../src/modules/expedition/placeMove.ts';
@@ -248,10 +248,10 @@ describe('locks and ways that open (EB8)', () => {
     });
 
     it('the logged command and its making match the app’s', async () => {
-      // Purpose: way.open is logged Simple and the GM's, and its Undo marks its row undone, as src/core/undo.ts says.
+      // Purpose: way.open is logged Simple and the GM's, and its Undo marks its row undone, as the registry's lists say.
       expect(must(await world.admin.from('logged_commands').select('name, level, gm_only').eq('name', 'way.open'))).toEqual([{ name: 'way.open', level: 'simple', gm_only: true }]);
       expect(must(await world.admin.from('undoable_makings').select('name').eq('name', 'way.open'))).toEqual([{ name: 'way.open' }]);
-      expect(UNDOABLE_MAKINGS).toContain('way.open');
+      expect(registry.undoKinds().makings).toContain('way.open');
     });
   });
 });

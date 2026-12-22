@@ -1,0 +1,400 @@
+// The level-up preview (the level-up loop, LU11, #833; spec docs/specs/level-up-loop.md, "The level-up preview" and
+// "The screens", LU11; rulings lu-20 to lu-27; page 75, frames 75-E1, E2, E3, RA and P2, approved 2026-12-08):
+// a whole-screen sheet, as Share party XP and Prepare are built. Left: Hit points (dice entry A: the Roll row, then the
+// average stepper opening on the average and saying so; or the set gain and why), and What changes as a book table, old
+// to new, with its source. Right: Abilities and traits as the Player tab's rows, marked New or Changed, each with Read;
+// Choices as rows opening creation's pickers (LU8), keeping the pick; "Read your class's level rules ›". The foot says
+// what is left; Confirm level N stays tappable (hard rule 10): with something left it says what, and when everything is
+// made it hands the picks to `onConfirm`, or, with no command to run, says in a pop-up that it comes next.
+//   LevelUpSheet: the sheet for one level, from the reader's preview and the pickers' data.
+//   LevelUpPreview: the sheet for a character in a campaign's setting, one level after another (story 69). With
+//     `taking` (LU12b, #834; lu-25, lu-26, lu-31, lu-32; frame 75-F1) Confirm runs `level.confirm` in one request; its
+//     toast's Undo is the player's one undo of the level; a level undone reopens with its earlier picks. The level is
+//     the character's next as the preview opens, kept while it is open (it closes if the level moves elsewhere), and
+//     Confirm closes back to the notice, so a second level waiting goes through the gate again (review of #1049,
+//     Important 1); a trait-list pick goes into its sheet field (#1352); the garb reached goes in the pack (#1329).
+// Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877).
+import { useEffect, useMemo, useState } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { undoLatest } from '../core/undo.ts';
+import { confirmLevel, type LevellingCharacter } from '../modules/characters/levelUpData.ts';
+import { diceRange } from '../modules/characters/creationRules.ts';
+import { previewFootWords, type LevelUpPreview as Preview, type PreviewAbility, type PreviewChoice } from '../modules/characters/levelUpPreview.ts';
+import { classEntry } from '../modules/characters/listEntries.ts';
+import { hpAskLine, hpAverageLine, hpFromRoll, hpWorkedLine } from '../modules/characters/whoTheyAre.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { packAndPage } from '../modules/library/sourceTitles.ts';
+import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
+import type { FieldDefinition } from '../modules/characters/fields.ts';
+import { layoutHints, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { AVERAGE_LINE, AverageStepper, BookTable, EntryPanel } from '../ui/creation.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { dieOf, RollRow } from '../ui/dice.tsx';
+import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
+import { ListRow, RowList } from '../ui/parts.tsx';
+import { Embers } from '../ui/Embers.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import { useRefusal } from '../ui/refusal.tsx';
+import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
+import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
+import { campaignChoices } from './weaponSetup.ts';
+import { registry } from './services.ts';
+import { whyNotUndone } from './undoWords.ts';
+import { ChoicePicker, levelUpFor, type LevelUpCharacter, type LevelUpPickers, type LevelUpPicks } from './levelUpPickers.tsx';
+import { madeSub, madeWords, ReadAbility } from './levelUpPreviewParts.tsx';
+import './LevelUpPreview.css';
+
+export type { LevelUpCharacter, LevelUpPicks, LevelUpPickers } from './levelUpPickers.tsx';
+
+/** What Confirm says once everything is made where no command can run (the gallery; hard rule 10: tappable, says why). */
+export const CONFIRM_LATER = { title: 'Confirm comes next', why: 'Taking the level from here is on its way. Your picks are made; until then the level waits here, and nothing is lost.' };
+
+const NO_LEVEL_PICKS = (preview: Preview): LevelUpPicks => ({
+  hp: { text: preview.hp.kind === 'roll' ? String(preview.hp.average) : '', touched: false },
+  traits: {},
+  spells: [],
+  cantrips: [],
+  expertise: null,
+});
+
+/** The sheet for one level (75-E1 to E3, P2). `preview` (the gallery's): drawn in place. */
+export function LevelUpSheet({
+  name,
+  preview,
+  pickers,
+  initial,
+  sourceOf,
+  onRules,
+  onConfirm,
+  onClose,
+  drawn = false,
+}: {
+  name: string;
+  preview: Preview;
+  pickers: LevelUpPickers;
+  /** The picks to open with (Undo reopens the preview with the earlier picks, lu-31); left out, none. */
+  initial?: LevelUpPicks;
+  /** A source ("p. 20") as its pack and page ("Fen sample, p. 20"); null when it can't say. */
+  sourceOf: (source: string | null) => string | null;
+  /** "Read your class's level rules ›" (lu-21): the class's entry; left out, no link. */
+  onRules?: () => void;
+  /**
+   * Confirm with every choice made: hands the picks on, with each choice's words as made (LU12b). Left out, Confirm
+   * says it comes next. A refusal it answers with (the database's reason) is said in the pop-up from Confirm (92-8).
+   */
+  onConfirm?: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => void | Promise<string | null>;
+  onClose: () => void;
+  drawn?: boolean;
+}) {
+  // A limit the stepper meets says why from the tapped − or + (92-8), as creation's does.
+  const { tip, refuse, failed } = useRefusal();
+  const blocked = useBlockedSheet();
+  const [picks, setPicks] = useState<LevelUpPicks>(() => initial ?? NO_LEVEL_PICKS(preview));
+  const [reading, setReading] = useState<PreviewAbility | null>(null);
+  const [picking, setPicking] = useState<PreviewChoice | null>(null);
+  const spellName = (id: string) => [...(pickers.spellPlan?.learned.flatMap((g) => g.options) ?? []), ...(pickers.cantripPlan?.cantrips?.options ?? [])].find((o) => o.id === id)?.name ?? id;
+  const { to, hp } = preview;
+  const made = preview.choices.map((c) => madeWords(c, picks, pickers, spellName));
+  const choicesLeft = made.filter((m) => m === null).length;
+  const rollLeft = hp.kind === 'roll' && (!picks.hp.touched || hpFromRoll(picks.hp.text, hp.rule) === null);
+  const say = previewFootWords({ rollLeft, choicesLeft });
+  const ready = !rollLeft && choicesLeft === 0;
+  const source = sourceOf(preview.source);
+
+  const setHp = (text: string) => setPicks((p) => ({ ...p, hp: { text, touched: true } }));
+  const gained = hp.kind === 'roll' ? (hpFromRoll(picks.hp.text, hp.rule) ?? null) : null;
+  const hpLine = (before: number | null, after: number | null) => (before === null || after === null ? null : `Hit points ${before} → ${after}`);
+
+  const hitPoints =
+    hp.kind === 'roll' ? (
+      <>
+        <RollRow die={dieOf(hp.rule.dice)}>{hpAskLine(hp.rule)}</RollRow>
+        <div className="level-up__roll">
+          <AverageStepper
+            id={`level-up-hp-${to}`}
+            label="Hit points rolled"
+            text={picks.hp.text}
+            touched={picks.hp.touched}
+            caption={hpWorkedLine(picks.hp.text, hp.rule)}
+            untouchedLine={[`${AVERAGE_LINE}. Type what you rolled.`, hpAverageLine(hp.average, hp.rule)].filter(Boolean).join(' ')}
+            onChange={setHp}
+            onStep={(by) => {
+              const range = diceRange(hp.rule.dice) ?? { min: 1, max: 999 };
+              const now = /^\s*\d+\s*$/.test(picks.hp.text) ? Number(picks.hp.text.trim()) : hp.average;
+              const next = now + by;
+              if (next < range.min || next > range.max) return refuse(`${hp.rule.dice} gives ${range.min}–${range.max}.`);
+              setHp(String(next));
+            }}
+          />
+        </div>
+        {hpLine(hp.before, hp.before === null ? null : hp.before + (gained ?? hpFromRoll(String(hp.average), hp.rule) ?? 0)) && (
+          <p className="level-up__quiet">{hpLine(hp.before, hp.before === null ? null : hp.before + (gained ?? hpFromRoll(String(hp.average), hp.rule) ?? 0))}</p>
+        )}
+      </>
+    ) : hp.kind === 'set' ? (
+      <p className="reading level-up__set">
+        {`+${hp.gain} ${hp.gain === 1 ? 'hit point' : 'hit points'}, no roll: from level ${hp.fromLevel} your class gains a set number.`}
+        {hpLine(hp.before, hp.after) ? ` ${hpLine(hp.before, hp.after)}` : ''}
+      </p>
+    ) : (
+      <p className="reading level-up__set">Your class names no hit die: your GM gives the hit points for this level.</p>
+    );
+
+  const left = (
+    <div className="level-up__col">
+      <section className="level-up__group" aria-labelledby={`level-up-hp-head-${to}`}>
+        <h3 id={`level-up-hp-head-${to}`} className="level-up__heading">
+          Hit points
+        </h3>
+        {hitPoints}
+      </section>
+      <section className="level-up__group" aria-label={`What changes at level ${to}`}>
+        {preview.changes.length > 0 ? (
+          <BookTable title={`What changes at level ${to}`} head={['What', 'Now', `Level ${to}`]} rows={preview.changes.map((c) => [c.what, c.now, c.then])} wordsColumn={0} titleStart />
+        ) : (
+          <p className="reading">{`No figure on your sheet changes at level ${to}.`}</p>
+        )}
+        {source && <InfoWords title={RULE_SOURCE_TITLE} words={`From your setting: ${source}`} end />}
+      </section>
+    </div>
+  );
+
+  const abilityRow = (a: PreviewAbility) => {
+    const usesWords = a.uses ? `${a.uses.count} of ${a.uses.count}${a.uses.per ? `, back each ${a.uses.per}` : ''}` : '';
+    const sub = a.sub || [usesWords, a.note].filter(Boolean).join('. ');
+    return (
+      <ListRow
+        key={a.key}
+        title={
+          <>
+            {a.name} <span className="level-up__tag">{a.tag}</span>
+          </>
+        }
+        sub={
+          a.uses && !a.sub ? (
+            <>
+              <Embers left={a.uses.count} spent={0} kind="plain" /> {sub}
+            </>
+          ) : (
+            sub
+          )
+        }
+        {...(a.change ? { value: a.change } : {})}
+        onOpen={() => setReading(a)}
+        openLabel={`${a.name}, ${a.tag.toLowerCase()}${a.change ? `, ${a.change}` : ''}`}
+        action="Read"
+        actionLabel={`Read ${a.name}`}
+        onAction={() => setReading(a)}
+      />
+    );
+  };
+
+  const right = (
+    <div className="level-up__col">
+      <section className="level-up__group" aria-labelledby={`level-up-abilities-${to}`}>
+        <h3 id={`level-up-abilities-${to}`} className="level-up__heading">
+          Abilities and traits
+        </h3>
+        {preview.abilities.length > 0 ? <RowList>{preview.abilities.map(abilityRow)}</RowList> : <p className="reading">{`Nothing new at level ${to}.`}</p>}
+      </section>
+      <section className="level-up__group" aria-labelledby={`level-up-choices-${to}`}>
+        <h3 id={`level-up-choices-${to}`} className="level-up__heading">
+          Choices <span className="level-up__say">{preview.choices.length === 0 ? 'none at this level' : `${preview.choices.length - choicesLeft} of ${preview.choices.length} made`}</span>
+        </h3>
+        {preview.choices.length > 0 ? (
+          <RowList>
+            {preview.choices.map((c, i) => (
+              <ListRow key={c.key} title={made[i] ?? c.name} sub={made[i] ? madeSub(c, picks, pickers) : c.sub} value={made[i] ? 'Change' : 'Choose'} onOpen={() => setPicking(c)} openLabel={`${made[i] ?? c.name}, ${made[i] ? 'change' : 'choose'}`} />
+            ))}
+          </RowList>
+        ) : (
+          <p className="reading level-up__quiet">{`Nothing to choose at level ${to}.`}</p>
+        )}
+        {onRules && (
+          <button type="button" className="button-quiet level-up__rules" onClick={onRules}>
+            Read your class’s level rules ›
+          </button>
+        )}
+      </section>
+    </div>
+  );
+
+  // Confirm's refusals (what is left, the database's, no command yet) are said from Confirm itself (92-8; #1406).
+  const confirm = async (button: Element) => {
+    if (!ready) return blocked.explain('Not ready yet', `${say}. Every choice is made before the level is taken. Close this to come back later: level ${to} keeps waiting.`, button);
+    if (!onConfirm) return blocked.explain(CONFIRM_LATER.title, CONFIRM_LATER.why, button);
+    const refused = await onConfirm(picks, made, { rollLeft, choicesLeft });
+    if (refused) failed(refused, button);
+  };
+
+  return (
+    <Dialog label={`${name} reaches level ${to}`} full onClose={onClose} preview={drawn}>
+      <div className="level-up">
+        <div className="level-up__cols">
+          {left}
+          {right}
+        </div>
+        <div className="level-up__foot">
+          <span className="level-up__foot-say">{say}</span>
+          <button type="button" className="button-primary" onClick={(event) => void confirm(event.currentTarget)}>
+            {`Confirm level ${to}`}
+          </button>
+        </div>
+      </div>
+      {/* Pop-ups opened from the sheet keep their own form (CLAUDE.md; #864, #877). */}
+      <SheetScope.Provider value={false}>
+        {blocked.sheet}
+        {tip}
+        {reading && <ReadAbility ability={reading} source={reading.from === 'garb' ? null : source} onClose={() => setReading(null)} />}
+        {picking && (
+          <ChoicePicker
+            choice={picking}
+            level={to}
+            picks={picks}
+            pickers={pickers}
+            onPicks={(next) => {
+              setPicks(next);
+              setPicking(null);
+            }}
+            onClose={() => setPicking(null)}
+          />
+        )}
+      </SheetScope.Provider>
+    </Dialog>
+  );
+}
+
+/**
+ * The preview for a character. With `taking`: the character's next level as it opens (closing if it moves); Confirm takes it
+ * and closes, back to the notice, whose gate reads the next level afresh once the character has reloaded (a second
+ * level behind training waits for it; review of #1049, Important 1). Without (the gallery): one level after another
+ * (story 69), each level's picks handed to `onConfirm`. Closing keeps every level waiting (lu-25).
+ */
+export function LevelUpPreview({
+  setting,
+  character,
+  levels,
+  taking,
+  onConfirm,
+  onClose,
+}: {
+  setting: CampaignSetting;
+  character: LevelUpCharacter;
+  /** The levels waiting, in order (`levelsWaiting`). */
+  levels: readonly number[];
+  /**
+   * Who takes the level, and how (LU12b): Confirm runs `level.confirm` and shows its toast with Undo. Left out
+   * (the gallery), Confirm hands the picks to `onConfirm`, or says it comes next.
+   */
+  taking?: {
+    db: Db;
+    user: CurrentUser;
+    who: LevellingCharacter;
+    /** The campaign's sheet fields: the one that keeps a trait list gets the level's pick (#1352). Left out, none. */
+    fieldDefs?: readonly FieldDefinition[];
+    /** Every need of the level's gate is met (`LevelGateRead.ready`); the command refuses otherwise (lu-25). */
+    needsMet: boolean;
+    /** Told the level taken once Confirm has run, and null when its toast's Undo is tapped (the notice holds it meanwhile). */
+    onTaken?: (level: number | null) => void;
+  };
+  onConfirm?: (level: number, picks: LevelUpPicks) => void;
+  onClose: () => void;
+}) {
+  // The gallery's place in its list of levels; with `taking` the level is the character's own next.
+  const [step, setStep] = useState(0);
+  // With `taking`, the level is pinned as the preview opens (review of #1049 delta, nit 1).
+  const [pinned] = useState(character.level + 1);
+  const moved = !!taking && character.level + 1 !== pinned;
+  const [rules, setRules] = useState(false);
+  // The trainings allowed and the undone records (lu-31), read once as the preview opens; until then, none.
+  const [read, setRead] = useState<LevelTaking | null>(taking ? null : NO_TAKING);
+  const toast = useToast();
+  const db = taking?.db;
+  const actorId = taking?.who.id;
+  useEffect(() => {
+    if (!db || !actorId) return;
+    let current = true;
+    void loadLevelTaking(db, actorId).then(
+      (found) => current && setRead(found ?? NO_TAKING),
+      () => current && setRead(NO_TAKING),
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, actorId]);
+  // The character's level moved while open (taken on another device, or undone): close, back to the notice.
+  useEffect(() => {
+    if (moved) onClose();
+  }, [moved, onClose]);
+  const to = taking ? pinned : levels[step];
+  const built = useMemo(() => (to === undefined ? null : levelUpFor(setting, character, to)), [setting, character, to]);
+  if (!built || to === undefined || !read || moved) return null;
+  const earlier = read.undoneFor(to);
+  const next = () => (step + 1 < levels.length ? setStep(step + 1) : onClose());
+  // Confirm (lu-26): one request; the sheet closes, so its toast with Undo stays (lu-32; 92-9; #1406), and an Undo
+  // refused later keeps its error toast (92-10). Refused, the sheet stays and the reason goes to Confirm's pop-up.
+  const take = taking
+    ? async (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => {
+        const preview = built.preview;
+        const gains = levelGains(preview, made);
+        const steps = traitSteps([...(taking.fieldDefs ?? [])], traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });
+        const figures = traitFields(steps, character.fields, picks.traits);
+        const garb = levelGarbOf(preview, setting.items ?? []);
+        const input = levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures, garb, left: { ...foot, needsMet: taking.needsMet } });
+        const done = await runCommand(registry, taking.db, taking.user, confirmLevel, input);
+        // Refused (lu-25): the sheet stays, and the reason is said from Confirm (92-8; #1406).
+        if (!done.ok) return done.message;
+        taking.onTaken?.(to);
+        const before = preview.hp.kind === 'none' ? null : preview.hp.before;
+        const words = levelToastWords(character.name, to, hpChangeWords(before, hpGainOf(preview, picks).gain), levelToastGains(preview, made));
+        toast({
+          text: words,
+          onUndo: () => {
+            taking.onTaken?.(null);
+            void undoLatest(registry, taking.db, taking.user, taking.who.campaignId, confirmLevel.name, done.target ?? null).then((undone) => {
+              const why = whyNotUndone(undone);
+              if (why) toast({ text: why, error: true });
+            });
+          },
+        });
+        // Back to the notice: the next level, if one waits, goes through its gate there (Important 1).
+        onClose();
+        return null;
+      }
+    : null;
+  const klassPack = entryByRef(setting.all, 'class', character.classRef)?.packId;
+  const packName = klassPack ? (setting.packs.find((p) => p.packId === klassPack)?.shortName ?? setting.packs.find((p) => p.packId === klassPack)?.name ?? '') : '';
+  const sourceOf = (source: string | null) => (source ? (packName ? packAndPage(packName, source) : source) : null);
+  const entry = rules ? classEntry(built.entryCtx, character.classRef) : null;
+  return (
+    <>
+      <LevelUpSheet
+        key={to}
+        name={character.name}
+        preview={built.preview}
+        pickers={built.pickers}
+        {...(earlier ? { initial: picksOfRecord(earlier, built.preview) } : {})}
+        sourceOf={sourceOf}
+        {...(character.classRef ? { onRules: () => setRules(true) } : {})}
+        {...(take
+          ? { onConfirm: (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => take(picks, made, foot) }
+          : onConfirm
+            ? {
+                onConfirm: (picks: LevelUpPicks) => {
+                  onConfirm(to, picks);
+                  next();
+                },
+              }
+            : {})}
+        onClose={onClose}
+      />
+      {entry && (
+        <SheetScope.Provider value={false}>
+          <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setRules(false)} backLabel="Got it" asSheet />
+        </SheetScope.Provider>
+      )}
+    </>
+  );
+}

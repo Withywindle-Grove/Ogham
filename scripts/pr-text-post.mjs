@@ -15,7 +15,11 @@
 //   dropped (the harness adds one after each post). The file's "Not done" [ticket] items must name their filed issue
 //   first, "[ticket] #<n>: …" (findUnfiledTickets; retro of the clock-step loop, finding 5). A gallery line with
 //   words that are neither picture names nor "none" is refused, never joined into "none". The joined body above its footer lines is scanned (the footer
-//   lines are already on GitHub, and there are two of them: the attribution and the harness's), then all is posted.
+//   lines are already on GitHub, and there are two of them: the attribution and the harness's) for what holds for a
+//   whole body (a local path, a private name, a second gallery line or footer: BODY_WIDE_KINDS), and the appended file
+//   for every rule; a section's shape rules (departures, Screens affected, Not done tags) are not run again on the
+//   sections already posted, since a rule added later would refuse them (retro of the level-up loop, finding 4).
+//   Then all is posted.
 //   Each item under the file's "⚑ for Francis" heading (a ticket's "### 5."), "None." aside, is copied by its first
 //   line (cut at 200 characters) into one list at the top, "## Open flags", made just before the body's first "##"
 //   or extended where it stands, each line led by the heading: "- <heading>: <flag>"; a line already there is not
@@ -37,7 +41,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ANNOUNCE_LINE, PICTURE, announcedPictures } from './ci-redraws.mjs';
-import { findUnfiledTickets, formatProblem, isFooterLine, loadNames, scanText } from './pr-text-scan.mjs';
+import { BODY_WIDE_KINDS, findUnfiledTickets, formatProblem, isFooterLine, loadNames, scanText } from './pr-text-scan.mjs';
 
 const USAGE = 'Usage: npm run pr-text:post -- <number> <file> [--append <heading> [--full] | --replace]   (the file must exist)';
 
@@ -202,11 +206,11 @@ function appendParts(body, heading, text, shown = text) {
 }
 
 /**
- * The sections a ticket's summary keeps (a heading, other than the title, whose words name one). Not done, Manual
+ * The sections a ticket's summary keeps (a heading, other than the title, whose words name one). Not done, Frames (the review brief copies it), Manual
  * checks and Migrations stay because REVIEW.md, docs/testing.md (rvw-12) and the driver read them in the pull
  * request's own text; what goes is the long middle: What's built, Tests, One number and the commit message.
  */
-const SUMMARY_KEEPS = /Departures|⚑ for Francis|Open flags|Screens affected|Pictures|Gallery|Not done|Manual checks|Migrations/i;
+const SUMMARY_KEEPS = /Departures|Frames|⚑ for Francis|Open flags|Screens affected|Pictures|Gallery|Not done|Manual checks|Migrations/i;
 /** A heading line, as pr-text-scan.mjs reads one: Markdown, a numbered item opening in bold, or a bold line alone. */
 const ANY_HEADING = /^(?:#{1,6}\s|\d+\.\s+\*\*|\*\*[^*]+\*\*:?\s*$)/;
 /** A heading's depth: its #s, or 7 for a bold form (inside a Markdown section of any depth). */
@@ -326,7 +330,6 @@ export function run(argv, deps = {}) {
     const text = args.heading === undefined ? collapseFooters(read) : read;
     let body = text;
     let scanned = text;
-    let ownText;
     if (args.heading !== undefined) {
       const current = gh(['api', endpoint, '--jq', '.body // ""']);
       const unread = unreadGalleryLines(`${current}\n${text}`);
@@ -354,17 +357,17 @@ export function run(argv, deps = {}) {
       }
       const { main, footer } = appendParts(current, args.heading, text, shown);
       scanned = main;
-      // A summary leaves sections out of the body: the file is scanned whole as well.
-      if (shown !== text) ownText = splitFooter(text).main;
       body = footer ? `${main}\n${footer}` : main;
     }
-    const problems = [...scanText(scanned, names), ...(ownText === undefined ? [] : scanText(ownText, names))];
-    // The appended ticket text alone: its [ticket] items carry their filed issue's number (findUnfiledTickets).
-    const unfiled = args.heading === undefined ? [] : findUnfiledTickets(text);
-    if (problems.length > 0 || unfiled.length > 0) {
-      const label = args.heading === undefined ? args.file : `the joined body of #${args.number}`;
+    const appending = args.heading !== undefined;
+    // Appending: the joined body for what holds for a whole body; the file (above its own footer, which is dropped),
+    // whole or summed up, for every rule, and its [ticket] items carry their filed issue's number (findUnfiledTickets).
+    const problems = appending ? scanText(scanned, names).filter(({ kind }) => BODY_WIDE_KINDS.has(kind)) : scanText(scanned, names);
+    const fileProblems = appending ? [...scanText(splitFooter(text).main, names), ...findUnfiledTickets(text)].sort((a, b) => a.line - b.line) : [];
+    if (problems.length > 0 || fileProblems.length > 0) {
+      const label = appending ? `the joined body of #${args.number}` : args.file;
       for (const problem of problems) error(formatProblem(label, problem));
-      for (const problem of unfiled) error(formatProblem(args.file, problem));
+      for (const problem of fileProblems) error(formatProblem(args.file, problem));
       error('Fix these before posting; nothing was posted.');
       return 1;
     }

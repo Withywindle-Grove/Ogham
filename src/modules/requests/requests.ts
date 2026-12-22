@@ -5,12 +5,14 @@
 // and may withdraw it while it waits; the GM asks (Leave the dungeon's escape rolls: one per character,
 // or one for the party) and answers from Waiting for you, with Undo. Only the GM and the requester read a request
 // (everyone, when it's the party's). The answer kinds are a closed set; in M5 only Yes / No has buttons.
+import { requestAnswerSentence, requestAskSentence, requestEnterSentence, requestSendSentence, requestWithdrawSentence } from './requestLog.ts';
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { depthModifier, depthWords, type DungeonExit, type RolledExit } from '../expedition/dungeonExit.ts';
 
-export const REQUEST_KINDS = ['describe', 'escapeRoll', 'secretActivity', 'buy', 'sell', 'lodging', 'askGm', 'moveOn'] as const;
+// `training` (the level-up loop, LU10, #832; lu-17): a player asks the GM to train for a level (training.ask makes it).
+export const REQUEST_KINDS = ['describe', 'escapeRoll', 'secretActivity', 'buy', 'sell', 'lodging', 'askGm', 'moveOn', 'training'] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 export type Direction = 'playerAsks' | 'gmAsks';
 export type RequestStatus = 'waiting' | 'answered' | 'withdrawn';
@@ -275,6 +277,9 @@ export interface AskingCharacter {
 /** Send to the GM (request.send): a player's own character asks. */
 export const sendRequest = defineCommand({
   name: 'request.send',
+  // A request sent (M5 step 12): Undo marks the made request undone. The database lists it in public.undoable_makings.
+  undo: ['making'],
+  describe: requestSendSentence,
   wrote: (_input, request: Request) => ({ table: 'requests', id: request.id }),
   log: 'simple',
   target: (input: { character: AskingCharacter; kind: RequestKind; text: string; costText?: string; prompt?: Record<string, unknown>; callerId?: string | null }) => ({
@@ -305,6 +310,7 @@ export const sendRequest = defineCommand({
 /** Cancel (request.withdraw): the requester takes it back while it waits. */
 export const withdrawRequest = defineCommand({
   name: 'request.withdraw',
+  describe: requestWithdrawSentence,
   log: 'simple',
   target: (input: { request: Request }) => ({ campaignId: input.request.campaignId, requesterId: input.request.requesterId, direction: input.request.direction }),
   // A player takes back their own ask; the GM takes back what the GM asked (an escape roll). The database agrees.
@@ -319,6 +325,7 @@ export const withdrawRequest = defineCommand({
  */
 export const enterRequest = defineCommand({
   name: 'request.enter',
+  describe: requestEnterSentence,
   log: 'verbose',
   target: (input: { request: Request; entry: EscapeEntry }) => ({ campaignId: input.request.campaignId, requesterId: input.request.requesterId, direction: input.request.direction, actorId: input.request.actorId }),
   allowed: (user: CurrentUser, target: { campaignId: string; requesterId: string | null; direction?: Direction; actorId?: string | null }) =>
@@ -335,6 +342,10 @@ export const enterRequest = defineCommand({
  */
 export const answerRequest = defineCommand({
   name: 'request.answer',
+  // The GM's answer to a request may move the clock (a Describe… with a cost in turns; M5 step 12). The database lists
+  // it in public.undoable_deletions.
+  undo: ['deletion'],
+  describe: requestAnswerSentence,
   wrote: (input) => ({ table: 'requests', id: input.request.id }),
   log: 'simple',
   target: (input: { request: Request; answer: Answer; costText?: string; costSeconds?: number; activity?: SecretActivityCost }) => ({ campaignId: input.request.campaignId }),
@@ -364,6 +375,10 @@ export const answerRequest = defineCommand({
 /** Leave the dungeon (request.ask): the GM asks each character in play, or the party as one, per `who`. */
 export const askRequests = defineCommand({
   name: 'request.ask',
+  // Escape rolls asked for (M5 step 12): Undo marks the made requests undone. The database lists it in
+  // public.undoable_makings.
+  undo: ['making'],
+  describe: requestAskSentence,
   // Each character's request, or the party's one, made in one go: the first holds an event of the run, and Undo there takes back them all.
   wrote: (_input, asked: Request[]) => (asked[0] ? { table: 'requests', id: asked[0].id } : null),
   log: 'simple',

@@ -11,6 +11,7 @@ import type { ItemCopy } from '../inventory/inventory.ts';
 import { mayName, type EnteredRoll } from './activities.ts';
 import type { Activity } from './modes.ts';
 import type { GroupTarget } from './travelPlay.ts';
+import { activitySentence, undoActivitySentence } from './travelLog.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -93,6 +94,7 @@ export interface ApplyActivityInput {
 /** Done (D3, S4-8): the cost and the yield in one request, so one log line and one Undo. */
 export const applyActivity = defineCommand({
   name: 'activity.apply',
+  describe: activitySentence,
   log: 'simple',
   target: (input: ApplyActivityInput) => input.target,
   allowed: mayDoActivity,
@@ -124,6 +126,7 @@ export const applyActivity = defineCommand({
 /** Undo (D3): the run's author or the GM. */
 export const undoActivity = defineCommand({
   name: 'activity.undo',
+  describe: undoActivitySentence,
   log: 'simple',
   target: (input: { campaignId: string; runId: string; authorUserId: string | null }) => input,
   allowed: (user, target) => isMember(user, target.campaignId) && (isGm(user, target.campaignId) || target.authorUserId === user.id),

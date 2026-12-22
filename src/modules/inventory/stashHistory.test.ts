@@ -1,10 +1,11 @@
 // Who put each thing in the party stash and when, and its last in and last out (K14, pk-4), read from the log.
 // Invented names: Ash, Tam and their players, a reed chest, torches, moon opals, the Reed rules' clock.
 import { describe, expect, it } from 'vitest';
-import type { CurrentUser } from '../../core/commands.ts';
+import { createRegistry, type CurrentUser } from '../../core/commands.ts';
 import type { LogEvent } from '../../core/events.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { TimeUnits } from '../expedition/clock.ts';
+import { registerInventory } from './index.ts';
 import { moveItem, type CarrierRef } from './inventory.ts';
 import { loadStashHistory, stashHistory, whenWords, whoWords, type StashContext } from './stashHistory.ts';
 
@@ -39,10 +40,14 @@ const ev = (part: Partial<LogEvent> & { targetId: string | null }): LogEvent => 
 };
 /** The clock moved to `seconds` (from `from`). */
 const clock = (from: number, to: number): LogEvent => ev({ targetTable: 'campaign_clocks', targetId: 'clock-1', type: 'time.advance', before: { seconds: from }, after: { seconds: to } });
+// The undo lists the screen passes (StashScreen: the registry's): the split is the inventory module's (LW8).
+const registry = createRegistry();
+registerInventory(registry);
 const ctx = (over: Partial<StashContext> = {}): StashContext => ({
   stashId: STASH,
   lineIds: [],
   gmUserIds: new Set([GM]),
+  undoKinds: registry.undoKinds(),
   clock: { seconds: 2 * DAY + 100, units },
   now: '2026-11-14T12:00:00.000Z',
   ...over,
@@ -62,6 +67,21 @@ describe('in and out (pk-4)', () => {
     expect(h.moves.map((m) => [m.direction, m.eventId, m.userId])).toEqual([
       ['in', 'event-1', 'user-ash'],
       ['out', 'event-2', 'user-tam'],
+    ]);
+  });
+
+  // Purpose (#1437): a division's things leave the stash given by the one who divided (Tam's player), not taken by the
+  // ones they went to; each keeps its request, so the screen shows one line a division.
+  it('a division’s things are given by the one who divided, with its request', () => {
+    seq = 0;
+    const events = [
+      ev({ targetId: 'line-ewer', type: 'stash.divide', actorUserId: 'user-tam', requestId: 'req-div', before: { actor_id: null, location_id: STASH }, after: { actor_id: ASH, location_id: null } }),
+      ev({ targetId: 'line-opal', type: 'stash.divide', actorUserId: 'user-tam', requestId: 'req-div', before: { actor_id: null, location_id: STASH }, after: { actor_id: TAM, location_id: null } }),
+    ];
+    const h = stashHistory(events, ctx());
+    expect(h.moves.map((m) => [m.lineId, m.direction, m.who, m.userId, m.requestId, m.type])).toEqual([
+      ['line-ewer', 'out', { gm: false, characterId: null }, 'user-tam', 'req-div', 'stash.divide'],
+      ['line-opal', 'out', { gm: false, characterId: null }, 'user-tam', 'req-div', 'stash.divide'],
     ]);
   });
 
@@ -300,7 +320,7 @@ describe('the read, page by page', () => {
     };
     const rows = log.map((e) => ({ id: e.id, seq: e.seq, type: e.type, level: 'simple', actor_user_id: e.actorUserId, target_table: e.targetTable, target_id: e.targetId, before: e.before, after: e.after, fiat: false, reason: null, reverts_event_id: null, request_id: null, created_at: e.createdAt }));
     const db = { from: (table: string) => query(table === 'events' ? rows : [{ user_id: GM, base_role: 'gm' }]) } as unknown as Parameters<typeof loadStashHistory>[0];
-    const h = await loadStashHistory(db, 'campaign-1', { stashId: STASH, lineIds: ['line-2499'], clock: null, now: '2026-11-14T12:00:00.000Z' });
+    const h = await loadStashHistory(db, 'campaign-1', { stashId: STASH, lineIds: ['line-2499'], undoKinds: registry.undoKinds(), clock: null, now: '2026-11-14T12:00:00.000Z' });
     expect(asked.length).toBeGreaterThan(2);
     expect(h?.lastIn).toMatchObject({ lineId: 'line-2499' });
     expect(h?.rows.get('line-2499')).toMatchObject({ who: { gm: false, characterId: ASH } });
@@ -337,7 +357,7 @@ describe('through the stand-in database, as a player', () => {
     const take = await moveItem.run(world.db, as(tamPlayer), { line: { id: 'line-torches', carrier: carrier(null, null) }, to: carrier(tam, tamPlayer), qty: 2, of: 6 });
     expect(take.ok).toBe(true);
 
-    const h = await loadStashHistory(world.db, campaign, { stashId: stash, lineIds: ['line-torches'], clock: null, now: new Date().toISOString() });
+    const h = await loadStashHistory(world.db, campaign, { stashId: stash, lineIds: ['line-torches'], undoKinds: registry.undoKinds(), clock: null, now: new Date().toISOString() });
     expect(h).not.toBeNull();
     expect(whoWords(h!.rows.get('line-torches')!.who, new Map([[ash, 'Ash'], [tam, 'Tam']]))).toBe('Ash');
     expect(h!.lastOut).toMatchObject({ qty: 2, name: 'Torches' });
@@ -356,7 +376,7 @@ describe('through the stand-in database, as a player', () => {
     world.signInAs(tamPlayer);
     const own = await world.db.from('events').select('id').eq('campaign_id', campaign).in('target_table', ['inventory_lines']);
     expect(own.data).toEqual([]);
-    const h = await loadStashHistory(world.db, campaign, { stashId: stash, lineIds: ['line-torches'], clock: null, now: new Date().toISOString() });
+    const h = await loadStashHistory(world.db, campaign, { stashId: stash, lineIds: ['line-torches'], undoKinds: registry.undoKinds(), clock: null, now: new Date().toISOString() });
     expect(h).toEqual({ rows: new Map(), lastIn: null, lastOut: null, moves: [] });
   });
 });

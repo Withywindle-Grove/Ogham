@@ -1,6 +1,7 @@
 /* The single top row: back link left, Log and ⋯ right. Spans every column of a two-pane screen. It stays at the
-   top as you scroll (2026-10-23): the screen's title below it scrolls away, the row itself never changes height,
-   so the page doesn't jump. Its background reaches the page's side margins so nothing shows beside it, and it
+   top as you scroll (2026-10-23); it slides away on a scroll down and comes back on a scroll up (#1461,
+   below). The screen's title below it scrolls away; the row itself never changes height, so the page doesn't jump.
+   Its background reaches the page's side margins so nothing shows beside it, and it
    clears the iPhone's notch and status bar. TopRow.tsx keeps --top-row-h at its height for whatever sticks below
    it. Nothing here may clip: the ⋯ menu and the log open from inside the row. */
 
@@ -17,6 +18,36 @@
   align-items: center;
   column-gap: var(--gap);
   min-width: 0;
+}
+
+/* The row slides away on a scroll down and comes back on a scroll up (#1461, topRowAway.ts), on every screen but the
+   GM's Scene (FB-6, below), with what hangs below its bar (the GM's Compact time strip, DG2, by Francis's card, 20 Dec,
+   "Strip goes away too"; the View band, page 32, read as part of the "whole header" that card names). Only the cover over the status bar (the safe area) stays
+   (--top-row-away-by, set by TopRow.tsx), and --top-row-h then counts only it, so what sticks below moves up. Its
+   parts fade as they go and take no taps (where a safe area leaves them under its cover); they stay in the Tab order,
+   and the focus moving in brings the row back. Reduced motion: no slide. */
+.top-row {
+  transition: transform var(--press-flash) ease-out;
+}
+
+.top-row > :not(.top-row__fold-band) {
+  transition: opacity var(--press-flash) ease-out;
+}
+
+.top-row--away {
+  transform: translateY(calc(-1 * var(--top-row-away-by, 0px)));
+}
+
+.top-row--away > :not(.top-row__fold-band) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-row,
+  .top-row > :not(.top-row__fold-band) {
+    transition: none;
+  }
 }
 
 .top-row::before {
@@ -192,6 +223,39 @@ body:has(.creation-step__bar--app) .top-row__back {
 .top-row__lead--menu-bar {
   min-width: max-content;
   overflow: visible;
+  gap: var(--space-3);
+}
+
+/* The GM Scene's session line and date beside the groups (gpp-3; 93-22; SceneBarWords.tsx): one line each, cut with "…" past seven targets' width (four narrower than 1180 px), so the bar's
+   groups and the campaign's name keep their room. */
+.top-row__words {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: calc(var(--tap) * 7);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.top-row__words .scene-bar__date:not(.scene-bar__date--tap) {
+  display: inline;
+}
+
+.top-row__words .icon {
+  vertical-align: middle;
+  margin-inline-end: var(--space-1);
+}
+
+/* The date stands a step further from the right group than the end's own gap (93-22). */
+.top-row__end > .top-row__words {
+  margin-inline-end: var(--space-2);
+}
+
+@media (max-width: 1179px) {
+  .top-row__words {
+    max-width: calc(var(--tap) * 4);
+  }
 }
 
 .top-row__group {
@@ -265,4 +329,87 @@ span.top-row__title-tap {
   flex-direction: row;
   padding-inline: var(--space-2);
   border-radius: var(--radius-pill);
+}
+
+/* The GM's header folded on Scene (FB-6, #1372; ff-4, ff-5; frames 94-4 to 94-6, 94-P2). The strip's Next turn stands in
+   the right group before the "!" (its slot adds no box of its own). The band comes back over the page, under the bar:
+   its holder clips only above its top edge, so the band slides down from under the bar and keeps its shadow; away, it
+   is hidden (and inert, headerFold.tsx). Reduced motion: no slide, the band just shows. */
+.top-row__fold-next,
+.top-row__fold-next > .book-faces {
+  display: contents;
+}
+
+/* The band's step in the strip: the bar's height, not the band's, and its words on one line: the bar's right column is
+   as wide as its words could wrap, so words that might wrap let the group run past the screen's edge at 600 to 740 px. */
+.top-row__fold-next .scene-band__next {
+  min-height: var(--tap);
+  font-size: var(--text-20);
+  white-space: nowrap;
+}
+
+.top-row__fold-band {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  clip-path: inset(0 calc(-1 * var(--space-7)) calc(-1 * var(--space-7)) calc(-1 * var(--space-7)));
+  pointer-events: none;
+}
+
+.top-row__fold-band > * {
+  transform: translateY(-100%);
+  visibility: hidden;
+  transition:
+    transform var(--press-flash) ease-out,
+    visibility 0s linear var(--press-flash);
+}
+
+.top-row__fold-band--shown {
+  pointer-events: auto;
+}
+
+.top-row__fold-band--shown > * {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--press-flash) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-row__fold-band > *,
+  .top-row__fold-band--shown > * {
+    transition: none;
+  }
+}
+
+/* The phone's strip (94-P2): ≡, "Turn 1", Next turn, the "!" and ✉ on one line at 375 px. Next turn takes the body size
+   and leaves its hourglass, so the turn keeps its words up to "Turn 999" (a departure from 94-P2, which has no "!"). */
+.top-row:not(.top-row--menu-bar) .top-row__fold-next .scene-band__next {
+  padding-inline: var(--space-2);
+  font-size: var(--text-16);
+}
+
+.top-row:not(.top-row--menu-bar) .top-row__fold-next .scene-band__next > svg {
+  display: none;
+}
+
+/* A tap on the bar's own buttons never scrolls the page (FB-6: the strip's Next turn). The page's scroll padding
+   (base.css) keeps what it scrolls to below this row; the row's own buttons sit inside that padding, so focusing one
+   scrolled the page up about 260 px. A negative margin of the row's height puts them back in view for that rule. What
+   hangs under the row (the Compact strip, the folded band) is already below it and keeps none. Not while the strip
+   shows: there the page has no scroll padding (below), and this margin would itself scroll the page up in WebKit. */
+html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band),
+html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band) * {
+  scroll-margin-top: calc(-1 * var(--top-row-h, 0px));
+}
+
+/* While the strip shows, the room for the row is a margin on the page's own content, not padding on the page: some
+   scrolls into view (WebKit's, as a test taps the strip's Next turn) read the page's padding but not a button's
+   negative margin, and moved the page up 49 px. What is scrolled to in the page still lands below the strip. */
+html:has(.top-row__fold-next) {
+  scroll-padding-top: 0;
+}
+
+html:has(.top-row__fold-next) .gm__main :not(dialog, dialog *) {
+  scroll-margin-top: var(--top-row-h, 0px);
 }

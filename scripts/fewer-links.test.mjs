@@ -55,6 +55,12 @@ function allowed(path, label, opening) {
   if (path.endsWith('GmTownParts.tsx') && label === '{`Show all ${matches.length}`}') return 'a link inside a sentence (TW1b, TW12)';
   // "4 more places. Show all 12" under a player's "Places you know" (town-rest piece K1; page 54-5 D, approved l5b-5).
   if (path.endsWith('PlayersTown.tsx') && label === '{`Show all ${known.length}`}') return 'a link inside a sentence (54-5 D)';
+  // "XP from the GM" in Share party XP (LU4, #827; page 75, frames 75-B2 and 75-M2, approved 2026-12-08; its "+" and "…"
+  // gone in the 17 Dec redraw, #1330): drawn as a link that opens its pop-up, going somewhere.
+  if (path.endsWith('SharePartyXp.tsx') && label === 'XP from the GM') return 'opens its pop-up (75-M2)';
+  // "Mark a person as a mentor" under the GM's Mentors list (LU10, #832; page 75, frame 75-D4, approved 2026-12-08; its
+  // "…" gone in the 17 Dec redraw, #1330): drawn as a link that opens its pop-up, going somewhere.
+  if (path.endsWith('GmMentors.tsx') && label === 'Mark a person as a mentor') return 'opens its pop-up (75-D4)';
   // Opens the table a secret roll used: going somewhere.
   if (path.endsWith('RequestCard.tsx') && label.startsWith('{`Open the table:')) return 'goes somewhere';
   // The GM's place page's trail (rg-1; page 11, approved pg-1, 2026-11-13): each place up it is drawn as a link and a
@@ -126,6 +132,10 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       ['.scene-band__date-line--tap', "the band's unset date line, the tap that sets it (st-2, drawn on page 16 T3a)"],
       // fx2-2 (2026-12-07, page 72, 72-G2): the GM's "Session 4." is a quiet link, underlined as "Set the date" is.
       ['.scene-band__over-link', "the GM's session number, the tap that sets it (fx2-2, drawn on page 72, 72-G2)"],
+      // gpp-3 (#1385; 93-18C, 93-22, 93-P8): the same two taps, moved out of the GM's band to the Menu bar (or the
+      // band's top line on a phone), underlined as they were.
+      ['.scene-bar__link', "the GM's session number in the Menu bar, the tap that sets it (fx2-2, gpp-3; 93-22)"],
+      ['.scene-bar__date--tap', "the Menu bar's unset date, the tap that sets it (st-2, gpp-3; 93-22)"],
       // fl-5: the toast's Undo is the toast's own control, not a link.
       ['.toast__undo', "the toast's own control (Undo), allowed by fl-5"],
       // dec-10 F-b: a stock row's name goes to the thing's entry (fl-1 allows underlined text that goes somewhere).

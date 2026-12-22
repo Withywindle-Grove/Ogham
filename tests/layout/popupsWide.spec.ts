@@ -5,7 +5,8 @@
 //   2. On the same tablets, on the GM's place card in a town with calls (?gmTown=under&calls=1), a call to adventure
 //      with a long text fits out to 720 px (55-3 B), and a short choice (its "Who hears it?") stays 440 px, centred.
 //   3. On the same tablets the hook's edit box (Edit before sending) and What players will see (Reveal, on an
-//      encounter waiting) open Wide: 720 px, centred (55-3 D; pw-1).
+//      encounter waiting) open Wide: 720 px, centred (55-3 D; pw-1). The edit box's Cancel and Use these words each
+//      draw their icon left of the word (#1133 R3-3).
 //   4. On a phone (375 px) What players will see is the sheet from the bottom, the screen's full width, as before; the
 //      hook's edit box, being Wide, is the whole screen (Wide's own form on a phone).
 //   5. On a phone (375 px) a rule's ⓘ on the Rules tab and a call to adventure are the sheet from the bottom, the
@@ -90,6 +91,8 @@ for (const size of [
       await page.screenshot({ path: `test-results/layout-screens/popups-wide-hook-${size.width}.png` });
       await page.getByRole('button', { name: 'Edit before sending' }).click();
       await expectCentred(page.getByRole('dialog', { name: 'Edit before sending' }), 720, "the hook's edit box");
+      // #1133 R3-3 (Francis, 2026-12-19): the edit box's Cancel and Use these words each draw their icon left of the word.
+      for (const name of ['Cancel', 'Use these words']) await expect(page.getByRole('dialog', { name: 'Edit before sending' }).getByRole('button', { name, exact: true }).locator('svg.icon:first-child')).toHaveCount(1);
       expect(await layoutProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/popups-wide-hook-edit-${size.width}.png` });
       await page.getByRole('button', { name: 'Cancel' }).click();

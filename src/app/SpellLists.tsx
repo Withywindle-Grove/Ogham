@@ -17,7 +17,7 @@ import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
 import { spellBookOf } from '../modules/characters/spellBook.ts';
 import { characterListId } from '../modules/characters/spellListPick.ts';
-import { filterSpellTable, spellTable, spellTableChoices, type SpellTable, type SpellTableFilter, type SpellTableRow } from '../modules/characters/spellTable.ts';
+import { filterSpellTable, ownSpellLists, spellTable, spellTableChoices, type SpellTable, type SpellTableFilter, type SpellTableRow } from '../modules/characters/spellTable.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { ofKindByRef } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -27,6 +27,7 @@ import { ButtonRow } from '../ui/parts.tsx';
 import type { characterFigures } from './fromSetting.ts';
 import { SpellSheet } from './SpellSheet.tsx';
 import { spellFacts } from './spellFacts.ts';
+import { searchDone } from '../ui/searchDone.ts';
 import './SpellLists.css';
 
 type Figures = ReturnType<typeof characterFigures>;
@@ -55,7 +56,10 @@ const levelCaption = (list: SpellTable['lists'][number] | undefined, level: numb
 
 /**
  * The sheet itself (84-H1), from the table's rows: the filters, then a book table a level. `firstList` is the list
- * shown first (the caster's own, where it has rows). `preview` draws it in place, for the gallery.
+ * shown first (the caster's own, where it has rows). `preview` draws it in place, for the gallery. The list row shows
+ * the character's own lists (`ownSpellLists`; F-045, 84-R4), then More lists ▾, which shows every other list after them
+ * and reads Fewer lists ▴ (84-R4b); a list picked from More stays shown until the sheet closes. With no other list, no
+ * More; with no own list, every list, as built. Find a spell searches as built, whatever More shows.
  */
 export function SpellListsSheet({
   table,
@@ -74,6 +78,12 @@ export function SpellListsSheet({
   const packId = useId();
   const startList = table.lists.some((l) => l.id === firstList) ? firstList! : (table.lists[0]?.id ?? '');
   const [filter, setFilter] = useState<SpellTableFilter>({ list: startList, level: null, pack: null, find: '' });
+  const own = ownSpellLists(table, firstList);
+  const [more, setMore] = useState(false);
+  // Lists picked from More: each keeps its place in the row after More closes (84-R4b).
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set([startList]));
+  const others = own.length === 0 ? [] : table.lists.filter((l) => !own.includes(l.id));
+  const listsShown = own.length === 0 ? table.lists : [...own.flatMap((id) => table.lists.filter((l) => l.id === id)), ...others.filter((l) => more || kept.has(l.id))];
   const choices = spellTableChoices(table.rows, filter);
   // A level the chosen pack doesn't have on the list reads as every level, so a pick never empties the table by itself.
   const shown: SpellTableFilter = { ...filter, level: filter.level !== null && choices.levels.includes(filter.level) ? filter.level : null };
@@ -103,10 +113,27 @@ export function SpellListsSheet({
               <label className="visually-hidden" htmlFor={findId}>
                 Find a spell
               </label>
-              <input id={findId} className="field__input" type="search" autoComplete="off" placeholder="Find a spell" value={filter.find} onChange={(e) => set({ find: e.target.value })} />
+              <input id={findId} className="field__input" type="search" {...searchDone} autoComplete="off" placeholder="Find a spell" value={filter.find} onChange={(e) => set({ find: e.target.value })} />
             </div>
-            {table.lists.length > 1 && (
-              <ButtonRow label="Spell list" options={table.lists.map((l) => ({ value: l.id, label: l.name }))} value={shown.list} onChange={(id) => set({ list: id, level: null, pack: null })} sides small />
+            {(table.lists.length > 1 || others.length > 0) && (
+              <div className="spell-lists__lists">
+                <ButtonRow
+                  label="Spell list"
+                  options={listsShown.map((l) => ({ value: l.id, label: l.name }))}
+                  value={shown.list}
+                  onChange={(id) => {
+                    setKept((k) => new Set(k).add(id));
+                    set({ list: id, level: null, pack: null });
+                  }}
+                  sides
+                  small
+                />
+                {others.length > 0 && (
+                  <button type="button" className="button-secondary button-secondary--small spell-lists__more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+                    {more ? 'Fewer lists ▴' : 'More lists ▾'}
+                  </button>
+                )}
+              </div>
             )}
             {choices.levels.length > 1 && (
               <ButtonRow

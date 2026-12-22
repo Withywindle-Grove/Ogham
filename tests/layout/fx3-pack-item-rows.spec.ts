@@ -108,11 +108,11 @@ for (const size of SIZES) {
   }
 }
 
-// Purpose: the Party stash's rows take the same row (pir-1): the ewer's weight at the right and its description under it.
-test('the Party stash: the weight at the right and the description under the name', async ({ page }) => {
+// Purpose: the Party Stash's rows take the same row (pir-1): the ewer's weight at the right and its description under it.
+test('the Party Stash: the weight at the right and the description under the name', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await openPack(page, 'light', '1');
-  await page.getByRole('button', { name: /^Party stash/ }).click();
+  await page.getByRole('button', { name: /^Party Stash/ }).click();
   const ewer = await partsOf(page.locator('.pack__row-main').filter({ has: page.locator('.pack__name', { hasText: 'Silver ewer' }) }).first());
   expect(ewer.weightText).toBe('30 coins');
   expect(ewer.lineText).toBe('A tall ewer with a heron for its spout.');

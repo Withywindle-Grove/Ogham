@@ -45,6 +45,8 @@ import {
 } from '../modules/requests/requests.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
 import { Chip, StackedButton, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
@@ -70,6 +72,14 @@ import { copyOf, oneOffCopy } from './itemCopy.ts';
 import './RequestCard.css';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
+
+/** Words behind the GM's request cards' ⓘ (#1133 C-62 to C-64; Francis's pick of 19 Dec 2026). */
+export const REQUEST_WORDS = {
+  gone: 'The pack no longer offers this activity here.',
+  goneAbout: 'Answer from what you know; Yes takes no cost.',
+  youAdd: 'You add it to their pack.',
+  baseAbout: "Its armour class waits for the base. If their class can't wear the base you pick, the armour comes off.",
+} as const;
 
 // The player's side ------------------------------------------------------------------------------------------------
 
@@ -296,7 +306,7 @@ export function AskedRollForm({ db, user, request, onSent }: { db: Db; user: Cur
  * The player's escape roll: the prompt with its switches, and Enter roll; then what was sent. `forName` is the GM's
  * "Enter for <name>" (C7): the same form, worded for the character the GM enters it for.
  */
-function EscapeRollCard({ request, onEnter, forName, bare = false }: { request: Request; onEnter: (entry: EscapeEntry) => Promise<unknown>; forName?: string; bare?: boolean }) {
+export function EscapeRollCard({ request, onEnter, forName, bare = false }: { request: Request; onEnter: (entry: EscapeEntry) => Promise<unknown>; forName?: string; bare?: boolean }) {
   const id = useId();
   const prompt = readEscapePrompt(request.prompt);
   const entry = readEscapeEntry(request.entry);
@@ -331,6 +341,7 @@ function EscapeRollCard({ request, onEnter, forName, bare = false }: { request: 
         <>
           <p className="request__text">{`Sent to the GM, rolled ${entry.roll}${escapeTotal(prompt, entry).parts.map((p) => ` ${p}`).join('')} = ${escapeTotal(prompt, entry).total}`}</p>
           <button type="button" className="button-secondary button-secondary--small" onClick={() => setChanging(true)}>
+            <Icon name="edit" size={20} />
             Change roll
           </button>
         </>
@@ -357,6 +368,8 @@ function EscapeRollCard({ request, onEnter, forName, bare = false }: { request: 
             <StackedButton icon="rolling-dices" label="Enter roll" wide onClick={() => void enterRoll()} />
           ) : (
             <button type="button" className="button-secondary" onClick={() => void enterRoll()}>
+              {/* The dice, as the Urgent pop-up's Enter roll (#1133 C-17). */}
+              <Icon name="rolling-dices" size={24} />
               Enter roll
             </button>
           )}
@@ -634,7 +647,13 @@ function GmRequestCardBody({
       <li className="pack__item request request--gm">
         <p className="pack__name">{`${who} asks: ${request.text}, ${costWords}`}</p>
         {others.length > 0 && <p className="auth__meta">{`With ${others.join(', ')}.`}</p>}
-        {!secret && <p className="request__text">The pack no longer offers this activity here. Answer from what you know; Yes takes no cost.</p>}
+        {/* The fact stays; how to answer opens from the ⓘ beside it (#1133 C-62). */}
+        {!secret && (
+          <p className="request__text">
+            {REQUEST_WORDS.gone}
+            <InfoWords title={REQUEST_WORDS.gone} words={REQUEST_WORDS.goneAbout} />
+          </p>
+        )}
         {secret && (
           <>
             {secret.plan.instructions && <p className="request__text">{secret.plan.instructions}</p>}
@@ -648,7 +667,13 @@ function GmRequestCardBody({
               </ul>
             )}
             {secret.usable?.result && <p className="request__text">{`On a hit: ${secret.usable.result}`}</p>}
-            {secret.yields && <p className="request__text">{`Gives: ${secret.yields} (you add it to their pack)`}</p>}
+            {/* "Gives" stays; who adds it opens from the ⓘ beside it (#1133 C-63). */}
+            {secret.yields && (
+              <p className="request__text">
+                {`Gives: ${secret.yields}`}
+                <InfoWords title={`Gives: ${secret.yields}`} words={REQUEST_WORDS.youAdd} />
+              </p>
+            )}
             {secret.table === 'missing' && <p className="auth__meta">The pack's table for this isn't in this campaign's setting rules.</p>}
             {secret.table && secret.table !== 'missing' && (
               <button type="button" className="button-quiet" onClick={() => onTable?.(secret.table as ReadTable)}>
@@ -685,9 +710,11 @@ function GmRequestCardBody({
                 void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}${cost}`);
               }}
             >
+              <Icon name="check-mark" size={24} />
               Yes
             </button>
             <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+              <Icon name="cancel" size={24} />
               No
             </button>
           </ButtonGroup>
@@ -714,9 +741,11 @@ function GmRequestCardBody({
             className="button-secondary"
             onClick={() => void answer({ kind: 'yesNo', yes: true, turns: 0, note: note.trim() }, `Yes to ${who}`)}
           >
+            <Icon name="check-mark" size={24} />
             Yes
           </button>
           <button type="button" className="button-secondary" onClick={() => void answer({ kind: 'yesNo', yes: false, turns: 0, note: note.trim() }, `No to ${who}`)}>
+            <Icon name="cancel" size={24} />
             No
           </button>
         </ButtonGroup>
@@ -770,8 +799,11 @@ export function GmBasePickCard({
   }
   return (
     <li className="pack__item request request--gm">
-      <p className="pack__name">{`Pick the base for ${line.name} (worn by ${carrier.name})`}</p>
-      <p className="auth__meta">Its armour class waits for the base. If their class can't wear the base you pick, the armour comes off.</p>
+      {/* What the pick does opens from the ⓘ beside the ask (#1133 C-64). */}
+      <p className="pack__name">
+        {`Pick the base for ${line.name} (worn by ${carrier.name})`}
+        <InfoWords title="Pick the base" words={REQUEST_WORDS.baseAbout} />
+      </p>
       <BaseArmourChoice choices={choices} nameOf={nameOf} selected={null} onPick={(id) => void pick(id)} />
       {tip}
     </li>

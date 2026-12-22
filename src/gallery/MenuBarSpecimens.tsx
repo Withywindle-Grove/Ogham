@@ -44,16 +44,17 @@ export function MenuBarSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <>
       <Specimen name="The Menu bar, a player's: ≡ and Notices (2 new) in one group, the name and title in the middle">
-        <TopRow onBack={none} drawer={MARCHES} title={BRANNOCH} menuBar={{ sections: playerSections, notices: <NoticesButton count={2} onOpen={none} /> }} />
+        {/* A specimen never slides away as the gallery scrolls (#1461): it is not the page's own top row. */}
+        <TopRow scrollAway={false} onBack={none} drawer={MARCHES} title={BRANNOCH} menuBar={{ sections: playerSections, notices: <NoticesButton count={2} onOpen={none} /> }} />
       </Specimen>
       <Specimen name="The Menu bar, the GM's: Notices with 1 waiting, the campaign's name">
-        <TopRow onBack={none} drawer={MARCHES} menuBar={{ sections: gmSections, notices: <NoticesButton count={1} countWord="waiting" onOpen={none} /> }} />
+        <TopRow scrollAway={false} onBack={none} drawer={MARCHES} menuBar={{ sections: gmSections, notices: <NoticesButton count={1} countWord="waiting" onOpen={none} /> }} />
       </Specimen>
       <Specimen name="Nothing new (no badge), and a long name and title cut with …">
-        <TopRow onBack={none} drawer={MARCHES} title={LONG} menuBar={{ sections: playerSections, notices: <NoticesButton count={0} onOpen={none} /> }} />
+        <TopRow scrollAway={false} onBack={none} drawer={MARCHES} title={LONG} menuBar={{ sections: playerSections, notices: <NoticesButton count={0} onOpen={none} /> }} />
       </Specimen>
       <Specimen name="Notices past 99 shows 99+">
-        <TopRow onBack={none} drawer={MARCHES} title={BRANNOCH} menuBar={{ sections: playerSections, notices: <NoticesButton count={120} onOpen={none} /> }} />
+        <TopRow scrollAway={false} onBack={none} drawer={MARCHES} title={BRANNOCH} menuBar={{ sections: playerSections, notices: <NoticesButton count={120} onOpen={none} /> }} />
       </Specimen>
       <Specimen name="The drawer open from ≡, a player's: Sections (Player open, Pack with 2 new, then Log), This campaign, Elsewhere">
         <PersonProvider name="Sam">

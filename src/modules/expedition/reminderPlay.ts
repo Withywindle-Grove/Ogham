@@ -13,9 +13,9 @@ import type { ModifierLine } from './checks.ts';
 import type { Amount } from './clock.ts';
 import type { Chance } from './modes.ts';
 import { storedChance, type ReminderSpec } from './reminders.ts';
-import { TRAP_KEY } from './traps.ts';
 import { reminderKey, remindersKey, type ReminderAddChange, type ReminderEditChange } from './reminderTaps.ts';
 import { hitKey, revealKey, shownWordsKey, type HitRevealChange, type HitRollChange, type ShowWordsChange, type TakeBackChange } from './encounterTaps.ts';
+import { addReminderSentence, recordCheckSentence, checkAgainSentence, checkNowSentence, checkRollSentence, editReminderSentence, revealCheckSentence, showWordsSentence, takeBackWordsSentence } from './checkLog.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const num = (value: unknown, fallback = 0) => (typeof value === 'number' && Number.isFinite(value) ? value : fallback);
@@ -196,6 +196,8 @@ const onReminder = (id: string): ChangeTarget => ({ table: 'reminders', id });
 /** A new reminder (any time, even mid-session): it starts counting from the clock's time now. */
 export const addReminder = defineCommand({
   name: 'reminder.add',
+  describe: addReminderSentence,
+  undo: ['making'], // Undo marks the reminder it made undone (M5 step 6); public.undoable_makings lists it too.
   target: (input: { campaignId: string; fields: ReminderFields }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, made: Reminder) => onReminder(made.id),
@@ -221,6 +223,7 @@ export const addReminder = defineCommand({
 /** A change to a reminder: its words, how often, public or not, stopped or running again (from now). */
 export const editReminder = defineCommand({
   name: 'reminder.edit',
+  describe: editReminderSentence,
   target: (input: { campaignId: string; reminder: Reminder; changes: Partial<ReminderFields> & { active?: boolean } }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (input) => onReminder(input.reminder.id),
@@ -279,14 +282,9 @@ const onResult = (id: string): ChangeTarget => ({ table: 'check_results', id });
 /** Hit or Miss, logged at once; players see it only when the campaign next goes into Downtime. */
 export const recordCheck = defineCommand({
   name: 'check.record',
+  undo: ['making'], // Undo marks the check result it made undone (M5 step 6); public.undoable_makings lists it too.
   wrote: (_input, result: CheckResult) => onResult(result.id),
-  // Its log line (cs-42; moved from core's describeEntry, review of #973 nit 1): the check's name and Hit or Miss; a
-  // trap's answer on entering (DT5, #951), keyed TRAP_KEY, is said as the card says it.
-  describe: (entry, { by }) => {
-    const made = entry.events.find((e) => e.targetTable === 'check_results' && e.before === null)?.after ?? entry.main.after ?? {};
-    if (String(made.check_key ?? '').startsWith(TRAP_KEY)) return by(`recorded ${String(made.name ?? 'a trap')}: ${made.outcome === 'hit' ? 'sprung' : 'not sprung'}`);
-    return by(`recorded ${String(made.name ?? 'a check')}: ${made.outcome === 'hit' ? 'a hit' : 'a miss'}`);
-  },
+  describe: recordCheckSentence,
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: (db, _user, input) => recordWith(db, input),
@@ -298,6 +296,8 @@ export const recordCheck = defineCommand({
  */
 export const recordCheckAgain = defineCommand({
   name: 'check.again',
+  describe: checkAgainSentence,
+  undo: ['making'], // Undo marks the check result it made undone (M5 small fixes); public.undoable_makings lists it too.
   wrote: (_input, result: CheckResult) => onResult(result.id),
   log: 'verbose',
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
@@ -311,6 +311,8 @@ export const recordCheckAgain = defineCommand({
  */
 export const recordCheckNow = defineCommand({
   name: 'check.now',
+  describe: checkNowSentence,
+  undo: ['making'], // Undo marks the check result it made undone (M5 step 6, DG3); public.undoable_makings lists it too.
   wrote: (_input, result: CheckResult) => onResult(result.id),
   target: (input: { campaignId: string; record: CheckRecord }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -320,6 +322,7 @@ export const recordCheckNow = defineCommand({
 /** After a hit: the table rolled, what the dice showed and the row it read (the app never rolls). */
 export const setCheckRoll = defineCommand({
   name: 'check.setRoll',
+  describe: checkRollSentence,
   wrote: (input) => onResult(input.result.id),
   target: (input: { campaignId: string; result: CheckResult; tableId: string; roll: string; rowText: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -337,6 +340,7 @@ export const setCheckRoll = defineCommand({
 /** The GM shows one secret result to the players now (ruled 2026-10-29); logged, and undo hides it again. */
 export const revealCheck = defineCommand({
   name: 'check.reveal',
+  describe: revealCheckSentence,
   wrote: (input) => onResult(input.result.id),
   target: (input: { campaignId: string; result: CheckResult }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -350,6 +354,7 @@ export const revealCheck = defineCommand({
  */
 export const showCheckWords = defineCommand({
   name: 'check.showWords',
+  describe: showWordsSentence,
   target: (input: { campaignId: string; resultId: string; words: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   change: (input) => {
@@ -362,6 +367,7 @@ export const showCheckWords = defineCommand({
 /** The GM takes a reveal back (sf-7a): players stop reading its words. The row stays, marked. */
 export const takeBackCheckWords = defineCommand({
   name: 'check.takeBackWords',
+  describe: takeBackWordsSentence,
   target: (input: { campaignId: string; revealId: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   change: (input) => {

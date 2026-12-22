@@ -20,6 +20,7 @@ import { ruleGroupsOf, type RuleSource } from './ruleGroups.ts';
 import { ruleSourcesOf, type RuleSourcePack } from './attachedPacks.ts';
 import { moveInStack, placeNewPack, stackOrder, type PriorityChange, type StackPack } from './stack.ts';
 import { packRefId } from './packMeta.ts';
+import { homebrewStartSentence, rulesAttachSentence, rulesDetachSentence, rulesOptionsSentence, rulesPreferSentence, rulesReorderSentence } from './libraryLog.ts';
 
 export interface CampaignPack {
   /** The link between the campaign and the pack. */
@@ -555,6 +556,7 @@ async function keepChoicesOnAttach(db: Db, campaignId: string, packId: string): 
 /** The GM attaches setting rules from their own library; optional rules start at their defaults unless given. */
 export const attachPack = defineCommand({
   name: 'rules.attach',
+  describe: rulesAttachSentence,
   target: (input: { campaignId: string; packId: string; optionChoices?: Choices }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<{ id: string; newChoices: NewChoice[] }>> => {
@@ -592,6 +594,7 @@ export const attachPack = defineCommand({
  */
 export const setPackOptions = defineCommand({
   name: 'rules.setOptions',
+  describe: rulesOptionsSentence,
   target: (input: {
     campaignId: string;
     campaignPackId: string;
@@ -622,6 +625,7 @@ export const setPackOptions = defineCommand({
 /** The GM detaches setting rules from the campaign (they stay in the library). The campaign's homebrew stays. */
 export const detachPack = defineCommand({
   name: 'rules.detach',
+  describe: rulesDetachSentence,
   target: (input: { campaignId: string; campaignPackId: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
@@ -644,6 +648,7 @@ export const detachPack = defineCommand({
 /** The GM moves setting rules one place up or down the stack (higher ones win when two have the same entry). */
 export const moveSettingRules = defineCommand({
   name: 'rules.reorder',
+  describe: rulesReorderSentence,
   target: (input: { campaignId: string; campaignPackId: string; direction: 'up' | 'down' }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
@@ -660,6 +665,7 @@ export const moveSettingRules = defineCommand({
  */
 export const preferEntry = defineCommand({
   name: 'rules.prefer',
+  describe: rulesPreferSentence,
   target: (input: { campaignId: string; key: string; name: string; campaignPackId: string | null }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<null>> => {
@@ -685,6 +691,7 @@ export const preferEntry = defineCommand({
  */
 export const startHomebrew = defineCommand({
   name: 'rules.homebrew',
+  describe: homebrewStartSentence,
   target: (input: { campaignId: string; campaignName: string }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, user, input): Promise<CommandResult<string>> => {

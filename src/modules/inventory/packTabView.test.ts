@@ -10,6 +10,7 @@
 //   A carrier limited by count or kind says why it cannot take a thing: the wrong kind, or full.
 //   The heaviest three weigh a container with all in it as one thing (B4), ties by name; nothing weightless is listed.
 //   The tiles: the load, its turn and round figures, what waits for the GM, the stash's count, the foot's count.
+//   An untold magic thing kept apart is grouped with no category for a player (one last group); the GM's own view keeps it.
 //   A band's movement splits into a turn figure and a round figure: a prime mark reads as feet; no round figure, none.
 // Invented names, rules and numbers only (hard rule 2); every weight a whole number (hard rule 8).
 import { describe, expect, it } from 'vitest';
@@ -72,7 +73,7 @@ const charges = { hidden: false, dice: {}, rechargeable: null };
 const byName: PackSort = { by: 'name', reversed: false };
 
 function input(lines: InventoryLine[], extra: Partial<PackTabInput> = {}): PackTabInput {
-  return { lines, carrierId: 'actor-wenna', mode: 'coin', rules, charges, tinyCategories: new Set(['trinket']), treasureSwitch: null, sort: byName, ...extra };
+  return { lines, carrierId: 'actor-wenna', mode: 'coin', rules, charges, tinyCategories: new Set(['trinket']), treasureSwitch: null, sort: byName, purse: null, ...extra };
 }
 const names = (group: PackTabGroup | undefined) => group?.rows.map((r) => r.line.name);
 const kinds = (groups: readonly PackTabGroup[]) => groups.map((g) => g.kind);
@@ -278,6 +279,14 @@ describe('the Pack tab view model: the tiles', () => {
     expect(view.count).toBe(18 + 4 + 3 + 4 + 14);
   });
 
+  // Purpose (FB-11, #1399): the load tile counts the carrier's own coin, one weight a coin; the Party stash's coin is
+  // nobody's load, so a stash full of things changes nothing.
+  it('the load counts the carrier’s own coin, one weight a coin, and nothing from the stash', () => {
+    const stashed = [line('Silver ewer', { actorId: null, locationId: 'stash', weightCoin: 50 })];
+    const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })], { purse: { heron: 200, bit: 40 }, stashLines: stashed }));
+    expect(view.tiles.load).toMatchObject({ load: 270, coins: 240, tier: { label: 'Laden' } });
+  });
+
   it('gives the turn and round figures of the band the load is in', () => {
     const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })]));
     expect(view.tiles.move).toEqual({ turn: 120, round: 40, unit: 'ft' });
@@ -288,6 +297,47 @@ describe('the Pack tab view model: the tiles', () => {
     const view = packTabView(input([line('Storm lantern', { weightCoin: 30 })]));
     expect(view.tiles.stash).toBeNull();
     expect(view.tiles.waiting).toEqual({ count: 0, first: null });
+  });
+});
+
+describe('the Pack tab view model: things kept apart whose type is hidden', () => {
+  // Purpose: an untold magic thing kept apart (here by its vehicle block, the setting naming no category to keep apart)
+  // is never grouped under its category's name for a player, so "Magic misc" never heads it (delta review of PR 1060,
+  // finding 1; hard rule 5); the GM's own view keeps the category, and a plain or told thing keeps its group.
+  const noApart = combineEncumbrance([{ mode: 'coin', coin: { maxLoadCoin: 1000, tiers: [], overMax: 'Rooted', miscGearCoin: 0, miscGearCategories: [] } }]);
+  const barge = () => line('Reed barge', { category: 'magic-misc', identified: false, details: { vehicle: {} } });
+  const cart = () => line('Peat cart', { category: 'vehicle', details: { vehicle: {} } });
+  const skiff = () => line('Gull skiff', { category: 'magic-misc', revealedFields: ['magic'], details: { vehicle: {} } });
+  const others = (groups: readonly PackTabGroup[]) => groups.flatMap((g) => (g.kind === 'other' ? [[g.category, names(g)]] : []));
+
+  // Purpose (second delta review of PR 1060, finding 3; Francis's ruling (b), 20 Dec): the database sends a hidden magic
+  // thing's face category ("misc" for "magic-misc"); a player's Pack still puts it in the last group with no category,
+  // never under "Misc", and a plain kept-apart thing beside it keeps its own group.
+  it('puts a hidden thing carrying its face’s category in the last group with no category, for a player', () => {
+    const face = line('Reed barge', { category: 'misc', identified: false, details: { vehicle: {} } });
+    const view = packTabView(input([face, cart()], { rules: noApart }));
+    expect(others(view.groups)).toEqual([
+      ['vehicle', ['Peat cart']],
+      ['', ['Reed barge']],
+    ]);
+  });
+
+  it('puts an untold magic thing kept apart in one group with no category, last, for a player', () => {
+    const view = packTabView(input([barge(), cart(), skiff()], { rules: noApart }));
+    expect(others(view.groups)).toEqual([
+      ['magic-misc', ['Gull skiff']],
+      ['vehicle', ['Peat cart']],
+      ['', ['Reed barge']],
+    ]);
+  });
+
+  it('keeps the category for a player when nothing kept apart is hidden', () => {
+    expect(others(packTabView(input([cart()], { rules: noApart })).groups)).toEqual([['vehicle', ['Peat cart']]]);
+  });
+
+  it('keeps the untold thing under its category in the GM’s own view', () => {
+    const view = packTabView(input([barge(), skiff()], { rules: noApart, gm: true }));
+    expect(others(view.groups)).toEqual([['magic-misc', ['Gull skiff', 'Reed barge']]]);
   });
 });
 

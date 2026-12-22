@@ -14,6 +14,7 @@ import { readablePart, type ReadableData, type WholeData } from '../library/entr
 import { plainLinks } from '../library/linkMarks.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
 import { PLACE_TYPES } from './placeTree.ts';
+import { fromPackSentence } from './placeLog.ts';
 
 /**
  * A pack's location as players may read it (a CampaignEntry of kind `location`): what a place is made from, read ahead
@@ -352,6 +353,9 @@ export async function makePlaceInRequest(db: Db, campaignId: string, entry: Pack
  */
 export const placeFromPack = defineCommand({
   name: 'place.fromPack',
+  describe: fromPackSentence,
+  // Undo marks the place, its notes and its unshown pieces undone (M8b slice 0); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { campaignId: string; entry: PackPlaceEntry; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

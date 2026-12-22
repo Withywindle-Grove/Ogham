@@ -10,6 +10,8 @@
 // Each is logged (Simple) with Undo; nothing is erased (hard rule 4).
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { isOwner, type CharacterRef } from '../characters/commands.ts';
+import { clearTurnActionSentence, familiarSentence, turnActionSentence } from './clockLog.ts';
+import { doorSentence, revealWaySentence } from './placeLog.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
@@ -43,6 +45,9 @@ const playsOrGm = (user: CurrentUser, character: CharacterRef) => isGm(user, cha
  */
 export const setTurnAction = defineCommand({
   name: 'turnAction.set',
+  describe: turnActionSentence,
+  // Undo marks the Player Action it made undone (DT-A, #944); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: TurnActionInput) => input.character,
   allowed: playsOrGm,
@@ -62,6 +67,7 @@ export const setTurnAction = defineCommand({
 /** turnAction.clear: the character's live line closes (the Ready toast's Undo, or the GM's). */
 export const clearTurnAction = defineCommand({
   name: 'turnAction.clear',
+  describe: clearTurnActionSentence,
   log: 'simple',
   target: (input: { character: CharacterRef }) => input.character,
   allowed: playsOrGm,
@@ -75,6 +81,9 @@ export const clearTurnAction = defineCommand({
 /** turn.setFamiliar: the GM's Familiar ground switch for a group's turn (DT1); the clock moving on clears it. */
 export const setTurnFamiliar = defineCommand({
   name: 'turn.setFamiliar',
+  describe: familiarSentence,
+  // Undo marks the turn's familiar mark undone; a later change to the row is put back (DT-A, #944); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { campaignId: string; group: number; familiar: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -100,6 +109,9 @@ export interface RevealWayInput {
 /** way.reveal: the GM's alone. The players' ways on gain the route while it is shown, never before (hard rule 5). */
 export const revealWay = defineCommand({
   name: 'way.reveal',
+  describe: revealWaySentence,
+  // A hidden way's reveal makes a row (DT-A, #944); Undo marks it undone; a later change to the same row is put back; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: RevealWayInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -128,6 +140,9 @@ export interface DoorStateInput {
 /** door.setState: the GM's alone (Opens / Stays shut, Spike). */
 export const setDoorState = defineCommand({
   name: 'door.setState',
+  describe: doorSentence,
+  // A door's first change makes a row (DT-A, #944); Undo marks it undone; a later change to the same row is put back; the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: DoorStateInput) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

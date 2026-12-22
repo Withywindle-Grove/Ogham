@@ -13,6 +13,7 @@ import { INVENTORY_ROW_CASES } from './answeredRows/inventory.ts';
 import { PLACE_ROW_CASES } from './answeredRows/places.ts';
 import { REQUEST_ENCOUNTER_CHECK_ROW_CASES } from './answeredRows/requestsEncountersChecks.ts';
 import { SCENE_AND_CAMPAIGN_ROW_CASES } from './answeredRows/sceneAndCampaign.ts';
+import { DUNGEON_MAP_ROW_CASES } from './answeredRows/dungeonMaps.ts';
 import { DUNGEON_TURN_ROW_CASES } from './answeredRows/dungeonTurn.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
@@ -24,6 +25,7 @@ const CASES: RowCase[] = [
   ...REQUEST_ENCOUNTER_CHECK_ROW_CASES,
   ...CAMP_TRAVEL_GROUP_ROW_CASES,
   ...SCENE_AND_CAMPAIGN_ROW_CASES,
+  ...DUNGEON_MAP_ROW_CASES,
   ...DUNGEON_TURN_ROW_CASES,
 ];
 
@@ -42,8 +44,11 @@ vi.mock('../core/commands.ts', async (original) => {
 });
 
 const registry = createAppRegistry();
-/** The commands that answer the row they wrote (`Command.wrote`), sorted. */
-const rowNames = () => seen.filter((c) => c.wrote).map((c) => c.name).sort();
+/**
+ * The commands that answer the row they wrote (`Command.wrote`), each once, sorted: the stand-in database makes its own
+ * app registry too (src/testing/fakeDb.ts), so `seen` can hold a command twice.
+ */
+const rowNames = () => [...new Set(seen.filter((c) => c.wrote).map((c) => c.name))].sort();
 
 describe('each command answers the row it wrote (FX3-15)', () => {
   // Purpose: a new command that declares its row can't go untested, so its Undo can't quietly pick the wrong row.

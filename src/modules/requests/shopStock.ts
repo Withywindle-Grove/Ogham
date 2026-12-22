@@ -158,6 +158,9 @@ export interface SetStockInput {
 /** Stocked? (stock.set): the GM sets one thing in or out for the day. Logged, the GM's; Undo puts it back. */
 export const setStock = defineCommand({
   name: 'stock.set',
+  // A shop's stock (W12): a first answer for a thing that day makes its row (Undo marks it undone; it reads as its
+  // default). The database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: SetStockInput) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),

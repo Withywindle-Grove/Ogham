@@ -357,8 +357,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.goto('/layout.html?as=player&stash=1&coin=messy');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
         await openTab(page, 'Pack');
-        await page.getByRole('button', { name: /^Party stash/ }).click();
-        await page.getByRole('region', { name: 'Party stash' }).getByRole('button', { name: /^Coin: / }).click();
+        await page.getByRole('button', { name: /^Party Stash/ }).click();
+        await page.getByRole('region', { name: 'Party Stash' }).getByRole('button', { name: /^Coin: / }).click();
         await page.getByRole('dialog').getByRole('button', { name: 'Take' }).click();
         const sheet = page.getByRole('dialog');
         await sheet.getByRole('textbox', { name: 'Moon-silver crowns of the Old Causeway' }).fill('1');

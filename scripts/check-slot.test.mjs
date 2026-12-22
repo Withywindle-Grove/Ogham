@@ -129,10 +129,10 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
    * withMergeHook with a passing check, an origin on GitHub, and the tip's check runs read from a file in place of
    * GitHub (OGHAM_TIP_GREEN_RUNS): `database` with this conclusion, or still running when it is null.
    */
-  function withTip(databaseConclusion) {
+  function withTip(databaseConclusion, more = {}) {
     const runs = join(tmpdir(), `tip-runs-${process.pid}-${Date.now()}.json`);
     const database = databaseConclusion === null ? { status: 'in_progress', conclusion: null } : { status: 'completed', conclusion: databaseConclusion };
-    writeFileSync(runs, JSON.stringify({ pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }] }));
+    writeFileSync(runs, JSON.stringify({ ...more, pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }] }));
     const ctx = withMergeHook('#!/bin/sh\ntouch "$PWD/check-ran"\n', { OGHAM_TIP_GREEN_RUNS: runs });
     ctx.git('remote', 'add', 'origin', 'https://github.com/example/repo.git');
     return { ...ctx, runs };
@@ -197,6 +197,30 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(log()).toMatch(/ end args rc=1 secs=0 /);
     const out = /^\S+ out args (\S+)$/m.exec(log())?.[1];
     expect(out && readFileSync(out, 'utf8')).toContain('--fixes-red must be followed by the fix branch');
+  });
+
+  // A tip whose pull request conflicts with main is refused, even with green runs from before the conflict (retro of
+  // dungeon maps, finding 3: GitHub starts no CI run on it, and DM-G merged with no CI).
+  it('refuses a merge onto a tip whose pull request conflicts with main', () => {
+    const { git, run, runs, repo } = withTip('success', { pr_number: 972, mergeable: false });
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('PR #972 conflicts with main');
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // Its fix is main merged in, named with --fixes-red (here `side` stands for origin/main).
+  it('merges main in, named with --fixes-red, onto a tip that conflicts with main', () => {
+    const { git, run, runs, repo } = withTip('success', { pr_number: 972, mergeable: false });
+    const before = git('rev-parse', 'HEAD');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', '--fixes-red', 'side');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(git('rev-parse', 'HEAD^1')).toBe(before);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(true);
   });
 
   // A green tip lets the merge through as before.
@@ -281,6 +305,119 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     const out = /^\S+ out \S+ (\S+)$/.exec(lines[end + 1])[1];
     expect(out).toMatch(new RegExp(`/ogham-check-out/repo-\\d{6}\\.log$`));
     expect(readFileSync(out, 'utf8')).toBe('a real test failed\nto stderr\n');
+  });
+
+  // A commit can land with no Checked-tree trailer, said at the start of a run of about 20 minutes, so no builder read
+  // it (log words, the rest retro, finding 2). The slot says it again as the output's last line, and in the times log
+  // after the `out` line, and leaves the `end` and `out` lines as they were.
+  it('repeats a lost trailer as the last line and in the log after the out line', () => {
+    const { repo, env, run, log } = setUp();
+    mkdirSync(join(repo, 'hooks'));
+    const said = 'No Checked-tree trailer for this commit: an untracked file (stray.txt) took part in its check. A merge of it will run the full check.';
+    writeFileSync(join(repo, 'hooks', 'pre-commit'), `#!/bin/sh\necho "${said}" >&2\necho "check: passed"\n`);
+    chmodSync(join(repo, 'hooks', 'pre-commit'), 0o755);
+    execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
+    writeFileSync(join(repo, 'a.txt'), 'a');
+    execFileSync('git', ['add', 'a.txt'], { cwd: repo, env });
+    const result = run('git', 'commit', '-qm', 'a');
+    expect(result.status).toBe(0);
+    expect(result.stdout.trimEnd().split('\n').at(-1)).toBe(`check-slot: ${said}`);
+    const lines = log().trim().split('\n');
+    const end = lines.findIndex((line) => / end .* rc=0 secs=\d+ /.test(line));
+    expect(lines[end]).toMatch(new RegExp(` end ogham-check.lock rc=0 secs=[0-9]+ ${repo}$`));
+    expect(lines[end + 1]).toMatch(/^\S+ out ogham-check.lock \S+$/);
+    expect(lines[end + 2]).toMatch(new RegExp(`^\\S+ note ogham-check.lock ${said.replace(/[().]/g, '\\$&')} ${repo}$`));
+  });
+
+  // A commit that keeps its trailer gets no such line, even when its check's own tests print the sentence from their
+  // throwaway repositories (as scripts/checked-tree.test.mjs does inside the full check): the commit decides.
+  it('adds no trailer line when the commit kept its trailer, whatever its check printed', () => {
+    const { repo, env, run, log } = setUp();
+    mkdirSync(join(repo, 'hooks'));
+    writeFileSync(join(repo, 'hooks', 'pre-commit'), '#!/bin/sh\necho "check: passed"\necho "No Checked-tree trailer for this commit: an unstaged change took part in its check." >&2\n');
+    writeFileSync(join(repo, 'hooks', 'commit-msg'), '#!/bin/sh\ngit interpret-trailers --in-place --trailer "Checked-tree: $(git write-tree)" "$1"\n');
+    for (const hook of ['pre-commit', 'commit-msg']) chmodSync(join(repo, 'hooks', hook), 0o755);
+    execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
+    writeFileSync(join(repo, 'a.txt'), 'a');
+    execFileSync('git', ['add', 'a.txt'], { cwd: repo, env });
+    const result = run('git', 'commit', '-qm', 'a');
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('check-slot: No Checked-tree trailer');
+    expect(log()).not.toContain(' note ');
+  });
+
+  /** A repository with one commit, then a `pre-commit` hook that passes (or fails) and writes no trailer. */
+  function withPlainHook(body = 'exit 0') {
+    const ctx = setUp();
+    const { repo, env } = ctx;
+    const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
+    const write = (path, text) => {
+      mkdirSync(join(repo, path, '..'), { recursive: true });
+      writeFileSync(join(repo, path), text);
+    };
+    git('checkout', '-q', '-b', 'main');
+    write('a.txt', 'a');
+    write('docs/a.md', 'a');
+    git('add', '.');
+    git('commit', '-qm', 'start');
+    const hooks = join(repo, '.git', 'test-hooks');
+    mkdirSync(hooks);
+    for (const hook of ['pre-commit', 'pre-merge-commit']) {
+      writeFileSync(join(hooks, hook), `#!/bin/sh\n${body}\n`);
+      chmodSync(join(hooks, hook), 0o755);
+    }
+    git('config', 'core.hooksPath', hooks);
+    return { ...ctx, git, write };
+  }
+
+  // A docs-only commit never gets a trailer, so it gets no note: in the fast lane, and as a `git commit -a`, which
+  // decides by what it commits and not by the slot it took.
+  it('adds no trailer line for a docs-only commit', () => {
+    const { git, write, run, log } = withPlainHook();
+    write('docs/a.md', 'b');
+    git('add', '.');
+    expect(run('git', 'commit', '-qm', 'staged docs').stdout).not.toContain('check-slot: No Checked-tree trailer');
+    write('docs/a.md', 'c');
+    const result = run('git', 'commit', '-qam', 'docs with -a');
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('check-slot: No Checked-tree trailer');
+    expect(log()).not.toContain(' note ');
+  });
+
+  // A merge commit with no trailer is told; with no reason printed by the hook, the line gives the general one.
+  it('adds the general trailer line to a merge commit whose hook gave no reason', () => {
+    const { git, write, run, log } = withPlainHook();
+    git('checkout', '-q', '-b', 'side');
+    write('b.txt', 'b');
+    git('add', '.');
+    git('commit', '-qm', 'side');
+    git('checkout', '-q', 'main');
+    const result = run('git', 'merge', '--no-ff', '-m', 'merge side', 'side');
+    expect(result.status).toBe(0);
+    const said = 'No Checked-tree trailer for this commit. A merge of it will run the full check.';
+    expect(result.stdout.trimEnd().split('\n').at(-1)).toBe(`check-slot: ${said}`);
+    expect(log()).toContain(` note ogham-check.lock ${said} `);
+  });
+
+  // Only a commit this run made can have lost its trailer: a failed commit, a merge with nothing to do and a
+  // fast-forward make none, though HEAD has no trailer.
+  it('adds no trailer line when the run made no commit', () => {
+    const failing = withPlainHook('exit 1');
+    failing.write('b.txt', 'b');
+    failing.git('add', '.');
+    expect(failing.run('git', 'commit', '-qm', 'b').status).not.toBe(0);
+    expect(failing.log()).not.toContain(' note ');
+    rmSync(root, { recursive: true, force: true });
+
+    const { git, write, run, log } = withPlainHook();
+    git('checkout', '-q', '-b', 'side');
+    write('b.txt', 'b');
+    git('add', '.');
+    git('commit', '-qm', 'side');
+    git('checkout', '-q', 'main');
+    expect(run('git', 'merge', 'side').status).toBe(0);
+    expect(run('git', 'merge', 'side').status).toBe(0);
+    expect(log()).not.toContain(' note ');
   });
 
   // A command can leave a child running that still holds its output (a test worker, a watcher): the slot must not wait

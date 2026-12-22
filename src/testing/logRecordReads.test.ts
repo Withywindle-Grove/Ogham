@@ -1,11 +1,31 @@
 // The log's record (spec log-words-trial, LW1, Seam A; arch1-7): every row of every record table (logRecordTable*.ts)
 // is read through describeEntry with the app's registry, and must read its sentence word for word. Later tickets that
 // move a sentence out of describeEntry leave the tables unchanged, so a word that moved and changed fails here.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { describeEntry, groupEntries } from '../core/events.ts';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { playerReads, type LogRecordRow } from './logRecordParts.ts';
+import { XP_GIVE_INTO_PARTY } from './logRecordTableLevelUp.ts';
 import eventsSource from '../core/events.ts?raw';
+
+// The kinds named by registerKind as the app's registry is built (LW4): the registry lists its commands, not those, so
+// the record's label check hears each registerKind call here, and every kind with a sentence must have its row.
+const namedKinds = vi.hoisted(() => [] as string[]);
+vi.mock('../core/commands.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../core/commands.ts')>();
+  return {
+    ...real,
+    createRegistry: () => {
+      const registry = real.createRegistry();
+      const registerKind = registry.registerKind.bind(registry);
+      registry.registerKind = (kind, parts) => {
+        namedKinds.push(kind);
+        registerKind(kind, parts);
+      };
+      return registry;
+    },
+  };
+});
 
 /**
  * The case labels of describeEntry's main switch, read from its source: the `case` lines at the switch's own depth,
@@ -44,6 +64,13 @@ const rows = tables.flatMap(([, table]) => table);
 
 const registry = createAppRegistry();
 
+/**
+ * The kinds whose sentence was written in their module from the start (never a case of describeEntry), and that have
+ * no row in the record, at LW4's base (ed40277b). The record tables do not change in this spec, so they keep no row;
+ * every other kind a module gives must have one. The list only shrinks, as rows are added.
+ */
+const BORN_IN_A_MODULE: ReadonlySet<string> = new Set(['character.setPatronStanding', 'inventory.untell', 'level.confirm', 'mentor.hide', 'mentor.mark', 'mentor.show', 'mentor.unmark', 'stash.divide', 'training.allow', 'training.ask', 'training.notYet']);
+
 describe('the log’s record', () => {
   it('finds the record tables, each with rows', () => {
     // A table file that lost its export, or a glob that matched nothing, would leave the record silently empty.
@@ -59,20 +86,25 @@ describe('the log’s record', () => {
 
   it('has a row for every case label of the switch, and no row for a label that is not there', () => {
     // A case added without a row, or a row left behind by a case taken out, would leave a sentence unproved (LW1b).
-    // A label a module gives (LW3) is known too, and must have left the switch.
+    // A label a module gives (LW3) is known too, and must have left the switch. The kinds a module gives are read from
+    // the registry, not listed here (LW4), so a ticket that moves a case does not edit this test.
     const labels = switchLabels(eventsSource);
     expect(labels.length, 'the switch was found in src/core/events.ts').toBeGreaterThan(0);
     const byModule = (label: string) => registry.sentenceOf(label) !== undefined;
-    const gaps = labelGaps(labels, rows, byModule);
+    const { givenByModule, ...gaps } = labelGaps(labels, rows, byModule);
     // A case and its row taken out together, or a reader that stops early, would still match: the record keeps its size.
-    expect(labels.length + gaps.givenByModule.length).toBeGreaterThanOrEqual(215);
-    expect(gaps).toEqual({
-      missing: [],
-      unknown: [],
-      givenByModule: ['check.record', 'message.send', 'message.close', 'message.read'],
-      inBoth: [],
-      fallbacks: 1,
-    });
+    expect(labels.length + givenByModule.length).toBeGreaterThanOrEqual(215);
+    expect(gaps).toEqual({ missing: [], unknown: [], inBoth: [], fallbacks: 1 });
+  });
+
+  it('has a row for every kind a module gives a sentence', () => {
+    // A case moved to its module (LW6 to LW11) keeps its row: a row taken out with the move would leave the moved
+    // sentence unproved, and the switch's labels no longer see the kind. A new command's sentence gets its row too.
+    const given = [...registry.names(), ...namedKinds].filter((kind) => registry.sentenceOf(kind) !== undefined);
+    expect(namedKinds.length, 'the registry was built with its registerKind calls heard').toBeGreaterThan(0);
+    const rowLabels = new Set(rows.map((row) => row.label));
+    expect(given.length).toBeGreaterThan(0);
+    expect(given.filter((kind) => !rowLabels.has(kind) && !BORN_IN_A_MODULE.has(kind)), 'a kind with a sentence and no row in logRecordTable*.ts').toEqual([]);
   });
 
   it.each(rows.map((row) => [row.label, row] as const))('%s reads as it does today', (label, row) => {
@@ -82,6 +114,13 @@ describe('the log’s record', () => {
     const [entry] = entries;
     expect(entry!.main.type).toBe(label);
     expect(describeEntry(entry!, row.names, registry)).toBe(row.sentence);
+  });
+
+  // Purpose (LU6, lu-29; review of PR 1049, nit 7): xp.give's branch into party XP reads its own sentence, which the
+  // one row a label of the table above cannot hold.
+  it('reads xp.give into party XP', () => {
+    const [entry] = groupEntries(XP_GIVE_INTO_PARTY.events);
+    expect(describeEntry(entry!, XP_GIVE_INTO_PARTY.names, registry)).toBe(XP_GIVE_INTO_PARTY.sentence);
   });
 });
 

@@ -99,3 +99,73 @@
 .party-circle--low .party-circle__badge {
   color: var(--warning);
 }
+
+/* Variant toggle (LU4, #827; page 75, 75-B2): Who shares. A smaller circle with the whole name under it (it wraps,
+   never cut; past 20 letters a size smaller) and the share in words; chosen, the selected wash with its 2 px edge and a
+   tick on the badge in the accent; left out, a dashed edge, the name muted. The marching order's circles show no name
+   (#1128). */
+.party-circle__name {
+  max-inline-size: 100%;
+  font-family: var(--font-heading);
+  font-size: var(--text-16);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+  overflow-wrap: break-word;
+}
+
+.party-circle__name--long {
+  font-size: var(--text-14);
+}
+
+.party-circle__line {
+  color: var(--muted);
+  font-size: var(--text-14);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.party-circle--toggle {
+  /* 75-B2, G2: a 64 px circle (the mark's 4 px inset round it) in a 96 px column. */
+  --circle: calc(var(--space-8) + var(--space-2));
+  flex: 0 1 calc(var(--space-8) + var(--space-6));
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: 0;
+}
+
+.party-circle--toggle .party-circle__disc .portrait {
+  font-size: var(--text-20);
+}
+
+/* The tick (75-B2, G2): 24 px, its mark 16 px, at the circle's lower right. */
+.party-circle--toggle .party-circle__badge {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
+.party-circle--toggle[aria-pressed='true'] .party-circle__disc .portrait {
+  border: var(--line-selected) solid var(--selected-edge);
+  background: var(--selected);
+}
+
+.party-circle--out .party-circle__disc .portrait {
+  border-style: dashed;
+  background: var(--sheet);
+  color: var(--muted);
+}
+
+.party-circle--out .party-circle__name {
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+.party-circle__badge--tick {
+  border-color: var(--selected-edge);
+  background: var(--selected-edge);
+  color: var(--page);
+}
+
+.party-circle__share {
+  max-inline-size: 100%;
+}

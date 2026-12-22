@@ -48,14 +48,14 @@ const aldo = (over: Partial<MagicTabViewInput<never>> = {}): MagicTabViewInput<n
 });
 
 describe('the Magic tab view (RC-1; seam A)', () => {
-  // Purpose: an arcane caster's tab: the arcane kind, the tiles in page 84's order (In memory today, Next rest, Spell
-  // book, Casting, Running now), Memorise… on Next rest with the study kind of rest and no time, the book's count.
+  // Purpose: an arcane caster's tab: the arcane kind, the tiles in 84-R1's reading order (In memory today, Spell save,
+  // Next rest, Spell book, Running now), Memorise… on Next rest with the study kind of rest and no time, the book's count.
   it('an arcane caster: kind, tiles in order, Memorise, the book', () => {
     const view = magicTabView(wenna());
     expect(view.head).toEqual({ kind: 'arcane' });
-    expect(view.tiles.map((t) => t.kind)).toEqual(['inMemory', 'nextRest', 'spellBook', 'casting', 'runningNow']);
-    expect(view.tiles[1]).toEqual({ kind: 'nextRest', button: 'memorise', recover: 'restAndStudy', sameAsToday: true, comes: [{ spell: 'glimmer', level: 1, count: 2 }, { spell: 'reed-whisper', level: 1, count: 1 }, { spell: 'ward-of-the-fen', level: 2, count: 1 }] });
-    expect(view.tiles[2]).toEqual({ kind: 'spellBook', count: 4 });
+    expect(view.tiles.map((t) => t.kind)).toEqual(['inMemory', 'spellSave', 'nextRest', 'spellBook', 'runningNow']);
+    expect(view.tiles[2]).toEqual({ kind: 'nextRest', button: 'memorise', recover: 'restAndStudy', sameAsToday: true, comes: [{ spell: 'glimmer', level: 1, count: 2 }, { spell: 'reed-whisper', level: 1, count: 1 }, { spell: 'ward-of-the-fen', level: 2, count: 1 }] });
+    expect(view.tiles[3]).toEqual({ kind: 'spellBook', count: 4 });
   });
 
   // Purpose: In memory today counts each level's castings left and spent over every ready spell (Glimmer twice with
@@ -82,14 +82,14 @@ describe('the Magic tab view (RC-1; seam A)', () => {
   it('a divine caster: kind, Serves, Pray, a new choice', () => {
     const view = magicTabView(aldo());
     expect(view.head).toEqual({ kind: 'divine' });
-    expect(view.tiles.map((t) => t.kind)).toEqual(['inMemory', 'nextRest', 'serves', 'casting', 'runningNow']);
-    expect(view.tiles[1]).toEqual({ kind: 'nextRest', button: 'pray', recover: 'prayer', sameAsToday: false, comes: [{ spell: 'glimmer', level: 1, count: 2 }] });
-    expect(view.tiles[2]).toMatchObject({ kind: 'serves', patron: { id: 'lantern-saint', name: 'The Lantern Saint' } });
+    expect(view.tiles.map((t) => t.kind)).toEqual(['inMemory', 'spellSave', 'nextRest', 'serves', 'runningNow']);
+    expect(view.tiles[2]).toEqual({ kind: 'nextRest', button: 'pray', recover: 'prayer', sameAsToday: false, comes: [{ spell: 'glimmer', level: 1, count: 2 }] });
+    expect(view.tiles[3]).toMatchObject({ kind: 'serves', patron: { id: 'lantern-saint', name: 'The Lantern Saint' } });
   });
 
   // Purpose: a divine caster with no patron gets no Serves tile (user story 24), and no Spell book tile either.
   it('a divine caster with no patron: no Serves tile', () => {
-    expect(magicTabView(aldo({ creation: {} })).tiles.map((t) => t.kind)).toEqual(['inMemory', 'nextRest', 'casting', 'runningNow']);
+    expect(magicTabView(aldo({ creation: {} })).tiles.map((t) => t.kind)).toEqual(['inMemory', 'spellSave', 'nextRest', 'runningNow']);
   });
 
   // Purpose: a class with no castingType gets no casting kind (no chip; the embers take the muted ink), neither Spell
@@ -97,17 +97,17 @@ describe('the Magic tab view (RC-1; seam A)', () => {
   it('no castingType: no kind', () => {
     const plain = magicTabView(wenna({ klass: { id: 'odd', spellcasting: { listId: 'fen-list', recover: 'prayer' } } }));
     expect(plain.head).toEqual({ kind: null });
-    expect(plain.tiles.map((t) => t.kind)).toEqual(['inMemory', 'nextRest', 'casting', 'runningNow']);
-    expect(plain.tiles[1]).toMatchObject({ button: 'pray', recover: 'prayer' });
+    expect(plain.tiles.map((t) => t.kind)).toEqual(['inMemory', 'spellSave', 'nextRest', 'runningNow']);
+    expect(plain.tiles[2]).toMatchObject({ button: 'pray', recover: 'prayer' });
     const lamp = magicTabView(wenna({ klass: { id: 'odd', spellcasting: { castingType: 'lamp', recover: 'sleep' } } }));
     expect(lamp.head).toEqual({ kind: null });
-    expect(lamp.tiles[1]).toMatchObject({ button: 'memorise', recover: null });
+    expect(lamp.tiles[2]).toMatchObject({ button: 'memorise', recover: null });
   });
 
   // Purpose: the rest line gives only the kind of recovery: the pack format holds no time, so the tile never carries a
   // number the pack didn't write (acceptance: a time only where the pack gives one).
   it('the rest line carries no time the pack does not give', () => {
-    const rest = magicTabView(wenna()).tiles[1]!;
+    const rest = magicTabView(wenna()).tiles[2]!;
     expect(Object.keys(rest).sort()).toEqual(['button', 'comes', 'kind', 'recover', 'sameAsToday']);
   });
 
@@ -169,17 +169,19 @@ describe('the Magic tab view (RC-1; seam A)', () => {
     expect(magicTabView({ ...(wenna() as MagicTabViewInput<typeof turning>), turning: null }).tiles.some((t) => t.kind === 'turnUndead')).toBe(false);
   });
 
-  // Purpose: no save that names spells: the Casting tile has no save (never a guess at another).
+  // Purpose: no save that names spells: no save against spells (never a guess at another).
   it('spellSaveOf: none says spells', () => {
     expect(spellSaveOf([saves[0]!])).toBeNull();
     expect(spellSaveOf([{ key: 'spell', name: 'Bane', short: 'Bane', value: '9', note: '' }])).toMatchObject({ key: 'spell' });
   });
 
-  // Purpose: the Casting tile carries the save against spells from the built saves (the one whose name says spells),
-  // and the pack's casting needs only where it writes them.
-  it('Casting: the save against spells, and the needs only where the pack writes them', () => {
-    expect(magicTabView(wenna()).tiles[3]).toEqual({ kind: 'casting', save: saves[1], needs: null });
+  // Purpose: the Spell save tile carries the save against spells from the built saves (the one whose name says spells),
+  // second in reading order (84-R1); the pack's casting needs stay off it, even where it writes them (Magic rules says
+  // them); with no save against spells there is no Spell save tile.
+  it('Spell save: the save against spells, second; no needs; no tile without the save', () => {
+    expect(magicTabView(wenna()).tiles[1]).toEqual({ kind: 'spellSave', save: saves[1] });
     const needing = wenna({ klass: { id: 'fen-mage', spellcasting: { castingType: 'arcane', castingNeeds: 'Hands free and a voice.' } } });
-    expect(magicTabView(needing).tiles.find((t) => t.kind === 'casting')).toEqual({ kind: 'casting', save: saves[1], needs: 'Hands free and a voice.' });
+    expect(magicTabView(needing).tiles.find((t) => t.kind === 'spellSave')).toEqual({ kind: 'spellSave', save: saves[1] });
+    expect(magicTabView(wenna({ saves: [saves[0]!] })).tiles.map((t) => t.kind)).not.toContain('spellSave');
   });
 });

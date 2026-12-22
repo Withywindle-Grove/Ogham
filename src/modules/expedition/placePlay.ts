@@ -30,6 +30,7 @@ import { readTownState, type TownState } from './town.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { renamedLocationId } from './renamedPlaces.ts';
+import { addPieceSentence, backAtSentence, editPieceSentence, editPlaceSentence, hideAllSentence, pieceShowSentence, removePieceSentence, setPlaceSentence } from './placeLog.ts';
 
 /** The headings the GM's notes on a place sit under (R1 text; structured in R2, DG13), in order. */
 export const NOTE_HEADINGS = ['traps', 'puzzles', 'encounters', 'treasure', 'doors'] as const;
@@ -649,6 +650,8 @@ const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user,
 export interface Moved {
   id: string;
   backShown: number;
+  /** The place the group is now at (null: somewhere unnamed). */
+  placeId?: string | null;
 }
 
 /**
@@ -658,6 +661,9 @@ export interface Moved {
  */
 export const backAtPlace = defineCommand({
   name: 'place.backAt',
+  describe: backAtSentence,
+  // Undo hides again the shows a return visit brings back (M5b g2b); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'verbose',
   target: (input: { campaignId: string; row: Pick<GroupPlace, 'id'> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -675,6 +681,9 @@ export const backAtPlace = defineCommand({
  */
 export const setPlace = defineCommand({
   name: 'place.set',
+  describe: setPlaceSentence,
+  // Undo marks the group's place it made undone (M5 step 11); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'simple',
   target: (input: { campaignId: string; group: number; name: string; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -696,12 +705,12 @@ export const setPlace = defineCommand({
     if (closing) return failed(`${groupWord(input.group)} moved, but the caller's ask to move on couldn't be closed: ${closing.message}`);
     const row = (Array.isArray(data) ? data[0] : data) as { id?: string; place_id?: string | null } | null;
     const id = String(row?.id ?? '');
-    if (!id || !row?.place_id) return ok({ id, backShown: 0 });
+    if (!id || !row?.place_id) return ok({ id, backShown: 0, placeId: null });
     // Its own request (a new id and name): the shows it makes are one line of their own, undone on their own.
     const back = await backAtPlace.run(taggedDb(db, { type: backAtPlace.name, level: 'verbose' }), user, { campaignId: input.campaignId, row: { id } });
     // The move stands either way; a failed seeding says so rather than hiding the move.
     if (!back.ok) return failed(`${groupWord(input.group)} moved, but the pieces shown last time couldn't be brought back: ${back.message}`);
-    return ok({ id, backShown: back.value });
+    return ok({ id, backShown: back.value, placeId: row.place_id });
   },
 });
 
@@ -710,6 +719,9 @@ const groupWord = (group: number) => (group === 1 ? 'The party' : `Group ${group
 /** + Piece (place.addPiece): one line players may be shown, at the end of the place's pieces. */
 export const addPiece = defineCommand({
   name: 'place.addPiece',
+  describe: addPieceSentence,
+  // Undo marks the piece it made undone (M5b g2); the database lists it in public.undoable_makings.
+  undo: ['making'],
   log: 'verbose',
   target: (input: { campaignId: string; placeId: string; kind: PieceKind; text: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -738,6 +750,10 @@ export const showIdOf = (data: unknown): string | null => {
 const pieceShowing = (name: string, show: boolean) =>
   defineCommand({
     name,
+    describe: pieceShowSentence(show),
+    // A show's first write on a visit makes its row (M5b g2); Undo marks it undone. The database lists place.showPiece in
+    // public.undoable_makings; a hide is an update and goes back the usual way.
+    ...(show ? { undo: ['making'] as const } : {}),
     log: 'verbose',
     target: (input: { campaignId: string; row: Pick<GroupPlace, 'id'>; piece: Pick<Piece, 'id'> }) => ({ campaignId: input.campaignId }),
     allowed: gmOnly,
@@ -765,6 +781,7 @@ export const hidePiece = pieceShowing('place.hidePiece', false);
 /** Edit piece (place.editPiece): the GM changes a piece's kind and text; its place in the order and its shows stay. */
 export const editPiece = defineCommand({
   name: 'place.editPiece',
+  describe: editPieceSentence,
   log: 'verbose',
   target: (input: { campaignId: string; piece: Pick<Piece, 'id' | 'version'>; kind: PieceKind; text: string }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -780,6 +797,7 @@ export const editPiece = defineCommand({
 /** Remove this piece (place.removePiece): retired by its flag, never deleted; Undo brings it back with its shows. */
 export const removePiece = defineCommand({
   name: 'place.removePiece',
+  describe: removePieceSentence,
   log: 'verbose',
   target: (input: { campaignId: string; piece: Pick<Piece, 'id'> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -800,6 +818,7 @@ export const removePiece = defineCommand({
  */
 export const hideAllPieces = defineCommand({
   name: 'place.hideAll',
+  describe: hideAllSentence,
   log: 'verbose',
   target: (input: { campaignId: string; row: Pick<GroupPlace, 'id'> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
@@ -820,6 +839,7 @@ export const hideAllPieces = defineCommand({
  */
 export const editPlace = defineCommand({
   name: 'place.edit',
+  describe: editPlaceSentence,
   log: 'verbose',
   target: (input: { campaignId: string; place: Place; description?: string; playersName?: string; notes?: Partial<PlaceNotes> }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,

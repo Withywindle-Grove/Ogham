@@ -27,6 +27,9 @@ import {
   showsTownTop,
   TOWN_STEP_LABEL,
   lightFact,
+  lightTileOf,
+  unlitWhy,
+  NO_LIGHT_WORDS,
   lightLeftWords,
   lightRuleLines,
   lightSheetLines,
@@ -524,5 +527,136 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     ]);
     expect(checkRule(mode!, 'wander', false)).toEqual([]);
     expect(JSON.stringify(checkRule(mode!, 'wander', true))).not.toContain('Only the GM');
+  });
+});
+
+describe("the GM's Light tile (GP5 #1389; pp93-1, frames 93-21; seam 4)", () => {
+  // Invented lights and lengths (hard rule 2): a reed lamp of 30 turns, a rushlight of 5.
+  const lantern = { name: 'Wren’s reed lamp', light: 'Reed lamp', carrier: 'Wren', stepsLeft: 22, fraction: 22 / 30, typeId: 'reed-lamp' };
+  const torch = { name: 'Ash’s rushlight', light: 'Rushlight', carrier: 'Ash', stepsLeft: 4, fraction: 4 / 5, typeId: 'rushlight' };
+  const lastTorch = { name: 'Moss’s rushlight', light: 'Rushlight', carrier: 'Moss', stepsLeft: 1, fraction: 1 / 5, typeId: 'rushlight' };
+
+  // Purpose: while anyone in the group carries a lit light the tile is lit, its spoken name counts the lights, and the
+  // pop-up lists each light with its carrier, the share of its burn left and its turns left.
+  it('is lit while a light burns, and lists each light', () => {
+    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [lantern, torch] }, 'turn');
+    expect(tile.state).toBe('lit');
+    expect(tile.label).toBe('Light: the party has 2 lit lights. Show them');
+    expect(tile.title).toBe('Lights in the party');
+    expect(tile.rows).toEqual([
+      { name: 'Reed lamp', carrier: 'Wren', fraction: 22 / 30, endless: false, words: '22 turns left', last: false, lit: true },
+      { name: 'Rushlight', carrier: 'Ash', fraction: 4 / 5, endless: false, words: '4 turns left', last: false, lit: true },
+    ]);
+    expect(lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [torch] }, 'turn').label).toBe('Light: the party has 1 lit light. Show them');
+  });
+
+  // Purpose: a light on its last turn says "Last turn", marked so the GM can warn its carrier; a light that never runs out "burns on".
+  it('marks the last turn, and a light that burns on', () => {
+    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [lastTorch, { ...lantern, stepsLeft: null, fraction: null }] }, 'turn');
+    expect(tile.rows[0]).toMatchObject({ name: 'Rushlight', carrier: 'Moss', words: 'Last turn', last: true });
+    expect(tile.rows[1]).toMatchObject({ name: 'Reed lamp', words: 'burns on', endless: true, last: false });
+  });
+
+  // Purpose: with no light in the group the tile is dark, says so in its spoken name and title, says what it means,
+  // and lists each light that is out or burnt out (an empty ring) so the GM knows why.
+  it('is dark with no light, and says why', () => {
+    const tile = lightTileOf(
+      {
+        group: 1,
+        name: 'Group 1',
+        dark: true,
+        lights: [],
+        unlit: [
+          { light: 'Reed lamp', carrier: 'Wren', why: 'out' },
+          { light: 'Rushlight', carrier: 'Ash', why: 'burnt' },
+          { light: 'Spark of the Fen', carrier: 'Moss', why: 'ended' },
+        ],
+      },
+      'turn',
+    );
+    expect(tile.state).toBe('dark');
+    expect(tile.label).toBe('Light: no light in the party. Show why');
+    expect(tile.title).toBe('No light in the party');
+    expect(tile.rows.map((r) => [r.name, r.carrier, r.words, r.fraction, r.lit])).toEqual([
+      ['Reed lamp', 'Wren', 'out', 0, false],
+      ['Rushlight', 'Ash', 'burnt out', 0, false],
+      ['Spark of the Fen', 'Moss', 'ended', 0, false],
+    ]);
+    expect(tile.dark).toBe(NO_LIGHT_WORDS);
+  });
+
+  // Purpose: a light put out and a burnt-out one after the lit ones, in a group that is still lit; no darkness words while lit.
+  it('lists the lights that are out after the lit ones', () => {
+    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [torch], unlit: [{ light: 'Reed lamp', carrier: 'Wren', why: 'out' }] }, 'turn');
+    expect(tile.state).toBe('lit');
+    expect(tile.rows.map((r) => r.words)).toEqual(['4 turns left', 'out']);
+    expect(tile.dark).toBeNull();
+  });
+
+  // Purpose: the tile reads one group only (a split party: the page's group), so another group's light never lights it.
+  it('reads only the page’s group of a split party', () => {
+    const groups = [
+      { group: 1, name: 'Group 1', dark: false, lights: [torch] },
+      { group: 2, name: 'Group 2', dark: true, lights: [], unlit: [{ light: 'Reed lamp', carrier: 'Wren', why: 'burnt' as const }] },
+    ];
+    const second = lightTileOf(groups.find((g) => g.group === 2)!, 'turn');
+    expect(second.state).toBe('dark');
+    expect(second.rows.map((r) => r.carrier)).toEqual(['Wren']);
+    expect(lightTileOf(groups[0]!, 'turn').rows.map((r) => r.carrier)).toEqual(['Ash']);
+  });
+
+  // Purpose (gpp-18): nothing lit and nobody in the dark (a day mode in daylight) reads as no light in the quiet look,
+  // not the dark one, with no darkness words; the same group in the dark takes the dark look.
+  it('reads no light in daylight in the quiet look, without the darkness words', () => {
+    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [] }, 'day');
+    expect(tile.state).toBe('quiet');
+    expect(tile.label).toBe('Light: no light in the party. Show why');
+    expect(tile.rows).toEqual([]);
+    expect(tile.dark).toBeNull();
+    expect(lightTileOf({ group: 1, name: 'Group 1', dark: true, lights: [] }, 'day').state).toBe('dark');
+  });
+
+  // Purpose: the turns left count in the mode’s own step word ("3 days left", "Last day").
+  it('counts in the mode’s step', () => {
+    const tile = lightTileOf({ group: 1, name: 'Group 1', dark: false, lights: [{ ...torch, stepsLeft: 3 }, { ...lastTorch }] }, 'day');
+    expect(tile.rows.map((r) => r.words)).toEqual(['3 days left', 'Last day']);
+  });
+});
+
+describe('why a light not lit now is listed on the Light tile of the GM (unlitWhy; review of PR 1405, finding 6)', () => {
+  const item = { outAt: null, litAt: null, leftSeconds: null, lineId: 'line-rush', spellId: null };
+
+  // Purpose: a light the database marked burnt out (outAt set) reads "burnt", whatever it kept.
+  it('burnt out when the database marked it', () => {
+    expect(unlitWhy({ ...item, outAt: 3000 })).toBe('burnt');
+  });
+
+  // Purpose: a light whose time ran out before the clock's move reached the database (litAt still set, no outAt) reads "burnt".
+  it('burnt out when it is still marked lit but no longer burns', () => {
+    expect(unlitWhy({ ...item, litAt: 0 })).toBe('burnt');
+  });
+
+  // Purpose: a spell's light (no item line, a spell id) that ran out reads "ended", not burnt out.
+  it('ended for the light of a spell', () => {
+    expect(unlitWhy({ ...item, lineId: null, spellId: 'spell-glimmer', outAt: 3000 })).toBe('ended');
+    expect(unlitWhy({ ...item, lineId: null, spellId: 'spell-glimmer', litAt: 0 })).toBe('ended');
+  });
+
+  // Purpose: a light put out keeps its time left and reads "out".
+  it('out when put out with time kept', () => {
+    expect(unlitWhy({ ...item, leftSeconds: 1800 })).toBe('out');
+  });
+
+  // Purpose: a row never lit (no time kept, never out) is no light to list.
+  it('null for a row never lit', () => {
+    expect(unlitWhy(item)).toBeNull();
+  });
+
+  // Purpose: the order of the rules: burnt out is tried before put out, so a row that says both (burnt marks and time
+  // kept) reads "burnt" where the "out" rule alone would read "out"; likewise a spell's light reads "ended".
+  it('burnt out wins over put out when the row says both', () => {
+    expect(unlitWhy({ ...item, outAt: 3000, leftSeconds: 1800 })).toBe('burnt');
+    expect(unlitWhy({ ...item, litAt: 0, leftSeconds: 1800 })).toBe('burnt');
+    expect(unlitWhy({ ...item, lineId: null, spellId: 'spell-glimmer', outAt: 3000, leftSeconds: 1800 })).toBe('ended');
   });
 });

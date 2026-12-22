@@ -96,7 +96,7 @@ describe('3. the log’s words for a held send (dg-16)', () => {
     const gm = line({ targetTable: 'places', targetId: 'place-quay', after: { learned: [] }, reason: JSON.stringify({ find: { to, placeId: 'place-quay', rows: [key] } }), requestId: party.requestId });
     return { party, gm };
   };
-  const say = (events: LogEvent[], names: LogNames) => describeEntry(groupEntries(events)[0]!, names);
+  const say = (events: LogEvent[], names: LogNames) => describeEntry(groupEntries(events)[0]!, names, registry);
 
   // Purpose: the GM's log reads the ruled line, naming the receiver, the thing and whose it was.
   it('reads "You gave Wren the iron key (Mother Sedge’s)." on the GM’s log', () => {
@@ -165,7 +165,7 @@ describe('4. a held send through the stand-in database', () => {
     t.world.signInAs(user.id);
     const log = await loadLog(t.world.db, t.campaign, { verbose: true });
     const names = { ...(await loadLogNames(t.world.db, t.campaign, user.id)), eventTypes: new Map(log!.events.map((e) => [e.id, e.type])), heldPeople };
-    return { events: log!.events, lines: groupEntries(log!.events).map((entry) => describeEntry(entry, names)) };
+    return { events: log!.events, lines: groupEntries(log!.events).map((entry) => describeEntry(entry, names, registry)) };
   };
 
   // Purpose: the GM sends a held thing; a player never reads the key or the person; the GM reads the ruled line; the

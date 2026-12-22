@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A pop-up closes with a tap outside it (the M4b re-test found the Sack's sheet had no way out), never with a tap
 // inside it. It never opens the keyboard by itself (M5 gate A4): focus goes to the card, not a text field.
-// It opens on the page itself, so a column that scrolls on its own can't clip it (M5 gate fix).
+// It opens on the page itself, so a column that clips what it holds can't clip it (M5 gate fix).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Dialog } from './Dialog.tsx';

@@ -236,6 +236,24 @@ describe('appending a section', () => {
     expect(patches(calls)).toEqual([]);
   });
 
+  // Purpose (retro of the level-up loop, finding 4): a shape rule added later (a "Screens affected" line still "?",
+  // an untagged Not done) does not refuse a section the body already holds; the same fault in the appended file still
+  // refuses, named by the file's line; a private name in the old body still refuses.
+  it('holds the appended file, not the sections already posted, to the shape rules', () => {
+    const old = '## #7\n\n### Screens affected\n- BogScreen: ?\n\n### 4. Not done\n- The lantern row.\n';
+    const passed = fakeGh(old);
+    expect(runWith(['42', textFile('The second row.\n'), '--append', 'Row #8'], { gh: passed.gh }).code).toBe(0);
+    expect(patches(passed.calls)).toHaveLength(1);
+    const refused = fakeGh(old);
+    const result = runWith(['42', textFile('Row.\n\n### Screens affected\n- FenCard: ?\n'), '--append', 'Row #8'], { gh: refused.gh });
+    expect(result.code).toBe(1);
+    expect(result.err).toMatch(/pr-text\.md:4: screen without picture/);
+    expect(result.err).not.toMatch(/joined body/);
+    expect(patches(refused.calls)).toEqual([]);
+    const named = fakeGh(`${old}- From the Gloomwater Codex.\n`);
+    expect(runWith(['42', textFile('Row.\n'), '--append', 'Row #8'], { gh: named.gh }).err).toMatch(/joined body of #42:\d+: private name/);
+  });
+
   // A ticket's [ticket] item reaches the spec's pull request only with its filed issue's number (retro of the
   // clock-step loop, finding 5); a plain post (a ticket's own comment, written by the builder) is not held to it.
   it('refuses an appended text whose [ticket] item names no filed issue first', () => {
@@ -542,6 +560,32 @@ describe('gathering the open flags at the top', () => {
     const bold = '## LW5 (#905)\nBuilt.\n\n1. **What is built** A row.\n\n7. **Departures** The row is wide.\n\n8. **One number** 0\n';
     expect(ticketSummary(bold, '#905')).toContain('7. **Departures** The row is wide.');
     expect(ticketSummary(bold, '#905')).not.toContain('One number');
+  });
+
+  // Purpose: a "### Frames" section (one line per frame: id, URL, selector, each ≠ line marked fixed or departure) stays in
+  // a ticket's summary, because the review brief copies it (retro of Magic 9b, finding 2).
+  it('keeps a Frames section in a ticket summary', () => {
+    const text = [
+      '# #1320 Patron row',
+      'Builder: Opus.',
+      '',
+      '## 1. What\'s built',
+      '- A long description.',
+      '',
+      '## 4. Departures',
+      'none',
+      '',
+      '### Frames',
+      '- 84-N1 http://localhost/gallery#patron `.patron-card`: `font-size 14px ≠ 16px` fixed',
+      '',
+      '## 9. One number',
+      '0',
+    ].join('\n');
+    const summary = ticketSummary(text, '#1320');
+    expect(summary).toContain('### Frames\n- 84-N1 http://localhost/gallery#patron');
+    expect(summary).not.toContain('A long description');
+    const own = text.replace('### Frames', '## 5. Frames');
+    expect(ticketSummary(own, '#1320')).toContain('## 5. Frames\n- 84-N1');
   });
 
   // A text with no Departures section this can read gives no summary, and the whole text goes in, said in one line.

@@ -8,7 +8,7 @@ import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { countWords, isContainer, roomLeft, stackable } from '../modules/inventory/packView.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { ActionBar, DestinationList, HowMany, type Destination } from '../ui/parts.tsx';
+import { aboveStackedFoot, ActionBar, DestinationList, HowMany, type Destination } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { withTheStart } from '../core/nameWords.ts';
@@ -133,7 +133,6 @@ export function MoveSheet({
   const title = action === 'drop' ? `Drop ${line.name}` : action === 'give' ? `Give ${line.name}` : `Move ${line.name}`;
   return (
     <Dialog label={title} onClose={onClose}>
-      <div className="top-action">{main}</div>
       {many && (
         <div role="group" aria-label="How many">
           <span className="label">How many</span>
@@ -145,16 +144,19 @@ export function MoveSheet({
       {chosen?.id === OTHER && (
         <label className="field" htmlFor={`${id}-other`}>
           <span className="label">Who or what gets it</span>
-          <input id={`${id}-other`} className="field__input" maxLength={100} value={otherName} onChange={(event) => setOtherName(event.target.value)} />
+          <input id={`${id}-other`} className="field__input" maxLength={100} value={otherName} onChange={(event) => setOtherName(event.target.value)} onFocus={(event) => aboveStackedFoot(event.currentTarget)} />
         </label>
       )}
-      <div className="bottom-action">
-        <ActionBar>{main}</ActionBar>
-      </div>
-      <button type="button" className="button-secondary button-secondary--small" onClick={onClose}>
-        Not now
-      </button>
       {blocked.sheet}
+      {/* The stacked foot on every width (page 96, 96-1B and 96-P1; docs/06 §1): Not now above the accent, the pop-up's
+          last child so it stays in view while the list scrolls (the top button scrolled away on a long list, game
+          feedback 5 and 14; the phone's bar sat in a wrapper as tall as itself, so it never stuck). */}
+      <ActionBar stacked>
+        <button type="button" className="button-secondary" onClick={onClose}>
+          Not now
+        </button>
+        {main}
+      </ActionBar>
     </Dialog>
   );
 }

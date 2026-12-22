@@ -219,12 +219,13 @@ describe("a place's own check (rg-4, pf-12b, rg-5)", () => {
       expect(found.check.chance).toEqual({ die: 'd6', on: [1, 2] });
     });
 
-    // Purpose (dg-3, dg-17 findings 2 and 4): the card reads "No encounters here." with the pack's sentence and whose
-    // rule it is only; with no sentence, whose rule it is alone; switched off, "Encounters as usual here." and that the
-    // setting's check applies again.
-    it('is said on its card: on, with the pack’s sentence and whose rule it is; off, encounters as usual', () => {
+    // Purpose (dg-3, dg-17 findings 2 and 4; gpp-15): the card reads "No encounters here." with whose rule it is only,
+    // the pack's sentence behind an ⓘ and not in its line, with a sentence or without; switched off, "Encounters as
+    // usual here." and that the setting's check applies again.
+    it('is said on its card: on, whose rule it is, the pack’s sentence left to the ⓘ; off, encounters as usual', () => {
       const on = placeCheckOf(chainOf(NONE, 'pack-reed', 'the-quay'), [])!;
-      expect(noEncountersWords(on, "the setting's Wandering encounters")).toEqual({ title: 'No encounters here.', line: 'The harbour watch keeps the quay quiet. 1. The Quay’s own rule.' });
+      expect(on.sentence).toBe('The harbour watch keeps the quay quiet.');
+      expect(noEncountersWords(on, "the setting's Wandering encounters")).toEqual({ title: 'No encounters here.', line: '1. The Quay’s own rule.' });
       const bare = placeCheckOf([entry('the-docks', 'The Docks', { encounterCheck: { none: true } })], [])!;
       expect(noEncountersWords(bare, "the setting's encounter check").line).toBe('The Docks’ own rule.');
       const off = placeCheckOf(chainOf(NONE, 'pack-reed', 'the-quay'), [sw('the-quay', 'encounterCheck', 'inForce', false)])!;

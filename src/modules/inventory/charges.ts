@@ -9,6 +9,7 @@
 // Changes to a line name the version the person's copy showed (inventory.ts changeLine); the ones that read the line
 // first use the version they read, so two taps at once can't both spend the same charge.
 import { defineCommand, failed, fromWrite, isGm, ok, requestIdOf, type CommandResult } from '../../core/commands.ts';
+import { rechargeSentence, revealChargesSentence, revealSpentSentence, setChargesSentence, useChargeSentence } from './itemLog.ts';
 import type { Db } from '../../core/supabase.ts';
 import { changeLine, lineKey, mayChangeCarrier, onLine, type InventoryLine, type LineRef } from './inventory.ts';
 
@@ -58,6 +59,7 @@ export function chargesOf(
 /** The starting charges, from the roll: the holder for visible charges (once), the GM for hidden ones. */
 export const setCharges = defineCommand({
   name: 'inventory.setCharges',
+  describe: setChargesSentence,
   target: (input: { line: LineRef; value: number; hidden: boolean; roll?: string }) => ({ carrier: input.line.carrier, hidden: input.hidden }),
   allowed: (user, target) => (target.hidden ? isGm(user, target.carrier.campaignId) : mayChangeCarrier(user, target.carrier)),
   run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
@@ -97,6 +99,7 @@ export interface ChargeChange {
  */
 export const useCharge = defineCommand({
   name: 'inventory.useCharge',
+  describe: useChargeSentence,
   target: (input: { line: LineRef; hidden: boolean }) => input.line.carrier,
   allowed: mayChangeCarrier,
   change: (input) => {
@@ -124,6 +127,7 @@ export const useCharge = defineCommand({
 /** The GM adds charges through the roll prompt ("2d6 → 7", kept with the count), wherever the item is. */
 export const recharge = defineCommand({
   name: 'inventory.recharge',
+  describe: rechargeSentence,
   target: (input: { line: LineRef; amount: number; hidden: boolean; roll?: string }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   // Hidden charges are counted on the line's secret row (same id): the line itself changes only when it showed as spent,
@@ -164,6 +168,7 @@ export const recharge = defineCommand({
  */
 export const revealCharges = defineCommand({
   name: 'inventory.revealCharges',
+  describe: revealChargesSentence,
   target: (input: { line: LineRef; left: number }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   run: async (db, _user, input, meta): Promise<CommandResult<number>> => {
@@ -188,6 +193,7 @@ export async function seemsSpent(db: Db, lineId: string): Promise<boolean> {
 /** The GM tells the holder a hidden-charge item is spent. */
 export const revealSpent = defineCommand({
   name: 'inventory.revealSpent',
+  describe: revealSpentSentence,
   target: (input: { line: LineRef }) => input.line.carrier,
   allowed: (user, carrier) => isGm(user, carrier.campaignId),
   run: async (db, _user, input, meta): Promise<CommandResult<boolean>> => {
