@@ -46,19 +46,19 @@ describe('the way of exploring', () => {
     expect(wayAt([place('cellar'), area('dungeon'), place('fen', { type: 'region' })], gm(['fen', 'wilderness']))).toBe('wilderness');
   });
 
-  // Purpose: with no answer, an Area played as a dungeon is Dungeon; a point-to-point Area and a settlement are
-  // Wilderness, even while the expedition's method is stepped by turns.
-  it('with no answer reads the Area: a dungeon is Dungeon, any other is Wilderness', () => {
+  // Purpose: with no answer, an Area played as a dungeon is Dungeon and every other known place is Wilderness (a
+  // point-to-point Area, a settlement, an Area that says nothing, no Area at all), even while the method is stepped by turns.
+  it('with no answer reads the Area: a dungeon is Dungeon, all else is Wilderness', () => {
     expect(wayAt([place('cellar'), area('dungeon')], undefined, roam)).toBe('dungeon');
-    expect(wayAt([place('stile'), area('pointToPoint')], undefined, creep)).toBe('wilderness');
-    expect(wayAt([place('green'), area('settlement')], undefined, creep)).toBe('wilderness');
+    for (const chain of [[place('stile'), area('pointToPoint')], [place('green'), area('settlement')], [place('cellar'), area(null)], [place('cairn')]]) {
+      expect(wayAt(chain, undefined, creep)).toBe('wilderness');
+    }
   });
 
-  // Purpose: where no Area says how it is played (a typed place, a player's device), the method answers: one stepped by
-  // turns is Dungeon; Point to point is not, though its step is a turn, nor is a mode marked for point-to-point Areas.
-  it('with no such Area reads the method, and Point to point is never Dungeon', () => {
+  // Purpose: where the place isn't known (a typed place, a player's device), the method answers: one stepped by turns is
+  // Dungeon; Point to point is not, though its step is a turn, nor is a mode marked for point-to-point Areas.
+  it("where the place isn't known reads the method, and Point to point is never Dungeon", () => {
     expect([wayOfMethod(creep), wayOfMethod(roam)]).toEqual(['dungeon', 'wilderness']);
-    expect(wayAt([place('cellar'), area(null)], undefined, creep)).toBe('dungeon');
     expect(wayOfMethod(pointToPoint([creep, roam]))).toBe('wilderness');
     expect(wayOfMethod({ ...creep, forArea: 'pointToPoint' })).toBe('wilderness');
   });
