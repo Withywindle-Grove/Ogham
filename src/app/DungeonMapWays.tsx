@@ -13,6 +13,7 @@ import { useState, type RefObject } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { ChangeTarget } from '../core/undo.ts';
+import { groupArrived } from '../modules/expedition/arrival.ts';
 import { BIG_MAP_WORDS, exploredOn, loadBigMapLevels, markersOf, roomAt, roomMiddle, waysAt, type BigMapLevels, type GridMoveRow, type WayFromSquare } from '../modules/expedition/bigMap.ts';
 import { placeParty, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { fogCleared, sightGrid, sightRadius } from '../modules/expedition/gridFog.ts';
@@ -127,8 +128,7 @@ export function useLevelWays({
     const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry }) : null;
     busyRef.current = false;
     if (moved && !moved.ok) show({ text: moved.message, error: true });
-    // Arrived: the group's treasure counts there, as Move on and Where now? count it (LU3, lu-3; #1417 item 1).
-    if (moved?.ok && moved.value.placeId) void countTreasureOnArrival(registry, db, user, { campaignId, placeId: moved.value.placeId, group: g });
+    groupArrived({ registry, db, user, campaignId, group: g }, moved, countTreasureOnArrival);
     arrived(at);
     return {
       steps: [...(moved?.ok ? [{ name: setPlace.name, target: moved.target ?? null }] : []), { name: command.name, target: made.target ?? null }],

@@ -8,6 +8,7 @@ What's new in Tome, newest first, in plain words. Each loop gets an entry when i
 
 ## December 2026
 
+- **Time on the Scene, tidied inside.** The rules for what happens when time moves on now have a place and tests of their own. Nothing looks or works differently; it makes the new Scene safer to build.
 - **Rules library.** "Convert a book with an AI" is gone. You import a finished pack file as before.
 - **Party, everywhere.** The app now says Party everywhere, never Company. Buttons say their words plainly, with no "…" after them ("Enter roll", "Give to").
 - **What waits for the GM.** A "!" in the top bar lights up when something needs the GM now (a light about to go out, an encounter, a player's roll); Notices gathers the rest. Fewer messages pop up at the bottom: a change shows where it happens, and a refusal opens beside the button you tapped. Players get their own "!" for a light going out or a roll the GM asks for.

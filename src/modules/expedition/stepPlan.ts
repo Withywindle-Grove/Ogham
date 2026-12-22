@@ -3,8 +3,9 @@
 // "the night check first" (SC-5-1) or the plan: the clock's move, the rest to apply with the next rest's due point
 // (SC-g6-3, EB7), the camps to close (D20), whether the travel days are read (F86/F87), whether the town switches turn
 // off (sw-3), the card's lines and the names. The town's step between expeditions and Downtime's jump have their own
-// plans. The rules moved here unchanged from the Scene screen (`src/app/SceneTime.tsx`), which asks for the plan, sends
-// what it says and draws it. Pure: no database, no React state. The dungeon turn's Next turn parts join here (ap5-1).
+// plans. `advanceStep` (stepAdvance.ts) asks for an advance's plan and sends it; the Scene screen
+// (`src/app/SceneTime.tsx`) the other two. Pure: no database, no React state. The dungeon turn's Next turn parts join
+// here (ap5-1).
 import { cardFrom, type CardLine } from './card.ts';
 import { morningLines, type CampEntry } from './camp.ts';
 import type { CampRow } from './campPlay.ts';
