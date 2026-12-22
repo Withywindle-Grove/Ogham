@@ -8,7 +8,8 @@
 //      says how to see the key and the S, nothing else changes in the head.
 //   3. 82-6: the players' map card opens the players' map: the levels they know as buttons, the fog dark, the marker,
 //      no key, no legend, where the party is in the foot.
-//   5. #1785 (pts-22): the whole level shown leaves the room behind the unfound secret door dark.
+//   5. #1785 (pts-22): the whole level shown leaves the room behind the unfound secret door dark;
+//      Reveal's ⓘ note has no title, and its first line stands beside the ✕.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820 and 375 px, light and dark; a long level name and a long place.
 // Named pictures go to test-results/layout-screens for the pull request's pictures beside the frames.
@@ -101,9 +102,16 @@ for (const size of SIZES) {
         // No title (Francis's mark on PR 1809): the words begin on the ✕'s line and end before it.
         const about = page.getByRole('dialog', { name: 'What Reveal shows' });
         await expect(about.locator('h2')).toHaveCount(0);
-        const [text, close] = [await box(words), await box(about.getByRole('button', { name: 'Close' }))];
-        expect(text.y).toBeLessThan(close.y + close.height);
-        expect(text.x + text.width).toBeLessThanOrEqual(close.x);
+        const close = await box(about.getByRole('button', { name: 'Close' }));
+        // The words' own lines (their text node's rects, not the paragraph's box): the first one's middle is within
+        // 4 px of the ✕'s middle, and no line runs under the ✕.
+        const lines = await words.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el.firstChild!);
+          return [...range.getClientRects()].map((r) => ({ middle: r.top + r.height / 2, right: r.right }));
+        });
+        expect(Math.abs(lines[0]!.middle - (close.y + close.height / 2))).toBeLessThanOrEqual(4);
+        for (const line of lines) expect(line.right).toBeLessThanOrEqual(close.x);
         await checked(page);
         await page.screenshot({ path: `test-results/layout-screens/1785-about-reveal-${size.name}-${scheme}.png` });
       });

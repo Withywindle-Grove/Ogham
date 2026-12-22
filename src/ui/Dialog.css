@@ -63,8 +63,8 @@
   background: var(--dialog-ground);
 }
 
-/* Variant "Untitled": no title; the note's words begin on the ✕'s line and take the width the ✕ leaves. The words sit
-   at the height a title's first line would (the ✕ is a 44 px target, the line is shorter). */
+/* Variant "Untitled": no title; the note's words begin on the ✕'s line and take the width the ✕ leaves. The words
+   start as far under the card's top as a title does, so their first line stands beside the ✕. */
 .dialog__head--untitled {
   margin-block-end: 0;
 }
@@ -72,7 +72,7 @@
 .dialog__lead {
   flex: 1;
   min-width: 0;
-  align-self: center;
+  padding-block-start: var(--space-2);
 }
 
 .dialog__lead > :first-child {

@@ -357,8 +357,9 @@ export function Dialog({
    */
   plainTitle?: boolean;
   /**
-   * Variant "Untitled" (Francis's mark on PR 1809, 2026-12-22; after pts-7, no titles on sheets): a short note with no
-   * title drawn; its words begin on the ✕'s line. `label` is still its spoken name.
+   * Variant "Untitled" (Francis's mark on PR 1809, 2026-12-22): a short note with no title drawn; its words begin on the
+   * ✕'s line. `label` is still its spoken name. For a card with one short block of words and no foot: the words stand in
+   * the head, so long words would take the ✕ with them as they scroll. Not with `full` or `onLeave`.
    */
   untitled?: boolean;
   /**
@@ -464,13 +465,13 @@ export function Dialog({
   if (preview) {
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
-        <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
+        <div className={`dialog__head${head ? ' dialog__head--figure' : ''}${untitled ? ' dialog__head--untitled' : ''}`}>
+          {untitled ? <div className="dialog__lead">{children}</div> : <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
         </div>
-        {children}
+        {!untitled && children}
         {gotIt}
       </div>
     );
