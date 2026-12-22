@@ -163,6 +163,20 @@ describe("+ Status reads a condition's length (pp-16)", () => {
     expect(statusesOn(t.ash).map((s) => [s.total_seconds, s.unit, s.length_figures])).toEqual([[3 * TURN, 'turn', { roll: 3 }]]);
   });
 
+  // Purpose (gms-3): the time row serves only a status with no time of its own; a row says its own time at its right.
+  it('the time row leaves a status with its own time alone, and each such row says its time', async () => {
+    const t = table();
+    marching(t, 'gm');
+    const user = userEvent.setup();
+    const { add } = await plusStatus(user, 'Ash');
+    expect(within(add).getByRole('button', { name: 'Add Fen chill', description: /3 turns$/ })).toBeTruthy();
+    expect(within(add).getByRole('button', { name: 'Add Mire-sleep', description: /by level$/ })).toBeTruthy();
+    expect(within(add).getByRole('button', { name: 'Add Lamp-dazzle', description: /until rest$/ })).toBeTruthy();
+    await user.click(within(add).getByRole('button', { name: 'Hours' }));
+    await user.click(within(add).getByRole('button', { name: 'Add Fen chill' }));
+    await vi.waitFor(() => expect(statusesOn(t.ash).map((s) => [s.name, s.total_seconds, s.unit])).toEqual([['Fen chill', 3 * TURN, 'turn']]));
+  });
+
   it('Back from the ask puts nothing on', async () => {
     const t = table();
     marching(t, 'gm');

@@ -91,6 +91,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Variant "Head row" (page 97, 97-G77; SB25; `Dialog`'s `headRow`): controls in the title's place, on one line with ✕. */
+.dialog__head--row {
+  align-items: center;
+  gap: var(--space-3);
+  margin-inline-end: 0;
+}
+
+/* Its fields are taller than a title, so they keep the card's whole padding over them. */
+.dialog:not(.dialog--preview) > .dialog__head--row {
+  padding-block-start: var(--pad);
+}
+
 /* Variant "Figure head" (plan dec-player-figure-sheet; mockup december/14, P7 and P7b): a figure's sheet (a save, a
    score, armour class, attack) has its title at the save tile's size and its number large at the right, level with the
    title's middle, before ✕. A long title wraps beside it; the number never breaks. */

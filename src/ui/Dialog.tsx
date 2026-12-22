@@ -272,6 +272,7 @@ export function Dialog({
   largeTitle = false,
   backTo,
   onLeave,
+  headRow,
 }: {
   label: string;
   onClose: () => void;
@@ -373,6 +374,11 @@ export function Dialog({
    * swipe down does nothing here.
    */
   onLeave?: () => void;
+  /**
+   * Variant "Head row" (page 97, 97-G77 and 97-G80; SB25): these controls stand in the head in the title's place, on
+   * one line with the ✕. No title is drawn; `label` still names the pop-up for a screen reader.
+   */
+  headRow?: ReactNode;
 }) {
   const head = figure !== undefined && figure !== null && figure !== '' ? <span className="dialog__figure">{figure}</span> : null;
   const card = useRef<HTMLDivElement>(null);
@@ -528,7 +534,7 @@ export function Dialog({
         tabIndex={-1}
       >
         <div
-          className={`dialog__head${head ? ' dialog__head--figure' : ''}${onLeave ? ' dialog__head--swipe' : ''}`}
+          className={`dialog__head${head ? ' dialog__head--figure' : ''}${headRow !== undefined ? ' dialog__head--row' : ''}${onLeave ? ' dialog__head--swipe' : ''}`}
           {...(onLeave
             ? {
                 onPointerDown: (event: ReactPointerEvent) => {
@@ -551,21 +557,27 @@ export function Dialog({
               }
             : {})}
         >
-          {onBack && backTo !== undefined ? (
-            <button type="button" className="dialog__back dialog__back--step" aria-label={`Back to ${backTo}`} onClick={onBack}>
-              <Icon name="back" size={20} />
-              Back
-            </button>
+          {headRow !== undefined ? (
+            headRow
           ) : (
-            onBack && (
-              <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                <Icon name="back" size={20} />
-              </button>
-            )
+            <>
+              {onBack && backTo !== undefined ? (
+                <button type="button" className="dialog__back dialog__back--step" aria-label={`Back to ${backTo}`} onClick={onBack}>
+                  <Icon name="back" size={20} />
+                  Back
+                </button>
+              ) : (
+                onBack && (
+                  <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
+                    <Icon name="back" size={20} />
+                  </button>
+                )
+              )}
+              <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
+              {head}
+              {headAction}
+            </>
           )}
-          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
-          {head}
-          {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
         </div>
         {children}

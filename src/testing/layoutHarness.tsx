@@ -3826,6 +3826,9 @@ if (giveXpFlag === '1' || giveXpFlag === 'messy') {
   const pip = world.addCharacter(campaign, giveXpFlag === 'messy' ? 'Pipistrelle Underbough-Fenwick, lamp-carrier' : 'Pip', { approval: 'approved' });
   Object.assign(world.tables.actors.find((a) => a.id === pip)!, { kind: 'hireling', classes: [{ classRef: null, level: 1, xp: 0 }] });
 }
+// &hireling=1 (SB25; #1797): Wren is a hireling, who has no Player tab: the GM's tap on her circle keeps the details,
+// with + Status.
+if (new URLSearchParams(window.location.search).get('hireling') === '1') Object.assign(world.tables.actors.find((a) => a.id === wren)!, { kind: 'hireling' });
 // Give to a player (page 13 of the December mockups), only with ?give=…: a character the GM made, waiting to be given
 // (its row says "Yours"); ?give=long names it at length and adds a player with a long name.
 const giveFlag = new URLSearchParams(window.location.search).get('give');
