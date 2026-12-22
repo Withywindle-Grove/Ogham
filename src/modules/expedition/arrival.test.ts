@@ -58,11 +58,10 @@ describe('a group has arrived at a place (#1638)', () => {
 
 describe('only the arrival step calls the count (#1638)', () => {
   // Purpose: a file that calls the treasure count itself would have to remember when an arrival counts. The app's
-  // wrapper calls the module's count under another name, and tests may call it. Move on (SceneTime.tsx) is the one
-  // caller left: #1640 moves it to the step and empties this list.
-  it('finds no call outside the step but Move on, until #1640', () => {
+  // wrapper calls the module's count under another name, and tests may call it.
+  it('finds no call outside the step', () => {
     expect(sources.length).toBeGreaterThan(100);
     const calls = sources.filter((path) => /(?<!function )\bcountTreasureOnArrival\(/.test(fs.readFileSync(`.${path}`, 'utf8')));
-    expect(calls).toEqual(['/src/app/SceneTime.tsx']);
+    expect(calls).toEqual([]);
   });
 });
