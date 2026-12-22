@@ -2,7 +2,7 @@
 status: written 2026-12-22 by `/to-spec`, typed by Francis (22:49 UTC). Sitting B is open: "Questions for sitting B", at the end
 loop: the Pack tab
 parent: #1854
-rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-30). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
+rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-33). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
 intent: none of its own; the sitting opened on the audit of 2026-12-21 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/pack-tab-audit/`)
 mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). Francis approved the tablet frames on 2026-12-22 from 20:34 to 22:48 UTC. The phone frames are Claude's to approve. 100-P26, P27 and P29 were drawn after the sitting: "Questions for sitting B"
 migrations: three, KM1 to KM3 below. Each is built and tested on the PC (Home One)
@@ -189,7 +189,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **`encumbrance.coin.unit` and `encumbrance.slot.unit`**: the word after the limit, as one and many. Without it the app says "coins" and "slots".
 - **`appliesTo: "item"`** on a condition is in 07 and nothing reads it yet. From this loop a condition with it is offered for things and no longer for characters. Its optional fields, from 10d: `endsWith` (the button's word, "Repaired" when left out), `next`, `effects` (`attack`, `damage`, `ac`, `halfDamage`, `minDamage`), and a new one, `stopsWorking: true`, which turns its sign red.
 - **The checker** says: a metal it does not know, a `next` that names no condition, `effects` on a condition that is not for things.
-- `docs/11-modelling-gaps.md`: G-52 moves to built when the loop merges. The coin's metal gets a row there, and is closed by this ticket.
+- `docs/11-modelling-gaps.md`: G-52 moves to built when the loop merges. The coin's metal is G-320 there, and this ticket closes it.
 - 07 and the pack-creation skill get the fields in this ticket. No migration, unless the import refuses an unknown field; then the ticket stops and says so.
 
 ### PKT4: the page
@@ -272,7 +272,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **Who shares** (pkb-14): every approved character that is not archived and not dead, the Down too. Nobody can be taken out. The command still takes a list, and the sheet sends them all.
 - When the circles do not fit beside the name, they take a second line in the row. Each circle has the character's name and the thing's as its spoken name. Where two characters have the same first letter, their circles show two letters, until portraits are built.
 - Nothing to divide, or no connection: the button says why, as built.
-- **An empty stash** (100-P17) has no Divide.
+- **An empty stash** (100-P17) keeps Divide. A tap says that there is nothing to divide, as built.
 - The stash as the GM opens it from the list of packs has no character. There the rows have no plus, and the pop-up has Give alone (reading).
 
 ### PKT10: Add item and Custom item
@@ -370,9 +370,9 @@ The pack checker has its own tests, as each format change does. Layout checks op
 7. The release note says: your pinned things are on the Player tab; coin you add counts at once; when a character dies, the party gets the things.
 
 ### Questions for sitting B
-1. **Does the plus in the Party Stash take the whole stack, or one?** RULED (Francis on a card, 2026-12-22 23:00 UTC): "One at a time". A tap on the row takes any number.
-2. **Is 100-P26 right (a thing with a button of its own)?** APPROVED (Francis on a card, 2026-12-22 23:03 UTC), as drawn.
-3. **Is 100-P27 right (a bag's own pop-up, with Empty)?** APPROVED (Francis on a card, 2026-12-22 23:04 UTC), as drawn.
+1. **Does the plus in the Party Stash take the whole stack, or one?** RULED (Francis on a card, 2026-12-22 23:00 UTC): "One at a time" (pkb-31). A tap on the row takes any number.
+2. **Is 100-P26 right (a thing with a button of its own)?** APPROVED (Francis on a card, 2026-12-22 23:03 UTC; pkb-32), as drawn.
+3. **Is 100-P27 right (a bag's own pop-up, with Empty)?** APPROVED (Francis on a card, 2026-12-22 23:04 UTC; pkb-33), as drawn.
 4. **Is 100-P29 right (the Load tile past the limit)?** Open. Proposed: as drawn.
 5. **May the parts of 10c and 10d that were not redrawn wait for a later loop?** Open. Proposed: yes.
 6. **Are the two test seams right?** Open. Proposed: yes, the same two as for the Player tab.
