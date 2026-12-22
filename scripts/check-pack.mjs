@@ -161,7 +161,7 @@ async function checkOne(path) {
   // The zine's shapes (spec zine-rebuild): a malformed patch into a list (ZS-T1); an entry behind two gates (ZS-T14).
   notes.push(...listFormNotes(file), ...twoGateNotes(file, entries));
   // A kit line's `added` that is not a plain true (cl-5, #610).
-  notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile })); // and the new Scene's (PF1 on)
+  notes.push(...kitAddedNotes(file), ...sceneFormatNotes(file, { stacked, previous: previousFile, picture: picked.picture })); // and the new Scene's (PF1 on)
   const shownNotes = accepts.fold(notes);
   if (shownNotes.length > 0)
     console.log(

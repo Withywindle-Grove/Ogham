@@ -7,16 +7,24 @@
 // and each is said in a note. From dec-12 piece B the importer keeps each hook as a library entry of kind
 // `adventureHook`, which is not player-facing: the database's read rule on library entries keeps them from players,
 // and a hook's words reach a player only through a send (public.hook_sends).
+//
+// PF7 of spec pack-format-for-the-scene (#1563; P7, P9): a hook's `text` may be the book's blocks (pf-18; a bold ask is a
+// `lead`), as well as words; `suits`, the book's "may suit" line in words or blocks, is always the GM's (a send carries
+// the text alone, hard rule 5); `giver: { name, role?, placeId? }` names a giver with no person entry, and is not read
+// when the hook has a `giverNpcId`.
 import { ID } from './entryId.ts';
 import { plainLinks } from './linkMarks.ts';
 import type { PackEntry } from './packFile.ts';
+import { readWordsOrBlocks, type RuleTextBlocks } from './ruleText.ts';
 
 /** One hook as the app reads it. Missing words read as empty; no giver reads as null. */
 export interface AdventureHook {
   id: string;
   name: string;
-  /** The hook in the book's own words: the GM's until it is sent. */
+  /** The hook in the book's own words: the GM's until it is sent. Words in blocks read as their plain words. */
   text: string;
+  /** The text's blocks, when the book's words are blocks (PF7); absent when they are words. */
+  textBlocks?: RuleTextBlocks;
   /** What it pays, as the book says it. */
   pays: string;
   /** The npc who gives it, in this pack; null when it is posted at a place rather than given by a person (pf-7a). */
@@ -28,6 +36,21 @@ export interface AdventureHook {
   givenAt?: string;
   /** The id of the pack's part the hook is in (`part`, as every entry names it; #1100), trimmed; absent when it names none. */
   part?: string;
+  /** The book's "may suit" line (`suits`, PF7), as its words; absent when the pack has none. Always the GM's: never sent. */
+  suits?: string;
+  /** The `suits` line's blocks, when it is written in blocks. */
+  suitsBlocks?: RuleTextBlocks;
+  /** The giver the pack names in words (`giver`, PF7), for one with no person entry; never read beside a `giverNpcId`. */
+  giver?: BookGiver;
+}
+
+/** A hook's `giver` as the pack writes it (PF7): a name, and the giver's role and place when the book gives them. */
+export interface BookGiver {
+  name: string;
+  /** The role in the book's words; empty without one. */
+  role: string;
+  /** The id of the place the giver is at; empty without one. */
+  placeId: string;
 }
 
 export interface AdventureHooksRead {
@@ -62,7 +85,10 @@ export function readAdventureHooks(file: unknown): AdventureHooksRead {
       return read;
     };
     const name = field('name', 'name', 'the GM sees its id.');
-    const text = field('text', "text (the hook in the book's own words)", 'it reads as empty.');
+    // The text may be the book's blocks (PF7): read as its words, its blocks kept beside them.
+    const book = isObject(raw.text) ? readWordsOrBlocks(raw.text) : null;
+    if (book && !book.words) notes.push(`${where}: text isn't words or { "blocks": [ … ] }; it reads as empty.`);
+    const text = book ? book.words : field('text', "text (the hook in the book's own words)", 'it reads as empty.');
     const pays = field('pays', 'pays (what it pays, in words)', 'it reads as empty.');
     let giverNpcId: string | null = null;
     if (raw.giverNpcId !== undefined && raw.giverNpcId !== null) {
@@ -79,7 +105,29 @@ export function readAdventureHooks(file: unknown): AdventureHooksRead {
       part = words(raw.part);
       if (!part) notes.push(`${where}: part should be a part's id; it reads as in no part.`);
     }
-    hooks.push({ id, name: name || id, text, pays, giverNpcId, ...(givenAt ? { givenAt } : {}), ...(part ? { part } : {}) });
+    // The "may suit" line (PF7): words or blocks, the GM's alone.
+    const suits = raw.suits === undefined || raw.suits === null ? null : readWordsOrBlocks(raw.suits);
+    if (suits && !suits.words) notes.push(`${where}: suits should be words or { "blocks": [ … ] }; it is left out.`);
+    // A giver in words (PF7), read only when no person gives the hook (the checker notes a hook with both).
+    let giver: BookGiver | null = null;
+    if (!giverNpcId && raw.giver !== undefined && raw.giver !== null) {
+      const g = raw.giver;
+      const shaped = isObject(g) && words(g.name) !== '' && [g.role, g.placeId].every((v) => v === undefined || v === null || typeof v === 'string');
+      if (shaped) giver = { name: words(g.name), role: words(g.role), placeId: words(g.placeId) };
+      else notes.push(`${where}: giver should be { "name", "role"?, "placeId"? }, with a name; it reads as no giver.`);
+    }
+    hooks.push({
+      id,
+      name: name || id,
+      text,
+      pays,
+      giverNpcId,
+      ...(givenAt ? { givenAt } : {}),
+      ...(part ? { part } : {}),
+      ...(book?.blocks ? { textBlocks: book.blocks } : {}),
+      ...(suits?.words ? { suits: suits.words, ...(suits.blocks ? { suitsBlocks: suits.blocks } : {}) } : {}),
+      ...(giver ? { giver } : {}),
+    });
   });
   return { hooks, notes };
 }
@@ -94,11 +142,18 @@ export interface HookGiver {
 }
 
 /** A hook as kept in the library: as read, with its giver's words, read from the file at import (so a hook shows its giver without
- * reading the pack's `npc` entries, which came later: dec-3). */
-export interface StoredHook extends AdventureHook {
+ * reading the pack's `npc` entries, which came later: dec-3). Its giver is the person's, or the pack's `giver` (PF7). */
+export interface StoredHook extends Omit<AdventureHook, 'giver'> {
   giver: HookGiver | null;
   /** Its place in the pack's list (0 first); hooks stored before it was kept read as last. */
   order: number;
+}
+
+/** A place of the pack named as words for a giver: its map key first ("3 The Reed Market"); empty when it names none. */
+function placeWords(file: Record<string, unknown>, placeId: string): string {
+  if (!placeId) return '';
+  const place = (Array.isArray(file.locations) ? (file.locations as unknown[]).filter(isObject) : []).find((l) => words(l.id) === placeId);
+  return place ? [words(place.key), words(place.name)].filter(Boolean).join(' ') : '';
 }
 
 /** The pack's npc of that id, with the place it is at, as words for a hook's giver. */
@@ -109,26 +164,44 @@ function giverOf(file: Record<string, unknown>, npcId: string | null): HookGiver
   if (!npc) return null;
   const name = words(npc.name);
   if (!name) return null;
-  const placeId = words(npc.locationId);
-  const place = placeId ? listOf('locations').find((l) => words(l.id) === placeId) : undefined;
-  const placeName = place ? [words(place.key), words(place.name)].filter(Boolean).join(' ') : '';
-  return { name, role: words(npc.role), place: placeName };
+  return { name, role: words(npc.role), place: placeWords(file, words(npc.locationId)) };
+}
+
+/**
+ * A pack's own giver (PF7) as a stored hook keeps it: its words as a person's are (name, role, place), and its place's
+ * id, so an export writes the pack's `giver` back.
+ */
+function bookGiverOf(file: Record<string, unknown>, giver: BookGiver): HookGiver & { placeId?: string } {
+  return { name: giver.name, role: giver.role, place: placeWords(file, giver.placeId), ...(giver.placeId ? { placeId: giver.placeId } : {}) };
 }
 
 /**
  * The importer's entries for a pack's hooks (dec-12 piece B): one `adventureHook` entry each, its data the hook's
  * words and its part (#1100: the part notes read it there); and, both dropped again on export, its giver's (`giver`,
  * found from the pack's npcs and locations as it is read) and its place in the book (`order`; library entries keep no
- * order of their own). Also the reader's notes for the import's warnings.
+ * order of their own). A giver the pack names in words (PF7) is kept in `giver` too, with its place's id, and is the
+ * one giver an export writes back (exportPack.ts). Also the reader's notes for the import's warnings.
  */
 export function hookEntries(file: unknown): { entries: PackEntry[]; notes: string[] } {
   const { hooks, notes } = readAdventureHooks(file);
   const record = isObject(file) ? file : {};
+  // Blocks are kept as the pack writes them, so an export gives them back; the readers read them again (readStoredHook).
+  const written = new Map((Array.isArray(record.adventureHooks) ? record.adventureHooks : []).filter(isObject).map((h) => [words(h.id), h]));
   const entries: PackEntry[] = hooks.map((hook, order) => ({
     kind: 'adventureHook',
     packEntryId: hook.id,
     name: hook.name,
-    data: { text: hook.text, pays: hook.pays, ...(hook.giverNpcId ? { giverNpcId: hook.giverNpcId } : {}), ...(hook.givenAt ? { givenAt: hook.givenAt } : {}), ...(hook.part ? { part: hook.part } : {}), giver: giverOf(record, hook.giverNpcId), order },
+    // The text and the "may suit" line as the book writes them: words, or blocks (PF7; the readers take either).
+    data: {
+      text: hook.textBlocks ? written.get(hook.id)!.text : hook.text,
+      pays: hook.pays,
+      ...(hook.giverNpcId ? { giverNpcId: hook.giverNpcId } : {}),
+      ...(hook.givenAt ? { givenAt: hook.givenAt } : {}),
+      ...(hook.part ? { part: hook.part } : {}),
+      ...(hook.suits ? { suits: hook.suitsBlocks ? written.get(hook.id)!.suits : hook.suits } : {}),
+      giver: hook.giver ? bookGiverOf(record, hook.giver) : giverOf(record, hook.giverNpcId),
+      order,
+    },
   }));
   return { entries, notes };
 }
@@ -138,10 +211,14 @@ export function readStoredHook(entry: { packEntryId: string; name: string; data:
   const data = isObject(entry.data) ? entry.data : {};
   const raw = isObject(data.giver) ? data.giver : null;
   const giverName = raw ? words(raw.name) : '';
+  const book = readWordsOrBlocks(data.text);
+  const suits = readWordsOrBlocks(data.suits);
   return {
     id: entry.packEntryId,
     name: words(entry.name) || entry.packEntryId,
-    text: words(data.text),
+    text: book.words,
+    ...(book.blocks ? { textBlocks: book.blocks } : {}),
+    ...(suits.words ? { suits: suits.words, ...(suits.blocks ? { suitsBlocks: suits.blocks } : {}) } : {}),
     pays: words(data.pays),
     giverNpcId: words(data.giverNpcId) || null,
     giver: raw && giverName ? { name: giverName, role: words(raw.role), place: words(raw.place) } : null,

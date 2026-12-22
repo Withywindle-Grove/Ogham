@@ -27,12 +27,22 @@ These hold for every role that cuts the book into entries ([`places.md`](places.
 - **Tables:** write a composite die (two dice read as tens and units) as [version 2's additions](../../../../docs/07-content-packs.md#json-format-version-2-additions) say; give each table its uses ([Table uses registry](../../../../docs/07-content-packs.md#encounters-and-fights-rules-sets-stat-blocks-new-kinds-ruled-2026-10-26-the-engine-built-in-m6-no-screen-runs-it-yet)). Read a table from the page image when the text layer scrambles its columns.
 - **Rule hooks** follow [Rule hooks](../../../../docs/07-content-packs.md#rule-hooks-format-v2--settled-2026-10-22) exactly; anything beyond it is a format doubt, never new syntax.
 - **An adventure's own stat blocks** are always carried, even where the setting has a creature of the same name; a one-of-a-kind person's stats go under the planned stat-block id.
-- **Encounter checks** go in your piece by place id, for the Pack Creator to merge onto the places ([encounterCheck](../../../../docs/07-content-packs.md#4-encountercheck-ruling-4)).
+- **Encounter checks** go in your piece by place id, at the level the book sets each (region, area or place), for the Pack Creator to merge onto the places ([encounterCheck](../../../../docs/07-content-packs.md#4-encountercheck-ruling-4)).
 - **Shops:** the price is the shop's, not the item's list price ([shops](../../../../docs/07-content-packs.md#6-shops-ruling-6)).
 - **Hidden items:** [Hidden and unidentified items](../../../../docs/07-content-packs.md#hidden-and-unidentified-items).
 - A reading doubt: build it on your suggestion and list it in your hand-back (the entry's id, its page, the question and your suggestion) for the section's batch ([`SKILL.md`](../SKILL.md), §5).
 - **A setting's conversion targets:** as you read each rules area, hand the Pack Creator one line for the answers file's conversion section ([`answers.md`](../answers.md)).
-- **The Scene redesign** ([`scene-redesign-pack-2026-12-21.md`](../../../../docs/design/rulings/scene-redesign-pack-2026-12-21.md)): area and region rules word for word, with the encounter rule's frequency and die and its modifier tables (G-306); encounter rules at the level the book sets them, the narrowest winning (G-307); a hoard line with several kinds split into one stack per kind (G-309); a magic item split into its true name and each property, with the plain face name players see first (G-311). Build the fields once 07 names them; until then list each in your hand-back.
+
+## The new Scene's fields
+
+Build each from the book; the shapes are 07's.
+
+1. **Rules at each level.** A region's, an area's and a place's own `rules`, word for word, each at the level the book sets it, a modifier table as a `table` or `tableRef` block in the rule's text ([The levels](../../../../docs/07-content-packs.md#patrons-and-the-december-additions)).
+2. **The encounter rule.** Mark the rule that holds a level's encounter words `encounter: true`, one per place, and write that level's `encounterCheck` beside it (how often, what die). Never merge two levels' checks onto one place: the app takes the narrowest.
+3. **A stack per kind.** One treasure line per kind, with its `qty` and its `hoard` name: "4 swords and 4 daggers" is two lines. The hoard's own `text` keeps the book's line ([A stack per kind](../../../../docs/07-content-packs.md#2-locations-ruling-2-ruling-11)).
+4. **A magic item as rows.** The line's `text` is the plain face name, the thing as found; `magicItem.name` its true name; `magicItem.properties` one row per property in the book's words and order, each with an `id` kept in every later version. A `lead` names the property, never the item. Never in a table marked `"gmOnly": false` ([Hidden and unidentified items](../../../../docs/07-content-packs.md#hidden-and-unidentified-items)).
+5. **The adventuring chapter** of a setting: `rulesFor: "adventuring"` on its group, part, panel or panel entry, as `"gear"` marks gear's ([`rulesFor`](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
+6. **A creature's picture:** where the book has one, `imageId` on the stat block, from the ID plan.
 
 ## Before handing back
 
