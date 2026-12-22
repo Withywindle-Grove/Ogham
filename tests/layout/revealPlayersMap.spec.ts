@@ -96,7 +96,14 @@ for (const size of SIZES) {
         await map.getByRole('button', { name: 'Reveal' }).click();
         await expect(popup.locator('label', { hasText: 'The whole Ground floor' })).toContainText('a found map, shown');
         await popup.getByRole('button', { name: 'About Reveal' }).click();
-        await expect(page.getByText(/a whole level leaves out the rooms that only a secret door leads to/)).toBeVisible();
+        const words = page.getByText(/a whole level leaves out the rooms that only a secret door leads to/);
+        await expect(words).toBeVisible();
+        // No title (Francis's mark on PR 1809): the words begin on the ✕'s line and end before it.
+        const about = page.getByRole('dialog', { name: 'What Reveal shows' });
+        await expect(about.locator('h2')).toHaveCount(0);
+        const [text, close] = [await box(words), await box(about.getByRole('button', { name: 'Close' }))];
+        expect(text.y).toBeLessThan(close.y + close.height);
+        expect(text.x + text.width).toBeLessThanOrEqual(close.x);
         await checked(page);
         await page.screenshot({ path: `test-results/layout-screens/1785-about-reveal-${size.name}-${scheme}.png` });
       });

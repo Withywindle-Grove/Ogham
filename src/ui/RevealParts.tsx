@@ -77,7 +77,7 @@ export function RevealPopup({
         <InfoButton label="Reveal" onOpen={() => setInfo(true)} />
       </span>
       {info && (
-        <Dialog label="What Reveal shows" onClose={() => setInfo(false)}>
+        <Dialog label="What Reveal shows" untitled onClose={() => setInfo(false)}>
           <p>{REVEAL_WORDS.about}</p>
         </Dialog>
       )}
