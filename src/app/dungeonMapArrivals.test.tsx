@@ -146,6 +146,20 @@ describe('the big map’s arrivals count the treasure (#1417 item 1; LU3, lu-3)'
     await waitFor(() => expect(counted()).toEqual([{ campaignId: campaign, placeId: placeOf('gt-1')?.id, group: 1 }]));
   });
 
+  // Purpose: a slow count never holds the map (#1638): while it is still running, a walk ends with its own toast, and so
+  // does a marker put down.
+  it.each([
+    ['a walk', false, /1\. Gate hall/],
+    ['a marker put down', true, /^The party is in 1\. Gate hall$/],
+  ])('does not hold %s for a slow count', async (_what, hold, toast) => {
+    vi.mocked(countTreasureOnArrival).mockImplementationOnce(() => new Promise(() => undefined));
+    open();
+    const frame = await loaded();
+    await drag(frame, 2, 1, hold);
+    await screen.findByText(toast);
+    expect(counted()).toHaveLength(1);
+  });
+
   // Purpose: a marker the GM puts down in a room counts the treasure there, as Move on does.
   it('counts the treasure when the GM puts the party down in a room', async () => {
     open();

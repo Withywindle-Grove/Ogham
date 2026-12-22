@@ -30,6 +30,7 @@ import {
   unfoundSecrets,
   type Revealed,
 } from '../modules/expedition/bigMap.ts';
+import { groupArrived } from '../modules/expedition/arrival.ts';
 import { stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { turnFeet } from '../modules/expedition/gridFeet.ts';
 import { fogCleared, sightGrid, sightRadius } from '../modules/expedition/gridFog.ts';
@@ -229,8 +230,7 @@ export function DungeonMap({
     const entry = placeEntryId && loaded.levels.packId ? await loadReadablePlaceEntry(db, loaded.levels.packId, placeEntryId) : null;
     const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry }) : null;
     busy.current = false;
-    // Arrived: the group's treasure counts there, as Move on and Where now? count it (LU3, lu-3; #1417 item 1).
-    if (moved?.ok && moved.value.placeId) void countTreasureOnArrival(registry, db, user, { campaignId, placeId: moved.value.placeId, group: g });
+    groupArrived({ registry, db, user, campaignId, group: g }, moved, countTreasureOnArrival);
     setWalked(g === group ? [from, ...squares] : null);
     again();
     logChanged();
