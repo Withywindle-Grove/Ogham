@@ -59,6 +59,7 @@ import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.t
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { RegionSheet } from './RegionSheet.tsx';
+import { useRegionEyes } from './regionEyes.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -463,6 +464,19 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   });
 
   const [regionOpen, setRegionOpen] = useState(false);
+  // The Region sheet's eyes (rgs-2). Reading ahead, an eye works on a place the party is in (ppf-2: the Area both places
+  // sit in) and explains on any other; between expeditions a section can't be shared (the database refuses it).
+  const partyIsIn = (owner: ChainEntry) => samePlace(owner, current) || (!!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, owner)));
+  const regionEyes = useRegionEyes({
+    db,
+    user,
+    campaignId: campaign.id,
+    group,
+    groupLabel,
+    chain: placeChain,
+    open: regionOpen,
+    refused: (owner, what) => (between && what === 'section' ? NOT_SHOWN_YET : reading && !partyIsIn(owner) ? NOT_HERE : null),
+  });
   const [moveOpen, setMoveOpen] = useState(false);
   const [elsewhere, setElsewhere] = useState(false);
 
@@ -903,7 +917,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
       {hoards.sheets}
       {person.sheets}
-      {regionOpen && <RegionSheet levels={levelsAt(placeChain)} onClose={() => setRegionOpen(false)} />}
+      {regionOpen && <RegionSheet levels={levelsAt(placeChain)} eyes={regionEyes} links={factLinks} onClose={() => setRegionOpen(false)} />}
       {openTable && <PlaceTable table={openTable} onClose={() => setOpenTable(null)} />}
       {moveOpen &&
         (place?.pack && expeditionId ? (

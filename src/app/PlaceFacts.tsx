@@ -55,7 +55,7 @@ export function PlaceIdentity({ identity }: { identity: string }) {
 }
 
 /** The facts as bold lead-ins, in the pack's order; with `links`, the names they mark are links (pw-5). */
-export function PlaceFactLines({ facts, links }: { facts: Facts; links?: FactLinks | undefined }) {
+export function PlaceFactLines({ facts, links }: { facts: Pick<Facts, 'facts'>; links?: FactLinks | undefined }) {
   if (facts.facts.length === 0) return null;
   return (
     <div className="place-facts__facts" role="group" aria-label="Facts">

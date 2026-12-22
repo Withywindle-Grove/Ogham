@@ -5,6 +5,8 @@
 //   * Rules opens three places of one width: the hat with no word and no button, Region, Adventure, their words whole;
 //   * Region has no title: its two tabs stand on the ✕'s line, the chosen one filled; it opens on Knowledge, the harbour's
 //     before the island's; on Rules the harbour's encounter rule shows and the island's does not;
+//   * the harbour's short facts stand under its name, and each heading has its eye at the right, on one line with it
+//     (rgs-1, rgs-2);
 //   * Adventure has the headings at the left and the open one's page at the right, its heading on the ✕'s line and still
 //     in view when the page is scrolled; the headings stay where they are from page to page; on a phone, one step at a time;
 //   * with no part marked, the reader says so;
@@ -91,7 +93,44 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
         await regionTab(sheet, 'Rules').click();
         expect(await headings(sheet)).toEqual(['The Drowned Harbour', 'Rowing the harbour', 'Sinking in the cold water', 'Encounters in the harbour', 'Saltwick Island', 'The salt wind']);
+        await expect(sheet.getByRole('switch')).toHaveCount(4);
+        await settled(page);
         await shot(page, `region-rules-${width}-${scheme}`);
+        await clean(page);
+      });
+
+      // Purpose (rgs-1, rgs-2): the short facts stand under the place's name, before the first heading, at the reading size;
+      // each heading has its eye on its own line, all at one right edge inside the sheet; a tap opens the eye there and
+      // then, and moves nothing.
+      test('Region: the short facts first, and an eye at each heading', async ({ page }) => {
+        await openScene(page);
+        const sheet = await openRegion(page);
+        await expect(sheet.getByRole('switch')).toHaveCount(5);
+        const facts = sheet.getByRole('group', { name: 'Facts' });
+        await expect(facts.locator('p')).toHaveText(['Ruler. The harbour watch, for the lighthouse keeper.', 'Tides. Two a day; the bar dries at low water.', 'Landing. A silver piece for each boat, paid at the first jetty.']);
+        expect(await facts.locator('p').first().evaluate((el) => getComputedStyle(el).fontSize)).toBe('20px');
+        const where = sheet.getByRole('heading', { name: 'Where is this place?' });
+        const [name, lines, first] = [await box(sheet.getByRole('heading', { name: 'The Drowned Harbour' })), await box(facts), await box(where)];
+        expect(lines.y).toBeGreaterThanOrEqual(name.y + name.height);
+        expect(first.y).toBeGreaterThanOrEqual(lines.y + lines.height);
+        const card = await box(sheet);
+        const eyes: number[] = [];
+        for (const heading of ['Where is this place?', 'What is here?', 'Who is here?']) {
+          const [title, eye] = [await box(sheet.getByRole('heading', { name: heading })), await box(sheet.getByRole('switch', { name: `Shown to the party: ${heading}` }))];
+          expect(Math.abs(middle(title) - middle(eye))).toBeLessThanOrEqual(2);
+          expect(eye.x).toBeGreaterThanOrEqual(title.x + title.width);
+          eyes.push(Math.round(eye.x + eye.width));
+        }
+        expect(new Set(eyes).size).toBe(1);
+        expect(eyes[0]!).toBeLessThanOrEqual(card.x + card.width);
+        const what = sheet.getByRole('switch', { name: 'Shown to the party: What is here?' });
+        await expect(what).toHaveAttribute('aria-checked', 'false');
+        const before = await box(sheet.getByRole('heading', { name: 'Who is here?' }));
+        await what.click();
+        await expect(what).toHaveAttribute('aria-checked', 'true');
+        expect(await box(sheet.getByRole('heading', { name: 'Who is here?' }))).toEqual(before);
+        await settled(page);
+        await shot(page, `region-eyes-${width}-${scheme}`);
         await clean(page);
       });
 
@@ -136,6 +175,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await settled(page);
         await shot(page, `messy-region-${width}-${scheme}`);
         await clean(page);
+        // The rule the book keeps for the GM: its crossed eye says why, in a pop-up of its own over the sheet.
+        await region.getByRole('button', { name: /^The GM's alone: / }).click();
+        await expect(page.getByText('The book keeps this for the GM: players never see it.')).toBeVisible();
+        await settled(page);
+        await shot(page, `messy-region-why-${width}-${scheme}`);
+        await clean(page);
+        await page.keyboard.press('Escape');
+        await expect(page.getByText('The book keeps this for the GM: players never see it.')).toHaveCount(0);
         await region.getByRole('button', { name: 'Close' }).click();
         await (await rulesTile(page, 'Adventure')).click();
         const sheet = reader(page);

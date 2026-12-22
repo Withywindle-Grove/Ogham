@@ -79,6 +79,18 @@ describe("the Region sheet's two tabs (#1742)", () => {
     expect(levels.map((l) => [l.name, l.sections.map((s) => s.heading)])).toEqual([['The Slate Hut', ['The hut']], ['The Grey Fen', ['The fen']]]);
   });
 
+  // Purpose (rgs-1): a level keeps its place's own short facts, and one with facts alone, no section, still shows on
+  // Knowledge, for they have no other home on the GM's Scene.
+  it('gives Knowledge a level that has short facts alone', () => {
+    const entries = places().map((e) => (e.entryId === 'sl-arrival' ? { ...e, data: { ...e.data, facts: [{ lead: 'Tides', text: 'Two a day.' }] } } : e));
+    const levels = knowledgeLevels(levelsAt(chainAt(entries, 'sl-arrival')));
+    expect(levels.map((l) => [l.name, l.facts.map((f) => `${f.lead}: ${f.text}`), l.sections.length])).toEqual([
+      ['Arrival', ['Tides: Two a day.'], 0],
+      ['The Slate Hut', [], 1],
+      ['The Grey Fen', [], 1],
+    ]);
+  });
+
   // Purpose (97-G24): of several encounter rules Rules shows the narrowest only; a level left with no rule that holds, or
   // with a check and no words (the setting), is left out, and every other rule stays.
   it('gives Rules the narrowest encounter rule only, and leaves out a level left with nothing', () => {

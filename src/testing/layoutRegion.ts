@@ -1,8 +1,8 @@
 // The GM's Rules tile with something behind it (#1742; page 97, frames 97-G67 to 97-G69 and 97-G24), only with
 // `&region=1` beside `&placePage=spot`: the harbour and the island each with Knowledge, rules and an encounter rule (the
-// harbour's holds, the island's is superseded), and a chapter of adventuring rules in the setting, one part the GM's, with
-// one more in the add-on. `&region=messy` adds the spec's messy data: 45-letter names, a rule of 999, a long list of
-// headings and a wide table. Every name and number is invented (hard rule 2).
+// harbour's holds, the island's is superseded), the harbour with three short facts, and a chapter of adventuring rules in
+// the setting, one part the GM's, with one more in the add-on. `&region=messy` adds the spec's messy data: 45-letter
+// names, a fact and a section of 999, a rule the book keeps for the GM, a long list of headings and a wide table. Every name and number is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
 const blocks = (...list: unknown[]) => ({ blocks: list });
@@ -42,6 +42,11 @@ const ISLAND = {
     { id: 'salt-wind', name: 'The salt wind', text: 'Fires need shelter; a torch lasts half as long on the cliffs.' },
   ],
 };
+const HARBOUR_FACTS = [
+  { lead: 'Ruler', text: 'The harbour watch, for the lighthouse keeper.' },
+  { lead: 'Tides', text: 'Two a day; the bar dries at low water.' },
+  { lead: 'Landing', text: 'A silver piece for each boat, paid at the first jetty.' },
+];
 const LONG = 'The drowned customs house of the lantern wardens';
 
 /** Adds it all to the places the page has, and to its two setting packs. */
@@ -52,9 +57,10 @@ export function addRegion(world: FakeWorld, messy: boolean): void {
     if (entry) entry.data = { ...(entry.data as Record<string, unknown>), ...extra };
   };
   put('drowned-harbour', {
+    facts: messy ? [...HARBOUR_FACTS, { lead: LONG, text: 'Its 999 steps go down.' }] : HARBOUR_FACTS,
     gm: { sections: messy ? [...HARBOUR_SECTIONS, { heading: LONG, text: 'Its 999 steps go down.' }] : HARBOUR_SECTIONS },
     rules: messy
-      ? [...HARBOUR_RULES, { id: 'long', name: LONG, text: blocks({ table: { title: LONG, columns: ['Depth in feet', 'Turns to the surface', 'Damage a turn', 'Seen from the jetty'], rows: [['999', '999', '1d4', 'Never']] } }) }]
+      ? [...HARBOUR_RULES, { id: 'long', name: LONG, gmOnly: true, text: blocks({ table: { title: LONG, columns: ['Depth in feet', 'Turns to the surface', 'Damage a turn', 'Seen from the jetty'], rows: [['999', '999', '1d4', 'Never']] } }) }]
       : HARBOUR_RULES,
   });
   put('saltwick-island', ISLAND);

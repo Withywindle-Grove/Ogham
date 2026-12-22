@@ -3,20 +3,29 @@
 // (`levelsAt`), narrowest first, the book's words and layout whole.
 //   - No title: the two tabs, Knowledge and Rules, stand on the ✕'s line. It opens on Knowledge.
 //   - A level with nothing of its own is left out; of several encounter rules only the narrowest shows.
-//   - It is read, not worked: no eye and no switch. The Encounters and Resting switches are #1680's.
+//   - A level's short facts stand first under its name on Knowledge, with no heading and no eye (rgs-1).
+//   - The eye at the right end of each heading, on both tabs, shows that piece to the players (rgs-2, `useRegionEyes`): no
+//     count and no line. While what the players see is not read, no eye is drawn (never a shut one by mistake).
+//   - The Encounters and Resting switches are #1680's.
 // A place entry is the GM's, so this sheet is never a player's (hard rule 5).
 import { useRef, useState, type ReactNode } from 'react';
 import { knowledgeLevels, ruleLevels, type Level } from '../modules/expedition/placeLevels.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
-import { SectionWords } from './PlaceFacts.tsx';
+import { Icon } from '../ui/icons.tsx';
+import { EyeToggle } from '../ui/parts.tsx';
+import { PlaceFactLines, SectionWords, type FactLinks } from './PlaceFacts.tsx';
+import type { PieceEye, RegionEyes } from './regionEyes.tsx';
 import './RegionSheet.css';
 
 const TABS = ['Knowledge', 'Rules'] as const;
 type Tab = (typeof TABS)[number];
 
-export function RegionSheet({ levels, onClose }: { levels: readonly Level[]; onClose: () => void }) {
+/** The line over a tab whose eyes could not be read. */
+export const EYES_UNREAD = 'Couldn’t read what the players see. Close this and try again.';
+
+export function RegionSheet({ levels, eyes, links, onClose }: { levels: readonly Level[]; eyes: RegionEyes; links?: FactLinks | undefined; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('Knowledge');
   const body = useRef<HTMLDivElement>(null);
   const turnTo = (next: Tab) => {
@@ -37,24 +46,30 @@ export function RegionSheet({ levels, onClose }: { levels: readonly Level[]; onC
     </div>
   );
   return (
-    <BookFacesScope.Provider value>
-      <SheetScope.Provider value>
-        <Dialog label="Region" wide firstRow={tabs} onClose={onClose}>
-          <div ref={body} className="region-sheet">
-            {tab === 'Knowledge' ? <Knowledge levels={knowledgeLevels(levels)} /> : <Rules levels={ruleLevels(levels)} />}
-          </div>
-        </Dialog>
-      </SheetScope.Provider>
-    </BookFacesScope.Provider>
+    <>
+      <BookFacesScope.Provider value>
+        <SheetScope.Provider value>
+          <Dialog label="Region" wide firstRow={tabs} onClose={onClose}>
+            <div ref={body} className="region-sheet">
+              {(tab === 'Knowledge' ? eyes.sectionsUnread : eyes.rulesUnread) && <p className="auth__meta region-sheet__none">{EYES_UNREAD}</p>}
+              {tab === 'Knowledge' ? <Knowledge levels={knowledgeLevels(levels)} eyes={eyes} links={links} /> : <Rules levels={ruleLevels(levels)} eyes={eyes} />}
+            </div>
+          </Dialog>
+        </SheetScope.Provider>
+      </BookFacesScope.Provider>
+      {/* Outside the sheet's scope: the pop-up keeps its own form. */}
+      {eyes.sheet}
+    </>
   );
 }
 
-function Knowledge({ levels }: { levels: readonly Level[] }) {
+function Knowledge({ levels, eyes, links }: { levels: readonly Level[]; eyes: RegionEyes; links: FactLinks | undefined }) {
   if (levels.length === 0) return <Nothing>The book has no knowledge for this region.</Nothing>;
   return levels.map((level, i) => (
     <LevelPart key={i} name={level.name}>
+      <PlaceFactLines facts={level} links={links} />
       {level.sections.map((section, at) => (
-        <Piece key={at} heading={section.heading}>
+        <Piece key={at} heading={section.heading} eye={level.owner && eyes.section(level.owner, section)}>
           <SectionWords section={section} />
         </Piece>
       ))}
@@ -62,12 +77,12 @@ function Knowledge({ levels }: { levels: readonly Level[] }) {
   ));
 }
 
-function Rules({ levels }: { levels: readonly Level[] }) {
+function Rules({ levels, eyes }: { levels: readonly Level[]; eyes: RegionEyes }) {
   if (levels.length === 0) return <Nothing>The book has no rules of its own for this region.</Nothing>;
   return levels.map((level, i) => (
     <LevelPart key={i} name={level.name}>
       {level.rules.map(({ rule }) => (
-        <Piece key={rule.id} heading={rule.name}>
+        <Piece key={rule.id} heading={rule.name} eye={level.owner && eyes.rule(level.owner, rule)}>
           {rule.blocks.length > 0 ? <RuleText blocks={rule.blocks} /> : <p className="auth__meta">The pack gives no words for this rule.</p>}
         </Piece>
       ))}
@@ -85,10 +100,28 @@ const LevelPart = ({ name, children }: { name: string; children: ReactNode }) =>
   </section>
 );
 
-/** One headed piece, its heading in the accent; a piece the book gives no heading is its words alone. */
-const Piece = ({ heading, children }: { heading: string; children: ReactNode }) => (
+/** One headed piece, its heading in the accent, its eye at the right; a piece the book gives no heading is its words. */
+const Piece = ({ heading, eye, children }: { heading: string; eye: PieceEye | null; children: ReactNode }) => (
   <div className="region-sheet__piece">
-    {heading && <h4 className="region-sheet__heading">{heading}</h4>}
+    {(heading || eye) && (
+      <div className="region-sheet__head">
+        {heading && <h4 className="region-sheet__heading">{heading}</h4>}
+        {eye && <Eye eye={eye} />}
+      </div>
+    )}
     {children}
   </div>
+);
+
+/** The piece's eye, open or shut; for a rule the book keeps for the GM, the crossed eye, whose tap says so (ds-2). */
+const Eye = ({ eye }: { eye: PieceEye }) => (
+  <span className={eye.glowClass('region-sheet__eye')}>
+    {eye.gmOnly ? (
+      <button type="button" className="eye-toggle" aria-label={eye.label} onClick={(e) => eye.onTap(e.currentTarget)}>
+        <Icon name="eye-off" size={28} />
+      </button>
+    ) : (
+      <EyeToggle label={eye.label} shown={eye.shown} onChange={() => eye.onTap(null)} />
+    )}
+  </span>
 );

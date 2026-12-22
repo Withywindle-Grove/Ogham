@@ -37,6 +37,27 @@
   color: var(--accent);
 }
 
+/* The heading and its eye on one line; the eye's 44 px reach into the gaps, so the rows stand as close as without it. */
+.region-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.region-sheet__eye {
+  display: inline-flex;
+  flex: none;
+  margin-block: calc(-1 * var(--space-2));
+  margin-inline-start: auto;
+  border-radius: var(--radius);
+}
+
+/* A level's short facts, at the reading size (rgs-1). */
+.region-sheet .place-facts__line {
+  font-size: var(--text-20);
+}
+
 .region-sheet__piece {
   display: flex;
   flex-direction: column;

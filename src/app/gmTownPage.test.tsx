@@ -241,6 +241,18 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     expect(world.tables.piece_shows.length).toBe(shows);
   });
 
+  // Purpose (rgs-2; story 8): between expeditions Region still opens, and the eye on a Knowledge section opens "Not shown
+  // yet" and shares nothing.
+  it("between expeditions, Region's eye on a section explains and shares nothing", async () => {
+    const user = userEvent.setup();
+    const { row } = await inTown(REEDMOUTH, 'safe', true);
+    page(null, row);
+    const sheet = within(await openRegion());
+    await user.click(await sheet.findByRole('switch', { name: 'Shown to the party: The Wardens’ grip' }));
+    expect(await screen.findByRole('dialog', { name: NOT_SHOWN_YET.title })).toBeTruthy();
+    expect(world.tables.knowledge_shares).toEqual([]);
+  });
+
   // Purpose (story 9): during an expedition in a town, with nothing waiting, Move on is the one accent, as at any place.
   it('during an expedition in a town, Move on is the accent', async () => {
     const { trip, row } = await inTown(REEDMOUTH);
