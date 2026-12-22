@@ -66,7 +66,7 @@ describe('#1133 group c: icons left of the words (rule 3)', () => {
   it('the steppers: − and + are icons, still named for a screen reader', () => {
     render(
       <>
-        <Stepper label="Torches" value={3} min={0} max={999} onChange={noop} />
+        <Stepper label="Torches" value={3} min={0} max={999} onChange={noop} onLimit={noop} />
         <TypedStepper label="Muscle" value="12" onChange={noop} onStep={noop} />
       </>,
     );
