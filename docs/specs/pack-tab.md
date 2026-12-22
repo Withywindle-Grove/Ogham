@@ -1,10 +1,10 @@
 ---
-status: written 2026-12-22 by `/to-spec`, typed by Francis (22:49 UTC). Sitting B is open: "Questions for sitting B", at the end
+status: written 2026-12-22 by `/to-spec`, typed by Francis (22:49 UTC). Sitting B is closed (23:00 to 23:16 UTC): "Questions for sitting B", at the end
 loop: the Pack tab
 parent: #1854
 rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-34). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
 intent: none of its own; the sitting opened on the audit of 2026-12-21 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/pack-tab-audit/`)
-mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). Francis approved the tablet frames on 2026-12-22 from 20:34 to 22:48 UTC. The phone frames are Claude's to approve. 100-P26, P27 and P29 were drawn after the sitting: "Questions for sitting B"
+mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). Francis approved the tablet frames on 2026-12-22 from 20:34 to 22:48 UTC. The phone frames are Claude's to approve. 100-P26, P27, P29 and P30 to P32 were drawn after the sitting: "Questions for sitting B"
 migrations: four, KM1 to KM4 below. Each is built and tested on the PC (Home One)
 order: starts after the new Scene (`docs/specs/scene-build.md`) is on `main`, and after two database tickets of the Player tab, #1825 and #1828
 replaces: the screens of `docs/specs/pack-tab-encumbrance.md` (10c) and the conditions of `docs/specs/pack-tab-item-condition.md` (10d). Nothing is built from those two files any more
@@ -241,7 +241,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **A pack already past two hands** on the first day stays as it is. The rule runs when a thing goes in hand. When more than two things are in hand, the question has a button for each, and the one picked goes.
 - **The buttons:** Alter condition, Give, Drop, one row of three equal parts. In the stash: Take and Give (PKT9).
 - **A thing with an act of its own** (Use a charge, Light, Put out, Drink, Read) has that button at the right end of the line under the name, beside what it uses: "3 charges left", then Use a charge (100-P26). **A container** has the same line: what it holds, its bar, and Empty at the right (100-P27). Empty takes what is directly inside to Carried loose at once, with Undo (`inventory.empty`, as built, to `carried`). A bag inside keeps its own things. An empty bag's Empty says "Nothing is in it." This is what the built sheet does (`src/app/ItemSheet.tsx`). 
-- **Draw** (Francis, 23:12 UTC: "lets draw this now"; 100-P30 to P32; no yes yet: question 6). A thing whose own table is for use has the button Draw in the line under the name, beside the number of rows ("18 cards").
+- **Draw** (Francis, 23:12 UTC: "lets draw this now"; 100-P30 to P32; approved for now: question 6). A thing whose own table is for use has the button Draw in the line under the name, beside the number of rows ("18 cards").
   - Draw opens the list: "Draw a real card, then tap it here." and one tile for each row, with its name. What stands in brackets at the end of a row's name is the small line ("Queen of cups"). A table with a die says "Roll d100, then tap the row.", as the built pop-up does (`TableRollPopUp`, `src/app/EncounterTables.tsx`), and its small line is the number.
   - A tap opens that row alone: its name, its words, the source, and Draw another, which goes back to the list. ✕ goes back to the page.
   - The app draws and rolls nothing. Nothing is stored or logged (B6 of 10d).
@@ -390,8 +390,8 @@ The pack checker has its own tests, as each format change does. Layout checks op
 3. **Is 100-P27 right (a bag's own pop-up, with Empty)?** APPROVED (Francis on a card, 2026-12-22 23:04 UTC; pkb-33), as drawn.
 4. **Is 100-P29 right (the Load tile past the limit)?** APPROVED (Francis on a card, 2026-12-22 23:07 UTC; pkb-34), as drawn.
 5. **May the parts of 10c and 10d that were not redrawn wait?** ANSWERED (Francis, 2026-12-22 23:12 UTC): "Drop 4 / 1 is a condition / 2 causes a condition / 3 lets draw this now, deck of many things is the example / 5 is drawn / 6 figure out the rule I think is 100/slot / 7 keep". The numbers: 1 material, 2 what can go wrong, 3 Draw, 4 load by number of things, 5 a score that raises the limit, 6 coin in slots, 7 armour mode. Not named: 8, a change to a custom item. It waits.
-6. **Is Draw right as drawn (100-P30 to P32)?** Open; shown to Francis on 2026-12-22.
-7. **Are the two test seams right?** Open. Proposed: yes, the same two as for the Player tab.
+6. **Is Draw right as drawn (100-P30 to P32)?** APPROVED for now (Francis, 2026-12-22 23:16 UTC): "Approve for now we’ll revisit when we encounter a draw item". Built as drawn; looked at again when a thing with Draw comes up in play.
+7. **Are the two test seams right?** RULED (Francis on a card, 2026-12-22 23:16 UTC): "Yes, the same two" as for the Player tab.
 
 ### Readings (Claude's; built this way, and Francis can change each at sitting C)
 - The readings in the rulings file all stand.
