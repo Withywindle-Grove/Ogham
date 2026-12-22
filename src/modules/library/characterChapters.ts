@@ -19,7 +19,7 @@ export interface MarkedPack<T> {
 
 export interface CharacterChapter<T> {
   name: string;
-  /** One for each pack with a piece here: its index in the packs given, and its pieces by place, those with none last. */
+  /** One for each pack with a piece here: 0 for the setting, then 1 for the first of the others; its pieces by place, those with none last. */
   packs: { pack: number; pieces: MarkedPiece<T>[] }[];
 }
 
@@ -32,30 +32,30 @@ const chapterGroup = (groups: readonly SupplementGroup[], chapter: string): Supp
   groupNamed(groups, chapter) ?? groups.find((g) => g.name.toLowerCase() === chapter.toLowerCase());
 
 /**
- * The chapters that hold a rule on characters, in order. `packs` has the setting's first, then each other pack in the
- * campaign's order. A piece with no mark for characters, or with no chapter, is left out (the checker names it).
+ * The chapters that hold a rule on characters, in order: `setting` is the setting's own pack, `others` the campaign's
+ * other packs in its order. A piece with no mark for characters, or with no chapter, is left out (the checker names it).
+ * Every piece given counts: what a player may not know of is left out before the call, or its chapter's name shows.
  */
-export function characterChapters<T>(packs: readonly MarkedPack<T>[]): CharacterChapter<T>[] {
-  const setting = packs[0]?.groups ?? [];
-  const known = new Map(setting.map((group): [string, CharacterChapter<T>] => [group.id, { name: group.name, packs: [] }]));
-  const others = new Map<string, CharacterChapter<T>>();
-  packs.forEach(({ groups, pieces }, pack) => {
+export function characterChapters<T>(setting: MarkedPack<T>, others: readonly MarkedPack<T>[] = []): CharacterChapter<T>[] {
+  const known = new Map(setting.groups.map((group): [string, CharacterChapter<T>] => [group.id, { name: group.name, packs: [] }]));
+  const added = new Map<string, CharacterChapter<T>>();
+  [setting, ...others].forEach(({ groups, pieces }, pack) => {
     for (const marked of pieces) {
       const words = marked.mark.rulesFor === 'character' ? marked.mark.chapter : undefined;
       if (!words) continue;
       // The id of the pack's own group is not a name to show: the group's name is, and the setting may have it too.
       const own = chapterGroup(groups, words)?.name ?? words;
-      const group = chapterGroup(setting, words) ?? chapterGroup(setting, own);
-      let chapter = group ? known.get(group.id) : others.get(own.toLowerCase());
+      const group = chapterGroup(setting.groups, words) ?? chapterGroup(setting.groups, own);
+      let chapter = group ? known.get(group.id) : added.get(own.toLowerCase());
       if (!chapter) {
         chapter = { name: own, packs: [] };
-        others.set(own.toLowerCase(), chapter);
+        added.set(own.toLowerCase(), chapter);
       }
       const last = chapter.packs.at(-1);
       if (last?.pack === pack) last.pieces.push(marked);
       else chapter.packs.push({ pack, pieces: [marked] });
     }
   });
-  const chapters = [...known.values(), ...others.values()].filter((c) => c.packs.length > 0);
+  const chapters = [...known.values(), ...added.values()].filter((c) => c.packs.length > 0);
   return chapters.map((c) => ({ ...c, packs: c.packs.map((p) => ({ ...p, pieces: [...p.pieces].sort(byPlace) })) }));
 }

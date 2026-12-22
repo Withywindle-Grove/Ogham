@@ -12,7 +12,7 @@ const of = (groups: SupplementGroup[], ...pieces: [string, string | undefined, n
   pieces: pieces.map(([piece, chapter, place]) => ({ piece, mark: { rulesFor: 'character', ...(chapter ? { chapter } : {}), ...(place ? { place } : {}) } })),
 });
 /** Each chapter as "name: the setting's | a supplement's". */
-const drawn = (...packs: MarkedPack<string>[]) => characterChapters(packs).map((c) => `${c.name}: ${c.packs.map((p) => `${p.pack}[${p.pieces.map((m) => m.piece).join(' ')}]`).join(' ')}`);
+const drawn = (setting: MarkedPack<string>, ...others: MarkedPack<string>[]) => characterChapters(setting, others).map((c) => `${c.name}: ${c.packs.map((p) => `${p.pack}[${p.pieces.map((m) => m.piece).join(' ')}]`).join(' ')}`);
 
 describe('the rules on characters by chapter', () => {
   // Purpose: the chapters follow the setting's groups and the pieces their place, whatever order the pack lists them in;
@@ -45,7 +45,7 @@ describe('the rules on characters by chapter', () => {
 
   // Purpose: a piece marked for something else, or with no chapter, stands in none.
   it('leaves out a piece with no chapter or another mark', () => {
-    expect(characterChapters([{ groups: SETTING, pieces: [{ piece: 'x', mark: { rulesFor: 'gear', chapter: 'making' } }, { piece: 'y', mark: { rulesFor: 'character' } }] }])).toEqual([]);
+    expect(characterChapters({ groups: SETTING, pieces: [{ piece: 'x', mark: { rulesFor: 'gear', chapter: 'making' } }, { piece: 'y', mark: { rulesFor: 'character' } }] })).toEqual([]);
   });
 });
 
@@ -62,6 +62,16 @@ describe('the mark through the import', () => {
     const panel = (id: string) => read.pack.entries.find((e) => e.packEntryId === id)?.data;
     expect(panel('rm-years')).toMatchObject({ rulesFor: 'character', chapter: 'Growing older', place: 1 });
     expect(panel('rm-mixed')).toMatchObject({ entries: [{ rulesFor: 'character', chapter: 'rm-making', place: 2 }, {}] });
+  });
+
+  // Purpose: the import preview says when a marked group or part names no chapter or no place.
+  it('says in the import what a marked group or part lacks', () => {
+    const pack = JSON.parse(fixture) as { groups: object[]; parts: object[] };
+    pack.groups[2] = { id: 'rm-names', name: 'Names', rulesFor: 'character', place: 3 };
+    pack.parts[0] = { id: 'rm-scores', name: 'Scores', kind: 'rules', rulesFor: 'character', chapter: 'rm-making' };
+    const read = readPackJson(JSON.stringify(pack));
+    if (!read.ok) throw new Error(read.message);
+    expect(read.pack.warnings).toEqual([expect.stringContaining('parts: "Scores": is marked rulesFor "character" but has no place'), expect.stringContaining('groups: "Names": is marked rulesFor "character" but names no chapter')]);
   });
 
   // Purpose: a chapter or a place on a piece without the mark means nothing: neither kept nor noted, so an older pack

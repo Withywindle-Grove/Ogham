@@ -56,6 +56,13 @@ describe('the checker on rules on characters', () => {
     expect(characterRuleNotes(file)).toEqual(['rules on characters: the panel "x" and the panel "z" have one place, 1, in the chapter "Alpha"; give each its own.']);
   });
 
+  // Purpose: a chapter a setting doesn't have is a slip the checker names; in a supplement it is allowed, so no note.
+  it("names a setting's chapter that isn't one of its groups, and no supplement's", () => {
+    const file = (meta) => ({ meta, groups: [{ id: 'a', name: 'Alpha' }], gmReference: [{ id: 'x', title: 'Oars', rulesFor: 'character', chapter: 'alhpa', place: 1 }] });
+    expect(characterRuleNotes(file({ kind: 'setting' }))).toEqual(['rules on characters: the chapter "alhpa" isn\'t one of this setting\'s groups, so it stands last; named by the panel "Oars".']);
+    for (const meta of [{ kind: 'homebrew' }, { kind: 'setting', requires: ['fen'] }, { kind: 'setting', prefers: 'fen' }]) expect(characterRuleNotes(file(meta))).toEqual([]);
+  });
+
   // Purpose: odd input never stops the checker.
   it('says nothing of a file with no such lists', () => {
     for (const odd of [null, [], {}, { groups: 'x', parts: [null], gmReference: [{ entries: 3 }] }]) expect(characterRuleNotes(odd)).toEqual([]);
