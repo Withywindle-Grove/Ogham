@@ -504,7 +504,6 @@ Three jobs ask Claude, paid from the repository secret `ANTHROPIC_API_KEY` (a [a
 - [x] Update a pack two campaigns use from a newer file: each campaign's Log has "Setting rules updated: … 0.1 → 0.2 (N changed, M removed)"; tapping it lists them; as a player, GM-only entries (stat blocks, tables) aren't named and there's no Undo.
 - [x] Campaign → Setting rules: the campaign's homebrew has no Remove, and detaching it is refused even if tried another way.
 - [x] Add setting rules that have a sheet layout: the layout offer shows its fields, "already here" on ones the campaign has; Use this sheet layout: the new fields appear under Character fields, yours unchanged, and the Log has one line.
-- [x] Rules library → Convert a book with an AI…: the instructions show; Copy the instructions, paste into a note: it's all there.
 - [x] Import a file whose meta has an author: the pack's row has About this file with it. A file with "formatVersion": 3 warns in the preview.
 - [ ] App updates: after a new version goes live, switch away from the installed app and back: it's on the new version (no reopening twice), and an open form is never reloaded away.
 - [x] As GM, Campaign → Setting rules → Retire campaign…: the confirm says what it means; Retire; the banner shows with Bring back, Invite a player is gone, and the Log says you retired it. On the picker it's under "Retired · 1", folded. As a player in it: the banner, no Bring back, sheets still open, changing HP is refused with a plain message. Bring back: the banner goes and things change again.

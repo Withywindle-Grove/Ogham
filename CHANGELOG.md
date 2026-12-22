@@ -6,6 +6,7 @@ What's new in Grimoire, newest first, in plain words. Each loop gets an entry wh
 
 - **Party, everywhere.** The app now says Party everywhere, never Company. Buttons say their words plainly, with no "…" after them ("Enter roll", "Give to").
 - **What waits for the GM.** A "!" in the top bar lights up when something needs the GM now (a light about to go out, an encounter, a player's roll); Notices gathers the rest. Fewer messages pop up at the bottom: a change shows where it happens, and a refusal opens beside the button you tapped. Players get their own "!" for a light going out or a roll the GM asks for.
+- **Rules library.** "Convert a book with an AI" is gone. You import a finished pack file as before.
 - **Lights.** A light no longer relights itself, and its Keep lit switch is gone. When one burns out, tap Refill or Light another. A lantern with oil left keeps its Refill button on its tile.
 
 ## M5 — into the dungeon (November 1, 2026)
