@@ -17,7 +17,11 @@ import { loadMarchers } from '../modules/expedition/marchingPlay.ts';
 import { modeById, readExploration } from '../modules/expedition/modes.ts';
 import type { NightAsked } from '../modules/expedition/nightCheck.ts';
 import { advanceLabel, campaignUnits, expeditionLine, loadScene, stepOfLine } from '../modules/expedition/play.ts';
-import { advanceBy, nextStep, type Expedition as Running } from '../modules/expedition/procedure.ts';
+import { advanceBy, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
+import { loadReminders } from '../modules/expedition/reminderPlay.ts';
+import { reminderSchedules } from '../modules/expedition/reminders.ts';
+import { forcedRestGroups, restFlows } from '../modules/expedition/restFlow.ts';
+import { loadRests, restNow } from '../modules/expedition/statusPlay.ts';
 import { advanceStep, type StepAdvance, type StepAdvanced, type StepAsked, type StepUndoChain } from '../modules/expedition/stepAdvance.ts';
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
@@ -74,7 +78,33 @@ export function stepAsker(world: FakeWorld, table: StepTable): StepAsker {
     const groups = groupsOf(members, marchers.map((m) => m.id));
     const camp = mode ? campInfo({ setting, mode, modes: exploration.modes, units, choices: {}, gm: true }) : null;
     const lights = (await loadPartyLights(db, campaignId)) ?? [];
-    const running: Running | null = mode && { rules: exploration, mode, units, startedAt: expedition!.startedAt, now: clock!.seconds, lights, situation: { choices: {}, season: season?.id ?? null } };
+    const schedules = reminderSchedules((await loadReminders(db, campaignId)) ?? [], units);
+    const openCamps = (await loadOpenCamps(db, campaignId, expedition!.id)) ?? [];
+    const travelRows = [...((await loadTravelGroups(db, campaignId, expedition!.id))?.values() ?? [])];
+    const perStep = mode && stepSeconds(mode, units);
+    const rest = restNow(mode, units, expedition!.startedAt, clock!.seconds, perStep);
+    const rests = (await loadRests(db, campaignId)) ?? [];
+    const flows = rest
+      ? restFlows({
+          groups: groups.map((g) => ({ number: g.number, members: g.ids })),
+          rests,
+          startedAt: expedition!.startedAt,
+          now: clock!.seconds,
+          every: rest.every,
+          step: perStep ?? rest.every,
+          forcedGroups: forcedRestGroups(travelRows, openCamps.map((c) => c.camp)),
+        })
+      : [];
+    const running: Running | null = mode && {
+      rules: exploration,
+      mode,
+      units,
+      startedAt: expedition!.startedAt,
+      now: clock!.seconds,
+      lights,
+      reminders: schedules,
+      situation: { choices: {}, season: season?.id ?? null },
+    };
     const did: string[] = [];
     let early: StepUndoChain | null = null;
     const advance: StepAdvance = {
@@ -94,14 +124,15 @@ export function stepAsker(world: FakeWorld, table: StepTable): StepAsker {
         units,
         mode,
         morningMode: mode,
-        rest: null,
-        restCondition: null,
-        flows: [],
-        rests: [],
+        rest,
+        // The pack's own condition by its id; a test that needs its stacking or its words hands one in with `over`.
+        restCondition: rest?.condition ? { id: rest.condition, name: rest.condition, icon: null, stacks: false, levels: null, defaultRounds: null, note: null } : null,
+        flows,
+        rests,
         names: (id) => marchers.find((m) => m.id === id)?.name ?? 'someone',
         groups,
-        openCamps: (await loadOpenCamps(db, campaignId, expedition!.id)) ?? [],
-        travelRows: [...((await loadTravelGroups(db, campaignId, expedition!.id))?.values() ?? [])],
+        openCamps,
+        travelRows,
         camp: { eating: !!camp?.steps.some((s) => s.part === 'eat'), sleeping: !!camp?.steps.some((s) => s.part === 'sleep') },
         nightChecks: new Set((camp?.steps ?? []).flatMap((s) => (s.part === 'night' && s.step?.checkId ? [s.step.checkId] : []))),
         nightAsked,
@@ -110,7 +141,7 @@ export function stepAsker(world: FakeWorld, table: StepTable): StepAsker {
       step,
       title: title ?? (mode ? advanceLabel(mode, units) : 'Next step'),
       summary: running && (by ? advanceBy(running, by) : nextStep(running)),
-      scheduleInfo: new Map(),
+      scheduleInfo: new Map(schedules.map((s) => [s.id, s.info])),
       skippedHooks: [],
       groupNumbers: groups.map((g) => g.number),
       modes: exploration.modes,
