@@ -32,14 +32,20 @@
 //     through Edit or Write.
 //   - `rm [-f] <file> …`: each test file named is a file on disk (not a link), untracked now, and in no commit of any
 //     ref git holds here (`git log --all`, any case), while no test file HEAD holds is gone from disk (staged or not).
+//     Its text must not be a test's that a commit holds and the last commit does not (#1580: a moved test whose old
+//     name's deletion was committed), and a held test renamed to a name no runner reads counts as deleted (#1611).
 // Each path is only letters, digits, `.`, `_`, `-` and `/`, does not start with `-`, has no part but `.` that starts
 // with a dot (no `..`, no dot name or folder), and resolves to itself (no linked folder on the way: `canonicalPath`).
 // When git gives no answer, the command is blocked.
+// Ways round it that it also reads (#1580): `(rm …)` and `$(rm …)`, a command continued over lines, `C:src/…`, a `>`
+// joined to the word before it, a path read from the folder of `git -C <dir>` or of a `cd` in the command, a trailing
+// slash, `/./` and `//`, and a folder that holds test files git tracks, for `rm -r`, `mv`, `git rm` and `git mv`. A
+// `git mv <folder> <new folder>` goes through as one safe move does, when each test file in it could move alone.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
-import { dirname, relative, resolve } from 'node:path';
+import { posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { canonicalPath, isDeadTestFile, isTestFile, runGit } from './guard-tests.mjs';
+import { isDeadTestFile, isTestFile } from './guard-tests.mjs';
+import { endingOf, groupOf, realWorld } from './guard-test-shell-world.mjs';
 
 export const MESSAGE =
   'Blocked: this command writes to a test file. Test files are changed only with the Edit or Write tool, so the test ' +
@@ -47,7 +53,7 @@ export const MESSAGE =
   'to put a test file back as the last commit holds it, Edit it back. Two shapes go through, each alone as the whole ' +
   'command on one line, plain paths only: `git mv <test file> <new test file>` (same folder group and ending, not on a ' +
   'fix branch) and `rm [-f] <file> …` of a test file you made that no branch holds, while no test file the last commit ' +
-  'holds is deleted (commit that deletion first). To change a test any other way, ' +
+  'holds is deleted (commit that deletion first). A folder that holds test files counts as one. To change a test any other way, ' +
   'stop and report to the driver.';
 
 /** The words of one command segment, quotes taken off; `quoted` lists the words that were in quotes. */
@@ -62,10 +68,36 @@ function words(segment) {
   return out;
 }
 
+/** A word as a path: no redirect sign, quote or bracket round it, forward slashes, no drive letter. */
+const pathOf = (word) => word.replace(/^[<>'"({]+|['")};`]+$/g, '').replace(/\\/g, '/').replace(/^[A-Za-z]:/, '');
+
 /** Whether a word names a test file, or the folder of the layout and database tests. */
 function isTestWord(word) {
-  const path = word.replace(/^[<>]+/, '').replace(/\\/g, '/').replace(/^\.\//, '');
-  return isTestFile(path) || isTestFile(`${path.replace(/\/$/, '')}/x`);
+  const raw = word.replace(/^[<>]+/, '').replace(/\\/g, '/').replace(/^\.\//, '');
+  // As written, and with a drive letter, a trailing slash and `.`, `..` and empty parts read out (#1580).
+  return [raw, posix.normalize(pathOf(word) || '.')].some((path) => {
+    const bare = path.replace(/\/+$/, '');
+    return isTestFile(path) || isTestFile(bare) || isTestFile(`${bare}/x`);
+  });
+}
+
+/**
+ * Whether a word names a test file read from one of `bases`, the folders the command may run in (#1580). A word that is
+ * no `.test.` or `.spec.` name must be on disk: in tests/layout, `main` in `git checkout main` is a branch.
+ */
+function isTestFrom(word, bases, world) {
+  if (isTestWord(word)) return true;
+  if (word.startsWith('-') || pathOf(word) === '') return false;
+  return bases.some((base) => {
+    const full = resolve(base, pathOf(word));
+    return isTestWord(full) && (/\.(?:test|spec)\./i.test(full) || world.exists(full));
+  });
+}
+
+/** The test files git tracks under the folder a word names (a trailing `/*` read as the folder), from the top. */
+function testsUnder(word, bases, world) {
+  const path = pathOf(word).replace(/(?:^|\/)\*+$/, '') || '.';
+  return [...new Set(bases.flatMap((base) => world.filesUnder?.(resolve(base, path)) ?? []))].filter(isTestFile);
 }
 
 /** The segments of a command, split at `;`, `&&`, `||`, `|` and new lines, outside quotes. */
@@ -138,21 +170,17 @@ const absolute = (base, word) => resolve(base, word);
  * Whether `rm` may take this test file (log words rest retro, finding 3): a path of the one-line shape naming a file on
  * disk that git does not track now and that no commit of any ref holds, while no test file HEAD holds is gone from
  * disk, staged or not (second and third reviews of PR 1572, finding 1: a `git mv` whose staging was dropped, wholly or
- * for the new name only, leaves the new name untracked). Any question git can't answer blocks.
+ * for the new name only, leaves the new name untracked), and its text is not that of a committed test the last commit
+ * no longer holds (#1580: the same move with the old name's deletion committed). Any question git can't answer blocks.
  */
 function isUnheldWord(word, world) {
-  if (!isTestFile(word)) return false;
   const path = absolute(world.cwd ?? process.cwd(), word);
+  if (!isTestFile(path)) return false;
   const missing = world.missing?.(path);
   if (!Array.isArray(missing) || missing.some((file) => isTestFile(file))) return false;
-  return world.isFile?.(path) === true && world.tracked?.(path) === false && world.committed?.(path) === false;
+  if (world.isFile?.(path) !== true || world.tracked?.(path) !== false || world.committed?.(path) !== false) return false;
+  return world.lastCopy?.(path) === false;
 }
-
-// The folder groups of test files, each run by its own runner; a move stays inside its group.
-const GROUPS = ['src/', 'scripts/', 'tests/layout/', 'supabase/tests/'];
-const groupOf = (repoPath) => GROUPS.find((group) => repoPath.startsWith(group));
-// The ending the runners match on, letter for letter: `.test.ts`, `.spec.ts`, `.test.mjs` …
-const endingOf = (repoPath) => /\.(?:test|spec)\.[^/.]+$/.exec(repoPath)?.[0];
 
 /**
  * Whether `git mv <from> <to>`, already of the one-line shape, is a safe move of one test file (log words rest retro,
@@ -180,50 +208,94 @@ function isSafeMove([fromWord, toWord], world) {
   return world.exists(to) === false && world.tracked?.(to) === false && world.ignored?.(to) === false;
 }
 
+/** Whether `git mv <from> <to>` moves a folder whose every test file could move alone (isSafeMove) to a new folder. */
+function isSafeFolderMove([from, to], tests, world) {
+  const base = world.cwd ?? process.cwd();
+  const [fromFull, toFull] = [absolute(base, from), absolute(base, to)];
+  const top = world.top?.(fromFull);
+  if (typeof top !== 'string' || world.exists(toFull) !== false) return false;
+  return tests.every((file) => {
+    const full = resolve(top, file);
+    return isSafeMove([full, resolve(toFull, relative(fromFull, full))], world);
+  });
+}
+
+/** The targets of the redirects in a segment's words: `> file`, `>file`, `x>file`, `x> file`, `>| file`, `&> file`. */
+function redirectTargets(w) {
+  const targets = [];
+  for (let i = 0; i < w.length; i++) {
+    // `grep '>' a.test.ts` reads, it does not redirect; `a -> b` and `a => b` are arrows in a text.
+    if (w.quoted.has(i) || /^[-=]>$/.test(w[i])) continue;
+    const pieces = w[i].replace(/"[^"]*"|'[^']*'/g, (quote) => quote.replace(/>/g, ' ')).split('>');
+    for (const [at, piece] of pieces.entries()) {
+      if (at === 0) continue;
+      const target = piece.replace(/^[|&]/, '');
+      if (target !== '') targets.push(target);
+      else if (at === pieces.length - 1 && w[i + 1]) targets.push(w[i + 1]);
+    }
+  }
+  return targets;
+}
+
+const VERB = /^(?:sed|perl|tee|git|rm|mv|cp)$/;
+const programOf = (word) => (word.split('/').pop() ?? '').replace(/\.exe$/i, '').toLowerCase();
+/** The program a word starts after a bracket or `&`: `(rm`, `$(git`, `x=$(rm`; '' when it has none. */
+const openedProgram = (word) => (/[({&]/.test(word) ? programOf(word.replace(/^.*[({&]/, '')) : '');
+
+/** Whether the word at `verb` starts the command: only variables, wrappers, options and shell words come before it. */
+const startsCommand = (w, verb) =>
+  w.slice(0, verb).every((x) => /^(?:\w+=.*|-.*|[{(!]|sudo|env|command|builtin|exec|nohup|time|xargs|then|do|else)$/.test(x));
+
 /** Whether one segment writes to a test file. */
 function writesTest(segment, world, context) {
   const w = words(segment);
-  const verb = w.findIndex((x) => /^(?:sed|perl|tee|git|rm|mv|cp)(?:\.exe)?$/i.test(x.split('/').pop() ?? ''));
-  const command = verb >= 0 ? w[verb].split('/').pop().replace(/\.exe$/i, '').toLowerCase() : '';
-  const tests = w.some(isTestWord);
-  // A redirect into a test file: `> file`, `>> file`, `>file` (not `2>&1`, not `/dev/null`).
-  for (let i = 0; i < w.length; i++) {
-    if (w.quoted.has(i)) continue; // `grep '>' a.test.ts` reads, it does not redirect.
-    const m = /^(?:\d*|&)(>>?\|?)(.*)$/.exec(w[i]);
-    if (!m || /^&\d*$/.test(m[2])) continue;
-    const target = m[2] !== '' ? m[2] : w[i + 1];
-    if (target && isTestWord(target)) return true;
-  }
-  if (!tests) return false;
-  const flags = w.filter((x) => x.startsWith('-'));
-  if (command === 'tee') return true;
-  if (command === 'sed') return flags.some((f) => /^-[a-zA-Z]*i/.test(f) || f.startsWith('--in-place'));
-  if (command === 'perl') return flags.some((f) => /^-[a-zA-Z]*i/.test(f));
-  const rest = w.slice(verb + 1);
-  const removesOnlyDead = (list) => list.filter(isTestWord).every((word) => isDeadWord(word, world));
-  if (command === 'rm') {
-    const free = context.shape?.verb === 'rm';
-    return !rest.filter(isTestWord).every((word) => isDeadWord(word, world) || (free && isUnheldWord(word, world)));
-  }
-  if (command === 'mv') return true;
-  if (command === 'cp') {
-    const paths = rest.filter((x) => !x.startsWith('-'));
-    return paths.length > 0 && isTestWord(paths[paths.length - 1]);
-  }
+  if (redirectTargets(w).some((target) => isTestFrom(target, context.bases, world))) return true;
+  // The first program named, and each one a bracket opens (#1580); any of them writing blocks.
+  const first = w.findIndex((x) => VERB.test(programOf(x)));
+  // `grep -r rm src/app` only reads: past the command's start, a word is judged by its own path alone, as before #1580.
+  const place = startsCommand(w, first) ? context : { ...context, bases: [] };
+  if (first >= 0 && verbWrites(programOf(w[first]), w, first, world, place)) return true;
+  return w.some((x, at) => !w.quoted.has(at) && VERB.test(openedProgram(x)) && verbWrites(openedProgram(x), w, at, world, context));
+}
+
+/** Whether the program `command`, the word at `verb`, writes to a test file. */
+function verbWrites(command, w, verb, world, context) {
+  let at = verb + 1;
+  let bases = context.bases;
   if (command === 'git') {
-    let at = verb + 1;
     // git's own options before the subcommand: `-C <dir>`, `-c k=v`, `--git-dir <dir>`, `--work-tree=<dir>`, `--no-pager`.
     while (at < w.length && w[at].startsWith('-')) {
+      if (w[at] === '-C' && w[at + 1]) bases = bases.map((base) => resolve(base, pathOf(w[at + 1])));
       if (/^(?:-C|-c|--git-dir|--work-tree|--namespace)$/.test(w[at])) at += 2;
       else at += 1;
     }
-    const sub = w[at];
-    if (sub === 'mv') return context.shape?.verb !== 'mv' || !isSafeMove(context.shape.paths, world);
-    if (sub === 'checkout' || sub === 'restore') return true;
-    if (sub === 'rm') return !removesOnlyDead(w.slice(at + 1));
-    return false;
   }
-  return false;
+  const isTest = (word) => isTestFrom(word, bases, world);
+  const tests = w.some(isTest);
+  const flags = w.filter((x) => x.startsWith('-'));
+  if (command === 'tee') return tests;
+  if (command === 'sed') return tests && flags.some((f) => /^-[a-zA-Z]*i/.test(f) || f.startsWith('--in-place'));
+  if (command === 'perl') return tests && flags.some((f) => /^-[a-zA-Z]*i/.test(f));
+  const sub = command === 'git' ? w[at] : command;
+  const rest = w.slice(command === 'git' ? at + 1 : at);
+  const paths = rest.filter((x) => !x.startsWith('-'));
+  if (sub === 'cp') return command === 'cp' && paths.length > 0 && isTest(paths[paths.length - 1]);
+  if (sub === 'rm') {
+    const free = command === 'rm' && context.shape?.verb === 'rm';
+    if (!rest.filter(isTest).every((word) => isDeadWord(word, world) || (free && isUnheldWord(word, world)))) return true;
+    // A folder's test files (#1580): plain `rm` takes a folder only with -r.
+    if (command === 'rm' && !flags.some((f) => /^-[a-z]*r/i.test(f) || f === '--recursive')) return false;
+    return paths.filter((word) => !isTest(word)).some((word) =>
+      testsUnder(word, bases, world).some((file) => !isDeadWord(resolve(world.top?.(resolve(bases[0], pathOf(word))) ?? bases[0], file), world)));
+  }
+  if (sub === 'mv') {
+    // The last path is where they go: a folder with tests in it may take a new file.
+    const held = paths.slice(0, -1).flatMap((word) => (isTestWord(word) ? [] : testsUnder(word, bases, world)));
+    const free = command === 'git' && context.shape?.verb === 'mv';
+    if (held.length > 0) return !(free && isSafeFolderMove(context.shape.paths, held, world));
+    return tests && !(free && isSafeMove(context.shape.paths, world));
+  }
+  return command === 'git' && tests && (sub === 'checkout' || sub === 'restore');
 }
 
 /** A program that runs a script: `node`, `python3`, `py`, `perl`, `ruby`, `bun`, `deno`, `tsx`, `ts-node`. */
@@ -273,104 +345,21 @@ function runsTestWriter(segment, command, world) {
   return WRITES.test(text) && namesTest(`${text}\n${rest.join(' ')}`);
 }
 
-// The config files that can name one test file to run (review of PR 1572, nit 6).
-const RUNNER_CONFIGS = ['playwright.config.ts', 'playwright.chromium.config.ts', 'vite.config.ts', 'vitest.db.config.ts'];
-
-/** The repository's top folder for a path (its nearest folder on disk), or undefined when git can't tell. */
-function topOf(path, git) {
-  let dir = dirname(path);
-  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
-  try {
-    return resolve(git(['rev-parse', '--show-toplevel'], dir).trim());
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * What the guard asks of the disk and of git, for paths read from `cwd`. Each git answer is undefined when git can't
- * give one. `git(args, cwd)` runs git (runGit: GIT_* variables left out).
- */
-export function realWorld(cwd = process.cwd(), git = runGit) {
-  const repoPath = (path) => {
-    const top = topOf(path, git);
-    if (!top) return undefined;
-    const rel = relative(top, path).replace(/\\/g, '/');
-    return rel === '' || rel.startsWith('../') ? undefined : rel;
-  };
-  // A pathspec from the top, in any case (Windows opens a path in any case).
-  const ask = (path, args, read) => {
-    const rel = repoPath(path);
-    if (rel === undefined) return undefined;
-    try {
-      return read(git([...args, '--', `:(top,icase)${rel}`], topOf(path, git)));
-    } catch {
-      return undefined;
-    }
-  };
-  return {
-    cwd,
-    exists: existsSync,
-    read: (path) => readFileSync(path, 'utf8'),
-    isFile: (path) => {
-      try {
-        return lstatSync(path).isFile();
-      } catch {
-        return false;
-      }
-    },
-    top: (path) => topOf(path, git),
-    canonical: canonicalPath,
-    // The files HEAD holds that are gone from disk, staged or not (only an exact rename reads as R, not D), from the top;
-    // undefined when git can't answer. Against HEAD, not the index: third review of PR 1572, finding 1.
-    missing: (path) => {
-      const top = topOf(path, git);
-      if (!top) return undefined;
-      try {
-        return git(['diff', 'HEAD', '-M100%', '--name-only', '--diff-filter=D', '-z'], top).split('\0').filter(Boolean);
-      } catch {
-        return undefined;
-      }
-    },
-    // The runners' config files at the top, as one text ('' when none is there); undefined when git can't tell the top.
-    runnerConfigs: (path) => {
-      const top = topOf(path, git);
-      if (!top) return undefined;
-      try {
-        return RUNNER_CONFIGS.map((name) => resolve(top, name)).filter(existsSync).map((file) => readFileSync(file, 'utf8')).join('\n');
-      } catch {
-        return undefined;
-      }
-    },
-    repoPath,
-    branch: (path) => {
-      try {
-        return git(['rev-parse', '--abbrev-ref', 'HEAD'], topOf(path, git)).trim();
-      } catch {
-        return undefined;
-      }
-    },
-    tracked: (path) => ask(path, ['ls-files', '-z'], (out) => out !== ''),
-    committed: (path) => ask(path, ['log', '--all', '-1', '--format=%H'], (out) => out.trim() !== ''),
-    ignored: (path) => {
-      const rel = repoPath(path);
-      if (rel === undefined) return undefined;
-      try {
-        git(['check-ignore', '-q', '--no-index', '--', rel], topOf(path, git));
-        return true;
-      } catch (error) {
-        return error?.status === 1 ? false : undefined;
-      }
-    },
-  };
-}
-
 /** The block message, or null to let the call through. */
 export function decide(input, world = realWorld(typeof input?.cwd === 'string' ? input.cwd : process.cwd())) {
   const command = input?.tool_input?.command;
   if (typeof command !== 'string') return null;
-  const parts = segments(command);
-  const context = { shape: shapeOf(command, world) };
+  // The lines as they stand, and with each continued line joined (#1580: `rm \`, then the path on the next line).
+  const joined = command.replace(/[\\`]\r?\n/g, ' ');
+  const parts = [...new Set([...segments(command), ...segments(joined)])];
+  const context = { shape: shapeOf(command, world), bases: [world.cwd ?? process.cwd()] };
+  for (const segment of parts) {
+    // A `cd` in the command: a later path may be read from there (#1580).
+    const w = words(segment);
+    const at = w.findIndex((x) => /^(?:cd|chdir|pushd|sl|set-location)$/i.test(x.replace(/^[({]+/, '')));
+    const folder = at < 0 ? undefined : w.slice(at + 1).find((x) => !x.startsWith('-'));
+    if (folder) context.bases.push(resolve(context.bases[context.bases.length - 1], pathOf(folder)));
+  }
   if (parts.some((segment) => writesTest(segment, world, context))) return MESSAGE;
   // `world.tracked` is undefined outside a repository: the script is read then (retro of the Notices loop, finding 5).
   return parts.some((segment) => runsTestWriter(segment, command, world)) ? MESSAGE : null;

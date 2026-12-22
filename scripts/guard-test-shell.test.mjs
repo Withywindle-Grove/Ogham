@@ -19,20 +19,27 @@
 //  10. A script run by node, python or the like, inline or from an untracked file, whose code writes files and names a
 //      test file, is blocked; one that only reads, writes other files, or is tracked by the repository goes through
 //      (retro of the Notices loop, finding 5).
+//  11. The older ways round it (#1580) are blocked: a bracket before the verb, a continued line, a drive letter, a
+//      joined redirect, a path read from `git -C` or a `cd`, a trailing slash, `/./` and `//`, and a folder that holds
+//      test files; the same commands on other files, and a search for a verb's name, still go through.
+//  12. With real git, `rm` of a moved test is blocked once the old name's deletion is committed (#1580), and while an
+//      exact copy under a name no runner reads hides that deletion (#1611).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { decide, MESSAGE, realWorld } from './guard-test-shell.mjs';
+import { decide, MESSAGE } from './guard-test-shell.mjs';
+import { realWorld } from './guard-test-shell-world.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
 
 /**
  * A made-up disk and git for the move and rm cases: `files` on disk, `tracked` in the index, `committed` in some
  * branch, `ignored` by git, all repo-relative under /w. `links` maps a linked path to where it leads; `configs` is the
- * runners' config text. `git: false` stands for git failing.
+ * runners' config text; `lost` files hold a committed test's text the last commit no longer has. `git: false` stands for
+ * git failing.
  */
-function fakeWorld({ files = [], tracked = files, committed = tracked, ignored = [], branch = 'claude/x', git = true, links = {}, configs = '', missing = [] } = {}) {
+function fakeWorld({ files = [], tracked = files, committed = tracked, ignored = [], branch = 'claude/x', git = true, links = {}, configs = '', missing = [], lost = [] } = {}) {
   const top = resolve('/w');
   const rel = (path) => relative(top, resolve(top, path)).split('\\').join('/');
   const inside = (path) => !rel(path).startsWith('..');
@@ -55,6 +62,8 @@ function fakeWorld({ files = [], tracked = files, committed = tracked, ignored =
     tracked: answer(tracked),
     committed: answer(committed),
     ignored: answer(ignored),
+    lastCopy: answer(lost),
+    filesUnder: (path) => (git && inside(path) ? tracked.filter((file) => file === rel(path) || file.startsWith(`${rel(path)}/`)) : undefined),
   };
 }
 
@@ -203,6 +212,88 @@ describe('the test files by shell guard', () => {
     expect(run(command)).toBeNull();
   });
 
+  // Purpose 11 (#1580): on a disk where src/log and tests/layout hold live tests and src/art holds none.
+  const olderWorld = (options = {}) =>
+    fakeWorld({ files: ['src/log/a.test.ts', 'src/log/a.ts', 'src/art/tile.ts', 'tests/layout/b.spec.ts', 'tests/layout/harness.ts'], ...options });
+  const older = (command, world = olderWorld()) => decide({ tool_name: 'Bash', tool_input: { command } }, world);
+
+  it.each([
+    ['a bracket before the verb', '(rm src/log/a.test.ts)'],
+    ['a substitution', 'x=$(rm src/log/a.test.ts)'],
+    ['a bracket after a harmless git command', 'git log $(rm src/log/a.test.ts)'],
+    ['a harmless substitution before the verb', 'X=$(git rev-parse HEAD) rm src/log/a.test.ts'],
+    ['a continued line', 'rm \\\n  src/log/a.test.ts'],
+    ['a continued line, Windows ends', 'rm \\\r\n  src/log/a.test.ts'],
+    ['a drive-relative path', 'rm C:src/log/a.test.ts'],
+    ['a joined redirect', 'echo x>src/log/a.test.ts'],
+    ['a joined append', 'echo x>>src/log/a.test.ts'],
+    ['a joined redirect to a quoted name', 'echo x>"src/log/a.test.ts"'],
+    ['a redirect joined on its left only', 'echo x> src/log/a.test.ts'],
+    ['a second joined redirect', 'echo x>/tmp/y>src/log/a.test.ts'],
+    ['git -C and mv', 'git -C src mv log/a.test.ts log/a.ts'],
+    ['git -C and restore', 'git -C src/log restore a.test.ts'],
+    ['two -C options', 'git -C src -C log rm a.test.ts'],
+    ['a cd before it', 'cd src/log && rm a.test.ts'],
+    ['a cd in brackets', '(cd src/log; rm a.test.ts)'],
+    ['a cd to a folder of helpers', 'cd tests/layout && rm harness.ts'],
+    ['a trailing slash', 'git mv src/log/a.test.ts/ docs/a.txt'],
+    ['a dot part', 'rm scripts/./tip-green.test.mjs'],
+    ['an empty part', 'rm scripts//tip-green.test.mjs'],
+    ['git mv of a folder to a place no runner reads', 'git mv src/log tests/old'],
+    ['mv of a folder', 'mv src/log src/words'],
+    ['mv of what a folder holds', 'mv src/log/* /tmp'],
+    ['rm -r of a folder', 'rm -r src/log'],
+    ['rm -rf of a folder above it', 'rm -rf src/'],
+    ['rm --recursive', 'rm --recursive ./src/log'],
+    ['git rm -r of a folder', 'git rm -r src/log'],
+    ['rm -r from a cd', 'cd src && rm -rf log'],
+  ])('blocks an older way round: %s', (_name, command) => {
+    expect(older(command)).toBe(MESSAGE);
+  });
+
+  it.each([
+    'cat C:src/log/a.test.ts',
+    '(cat src/log/a.test.ts)',
+    'grep -n x \\\n  src/log/a.test.ts',
+    'git -C src log log/a.test.ts',
+    'cd src/log && cat a.test.ts',
+    'cd tests/layout && git checkout main',
+    'cat src/log/a.test.ts>/tmp/a.txt',
+    'npx vitest run src/log/a.test.ts>/dev/null 2>&1',
+    'grep "x>src/log/a.test.ts" notes.md',
+    'echo old -> src/log/a.test.ts',
+    'ls scripts//tip-green.test.mjs',
+    'grep -rn rm src/log',
+    'cd src/log && grep -n rm a.test.ts',
+    'rm -rf src/art',
+    'rm -rf dist /tmp/src',
+    'git mv src/art src/pictures',
+    'mv /tmp/new.ts src/log',
+    'mv src/log/a.ts src/log/b.ts',
+    'cd src/log && rm a.ts',
+  ])('lets %s through', (command) => {
+    expect(older(command)).toBeNull();
+  });
+
+  // A folder may move when each test in it could: the same group, a new name, off a fix branch.
+  it('lets git mv take a folder of tests to a new folder of the same group, off a fix branch only', () => {
+    const command = 'git mv src/log src/words';
+    expect(older(command)).toBeNull();
+    expect(older(command, olderWorld({ branch: 'fix-1-log' }))).toBe(MESSAGE);
+    expect(older(command, olderWorld({ configs: 'testMatch: /a\\.test\\.ts$/' }))).toBe(MESSAGE);
+    expect(older('git mv src/log scripts/log')).toBe(MESSAGE);
+    expect(older(`npm ci && ${command}`)).toBe(MESSAGE);
+  });
+
+  // A folder whose every test names only deleted code goes with that code, as one such file does.
+  it('lets rm -r and git rm -r take a folder whose tests are all of deleted code', () => {
+    const text = "import { way } from './gone';\nit('names the way', () => way());\n";
+    const world = { ...olderWorld(), read: () => text, deleted: (path) => /gone/.test(path) };
+    expect(older('git rm -r src/log', world)).toBeNull();
+    expect(older('rm -r src/log', world)).toBeNull();
+    expect(older('rm -r src/log', { ...world, deleted: () => false })).toBe(MESSAGE);
+  });
+
   // Purpose 6: a move beside its module, on a disk where src/log/a.test.ts is a committed test.
   const moveWorld = (options = {}) =>
     fakeWorld({ files: ['src/log/a.test.ts', 'src/log/b.test.ts', 'src/log/a.ts'], ignored: ['src/tmp/c.test.ts'], ...options });
@@ -306,6 +397,14 @@ describe('the test files by shell guard', () => {
   it('blocks rm of an untracked test while git lists a tracked test file as missing from disk', () => {
     expect(removed('rm src/log/tmp.test.ts', rmWorld({ missing: ['src/log/gone.test.ts'] }))).toBe(MESSAGE);
     expect(removed('rm src/log/tmp.test.ts', rmWorld({ missing: ['src/log/gone.ts'] }))).toBeNull();
+  });
+
+  // Purpose 7, #1580: the text decides too, and a throwaway named from its own folder is still a throwaway.
+  it('blocks rm of an untracked test that holds a committed test\'s last copy', () => {
+    expect(removed('rm src/log/tmp.test.ts', rmWorld({ lost: ['src/log/tmp.test.ts'] }))).toBe(MESSAGE);
+    const inside = { ...rmWorld(), cwd: resolve('/w/src/log') };
+    expect(removed('rm tmp.test.ts', inside)).toBeNull();
+    expect(removed('rm old.test.ts', inside)).toBe(MESSAGE);
   });
 
   // Purpose 9 (review of PR 1572, findings 1-5): src/log/tmp.test.ts is a throwaway the guard would let rm take, and
@@ -441,6 +540,50 @@ describe('the test files by shell guard', () => {
       git('reset', '-q');
       renameSync(join(dir, 'src/log/b2.test.ts'), join(dir, 'src/log/b.test.ts'));
       expect(real('rm src/log/tmp.test.ts')).toBeNull();
+    });
+
+    // Purpose 12, #1611: the exact copy under a name no runner reads makes git read the old name as renamed, not gone.
+    it('blocks rm of a moved test while a staged copy no runner reads stands for the old name', () => {
+      writeFileSync(join(dir, 'src/log/b.txt'), "it('b', () => {});\n");
+      git('add', 'src/log/b.txt');
+      git('mv', 'src/log/b.test.ts', 'src/log/b2.test.ts');
+      git('reset', '-q', '--', 'src/log/b2.test.ts');
+      expect(git('diff', 'HEAD', '-M100%', '--name-status').toString()).toMatch(/^R100\s+src\/log\/b\.test\.ts\s+src\/log\/b\.txt$/m);
+      expect(real('rm src/log/b2.test.ts')).toBe(MESSAGE);
+      expect(real('rm src/log/tmp.test.ts')).toBe(MESSAGE);
+      git('rm', '-q', '-f', '--cached', 'src/log/b.txt');
+      rmSync(join(dir, 'src/log/b.txt'));
+      git('reset', '-q');
+      renameSync(join(dir, 'src/log/b2.test.ts'), join(dir, 'src/log/b.test.ts'));
+      expect(real('rm src/log/tmp.test.ts')).toBeNull();
+    });
+
+    // Purpose 12, #1580: with the deletion committed, no name shows the test; its text does. A copy of a test the last
+    // commit still holds, and a throwaway that was only staged once, stay free.
+    it('blocks rm of a moved test after the old name\'s deletion is committed', () => {
+      git('checkout', '-q', '-b', 'moved');
+      git('mv', 'src/log/b.test.ts', 'src/log/b2.test.ts');
+      git('reset', '-q', '--', 'src/log/b2.test.ts');
+      git('commit', '-q', '-m', 'the old name goes');
+      expect(real('rm src/log/b2.test.ts')).toBe(MESSAGE);
+      writeFileSync(join(dir, 'src/log/copy.test.ts'), "it('a', () => {});\n");
+      git('add', 'src/log/tmp.test.ts');
+      git('reset', '-q', '--', 'src/log/tmp.test.ts');
+      expect(real('rm src/log/copy.test.ts src/log/tmp.test.ts')).toBeNull();
+      rmSync(join(dir, 'src/log/copy.test.ts'));
+      rmSync(join(dir, 'src/log/b2.test.ts'));
+      git('checkout', '-q', 'other');
+    });
+
+    // Purpose 11: git's own list of a folder's files, and none outside a repository.
+    it('blocks rm -r of a folder that holds tracked tests, and lets an untracked or outside folder go', () => {
+      expect(real('rm -r src/log')).toBe(MESSAGE);
+      expect(real('git mv src/log tests/old')).toBe(MESSAGE);
+      expect(real('git mv src/log src/words')).toBeNull();
+      mkdirSync(join(dir, 'src/new'));
+      expect(real('rm -r src/new')).toBeNull();
+      expect(real(`rm -rf ${join(tmpdir(), 'no-such-src')}`)).toBeNull();
+      rmSync(join(dir, 'src/new'), { recursive: true });
     });
 
     // Links need admin rights on Windows.

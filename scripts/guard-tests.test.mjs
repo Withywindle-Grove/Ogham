@@ -1,7 +1,7 @@
 // Tests for the Claude Code hook that keeps tests fixed on fix branches (scripts/guard-tests.mjs; P5, bq-6).
 import { describe, expect, it } from 'vitest';
 import { decide, isDeadTestFile, isTestFile, onlyAddsFailsTests, gitDeleted, onlyRemovesDeadTests, onlyRemovesFails } from './guard-tests.mjs';
-import { branchOf, canonicalPath, committedOf, headOf, runGit } from './guard-tests.mjs';
+import { branchOf, canonicalPath, committedOf, headOf, runGit, stagedRenames } from './guard-tests.mjs';
 import { execFileSync } from 'node:child_process';
 import { withoutGitVariables } from './git-test-env.mjs';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -598,6 +598,36 @@ describe('the fix-branch test guard: reading what the branch has committed (gd-1
     } finally {
       rmSync(outside, { recursive: true, force: true });
     }
+  });
+
+  // #1579: a committed test moved with `git mv`, then a fix branch made: the new name is in no commit, yet its tests are.
+  it('guards a test file the index holds as renamed, as it guards the old name', () => {
+    try {
+      setUp();
+      git('checkout', '-q', '-f', 'refs/remotes/origin/main');
+      git('mv', 'src/ruleText.test.ts', 'src/ruleWords.test.ts');
+      git('checkout', '-q', '-b', 'fix-moved');
+      const file = join(repo, 'src', 'ruleWords.test.ts');
+      const headHere = (path) => headOf(path, isolatedGit);
+      expect(texts(committedHere(file))).toContain(OLD);
+      const judge = (call, now = OLD) => decide(call, fix, fileHolds(now), committedHere, undefined, headHere);
+      expect(judge(edit('expect(1).toBe(1);', 'expect(1).toBe(2);', file))).toMatch(/Blocked/);
+      expect(judge(write('', file))).toMatch(/Blocked/);
+      // The ruled first step, and the committed text put back, go through as under the old name.
+      expect(judge(write(`${OLD}\nit.fails('split stack', () => {\n  expect(3).toBe(2);\n});\n`, file))).toBeNull();
+      expect(judge(write(OLD, file), OLD.replace('toBe(1)', 'toBe(2)'))).toBeNull();
+      // A new file beside it is still in no commit.
+      expect(committedHere(join(repo, 'src', 'brandNew.test.ts'))).toEqual([]);
+    } finally {
+      cleanUp();
+    }
+  });
+
+  // Purpose: git's listing holds one path for most changes and two for a rename or a copy; only renames are kept.
+  it('reads the renames of a staged listing among other changes', () => {
+    const listing = ['M', 'src/a.ts', 'R087', 'src/old.test.ts', 'src/new.test.ts', 'C100', 'src/b.ts', 'src/c.ts', 'D', 'src/d.ts', 'R100', 'x', 'y', ''].join('\0');
+    expect([...stagedRenames(listing)]).toEqual([['src/new.test.ts', 'src/old.test.ts'], ['y', 'x']]);
+    expect(stagedRenames('').size).toBe(0);
   });
 
   // Menu put-away retro, finding 7: a worker removed .fails in the working folder and could not put it back.
