@@ -1,5 +1,5 @@
 ---
-status: ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–#321 (B), #322–#329 (C). Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seam approved by Francis, 2026-11-30 ("yes"): seam 3 (unit tests for the screens, and the real-browser layout suite, Playwright at most `--workers=2`)
+status: built, merged 2026-12-03 (PR #400). Ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–#321 (B), #322–#329 (C). Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seam approved by Francis, 2026-11-30 ("yes"): seam 3 (unit tests for the screens, and the real-browser layout suite, Playwright at most `--workers=2`)
 loop: 7, spec C of three (sp-19): A `docs/specs/supplement-format.md`; B `docs/specs/supplement-import.md`; C the GM's switches
 rulings: docs/design/rulings/loop7-supplement-packs-2026-11-30.md (sp-1 to sp-5, sp-10 to sp-15, sp-22, sp-23; ⚑ 4 A, ⚑ 5 A, ⚑ 6 A, ⚑ 7 A). The Optional rules list as built (lr-6, lr-7, tf-1 to tf-5, rc-fold, A1, A8, ex-7), the Switch (ds-1c, tg-1), toasts (tr-1, tr-2), pt-13 (a switched-off patron hidden from the player, kept)
 intents: docs/intents/2026-11-30-supplement-packs.md (accepted 2026-11-30)

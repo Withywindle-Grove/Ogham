@@ -1,5 +1,7 @@
 # Fight flow
 
+**The fight is design (M6), not built:** the engine is in `src/modules/fight` and no screen runs it. Built: the encounter's steps (surprise, distance, initiative, reaction).
+
 From exploring to an encounter, a fight and back (M6, ruled 2026-10-26; revised after the fight dry run, 2026-10-29). Spec: `docs/05-features.md`, "Explore, Encounter and Fight" and "Combat tracker (GM)"; screens: `docs/06-screens-and-design.md`, "Fight layouts". The app never rolls or decides an outcome: dice stay at the table.
 
 ```mermaid
@@ -12,7 +14,8 @@ flowchart TD
   start --> enc
   enc --> surprise[Surprise: on/off per side]
   surprise --> distance[Distance: a reminder line]
-  distance --> reaction["Reaction: the pack's table (an attitude, not a limit)"]
+  distance --> initiative["Initiative: the party, the other side or a tie"]
+  initiative --> reaction["Reaction: the pack's table (an attitude, not a limit)"]
   reaction --> ending{"Fight, Talk or Avoid?"}
   ending -- Talk --> logged[Logged, time passes, Undo]
   ending -- Avoid --> evade{"Evasion rule: Got away?"}
@@ -42,4 +45,4 @@ flowchart TD
   loot --> explore
 ```
 
-Hidden means hidden throughout: foe HP, morale scores, GM-only foe notes and GM-only results never reach players' devices. The one exception: a Down or dead character's pack and purse open to the other players.
+Hidden means hidden throughout: foe HP, morale scores, GM-only foe notes and GM-only results never reach players' devices. A Down or dead character's pack and purse open to the other players (built for the purse only): `docs/03-roles-permissions.md`. The other named exceptions: `docs/09-decisions-log.md`, Standing rulings.

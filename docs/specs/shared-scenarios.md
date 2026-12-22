@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-20 from Francis's "Go" (architecture pass 6, the spec stage of the shared scenarios loop). Seams: one new seam, A (the scenario list and its two runners), agreed by Francis (card, 21 Dec 00:39 UTC: "Seam A only"). Tickets: not yet (a separate stage, on Francis's word)
+status: built, merged 2026-12-21 (PR #1534). Written 2026-12-20 from Francis's "Go" (architecture pass 6, the spec stage of the shared scenarios loop). Seams: one new seam, A (the scenario list and its two runners), agreed by Francis (card, 21 Dec 00:39 UTC: "Seam A only"). Tickets: #1528 to #1532
 loop: architecture pass 6, candidates 2 and 4: the shared scenarios, started with the hidden-data rules, and the typed test-scene builder (arch3-1, started by ap6-1; ap6-2)
 rulings: docs/design/rulings/arch-pass-6-2026-12-20.md (ap6-1, ap6-2, ap6-9, ap6-10); docs/design/rulings/arch-pass-3-2026-12-06.md (arch3-1)
 intents: docs/intents/2026-12-20-arch-shared-scenarios-start.md; docs/intents/2026-12-06-arch-shared-scenarios.md

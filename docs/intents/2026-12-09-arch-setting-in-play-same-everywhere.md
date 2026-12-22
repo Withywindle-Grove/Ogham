@@ -1,6 +1,6 @@
 # Intent: the setting in play, the same everywhere
 
-Author: Francis · Date: 2026-12-09 · Status: accepted (Francis, 9 Dec 2026, 12:09 and 12:14 UTC)
+Author: Francis · Date: 2026-12-09 · Status: done (pull request 848); accepted (Francis, 9 Dec 2026, 12:09 and 12:14 UTC)
 Source: the architecture review of 9 Dec 2026 (grimoire-notes `scratch/architecture-review-2026-12-09/architecture-review.html`, card 1). Ogham `main` at 3d9f886.
 
 Joins `docs/intents/2026-12-02-arch-setting-in-play.md`: the same module (arch2-10). Rulings: `docs/design/rulings/arch-pass-4-2026-12-09.md`. Spec: `docs/specs/setting-in-play.md`.

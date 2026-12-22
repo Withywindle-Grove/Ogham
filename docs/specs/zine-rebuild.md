@@ -1,5 +1,5 @@
 ---
-status: sitting B done 2026-12-04 (test seams: as described); tickets #583 (#585 to #588)
+status: built, merged 2026-12-04 (PR #594). Sitting B done 2026-12-04 (test seams: as described); tickets #583 (#585 to #588)
 loop: 9, one spec
 rulings: the zine survey's doubts, ruled with Francis on 2026-12-04 (ZS-S1 to S9, ZS-F1 to F21) and by the driver (ZS-T1 to T14, technical); the private survey and answers files sit beside the pack in Drive; the doubt file is in the private notes
 intents: Francis's work order of 2026-12-04, step 1 "Zine pack import" ("1. Full build 2. Every build needs spec")

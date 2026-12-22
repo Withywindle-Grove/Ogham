@@ -1,13 +1,13 @@
 ---
-status: written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 81's approval at 18:54 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the four seams"; Further Notes, "Seams").
+status: built, merged to `main` 2026-12-16 as 76ac2c95 (PR #1056). Departures: see "Built, with departures" at the foot; sitting C ruled the flags on 2026-12-16 (sc-1 to sc-8, below). Written 2026-12-09 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 81's approval at 18:54 UTC). No interview: everything below was ruled at sitting A. The test seams agreed by Francis on 2026-12-09 ("Yes, the four seams"; Further Notes, "Seams").
 loop: the scene loop (loop 7 of Francis's order of 8 Dec: after the encounter steps loop, before level-up; one spec)
 parent: #907
 rulings: docs/design/rulings/scene-loop-a-2026-12-09.md (sl-1 to sl-12); 09 lines in docs/09-new/claude-project-thread-bbnkxq.md. Earlier rulings read with them: la-4, la-6, la-7, la-13 (page 79, the players' Scene, the toast); mc-42, mc-42a, dp-4 (a proposed way's sheet and its queue, page 12); pw-1 (first play: a player's tap moves nothing; replaced by sl-1); mc-28b (what a player's ways hold); mc-49 (a place rule's icon button); mc-76 (the caller); p4s-2, sf-10, fxl-3 (shared knowledge); elb-6, elb-12 (encounter loop B: the lock's question, the crossing line); fx3-1 (no way back to an arrival place); B5 (rest as a shared flow); DG10 (the common player actions)
 intents: docs/intents/scene-loop-2026-12-09.md (F-001 players' half, F-002, F-003, F-013)
 mockups: december/81-scene-loop-sitting-a.html, approved 2026-12-09 (Francis the tablet; Claude the phone, after the audit). Where a frame and a ruling differ, the ruling wins (sl-12 renamed the two Rules buttons after the approval, at Francis's word)
 order: builds start after encounter loop B, fixes loop 3 and the look of the app are on `main` (they change the same files: Move on's parts, the players' Scene, its tiles)
-migrations: one (the caller's ask, a new request kind; #909), on Home One
-tickets: #909, #910, #911, #912, #913, #914, #915 (sitting B answered 2026-12-09: sb-1 to sb-3)
+migrations: three, all on Home One: the caller's ask, a new request kind (20261210230000, #909; fix forward 20261210233000, the ask's group), and the place card's own activities for players (20261213060000, #915)
+tickets: #909, #910, #911, #912, #913, #914, #915 (sitting B answered 2026-12-09: sb-1 to sb-3); added after: #1055 (the move toast's second line), #1128 (the marching order as circles only). Follow-ups, open: #1275, #1268, #1283, #1284
 ---
 
 # Spec: the scene loop (the players' Move on, Activities, Knowledge, Move on in one tap)
@@ -95,7 +95,7 @@ At the table on 8 Dec (F-001, F-002, F-003, F-013) the players' Scene showed a "
 
 **What is already built (no work)**
 - The players' ways on, read through the database's narrow answer (`loadWaysOn`, `src/modules/library/waysOn.ts`; `playersDestinationsOf`, `src/modules/expedition/playersWays.ts`), which sends no hidden way, unshown name or obstacle (mc-28b).
-- The players' "Where to?" list and the pop-up a tap opens (`PlayersWhereTo`, `src/app/PlayersWhereTo.tsx`; `TravelPopUp`, `WhereTo`, `src/ui/MoveOnParts.tsx`).
+- The players' "Where to?" list and the pop-up a tap opens: the list left the Scene with #914; the pop-up (`TravelPopUp`, `wayTapWords`, `WhereToLine`) was removed with its tests by `tests-1056-cleanup`. `PlayersWhereTo.tsx` now holds the players' Move on (`PlayersMoveOn`); `WhereTo` stays for the gallery.
 - The GM's Move on sheet, its second step and its wiring (`MoveOnSheet`, `WayBody`, `MoveSummary`, `src/ui/MoveOnParts.tsx`; `MoveOnWiring`, `src/app/MoveOn.tsx`); encounter loop B adds the lock block and the crossing line to that step (elb-6, elb-12; on `encounter-loop-b`, not yet on `main`).
 - A proposed way's sheet, its waiting card and its queue, drawn and tested but never fed (`ProposalSheet`, `ProposalsWaiting`, `src/ui/MoveOnParts.tsx`; `MoveQueue`, `proposalArrives` and the rest, `src/modules/expedition/moveOn.ts`); pw-1 left proposing off for first play.
 - Requests: one record and one card per "a player asks, the GM answers", with withdraw and Undo (`request.send`, `request.withdraw`, `request.answer`, `src/modules/requests/requests.ts`; the `requests` table and `send_request`, `supabase/migrations/20261101090000_m5_requests.sql`). Its kinds are a closed list checked by the table.
@@ -110,14 +110,14 @@ At the table on 8 Dec (F-001, F-002, F-003, F-013) the players' Scene showed a "
 - The ask is a party request: the GM and every player of the group read it (as the party's requests are read today).
 - One ask at a time: a new ask from the caller withdraws the one waiting. A GM move (from the ask or not) answers or withdraws every waiting `moveOn` ask for that group, so nothing stale waits.
 - `request.send` with kind `moveOn` is allowed only to the owner of the caller character; `permissionCases` gains its allowed and refused cases.
-- The GM's side feeds the built `MoveQueue` from waiting `moveOn` requests: the proposal sheet opens by itself, "Not now" leaves it waiting, the waiting card is the built `ProposalsWaiting`. The GM's Move (or Yes on a locked way) runs the GM's move as built, then answers the request. No (on a lock) answers it with No.
+- The GM's side shows waiting `moveOn` requests as a card in Waiting for you (frame 81-3 C, as built: `CallerAsks`), "Not now" leaves it waiting; the built proposal sheet opens only for a way whose lock the GM decides. (The first draft fed the built `MoveQueue` and `ProposalsWaiting`; see "Built, with departures".) The GM's Move (or Yes on a locked way) runs the GM's move as built, then answers the request. No (on a lock) answers it with No.
 - The caller's toast (la-6): "Asked the GM: <place as read>" / "<way>, <time> · the GM moves the party", Undo = withdraw. The GM's toast: "Wenna asks to move on", no Undo.
 
 **SC2. The players' Move on** (sl-1, sl-3; 81-1, 81-2, 81-3 B, 81-P1, 81-P2)
 - The players' place tile carries the place's rule icon buttons and Move on (the accent, the footprints) beside the name, as the GM's head does; on a phone Move on goes full width under the name.
 - Move on opens the players' sheet: the built `MoveOnSheet` fed with the players' destinations (`playersDestinationsOf`), without "Somewhere else…" and "End expedition"; the arrival place stays out once left (fx3-1).
 - The caller's tap sends SC1's ask. Another player's tap opens a pop-up naming the caller; with no caller, the pop-up says "The GM chooses a caller" and sends nothing (sb-1). A tap from the GM's "view as a player" (⚑ 17 of the GM's view) sends nothing.
-- `PlayersWhereTo` and its list leave the players' Scene; its tap pop-up (`TravelPopUp`) is replaced by the caller pop-up.
+- `PlayersWhereTo`'s list leaves the players' Scene (the file keeps the players' Move on); its tap pop-up (`TravelPopUp`) is replaced by the caller pop-up and removed.
 - Before anything of the place is shown (mc-50), Move on still opens, with the ways the player may read (none: "No way on from here that you know of.").
 
 **SC3. Move on in one tap** (sl-9; 81-4, 81-4 L, 81-4 T, 81-P3)
@@ -170,8 +170,62 @@ At the table on 8 Dec (F-001, F-002, F-003, F-013) the players' Scene showed a "
 - sb-2 (⚑ 2, 19:10 UTC, against the recommendation): a place shows its Area's own activities too, after the place's own. The field goes on an Area as well as a place.
 - sb-3 (⚑ 3, 19:15 UTC): Campaign Rules opens the whole campaign's read-only rules browser, as built.
 
+**Sitting C** (Francis, 2026-12-16; 09, 2026-12-16, `sc-1` to `sc-8`; each flag ruled)
+
+| Ruling | Says | Touches this spec |
+|---|---|---|
+| sc-1 | With only a caller's ask waiting, the GM's Notices opens Scene | SC1 (the GM's side) |
+| sc-2 | The place's words come above Knowledge and Area Rules (81-1, 81-P1); a town's card keeps the pair above its words (54-1) | SC6 |
+| sc-3 | Move on the ask card stays the accent; 81-3 C is superseded on that point | SC1 (the GM's side) |
+| sc-4 | The line under an explored place on the players' sheet (81-2, 81-P2): not built, #1275 | SC2 |
+| sc-5 | A split player's Scene stays as built; a redrawn one is not built, #1283 | SC2, SC5, SC6 |
+| sc-6 | Story 17 (the ask on the other players' screens): yes; not built, #1268 | SC1, story 17 |
+| sc-7 | #1128's circles and their tap pop-up approved as built | Right column |
+| sc-8 | A wounded or downed mark on the circles: yes; not built, #1284 | Right column |
+
 **Tickets** (filed 2026-12-09 after Francis approved the breakdown at 19:08 UTC; sub-issues of #907, native blocked-by links): SL1 #909 the caller's ask, data and rules; SL2 #910 the GM's Move on in one tap; SL3 #912 a place's own activities in the pack; SL4 #913 Knowledge, Area Rules, Campaign Rules, Rest; SL5 #914 the players' Move on and the caller's ask (blocked by #909, #913); SL6 #911 the GM gets the caller's ask (blocked by #909, #910); SL7 #915 the Activities tile (blocked by #912, #914). #913, #914 and #915 share the players' Scene and go in that order; #910 and #911 share Move on's wiring.
 
 **Order.** SC4 (pack field, reader, checker) and SC1's migration (Home One) go first and share no file. SC1's commands and the GM's queue follow the migration. SC3 (the GM's one tap) touches only Move on's parts and can go beside them. SC2 needs SC1 and SC3 (the same sheet). SC5 needs SC4. SC6 is independent of the rest but shares the players' Scene with SC2 and SC5: it goes after look of the app's LA-T6 and before or after them, never at once.
 
 **Fragile.** The proposal parts were built for mc-42 and never fed: their words ("Wren proposes") may need sl-1's ("Wenna, the caller: move on"); the ticket checks them against 81-3 C. Encounter loop B's changes to the second step must be on `main` before SC3 starts.
+
+## Built, with departures
+
+PR #1056 (tickets #909, #910, #911, #912, #913, #914, #915, #1055, #1128; review fix rounds `fix-1056-review`, `tests-1056-cleanup`, `fix-1056-delta`). Three migrations. Departures that a later round or sitting C reversed are left out: the plain-way step's removal covers #910's toast (built by #1055), the pair's place (sc-2) and the ask's accent (sc-3). Still open: #1275 (sc-4), #1268 (sc-6, story 17), #1283 (sc-5), #1284 (sc-8).
+
+| Spec line | Built as | Where |
+|---|---|---|
+| SC1: "`send_request` refusing it" | The caller-only rule is a before-insert trigger on `requests`, so a direct insert cannot walk round it; it also sets the group to the caller's own and keeps the six prompt fields (fix forward 20261210233000) | `supabase/migrations/20261210230000_sl1_909_caller_ask.sql:60` |
+| SC1: "the GM and every player of the group read it" | The read policy on `requests` widens for `moveOn`, for a player with a character in play in the caller's group | `supabase/migrations/20261210230000_sl1_909_caller_ask.sql` |
+| SC1: "`request.send` allowed only to the owner of the caller character" | Allowed reads the kind, the actor and a new `callerId` input; the GM is refused | `src/modules/requests/requests.ts:296` |
+| SC1: "answers or withdraws every waiting ask" | Answers only (Yes for the ask moved by, No for the rest), as the database lets a GM answer a player's request but not withdraw it; Move on does it inside the move's request, so its Undo reopens them | `src/modules/expedition/placeMove.ts:121`, `src/modules/expedition/moveOnAsks.ts:19` |
+| SC1: same | Where now? answers in a request of its own (inside the move it gave the caller a log line naming no place), so its Undo does not reopen the ask; travel's Move… closes none | `src/modules/expedition/placePlay.ts:704` |
+| SC1: "runs the GM's move as built, then answers the request" | The move carries the ask's id (`MoveRequest.ask`, `place.moveOn`'s `ask`), so that ask is answered Yes and the others No (review fix lines 1, 2) | `src/app/CallerAsks.tsx:92`, `src/app/sceneMove.tsx:57` |
+| SC1: the GM's side "feeds the built `MoveQueue`", the proposal sheet "opens by itself" | An item of Waiting for you (kind `way`, frame 81-3 C): Not now and Move; `ProposalSheet` opens only for a lock the GM decides; `MoveQueue` is not used. It comes last in the panel's order, so it opens by itself only when nothing else waits | `src/app/CallerAsks.tsx:140`, `src/modules/expedition/waitingModel.ts:15` |
+| SC1: Not now "leaves it waiting" | Kept on this device while the page is open; a reload brings the card back | `src/app/CallerAsks.tsx:67` |
+| SC1: the GM's toast | No toast when an ask comes: it waits in Notices. Its card names the caller by the first word of the character's name ("Wren" of "Wren of the Lantern Wardens") | `src/app/CallerAsks.tsx:7`, `src/modules/expedition/callerAsk.ts:39` |
+| SC1 / frame 81-3 C: Not now and Move both plain | Move is the accent while the ask holds the page's (st-2); settled by sc-3 | `src/ui/MoveOnParts.tsx:665` |
+| SC1: the GM's Notices | With only an ask waiting it opens Scene, once every read of what waits is in (sc-1; a review's Important fix) | `src/app/WaitingPopUps.tsx:74` |
+| SC1, story 17: the ask on the other players' screens | Not built: `mine()` keeps the requester's own and party requests and no player screen draws a waiting `moveOn`; ruled yes (sc-6), #1268 is open | `src/modules/requests/requests.ts:204` |
+| SC1: the caller's toast "<way>, <time> · the GM moves the party" | No toast when the ask is sent, since page 92 (nfg-7h): the player's "Sent to the GM" card shows it, with Cancel; only a refusal is a toast | `src/app/PlayersWhereTo.tsx:166` |
+| SC2: the pop-up for another player's tap (81-3 B "Her tap") | Names the caller twice ("Wenna is the caller. Wenna's tap tells the GM…"): the app knows no pronouns. The no-caller and GM's-view pop-ups' words are the build's own (sb-1, ⚑ 17 name the rule only) | `src/app/PlayersWhereTo.tsx:81`, `:83`, `:86` |
+| SC2: Move on beside the name (81-1) | Move on stands last, after the rule's icons and the picture button; at 1024 px the three go on one line under the name | `src/app/PlayersWhereTo.tsx:182` |
+| SC2: Move on is the accent | Plain while the prompt slot holds the accent (rest due) and on every card but the first of a split player (one accent a screen, hard rule 7) | `src/app/PartyGroups.tsx:744`, `src/app/PromptSlot.tsx:106` |
+| SC2: the players' sheet "the GM's sheet less its two GM rows" (81-2) | The GM's way buttons as built (their widths, 20 px words), not the old list's fixed 96 px buttons | `src/ui/MoveOnParts.tsx` (`MoveOnSheet`) |
+| SC2: a line under an explored place (81-2, 81-P2) | Not built: the players' ways read sends no words for it; ruled yes (sc-4), #1275 is open | `src/modules/library/waysOn.ts` |
+| SC2: a split player's Scene | One Activities tile and one turn tile for the page, from the first group's place; Move on is the accent on the first card only; kept as built (sc-5); #1283 is open | `src/app/PartyGroups.tsx:767`, `:835` |
+| SC3: the row's "Then …" and crossing lines | Read from the row's first way; where two ways to one place differ (one passes a place with its own check) the row says the first way's, the toast and the move the tapped way's | `src/ui/MoveOnParts.tsx:477` |
+| SC3: a locked way "keeps its own pop-up" (81-4 L) | The step encounter loop B built (the "Locked: …" block, Takes and Then, "Do they get through?"), not 81-4 L's words; the way button carries no lock mark, the lock says itself on the row | `src/ui/MoveOnParts.tsx:375` |
+| SC3: the toast's second line (81-4 T) | "<way>, <time>. Then <check>." (a full stop for the dot, a capital Then); an obstacle's extra turns join the time ("3 hours and 1 turn" where the way's unit is not the turn); the first line stays "Moved to <place>." | `src/app/sceneMove.tsx:66` |
+| SC4: the field's name | `playerActions`, the common actions' own; the reader returns the place's, then its Area's | `src/modules/expedition/playerActions.ts:67` |
+| SC4: "a hidden place's activities never reach a player" | The players' read sends the nearest Area above (any depth; none for an Area or a Region), each list only when non-empty, each entry holding `id`, `name`, `group`, `text`, `source`, `chance` with link marks as words (hard rule 5; review finding 1) | `supabase/migrations/20261213060000_sl7_915_place_activities_for_players.sql:95` |
+| SC5: the own activities as small buttons (81-1) | One `ButtonGroup`, each button with the open-book mark (the app-wide button rules of 2026-12-11) | `src/app/PlayersScenePage.tsx:274` |
+| SC5: the book's pop-up | Lists only the common actions that carry rule text; the book also shows before anything of the place is shown | `src/modules/expedition/playerActions.ts:78` |
+| SC6: Knowledge "beside" Area Rules (81-1: no icon) | Knowledge keeps the open-book icon beside its word: the pair is a Button group whose buttons carry an icon (la-4). Not ruled at sitting C | `src/app/PlayersPlaceCard.tsx:128` |
+| SC6: the pair's place | Under the place's words; a town's card keeps it above (sc-2) | `src/app/PlayersPlaceCard.tsx:146` |
+| SC6: Knowledge with nothing shared (81-6 A) | The standard pop-up, one line in ink; with sections the Wide pop-up (81-6 B) | `src/app/PlayersPlaceCard.tsx:209` |
+| SC6: "▲ Rest due now" (81-1 R) | Led by the warning sign, not a plain ▲ (06 rule 12); due includes "you pushed on" | `src/app/PlayersScenePage.tsx:183`, `src/app/SceneTime.tsx:3335` |
+| SC6: Saved orders | Gone from the players' Scene tiles in this loop; FB-9 (#1379) then took Saved orders out of the whole app | `src/app/MarchingOrder.tsx:28` |
+| SC6: Campaign Rules in the GM's view as a player | Opens nothing and says why ("Yours are in the Rules tab.") | `src/app/PlayersScenePage.tsx:338` |
+| SC6: the words guide | "Rules" joins its capitalised words, for "Area Rules" and "Campaign Rules" | `src/ui/words.ts:15` |
+| The right column: the marching order (#1128, no drawing; approved as built by sc-7) | Circles only, 64 px (56 px in a phone's column, three a line on a phone), on the GM's card too; the circle keeps its ring, halo and flame; the name, figures and statuses are in its label and the tap's pop-up (`CharacterOverview`, its order unchanged); no wounded or downed mark yet (#1284, sc-8) | `src/app/PartyCircle.tsx:59`, `src/app/PartyCircle.css:1` |

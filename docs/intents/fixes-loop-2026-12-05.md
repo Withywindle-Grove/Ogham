@@ -1,6 +1,6 @@
 # Intent: the fixes loop
 
-Author: Francis · Date: 2026-12-05 · Status: accepted (his feedback of 5 Dec 2026 and his scope answers to the driver; compiled by the designer)
+Author: Francis · Date: 2026-12-05 · Status: done (pull request 671); accepted (his feedback of 5 Dec 2026 and his scope answers to the driver; compiled by the designer)
 
 ## Problem
 Playing with the newest packs on 5 December, Francis hit ten things. Three are faults: a place page lists one being twice, some equipment shows no figures, and a pack's map did not show. Five are things on screen he wants changed. One is the app's speed. He wants the faults fixed first, the five visible changes ruled and drawn at one sitting, and the speed looked at whole, not patched.

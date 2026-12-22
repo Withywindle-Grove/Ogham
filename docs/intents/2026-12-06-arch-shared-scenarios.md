@@ -1,6 +1,6 @@
 # Intent: one set of scenarios for both databases
 
-Author: architecture pass 3 (loop step 7), from Francis's rulings · Date: 2026-12-06 · Status: accepted (arch3-1, Francis: "A")
+Author: architecture pass 3 (loop step 7), from Francis's rulings · Date: 2026-12-06 · Status: done (pull request 1534); accepted (arch3-1, Francis: "A")
 
 ## Problem
 Every rule the real database enforces is written a second time, by hand, in the stand-in database (`src/testing/fakeDb.ts`, 6,676 lines). Screen tests and layout pictures run on the stand-in. Nothing proves the two agree, and "hidden means hidden" (hard rule 5) is among the copied rules. A screen test can be green on a rule the real database does not have. The campaign store loop (pa-5) adds one read function per screen to the database; each needs a twin in the stand-in.

@@ -1,6 +1,6 @@
 # Intent: the magic loop
 
-Author: Francis · Date: 2026-12-05 · Status: accepted (from the driver's scope talk with Francis, 5 Dec 2026; compiled by the designer)
+Author: Francis · Date: 2026-12-05 · Status: done (pull request 670); accepted (from the driver's scope talk with Francis, 5 Dec 2026; compiled by the designer)
 
 ## Problem
 A caster picks cantrips at creation, and then they sit in the book: the Magic tab has no cantrip to cast and Prepare has none to choose. A level that gives more cantrips asks for none. A trait that grants a power shows it on the sheet but, as far as the pick step goes, not while the player is choosing. And an older way for a trait to change a class's spells is still in three private packs but read by nothing, so one supplement's cult spells reach no player.
