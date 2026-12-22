@@ -36,7 +36,7 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - Each finished ticket: merge its branch into the integration branch (or … — retro of the kindred abilities line, finding 6
 - After each merge is pushed, read the tip's database check before the n … — retro of fixes loop 3, finding 2: red 5 h 17 min across 6 merges, and the review started on it
 - After each merge is pushed, read the tip's database check before the n … — retro of the reader faults loop, finding 4: it was red 11 hours and nobody read it
-- After each merge is pushed, read the tip's database check before the n … — retro of Scene advance, finding 3: the review waited 52 minutes for a picture run, with check and database green after 8
+- After each merge is pushed, read the tip's database check before the n … — retro of Scene advance, finding 3: the review waited 52 minutes for a picture run, with check and database green after 7 minutes
 - After each visible ticket merges into the integration branch, Home One … — retro of the player-pack loop, finding 4: a WebKit-only race in a changed spec cost a full 12-shard run
 - At the review's start, Home One runs the whole WebKit layout suite on  … — retro of the look of the app loop, finding 1: two specs the loop did not change, but whose screens it changed, first failed in the `ready` run
 - Posting: post a pull request's or an issue's text with npm run pr-text … — retro of the clock-step loop, finding 5
@@ -61,7 +61,7 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - Before sitting C, the review covers the head: npm run review:covers -- … — retro of the device copy loop, finding 1: a merge with 16 conflicts and a fix round reached `main` with no review, the second time
 - Sitting C names each line of the spec's "How we know" that was not che … — second retro of the device copy loop, finding 4b: a speed loop merged with no target measured, and sitting C did not say so
 - Sitting C of a loop with no visible change (its spec says "none: data … — retro of Scene advance, finding 1: a try list and two pictures for a loop that changed nothing looked like a review of the new Scene
-- A question the loop's merge does not depend on (an older fault, a rule … — retro of Scene advance, finding 1: a question found at 04:10 waited until sitting C at 13:06
+- A question the loop's merge does not depend on (what to do about an ol … — retro of Scene advance, finding 1: a question found at 04:10 waited until sitting C at 13:06
 - Sitting C and the main database push wait for every review: the local  … — retro of fixes loop 2, finding 3: sitting C and the main push ran while the automatic review's finding on travel speed was unread
 - Sitting C and the main database push wait for every review: the local  … — retro of fixes loop 3, finding 1: the credit ran out, and the loop merged with no automatic review
 - Sitting C and the main database push wait for every review: the local  … — retro of the speed batch, finding 2
