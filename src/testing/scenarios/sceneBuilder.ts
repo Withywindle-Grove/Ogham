@@ -1,7 +1,7 @@
 // The typed scene builder (spec docs/specs/shared-scenarios.md, SC-B; ap6-2): one way in for each kind of given row a
 // scenario needs (a campaign, a character, an item, a place, a visit, a status, a file, a vote, a way of exploring the GM
-// chose). A scenario gives only the values its rule needs; the defaults below fill the rest, once, one function per kind. Only the writing differs by side: the stand-in
-// writer (`standInWriter`, here) fills the columns the database fills itself and pushes the rows; the real writer
+// chose). A scenario gives only the values its rule needs; the defaults below fill the rest, once, one function per kind.
+// Only the writing differs by side: the stand-in writer (`standInWriter`, here) fills the columns the database fills itself and pushes the rows; the real writer
 // (supabase/tests/scenarios.test.ts) inserts them with the secret key and reads back the made rows, which proves the
 // default rows are a shape the database takes.
 //

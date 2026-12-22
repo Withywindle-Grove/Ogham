@@ -119,12 +119,14 @@ describe('the way of exploring and the Region\'s switches, in the database', () 
     const earlier = await placed({ name: 'The salt pans', players_name: 'White pans' });
     const taken = await placed({ name: 'The false light' });
     const sluice = await placed({ name: 'The Old Sluice', pack_id: pack, pack_entry_id: 'sluice' });
-    const other = async (values: Row) => must(await world.admin.from('expeditions').insert({ campaign_id: world.campaignId, mode: 'dungeon', ended_at: new Date().toISOString(), ...values }).select('id').single()).id as string;
+    const other = async (values: Row) => must(await world.admin.from('expeditions').insert({ campaign_id: world.campaignId, mode: 'dungeon', ended_at: 600, ...values }).select('id').single()).id as string;
     await visit(earlier, await other({}));
     await visit(taken, await other({ undone: true }));
     await visit(sluice);
     await visit(earlier);
     await visit(sluice);
+    // The mark is in the entry's hidden part, where the database put it on the import.
+    expect(must(await world.admin.from('library_entry_secrets').select('data').eq('pack_id', pack))).toMatchObject([{ data: { exploration: 'waterborne' } }]);
     const names = (await loadVisitedPlaces(asDb(world.playerA), world.campaignId))!;
     expect(names).toEqual([{ group: 1, placeId: earlier, name: 'White pans' }, { group: 1, placeId: sluice, name: 'The Old Sluice' }]);
     expect([...(await loadGroupWays(asDb(world.playerA), world.campaignId))!]).toEqual([[1, 'waterborne']]);

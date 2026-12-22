@@ -116,6 +116,7 @@ create unique index exploration_choices_one_a_place on public.exploration_choice
 create index exploration_choices_campaign on public.exploration_choices (campaign_id) where not undone;
 
 alter table public.exploration_choices enable row level security;
+revoke all on public.exploration_choices from anon, authenticated;
 grant select, update on public.exploration_choices to authenticated;
 grant select, insert, update, delete on public.exploration_choices to service_role;
 

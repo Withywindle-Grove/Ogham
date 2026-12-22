@@ -218,8 +218,10 @@ describe("the players' Scene reads as a named player (C15f; ruling a2)", () => {
     expect(await readAll(world.gm, campaignId, world.newcomer.id)).toEqual(nothing);
   });
 
-  // Purpose: asked with nobody named, the GM's reads are his own (he has no character in this campaign: nothing).
-  it('keeps the reader’s own reading when nobody is named', async () => {
-    expect(await readAll(world.gm, campaignId)).toEqual(nothing);
+  // Purpose: asked with nobody named, the GM's reads are his own (he has no character in this campaign: nothing), except
+  // the ways of exploring: the GM's own Scene reads every group's (#1663); the town's is null, as its pack isn't attached.
+  it('keeps the reader’s own reading when nobody is named: for the GM nothing, but every group’s way of exploring', async () => {
+    const everyGroups = [{ group_number: 1, way: 'wilderness' }, { group_number: 2, way: null }];
+    expect(await readAll(world.gm, campaignId)).toEqual({ ...nothing, group_exploration: everyGroups });
   });
 });
