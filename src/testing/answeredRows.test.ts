@@ -17,10 +17,12 @@ import { DUNGEON_MAP_ROW_CASES } from './answeredRows/dungeonMaps.ts';
 import { DUNGEON_TURN_ROW_CASES } from './answeredRows/dungeonTurn.ts';
 import { PLAYER_MARK_ROW_CASES } from './answeredRows/playerMarks.ts';
 import { SENT_HOOK_ROW_CASES } from './answeredRows/sentHooks.ts';
+import { PICTURE_ROW_CASES } from './answeredRows/pictures.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
 
 const CASES: RowCase[] = [
   ...SENT_HOOK_ROW_CASES,
+  ...PICTURE_ROW_CASES,
   ...PLAYER_MARK_ROW_CASES,
   ...INVENTORY_ROW_CASES,
   ...CLOCK_AND_SESSION_ROW_CASES,

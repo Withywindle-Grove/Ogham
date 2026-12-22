@@ -126,6 +126,13 @@ beforeAll(async () => {
       .single(),
   ).id;
   must(await admin.from('magic_row_shows').insert({ campaign_id: c, magic_item_id: magic, row_id: 'dry', words: 'It keeps its load dry.', face: 'Oilcloth sack', book_order: 1 }).select('id'));
+  // A creature's picture shown to the party, its copy a file of the campaign's (#1664), and put away by Player A.
+  const picture = one<{ id: string }>(await admin.from('assets').insert({ campaign_id: c, kind: 'mapView', visibility: 'gm' }).select('id').single()).id;
+  const art = await admin.storage.from(BUCKET).upload(`${c}/${picture}`, new Blob(['the bog lurker'], { type: 'image/png' }));
+  if (art.error) throw art.error;
+  must(await admin.from('picture_shows').insert({ campaign_id: c, group_number: 1, pack_id: sharedPack, entry_kind: 'statBlock', entry_id: 'bog-lurker', entry_name: 'Bog lurker', asset_id: picture, alt: 'A pale eye.' }).select('id'));
+  const closed = await world.playerA.db.rpc('put_picture_away', { campaign: c, players_copy: picture });
+  if (closed.error) throw closed.error;
 
   // State: the clock, the purse, the marching order.
   must(await admin.from('campaign_clocks').update({ seconds: 3600 }).eq('campaign_id', c).select('id'));
@@ -250,8 +257,9 @@ describe('the sandbox copy (#771)', () => {
   // the call was given names the copy's own call and place; no player's own marks or Notes come along (#1658). Who gave it
   // and that the GM ended it are the copy's own call's too, once each (#1728). What was
   // destroyed at the mill is destroyed at the copy's mill (#1659), and what was given there to someone outside the party
-  // is given at the copy's, with who has it (#1732).
-  it('carries the clock, the call and what was destroyed or given away over', async () => {
+  // is given at the copy's, with who has it (#1732). A creature's picture shown stays shown, on the copy's own file, and
+  // who put it away doesn't come along (#1664).
+  it('carries the clock, the call, the picture shown and what was destroyed or given away over', async () => {
     const send = one<{ id: string }>(await world.admin.from('hook_sends').select('id').eq('campaign_id', copy).single()).id;
     const mill = await byName('places', copy, 'The Sunken Mill', 'id');
     expect(must(await world.admin.from('hook_send_places').select('send_id, place_id').eq('campaign_id', copy))).toEqual([{ send_id: send, place_id: mill.id }]);
@@ -266,7 +274,11 @@ describe('the sandbox copy (#771)', () => {
     const magic = one<{ id: string; place_id: string; line_ids: string[] }>(await world.admin.from('magic_items').select('id, place_id, line_ids').eq('campaign_id', copy).single());
     expect(magic).toMatchObject({ place_id: mill.id, line_ids: [sack.id] });
     expect(must(await world.admin.from('magic_row_shows').select('magic_item_id, row_id, words, shown').eq('campaign_id', copy))).toEqual([{ magic_item_id: magic.id, row_id: 'dry', words: 'It keeps its load dry.', shown: true }]);
-    for (const table of ['player_marks', 'player_notes']) expect([table, must(await world.admin.from(table).select('id').eq('campaign_id', copy))]).toEqual([table, []]);
+    // The picture shown is the copy's own file, still shown there (#1664).
+    const shown = one<{ asset_id: string }>(await world.admin.from('picture_shows').select('asset_id, group_number, alt, shown').eq('campaign_id', copy).single());
+    expect(shown).toMatchObject({ group_number: 1, alt: 'A pale eye.', shown: true });
+    expect(await (await world.admin.storage.from(BUCKET).download(`${copy}/${shown.asset_id}`)).data?.text()).toBe('the bog lurker');
+    for (const table of ['player_marks', 'player_notes', 'picture_put_aways']) expect([table, must(await world.admin.from(table).select('id').eq('campaign_id', copy))]).toEqual([table, []]);
     expect(must(await world.admin.from('campaign_clocks').select('seconds').eq('campaign_id', copy))).toEqual([{ seconds: 3600 }]);
     expect(must(await world.admin.from('hook_sends').select('hook_key').eq('campaign_id', copy))).toEqual([{ hook_key: 'ferry-toll' }]);
     expect(must(await world.admin.from('calls_seen').select('player_user_id').eq('campaign_id', copy))).toEqual([{ player_user_id: world.outsider.id }]);

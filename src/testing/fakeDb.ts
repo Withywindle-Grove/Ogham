@@ -24,6 +24,7 @@ import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasur
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
+import { carryPictures, copyReady, entryPicture, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, inGroupThen, revealedEvent } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
@@ -141,6 +142,8 @@ export interface FakeWorld {
     | 'hook_send_ends'
     | 'magic_items'
     | 'magic_row_shows'
+    | 'picture_shows'
+    | 'picture_put_aways'
     | 'finds_seen'
     | 'calls_seen'
     | 'shop_stock'
@@ -351,6 +354,9 @@ export function createFakeDb(): FakeWorld {
     // Which magic item is which, and its rows the GM has shown (M2 of the Scene build, …_m2_1665_magic_rows_shown.sql).
     magic_items: [],
     magic_row_shows: [],
+    // A creature's or a person's picture shown to a group, and put away by a player (M3 of the Scene build, …_m3_1664_shown_picture.sql).
+    picture_shows: [],
+    picture_put_aways: [],
     // The seen mark (K20, pk-13): one row per character, written only by mark_finds_seen.
     finds_seen: [],
     // The seen mark on a call (P7, p7-1): one row a send and a player, written only by mark_call_seen.
@@ -524,7 +530,7 @@ export function createFakeDb(): FakeWorld {
               : 'gm'
         : // Like the database (P7): a call's seen mark's lines are its player's alone, even for a call to the party.
           // So are a player's own marks and Notes (M7 of the Scene build, private.log_audience_player_marks).
-          table === 'calls_seen' || table === 'player_marks' || table === 'player_notes'
+          table === 'calls_seen' || table === 'player_marks' || table === 'player_notes' || table === 'picture_put_aways'
           ? 'owner'
         : // Like the database (LU2, private.log_audience_xp_shares): a share-out record's lines are its character's
           // owner's (the GM reads every line); a character no person owns, the GM's alone. So are a given level's and a
@@ -573,6 +579,7 @@ export function createFakeDb(): FakeWorld {
             table === 'place_row_shows' ||
             table === 'place_units_gone' ||
             table === 'magic_row_shows' ||
+            table === 'picture_shows' ||
             // Like the database (fm-1): the GM's part of a travel row is the GM's alone.
             table === 'travel_group_secrets' ||
             table === 'place_rule_switches' ||
@@ -971,13 +978,13 @@ export function createFakeDb(): FakeWorld {
       if (!row || Number(row.version ?? 1) !== 1 || later || tables.inventory_lines.some((l) => l.container_line_id === change.target_id)) return refused('The garb has been used since. Put it back first.');
     }
     changes = changes.filter((e) => !(['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && garbIds.has(e.target_id)));
-    // Like private.place_row_show_rules (M1 of the Scene build): what an earlier group of that number was shown is kept as it is.
-    if (changes.some((e) => e.target_table === 'place_row_shows' && rowOf(e)?.replaced === true)) return refused('That group has changed since.');
+    // Like private.place_row_show_rules (M1 of the Scene build) and private.picture_show_rules (M3): what an earlier group of that number was shown is kept as it is.
+    if (changes.some((e) => ['place_row_shows', 'picture_shows'].includes(String(e.target_table)) && rowOf(e)?.replaced === true)) return refused('That group has changed since.');
     // Like private.place_units_gone_rules (M5 of the Scene build): a destroy undone never comes back. Nor does a hook's
     // end (#1728, private.hook_send_end_rules).
     if (changes.some((e) => ['place_units_gone', 'hook_send_ends'].includes(String(e.target_table)) && rowOf(e)?.undone === true && e.before)) return refused("That can't be changed.");
     // Like private.player_mark_rules and private.player_note_rules (M7 of the Scene build): the player's alone, not the GM's.
-    if (changes.some((e) => ['player_marks', 'player_notes'].includes(String(e.target_table)) && rowOf(e)?.player_user_id !== user)) {
+    if (changes.some((e) => ['player_marks', 'player_notes', 'picture_put_aways'].includes(String(e.target_table)) && rowOf(e)?.player_user_id !== user)) {
       return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
     }
     const splitParts = changes.filter((e) => e.target_table === 'inventory_lines' && splits.has(e.target_id) && !e.before);
@@ -985,7 +992,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1431,6 +1438,7 @@ export function createFakeDb(): FakeWorld {
       | 'town_piece_shows'
       | 'place_row_shows'
       | 'magic_row_shows'
+      | 'picture_shows'
       | 'place_rule_switches'
       | 'knowledge_shares'
       | 'weather_rolls'
@@ -1703,6 +1711,9 @@ export function createFakeDb(): FakeWorld {
     const playedIn = (group: number) => activeIn(member.campaign_id).some((a) => a.id !== member.actor_id && groupNumberOf(a.id) === group);
     if (!playedIn(to)) carryBookRows(tables, member.campaign_id, from, to, seq, backTo, () => newId('place-row-show'));
     if (!playedIn(from)) putBookRowsAside(tables, member.campaign_id, from, seq);
+    // And private.carry_picture_shows (M3), the same rule for the pictures.
+    if (!playedIn(to)) carryPictures(tables, member.campaign_id, from, to, seq, backTo, () => newId('picture-show'));
+    if (!playedIn(from)) putPicturesAside(tables, member.campaign_id, from, seq);
   };
   const groupNumberOf = (actor: unknown) => Number(tables.party_group_members.find((m) => m.actor_id === actor)?.group_number ?? 1);
   // Like the access rules (M5 step 12): a request is the GM's, its requester's, or everyone's when it's the party's.
@@ -2383,6 +2394,61 @@ export function createFakeDb(): FakeWorld {
     },
     magic_item_rows: ({ campaign, the_place, item_key, the_line }) => ({ data: isGmOf(campaign) ? magicItemRows(tables, { campaign, the_place, item_key, the_line }) : null, error: null }),
     magic_rows_shown: ({ campaign }) => ({ data: isMemberOf(campaign) ? magicRowsShown(tables, campaign, readsLine) : [], error: null }),
+    // Like public.show_picture, public.hide_picture, public.picture_eye, public.shown_pictures and public.put_picture_away
+    // (M3 of the Scene build, …_m3_1664_shown_picture.sql).
+    show_picture: ({ players_copy, ...rest }, tag) => {
+      const asked = rest as unknown as PictureAsked;
+      const { campaign, party_group } = asked;
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const made = madeBy('picture_shows', tag);
+      if (made) return copy(tables.picture_shows.find((s) => s.id === made.target_id));
+      const group = Number(party_group);
+      if (!activeIn(campaign).some((a) => groupNumberOf(a.id) === group)) return raised("There's nobody in that group.");
+      const row = livePicture(tables, asked);
+      if (row?.shown === true) return copy(row);
+      const picture = entryPicture(tables, asked, (path) => files.has(`pack-files/${path}`), plainText);
+      if (!picture) return raised("There's no picture of that to show.");
+      if (!copyReady(tables, campaign, players_copy, (path) => files.has(path))) return raised("The picture didn't arrive. Try again.");
+      const now = { entry_name: picture.name, asset_id: players_copy, alt: picture.alt, shown: true, shown_at: rowMoment(seq) };
+      if (row) {
+        changeRow('picture_shows', row, now, tag);
+        return copy(row);
+      }
+      const shown: Row = { id: newId('picture-show'), campaign_id: campaign, group_number: group, pack_id: asked.pack, entry_kind: asked.the_kind, entry_id: asked.the_entry, ...now, undone: false, replaced: false, replaced_at: null, carried: false, created_by: me(), created_at: rowMoment(seq) };
+      tables.picture_shows.push(shown);
+      log('picture_shows', null, structuredClone(shown), tag);
+      return copy(shown);
+    },
+    hide_picture: (args, tag) => {
+      const asked = args as unknown as PictureAsked;
+      if (!isGmOf(asked.campaign)) return refused("You don't have permission to do that.");
+      const row = livePicture(tables, asked);
+      if (row?.shown === true) changeRow('picture_shows', row, { shown: false }, tag);
+      return copy(row);
+    },
+    picture_eye: (args) => {
+      const asked = args as unknown as PictureAsked;
+      if (!isGmOf(asked.campaign)) return { data: [], error: null };
+      const picture = entryPicture(tables, asked, (path) => files.has(`pack-files/${path}`), plainText);
+      return { data: [{ picture_path: picture?.path ?? null, alt: picture?.alt ?? null, shown: livePicture(tables, asked)?.shown === true }], error: null };
+    },
+    shown_pictures: ({ campaign, as_player }) => {
+      const player = readerAs(campaign, as_player);
+      const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === player).map((a) => groupNumberOf(a.id)))];
+      return { data: isMemberOf(campaign) ? shownPictures(tables, campaign, groups, player) : [], error: null };
+    },
+    put_picture_away: ({ campaign, players_copy }, tag) => {
+      if (!isMemberOf(campaign) || isGmOf(campaign)) return refused("You don't have permission to do that.");
+      const made = madeBy('picture_put_aways', tag);
+      if (made) return copy(tables.picture_put_aways.find((p) => p.id === made.target_id));
+      if (!pictureShownIn(tables, players_copy, (at, group) => at === campaign && inMyGroup(at, group))) return raised("That picture isn't shown to you now.");
+      const kept = livePutAway(tables, players_copy, me());
+      if (kept) return copy(kept);
+      const row: Row = { id: newId('picture-put-away'), campaign_id: campaign, player_user_id: me(), asset_id: players_copy, undone: false, created_at: rowMoment(seq) };
+      tables.picture_put_aways.push(row);
+      log('picture_put_aways', null, structuredClone(row), tag);
+      return copy(row);
+    },
     town_parts_shown: ({ visit }) => {
       const here = tables.group_places.find((g) => g.id === visit);
       if (!here || !isGmOf(here.campaign_id)) return { data: [], error: null };
@@ -7434,6 +7500,13 @@ export function createFakeDb(): FakeWorld {
       townPartsFor(asset.campaign_id, null).some((t) => t.piece.kind === 'picture' && t.piece.asset_id === asset.id),
   });
 
+  // Like the read rules on the bucket campaign-files: the asset's own (private.can_read_file, src/testing/fakeDb/assets.ts),
+  // or a picture shown to the reader's group (private.can_read_shown_picture, M3 of the Scene build); its file kept.
+  const mayReadFile = (path: string): boolean => {
+    const asset = assetAt(path);
+    return !!asset && files.has(path) && (mayReadAsset(asset, assetReader()) || pictureShownIn(tables, asset.id, inMyGroup));
+  };
+
   // A read of one table, as the database's read rules let the signed-in person make it. The fake's own reads (a read
   // function made of others) call it directly, so a test watching `db.from` sees only the requests the app sends.
   const fromTable = (table: keyof FakeWorld['tables']) => {
@@ -7633,6 +7706,10 @@ export function createFakeDb(): FakeWorld {
         // A pack's pictures (B14), like the bucket's rules: <pack id>/<map id>, written by the pack's owner; read by the
         // owner and by the GM of a campaign that uses the pack; never by a player.
         async list(folder: string, options?: { search?: string }) {
+          if (bucket === 'campaign-files') {
+            const inFolder = [...files.keys()].filter((key) => key.startsWith(`${folder}/`) && mayReadFile(key));
+            return { data: inFolder.map((key) => ({ name: key.slice(folder.length + 1), updated_at: stampOf(key) })), error: null };
+          }
           const pack = tables.packs.find((p) => p.id === folder);
           const may = bucket === 'pack-files' && !!pack && (pack.owner_user_id === me() || tables.campaign_packs.some((cp) => cp.pack_id === folder && isGmOf(cp.campaign_id)));
           const prefix = `pack-files/${folder}/`;
@@ -7640,6 +7717,7 @@ export function createFakeDb(): FakeWorld {
           return { data: names.filter((name) => name.includes(options?.search ?? '')).map((name) => ({ name, updated_at: stampOf(prefix + name) })), error: null };
         },
         async download(path: string, options?: { cacheNonce?: string }) {
+          if (bucket === 'campaign-files') return mayReadFile(path) ? { data: files.get(path)!, error: null } : { data: null, error: { message: 'Object not found' } };
           const { folder, name } = splitPackPicturePath(path);
           const listed = await this.list(folder);
           const blob = listed.data.some((file) => file.name === name) ? files.get(`pack-files/${path}`) : undefined;
@@ -7694,10 +7772,7 @@ export function createFakeDb(): FakeWorld {
           }
           return {
             data: paths.map((path) => {
-              const asset = assetAt(path);
-              // Like private.can_read_file: the asset's own read rule, and its file kept (src/testing/fakeDb/assets.ts).
-              const visible = !!asset && files.has(path) && mayReadAsset(asset, assetReader());
-              return visible
+              return mayReadFile(path)
                 ? { path, signedUrl: `https://files.example/${path}?signed`, error: null }
                 : { path, signedUrl: '', error: 'Object not found' };
             }),
@@ -8260,7 +8335,8 @@ class Query implements PromiseLike<Result> {
     // So do where a send was given, a player's marks and their Notes (M7 of the Scene build), and the units destroyed (M5).
     // So do who gave a hook, and its end (#1728).
     // And a magic item's record and its rows (M2 of the Scene build).
-    if ((SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
+    // And a picture shown, or put away (M3 of the Scene build).
+    if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -8452,7 +8528,7 @@ class Query implements PromiseLike<Result> {
     // Like the access rules (M5 step 11; M5b g2): the GM reads every place, piece and group row; a player their own
     // group's row only; places, pieces and the GM's notes never leave the GM (players read shown pieces through
     // scene_pieces).
-    if (MAGIC_TABLES.includes(this.table) || this.table === 'place_pieces' || this.table === 'piece_shows' || this.table === 'town_piece_shows' || this.table === 'place_row_shows' || this.table === 'place_units_gone' || this.table === 'place_rule_switches' || this.table === 'knowledge_shares') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (MAGIC_TABLES.includes(this.table) || this.table === 'picture_shows' || this.table === 'place_pieces' || this.table === 'piece_shows' || this.table === 'town_piece_shows' || this.table === 'place_row_shows' || this.table === 'place_units_gone' || this.table === 'place_rule_switches' || this.table === 'knowledge_shares') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'places' || this.table === 'group_places' || this.table === 'place_notes') {
       const mine = (campaignId: unknown) =>
         this.tables.actors
@@ -8514,7 +8590,7 @@ class Query implements PromiseLike<Result> {
     if (this.table === 'calls_seen') {
       rows = rows.filter((row) => !this.patch && !this.deleting && (this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.player_user_id === this.me())));
     }
-    if (OWN_ROW_TABLES.includes(this.table)) rows = rows.filter((row) => ownRowReadable(this.table, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
+    if (OWN_ROW_TABLES.includes(this.table) || this.table === 'picture_put_aways') rows = rows.filter((row) => ownRowReadable(this.table, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
     // Like the access rules (W12, 20261115110000_dec_3_w12_shop_stock.sql): the GM reads every line (fix-856-1,
     // 20261118090000_fix_856_1_shop_stock_gm_read.sql: only the GM); a player none, and reads stock through shop_stock_in; nothing is written through the table (the functions do it; an undo puts back).
     if (this.table === 'shop_stock') {
@@ -8824,7 +8900,7 @@ const LOGGED = [
   'campaigns', 'members', 'invites', 'companies', 'field_definitions', 'assets', 'actors', 'notes', 'campaign_packs', 'library_entries', 'campaign_pack_secrets',
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'status_hidden_parts', 'character_rests',
-  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
+  'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'place_moves', 'purses',

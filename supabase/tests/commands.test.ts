@@ -22,7 +22,7 @@ import { answerRequest, loadRequests, sendRequest, toRequest } from '../../src/m
 import { replyRequest } from '../../src/modules/requests/townRequests.ts';
 import { loadSheetChanges } from '../../src/modules/characters/sheetChanges.ts';
 import { permissionCases, UNLOGGED_COMMANDS as UNLOGGED, type CaseWorld, type Who } from '../../src/testing/permissionCases.ts';
-import { buildWorld, must, tearDownWorld, type World } from './world.ts';
+import { BUCKET, buildWorld, must, PACK_BUCKET, tearDownWorld, type World } from './world.ts';
 
 let world: World;
 let cases: CaseWorld;
@@ -549,6 +549,22 @@ beforeAll(async () => {
         must(await world.admin.from('magic_row_shows').insert({ campaign_id: world.campaignId, magic_item_id: item.id, row_id: 'sl-keen', lead: 'Keen', words: 'Its edge never dulls.', face, book_order: 1 }).select('id'));
       }
       return { placeId: loft.id as string, itemKey: '0:thing', rowId: 'sl-keen' };
+    },
+    async freshPicture(shown = false) {
+      // A creature of a pack with its picture kept, and the players' copy uploaded; hidden or (`shown`) shown to the party
+      // (a store row, as the GM's show writes it).
+      const { packId } = await this.freshAttachedPack();
+      const png = () => new Blob(['invented picture'], { type: 'image/png' });
+      const data = { id: 'bog-lurker', name: 'Bog lurker', imageId: 'fen-art', imageAlt: 'A pale eye.' };
+      must(await world.admin.from('library_entries').upsert({ pack_id: packId, kind: 'statBlock', pack_entry_id: 'bog-lurker', name: 'Bog lurker', data }, { onConflict: 'pack_id,kind,pack_entry_id' }).select('id'));
+      must(await world.admin.storage.from(PACK_BUCKET).upload(`${packId}/fen-art`, png()));
+      const copy = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'mapView', visibility: 'gm' }).select('id').single()).id as string;
+      must(await world.admin.storage.from(BUCKET).upload(`${world.campaignId}/${copy}`, png()));
+      if (shown) {
+        const show = { campaign_id: world.campaignId, group_number: 1, pack_id: packId, entry_kind: 'statBlock', entry_id: 'bog-lurker', entry_name: 'Bog lurker', asset_id: copy, alt: 'A pale eye.' };
+        must(await world.admin.from('picture_shows').insert(show).select('id'));
+      }
+      return { group: 1, entry: { packId, kind: 'statBlock' as const, entryId: 'bog-lurker' }, copyId: copy };
     },
     async freshSecretRequest() {
       // A day started for group 1, then Wren's own request to Scout ahead (2 points), as send_request would store it.

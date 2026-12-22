@@ -4731,6 +4731,143 @@ export type Database = {
           },
         ]
       }
+      picture_put_aways: {
+        Row: {
+          asset_id: string
+          campaign_id: string
+          created_at: string
+          id: string
+          player_user_id: string | null
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          asset_id: string
+          campaign_id: string
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          asset_id?: string
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "picture_put_aways_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "picture_put_aways_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "picture_put_aways_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      picture_shows: {
+        Row: {
+          alt: string
+          asset_id: string
+          campaign_id: string
+          carried: boolean
+          created_at: string
+          created_by: string | null
+          entry_id: string
+          entry_kind: string
+          entry_name: string
+          group_number: number
+          id: string
+          pack_id: string
+          replaced: boolean
+          replaced_at: string | null
+          shown: boolean
+          shown_at: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          alt: string
+          asset_id: string
+          campaign_id: string
+          carried?: boolean
+          created_at?: string
+          created_by?: string | null
+          entry_id: string
+          entry_kind: string
+          entry_name: string
+          group_number: number
+          id?: string
+          pack_id: string
+          replaced?: boolean
+          replaced_at?: string | null
+          shown?: boolean
+          shown_at?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          alt?: string
+          asset_id?: string
+          campaign_id?: string
+          carried?: boolean
+          created_at?: string
+          created_by?: string | null
+          entry_id?: string
+          entry_kind?: string
+          entry_name?: string
+          group_number?: number
+          id?: string
+          pack_id?: string
+          replaced?: boolean
+          replaced_at?: string | null
+          shown?: boolean
+          shown_at?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "picture_shows_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "picture_shows_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "picture_shows_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       place_row_shows: {
         Row: {
           book_order: number
@@ -7123,6 +7260,120 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      hide_picture: {
+        Args: {
+          campaign: string
+          pack: string
+          party_group: number
+          the_entry: string
+          the_kind: string
+        }
+        Returns: {
+          alt: string
+          asset_id: string
+          campaign_id: string
+          carried: boolean
+          created_at: string
+          created_by: string | null
+          entry_id: string
+          entry_kind: string
+          entry_name: string
+          group_number: number
+          id: string
+          pack_id: string
+          replaced: boolean
+          replaced_at: string | null
+          shown: boolean
+          shown_at: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "picture_shows"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      picture_eye: {
+        Args: {
+          campaign: string
+          pack: string
+          party_group: number
+          the_entry: string
+          the_kind: string
+        }
+        Returns: {
+          alt: string
+          picture_path: string
+          shown: boolean
+        }[]
+      }
+      put_picture_away: {
+        Args: {
+          campaign: string
+          players_copy: string
+        }
+        Returns: {
+          asset_id: string
+          campaign_id: string
+          created_at: string
+          id: string
+          player_user_id: string | null
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "picture_put_aways"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      show_picture: {
+        Args: {
+          campaign: string
+          pack: string
+          party_group: number
+          players_copy: string
+          the_entry: string
+          the_kind: string
+        }
+        Returns: {
+          alt: string
+          asset_id: string
+          campaign_id: string
+          carried: boolean
+          created_at: string
+          created_by: string | null
+          entry_id: string
+          entry_kind: string
+          entry_name: string
+          group_number: number
+          id: string
+          pack_id: string
+          replaced: boolean
+          replaced_at: string | null
+          shown: boolean
+          shown_at: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "picture_shows"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      shown_pictures: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          alt: string
+          asset_id: string
+          group_number: number
+        }[]
       }
       show_place_row: {
         Args: {

@@ -168,6 +168,10 @@ Every change goes through one of these commands, which checks `can(user, command
 | `party.joinUp` | simple | Player B: a player can join up the groups while they are together<br>GM: the GM can join up the groups | Outsider: an outsider can't join up the groups |
 | `party.place` | simple | GM: the GM can place the party on any square | Player B: a player can't place the party on the map |
 | `party.step` | simple | GM: the GM can move the party along a path on the map | Player A: a player can't move the party on the map<br>Outsider: an outsider can't move the party on the map |
+| `picture.addCopy` | verbose | GM: the GM can ready the players' copy of a picture | Player A: a player can't ready a copy of a picture<br>Outsider: someone outside the campaign can't ready a copy of a picture |
+| `picture.hide` | verbose | GM: the GM can hide a creature's picture | Player B: a player can't hide a creature's picture<br>Outsider: someone outside the campaign can't hide a creature's picture |
+| `picture.putAway` | verbose | Player A: a player can put away a picture shown to their group | GM: the GM can't put a picture away<br>Outsider: someone outside the campaign can't put a picture away |
+| `picture.show` | verbose | GM: the GM can show a creature's picture | Player A: a player can't show a creature's picture<br>Outsider: someone outside the campaign can't show a creature's picture |
 | `place.addGrid` | simple | GM: the GM can keep a map file's grid | Player A: a player can't keep a map file's grid<br>Outsider: an outsider can't keep a map file's grid |
 | `place.addMap` | verbose | GM: the GM can upload a place's map | Player A: a player can't upload a place's map |
 | `place.addPicture` | verbose | GM: the GM can upload a place's picture | Player A: a player can't upload a place's picture |

@@ -160,6 +160,7 @@ const world: CaseWorld = {
   freshTownPart: async () => ({ visitId: 'group-place-town', pieceId: 'piece-chapel' }),
   freshBookRow: async () => ({ placeId: 'place-mill', group: 1, rowId: 'arrive' }),
   freshMagicRow: async () => ({ placeId: 'place-mill', itemKey: '0:thing', rowId: 'sl-keen' }),
+  freshPicture: async () => ({ group: 1, entry: { packId: 'pack-fresh', kind: 'statBlock', entryId: 'bog-lurker' }, copyId: 'asset-copy' }),
   freshSecretRequest: async () => ({
     ...request('request-secret', users.playerA.id, 'actor-wren', 'secretActivity', 'playerAsks'),
     text: 'Scout ahead',
