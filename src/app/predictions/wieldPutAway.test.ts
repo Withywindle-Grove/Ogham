@@ -9,6 +9,10 @@
 //      refused, and only the spear is in hand.
 //   3. Callers pass only the line and the lines they show (LR-12, #1083): the command works out what it puts away. Equip
 //      anyway (sc-3) puts the knife away in the same request, and one Undo of the log brings back what was in hand.
+//   4. Equip anyway shows at once as Wield does (#1078): the new one in hand, the old one put away; its Undo shows both
+//      back at once.
+//   5. Equip anyway tapped while a tap on a line it puts away waits: its put-away's versions are taken at send time, so
+//      nothing is refused and only the spear is in hand (#1078).
 // The reed spear takes two hands, so Wield puts away every other weapon in hand (fx3-11).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { campaignStore, clearCampaignStores } from '../../core/campaignStore.ts';
@@ -122,5 +126,27 @@ describe('Wield at once with a put-away (#1064)', () => {
     const event = world.tables.events.slice(before).find((e) => e.type === equipAnyway.name)!;
     expect(await runCommand(registry, db(), sam, undoChange, { campaignId: campaign, eventId: event.id as string, authorUserId: sam.id })).toMatchObject({ ok: true });
     expect(inHand()).toEqual(['knife']);
+  });
+
+  // Purpose 4.
+  it('shows Equip anyway and its put-away at once, and the toast’s Undo puts both back at once', async () => {
+    const tap = runCommand(registry, db(), sam, equipAnyway, { line: line('spear', 1), lines: shownLines() });
+    const atOnce = { spear: shownOf('spear')!.equipped, knife: shownOf('knife')!.equipped };
+    expect(await tap).toMatchObject({ ok: true });
+    expect(atOnce).toEqual({ spear: true, knife: false });
+    const undo = undoLatest(registry, db(), sam, campaign, equipAnyway.name, { table: 'inventory_lines', id: 'spear' });
+    const backAtOnce = { spear: shownOf('spear')!.equipped, knife: shownOf('knife')!.equipped };
+    expect(await undo).toMatchObject({ kind: 'undone', result: { ok: true } });
+    expect(backAtOnce).toEqual({ spear: false, knife: true });
+    expect(inHand()).toEqual(['knife']);
+  });
+
+  // Purpose 5.
+  it('sends Equip anyway while a tap on a put-away line waits, with nothing refused and two hands kept', async () => {
+    const axe = runCommand(registry, db(), sam, equipItem, { line: line('axe', 1), equipped: true, lines: shownLines() });
+    const spear = runCommand(registry, db(), sam, equipAnyway, { line: line('spear', shownOf('spear')!.version), lines: shownLines() });
+    expect(await axe).toMatchObject({ ok: true });
+    expect(await spear).toMatchObject({ ok: true });
+    expect(inHand()).toEqual(['spear']);
   });
 });
