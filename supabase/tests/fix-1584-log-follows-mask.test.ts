@@ -19,6 +19,10 @@
 //   - As a player, not allowed: the log line of a patch deleted after the entry whose hidden field it changes.
 //   - As a player, not allowed: the row of a patch whose target entry is gone, in the library table or through the
 //     campaign's library (review of PR 1629, E1); the GM reads it in both.
+//   - As a player, not allowed, in the same two reads: the row of a patch on a deleted item the players still know, or
+//     that a starting kit or a patron's garb still names (E2); the GM reads it in both.
+//   - As a player, allowed, in the same two reads: a patch on an item they know whose entry is there, in the patch's own
+//     pack or in another the campaign uses; whose entry is kept, marked removed; or that is named by an old id (E2).
 //   Pack Updates
 //   - As a player, not allowed: the players' line names no masked item an Update adds, changes or removes; the GM's line
 //     names them all.
@@ -278,6 +282,83 @@ describe('homebrew: a masked item’s log lines are the GM’s', () => {
         .sort();
     expect(await read(world.gm)).toEqual(marks);
     expect({ playerA: await read(world.playerA), playerB: await read(world.playerB) }).toEqual({ playerA: [], playerB: [] });
+  });
+
+  /** Which of these patches each person reads, in the library table and through the campaign's library. */
+  async function patchRows(marks: string[]) {
+    const read = async (person: Person) => ({
+      table: must(await person.db.from('library_entries').select('pack_entry_id').in('pack_entry_id', marks)).map((row) => row.pack_entry_id as string).sort(),
+      library: (must(await person.db.rpc('campaign_library', { campaign: world.campaignId })) as { pack_entry_id: string }[])
+        .map((row) => row.pack_entry_id)
+        .filter((id) => marks.includes(id))
+        .sort(),
+    });
+    return { gm: await read(world.gm), playerA: await read(world.playerA), playerB: await read(world.playerB) };
+  }
+  /** What patchRows answers when each person reads these. */
+  const reads = (gm: string[], players: string[]) => {
+    const both = (ids: string[]) => ({ table: [...ids].sort(), library: [...ids].sort() });
+    return { gm: both(gm), playerA: both(players), playerB: both(players) };
+  };
+  /** The players know these items, as when one was given to the party. */
+  const makeKnown = async (...ids: string[]) => must(await world.admin.from('known_items').insert(ids.map((item_id) => ({ campaign_id: world.campaignId, item_id }))).select('item_id'));
+  /** A homebrew patch on an item, "<item>-mark". */
+  const markItem = (id: string, change: Fields) =>
+    ok(as(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind: 'patch', data: { id: `${id}-mark`, name: 'A mark', match: { kind: 'item', ids: [id] }, change } }));
+
+  // Purpose (review of PR 1629, E2): an item the players know, with a hidden field, is deleted and the patch on it stays:
+  // the patch is the GM's alone, as nothing is left to say which of its fields were secret.
+  it('#1629-E2:a patch on a known item that is gone', async () => {
+    await save({ id: 'tench-comb', name: 'Tench comb', category: 'trinket', forSale: false, notes: 'It calls tench', gmOnly: ['notes'] });
+    await makeKnown('tench-comb');
+    await markItem('tench-comb', { notes: 'gillward-secret' });
+    await drop('tench-comb');
+    expect(await patchRows(['tench-comb-mark'])).toEqual(reads(['tench-comb-mark'], []));
+  });
+
+  // Purpose (E2): the same for an item nobody was told of, which a starting kit or a patron's garb still names after an
+  // Update of its pack took it away.
+  it('#1629-E2:a patch on a starting kit’s item, or a patron’s garb item, that is gone', async () => {
+    const hidden = { category: 'trinket', forSale: false, notes: 'It calls tench', gmOnly: ['notes'] };
+    const parts = {
+      startingKits: [{ id: 'fen-kit', name: 'Fen kit', items: [{ itemId: 'kit-gourd', qty: 1 }] }],
+      patrons: [{ id: 'tench-mother', name: 'The Tench Mother', holyGarb: [{ atSpellLevel: 2, text: 'A scaled hood', itemIds: ['garb-hood'] }] }],
+    };
+    const reel = { id: 'fen-reel', name: 'Fen reel', category: 'trinket' };
+    const packId = await ok(
+      as(world.gm, importPack, { pack: packOf('Fen kits', '1', { ...parts, items: [reel, { id: 'kit-gourd', name: 'Gourd', ...hidden }, { id: 'garb-hood', name: 'Hood', ...hidden }] }) }),
+    );
+    await ok(as(world.gm, attachPack, { campaignId: world.campaignId, packId }));
+    // On a plain field, so the players read both while the items are there: the kit and the garb do open them.
+    for (const id of ['kit-gourd', 'garb-hood']) await markItem(id, { weightCoin: 7 });
+    const marks = ['garb-hood-mark', 'kit-gourd-mark'];
+    expect(await patchRows(marks)).toEqual(reads(marks, marks));
+    // On the hidden field, with the items gone.
+    for (const id of ['kit-gourd', 'garb-hood']) await markItem(id, { notes: 'gillward-secret' });
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packOf('Fen kits', '2', { ...parts, items: [reel] }) }));
+    expect(must(await world.gm.db.from('library_entries').select('pack_entry_id').eq('pack_id', packId).eq('kind', 'item')).map((row) => row.pack_entry_id)).toEqual(['fen-reel']);
+    expect(await patchRows(marks)).toEqual(reads(marks, []));
+  });
+
+  // Purpose (E2): what must stay open. The players know four items not for sale: one in the patch's own pack, one in
+  // another pack the campaign uses, one its pack's Update kept, marked removed, and one named by an old id. They read the
+  // patch on each; the same patch is closed once its item is deleted.
+  it('a patch on a known item whose entry is there, kept as removed, or named by an old id stays the players’', async () => {
+    const plain = { category: 'trinket', forSale: false };
+    await save({ id: 'own-float', name: 'Cork float', ...plain });
+    await save({ id: 'new-creel', name: 'Creel', ...plain, replaces: ['old-creel'] });
+    const packId = await ok(
+      as(world.gm, importPack, { pack: packOf('Fen tackle', '1', { items: [{ id: 'pack-gaff', name: 'Gaff', ...plain }, { id: 'kept-trace', name: 'Trace', ...plain }] }) }),
+    );
+    await ok(as(world.gm, attachPack, { campaignId: world.campaignId, packId }));
+    must(await world.admin.from('library_entries').update({ removed: true }).eq('pack_id', packId).eq('pack_entry_id', 'kept-trace').select('id').single());
+    const named = ['own-float', 'old-creel', 'pack-gaff', 'kept-trace'];
+    await makeKnown(...named);
+    for (const id of named) await markItem(id, { weightCoin: 7 });
+    const marks = named.map((id) => `${id}-mark`);
+    expect(await patchRows(marks)).toEqual(reads(marks, marks));
+    await drop('own-float');
+    expect(await patchRows(marks)).toEqual(reads(marks, marks.filter((mark) => mark !== 'own-float-mark')));
   });
 
   it('a patch deleted while the open condition it names is still there is announced', async () => {

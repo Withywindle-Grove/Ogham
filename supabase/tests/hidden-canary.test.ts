@@ -46,6 +46,8 @@
 //   homebrew   a homebrew item masked only by `startsUnidentified`, saved, changed and deleted (#1584);
 //   update     a pack with two such items, updated: one changed, one left out, one added (#1584);
 //   patch      a homebrew patch on a secret homebrew condition, deleted after that condition (#1725);
+//   item patch a homebrew patch on the hidden notes of a homebrew item the players know, kept after that item is deleted
+//              (review of PR 1629, E2);
 //   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356);
 //   trap       a trap's answer, its hazard never shown, with a GM's note on its line, read after Downtime began (#1193).
 // And after each tell and each show, the GM notes that step's own log line with the sequence's true name (#1585).
@@ -55,7 +57,7 @@
 // rows, and each shorter order is a sequence of its own). A step the database refuses (an Undo once a line changed
 // since, say) ends its sequence there; its prefix is checked as its own sequence. A fact told on any line of a sequence
 // is that sequence's: the lines of one item share its canaries. The level's garb runs before the expedition starts, the
-// homebrew, the update and the patch after the side-by-side ones, and the trap last, as it ends the expedition and starts Downtime.
+// homebrew, the update and the two patches after the side-by-side ones, and the trap last, as it ends the expedition and starts Downtime.
 //
 // Adding a secret or an action: add one row to ITEM_ACTIONS or STATUS_ACTIONS (its step and its check), or one
 // canary to CANARIES with its told test (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
@@ -251,7 +253,7 @@ function dayOrNight(): ItemAction[][] {
 const ITEM_ORDERS = dayOrNight();
 const STATUS_ORDERS = statusOrders(3);
 /** The sequences of their own (#1631): their numbers come after the item orders', the patch's after the status orders'. */
-const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, patch: STATUS_ORDERS.length };
+const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, itemPatch: ITEM_ORDERS.length + 4, patch: STATUS_ORDERS.length };
 
 // ---- The world -------------------------------------------------------------------------------------------------------
 
@@ -550,6 +552,17 @@ async function runPatch(): Promise<Outcome> {
   return { ...own(OWN.patch, 'homebrew condition deleted > its patch deleted'), kind: 'status' };
 }
 
+/** A homebrew patch on a known homebrew item's hidden notes, kept after the item is deleted: its row holds the notes (review of PR 1629, E2). */
+async function runItemPatch(): Promise<Outcome> {
+  const { notes } = itemWords(OWN.itemPatch);
+  const save = (kind: 'item' | 'patch', data: Record<string, unknown>) => did(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind, data });
+  await save('item', { id: 'canary-comb', name: 'Bone comb', category: 'trinket', forSale: false, notes, gmOnly: ['notes'] });
+  must(await world.admin.from('known_items').insert({ campaign_id: world.campaignId, item_id: 'canary-comb' }).select('item_id'));
+  await save('patch', { id: 'canary-comb-mark', name: 'Canary mark', match: { kind: 'item', ids: ['canary-comb'] }, change: { notes } });
+  await did(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind: 'item', packEntryId: 'canary-comb' });
+  return own(OWN.itemPatch, 'known homebrew item deleted, its patch kept');
+}
+
 /** A level taken with a garb item, the GM's hidden charges set on it, and the player's Undo of the level (#1356). */
 async function runGarb(): Promise<Outcome> {
   const garbPack = await attachOwn(
@@ -790,7 +803,7 @@ beforeAll(async () => {
   );
   seconds.actions = (Date.now() - begun) / 1000;
   const ownBegun = Date.now();
-  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runTrap(started.value));
+  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runTrap(started.value));
   seconds.own = (seconds.own + Date.now() - ownBegun) / 1000;
 
   // Every table and view `authenticated` may select in `public`, with the columns it may select (a column grant
@@ -826,7 +839,7 @@ beforeAll(async () => {
   // The GM reads every canary: proof that each kind a player never reads is there to be found.
   await sweepAs(world.gm, 'the GM', gm);
   console.log(
-    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s, the 5 of their own in ${seconds.own.toFixed(1)} s; ` +
+    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s, the 6 of their own in ${seconds.own.toFixed(1)} s; ` +
       `swept ${readables.length} tables and views and ${reads.filter(sweepable).length} of ${reads.length} read functions for 2 players in ${seconds.sweep.toFixed(1)} s ` +
       `(${players.answered.size} reads answered, ${players.failed.length} failed; the GM's sweep: ${gm.answered.size} answered, ${gm.failed.length} failed). ` +
       `Steps run: ${[...ran].map(([a, n]) => `${a} ${n}`).join(', ')}. ` +
@@ -909,6 +922,7 @@ describe('the hidden-values canary (#1496)', () => {
       [OWN.garb, ['X']],
       [OWN.trap, ['A']],
       [OWN.patch, ['R']],
+      [OWN.itemPatch, ['G']],
     ] as const) {
       const outcome = outcomes.find((o) => o.kind === CANARIES[kinds[0]].of && o.index === index);
       expect(outcome?.stoppedAt, outcome?.order).toBeNull();
