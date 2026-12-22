@@ -17,6 +17,7 @@ import type { BigMapLevel, GridMoveRow } from './bigMap.ts';
 import { sendLevelView, setLevelView, type Square } from './dungeonMaps.ts';
 import { andList, copyCleared, copyDark, copyGroups, copyKey, copyWanted, loadPlayersDungeons, paintMask, REVEAL_WORDS, revealChoices, roomSquares, type RevealRow } from './playersMap.ts';
 import * as playersMapModule from './playersMap.ts';
+import { wallPatches } from './wallPatches.ts';
 
 const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
 const LEVELS: BigMapLevel[] = [
@@ -109,9 +110,95 @@ describe("the players' copy (sb-1, story 31)", () => {
 
   it('gives the same key for the same squares in any order, and a new one when they change', () => {
     // Purpose: the copy is sent again only when what it keeps clear changes.
-    expect(copyKey([[1, 0], [0, 0]], 10, 6)).toBe(copyKey([[0, 0], [1, 0]], 10, 6));
-    expect(copyKey([[0, 0]], 10, 6)).not.toBe(copyKey([[0, 0], [1, 0]], 10, 6));
-    expect(copyKey('whole', 10, 6)).toBe('10x6:whole');
+    const none = new Set<number>();
+    expect(copyKey([[1, 0], [0, 0]], 10, 6, none)).toBe(copyKey([[0, 0], [1, 0]], 10, 6, none));
+    expect(copyKey([[0, 0]], 10, 6, none)).not.toBe(copyKey([[0, 0], [1, 0]], 10, 6, none));
+    expect(copyKey('whole', 10, 6, none)).toBe('10x6:whole');
+  });
+
+  it('gives a new key when a secret door is found, and the same one for the same unfound doors in any order', () => {
+    // Purpose (#1593; hard rule 5): the copy is made again when a door is found (it may show) and when it is hidden
+    // again, also on a level revealed whole.
+    const key = copyKey as unknown as (cleared: Square[] | 'whole', width: number, height: number, unfound: ReadonlySet<number>) => string;
+    expect(key([[0, 0]], 10, 6, new Set([1, 3]))).toBe(key([[0, 0]], 10, 6, new Set([3, 1])));
+    expect(key([[0, 0]], 10, 6, new Set([1, 3]))).not.toBe(key([[0, 0]], 10, 6, new Set([1])));
+    expect(key('whole', 10, 6, new Set([1]))).not.toBe(key('whole', 10, 6, new Set()));
+  });
+
+  it("covers a secret door's whole place with the wall just past each of its ends", () => {
+    // Purpose (#1593; hard rule 5): the patches of an upright, a level and a slanted door reach past both its ends and
+    // 0.3 of a square to each side, and what they draw is taken from outside the door, so no part of a printed mark is
+    // copied.
+    const lines: [number, number][][] = [[[5, 3], [5, 4]], [[2, 2], [3, 2]], [[1, 1], [2, 2]]];
+    for (const line of lines) {
+      const patches = wallPatches([{ line }], { x: 100, y: 100 }, { width: 10, height: 6, walls: [], doors: [] });
+      expect(patches).toHaveLength(2);
+      const [a, b] = line.map(([x, y]) => ({ x: x! * 100, y: y! * 100 })) as [{ x: number; y: number }, { x: number; y: number }];
+      const long = Math.hypot(b.x - a.x, b.y - a.y);
+      const along = { x: (b.x - a.x) / long, y: (b.y - a.y) / long };
+      const place = (p: { x: number; y: number }) => ({ along: (p.x - a.x) * along.x + (p.y - a.y) * along.y, across: (p.y - a.y) * along.x - (p.x - a.x) * along.y });
+      const reach = patches.flatMap((p) => p.corners.map(place));
+      expect(Math.min(...reach.map((r) => r.along))).toBeLessThan(0);
+      expect(Math.max(...reach.map((r) => r.along))).toBeGreaterThan(long);
+      expect(Math.min(...reach.map((r) => r.across))).toBeCloseTo(-30, 5);
+      expect(Math.max(...reach.map((r) => r.across))).toBeCloseTo(30, 5);
+      // The two halves meet in the middle: each reaches it.
+      for (const patch of patches) {
+        const at = patch.corners.map((c) => place(c).along);
+        expect(Math.min(...at)).toBeLessThanOrEqual(long / 2);
+        expect(Math.max(...at)).toBeGreaterThanOrEqual(long / 2);
+        // Where each corner's paint comes from in the picture: the transform the other way round.
+        const [ta, tb, tc, td, te, tf] = patch.transform as [number, number, number, number, number, number];
+        const det = ta * td - tb * tc;
+        for (const c of patch.corners) {
+          const from = place({ x: (td * (c.x - te) - tc * (c.y - tf)) / det, y: (ta * (c.y - tf) - tb * (c.x - te)) / det });
+          expect(from.along < 0 || from.along > long).toBe(true);
+          expect(from.across).toBeCloseTo(place(c).across, 5);
+        }
+      }
+    }
+    // A door with no length has no wall to take.
+    expect(wallPatches([{ line: [[5, 3], [5, 3]] }, { line: [] }], { x: 100, y: 100 }, { width: 10, height: 6, walls: [], doors: [] })).toEqual([]);
+  });
+
+  it('takes the wall for a secret door from where a wall really runs', () => {
+    // Purpose (#1593; review of PR 1613): each end's own wall first, else the other end's, else a wall that turns away
+    // from the door, else the end's own ground. Checked by where in the picture the paint of the patch's middle line
+    // comes from, 100 pixels a square; the door runs from (4, 3) to (5, 3).
+    const door = { line: [[4, 3], [5, 3]] as [number, number][] };
+    const from = (walls: [number, number][][], doors: [number, number][][] = []) =>
+      wallPatches([door], { x: 100, y: 100 }, { width: 10, height: 6, walls: walls.map((line) => ({ line })), doors: [door, ...doors.map((line) => ({ line }))] }).map((patch) => {
+        const [a, b, c, d, e, f] = patch.transform;
+        const det = a * d - b * c;
+        const mid = { x: patch.corners.reduce((sum, p) => sum + p.x, 0) / 4 - e, y: patch.corners.reduce((sum, p) => sum + p.y, 0) / 4 - f };
+        return { x: (d * mid.x - c * mid.y) / det / 100, y: (a * mid.y - b * mid.x) / det / 100 };
+      });
+    const left: [number, number][] = [[0, 3], [4, 3]];
+    const right: [number, number][] = [[5, 3], [10, 3]];
+    const beforeDoor = (p: { x: number; y: number }) => p.x < 4 && Math.abs(p.y - 3) < 0.01;
+    const afterDoor = (p: { x: number; y: number }) => p.x > 5 && Math.abs(p.y - 3) < 0.01;
+    const both = from([left, right]);
+    expect([beforeDoor(both[0]!), afterDoor(both[1]!)]).toEqual([true, true]);
+    expect(from([right]).every(afterDoor)).toBe(true);
+    // A plain door in the wall on the right: its print is not taken.
+    expect(from([left, right], [[[5, 3], [6, 3]]]).every(beforeDoor)).toBe(true);
+    // A corridor's end: each half from its side wall, below the door; then each side wall is drawn again from itself.
+    const turned = from([[[4, 3], [4, 6]], [[5, 3], [5, 6]]]);
+    expect(turned.map((p) => Math.round(p.x))).toEqual([4, 5, 4, 5]);
+    expect(turned.every((p) => p.y > 3.3)).toBe(true);
+    // A corridor that runs on past the door: both halves from the same side of it.
+    const through = from([[[4, 0], [4, 6]], [[5, 0], [5, 6]]]).slice(0, 2);
+    expect(through[0]!.y > 3).toBe(through[1]!.y > 3);
+    const none = from([]);
+    expect([beforeDoor(none[0]!), afterDoor(none[1]!)]).toEqual([true, true]);
+  });
+
+  it('sends at once when a found door is hidden again, and not when one is found', () => {
+    // Purpose (#1593): like a square taken back, a door taken back does not wait.
+    const { doorsTakenBack } = playersMapModule as unknown as { doorsTakenBack: (before: ReadonlySet<number>, now: ReadonlySet<number>) => boolean };
+    expect(doorsTakenBack(new Set([1]), new Set([1, 3]))).toBe(true);
+    expect(doorsTakenBack(new Set([1, 3]), new Set([1]))).toBe(false);
+    expect(doorsTakenBack(new Set([1]), new Set([1]))).toBe(false);
   });
 
   it('paints a hidden square dark and leaves an explored one as it is', () => {
