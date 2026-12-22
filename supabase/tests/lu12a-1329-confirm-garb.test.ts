@@ -48,7 +48,7 @@ const packFile = JSON.stringify({
 
 type Table = { campaignId: string; odo: LevellingCharacter; mantle: string; lamp: string };
 
-/** A fresh campaign with the pack: Odo (player B's, a level 3 caster with no gear). */
+/** A fresh campaign with the pack: Odo (player B's, a level 3 caster with no gear, who follows the Heron Mother). */
 async function freshTable(): Promise<Table> {
   const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Heron Fen', created_by: world.gm.id }).select().single());
   must(
@@ -64,7 +64,7 @@ async function freshTable(): Promise<Table> {
   const odo = must(
     await world.admin
       .from('actors')
-      .insert({ campaign_id: campaign.id, kind: 'pc', name: 'Odo', owner_type: 'user', owner_user_id: world.playerB.id, approval: 'approved', status: 'active', level: 3, classes: [{ classRef: 'hedge-caster', level: 3, xp: 5000 }], hp_max: 8, hp_current: 8, spell_book: [], creation: {}, expertise: {} })
+      .insert({ campaign_id: campaign.id, kind: 'pc', name: 'Odo', owner_type: 'user', owner_user_id: world.playerB.id, approval: 'approved', status: 'active', level: 3, classes: [{ classRef: 'hedge-caster', level: 3, xp: 5000 }], hp_max: 8, hp_current: 8, spell_book: [], creation: { patron: { id: 'heron-mother', name: 'The Heron Mother' } }, expertise: {} })
       .select('id, campaign_id, owner_user_id')
       .single(),
   ) as { id: string; campaign_id: string; owner_user_id: string | null };
