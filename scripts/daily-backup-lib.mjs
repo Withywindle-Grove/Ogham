@@ -91,6 +91,9 @@ export function parseArgs([command, ...rest]) {
   return { command, options };
 }
 
+/** The daily time: the one typed now, else the one saved by an earlier setup, else 13:00. */
+export const startTime = (typed, saved) => typed ?? saved ?? '13:00';
+
 /** Text as a PowerShell literal. PowerShell takes the curly single quotes for a plain one, so each is doubled too. */
 const quoted = (text) => `'${text.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`;
 
