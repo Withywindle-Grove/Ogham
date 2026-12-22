@@ -6,8 +6,7 @@
 - Hours will vary week to week. The dates are a **forecast, not a contract**. They flex.
 - Each milestone has a Google Calendar date with alerts 1 week and 1 day before.
 - A weekly check-in (Sundays, 5:47pm ET) asks how many hours went in and what got done. If the plan drifts a week or more either way, it proposes new dates for every remaining milestone and moves them only after you say yes.
-- Each milestone ends with a **gate**: you try it, approve it, and it's committed before the next one starts.
-- **Gate workflow:** `.claude/README.md`, Gate workflow.
+- **No milestone gate runs any more** (Francis, 2026-12-22): each loop ends with his own check (sitting C), and no old gate walk is owed, M5b's included. A milestone's name stays as the name of a group of features, and the "Gate check" column is history.
 
 ## Where we are
 
@@ -26,8 +25,8 @@ The tables below are the plan of early November 2026. Since 27 November the work
 
 | Not on `main` | Where |
 |---|---|
-| Paused: the town and settlement redesign | `specs/town-settlement.md` (#1136) |
-| Open, its place on the new Scene not decided: monsters at the table | `specs/monsters-at-the-table.md` (#576) |
+| Paused until the new Scene is live: the town and settlement redesign (scn-5) | `specs/town-settlement.md` (#1136) |
+| Paused until the new Scene is live, then new pictures on its encounter panel: monsters at the table | `specs/monsters-at-the-table.md` (#576) |
 | Not built: spell books and spell effects on the Magic tab; encumbrance and item condition on the Pack tab | `specs/magic-tab-spell-books.md`, `magic-tab-spell-effects.md`, `pack-tab-encumbrance.md`, `pack-tab-item-condition.md` |
 | Not built: the caller's path on the dungeon map | #961 |
 | Not built: start-up straight into the last campaign | #895 |
@@ -79,7 +78,7 @@ There's no scope freeze. Any new feature or change to an approved design gets a 
 > **Recommendation:** [Now / Later / R2 / Drop] because …
 > **Options:** A Now · B Later · C R2 · D Drop
 
-Rules of thumb: touches foundations (data model, permissions, event log, pack format) → usually cheaper now · screen or layout only → usually fine later · changes what live play can show → lean before the next session · pushes back the next gate by more than a week → flag it and offer a smaller version · rare at the table → lean later.
+Rules of thumb: touches foundations (data model, permissions, event log, pack format) → usually cheaper now · screen or layout only → usually fine later · changes what live play can show → lean before the next session · pushes back the next loop by more than a week → flag it and offer a smaller version · rare at the table → lean later.
 
 **Silent choices (standing rule, 2026-10-31).** Where the rulings are silent and an agent had to choose, a choice that is already built and harmless counts as ruled unless Francis objects at the gate. The agent lists each such choice in its status report (and the plan's ⚑ list says "chosen: …"), so they are reviewed in one place, not one by one.
 

@@ -26,7 +26,7 @@ Live: what is true now, kept current. History: read only, never a rule.
 | `09-decisions-log.md` | Standing rulings, and the log from 2026-11-27, newest first | Live |
 | `09-new/` | New `09` lines that wait for the fold | Live |
 | `09a-decisions-archive.md`, `09b-decisions-archive.md` | The log before 2026-10-22, and from 2026-10-22 to 2026-11-26 | History |
-| `testing.md`, `pack-checker.md` | Testing rules and the live gate list; the pack checker's checks | Live |
+| `testing.md`, `pack-checker.md` | Testing rules, and the milestone checklists as history; the pack checker's checks | Live |
 | `agents/` | Where tickets and the domain live | Live |
 | `generated/` | Command and visibility references, made by `npm run docs:gen` | Live |
 | `intents/` | What Francis wants, in his words: the start of a loop; its status line says whether it is done | Live |

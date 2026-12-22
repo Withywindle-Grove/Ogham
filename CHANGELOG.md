@@ -1,8 +1,12 @@
 # Changelog
 
-What's new in Tome, newest first, in plain words. Each milestone gets an entry when its gate passes.
+What's new in Grimoire, newest first, in plain words. Each milestone gets an entry when its gate passes.
 
 ## Coming next
+
+- **A new Scene.** The GM's and the players' Scene are being rebuilt, with an encounter in fewer taps.
+
+## December 2026
 
 - **Party, everywhere.** The app now says Party everywhere, never Company. Buttons say their words plainly, with no "…" after them ("Enter roll", "Give to").
 - **What waits for the GM.** A "!" in the top bar lights up when something needs the GM now (a light about to go out, an encounter, a player's roll); Notices gathers the rest. Fewer messages pop up at the bottom: a change shows where it happens, and a refusal opens beside the button you tapped. Players get their own "!" for a light going out or a roll the GM asks for.

@@ -1,4 +1,5 @@
 ---
+state: PAUSED. The new Scene shows today's town parts below it until this loop redraws them (scn-5), so the Settlement tab (SM3) waits for the new Scene (`docs/intents/2026-12-21-scene-build.md`).
 status: written 2026-12-11 from the `/to-spec` step (Francis typed it in the sitting's thread, after he approved page 87 at 19:49 UTC and ruled ts-56 to ts-60). No interview: everything below was ruled at sitting A, or at sitting B (answered 2026-12-11, sb-1 to sb-5; Further Notes, "Sitting B"). The test seams agreed by Francis on 2026-12-11 (card: "The four existing test places"; Further Notes, "Seams")
 loop: the town and settlement redesign (normal settlement play; downtime follows in loop 11e)
 parent: #1136
