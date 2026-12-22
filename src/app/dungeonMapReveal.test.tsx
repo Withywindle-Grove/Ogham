@@ -378,6 +378,66 @@ describe("the players' copy (sb-1, story 31)", () => {
     }
   });
 
+  it('tries a failed copy again when the map reads again while the next group’s copy is being sent', async () => {
+    // Purpose (third review of PR 1613, finding 1): two groups' copies go in one batch; the first can't be made, and the
+    // map reads again during the second's send: the first is still tried again.
+    world.tables.party_groups.push({ id: 'group-2', campaign_id: campaign, number: 2 });
+    world.tables.grid_moves.push({ id: 'move-two', campaign_id: campaign, group_number: 2, grid_id: 'grid-ground', kind: 'place', path: [[2, 5]], at_col: 2, at_row: 5, feet: 0, clock_seconds: 0, explored: [[2, 5]], undone: false, version: 1, created_at: '2026-12-17T10:05:00.000Z' });
+    // The copies with the whole level clear: the first try fails, the second is held until `finish`.
+    let tries = 0;
+    let finish = () => {};
+    const make: CopyMaker = async (_grid, cleared) => {
+      if (cleared === 'whole') {
+        tries += 1;
+        if (tries === 1) return null;
+        if (tries === 2) await new Promise<void>((done) => (finish = done));
+      }
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    const revealRow = async (name: RegExp) => {
+      const popup = await openReveal();
+      await userEvent.click(within(popup).getByRole('checkbox', { name }));
+      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    };
+    open(make);
+    await loaded();
+    await waitFor(() => expect([tiedCopy('grid-ground', 1), tiedCopy('grid-ground', 2)].every(Boolean)).toBe(true), { timeout: 4000 });
+    await revealRow(/The whole Ground floor/);
+    await waitFor(() => expect(tries).toBe(2), { timeout: 4000 });
+    // The map reads again: a room of the level is revealed too, which changes nothing in a copy that is clear already.
+    await revealRow(/Gate hall/);
+    await waitFor(() => expect(liveReveals()).toHaveLength(2));
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    finish();
+    await waitFor(() => expect(tries).toBe(3), { timeout: 5000 });
+  }, 15_000);
+
+  it('never sends a first copy whose reveal was taken back while it was being made', async () => {
+    // Purpose (third review of PR 1613, finding 4; hard rule 5): players have no copy of the cellar; Reveal it, and Undo
+    // while its first copy is being made: that copy is not sent, and nothing is tied.
+    let finish = () => {};
+    let making = false;
+    const make: CopyMaker = async (grid) => {
+      if (grid.id === 'grid-cellar') {
+        making = true;
+        await new Promise<void>((done) => (finish = done));
+      }
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    open(make);
+    await loaded();
+    const popup = await openReveal();
+    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
+    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    await waitFor(() => expect(making).toBe(true), { timeout: 4000 });
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(liveReveals()).toEqual([]));
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    finish();
+    await act(() => new Promise((done) => setTimeout(done, 2500)));
+    expect(world.tables.level_grid_views.filter((v) => v.grid_id === 'grid-cellar')).toEqual([]);
+  });
+
   it('sends the copy again after a reveal is taken back while its copy is being sent', async () => {
     // Purpose (review of PR 1613, finding 4; hard rule 5): players have a copy of the ground floor; Reveal it whole, and
     // Undo while the copy with all of it clear is under way: when that send ends, a copy with only the explored square

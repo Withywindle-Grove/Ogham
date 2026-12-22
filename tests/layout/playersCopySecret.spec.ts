@@ -106,18 +106,27 @@ for (const { name, scene } of ONE_END) {
   });
 }
 
-// Purpose 4: at a corner, the wall that turns away keeps its outer side: nothing past the door's end is painted.
-test('a corner’s other wall is not painted over', async ({ page }) => {
-  expect((await copyOf(page, ONE_END[0]!.scene, [[96, 113]], '1593-players-copy-corner'))?.at).toEqual([WALL]);
+// Purpose 4: where another wall meets the door's end (a corner, or a thin wall that ends on the door's wall), that wall
+// stays whole up to the door's own wall, on both its sides.
+test('a wall that meets a printed secret door’s end stays whole', async ({ page }) => {
+  expect(await copyOf(page, ONE_END[0]!.scene, [[92, 113], [102, 113]], '1593-players-copy-corner')).toEqual({ red: 0, at: [WALL, WALL] });
+  const thin: Scene = { ...STRAIGHT, drawn: [[0, 98, 400, 4], [98, 100, 4, 100]], walls: [[[0, 2], [8, 2]], [[2, 2], [2, 4]]], cleared: 'whole' };
+  expect(await copyOf(page, thin, [[99, 108], [101, 113], [92, 108], [110, 108], [125, 100]], '1593-players-copy-thin-wall-beside')).toEqual({ red: 0, at: [WALL, WALL, FLOOR, FLOOR, WALL] });
 });
 
 // Purpose 4: across a corridor's end the walls only run away from the door. One of them, turned, closes the corridor:
-// as a line where walls are lines, and as rock on the far side where the picture fills the rock.
-test('a printed secret door across a corridor’s end is wall, not an opening', async ({ page }) => {
+// as a line where walls are lines, and as rock on the far side where the picture fills the rock. Where the corridor
+// runs on past the door, both halves of the door take the same side.
+test('a printed secret door across a corridor is wall, not an opening', async ({ page }) => {
   const scene: Scene = { ...STRAIGHT, drawn: [[96, 100, 8, 100], [146, 100, 8, 100]], walls: [[[2, 2], [2, 4]], [[3, 2], [3, 4]]], cleared: 'whole' };
-  expect(await copyOf(page, scene, [[115, 100], [135, 100], [125, 110], [98, 113]], '1593-players-copy-corridor-end')).toEqual({ red: 0, at: [WALL, WALL, FLOOR, WALL] });
+  expect(await copyOf(page, scene, [[115, 100], [135, 100], [125, 110], [98, 113], [102, 110]], '1593-players-copy-corridor-end')).toEqual({ red: 0, at: [WALL, WALL, FLOOR, WALL, WALL] });
   const rock: Scene = { ...scene, drawn: [[0, 0, 400, 100], [0, 100, 100, 100], [150, 100, 250, 100]] };
   expect(await copyOf(page, rock, [[115, 95], [135, 95], [125, 105]])).toEqual({ red: 0, at: [WALL, WALL, FLOOR] });
+  const through: Scene = { ...scene, drawn: [[0, 0, 100, 200], [150, 0, 250, 200]], walls: [[[2, 0], [2, 4]], [[3, 0], [3, 4]]] };
+  const read = await copyOf(page, through, [[115, 93], [135, 93], [115, 107], [135, 107]]);
+  expect(read?.red).toBe(0);
+  expect(read?.at[0]).toEqual(read?.at[1]);
+  expect(read?.at[2]).toEqual(read?.at[3]);
 });
 
 // Purpose 5 (story 32): the GM's Players' view is what players see, so the printed mark is painted over there too, and

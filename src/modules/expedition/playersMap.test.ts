@@ -182,10 +182,13 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(from([right]).every(afterDoor)).toBe(true);
     // A plain door in the wall on the right: its print is not taken.
     expect(from([left, right], [[[5, 3], [6, 3]]]).every(beforeDoor)).toBe(true);
-    // A corridor's end: from each side wall, below the door.
+    // A corridor's end: each half from its side wall, below the door; then each side wall is drawn again from itself.
     const turned = from([[[4, 3], [4, 6]], [[5, 3], [5, 6]]]);
-    expect(turned.map((p) => Math.round(p.x))).toEqual([4, 5]);
+    expect(turned.map((p) => Math.round(p.x))).toEqual([4, 5, 4, 5]);
     expect(turned.every((p) => p.y > 3.3)).toBe(true);
+    // A corridor that runs on past the door: both halves from the same side of it.
+    const through = from([[[4, 0], [4, 6]], [[5, 0], [5, 6]]]).slice(0, 2);
+    expect(through[0]!.y > 3).toBe(through[1]!.y > 3);
     const none = from([]);
     expect([beforeDoor(none[0]!), afterDoor(none[1]!)]).toEqual([true, true]);
   });

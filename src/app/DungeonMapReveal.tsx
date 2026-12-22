@@ -267,7 +267,17 @@ export function usePlayersCopies({
       for (const job of jobs) {
         const at = copyFor(job.grid.id, job.group);
         const viewAssetId = job.tied ?? sent.current.get(at)?.assetId ?? null;
+        // A newer state waits for this copy, or there is nothing to take back (it never went): this one isn't sent.
+        const overtaken = () => waiting.current.has(at) || (!copyWanted(job.cleared) && !viewAssetId);
+        if (overtaken()) {
+          flying.current.delete(at);
+          continue;
+        }
         const image = await now.make(job.grid, job.cleared, now.campaignId, now.db, job.unfound);
+        if (overtaken()) {
+          flying.current.delete(at);
+          continue;
+        }
         const out = image ? await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId, name: job.name, image }) : null;
         let ok = !!out?.ok;
         if (out?.ok && out.value !== job.tied) {
@@ -284,9 +294,9 @@ export function usePlayersCopies({
           // Tried again later, unless a newer change already waits for this grid and group.
           if (!waiting.current.has(at)) waiting.current.set(at, job);
         }
+        flying.current.delete(at);
       }
       sending.current = false;
-      flying.current.clear();
       setFailed(failures > 0);
       if (tied) now.onTied();
       if (again.current) {
@@ -309,7 +319,7 @@ export function usePlayersCopies({
       // waiting (a change taken back inside the wait drops its copy).
       const here = (keys: Iterable<string>) => [...keys].filter((k) => k.startsWith(`${grid.id}:`)).map((k) => Number(k.slice(grid.id.length + 1)));
       const withCopy = views.filter((v) => v.gridId === grid.id && v.assetId).map((v) => v.group);
-      for (const group of new Set([...copyGroups(moves, reveals, grid.id, groups), ...withCopy, ...here(sent.current.keys()), ...here(waiting.current.keys())])) {
+      for (const group of new Set([...copyGroups(moves, reveals, grid.id, groups), ...withCopy, ...here(sent.current.keys()), ...here(waiting.current.keys()), ...here(flying.current.keys())])) {
         const at = copyFor(grid.id, group);
         const tied = tiedTo(group);
         const cleared = copyCleared(moves, reveals, grid.id, group);
