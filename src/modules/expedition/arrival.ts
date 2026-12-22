@@ -21,5 +21,7 @@ export function groupArrived(
   if (!moved?.ok || !moved.value.placeId) return;
   const at = { campaignId: by.campaignId, placeId: moved.value.placeId, group: by.group };
   // An async function, so a count that throws at once is caught with one that fails later.
+  // Its failure is dropped on purpose (cs-22): the move is saved and must stand, and the app's count already answers 0
+  // instead of throwing (src/app/partyXpFeed.ts), so this holds only for a count that breaks that promise.
   void (async () => count(by.registry, by.db, by.user, at))().catch(() => undefined);
 }

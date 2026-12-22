@@ -5,6 +5,7 @@
 //   2. Each group's day is a toast of its own; the season, the unread travel and the Undo are on the last.
 //   3. A Move on says the place, then the door it opened, then the new way of exploring, with the way under it.
 //   4. The compact strip counts what waits for an answer, not its information lines.
+//   5. The compact strip comes before the days: a step on it that starts travel days says one toast, the strip's.
 import { describe, expect, it } from 'vitest';
 import type { CardLine } from './card.ts';
 import { timeUnits } from './clock.ts';
@@ -96,5 +97,10 @@ describe('the toasts of a step', () => {
     expect(texts({ compact: true, popUps: false, fresh: [line('rested:0', 'info')] })).toEqual(['Next turn, nothing due']);
     expect(texts({ compact: true, popUps: false, fresh: [line('a')] })).toEqual(['Next turn, 1 thing on the card']);
     expect(texts({ compact: true, popUps: false, fresh: [line('a'), line('b')], season: 'Today is 1 Highsun' })).toEqual(['Today is 1 Highsun. Next turn, 2 things on the card']);
+  });
+
+  // Purpose 5.
+  it('the compact strip says its own one toast when the step also started travel days', () => {
+    expect(stepToasts(said({ title: 'Next day', compact: true, popUps: false, dayWords: ['Day 2, Leagues 12', 'Day 2, Leagues 8'] }))).toEqual([{ text: 'Next day, nothing due', undo: true }]);
   });
 });

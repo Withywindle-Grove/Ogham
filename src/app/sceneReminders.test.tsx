@@ -22,7 +22,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
-import { openDue, openWaiting } from '../testing/openWaiting.ts';
+import { closePopUp, notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -177,8 +177,9 @@ describe('the reminder card (M5 step 6)', () => {
   });
 
   // Purpose: a check that fell due has Hit and Miss and says when it is next due; Miss is recorded and takes the line
-  // off, and its Undo puts it back. (Which turns a check falls due on: src/modules/expedition/stepBrings.test.ts.)
-  it('Miss says when the check is next due and takes the line off; its Undo puts the line back and marks the result undone', async () => {
+  // off, and its Undo puts it back. Missed again, it is not waiting on the next turn, and is back with Hit and Miss on
+  // the turn it named. (Which turns a check falls due on: src/modules/expedition/stepBrings.test.ts.)
+  it('Miss says when the check is next due and takes the line off; its Undo puts the line back and marks the result undone; missed again, the check comes back on the turn it named, not before', async () => {
     const { gm, campaign } = table();
     await madeReminder(campaign, gm);
     const user = await openScene(gm, true);
@@ -197,8 +198,22 @@ describe('the reminder card (M5 step 6)', () => {
     await waitFor(() => expect(card()).toBeNull());
     expect(world.tables.check_results.map((r) => r.outcome)).toEqual(['miss']);
     await user.click(undo);
-    expect((await openDue(user, 'Wandering check')).getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
+    const again = await openDue(user, 'Wandering check');
+    expect(again.getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
     expect(world.tables.check_results[0]!.undone).toBe(true);
+
+    await user.click(again.getByRole('button', { name: 'Miss, Wandering check' }));
+    await waitFor(() => expect(card()).toBeNull());
+    await closePopUp(user);
+    await nextTurn(user, 'Dungeon', 4);
+    // The step's answer, not the heading shown at the tap: what the turn brought is waiting by then.
+    await screen.findByText('The Mustering Field, turn 4, nothing due.');
+    expect(await notWaiting(user, 'Wandering check')).toBe(true);
+    await closePopUp(user);
+    await nextTurn(user, 'Dungeon', 5);
+    const back = await openDue(user, 'Wandering check');
+    expect(back.getByRole('button', { name: 'Hit, Wandering check' })).toBeTruthy();
+    expect(back.getByRole('button', { name: 'Miss, Wandering check' })).toBeTruthy();
   });
 
   it('+ Modifier counts into the chance and is kept with the result; Hit reads the row from the table typed', async () => {

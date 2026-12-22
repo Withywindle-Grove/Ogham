@@ -171,7 +171,7 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
     thenSeason: a.season !== null,
   };
   a.sending(shownHeading === null ? null : firstWords(a.season, shownHeading), undo);
-  if (!(await send(a, clock, plan, moving, daysRead))) return { result: 'refused', words: null };
+  if (!(await send(a, clock, plan, daysRead))) return { result: 'refused', words: null };
 
   // The party has arrived: before the step's next read, so one that throws never skips the count (#1417 item 2).
   if (moving) groupArrived({ registry: a.registry, db, user: a.user, campaignId, group: MOVE_ON_GROUP }, ok({ placeId: moving.placeId }), handedIn.count);
@@ -223,14 +223,11 @@ const CLOCK_COMMANDS = { advance: advanceTime, advanceBy: advanceTimeBy, partOfD
  * Sends the step, one command: the clock's, or Move on (5b-0, pt-f2), which applies no camps and no travel days (a
  * day-scale thing; dec-4: Move on is a turn-scale mode's). False: it did not move.
  */
-async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, moving: MoveOnStep | null, days: Promise<TravelDayStart[]> | undefined): Promise<boolean> {
+async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, days: Promise<TravelDayStart[]> | undefined): Promise<boolean> {
   const both = { campaignId: a.campaignId, clock, seconds: plan.seconds, rest: plan.rest ? restArg(plan.rest) : null, resetTown: plan.town !== null };
-  if (moving) {
-    const { placeId, turns, way, method, opens, ask } = moving;
-    return !!(await a.run(moveOn, { ...both, placeId, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask }));
-  }
-  const command = CLOCK_COMMANDS[a.step as keyof typeof CLOCK_COMMANDS];
-  return !!(await a.run(command, { ...both, ...(plan.camps.length ? { camps: plan.camps } : {}), ...(days ? { days } : {}) }));
+  if (typeof a.step === 'string') return !!(await a.run(CLOCK_COMMANDS[a.step], { ...both, ...(plan.camps.length ? { camps: plan.camps } : {}), ...(days ? { days } : {}) }));
+  const { placeId, turns, way, method, opens, ask } = a.step.moveOn;
+  return !!(await a.run(moveOn, { ...both, placeId, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask }));
 }
 
 /** What the morning brought each group: the day's points, what went unused, an arrival or what's owed. */
