@@ -1,9 +1,9 @@
 ---
-status: written 2026-12-22 by `/to-spec`, typed by Francis (20:56 UTC). Waits for sitting B: five questions at the end, each with a proposal
+status: written 2026-12-22 by `/to-spec`, typed by Francis (20:56 UTC). Sitting B, 2026-12-22 21:03 to 21:15 UTC: Francis answered questions 1 to 4; the test seams (question 5) are Claude's reading. Ready for `/to-tickets`
 loop: the Player tab
 rulings: `docs/design/rulings/player-tab-2026-12-22.md` (ptb-1 to ptb-27). Read with it: gms-1 to gms-5 (`scene-gm-status-2026-12-22.md`), ps-2a and ps-5, lu-1, lu-13 to lu-15 and lu-20, #1737 ("Yes, the GM approves", 2026-12-22)
 intent: none of its own; the sitting opened on Francis's words of 2026-12-22 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/player-tab-design/`)
-mockups: `docs/design/mockups/december/99-player-tab-sitting-a.html` (page 99). Francis approved the tablet frames on 2026-12-22 from 18:02 to 20:47 UTC, and the other sizes at 20:39 UTC. 99-Q20 is by Claude. 99-P2, P10 and P11 were shown and have no yes of their own
+mockups: `docs/design/mockups/december/99-player-tab-sitting-a.html` (page 99). Francis approved the tablet frames on 2026-12-22 from 18:02 to 20:47 UTC, and the other sizes at 20:39 UTC. He approved 99-P35 at 21:15 UTC. 99-Q20 and Q21 are by Claude. 99-P2, P10 and P11 were shown and have no yes of their own
 migrations: five, PM1 to PM5 below. Each is built and tested on the PC (Home One)
 order: starts after the new Scene (`docs/specs/scene-build.md`, PR 1718) is on `main`
 go-live: after the pack work in "Order and go-live"
@@ -20,7 +20,7 @@ One page shows what a player needs in a turn. The left holds what a character sp
 3. On the first day, each player must pin the things they want at the left. Today some of them show by themselves.
 4. Reference and Details need work in the packs before they can go live. The rest of the page does not.
 5. It waits for the new Scene, because it uses the Scene's header, tiles, rings and Give sheet.
-6. Five questions are for you, at the end. Each has a proposal.
+6. You answered four questions; the answers are at the end. The places to test are Claude's choice, and you can change them.
 
 ## Problem Statement
 
@@ -40,7 +40,7 @@ A player who casts spells must scroll to find them, because the six scores take 
 | PLT8 | Down | A tap on the ring opens the rule. The GM has Dies there. | 99-P23, P24, G2, Q13 |
 | PLT9 | The level tile | The name, the experience, blue, gold. | 99-P1, P25, P26, P34, Q14, Q15, Q20 |
 | PLT10 | Coin and items a player adds | They count at once. The GM gets a note with Undo. | 99-G3, H1 |
-| PLT11 | Edit | From ⋯, one open book. Points move at once; a score waits. | 99-P27 to P29, Q16, Q17 |
+| PLT11 | Edit | From ⋯, one open book. Points move at once; a score waits. | 99-P27 to P29, P35, Q16, Q17, Q21 |
 | PLT12 | Switching characters | During an adventure, Play asks the GM. | 99-P30, P31, G4, Q18, H2 |
 | PLT13 | Old parts go | The replaced parts leave; docs. | none: removal |
 
@@ -193,7 +193,7 @@ A player who casts spells must scroll to find them, because the six scores take 
 
 ### PLT4: the right
 - **The star line** shows only when something is pinned at the right. Its spoken name is "Pinned".
-- **A pinned skill** shows its name and its percent; **an ability** its name; **a detail** its name and its value. A tap opens the list sheet at that entry.
+- **A pinned skill** shows its name and its percent; **an ability** its name; **a detail** its name and its value; **a section of Reference** its name. A tap opens the list sheet at that entry.
 - **The parent tiles:** one open at a time, its tiles below it; a second tap closes it; the page scrolls so that they show. The inner tiles are stone.
 
   | Parent | Opens |
@@ -249,7 +249,7 @@ A player who casts spells must scroll to find them, because the six scores take 
 
 ### PLT10: coin and items a player adds
 - **Migration PM2.** `purse.add` also takes a player's coin into the purse of their own approved character. A player's one-off counts at once: the database no longer sets it to wait. What waits on the day of the change keeps its Approve and Send back.
-- **The setting "One-off items need approval"** goes from the campaign's settings (question 3). The stored value stays, unread.
+- **The setting "One-off items need approval"** goes from the campaign's settings (Francis, question 3). The stored value stays, unread.
 - **Readers of a waiting one-off** to check: the Made by you tile, the load, the item's own sheet, the GM's Waiting for you, creation's one-offs. A one-off on a character that is not approved yet still comes in with the character (bq3-6).
 - **The note** (99-G3, H1): one tile a player, "Brannoch added 30 silver and a rope." It names what Add coin, Add item and Make an item added. It does not name what was bought in town, given, taken from the stash or sent by the GM. New adds join the open note. ✕ puts it away.
 - **Undo on the note** takes back what is left, in one step, and says so: "20 of 30 silver came back. Brannoch spent 10." The player gets a toast. The note is worked out from the log, never kept as a second truth; only that it was put away is stored.
@@ -257,11 +257,11 @@ A player who casts spells must scroll to find them, because the six scores take 
 
 ### PLT11: Edit
 - **⋯ on the tab** has Edit and Your characters (99-P27). Edit is the open book: the parts at the left, one part at the right, Done.
-- **The parts:** Skills, Scores, Hit points, Figures, Name, Looks, Outlook, Languages, Background, Backstory. Page 99 draws Skills and Scores. The others keep the fields of today's form (`SheetEdit`) in the drawn frame. "Figures" holds the values a player may type over the setting's.
+- **The parts:** Skills, Scores, Hit points, Figures, Name, Looks, Outlook, Languages, Background, Backstory. Page 99 draws Skills and Scores, and the rows of Figures (99-P35). The others keep the fields of today's form (`SheetEdit`) in the drawn frame. "Figures" holds the values a player may type over the setting's.
 - **Skills** moves points where the class has a points rule: − and +, the old figure struck through, "N points left". Done saves all of it in one change. With no points rule, there is no Skills part.
 - **Migration PM3.** After approval a player may move the points of their own character. The database checks the sum and each limit. Today the owner may only add (`actors.expertise`). The GM gets a note like PLT10's, with Undo.
 - **A score, and the most hit points,** still wait for the GM (`sheet.requestChange`, as built). The row says "Waits for the GM".
-- **#1057:** the sheet shows a save, a title or a skill that was typed, as it does for armour class, with the setting's own figure in its breakdown (question 4). This holds for the GM's Edit too, which keeps its own screen.
+- **#1057:** the sheet shows a save, a title or a skill that was typed, as it does for armour class (Francis, question 4; 99-P35, Q21). A save's tile has the typed figure, with the small line "setting 11" under it. Its pop-up has "Typed in Edit", then the class and level with the setting's own figure, then the source. A title and a skill follow the same rule: the typed value, and the setting's own in what a tap opens. This holds for the GM's Edit too, which keeps its own screen.
 
 ### PLT12: switching characters
 - **Your characters** from ⋯ is a pop-up: the player's approved characters, "Playing now", Play. The built page, with make another, portraits, Edit and the archived ones, stays under ≡.
@@ -302,7 +302,7 @@ Each only adds or widens. None drops, renames or deletes data. A new table has r
 
 A good test does what a person does and reads what a person reads. It does not test how a part is made. Its purpose is written first, in one plain sentence.
 
-**Seams** (question 5; the two the new Scene uses):
+**Seams** (Claude's reading, question 5; the two the new Scene uses):
 1. **Commands and reads, through the shared scenarios** (`src/testing/scenarios/`), on the stand-in and on the real database. Everything stored, allowed or hidden is tested here.
 2. **The whole Player tab,** drawn from one invented test pack, with the stand-in behind it. No test for a single tile. Prior art: `src/app/playerTabStore.test.tsx`, `src/app/gmViewAsPlayer.test.tsx`.
 
@@ -341,12 +341,12 @@ The pack checker has its own tests, as each format change does. Layout checks op
 5. The release note says: pin what you want at the left.
 
 ### Questions for sitting B
-Each has a proposal. The spec above is written to the proposals.
-1. **Where does a pinned section of Reference show?** Proposal: at the right, a half tile with its name, as a pinned ability. No picture shows one.
-2. **Does an act with its own button and no count of uses, such as turning the undead, stand at the left when pinned?** Proposal: yes, because it is something a character does.
-3. **Does the setting "One-off items need approval" go?** Proposal: yes. You ruled that what a player adds counts at once, and the GM can undo it.
-4. **Does the sheet show a save, a title or a skill that a player types over (#1057)?** Proposal: yes, as armour class does today. The other way is to take these fields out of Edit.
-5. **Are the two test seams right?** Proposal: yes, the same two as for the new Scene.
+All are settled. The spec above is written to the answers.
+1. **Where does a pinned section of Reference show?** Answered (Francis, 2026-12-22 21:03 UTC): at the right, a half tile with its name, as a pinned ability.
+2. **Does an act with its own button and no count of uses, such as turning the undead, stand at the left when pinned?** Answered (Francis, 2026-12-22 21:06 UTC): yes, at the left, with its button.
+3. **Does the setting "One-off items need approval" go?** Answered (Francis, 2026-12-22 21:07 UTC): yes, it goes.
+4. **Does the sheet show a save, a title or a skill that a player types over (#1057)?** Answered (Francis, 2026-12-22 21:15 UTC, after a drawing, 99-P35): yes, the sheet shows what is typed.
+5. **Are the two test seams right?** Not ruled by Francis. The coordinator took the proposal (2026-12-22 21:15 UTC): yes, the same two as for the new Scene. Francis can change it at the tickets.
 
 ### Readings (Claude's; built this way, and Francis can change each at sitting C)
 - "Claude's readings" in the rulings file all stand.
