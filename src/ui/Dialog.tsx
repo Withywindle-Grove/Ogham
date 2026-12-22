@@ -270,6 +270,7 @@ export function Dialog({
   reading = false,
   readingAction,
   plainTitle = false,
+  untitled = false,
   largeTitle = false,
   backTo,
   onLeave,
@@ -362,6 +363,12 @@ export function Dialog({
    * The GM's player-only pop-ups ("Only Sam can …", `BlockedSheet`'s "To read").
    */
   plainTitle?: boolean;
+  /**
+   * Variant "Untitled" (Francis's mark on PR 1809, 2026-12-22): a short note with no title drawn; its words begin on the
+   * ✕'s line. `label` is still its spoken name. For a card with one short block of words and no foot: the words stand in
+   * the head, so long words would take the ✕ with them as they scroll. Not with `full` or `onLeave`.
+   */
+  untitled?: boolean;
   /**
    * Variant "Large title" (page 84, frames 84-G1 and 84-H1, approved 2026-12-10; delta review 1 of PR 1009, Important 2):
    * the title in ink and sentence case at 24 px (`--text-24`), never the book's red heading. A sheet of the Magic tab
@@ -465,13 +472,13 @@ export function Dialog({
   if (preview) {
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
-        <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
+        <div className={`dialog__head${head ? ' dialog__head--figure' : ''}${untitled ? ' dialog__head--untitled' : ''}`}>
+          {untitled ? <div className="dialog__lead">{children}</div> : <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
         </div>
-        {children}
+        {!untitled && children}
         {gotIt}
       </div>
     );
@@ -535,7 +542,7 @@ export function Dialog({
         tabIndex={-1}
       >
         <div
-          className={`dialog__head${head ? ' dialog__head--figure' : ''}${onLeave ? ' dialog__head--swipe' : ''}`}
+          className={`dialog__head${head ? ' dialog__head--figure' : ''}${onLeave ? ' dialog__head--swipe' : ''}${untitled ? ' dialog__head--untitled' : ''}`}
           {...(onLeave
             ? {
                 onPointerDown: (event: ReactPointerEvent) => {
@@ -570,12 +577,12 @@ export function Dialog({
               </button>
             )
           )}
-          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
+          {untitled ? <div className="dialog__lead">{children}</div> : <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
         </div>
-        {children}
+        {!untitled && children}
         {gotIt}
       </div>
     </div>,

@@ -4,3 +4,4 @@
 - 2026-12-22 — [ui] **nrs-10**: the player's Rest sheet has no title; "until X" may come later — Francis, 17:09 UTC; same file
 - 2026-12-22 — [expedition] **nrs-11**: the GM gets the same Rest sheet as the player, from ⋯ Rest — Francis, 18:02 UTC, "Yes" on 97-G98: the GM can then start a rest without the players; same file
 - 2026-12-22 — [expedition] ⋯ Rest opens the answers or the night's tile and never moves the clock — the GM's one tap that ends the rest moves it (Claude's)
+- 2026-12-22 — [expedition] **nrs-12**: where the setting asks for a sleep roll, a quiet night opens the tile "A quiet night" with every circle on, and the GM taps off anyone who failed — Francis, 19:56 UTC, "Approve" on 97-G99; same file

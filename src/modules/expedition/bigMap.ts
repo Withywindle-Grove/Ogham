@@ -11,11 +11,14 @@
 // Every example is invented ("The Gull Tower").
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
+import { readArea } from './areas.ts';
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import type { TurnFeet } from './gridFeet.ts';
-import { inLevelOrder, levelOf, type LevelPlace } from './levelFile.ts';
+import { inLevelOrder, levelOf } from './levelFile.ts';
 import { readRoute } from '../library/routes.ts';
+import { idNow, keptAsHidden, levelFinder, levelLinks, ROUTE_FIELDS, withEndsNow, type DungeonPlace, type LevelLink } from './levelLinks.ts';
 import { doorOfRoute, inRoom, readDoorPoint, readLevelMap, type LevelRoom } from './levelMap.ts';
+import { loadFormatVersions, withPlaceType } from './placePlay.ts';
 import type { SquarePoint } from './vttReader.ts';
 import { loadWayReveals } from './wayStates.ts';
 
@@ -73,6 +76,8 @@ export interface BigMapLevels {
   at: number;
   /** The ways between two of these levels (stairs, a ladder, a shaft, a rope), each with its square on both maps. */
   ways: LevelWay[];
+  /** The routes that lead onto these levels, and the hidden ones within them (#1785). */
+  links: LevelLink[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -105,17 +110,22 @@ export function readGridRow(row: unknown): LevelGridRow | null {
 export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }): Promise<BigMapLevels | 'none' | null> {
   if (!place.pack) return 'none';
   const { packId, entryId } = place.pack;
-  const [locations, routes, reveals] = await Promise.all([
-    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'key', 'order'] }).then(rowsOf),
-    readEntries(db, { packIds: [packId], kinds: ['route'] }).then(rowsOf),
+  const [locations, wholeRoutes, openRoutes, reveals, versions] = await Promise.all([
+    readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'key', 'order', 'type', 'arrivalId', 'replaces'], hidden: true }).then(rowsOf),
+    readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS, hidden: true }).then(rowsOf),
+    readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS }).then(rowsOf),
     loadWayReveals(db, campaignId, packId),
+    loadFormatVersions(db, [packId]),
   ]);
-  if (!locations || !routes || !reveals) return null;
-  const places: (LevelPlace & { name: string; key: string | null; order: number | null })[] = locations.map((row) => ({
+  if (!locations || !wholeRoutes || !openRoutes || !reveals || !versions) return null;
+  const now = idNow(locations);
+  const routes = keptAsHidden(wholeRoutes, openRoutes).map((route) => withEndsNow(route, now));
+  const places: (DungeonPlace & { name: string; key: string | null; order: number | null })[] = locations.map((row) => ({
     id: row.packEntryId,
     name: row.name,
-    parentId: typeof row.data.parentId === 'string' ? row.data.parentId : null,
+    parentId: now(row.data.parentId),
     vtt: readLevelMap(row.data) !== null,
+    area: readArea(withPlaceType({ ...row.data, arrivalId: now(row.data.arrivalId) }, versions.get(packId) ?? 1), 4),
     key: typeof row.data.key === 'string' ? row.data.key.trim() || null : typeof row.data.key === 'number' ? String(row.data.key) : null,
     order: typeof row.data.order === 'number' && Number.isFinite(row.data.order) ? row.data.order : null,
   }));
@@ -162,7 +172,8 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     if (from === undefined || to === undefined || from === to) return [];
     return [{ routeId: route.id, from: { level: from, square: [route.fromSquare.x, route.fromSquare.y] }, to: { level: to, square: [route.toSquare.x, route.toSquare.y] }, oneWay: route.oneWay }];
   });
-  return { packId, dungeon: area?.name ?? '', levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
+  const links = levelLinks(routes, levels, levelFinder(ids, level.parentId, byId), reveals);
+  return { packId, dungeon: area?.name ?? '', links, levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
 }
 
 /** A way to take from a square (DM7; 82-5): the far level, the square there, and whether it goes up or down. */
