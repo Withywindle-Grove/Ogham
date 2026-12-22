@@ -178,7 +178,8 @@ import { dayStartWords, loadTravelView, travelDayStarts } from './travelView.ts'
 import { ordinal, watchesOf } from '../modules/expedition/camp.ts';
 import type { NightAsked } from '../modules/expedition/nightCheck.ts';
 import { readsNightResults, stepPlan, type AdvanceStep, type StepScene } from '../modules/expedition/stepPlan.ts';
-import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Stepper, Switch, SyncTag } from '../ui/parts.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
+import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Switch, SyncTag } from '../ui/parts.tsx';
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
@@ -3798,7 +3799,17 @@ function LeaveDialog({
               <StackedButton icon="run" label="Ask for escape rolls" onClick={() => onAsk(levels)} />
               <div className="leave-ways__line">
                 <p className="time-strip__notes">{`${'save' in roll ? `Save: ${roll.save}` : `Check: ${roll.check}`}, ${who}. Players enter their rolls; you send each outcome from Players.`}</p>
-                {rule.depth && <Stepper label={DEPTH_LABEL} value={levels} min={0} max={99} onChange={setLevels} />}
+                {rule.depth && (
+                  <LimitStepper
+                    label={DEPTH_LABEL}
+                    value={levels}
+                    min={0}
+                    max={99}
+                    onChange={setLevels}
+                    atLeast={{ title: '0 is the first level.', why: 'Tap + for each level below it.' }}
+                    atMost={{ title: '99 at most.' }}
+                  />
+                )}
                 {rule.depth && <p className="time-strip__notes">{`${depthWords(levels)}: ${depth === 0 ? 'no change' : depth > 0 ? `+${depth}` : `−${-depth}`}`}</p>}
               </div>
             </li>

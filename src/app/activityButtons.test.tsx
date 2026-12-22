@@ -365,6 +365,17 @@ describe('Activity buttons (M5b step 3)', () => {
     expect(rpc).toHaveBeenCalledWith('apply_activity', expect.objectContaining({ activity_id: 'dig-roots', yield_entry: 'entry-week-rations', yield_name: 'Ration day', yield_qty: 3 }));
   });
 
+  // Purpose (#1474): the count found says why it stops at 1, in the approved words.
+  it("the count found says 1 at least", async () => {
+    show({ terrainId: 'fen' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Dig roots' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Dig roots' }));
+    const less = sheet.getByRole('button', { name: /^Less How many Ration day/ });
+    for (let i = 0; i < 3; i++) await user.click(less);
+    expect(document.querySelector('.button-tip__words')?.textContent).toBe('1 at least.');
+  });
+
   // Purpose (G-92's rule, kept for yields): a yield counting whole items of a bundled item puts each one's bundle in
   // the pack (2 sheaves of 5 are 10 withies), as buying one does.
   it('a yield counting whole items of a bundled item puts each bundle in the pack', async () => {

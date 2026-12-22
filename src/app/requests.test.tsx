@@ -333,6 +333,10 @@ describe('Leave the dungeon', () => {
     const user = await open(t.gm, true);
     expect(strip().queryByRole('button', { name: /waiting, Players ›/ })).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Leave the dungeon' }));
+    // At the first level the stepper says why it stops (#1474).
+    await user.click(await screen.findByRole('button', { name: 'Less levels below the first' }));
+    expect(document.querySelector('.button-tip__words')?.textContent).toBe('0 is the first level.Tap + for each level below it.');
+    await user.click(document.body);
     await user.click(await screen.findByRole('button', { name: 'More levels below the first' }));
     await user.click(await screen.findByRole('button', { name: 'Ask for escape rolls' }));
     await screen.findByText(/Asked for 2 escape rolls/);

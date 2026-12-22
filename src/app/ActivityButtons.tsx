@@ -39,7 +39,8 @@ import type { ItemCopy } from '../modules/inventory/inventory.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { Chip, Stepper } from '../ui/parts.tsx';
+import { Chip } from '../ui/parts.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
@@ -361,7 +362,7 @@ function ActivitySheet({
         {/* No line on what the GM rolls or adds, for a table's result or a yield whose item isn't in the setting (voice rule 16, tfw-2). */}
         {!activity.secret && usable.yields && item && (
           <div className="activity__yield">
-            <Stepper label={`How many ${counted}?${wholeDice(dice) === null && dice ? ` Roll ${dice}.` : ''}`} value={qty} min={1} max={999} onChange={setQty} />
+            <LimitStepper label={`How many ${counted}?${wholeDice(dice) === null && dice ? ` Roll ${dice}.` : ''}`} value={qty} min={1} max={999} onChange={setQty} atLeast={{ title: '1 at least.' }} atMost={{ title: '999 at most.' }} />
           </div>
         )}
         {!activity.secret && (
