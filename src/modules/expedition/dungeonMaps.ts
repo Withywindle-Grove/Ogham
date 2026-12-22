@@ -206,18 +206,19 @@ export const placeParty = defineCommand({
   },
 });
 
-/** map.reveal: a room's outline (its squares) or, with no squares, the whole level, to every player. */
+/** map.reveal: a room's outline, or what is open of the whole level (`openSquares`), as squares, to every player. */
 export const revealGrid = defineCommand({
   name: 'map.reveal',
   // A reveal makes a row (DM-C, #955); Undo marks it undone, the reveal hidden; the database lists it in public.undoable_makings.
   undo: ['making'],
   describe: (entry, { by }) => {
     const after = entry.main.after ?? {};
+    // A line of before M11 (#1791) may hold no squares: the whole level.
     const what = typeof after.label === 'string' && after.label ? after.label : after.squares == null ? 'a whole level' : 'a room';
     return by(`revealed ${what} to players`);
   },
   log: 'simple',
-  target: (input: { campaignId: string; gridId: string; label: string; squares: readonly Square[] | null }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; gridId: string; label: string; squares: readonly Square[] }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, row: { id: string }) => ({ table: 'grid_reveals', id: row.id }),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
@@ -225,7 +226,7 @@ export const revealGrid = defineCommand({
     const { data, error } = await db.rpc('reveal_grid', {
       grid: input.gridId,
       ...(label ? { label } : {}),
-      ...(input.squares ? { squares: asJson(input.squares) } : {}),
+      squares: asJson(input.squares),
     });
     return error ? fromError(error) : rowId(data);
   },
@@ -280,8 +281,6 @@ export interface PlayersLevel {
   held: boolean;
   /** Each of the reader's groups' own copy (HO-2): the group, its copy (null while held back) and whether it is held. */
   views: { group: number; viewAssetId: string | null; held: boolean }[];
-  /** The whole level is revealed: every square, wall and door but the secret ones. */
-  whole: boolean;
   squares: Square[];
   walls: GridWall[];
   doors: { line: [number, number][]; squares: Square[]; closed: boolean }[];
@@ -307,7 +306,6 @@ export function readPlayersLevel(data: unknown): PlayersLevel | null {
     viewAssetId: typeof data.view === 'string' ? data.view : null,
     held: data.held === true,
     views: pieces(data.views).map((v) => ({ group: Number(v.group), viewAssetId: typeof v.view === 'string' ? v.view : null, held: v.held === true })),
-    whole: data.whole === true,
     squares: squaresOf(data.squares),
     walls: pieces(data.walls).map((w) => ({ line: lineOf(w.line), squares: squaresOf(w.squares) })),
     doors: pieces(data.doors).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), closed: d.closed !== false })),

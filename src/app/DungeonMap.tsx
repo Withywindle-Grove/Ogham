@@ -27,8 +27,6 @@ import {
   markersOf,
   roomAt,
   roomMiddle,
-  unfoundSecrets,
-  type Revealed,
 } from '../modules/expedition/bigMap.ts';
 import { groupArrived } from '../modules/expedition/arrival.ts';
 import { stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
@@ -121,7 +119,7 @@ export function DungeonMap({
   const grid = level?.grid ?? null;
 
   // The level's reveals and its picture's link.
-  const [revealed, setRevealed] = useState<{ gridId: string; value: Revealed | null } | null>(null);
+  const [revealed, setRevealed] = useState<{ gridId: string; value: Square[] | null } | null>(null);
   useEffect(() => {
     if (!grid) return;
     let live = true;
@@ -151,7 +149,7 @@ export function DungeonMap({
   const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, views: loaded?.views ?? null, groups: loaded?.groups ?? null, make: makeCopy, onTied: again });
 
   // The grid read once a level: the path's walls (an unfound secret door is one too) and the sight's (closed doors too).
-  const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, unfoundSecrets(grid.doors, level.found)), sight: sightGrid(grid) } : null), [grid, level]);
+  const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, level.unfound), sight: sightGrid(grid) } : null), [grid, level]);
   const busy = useRef(false);
   const [keyOpen, setKeyOpen] = useState(false);
   // The squares of this device's last walk, start first: drawn as the path walked (82-2), until another move.
@@ -196,7 +194,7 @@ export function DungeonMap({
   const radius = grid ? sightRadius(loaded.radii, grid.feet) : null;
   const reveal = revealed?.gridId === grid?.id ? revealed?.value : null;
   const explored = grid ? exploredOn(moves, grid.id) : [];
-  const unfound = grid ? unfoundSecrets(grid.doors, level.found) : new Set<number>();
+  const { unfound } = level;
   const own = markers.find((m) => m.group === group) ?? null;
   // The last live step of a marker on this level, drawn as its path.
   const notes = [...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []), ...(grid && radius === null ? [BIG_MAP_WORDS.noLight] : []), ...(copies.failed ? [COPY_FAILED_WORDS] : [])];
@@ -304,7 +302,7 @@ export function DungeonMap({
                 unfound: new Set<number>(),
                 painted: { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
                 rooms: [],
-                dim: dimRuns(grid.width, grid.height, seen.squares, { whole: seen.whole, squares: [] }),
+                dim: dimRuns(grid.width, grid.height, seen.squares),
                 fog: 'dark',
               }
             : grid
@@ -315,7 +313,7 @@ export function DungeonMap({
                 doors: grid.doors,
                 unfound,
                 rooms: level.rooms.map((r) => ({ key: r.key, at: roomMiddle(r) })),
-                dim: dimRuns(grid.width, grid.height, explored, reveal ?? { whole: false, squares: [] }),
+                dim: dimRuns(grid.width, grid.height, [...explored, ...(reveal ?? [])]),
               }
             : null
         }

@@ -124,7 +124,6 @@ async function cisternKeptHidden(ctx: ScenarioContext, t: Tower, entryId = 'gt-g
 export const scenarios: Scenario[] = [
   {
     says: 'after "the whole level", a level with nothing hidden reads the same whether or not a secret way is left elsewhere in the dungeon',
-    unmet: true,
     mirrors: mirrors('public.level_for_players and public.reveal_grid'),
     async run(ctx) {
       const reads: Record<string, unknown>[] = [];
@@ -189,19 +188,16 @@ export const scenarios: Scenario[] = [
   },
   {
     says: 'a way whose secret mark the pack keeps for the GM is stored as a secret door, and a plain door stays plain',
-    unmet: true,
     mirrors: mirrors('public.add_level_grid'),
     run: async (ctx) => cisternKeptHidden(ctx, await tower(ctx, [ROAD, STORE_WAY, { ...CISTERN_WAY, gmOnly: ['type', 'hidden'] }])),
   },
   {
     says: 'a secret way whose ends the pack writes with blanks is stored as a secret door',
-    unmet: true,
     mirrors: mirrors('public.add_level_grid'),
     run: async (ctx) => cisternKeptHidden(ctx, await tower(ctx, [ROAD, STORE_WAY, { ...CISTERN_WAY, from: ' gt-store ' }])),
   },
   {
     says: 'a secret way from a room that the pack renamed is stored as a secret door',
-    unmet: true,
     mirrors: mirrors('public.add_level_grid'),
     run: async (ctx) => {
       const places = PLACES.map((p) => (p.id === 'gt-store' ? { ...p, replaces: ['gt-pantry'] } : p));
@@ -210,7 +206,6 @@ export const scenarios: Scenario[] = [
   },
   {
     says: 'a level that the pack renamed is still offered its map file, with its secret doors',
-    unmet: true,
     mirrors: mirrors('public.add_level_grid'),
     run: async (ctx) => {
       const places = PLACES.map((p) => (p.id === 'gt-ground' ? { ...p, replaces: ['gt-first'] } : p));

@@ -1493,8 +1493,8 @@ export const permissionCases: PermissionCase[] = [
   rule('the GM can place the party on any square', 'gm', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), true),
   rule("a player can't place the party on the map", 'playerB', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), false),
   rule('the GM can reveal a room to the players', 'gm', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '3. The Lamp Cellar', squares: [[1, 1], [2, 1]] as const }), true),
-  rule("a player can't reveal part of the map", 'playerA', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
-  rule("an outsider can't reveal part of the map", 'outsider', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
+  rule("a player can't reveal part of the map", 'playerA', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: [[1, 1]] as const }), false),
+  rule("an outsider can't reveal part of the map", 'outsider', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: [[1, 1]] as const }), false),
   rule('the GM can hide a reveal again', 'gm', hideGridReveal, async (w) => w.freshGridReveal(), true),
   rule("a player can't hide a reveal", 'playerB', hideGridReveal, async (w) => w.freshGridReveal(), false),
   // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the

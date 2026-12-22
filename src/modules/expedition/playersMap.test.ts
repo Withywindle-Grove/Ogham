@@ -3,8 +3,8 @@
 //   * a room's outline becomes its squares; Reveal lists the rooms by number, the whole level and each other level,
 //     and a room is "shown" only while a live reveal of exactly its squares is, a level while any reveal of it that is
 //     no room's is; a whole level leaves out what only an unfound secret door leads to (#1785);
-//   * the copy keeps clear every group's explored squares and the revealed ones, and the whole level once it is
-//     revealed whole; its key changes only when those squares change;
+//   * the copy keeps clear every group's explored squares and the revealed ones; its key changes only when those squares
+//     or the doors still to be found change;
 //   * the copy's mask paints every square neither explored nor revealed dark, and no explored square;
 //   * a player reads only the levels their party visited or was shown that have a copy, as players see them (no secret
 //     door), named by the copy, with their own marker; and can get a link to the copy but never to the original.
@@ -14,15 +14,16 @@ import { assetPath, fileLinks, forgetFileLinks } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import type { BigMapLevel, GridMoveRow } from './bigMap.ts';
+import { dimRuns, type BigMapLevel, type GridMoveRow } from './bigMap.ts';
 import { sendLevelView, setLevelView, type Square } from './dungeonMaps.ts';
-import { andList, copyCleared, copyDark, copyGroups, copyKey, copyWanted, loadPlayersDungeons, paintMask, REVEAL_WORDS, revealChoices, roomSquares, type RevealRow } from './playersMap.ts';
+import { andList, copyCleared, copyGroups, copyKey, copyWanted, loadPlayersDungeons, paintMask, REVEAL_WORDS, revealChoices, roomSquares, type RevealRow } from './playersMap.ts';
 import * as playersMapModule from './playersMap.ts';
 import { wallPatches } from './wallPatches.ts';
 
 const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
+const NO_DOORS = { ties: [], unfound: new Set<number>() };
 const LEVELS: BigMapLevel[] = [
-  { entryId: 'gt-cellar', name: 'Cellar', placeId: 'p-cellar', grid: grid('grid-cellar', 'p-cellar'), rooms: [], found: [] },
+  { entryId: 'gt-cellar', name: 'Cellar', placeId: 'p-cellar', grid: grid('grid-cellar', 'p-cellar'), rooms: [], ...NO_DOORS },
   {
     entryId: 'gt-ground',
     name: 'Ground floor',
@@ -32,9 +33,9 @@ const LEVELS: BigMapLevel[] = [
       { key: '1', squares: [{ x0: 0, y0: 0, x1: 2, y1: 2 }], entryId: 'gt-1' },
       { key: '2', squares: [{ x0: 6, y0: 0, x1: 8, y1: 1 }], entryId: null },
     ],
-    found: [],
+    ...NO_DOORS,
   },
-  { entryId: 'gt-roof', name: 'Roof', placeId: null, grid: null, rooms: [], found: [] },
+  { entryId: 'gt-roof', name: 'Roof', placeId: null, grid: null, rooms: [], ...NO_DOORS },
 ];
 const DUNGEON = { levels: LEVELS, links: [] };
 const keyOf = (id: string) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : []);
@@ -52,19 +53,18 @@ describe("Reveal's rows (82-4, stories 35 and 36)", () => {
       ['Cellar', 'another level'],
     ]);
     expect(rows[0]!.squares).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]]);
-    expect(rows[2]!.squares).toBeNull();
+    expect(rows[2]!.squares).toEqual([]);
   });
 
   it('marks a room shown only while a live reveal of exactly its squares is, and a level while one that is no room’s is', () => {
-    // Purpose: a reveal of room 1's squares shows room 1, not room 2 and not the level; a whole-level reveal, or one
-    // of squares that are no room's outline, shows its own level's row (#1785) and nothing on another grid.
+    // Purpose: a reveal of room 1's squares shows room 1, not room 2 and not the level; a reveal of squares that are no
+    // room's outline shows its own level's row (#1785) and nothing on another grid.
     const reveals: RevealRow[] = [
       { id: 'r1', gridId: 'grid-ground', label: '1. Gate hall', squares: [[1, 1], [0, 0], [1, 0], [0, 1]] },
-      { id: 'r2', gridId: 'grid-cellar', label: null, squares: null },
-      { id: 'r3', gridId: 'grid-cellar', label: null, squares: [[6, 0], [7, 0]] },
+      { id: 'r2', gridId: 'grid-cellar', label: null, squares: [[6, 0], [7, 0]] },
     ];
     const rows = revealChoices(DUNGEON, 1, reveals, [], keyOf);
-    expect(rows.map((r) => r.shown.map((s) => s.id))).toEqual([['r1'], [], [], ['r2', 'r3']]);
+    expect(rows.map((r) => r.shown.map((s) => s.id))).toEqual([['r1'], [], [], ['r2']]);
     expect(rows.map((r) => r.more)).toEqual([false, true, true, false]);
   });
 
@@ -75,7 +75,7 @@ describe("Reveal's rows (82-4, stories 35 and 36)", () => {
         ? {
             ...l,
             grid: { ...l.grid!, walls: [{ line: [[5, 0], [5, 5]] as [number, number][], squares: [[5, 0]] as Square[] }], doors: [{ line: [[5, 5], [5, 6]] as [number, number][], squares: [[5, 5]] as Square[], closed: true, secret: true }] },
-            found: found ? [{ x: 5, y: 5.5 }] : [],
+            unfound: new Set(found ? [] : [0]),
           }
         : l,
     ),
@@ -87,17 +87,11 @@ describe("Reveal's rows (82-4, stories 35 and 36)", () => {
     // no more to reveal; the door found, the row is still shown (Hide again can take it back) and Reveal has more.
     const before = revealChoices(SECRET(false), 1, [], [], keyOf)[2]!;
     expect(before.squares).toHaveLength(30);
-    expect(before.squares!.every(([x]) => x < 5)).toBe(true);
+    expect(before.squares.every(([x]) => x < 5)).toBe(true);
     const shown: RevealRow[] = [{ id: 'whole', gridId: 'grid-ground', label: 'The whole Ground floor', squares: before.squares }];
     const state = (found: boolean) => revealChoices(SECRET(found), 1, shown, [], keyOf)[2]!;
     expect([state(false).shown.map((r) => r.id), state(false).more]).toEqual([['whole'], false]);
-    expect([state(true).shown.map((r) => r.id), state(true).more, state(true).squares]).toEqual([['whole'], true, null]);
-  });
-
-  it('leaves a level shown whole before as it is', () => {
-    // Purpose (#1785): a live whole-level reveal of before says shown with nothing more to reveal, until it is hidden.
-    const row = revealChoices(SECRET(false), 1, [{ id: 'old', gridId: 'grid-ground', label: null, squares: null }], [], keyOf)[2]!;
-    expect([row.shown.map((r) => r.id), row.more]).toEqual([['old'], false]);
+    expect([state(true).shown.map((r) => r.id), state(true).more, state(true).squares.length]).toEqual([['whole'], true, 60]);
   });
 
   it('says why a level can’t be shown as a whole: no open way in, or too many squares for one reveal', () => {
@@ -128,18 +122,15 @@ describe("the players' copy (sb-1, story 31)", () => {
     const reveals: RevealRow[] = [{ id: 'r', gridId: 'grid-ground', label: null, squares: [[9, 5]] }];
     const cleared = copyCleared(moves, reveals, 'grid-ground');
     expect(cleared).toEqual([[3, 3], [4, 4], [9, 5]]);
-    expect(copyCleared(moves, [...reveals, { id: 'w', gridId: 'grid-ground', label: null, squares: null }], 'grid-ground')).toBe('whole');
     expect(copyWanted(copyCleared([], [], 'grid-ground'))).toBe(false);
   });
 
   it("keeps clear in a group's copy only that group's explored squares, and every revealed one", () => {
-    // Purpose: HO-2 (finding 2): group 2's copy holds none of group 1's explored squares; a reveal is in both; a whole
-    // level revealed is whole for both.
+    // Purpose: HO-2 (finding 2): group 2's copy holds none of group 1's explored squares; a reveal is in both.
     const moves = [move('grid-ground', 1, [[3, 3]]), move('grid-ground', 2, [[4, 4]]), move('grid-ground', 1, [[5, 5]], true)];
     const reveals: RevealRow[] = [{ id: 'r', gridId: 'grid-ground', label: null, squares: [[9, 5]] }];
     expect(copyCleared(moves, reveals, 'grid-ground', 1)).toEqual([[3, 3], [9, 5]]);
     expect(copyCleared(moves, reveals, 'grid-ground', 2)).toEqual([[4, 4], [9, 5]]);
-    expect(copyCleared(moves, [{ id: 'w', gridId: 'grid-ground', label: null, squares: null }], 'grid-ground', 2)).toBe('whole');
   });
 
   it('makes a copy for each group with a live move on the level, and for every group while anything of it is revealed', () => {
@@ -147,7 +138,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     // for none.
     const moves = [move('grid-ground', 2, [[4, 4]]), move('grid-ground', 3, [[5, 5]], true), move('grid-cellar', 1, [[0, 0]])];
     expect(copyGroups(moves, [], 'grid-ground', [1, 2, 3])).toEqual([2]);
-    expect(copyGroups(moves, [{ id: 'r', gridId: 'grid-cellar', label: null, squares: null }], 'grid-ground', [1, 2, 3])).toEqual([2]);
+    expect(copyGroups(moves, [{ id: 'r', gridId: 'grid-cellar', label: null, squares: [[0, 0]] }], 'grid-ground', [1, 2, 3])).toEqual([2]);
     expect(copyGroups(moves, [{ id: 'r', gridId: 'grid-ground', label: null, squares: [[1, 1]] }], 'grid-ground', [1, 2, 3])).toEqual([1, 2, 3]);
   });
 
@@ -156,16 +147,14 @@ describe("the players' copy (sb-1, story 31)", () => {
     const none = new Set<number>();
     expect(copyKey([[1, 0], [0, 0]], 10, 6, none)).toBe(copyKey([[0, 0], [1, 0]], 10, 6, none));
     expect(copyKey([[0, 0]], 10, 6, none)).not.toBe(copyKey([[0, 0], [1, 0]], 10, 6, none));
-    expect(copyKey('whole', 10, 6, none)).toBe('10x6:whole');
   });
 
   it('gives a new key when a secret door is found, and the same one for the same unfound doors in any order', () => {
     // Purpose (#1593; hard rule 5): the copy is made again when a door is found (it may show) and when it is hidden
-    // again, also on a level revealed whole.
-    const key = copyKey as unknown as (cleared: Square[] | 'whole', width: number, height: number, unfound: ReadonlySet<number>) => string;
-    expect(key([[0, 0]], 10, 6, new Set([1, 3]))).toBe(key([[0, 0]], 10, 6, new Set([3, 1])));
-    expect(key([[0, 0]], 10, 6, new Set([1, 3]))).not.toBe(key([[0, 0]], 10, 6, new Set([1])));
-    expect(key('whole', 10, 6, new Set([1]))).not.toBe(key('whole', 10, 6, new Set()));
+    // again.
+    expect(copyKey([[0, 0]], 10, 6, new Set([1, 3]))).toBe(copyKey([[0, 0]], 10, 6, new Set([3, 1])));
+    expect(copyKey([[0, 0]], 10, 6, new Set([1, 3]))).not.toBe(copyKey([[0, 0]], 10, 6, new Set([1])));
+    expect(copyKey([[0, 0]], 10, 6, new Set([1]))).not.toBe(copyKey([[0, 0]], 10, 6, new Set()));
   });
 
   it("covers a secret door's whole place with the wall just past each of its ends", () => {
@@ -254,13 +243,12 @@ describe("the players' copy (sb-1, story 31)", () => {
         rects.push({ x, y, w, h, fill: this.fillStyle });
       },
     };
-    paintMask(painter, copyDark(4, 2, [[1, 0]]), 100, 'the fog');
+    paintMask(painter, dimRuns(4, 2, [[1, 0]]), 100, 'the fog');
     const covered = (sx: number, sy: number) => rects.some((r) => r.fill === 'the fog' && sx * 100 >= r.x && sx * 100 + 100 <= r.x + r.w && sy * 100 >= r.y && sy * 100 + 100 <= r.y + r.h);
     expect(covered(0, 0)).toBe(true);
     expect(covered(3, 1)).toBe(true);
     expect(covered(1, 0)).toBe(false);
     expect(rects.some((r) => r.x < 200 && r.x + r.w > 100 && r.y === 0)).toBe(false);
-    expect(copyDark(4, 2, 'whole')).toEqual([]);
   });
 
   it('masks a smaller picture at its real size a square, a dark square rounded outward', () => {

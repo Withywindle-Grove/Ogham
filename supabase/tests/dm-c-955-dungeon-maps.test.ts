@@ -226,7 +226,6 @@ describe("the players' map (DM6): nothing outside explored and revealed", () => 
     await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: '9. The Bone Larder', squares: [[9, 7], [8, 7]] as const }));
     for (const person of [world.playerA, world.playerB]) {
       const read = (await loadLevelForPlayers(asDb(person), grid))!;
-      expect(read.whole).toBe(false);
       expect(read.squares).toEqual([[2, 0], [1, 1], [2, 1], [3, 1], [8, 7], [9, 7]]);
       expect(read.walls.map((w) => w.squares)).toEqual([[[2, 0], [2, 1]], [[9, 7]]]);
       expect(read.doors.map((d) => d.squares)).toEqual([[[3, 1], [4, 1]]]);
@@ -251,20 +250,22 @@ describe("the players' map (DM6): nothing outside explored and revealed", () => 
     expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.markers).toEqual([{ group: 1, at: [1, 1] }]);
   });
 
-  it('a whole level revealed sends every square, wall and door but the secret one; hidden again, and Undo shows it again', async () => {
-    // Purpose: map.reveal of a level, map.hide, and the hide's Undo from the log.
+  it('every square of a level revealed sends every wall and door but the secret one; hidden again, and Undo shows it again', async () => {
+    // Purpose: map.reveal of a level, map.hide, and the hide's Undo from the log. What is sent never says that it is
+    // all of the level (#1791, hard rule 5).
     const t = await freshTable();
     const grid = (await keepGrid(t)).id;
-    const shown = await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'The Reed Stair', squares: null }));
-    expect((await as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'Again', squares: null })).ok).toBe(false);
+    const all = Array.from({ length: 80 }, (_, i) => [i % 10, Math.floor(i / 10)] as const);
+    const shown = await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'The Reed Stair', squares: all }));
+    expect((await as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'Again', squares: all })).ok).toBe(false);
     const whole = (await loadLevelForPlayers(asDb(world.playerA), grid))!;
-    expect(whole.whole).toBe(true);
+    expect(whole.squares).toHaveLength(80);
     expect(whole.walls).toHaveLength(3);
     expect(whole.doors.map((d) => d.squares)).toEqual([[[3, 1], [4, 1]], [[5, 5]]]);
     await ok(as(world.gm, hideGridReveal, { campaignId: t.campaignId, revealId: shown.id }));
     expect(await loadLevelForPlayers(asDb(world.playerA), grid)).toBeNull();
     await undo(world.gm, t.campaignId, await changeEvent('grid_reveals', shown.id));
-    expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.whole).toBe(true);
+    expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.squares).toHaveLength(80);
   });
 });
 

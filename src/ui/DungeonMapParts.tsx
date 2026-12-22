@@ -18,7 +18,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import type { GridDoor, Square } from '../modules/expedition/dungeonMaps.ts';
 import type { DimRun } from '../modules/expedition/bigMap.ts';
-import { doorMiddle } from '../modules/expedition/bigMap.ts';
+import { doorMiddle } from '../modules/expedition/doorTies.ts';
 import { TAP_MAX_DISTANCE, wheelFactor, type Point } from '../modules/expedition/mapView.ts';
 import type { PatchGrid } from '../modules/expedition/wallPatches.ts';
 import { Dialog } from './Dialog.tsx';
