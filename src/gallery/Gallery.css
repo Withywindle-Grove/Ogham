@@ -388,3 +388,21 @@
 .gallery {
   --top-row-h: initial;
 }
+
+/* The Scene's raised tiles and its time diagram (#1654): on the page's own ground, where the Scene draws them, over the
+   specimen's padding so a phone gives them the width the page does, and no wider than the drawn column (97-G1). */
+.gallery__scene {
+  display: grid;
+  grid-template-columns: minmax(0, 460px);
+  gap: var(--space-3);
+  inline-size: calc(100% + 2 * var(--space-4));
+  margin: calc(-1 * var(--space-4));
+  padding: var(--space-4);
+  background: var(--page);
+}
+
+@media (max-width: 599px) {
+  .gallery__scene {
+    padding-inline: 0;
+  }
+}

@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+// The raised tile (spec scene-build, "Rules for the whole Scene"; #1654; page 97). jsdom lays nothing out, so the widths
+// here are stand-ins: a tile gives its word `ROOM` pixels, and a word needs ten pixels a letter at the full size. The
+// real widths, colours and wrapping are checked in tests/layout/raisedTile.spec.ts. Invented words only.
+// Purposes, each a plain sentence:
+//   1. A tile is one button with its word as its name, or a fuller spoken name; a tap runs its action.
+//   2. A tile that opens its own small tiles says whether they show; one that opens none says nothing about it.
+//   3. Where every word fits, the row keeps its full size.
+//   4. The longest word sets the whole row's size, so every tile in the row shrinks alike.
+//   5. The row never shrinks under two thirds, 16 px of 24, however long a word is.
+//   6. A word that changes after the row was drawn is measured again.
+//   7. The row is measured again when the fonts arrive, in WebKit too, which fires no `loadingdone`.
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RaisedTile, RaisedTiles } from './RaisedTile.tsx';
+
+const ROOM = 101;
+let letter = 10;
+const saved: [object, string, PropertyDescriptor | undefined][] = [];
+
+function stub(target: object, key: string, value: PropertyDescriptor) {
+  saved.push([target, key, Object.getOwnPropertyDescriptor(target, key)]);
+  Object.defineProperty(target, key, { configurable: true, ...value });
+}
+
+beforeEach(() => {
+  letter = 10;
+  stub(HTMLElement.prototype, 'clientWidth', { get: () => ROOM });
+  stub(HTMLElement.prototype, 'scrollWidth', {
+    get(this: HTMLElement) {
+      return Math.max(ROOM, (this.textContent?.length ?? 0) * letter);
+    },
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  for (const [target, key, before] of saved.reverse()) {
+    if (before) Object.defineProperty(target, key, before);
+    else delete (target as Record<string, unknown>)[key];
+  }
+  saved.length = 0;
+});
+
+const row = (words: string[]) => (
+  <RaisedTiles>
+    {words.map((word, i) => (
+      <RaisedTile key={i} icon={<svg />} word={word} onClick={() => {}} />
+    ))}
+  </RaisedTiles>
+);
+const fitOf = (root: HTMLElement) => Number((root.querySelector('.raised-tiles') as HTMLElement).style.getPropertyValue('--tile-fit'));
+
+describe('the raised tile', () => {
+  it('is one button, named by its word or its fuller name, and a tap runs its action', () => {
+    const tapped = vi.fn();
+    render(
+      <RaisedTiles>
+        <RaisedTile icon={<svg />} word="Drizzle" onClick={() => {}} />
+        <RaisedTile icon={<svg />} word="No caller" name="Caller: No caller" onClick={tapped} />
+      </RaisedTiles>,
+    );
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Drizzle', 'Caller: No caller']);
+    fireEvent.click(screen.getByRole('button', { name: 'Caller: No caller' }));
+    expect(tapped).toHaveBeenCalledOnce();
+  });
+
+  it('says whether its own tiles show, only where it has some', () => {
+    render(
+      <RaisedTiles>
+        <RaisedTile icon={<svg />} word="Region" open={false} onClick={() => {}} />
+        <RaisedTile look="accent" icon={<svg />} word="Move on" open onClick={() => {}} />
+        <RaisedTile icon={<svg />} word="Drizzle" onClick={() => {}} />
+      </RaisedTiles>,
+    );
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'true', null]);
+  });
+});
+
+describe("a row's words shrink together", () => {
+  it('keeps the full size where every word fits', () => {
+    expect(fitOf(render(row(['Wren', 'Drizzle'])).container)).toBe(1);
+  });
+
+  it('takes the size the longest word needs, for the whole row', () => {
+    // Twelve letters need 120 of the 100 there are to spare: 100 / 120.
+    expect(fitOf(render(row(['Wren', 'Freezing fog', 'Bog lurkers'])).container)).toBeCloseTo(100 / 120, 5);
+  });
+
+  it('stops at two thirds, however long the word', () => {
+    expect(fitOf(render(row(['Bartholomew Underhill of the Reed Causeway'])).container)).toBeCloseTo(16 / 24, 5);
+  });
+
+  it('measures again when a word changes, and grows back', async () => {
+    const { container, rerender } = render(row(['Freezing fog']));
+    expect(fitOf(container)).toBeLessThan(1);
+    await act(async () => rerender(row(['Drizzle'])));
+    expect(fitOf(container)).toBe(1);
+  });
+
+  it('measures again once the fonts are in, with no loadingdone', async () => {
+    let arrive = () => {};
+    const ready = new Promise<void>((done) => (arrive = done));
+    stub(document, 'fonts', { value: { ready, addEventListener: () => {}, removeEventListener: () => {} } });
+    const { container } = render(row(['Encounter']));
+    expect(fitOf(container)).toBe(1);
+    letter = 12;
+    await act(async () => arrive());
+    expect(fitOf(container)).toBeCloseTo(100 / 108, 5);
+  });
+});

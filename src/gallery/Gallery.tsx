@@ -91,6 +91,7 @@ import { WildernessSpecimens } from './WildernessSpecimens.tsx';
 import { PlacesSpecimens } from './PlacesSpecimens.tsx';
 import { SourceListSpecimens, StatBlockSpecimens } from './StatBlockSpecimens.tsx';
 import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
+import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
@@ -1050,6 +1051,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (page 92 part 2, ⚑ 10; 92-8, 92-P3); new pictures. */}
       <Section id="button-tip" title="The pop-up from the button: a refusal beside the tapped button, until the next tap">
         <ButtonTipSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build, #1654; 97-G1, 97-G5, 97-G9, 97-H1); new pictures. */}
+      <Section id="raised-tiles" title="The raised tile and the time diagram">
+        <RaisedTileSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
