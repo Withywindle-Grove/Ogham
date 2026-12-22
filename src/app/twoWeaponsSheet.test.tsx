@@ -11,6 +11,9 @@
 //   4. The equip warning's "anyway" and its offer follow the same rule: either way the spear is put away, the offer's
 //      shield comes off as before, and "anyway" leaves the shield held.
 //   5. At hand's Wield's toast names the weapon it put away (sc-4).
+//   6. What the warning's offer takes off counts for no hands: a weapon that fits beside the new one stays (#1021, #1098).
+//   7. The toast's Undo after the offer brings back what the hands rule put away; what the offer took off is a change of
+//      its own in the log and stays off (#1021, item 3).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -156,6 +159,33 @@ describe('two weapons in hand from the item sheet (sc-3, sc-4)', () => {
     await user.click(await screen.findByRole('button', { name: 'Stow the Reed shield' }));
     expect(await screen.findByText('Eel knife in hand; Reed spear put away')).toBeTruthy();
     expect({ ...inHandNow(), shield: lineOf('line-p1-shield').equipped }).toEqual({ spear: false, knife: true, shield: false });
+  });
+
+  // Purpose 6.
+  it.fails('the warning’s offer takes off the spear only: a hook that fits beside the knife stays in hand', async () => {
+    const spear = lineOf('line-p1-spear');
+    world.tables.inventory_lines.push({ ...spear, id: 'line-p1-hook', name: 'Boat hook', pinned: false, source_pack_id: null, source_entry_id: null });
+    world.tables.library_entries.push({ id: 'entry-warn-crowded', pack_id: 'pack-p1-fen', kind: 'hook', pack_entry_id: 'warn-crowded', name: 'warn-crowded', data: { id: 'warn-crowded', name: 'warn-crowded', kind: 'warn', when: 'equip', test: 'equipped.hand != null', message: 'The hands are full.', offer: 'swap' } });
+    const user = await knifeSheet();
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'Swap for the Reed spear' }));
+    await waitFor(() => expect(inHandNow()).toEqual({ spear: false, knife: true }));
+    await settle();
+    expect(lineOf('line-p1-hook').equipped).toBe(true);
+    expect(screen.queryByText(/put away/)).toBeNull();
+  });
+
+  // Purpose 7.
+  it('Undo after the offer brings the spear back and leaves the shield stowed', async () => {
+    knifeHands(2);
+    shieldAndWarning();
+    const user = await knifeSheet();
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(await screen.findByRole('button', { name: 'Stow the Reed shield' }));
+    await screen.findByText('Eel knife in hand; Reed spear put away');
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(inHandNow()).toEqual({ spear: true, knife: false }));
+    expect(lineOf('line-p1-shield').equipped).toBe(false);
   });
 
   // Purpose 5.

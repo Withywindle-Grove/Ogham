@@ -8,7 +8,8 @@
 //   4. The item sheet's Hold and Wear share the plan (sc-3): armour, a shield or a worn weapon put on puts nothing away,
 //      and a line already in hand puts nothing away.
 //   5. The plan's toast names each weapon put away (sc-4): "Eel knife in hand; Boat hook put away".
-//   6. What the warning's offer took off first is not put away again, and still counts in the hands, as before LR-12.
+//   6. What the warning's offer took off first counts for no hands, so a weapon that fits beside the new one stays in
+//      hand (#1021, #1098), and it is not put away again.
 import { describe, expect, it } from 'vitest';
 import type { InventoryLine } from './inventory.ts';
 import { equipPlan, handsOf, inHandWords } from './wieldHands.ts';
@@ -87,11 +88,23 @@ describe('the equip plan and two hands (fx3-11, LR-12)', () => {
   });
 
   // Purpose 6.
-  it('leaves out what was taken off first, still counting its hands', () => {
-    const maul = weapon('Bog maul', 2, true);
+  it.fails.each([
+    { first: 'a two-handed maul', firstHands: 2, hands: 1, away: [], words: 'Boat hook in hand' },
+    { first: 'a one-handed spear', firstHands: 1, hands: 1, away: [], words: 'Boat hook in hand' },
+  ])('counts no hands for $first the offer took off first: the knife stays', ({ firstHands, hands, away, words }) => {
+    const off = weapon('Reed spear', firstHands, true);
     const knife = weapon('Eel knife', 1, true);
-    const hook = weapon('Boat hook', 1, false);
-    expect(names(equipPlan(hook, [maul, knife, hook], [maul.id]).putAway)).toEqual(['Eel knife']);
+    const hook = weapon('Boat hook', hands, false);
+    const plan = equipPlan(hook, [off, knife, hook], [off.id]);
+    expect({ away: names(plan.putAway), words: plan.words }).toEqual({ away, words });
+  });
+
+  // Purpose 6.
+  it('never names what the offer took off first among the put away, though the rest does not fit', () => {
+    const off = weapon('Reed spear', 1, true);
+    const knife = weapon('Eel knife', 1, true);
+    const maul = weapon('Bog maul', 2, false);
+    expect(equipPlan(maul, [off, knife, maul], [off.id]).words).toBe('Bog maul in hand; Eel knife put away');
   });
 
   // Purpose 3.
