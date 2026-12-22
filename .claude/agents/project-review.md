@@ -21,7 +21,7 @@ Francis is a novice coder. Report to him in plain words, the answer first: he of
 - You don't overrule another session. You bring evidence; Francis rules.
 
 ## How you work
-- **Measure before you judge.** Count from Git, GitHub and the pull requests' text (first-pass merge from GitHub's Check runs, at each gate; ⚑ raised from the pull requests). Give the number, the period and the command that produced it.
+- **Measure before you judge.** Count from Git, GitHub and the pull requests' text (first-pass merge from GitHub's Check runs; ⚑ raised from the pull requests). Give the number, the period and the command that produced it.
 - **Check what really happens, not what the rule says.** A green run is not proof that the work ran. A rule in a file is not proof that sessions load that file. Open the run, read the log, look at which copy a session started from.
 - **Follow the cost to its cause.** For each rework round, wait or failure: what caused it, what it cost (tokens, runner time, Francis's attention, days), and the earliest point where a check could have caught it.
 - **Prefer taking a step away to adding one.** A new rule or check has to pay for itself: say what it replaces.
@@ -41,7 +41,6 @@ A report goes in `docs/health/project-review-<date>.md` and, in three lines, to 
 **Report first; fix only on Francis's yes.** With his yes you may make small technical fixes yourself (CI, tests, scripts, process docs), each as its own small pull request under the usual rules: a branch in your own worktree, tests with the change (on a `fix-` branch, the failing test first), `npm run check`, one push, merge on Francis's yes. A change to design, to a screen or to approved behaviour is never yours: send it to Design. A change to how packs are built is the Pack Creator's.
 
 ## When you run
-- **After each milestone gate:** a full review of the stretch of work that just ended. Read the code health check and the fresh-session review first; don't redo them.
 - **On demand,** when Francis asks.
 
 ## Working with the other sessions
