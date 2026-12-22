@@ -39,14 +39,8 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 - ⚑ **What a rule link opens** (#789, `09` 2026-12-08): a rule's cross-reference in a class's or kindred's text stays plain words until rules have ids.
 - ⚑ **Where a class table's footnote shows** (#562, `09` 2026-12-08): from a level with `conModifierApplies: false` the hit points leave out the CON modifier, and no screen shows the book's footnote.
 
-**Where the specs and the app differ** (documentation review, 2026-12-22; no later ruling found; the specs mark each as "not built" until he rules)
-- ⚑ **Switching characters during an adventure.** The ruling (2026-10-22) asks for the GM's approval; the app switches at once at any time (`src/core/campaignCommands.ts:169`). Still wanted?
-- ⚑ **Taking coin from a Down or dead character.** The command is built, but no screen offers it (`src/app/PurseSheet.tsx:224`). A small ticket now, or with the fight screens?
-- ⚑ **"Ask the GM" for a level during an adventure** (M7-2), in a Downtime-only campaign: no command. Did the level-up loop's training and "Give a level" replace it?
-- ⚑ **A demon as patron.** No pack field says it, so the app always writes "Patron deity" (`specs/magic-tab-memorise-and-pray.md`, story 55). A field, or leave it?
-- ⚑ **Two leftovers of the GM's place page** (PR #1405): the lights line and flame badge on the GM's marching card, against frames 93-23 and 93-P9; and the words of the quiet Light tile's empty pop-up.
-- ⚑ **The encounter card's buttons, icon at the left** (la-1130, `09`): built, marked pending him.
-- ⚑ **The style release's two steps** (`08`) were timed around table test 1, which live play replaced: when?
+**The Style release**
+- ⚑ **When, and whether to keep it** (`08`, Style release): its two steps were timed around table test 1, which live play replaced. To be decided after the previews of 22 Dec 2026 (Francis: "I'll decide whether we keep it or and when we would implement it if so").
 
 **Later**
 - ⚑ **Laptops, widescreen** (2026-11-24, `01` Devices): laptops are the second device, for downtime; how windows scale past the tablet's landscape layout (1024 px and up, `06`) needs a short design session before anything in `06` changes.
