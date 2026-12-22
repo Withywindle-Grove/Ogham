@@ -2,7 +2,7 @@
 status: pending
 milestone: the Player tab loop (its spec comes from /to-spec)
 absorbed-into: nothing yet
-supersedes: once built, the At hand list that fills itself and "Hide from At hand" (05, At hand; tfh-1 to tfh-6 in part); the right column's list of pinned blocks and rows (pg28-1 to pg28-8, in part); the typed hit point total of 2026-11-08 (06, HP box); the Attack button of the weapon in hand (dec-13 C14); the Down ring with no tap (pss-7); the Player tab's Details, Skills, Abilities and traits lists on the page; Movement as two boxes (lsc-5); no Edit on the Player tab (tfr-4); the character's name in the bar (mpd, tablet and PC)
+supersedes: once built, the At hand list that fills itself and "Hide from At hand" (05, At hand; tfh-1 to tfh-6 in part); the right column's list of pinned blocks and rows (pg28-1 to pg28-8, in part); the Attack button of the weapon in hand (dec-13 C14); the Down ring with no tap (pss-7); the Player tab's Details, Skills, Abilities and traits lists on the page; Movement as two boxes (lsc-5); no Edit on the Player tab (tfr-4); the character's name in the bar (mpd, tablet and PC)
 ---
 
 # The Player tab (2026-12-22)
@@ -72,8 +72,8 @@ This file gives the end state. An id keeps its number from the sitting; where a 
 
 ## Hit points and Down
 
-- **ptb-15** − and + change one point. A tap on the figure opens one pop-up: Harm 1 to 20, Healing 1 to 20. One tap on a number applies it and closes the pop-up.
-- **ptb-16** At 0 the Down ring stands first. A tap opens the setting's own rule, whole. Only the GM has Dies there. Nothing dies by itself. Healing or Undo takes Down away. The ring was built without a tap (#165, closed).
+- **ptb-15** Hit points stay as built: − and + change one point. At 20:32 UTC Francis took back the pop-up with Harm 1 to 20 and Healing 1 to 20 that he chose on a card at 18:29: "harm and healing is wrong. we are sticking with the +/-". It is on no frame.
+- **ptb-16** At 0 the Down ring stands first. A tap opens the setting's own rule, whole. Only the GM has Dies there. Nothing dies by itself. A hit point gained, or Undo, takes Down away. The ring was built without a tap (#165, closed).
 
 ## The level tile
 
@@ -99,7 +99,7 @@ Not rulings: Francis can change each at sitting C.
 - "Hide from At hand" goes: only a weapon in hand shows by itself, and it always shows.
 - With nothing pinned at the right, the star line does not show (98-P3). Its spoken name is "Pinned".
 - Coin spent before the GM's Undo: Undo takes back what is left and says so. One note for each player.
-- Harm takes bonus hit points first. Healing stops at the most. One log line, one Undo. More than 20 is a second tap. A new total can no longer be typed here; a wrong figure is put right with harm, healing or Undo.
+- A tap on the hit point figure stays as built too: it opens the small sheet to type the total (06, HP box).
 - The pop-ups at the left show no weight, value or slot (tfh-1), and "Put in" stays in the Pack.
 - Past five uses the marks are counted, "×6 ×2".
 - In Details the player's own words (name, looks, party) stand below a thin line, and a row shows only when the character has the thing.
@@ -113,9 +113,9 @@ Not rulings: Francis can change each at sitting C.
 2. **Packs (07):** a mark for the rules on characters, with chapter and order (today `rulesFor` has `gear` and `adventuring`); each section whole in one panel; the whole printed entry on a class, a race and a patron; `uses` on abilities that say "once per day" in words only; the supplement's panels opened to players.
 3. **Tokens (06):** the light and dark edge of the star line; the gold, red and blue of the parent tiles, so that a later change of the light or status colours does not move them.
 4. **Tickets:** #1057 is needed by Edit. #554, #750 and #846 belong to the book format here. The Down ring's tap needs a new ticket.
-5. **To settle:** where a pinned section of Reference shows (no picture; Claude's proposal: at the right, a half tile with its name); whether an act with its own button and no `uses` stands at the left (Claude proposed it, Francis gave no word); how hit points are first set when the total cannot be typed; what happens to rows hidden today with "Hide from At hand"; the notice of lu-13 beside the blue tile; the numbered findings on page 98.
+5. **To settle:** where a pinned section of Reference shows (no picture; Claude's proposal: at the right, a half tile with its name); whether an act with its own button and no `uses` stands at the left (Claude proposed it, Francis gave no word); what happens to rows hidden today with "Hide from At hand"; the notice of lu-13 beside the blue tile; the numbered findings on page 98.
 6. **Not here:** the Purse's own screen (the Pack sitting); #1134 (another session); fights.
 
 ## Docs to update when it is built
 
-`03`: the Death panel rows (Dies from the ring), a player who adds coin, moved points, the switch. `05`: At hand; Pinned abilities and traits; The Player screen; Down; Party XP. `06`: Player (Layouts); HP box; Status ring; Weapon in hand; At hand pop-up; Pinned mark, block and row; Player tab pop-ups. `06`, Design principles, and `CLAUDE.md` hard rule 10: "no look is approved yet". `04` and `07`: the shapes in "For the spec". `10`: nothing is open there from this sitting.
+`03`: the Death panel rows (Dies from the ring), a player who adds coin, moved points, the switch. `05`: At hand; Pinned abilities and traits; The Player screen; Down; Party XP. `06`: Player (Layouts); Status ring; Weapon in hand; At hand pop-up; Pinned mark, block and row; Player tab pop-ups. `06`, Design principles, and `CLAUDE.md` hard rule 10: "no look is approved yet". `04` and `07`: the shapes in "For the spec". `10`: nothing is open there from this sitting.
