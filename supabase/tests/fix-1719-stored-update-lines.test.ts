@@ -13,6 +13,7 @@
 //   - As a player, not allowed: a stored line that names a patch which changes what an entry keeps hidden (`gmOnly`).
 //   - As a player, not allowed: a stored line that names a patch on a secret condition (#1635).
 //   - As a player, not allowed: a stored line that names a patch on an item that is not for sale (F2).
+//   - As a player, not allowed: a stored line that names a patch still in its pack, whose secret condition is gone (F3).
 //   - As a player, not allowed: a stored Update line that names a masked item its pack no longer holds, whether an Update
 //     removed it or its entry has another name since (F1).
 //   - A stored line that names a plain item since removed is closed too (an unsure line is closed); the GM reads it (F1).
@@ -53,6 +54,7 @@ function packOf(name: string, version: string, parts: Fields) {
 
 const rope = { id: 'rope', name: 'Reed rope', category: 'trinket' };
 const dread = { id: 'bog-dread', name: 'Bog dread', appearsAs: 'Restless', gmOnly: ['name'] };
+const hollow = { id: 'fen-hollow', name: 'Fen hollow', appearsAs: 'Restless', gmOnly: ['name'] };
 const soaked = { id: 'fen-soaked', name: 'Fen-soaked' };
 const ring = { id: 'eel-ring', name: 'Eel ring', category: 'trinket', cursed: true };
 const flute = { id: 'reed-flute', name: 'Reed flute', category: 'trinket', notes: 'It calls eels', gmOnly: ['notes'] };
@@ -68,6 +70,7 @@ const PACKS: Record<string, { was?: Fields; adds: Fields }> = {
   'Patch on what is hidden': { adds: { patches: [patch('item', 'rope', { gmOnly: ['notes'] })] } },
   'Patch on a secret condition': { was: { conditions: [dread] }, adds: { conditions: [dread], patches: [patch('condition', 'bog-dread', { icon: '☽' })] } },
   'Patch on an item not for sale': { was: { items: [rope, charm] }, adds: { items: [rope, charm], patches: [patch('item', 'pike-charm', { weightCoin: 3 })] } },
+  'Patch whose secret condition is gone': { was: { conditions: [hollow] }, adds: { conditions: [hollow], patches: [patch('condition', 'fen-hollow', { icon: '☽' })] } },
   'Masked item since removed': { was: { items: [rope, ring] }, adds: {} },
   'Masked item since renamed': { was: { items: [rope, ring] }, adds: { items: [rope, { ...ring, weightCoin: 3 }] } },
   'Plain item since removed': { was: { items: [rope, { id: 'hook', name: 'Reed hook', category: 'trinket' }] }, adds: {} },
@@ -101,10 +104,16 @@ beforeAll(async () => {
     const packId = await ok(importPack, { pack: packOf(name, '1', { items: [rope], ...was }) });
     await ok(attachPack, { campaignId: world.campaignId, packId });
     await ok(updatePack, { packId, ownerUserId: world.gm.id, pack: packOf(name, '2', { items: [rope], ...adds }) });
+    if (name === 'Patch whose secret condition is gone') runSql(sqlTarget(), `delete from public.library_entries where pack_id = '${packId}' and pack_entry_id = 'fen-hollow'`);
     if (name === 'Masked item since renamed') runSql(sqlTarget(), `update public.library_entries set name = 'Eel band' where pack_id = '${packId}' and pack_entry_id = 'eel-ring'`);
   }
   // As stored before the log followed the mask: every one of these lines is everyone's.
   runSql(sqlTarget(), `update public.events set audience = 'all' where campaign_id = '${world.campaignId}' and type = 'library.update'`);
+  // The GM's part of a line also names the condition, as changed: here the line names the patch alone, as a players' line did.
+  runSql(
+    sqlTarget(),
+    `update public.events set after = jsonb_set(after, '{changed}', '[]') where campaign_id = '${world.campaignId}' and type = 'library.update' and after ->> 'pack_name' = 'Patch whose secret condition is gone'`,
+  );
   const read = async () => ({ player: await packsReadBy(world.playerA), gm: await packsReadBy(world.gm), contents: contents() });
   before = await read();
 
@@ -155,6 +164,10 @@ describe('stored lines of a pack Update that name something hidden become the GM
 
   it('#1629-F2:a player reads no line that names a patch on an item that is not for sale', () => {
     expect(after.player).not.toContain('Patch on an item not for sale');
+  });
+
+  it('#1629-F3:a player reads no line that names a patch whose secret condition is gone', () => {
+    expect(after.player).not.toContain('Patch whose secret condition is gone');
   });
 
   it('#1629-F1:a player reads no line that names a masked item an Update removed', () => {

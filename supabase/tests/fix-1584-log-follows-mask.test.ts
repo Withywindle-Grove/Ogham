@@ -24,8 +24,8 @@
 //   - As a player, allowed: plain items an Update adds, changes and removes are announced.
 //   - #1232: a patch arriving with the secret condition it names is the GM's; one on an open condition is announced, and
 //     so is a patch removed together with the plain item it names, or with the open condition it names.
-//   - As a player, not allowed: the players' line of an Update that removes, or changes, a patch whose secret condition an
-//     earlier Update removed.
+//   - As a player, not allowed: the players' line of an Update that removes, changes or adds a patch whose secret condition
+//     an earlier Update removed.
 //   Deletions
 //   - A campaign with masked and plain homebrew is still deleted whole, its homebrew pack with it (the only way that
 //     pack goes); so is a pack in use.
@@ -398,6 +398,15 @@ describe('a pack Update: the players’ line names no masked item', () => {
     await patchOutlives('Pack altered', 'peat-weeping', (patch) => ({ patches: [{ ...patch, change: { icon: '☂' } }] }));
     expect(await playerReads('peat-weeping')).toEqual([]);
     expect(JSON.stringify((await updateNames('Pack altered', 'gm')).changed)).toContain('condition peat-weeping');
+  });
+
+  it('#1629-F3:a patch an Update adds after an earlier Update removed the secret condition it names', async () => {
+    const rope = { id: 'rope', name: 'Reed rope', category: 'trinket' };
+    const patch = { id: 'late-mark', match: { kind: 'condition', ids: ['silt-weeping'] }, change: { icon: '☽' } };
+    const packId = await updated('Pack belated', { items: [rope], conditions: [{ id: 'silt-weeping', name: 'The silt-weeping', appearsAs: 'Restless', gmOnly: ['name'] }] }, { items: [rope] });
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packOf('Pack belated', '3', { items: [rope], patches: [patch] }) }));
+    expect(await playerReads('condition silt-weeping')).toEqual([]);
+    expect(JSON.stringify((await updateNames('Pack belated', 'gm')).added)).toContain('condition silt-weeping');
   });
 });
 
