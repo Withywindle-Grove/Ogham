@@ -243,6 +243,7 @@ export function usePlayersCopies({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sending = useRef(false);
   const again = useRef(false);
+  const open = useRef(true);
   const [failed, setFailed] = useState(false);
   const latest = useRef({ db, user, campaignId, make, onTied });
   useEffect(() => {
@@ -300,8 +301,10 @@ export function usePlayersCopies({
         flying.current.delete(at);
       }
       sending.current = false;
-      setFailed(failures > 0);
-      if (tied) now.onTied();
+      if (open.current) {
+        setFailed(failures > 0);
+        if (tied) now.onTied();
+      }
       if (again.current) {
         again.current = false;
         void run();
@@ -338,9 +341,10 @@ export function usePlayersCopies({
           continue;
         }
         waiting.current.set(at, { grid, group, tied, name: COPY_ASSET_NAME, cleared, unfound, key });
-        // Against the copy players hold too: a growth may overtake a take-back that is still being sent.
+        // Against the copy players hold too: a growth may overtake a take-back that is still being sent, or this
+        // device's first copy, sent at once in place of one it didn't make.
         const held = [before, sent.current.get(at)].filter((copy) => copy !== undefined);
-        if (before ? held.some((copy) => copyShrank(copy.cleared, cleared) || doorsTakenBack(copy.unfound, unfound)) : !!tied) atOnce = true;
+        if (before ? held.some((copy) => copyShrank(copy.cleared, cleared) || doorsTakenBack(copy.unfound, unfound)) || (!!tied && !sent.current.has(at)) : !!tied) atOnce = true;
       }
     }
     if (waiting.current.size === 0) return;
@@ -349,7 +353,13 @@ export function usePlayersCopies({
     timer.current = setTimeout(() => void flush(), COPY_WAIT_MS);
   }, [levels, moves, reveals, views, groups, flush]);
 
-  // Closing the map sends what waits.
-  useEffect(() => () => void flush(), [flush]);
+  // Closing the map sends what waits; the closed map is told nothing of it.
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+      void flush();
+    };
+  }, [flush]);
   return { failed };
 }

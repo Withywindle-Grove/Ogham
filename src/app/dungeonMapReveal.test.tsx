@@ -329,6 +329,62 @@ describe("the players' copy (sb-1, story 31)", () => {
     await waitFor(() => expect(made).toEqual([{ grid: 'grid-ground', cleared: [[7, 1]] }]), { timeout: 1000 });
   });
 
+  it('still sends at once when more is revealed while the first copy after opening is being made', async () => {
+    // Purpose (fifth review of PR 1613, finding 1; hard rule 5): players hold a copy this device didn't send, maybe with
+    // a door since hidden; its own first copy goes at once, and so does a newer one that overtakes it.
+    world.tables.assets.push({ id: 'asset-view', campaign_id: campaign, kind: 'mapView', name: 'Level 1', visibility: 'users' });
+    world.tables.level_grid_views.push({ id: 'view-ground-1', campaign_id: campaign, grid_id: 'grid-ground', group_number: 1, asset_id: 'asset-view', undone: false, version: 1 });
+    const made: (Square[] | 'whole')[] = [];
+    let finish = () => {};
+    const make: CopyMaker = async (_grid, cleared) => {
+      made.push(cleared);
+      if (made.length === 1) await new Promise<void>((done) => (finish = done));
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    // The short wait never ends, so only a copy sent at once is made.
+    const real = globalThis.setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => real(ms === COPY_WAIT_MS ? () => undefined : run, ms)) as typeof setTimeout);
+    try {
+      open(make);
+      await loaded();
+      await waitFor(() => expect(made).toEqual([[[7, 1]]]), { timeout: 4000 });
+      const popup = await openReveal();
+      await userEvent.click(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }));
+      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+      await waitFor(() => expect(liveReveals()).toHaveLength(1));
+      await act(() => new Promise((done) => real(done, 300)));
+      finish();
+      await waitFor(() => expect(made).toEqual([[[7, 1]], 'whole']), { timeout: 4000 });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('finishes a send after the map is closed, and tells the closed map nothing', async () => {
+    // Purpose (PR 1650's red run): closing the map during a send still sends the copy; the closed map sets no state,
+    // which threw "window is not defined" when the send ended after the page was gone.
+    let finish = () => {};
+    let making = false;
+    const make: CopyMaker = async () => {
+      making = true;
+      await new Promise<void>((done) => (finish = done));
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    const view = open(make);
+    await loaded();
+    await waitFor(() => expect(making).toBe(true), { timeout: 4000 });
+    view.unmount();
+    // The page is gone too: a state set now throws, and Vitest fails the run on an error nobody catches.
+    vi.stubGlobal('window', undefined);
+    try {
+      finish();
+      await new Promise((done) => setTimeout(done, 500));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(tiedCopy('grid-ground')).toBeTruthy();
+  });
+
   it('tells the copy which secret doors are not found yet, and leaves out a found one', async () => {
     // Purpose (#1593; hard rule 5): the copy paints a wall over each door named here, so a door its way was shown for
     // is not named, and a plain door never is.
