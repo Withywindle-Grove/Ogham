@@ -17,15 +17,16 @@
 // got "none". Now comments and `*.test.*` files count neither in the diff nor in the "still holds" search; each
 // sentence of a longer text is a name of its own; a sentence of three words or more that the diff removes in one place
 // and adds in another is listed with "(moved)"; and a spec that holds only a part of the words as a pattern
-// (`/^Nothing waiting\. XP from foes/`) matches. Not told apart: a sentence moved within one hunk looks like an edit
-// around it, so it is not listed; a component moved whole to another file looks like moved words, so it is.
+// (`/^Nothing waiting\. XP from foes/`) matches. Within one hunk, only words that go from
+// JSX text to a quoted value count as moved (`<p>…</p>` to `words="…"`): any other form looks like an edit around them.
+// A component moved whole to another file looks like moved words, so it is listed.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
 import { diffBase } from './diff-base.mjs';
 import { withoutGitVariables } from './git-test-env.mjs';
+import { diffWithoutComments, withoutComments } from './source-comments.mjs';
 
 function git(args, cwd) {
   return execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -34,76 +35,11 @@ function git(args, cwd) {
 /** A name too short or too common to point at one screen is left out. */
 const MIN_LENGTH = 4;
 
+/** The files under src/ that can hold a screen's words or classes; a picture or a font is not read. */
+const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|css|html|json|svg)$/;
+
 /** A `*.test.*` file: its words are never on a screen. */
 export const isTestFile = (file) => /\.test\.[^/]+$/.test(file);
-
-/** `text` with the characters of `ranges` made spaces, line ends kept, so line numbers stay true. */
-function blank(text, ranges) {
-  let out = '';
-  let at = 0;
-  for (const [from, to] of ranges) {
-    if (from < at) continue;
-    out += text.slice(at, from) + text.slice(from, to).replace(/[^\r\n]/g, ' ');
-    at = to;
-  }
-  return out + text.slice(at);
-}
-
-/**
- * A source file's text with its comments made spaces, line for line. A TypeScript file is parsed, so `//` inside a
- * string or JSX text is not taken for a comment; a CSS file has only one comment form; any other file is left as is.
- */
-export function withoutComments(text, file) {
-  if (file.endsWith('.css')) return blank(text, [...text.matchAll(/\/\*[\s\S]*?\*\//g)].map((m) => [m.index, m.index + m[0].length]));
-  if (!/\.[cm]?[jt]sx?$/.test(file)) return text;
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, /x$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  const ranges = [];
-  // What stands between two tokens is space or a comment; JSX text is a token, so its words stay.
-  const visit = (node) => {
-    if (ts.isJSDoc(node)) return;
-    const children = node.getChildren(source);
-    if (children.length > 0) children.forEach(visit);
-    else if (node.kind !== ts.SyntaxKind.JsxText && node.getStart(source) > node.getFullStart()) ranges.push([node.getFullStart(), node.getStart(source)]);
-  };
-  visit(source);
-  return blank(text, ranges);
-}
-
-/**
- * A `--unified=0` diff with the comments on its lines made spaces. A line alone does not say whether it stands inside
- * a comment, so each line is taken from its whole file: `read('old' | 'new', path)` gives that file's text.
- */
-export function diffWithoutComments(diff, read) {
-  const out = [];
-  let paths = {};
-  let texts = {};
-  let left = { '-': 0, '+': 0 };
-  let next = { '-': 0, '+': 0 };
-  const lineOf = (sign) => {
-    const side = sign === '-' ? 'old' : 'new';
-    texts[side] ??= withoutComments(read(side, paths[side]), paths[side]).split('\n');
-    return texts[side][next[sign]++ - 1] ?? '';
-  };
-  for (const line of diff.split('\n')) {
-    const sign = line[0];
-    if (left[sign] > 0) {
-      left[sign]--;
-      out.push(sign + lineOf(sign));
-      continue;
-    }
-    const hunk = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
-    if (hunk) {
-      next = { '-': Number(hunk[1]), '+': Number(hunk[3]) };
-      left = { '-': Number(hunk[2] ?? 1), '+': Number(hunk[4] ?? 1) };
-    } else if (line.startsWith('diff --git ')) {
-      paths = {};
-      texts = {};
-    } else if (line.startsWith('--- ')) paths.old = line.slice(4).replace(/^a\//, '');
-    else if (line.startsWith('+++ ')) paths.new = line.slice(4).replace(/^b\//, '');
-    out.push(line);
-  }
-  return out.join('\n');
-}
 
 /**
  * The names a unified diff's removed lines hold, minus those its added lines hold again: CSS classes (from a CSS
@@ -171,13 +107,24 @@ export function toastWordsFromDiff(diff) {
 /** Words of three or more: fewer ("Edit", "Start time") stand on many screens, so a move says nothing. */
 const MOVED_WORDS = /\S\s+\S+\s+\S/;
 
+/** Whether a line shows a name as JSX text, `<p>words</p>`. */
+const asText = (line, name) => [...line.matchAll(/>([^<>{}]*)</g)].some((m) => m[1].includes(name));
+
+/** Whether a line gives a name as a quoted value, `words="…"`, `const SAY = '…'` or `say: '…'`. */
+const asValue = (line, name) => [...line.matchAll(/\w(?:\s*=\s*\{?|:)\s*(["'`])((?:\\.|(?!\1).)*)\1/g)].some((m) => unescaped(m[2]).includes(name));
+
 /**
  * The sentences a unified diff removes in one place and adds in another (#1576): a hunk that removes them and does not
- * add them, and another that adds them and does not remove them. Words that stay in their hunk are an edit around them.
+ * add them, and another that adds them and does not remove them. Words that stay in their hunk are an edit around them,
+ * unless they went there from JSX text to a quoted value: that is how a line goes behind an ⓘ in place.
  */
 export function movedWordsFromDiff(diff) {
   const removed = new Map();
   const added = new Map();
+  // The hunks that remove a name as JSX text, and those that add it as anything but a quoted value.
+  const text = new Map();
+  const shown = new Map();
+  const note = (target, name, at) => target.set(name, (target.get(name) ?? new Set()).add(at));
   let file = '';
   let hunk = 0;
   for (const line of diff.split('\n')) {
@@ -192,11 +139,16 @@ export function movedWordsFromDiff(diff) {
     const target = sign === '-' ? removed : added;
     for (const name of namesOn(line.slice(1), file)) {
       // Code between two strings on a line (`'a' ? null : 'b'`) reads as words too; it starts with a mark, not a letter.
-      if (MOVED_WORDS.test(name) && !/^[?:,.;)&|+*/-]/.test(name)) target.set(name, (target.get(name) ?? new Set()).add(hunk));
+      if (!MOVED_WORDS.test(name) || /^[?:,.;)&|+*/-]/.test(name)) continue;
+      note(target, name, hunk);
+      if (sign === '-' && asText(line, name)) note(text, name, hunk);
+      if (sign === '+' && (!asValue(line, name) || asText(line, name))) note(shown, name, hunk);
     }
   }
   const only = (from, other) => [...from].some((at) => !other.has(at));
-  return [...removed.keys()].filter((name) => added.has(name) && only(removed.get(name), added.get(name)) && only(added.get(name), removed.get(name))).sort();
+  const behind = (name) => [...(text.get(name) ?? [])].some((at) => added.get(name).has(at) && !shown.get(name)?.has(at));
+  const apart = (name) => only(removed.get(name), added.get(name)) && only(added.get(name), removed.get(name));
+  return [...removed.keys()].filter((name) => added.has(name) && (apart(name) || behind(name))).sort();
 }
 
 /** The names on one line of a file. */
@@ -331,7 +283,7 @@ function layoutSpecs(cwd) {
 /** Says whether a file under src/, its comments and the `*.test.*` files left out, still holds a name. */
 function sourceSearch(cwd) {
   const files = readdirSync(path.join(cwd, 'src'), { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.(?:[cm]?[jt]sx?|css|html|json|svg)$/.test(entry.name) && !isTestFile(entry.name))
+    .filter((entry) => entry.isFile() && SOURCE_FILE.test(entry.name) && !isTestFile(entry.name))
     .map((entry) => {
       const file = path.join(entry.parentPath, entry.name);
       return { file, text: unescaped(readFileSync(file, 'utf8')), live: undefined };
@@ -345,13 +297,27 @@ function sourceSearch(cwd) {
     });
 }
 
+/** The files under src/ that git does not track yet, as a diff that adds them: `git diff` leaves them out. */
+function newFilesDiff(cwd) {
+  const files = git(['ls-files', '-z', '--others', '--exclude-standard', '--', 'src/'], cwd).split('\0');
+  return files
+    .filter((file) => SOURCE_FILE.test(file) && !isTestFile(file))
+    .map((file) => {
+      const lines = readFileSync(path.join(cwd, file), 'utf8').split('\n');
+      return [`diff --git a/${file} b/${file}`, '--- /dev/null', `+++ b/${file}`, `@@ -0,0 +1,${lines.length} @@`, ...lines.map((line) => `+${line}`)].join('\n');
+    })
+    .join('\n');
+}
+
 /** Runs the command; returns the exit code. */
 export function run(argv, { cwd = process.cwd(), log = console.log } = {}) {
   const from = argv[0] ?? diffBase({ cwd });
   const base = argv[0] ?? git(['merge-base', 'HEAD', from], cwd).trim();
   log(`layout:affected: compared with ${from}${argv[0] ? '' : ` (where HEAD left it, ${base.slice(0, 8)})`}`);
-  const raw = git(['diff', '--unified=0', base, '--', 'src/', ':(exclude,glob)src/**/*.test.*'], cwd);
-  const diff = diffWithoutComments(raw, (side, file) => (side === 'old' ? git(['show', `${base}:${file}`], cwd) : readFileSync(path.join(cwd, file), 'utf8')));
+  // The form is fixed here, whatever the person's git settings: the paths are read from it.
+  const form = ['-c', 'core.quotepath=off', 'diff', '--no-ext-diff', '--no-color', '--src-prefix=a/', '--dst-prefix=b/', '--unified=0'];
+  const raw = git([...form, base, '--', 'src/', ':(exclude,glob)src/**/*.test.*'], cwd).replace(/\n$/, '');
+  const diff = diffWithoutComments(`${raw}\n${newFilesDiff(cwd)}`, (side, file) => (side === 'old' ? git(['show', `${base}:${file}`], cwd) : readFileSync(path.join(cwd, file), 'utf8')));
   const found = affectedSpecs({
     tokens: tokensFromDiff(diff),
     stillHeld: sourceSearch(cwd),

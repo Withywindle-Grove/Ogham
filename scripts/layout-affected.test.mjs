@@ -19,7 +19,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
 import {
   affectedSpecs,
-  diffWithoutComments,
   movedWordsFromDiff,
   namesOn,
   patternWords,
@@ -27,8 +26,8 @@ import {
   speedScripts,
   toastWordsFromDiff,
   tokensFromDiff,
-  withoutComments,
 } from './layout-affected.mjs';
+import { diffWithoutComments, withoutComments } from './source-comments.mjs';
 
 describe('run, words that went behind an ⓘ (#1576)', () => {
   const made = [];
@@ -118,6 +117,34 @@ describe('run, words that went behind an ⓘ (#1576)', () => {
     ).toEqual([`tests/layout/charms.spec.ts  ${line}`]);
   });
 
+  it('lists a spec that waits only for the second sentence of a line, when that sentence went', () => {
+    expect(
+      listed(
+        {
+          'src/app/Fen.tsx': 'export const Fen = () => <p>No lurkers yet. Marks from the bog gather here.</p>;\n',
+          'tests/layout/fen.spec.ts': "await expect(sheet).toContainText('Marks from the bog gather here.');",
+        },
+        { 'src/app/Fen.tsx': 'export const Fen = () => <p>No lurkers yet.</p>;\n' },
+      ),
+    ).toEqual(['tests/layout/fen.spec.ts  Marks from the bog gather here.']);
+  });
+
+  // `git diff` leaves out a file nobody has added yet; its folder's name holds a space, so the path's own form is read too.
+  it('lists words that went to a new file git does not track yet', () => {
+    expect(
+      listed(
+        {
+          'src/app/old fen/Wardens.tsx': 'export const W = () => <p>Wardens you marked yourself</p>;\n',
+          'tests/layout/wardens.spec.ts': "await expect(page.getByText('Wardens you marked yourself')).toBeVisible();",
+        },
+        {
+          'src/app/old fen/Wardens.tsx': 'export const W = () => <InfoWords words={FROM} />;\n',
+          'src/app/new fen/words.ts': "export const FROM = 'Wardens you marked yourself';\n",
+        },
+      ),
+    ).toEqual(['tests/layout/wardens.spec.ts  Wardens you marked yourself (moved)']);
+  });
+
   it('lists a whole line that went to a constant, marked "(moved)"', () => {
     expect(
       listed(
@@ -144,6 +171,12 @@ describe('withoutComments', () => {
 });
 
 describe('diffWithoutComments', () => {
+  // git ends such a path with a tab in the header, and the file's ending says how its lines are read.
+  it('keeps the classes of a CSS file whose path holds a space', () => {
+    const diff = ['diff --git a/src/old fen/a.css b/src/old fen/a.css', '--- a/src/old fen/a.css\t', '+++ b/src/old fen/a.css\t', '@@ -1 +0,0 @@', '-.fen-gate {}'].join('\n');
+    expect(tokensFromDiff(diffWithoutComments(diff, () => '.fen-gate {}\n'))).toEqual(['fen-gate']);
+  });
+
   // The added line shows no comment mark of its own: only its file says it stands inside one.
   it('blanks an added line inside a longer comment, and keeps a removed line of code', () => {
     const diff = ['diff --git a/src/a.ts b/src/a.ts', '--- a/src/a.ts', '+++ b/src/a.ts', '@@ -1 +2 @@', "-const say = 'Bog lurker';", "+ 'Bog lurker' was here"].join('\n');
@@ -159,6 +192,15 @@ describe('movedWordsFromDiff', () => {
   it('leaves out words that stay in their hunk, and a move of one or two words', () => {
     const diff = [...head, '@@ -1 +1 @@', '-<p className="a">Bog lurkers sleep here</p>', '+<p className="b">Bog lurkers sleep here</p>', '@@ -9 +8,0 @@', '-<b>Lantern Warden</b>', '@@ -20,0 +20 @@', '+<b>Lantern Warden</b>'];
     expect(movedWordsFromDiff(diff.join('\n'))).toEqual([]);
+  });
+
+  // As in PR 1435's SettingRulesAdd.tsx: the line went behind an ⓘ where it stood, so both sides are one hunk.
+  it('finds words that went from JSX text to a quoted value in one hunk, not those the hunk still shows', () => {
+    const swap = [...head, '@@ -1 +1 @@', '-<p>Bog lurkers sleep here</p>', '+<InfoWords title="Sleep" words="Bog lurkers sleep here" />'];
+    expect(movedWordsFromDiff(swap.join('\n'))).toEqual(['Bog lurkers sleep here']);
+    expect(movedWordsFromDiff([...swap, '+<b>Bog lurkers sleep here</b>'].join('\n'))).toEqual([]);
+    expect(movedWordsFromDiff([...swap.slice(0, 4), '+<b title="Bog lurkers sleep here">Bog lurkers sleep here</b>'].join('\n'))).toEqual([]);
+    expect(movedWordsFromDiff([...swap.slice(0, 4), "+  sleep: 'Bog lurkers sleep here',"].join('\n'))).toEqual(['Bog lurkers sleep here']);
   });
 
   it('leaves out code that stands between two strings on a line', () => {
@@ -237,6 +279,14 @@ describe('affectedSpecs, toast words', () => {
     };
     const found = affectedSpecs({ tokens: [], stillHeld: () => true, specs, toasts: ['Made the reminder', 'Open'] });
     expect(found).toEqual([{ spec: 'scripts/perf-encounter.mjs', names: ['Made the reminder (toast)'] }]);
+  });
+
+  it('lists words that are both a removed toast and moved once, as a toast', () => {
+    const words = 'Lantern Warden went home';
+    const specs = { 'tests/layout/a.spec.ts': `await expect(page.locator('.toast')).toHaveText('${words}');` };
+    expect(affectedSpecs({ tokens: [], stillHeld: () => true, specs, toasts: [words], moved: [words] })).toEqual([
+      { spec: 'tests/layout/a.spec.ts', names: [`${words} (toast)`] },
+    ]);
   });
 
   it('lists a toast word no source holds once, as a plain name', () => {
