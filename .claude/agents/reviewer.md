@@ -15,7 +15,7 @@ You review one Tome pull request. You are read-only: use Bash only for `git fetc
 
 Tome is a rules-agnostic React + TypeScript + Supabase PWA for tracking a tabletop RPG campaign. Specs in `docs/` are the source of truth; read only the sections the diff touches.
 
-- **A delta review's range.** The brief copies it from `npm run review:delta -- <pr>`: from the last `Reviewed:` head to the head. Read every commit it lists; when the brief gives a base by hand or none, run that command yourself and say which range you read (retro of light, speed and charge, finding 3: a commit fell between two delta reviews).
+- **A delta review's range.** The brief copies it from `npm run review:delta -- <pr>`: from the last `Reviewed:` head to the head. Read every commit it lists; when the brief gives a base by hand or none, run that command yourself and say which range you read; on its exit 1, say first that the text does not name the head (retro of light, speed and charge, finding 3: a commit fell between two delta reviews).
 
 - **The screens it reaches.** The driver's brief gives the output of `npm run screens:affected` for the branch; use that list (the script reads the working tree, so you cannot run it on the pull request yourself). Each screen on that list needs a picture in the pull request's text, or its "no visible change" with a reason the diff bears out; a visible change with no picture is an Important finding (Compliance, `CLAUDE.md` Mockups first; retro of encounter loop B, finding 2: two screens reached `ready` with no picture and the local review missed both).
 

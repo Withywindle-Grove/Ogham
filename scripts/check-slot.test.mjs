@@ -132,7 +132,7 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
   function withTip(databaseConclusion, more = {}) {
     const runs = join(tmpdir(), `tip-runs-${process.pid}-${Date.now()}.json`);
     const database = databaseConclusion === null ? { status: 'in_progress', conclusion: null } : { status: 'completed', conclusion: databaseConclusion };
-    writeFileSync(runs, JSON.stringify({ ...more, pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }] }));
+    writeFileSync(runs, JSON.stringify({ pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }], ...more }));
     const ctx = withMergeHook('#!/bin/sh\ntouch "$PWD/check-ran"\n', { OGHAM_TIP_GREEN_RUNS: runs });
     ctx.git('remote', 'add', 'origin', 'https://github.com/example/repo.git');
     return { ...ctx, runs };
@@ -212,15 +212,115 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(repo, 'check-ran'))).toBe(false);
   });
 
-  // Its fix is main merged in, named with --fixes-red (here `side` stands for origin/main).
-  it('merges main in, named with --fixes-red, onto a tip that conflicts with main', () => {
-    const { git, run, runs, repo } = withTip('success', { pr_number: 972, mergeable: false });
+  const conflict = { pr_number: 972, mergeable: false };
+  const job = (id, name, conclusion) => ({ id, name, status: conclusion === null ? 'in_progress' : 'completed', conclusion });
+
+  /** withTip, with `side` fetched as origin/main too, so one commit can be merged under either name. */
+  function withFetchedMain(databaseConclusion, more) {
+    const ctx = withTip(databaseConclusion, more);
+    ctx.git('update-ref', 'refs/remotes/origin/main', 'side');
+    return ctx;
+  }
+
+  // Its cure is main merged in, plainly: no flag, when the conflict is the tip's only fault, with green runs from
+  // before the conflict or with none (retro of the visual reworks, finding 6a: five pull requests waited on the flag).
+  it.each([
+    ['green runs from before it', {}],
+    ['no run at all', { check_runs: [] }],
+  ])('merges origin/main without a flag onto a tip whose only fault is the conflict, with %s', (_, more) => {
+    const { git, run, runs, repo } = withFetchedMain('success', { ...conflict, ...more });
     const before = git('rev-parse', 'HEAD');
-    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', '--fixes-red', 'side');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', 'origin/main');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('the conflict is the only fault');
+    expect(git('rev-parse', 'HEAD^1')).toBe(before);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(true);
+  });
+
+  // The older way in still works: a ref named with --fixes-red merges onto a conflicting tip.
+  it('still merges the branch named with --fixes-red onto a conflicting tip', () => {
+    const { git, run, runs, repo } = withTip('success', conflict);
+    const before = git('rev-parse', 'HEAD');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', '--fixes-red', 'side');
     rmSync(runs, { force: true });
     expect(result.status).toBe(0);
     expect(git('rev-parse', 'HEAD^1')).toBe(before);
     expect(existsSync(join(repo, 'check-ran'))).toBe(true);
+  });
+
+  // A conflicting tip with another fault still refuses main: a red or running `check`, `database` or layout shard.
+  it.each([
+    ['check red', [job(1, 'check', 'failure'), job(2, 'database', 'success')]],
+    ['check running', [job(1, 'check', null), job(2, 'database', 'success')]],
+    ['database red', [job(1, 'check', 'success'), job(2, 'database', 'failure')]],
+    ['database running', [job(1, 'check', 'success'), job(2, 'database', null)]],
+    ['a layout shard red', [job(1, 'check', 'success'), job(2, 'database', 'success'), job(3, 'layout shard 3/12', 'failure')]],
+    ['a layout shard running', [job(1, 'check', 'success'), job(2, 'database', 'success'), job(3, 'layout shard 3/12', null)]],
+  ])('refuses origin/main onto a conflicting tip with %s', (_, checkRuns) => {
+    const { git, run, runs, repo } = withFetchedMain('success', { ...conflict, check_runs: checkRuns });
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', 'origin/main');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // Without a conflict nothing is loosened: origin/main onto a red or a running tip is refused like any branch.
+  it.each([
+    ['red', 'failure'],
+    ['running', null],
+  ])('refuses origin/main onto a %s tip with no conflict', (_, conclusion) => {
+    const { run, runs, repo } = withFetchedMain(conclusion, { pr_number: 972, mergeable: true });
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', 'origin/main');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // Only that plain merge passes onto a conflicting tip: not another branch (the same commit under another name
+  // included), not two at once, not one with an option that changes what is merged or skips the hook, and not a message
+  // that only says origin/main.
+  it.each([
+    ['another branch', ['side']],
+    ['another branch beside origin/main', ['origin/main', 'side']],
+    ['another branch whose message is origin/main', ['-m', 'origin/main', 'side']],
+    ['no branch and the message origin/main', ['-m', 'origin/main']],
+    ['origin/main with a strategy option', ['-X', 'theirs', 'origin/main']],
+    ['origin/main with --no-verify', ['--no-verify', 'origin/main']],
+    ['origin/main with --squash', ['--squash', 'origin/main']],
+    ['origin/main spelled another way', ['origin/main~0']],
+  ])('refuses %s onto a conflicting tip', (_, extra) => {
+    const { git, run, runs, repo } = withFetchedMain('success', conflict);
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', ...extra);
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('PR #972 conflicts with main');
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // A local branch named origin/main hides the fetched one from git, so it is not taken for main.
+  it('refuses a local branch named origin/main onto a conflicting tip', () => {
+    const { git, run, runs, repo } = withTip('success', conflict);
+    git('update-ref', 'refs/remotes/origin/main', 'main');
+    git('update-ref', 'refs/heads/origin/main', 'side');
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', 'origin/main');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // On a conflicting tip --fixes-red still needs a ref git knows: origin/main elsewhere in the command does not stand in.
+  it('refuses --fixes-red with no real fix branch onto a conflicting tip, even with origin/main in the command', () => {
+    const { run, runs, repo } = withFetchedMain('success', conflict);
+    const refused = run('git', 'merge', '--no-ff', '-q', 'origin/main', '--fixes-red', 'no-such-branch');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('--fixes-red must be followed by the fix branch');
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
   });
 
   // A green tip lets the merge through as before.

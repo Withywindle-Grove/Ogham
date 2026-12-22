@@ -1,6 +1,6 @@
 # Intent: player tab and pack tab loop
 
-Author: Francis · Date: 2026-12-05 · Status: accepted (from the grill-me scope sitting with the driver, 5 Dec 2026; compiled by the designer)
+Author: Francis · Date: 2026-12-05 · Status: done (pull request 651); accepted (from the grill-me scope sitting with the driver, 5 Dec 2026; compiled by the designer)
 
 ## Problem
 The rebuilt setting, its supplement and the adventures carry rules for the Player tab and the Pack tab that the app does not read yet, and one of them leaks. An item that starts unidentified sends its value to players' devices. Conditions whose option is off are still offered. A torch or a flask of oil is refused as a weapon. An energy blade does not follow its ordinary twin's rules. Two weapons with no damage figure show a damage die. A class's armour class by level is not read, a table named in a spell's notes draws nothing, and link marks in an item's notes show raw. A class weapon rule can let a weapon in but never bar one, an option cannot let a class wear an armour its list forbids, and minor spells given to extra classes stay words. The kindred's and class's bonuses are not counted on the sheet, a save tile cannot say a long condition short, a light has no words for its rule, a condition's length is not read or counted down, and nothing ends the oldest effect when a cap is passed.

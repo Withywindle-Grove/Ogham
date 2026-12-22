@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` ("for each of the next three loops"; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams and sitting B are ruled (Further Notes)
+status: built, merged to `main` 2026-12-20 as fd3a655e (PR #1320; tickets #989 to #994, and section 84-R). Departures: see "Built, with departures" at the foot. Written 2026-12-10 from Francis's `/to-spec` ("for each of the next three loops"; no interview: everything below was ruled at sitting A, mt-1 to mt-38, and drawn on page 84). Parts checked against the code on the branch's base. The test seams and sitting B are ruled (Further Notes)
 loop: the Magic tab, loop 9b of four (mt-1): memorise and pray, with the patron's standing and disfavour
 parent: #976
 rulings: docs/design/rulings/magic-tab-a-2026-12-10.md (mt-5, mt-18, mt-26, mt-28, mt-29, mt-31 to mt-35, mt-37, mt-38). Read with them: mp-1 to mp-5, mm-4, mm-5 (the built Prepare, Same as yesterday, the GM's rest prompt), fsr-1 to fsr-10 (the first spells), a5-1, a5-3 (`duplicates`, `recover`, the magic chapter), pt-1 to pt-8 (patrons), and loop 9a's spec (docs/specs/magic-tab-read-and-cast.md)
@@ -191,6 +191,40 @@ A player memorising spells reads the rule from the book: when spells come back, 
 - **B2, who sees the standing.** Lean: the GM and the owner only (hard rule 5), as written above.
 - **B3, the masks' art.** Lean: the builder draws both masks in the icon set's style and shows them to Francis as a picture before the ticket closes.
 
+**Owed from 9a's sitting C** (Francis, 16 Dec 2026; `magic-tab-read-and-cast.md`, "Built, with departures"):
+
+- **The rest time is a pack field.** 9a's Next rest tile shows the recovery in words and no time, because the pack has no field for it (`spellcasting.recover` is a kind, not a time). **Not built** in this loop: the format still has no field, so Memorise's and Pray's rule names no time (`src/app/MemoriseScreen.tsx:22`), and the Next rest tile no longer shows the recovery words (84-R, F-044). When it is built: an optional rest-time field on `spellcasting` (07), read by the sheets' rule line, with the pack checker and 07 in the same ticket. With no field, no time is shown (the app never invents one).
+- **The buttons say "Memorise" and "Pray", with no "…".** Next rest's button reads so (`src/app/MagicTiles.tsx:174`, `label={tile.button === 'pray' ? 'Pray' : 'Memorise'}`), by Francis's app-wide rule of 11 Dec 2026. This spec's words follow it; the sheets keep their names, Memorise and Pray.
+
 **Meets another loop** (the designer's search of open specs, 18 Dec): loop 9c (`magic-tab-spell-books`, PR 1010) changes what the Spell book tile's Spellbook opens and counts every book in Spell lists' "In your book"; 84-R changes the tile's place and button size only, and "a list it holds a spell from" counts every book once 9c lands. No clash in words; the later of the two merges the other's tile.
 
 **Order** (for `/to-tickets`): the migration and the standing's commands first (Home One); the readers; Memorise and Pray; the patron pop-ups and masks; the rest.
+
+## Built, with departures
+
+PR #1320, merged to `main` 2026-12-20 as fd3a655e. One migration, `20261217060000_mp1_989_patron_standing.sql`. Where a row differs from the text above, the row is what the app does.
+
+| Spec line | Built as | Where |
+|---|---|---|
+| The patron's standing "on the character" | A table of its own, `patron_standings`, one row a character, written by the GM alone and read by the GM and the character's player (B2). One command sets the whole standing, `character.setPatronStanding` | `supabase/migrations/20261217060000_mp1_989_patron_standing.sql:58`, `:141`, `src/modules/characters/patronStanding.ts:71` |
+| A reversible spell memorised the other way | `cast_spell` takes `reversed`; the two ways are counted apart, a reversed casting under "~<level>:<spell>" (`castKey`) | `supabase/migrations/20261217060000_mp1_989_patron_standing.sql:223`, `src/modules/characters/magicState.ts:25` |
+| The two sheets replace Prepare | A caster whose class names neither arcane nor divine keeps the Prepare screen for now | `src/app/NextRestSheet.tsx:29` |
+| "Travelling book · Level 1", a level's heading | "Level 1, 3 a day" ("Level 2, withheld"): the book's name comes with loop 9c; no middle dot (words rule 11) | `src/app/RestSheet.tsx:24` |
+| "then 1 hour of study"; "1 hour of prayer" | No time: the pack has no field for it (Further Notes, "Owed from 9a's sitting C") | `src/app/MemoriseScreen.tsx:22` |
+| 84-C2: the sheet says why the book is gone | "Your spell book is not with you.", with no "marked lost since": the book's state comes with 9c | `src/app/MemoriseScreen.tsx:40` |
+| Saving | Nothing saves until Memorise, Pray or Same as today; ✕ drops the draft | `src/app/restChoice.tsx` |
+| 84-D2: what the penalty does | One sentence for every penalty ("You take −1 to rolls, level 1 gives 1 a day and level 2 spells are withheld until you atone."), led by the frowning mask. No rule ⓘ in the head, no Same as today at the foot | `src/app/PrayScreen.tsx:60`, `:127` |
+| Story 55: "demon" for "deity" | "Patron deity" for every patron: no pack field says a patron's kind | `src/app/PatronSheet.tsx:35` |
+| 84-N1: the facts and the penalty | The facts stand 16 px apart and the penalty is joined with commas (words rule 11) | `src/app/PatronSheet.tsx:41`, `:44` |
+| Story 50: "with a toast and Undo" | No toast: the changed control glows once and the log keeps the Undo (06, Toasts with Undo) | `src/app/GmPatronParts.tsx:116` |
+| Story 51: "keep my words" | Switching Favoured on clears the penalty, the counts, Why and To atone (Francis, 19 Dec) | `src/app/GmPatronParts.tsx:112` |
+| 84-N2: one-line fields | Why, To atone and Other are boxes that grow with their words | `src/app/GmPatronParts.tsx:190` |
+| 84-N3: "normally 1 a day · withheld" | A comma for the dot; a step past a limit answers with a pop-up; Done carries the tick | `src/app/GmPatronParts.tsx:40`, `:204`, `:302` |
+| Story 52: the log names the patron | It names the character only ("Sam marked Wren disfavoured by their patron.") | `src/modules/characters/patronStanding.ts:76` |
+| Story 58: no book at hand at a rest | Today's ready list stays, less the castings spent, and the choice is kept for when the book is back | `src/modules/characters/magicState.ts:137` |
+| 84-R: two new tokens | Three: `--row-button-width-phone` (96 px) too | `src/ui/tokens.css:192`, `:194`, `:195` |
+| 84-R1: the short roll line | Where low rolls save: "Roll d20: 12 or lower saves." | `src/modules/library/rolls.ts:128` |
+| 84-R3: the ⓘ's sheet | The Player tab's own save sheet, unchanged: the number at its head, "13 or higher succeeds.", the source as a line | `src/app/FigureSheets.tsx:103` |
+| 84-R4: "Find a spell searches every list, as built" | It searches the chosen list only | `src/modules/characters/spellTable.ts:109` |
+
+Decisions: `docs/09-decisions-log.md`, 2026-12-17 to 2026-12-20 (search MP-1 to MP-6).

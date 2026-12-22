@@ -15,7 +15,7 @@ flowchart TD
   rls -- allowed --> change[Row changes]
   change --> trigger["Database trigger writes the event<br>in the same transaction"]
   trigger --> named["Named from public.logged_commands<br>with its level: simple or verbose"]
-  named --> audience["Event audience: everyone, the GM,<br>or the owner and the GM"]
+  named --> audience["Event audience: everyone, the GM,<br>the owner and the GM,<br>or a travel group and the GM"]
   audience --> realtime[Realtime sends it to each screen that may see it]
   realtime --> log[Log and screens update]
   log --> undo{Undo from the toast or the log?}

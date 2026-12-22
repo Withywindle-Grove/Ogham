@@ -39,18 +39,32 @@ for (const { source } of headerEntries) {
     process.exit(1);
   }
 }
+// The policy names the Supabase project the app talks to, which differs between the live site and a preview, so
+// vercel.json writes "<ref>" and it is filled in here with this build's own.
+const ref = new URL(expected).hostname.split('.')[0];
 const headerRoutes = headerEntries.map(
-  ({ source, headers }) => ({ src: source, headers: Object.fromEntries(headers.map(({ key, value }) => [key, value])), continue: true }),
+  ({ source, headers }) => ({ src: source, headers: Object.fromEntries(headers.map(({ key, value }) => [key, value.replaceAll('<ref>', ref)])), continue: true }),
 );
 
-// Vercel's ready-made format (Build Output API v3): the headers, the files, and "any path → index.html" like vercel.json.
+// Files under /assets/ carry a hash of their content in their name, so a browser may keep a found one for good. A
+// missing one (a page from before a deploy asks for a piece that is gone) answers 404, never the app's page; it gets
+// no caching header, since "hit" routes run only for a file that was found.
+const ASSETS = '^/assets/(.*)$';
+const missingAsset = { src: ASSETS, status: 404 };
+const foundAsset = { src: ASSETS, headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true };
+
+// Vercel's ready-made format (Build Output API v3): the headers, the files, "any other path → index.html" like
+// vercel.json, and the caching of the hashed files.
 rmSync('.vercel/output', { recursive: true, force: true });
 mkdirSync('.vercel/output', { recursive: true });
 cpSync('dist', '.vercel/output/static', { recursive: true });
 writeFileSync(
   '.vercel/output/config.json',
   JSON.stringify(
-    { version: 3, routes: [...headerRoutes, { handle: 'filesystem' }, { src: '/(.*)', dest: '/index.html' }] },
+    {
+      version: 3,
+      routes: [...headerRoutes, { handle: 'filesystem' }, missingAsset, { src: '/(.*)', dest: '/index.html' }, { handle: 'hit' }, foundAsset],
+    },
     null,
     2,
   ),
