@@ -3,7 +3,6 @@
 Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` and take the question out here.
 
 **Before M10**
-1. Backup destination for the weekly database backup (private GitHub repo, Google Drive, or other).
 3. ⚑ Symbol family details: small-icon version of the main mark; ogham strokes checked against a scholarly chart; finalised in the style release.
 5. ⚑ Inscription-style display face for the wordmark and loading screen (yes or no).
 
