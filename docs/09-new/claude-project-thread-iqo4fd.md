@@ -7,3 +7,4 @@
 - 2026-12-21 — [perm] A player's Notes on the Scene can be read by that player and the GM, and written by the player only (scn-3) — Francis, "The player and the GM", spec `scene-build.md`
 - 2026-12-21 — [hirelings] Hire on a person's sheet adds them to the party at once as a hireling, with their stats and gear and one Undo; the wage is typed later (scn-4) — Francis, "Joins the party at once", spec `scene-build.md`
 - 2026-12-21 — [screens] In a town the Scene has the new header, tiles and place card, with today's town parts below the card until the town loop redraws them (scn-5) — Francis, "New Scene, today's town parts below", spec `scene-build.md`
+- 2026-12-22 — [screens] A Scene vote has a 3 minute timer: it ends when all have voted or at 0:00, and the votes given count; 24 small runes with a blue glow go dark one by one (scn-6) — Francis, "Go with 2 but make the glow blue", spec `scene-build.md`

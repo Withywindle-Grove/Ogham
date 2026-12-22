@@ -44,7 +44,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | SB12 | Marching order | One file, front at the right, drag to change. | 97-G1, 97-P1, 97-P3, 97-P4 |
 | SB13 | Hooks and rumours, GM | One sheet to tell them from. | 97-G41 to 97-G44 |
 | SB14 | The player's Scene | Its tiles, its card, browsing, notifications. | 97-P1, 97-P2, 97-P21 to 97-P23, 97-Q1, 97-Q2, 97-Q4, 97-Q10 |
-| SB15 | Votes | The caller asks, players answer in secret. | 97-P5 to 97-P8, 97-Q3, 97-Q6 |
+| SB15 | Votes | The caller asks, players answer in secret. | 97-P5 to 97-P8, 97-P24, 97-P25, 97-P28, 97-P29, 97-Q11, 97-Q6 |
 | SB16 | Suggestions | Rest, Wait or Travel, to the caller, then to the GM. | 97-P13 to 97-P17, 97-Q5, 97-Q8 |
 | SB17 | Quest, Adventure, Light, summary | The player's four other sheets. | 97-P9 to 97-P12, 97-P18, 97-Q7, 97-Q9 |
 | SB18 | Old parts go | The replaced screens and settings leave; the import stops writing GM notes; docs. | none: removal |
@@ -143,7 +143,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 69. As a player, I want each notice as its own tile, and to find it again after I close it.
 70. As a player, I want what waits for me under "!" and what can wait under the notices.
 71. As a caller, I want to put a question to the party, and each player to answer in secret.
-72. As a player, I want to change my vote until the last player has voted.
+72. As a player, I want to change my vote until the vote ends.
 73. As a player, I want to see the result, and never who voted what.
 74. As a player, I want to suggest a rest, a wait or a way on to the caller.
 75. As a caller, I want to pass a suggestion on to the GM with one tap.
@@ -267,9 +267,11 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### SB15: votes
 - **Migration M8** (with SB16). A vote belongs to the group: who called it, its state and its result. A ballot belongs to one player: yay, nay or abstain.
 - **Only the caller calls a vote.** Another player's tap on Vote explains it: "Only the caller can call a vote." This narrows 03 for these Scene votes only; charter votes (M8) are not touched. One vote is open at a time.
-- The caller's ballot is Yay from the start. One tap votes; a vote can change until the last player votes. Then the database works out the result once: more yays than nays, "The Yays have it!"; fewer, "Proposition fails! Do better."; equal, "Tie. All smoke, no fire." Abstain counts for neither side.
+- The caller's ballot is Yay from the start. One tap votes; a vote can change until the vote ends. **It ends when every player has voted, or when its timer reaches 0:00** (scn-6); the votes given then count, and a player who gave none counts for neither side. The database works out the result once: more yays than nays, "The Yays have it!"; fewer, "Proposition fails! Do better."; equal, "Tie. All smoke, no fire." Abstain counts for neither side.
 - **Secret** (standing ruling): a ballot can be read by its own player only, the GM not included. No count shows. The log says who called the vote and the result, never a ballot; a ballot writes no log line, and its event, if the command layer needs one, holds no choice and is not readable. 04 says a secret ballot stores no voter; this one must, so that it can change. The rule above keeps it hidden, and 04 gets the difference.
-- **Who votes:** each player with an active character in the group. The question is spoken at the table; the app stores no words. For a player who is away, see question 5.
+- **Who votes:** each player with an active character in the group. The question is spoken at the table; the app stores no words. A player who is away holds nothing back: the timer ends the vote (scn-6).
+- **The timer** (scn-6, 97-P24, 97-P25, 97-P28, 97-P29): 3 minutes, unless the GM set another length (the Timers sheet, drawn, waits for Francis). The tile shows the time left at the right of its title, and under the buttons 24 small runes in six groups of four, with three stacked dots between the groups. They go dark from the right, each after its share of the time. On a phone there are 12 runes in three groups (97-Q11). The current rune glows more, softly; it brightens and fades out over about 3 seconds. The runes are drawn paths, for show only, hidden from a screen reader; the clock is the spoken timer, and it speaks at the start, at 1 minute, at 30 seconds and at the end, not each second. With "reduce motion" the glow is still and a rune goes out at once. The blue is one new token, `--rune-glow` (light `#1f86e0`, dark `#58b2ff`); it never carries words.
+- **Who ends it:** the vote stores its end time from the database's clock, and a device counts down to that. A ballot after the end is refused. The first device to reach 0:00, or to open the Scene later, asks the database to end the vote; the database refuses before the end time and works out the result once, whoever asks and however often.
 
 ### SB16: suggestions
 - A player's Rest, Wait or Travel goes to the caller as a tile with their circle and words. The caller's own, or any player's while there is no caller, goes to the GM. The buttons say which: "Suggest to Wren", "Suggest to the GM". A Wait or a Travel row sends at one tap, with Undo.
@@ -335,7 +337,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 2. **Answered** (Francis, 2026-12-21 23:43 UTC, scn-3): "The player and the GM". In SB14.
 3. **Answered** (Francis, 2026-12-21 23:54 UTC, scn-4): "Joins the party at once". In SB4.
 4. **Answered** (Francis, 2026-12-21 23:58 UTC, scn-5): "New Scene, today's town parts below". In the header and card rules above.
-5. **A player is away: how does a vote end?** Recommended: while a vote is open, the caller's Vote tile closes it, and the votes given count.
+5. **Answered** (Francis, 2026-12-22 00:22 and 01:51 UTC, scn-6): "Mock up a 3 minute timer on the player tile", and for its look "Go with 2 but make the glow blue". In SB15; the GM's Timers sheet waits for his yes.
 
 ### Readings to confirm (built this way unless Francis says no)
 - The sun rises at the right and sets at the left.
