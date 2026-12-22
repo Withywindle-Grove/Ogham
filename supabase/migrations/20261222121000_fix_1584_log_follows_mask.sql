@@ -21,10 +21,14 @@
 --      something its pack no longer holds under that name, harmless ones too (review of PR 1629, F1).
 --   6. private.patch_names_unknown_target (new): a patch that outlives what it names is the GM's to read about, as
 --      nothing is left to tell whether that was secret, or the field the patch changes (#1725; review of PR 1629, F3, D1).
+--   7. private.patch_open_to_me and private.patch_open_in: the patch's own row follows the same rule, in the library table
+--      and through public.campaign_library (review of PR 1629, E1). Same signatures, security settings and grants.
 -- "For sale" is read as before, on the row as it is now: an item put on sale is still announced.
--- Drops, renames and deletes no data; no table, column, read rule or existing grant changes.
+-- Drops, renames and deletes no data; no table, column, policy or existing grant changes.
 
 -- builds on: private.log_audience_library_entries from 20261111110000_fix_hidden_data_cache_and_patches.sql
+-- builds on: private.patch_open_to_me from 20261111110000_fix_hidden_data_cache_and_patches.sql
+-- builds on: private.patch_open_in from 20261111190000_dec_hd2_ways_on_read.sql
 -- builds on: public.import_pack from 20261203220000_update_at_scale_382_refresh_places.sql
 
 -- 1. The question both writers ask -------------------------------------------------------------------------------------
@@ -127,27 +131,61 @@ revoke execute on function private.item_line_masked(jsonb, jsonb) from public, a
 -- on an item that is gone, as nothing says it is for sale.
 create function private.patch_names_unknown_target(patch_pack uuid, patch jsonb) returns boolean
 language sql stable security definer set search_path = '' as $$
+  with alongside as materialized (
+    select patch_pack as pack_id
+    union
+    select other.pack_id
+    from public.campaign_packs mine
+    join public.campaign_packs other on other.campaign_id = mine.campaign_id
+    where mine.pack_id = patch_pack
+  )
   select coalesce(patch -> 'match' ->> 'kind' <> 'item' and exists (
     select 1 from unnest(private.patch_ids(patch)) i(id)
-    where not exists (
-      select 1
-      from (
-        select patch_pack as pack_id
-        union
-        select other.pack_id
-        from public.campaign_packs mine
-        join public.campaign_packs other on other.campaign_id = mine.campaign_id
-        where mine.pack_id = patch_pack
-      ) alongside
-      join public.library_entries c on c.pack_id = alongside.pack_id and c.kind = patch -> 'match' ->> 'kind'
-      left join public.library_entry_secrets s on s.id = c.id
-      where c.pack_entry_id = i.id or i.id = any (private.replaces_of(c.data || coalesce(s.data, '{}'::jsonb)))
-    )
+    -- An id an entry has now is found by the index; the old ids, read entry by entry, are asked only when none has it.
+    -- (A case, so that the second question is never asked for the others: the library's read runs this for each patch.)
+    where case
+      when exists (
+        select 1 from alongside a
+        join public.library_entries c on c.pack_id = a.pack_id and c.kind = patch -> 'match' ->> 'kind' and c.pack_entry_id = i.id
+      ) then false
+      else not exists (
+        select 1 from alongside a
+        join public.library_entries c on c.pack_id = a.pack_id and c.kind = patch -> 'match' ->> 'kind'
+        left join public.library_entry_secrets s on s.id = c.id
+        where (c.data ? 'replaces' or s.data ? 'replaces')
+          and i.id = any (private.replaces_of(c.data || coalesce(s.data, '{}'::jsonb)))
+      )
+    end
   ), false);
 $$;
 -- import_pack runs as the person updating and calls it, as private.unidentified_where_used above.
 revoke execute on function private.patch_names_unknown_target(uuid, jsonb) from public, anon;
 grant execute on function private.patch_names_unknown_target(uuid, jsonb) to authenticated, service_role;
+
+-- The patch's own row, for a player (review of PR 1629, E1). Both as in the files named under "builds on", plus: a patch
+-- that names something no longer there is the GM's. The read rule of public.library_entries asks the first,
+-- public.campaign_library (private.library_read) the second. An item that is gone is closed by the first arm already.
+create or replace function private.patch_open_to_me(patch_pack uuid, patch jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case
+    when patch -> 'match' ->> 'kind' = 'item'
+      and exists (select 1 from unnest(private.patch_ids(patch)) i(id) where not private.item_readable(patch_pack, i.id))
+    then false
+    else not private.patch_hides_target_field(patch_pack, patch)
+      and not private.patch_names_unknown_target(patch_pack, patch)
+  end;
+$$;
+
+create or replace function private.patch_open_in(campaign uuid, patch_pack uuid, patch jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case
+    when patch -> 'match' ->> 'kind' = 'item'
+      and exists (select 1 from unnest(private.patch_ids(patch)) i(id) where not private.item_open_in(campaign, i.id))
+    then false
+    else not private.patch_hides_target_field(patch_pack, patch)
+      and not private.patch_names_unknown_target(patch_pack, patch)
+  end;
+$$;
 
 -- As in 20261111110000_fix_hidden_data_cache_and_patches.sql, plus: an item masked before the change or now is the GM's,
 -- and so is a patch that names something no longer there (#1725; review of PR 1629, D1).

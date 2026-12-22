@@ -40,6 +40,18 @@ describe('who reads a patch (hard rule 5)', () => {
     expect(facing('patch', { byOption: 'mire-metals=bronze', match: { kind: 'item', ids: ['eel-lamp'] }, change: { cost: { delta: 1 } } }, targets)).toBe(true);
   });
 
+  // Purpose (review of PR 1629, E1): a patch naming a spell that is gone is the GM's alone, as nothing is left to say
+  // which of its fields were secret; one naming a spell still there, or no spell by id, is everyone's.
+  it('a patch naming an entry that is gone is the GM’s; one whose entry is there is everyone’s', () => {
+    const facing = playerFacingEntry as (kind: string, data: unknown, targets?: unknown) => boolean;
+    const targets = { itemReadable: () => true, hiddenKeys: () => [] as string[], namesUnknownTarget: (match: { ids: string[] }) => match.ids.includes('pike-call') };
+    const on = (ids?: string[]) => facing('patch', { match: { kind: 'spell', ...(ids ? { ids } : {}) }, change: { notes: 'It calls pike' } }, targets);
+    expect(on(['pike-call'])).toBe(false);
+    expect(on(['reed-light', 'pike-call'])).toBe(false);
+    expect(on(['reed-light'])).toBe(true);
+    expect(on()).toBe(true);
+  });
+
   // Purpose (G-70): when a matched item hides one labelled field ("fields.Where"), a patch changing that field, or the
   // whole fields block, is the GM's; a patch on another of its fields still reaches players.
   it('a patch on the one hidden field of an item is the GM’s; one on another of its fields is everyone’s', () => {
