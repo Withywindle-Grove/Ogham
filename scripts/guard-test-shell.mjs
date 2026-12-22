@@ -97,7 +97,7 @@ function isTestFrom(word, bases, world) {
 /** The test files git tracks under the folder a word names (a trailing `/*` read as the folder), from the top. */
 function testsUnder(word, bases, world) {
   const path = pathOf(word).replace(/(?:^|\/)\*+$/, '') || '.';
-  return [...new Set(bases.flatMap((base) => world.filesUnder?.(resolve(base, path)) ?? []))].filter(isTestFile);
+  return [...new Set(bases.flatMap((base) => world.filesUnder?.(resolve(base, path), bases) ?? []))].filter(isTestFile);
 }
 
 /** The segments of a command, split at `;`, `&&`, `||`, `|` and new lines, outside quotes. */
@@ -283,8 +283,8 @@ function verbWrites(command, w, verb, world, context) {
   if (sub === 'rm') {
     const free = command === 'rm' && context.shape?.verb === 'rm';
     if (!rest.filter(isTest).every((word) => isDeadWord(word, world) || (free && isUnheldWord(word, world)))) return true;
-    // A folder's test files (#1580): plain `rm` takes a folder only with -r, or its files by `*`.
-    const deep = flags.some((f) => /^-[a-z]*r/i.test(f) || f === '--recursive') || paths.some((word) => /(?:^|[\\/])\*$/.test(word));
+    // A folder's test files (#1580): plain `rm` takes a folder only with -r, or its files by a wildcard.
+    const deep = flags.some((f) => /^-[a-z]*r/i.test(f) || f === '--recursive') || paths.some((word) => /[*?[]/.test(word));
     if (command === 'rm' && !deep) return false;
     return paths.filter((word) => !isTest(word)).some((word) =>
       testsUnder(word, bases, world).some((file) => !isDeadWord(resolve(world.top?.(resolve(bases[0], pathOf(word))) ?? bases[0], file), world)));

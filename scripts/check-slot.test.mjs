@@ -177,14 +177,16 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     }
   });
 
-  // The other side: the bare command still ends a half-done merge on a red tip.
-  it('lets git merge --abort through on a red tip', () => {
+  // The other side: the bare command still ends or continues a half-done merge on a red tip.
+  it.each(['--abort', '--continue', '--quit'])('lets the bare git merge %s through on a red tip', (word) => {
     const { git, run, runs } = withTip('failure');
+    git('config', 'core.editor', 'true');
     git('merge', '--no-ff', '--no-commit', '-q', 'side');
-    const result = run('git', 'merge', '--abort');
+    const result = run('git', 'merge', word);
     rmSync(runs, { force: true });
     expect(result.status).toBe(0);
-    expect(git('status', '--porcelain', '--untracked-files=no')).toBe('');
+    expect(result.stdout).not.toContain('database: failure');
+    expect(spawnSync('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: join(root, 'repo') }).status).not.toBe(0);
   });
 
   // #1713: with git's own options first, neither the hooks check nor the tip check saw the merge; `-c` can also turn

@@ -1,6 +1,7 @@
 // What the test-file shell guard (scripts/guard-test-shell.mjs) asks of the disk and of git, and how a test file's folder
 // group and ending are read.
 import { dirname, relative, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { canonicalPath, isTestFile, runGit } from './guard-tests.mjs';
 
@@ -32,7 +33,7 @@ function topOf(path, git) {
  * What the guard asks of the disk and of git, for paths read from `cwd`. Each git answer is undefined when git can't
  * give one. `git(args, cwd)` runs git (runGit: GIT_* variables left out).
  */
-export function realWorld(cwd = process.cwd(), git = runGit) {
+export function realWorld(cwd = process.cwd(), git = runGit, temp = tmpdir()) {
   const repoPath = (path) => {
     const top = topOf(path, git);
     if (!top) return undefined;
@@ -102,11 +103,13 @@ export function realWorld(cwd = process.cwd(), git = runGit) {
     tracked: (path) => ask(path, ['ls-files', '-z'], (out) => out !== ''),
     committed: (path) => ask(path, ['log', '--all', '-1', '--format=%H'], (out) => out.trim() !== ''),
     // The files git tracks under a folder, from the top. While a test file HEAD holds is gone from disk, the untracked
-    // ones too: one of them may be that test, moved and unstaged (review of PR 1704, nit 4). The whole repository only
-    // when it is the one the command runs in: a throwaway clone elsewhere may go.
-    filesUnder: (path) => {
+    // ones too: one of them may be that test, moved and unstaged (review of PR 1704, nit 4). A whole repository in the
+    // system's temporary folder may go, a throwaway clone, unless the command runs in it (`bases`: the folders it may).
+    filesUnder: (path, bases = [cwd]) => {
       const top = topOf(resolve(path, 'x'), git);
-      if (!top || (top === resolve(path) && top !== topOf(resolve(cwd, 'x'), git))) return undefined;
+      if (!top) return undefined;
+      const throwaway = !relative(temp, top).startsWith('..') && !bases.some((base) => topOf(resolve(base, 'x'), git) === top);
+      if (top === resolve(path) && throwaway) return undefined;
       const all = (missing(path) ?? []).some((file) => isTestFile(file)) ? ['--cached', '--others', '--exclude-standard'] : ['--cached'];
       try {
         return git(['ls-files', '-z', ...all, '--', `:(top,icase)${relative(top, path).replace(/\\/g, '/')}`], top).split('\0').filter(Boolean);

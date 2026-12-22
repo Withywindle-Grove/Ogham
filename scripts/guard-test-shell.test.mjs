@@ -600,6 +600,16 @@ describe('the test files by shell guard', () => {
       git('clone', '-q', dir, clone);
       expect(real(`rm -rf ${clone}`)).toBeNull();
       rmSync(clone, { recursive: true, force: true });
+      // Second review, nit 3: a session that starts outside the repository; `/no-temp` stands for the temporary folder.
+      const outside = (command, temp) => decide({ tool_name: 'Bash', tool_input: { command } }, realWorld(tmpdir(), undefined, temp));
+      expect(outside(`cd ${dir} && git rm -r .`)).toBe(MESSAGE);
+      expect(outside(`git -C ${dir} rm -r .`)).toBe(MESSAGE);
+      expect(outside(`rm -rf ${dir}/*`, '/no-temp')).toBe(MESSAGE);
+      expect(outside(`rm -rf ${dir}`)).toBeNull();
+      // Nit 2: a wildcard is read as git reads it, with no -r.
+      expect(real('rm src/log/*.ts')).toBe(MESSAGE);
+      expect(real('rm src/log/a*')).toBe(MESSAGE);
+      expect(real('rm src/log/*.snap')).toBeNull();
       mkdirSync(join(dir, 'src/new'));
       writeFileSync(join(dir, 'src/new/try.test.ts'), "it('try', () => {});\n");
       expect(real('rm -r src/new')).toBeNull();
