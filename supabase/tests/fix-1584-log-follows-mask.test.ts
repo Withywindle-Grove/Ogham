@@ -17,6 +17,8 @@
 //   - As a player, not allowed: the log line of a patch deleted after the secret condition it names (#1725); a patch
 //     deleted while its open condition is still there is announced.
 //   - As a player, not allowed: the log line of a patch deleted after the entry whose hidden field it changes.
+//   - As a player, not allowed: the row of a patch whose target entry is gone, in the library table or through the
+//     campaign's library (review of PR 1629, E1); the GM reads it in both.
 //   Pack Updates
 //   - As a player, not allowed: the players' line names no masked item an Update adds, changes or removes; the GM's line
 //     names them all.
@@ -246,6 +248,36 @@ describe('homebrew: a masked item’s log lines are the GM’s', () => {
     await dropEntry('patch', 'eel-call-mark');
     expect((await linesHolding(world.gm, 'pikeward-secret')).map((line) => line.type)).toEqual(['homebrew.save', 'homebrew.delete']);
     expect(await playerReads('pikeward-secret')).toEqual([]);
+  });
+
+  /** A homebrew spell and a homebrew condition, each with a hidden part and a patch on it; then the spell and the condition are deleted, the patches kept. */
+  async function patchesLeftBehind(spell: string, condition: string) {
+    const entry = (kind: 'spell' | 'condition' | 'patch', data: Fields) => ok(as(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind, data }));
+    await entry('spell', { id: spell, name: 'Pike call', notes: 'It calls pike', gmOnly: ['notes'] });
+    await entry('patch', { id: `${spell}-mark`, name: 'A mark', match: { kind: 'spell', ids: [spell] }, change: { notes: 'gillward-secret' } });
+    await entry('condition', { id: condition, name: 'Fen keening', appearsAs: 'Restless', gmOnly: ['name'] });
+    await entry('patch', { id: `${condition}-mark`, name: 'A mark', match: { kind: 'condition', ids: [condition] }, change: { icon: '☽' } });
+    await ok(as(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind: 'spell', packEntryId: spell }));
+    await dropEntry('condition', condition);
+    return [`${condition}-mark`, `${spell}-mark`];
+  }
+
+  it('#1629-E1:a patch whose target entry is gone, read from the library table', async () => {
+    const marks = await patchesLeftBehind('pike-call', 'fen-keening');
+    const read = async (person: Person) => must(await person.db.from('library_entries').select('pack_entry_id').in('pack_entry_id', marks).order('pack_entry_id')).map((row) => row.pack_entry_id);
+    expect(await read(world.gm)).toEqual(marks);
+    expect({ playerA: await read(world.playerA), playerB: await read(world.playerB) }).toEqual({ playerA: [], playerB: [] });
+  });
+
+  it('#1629-E1:a patch whose target entry is gone, read through the campaign’s library', async () => {
+    const marks = await patchesLeftBehind('perch-call', 'fen-wailing');
+    const read = async (person: Person) =>
+      (must(await person.db.rpc('campaign_library', { campaign: world.campaignId })) as { pack_entry_id: string }[])
+        .map((row) => row.pack_entry_id)
+        .filter((id) => marks.includes(id))
+        .sort();
+    expect(await read(world.gm)).toEqual(marks);
+    expect({ playerA: await read(world.playerA), playerB: await read(world.playerB) }).toEqual({ playerA: [], playerB: [] });
   });
 
   it('a patch deleted while the open condition it names is still there is announced', async () => {
