@@ -2,7 +2,8 @@
 // entries a JSON pack gives. Deterministic, no AI. Lenient on format (key case, extra spaces, trailing
 // punctuation, units written after numbers); strict on meaning (no guessing synonyms). Anything it doesn't
 // understand is listed as a warning, never dropped silently; unknown keys on a stat block become its stats.
-import { readPackJson, type ReadResult } from './packFile.ts';
+import { readPackJson, unknownPart, type ReadResult } from './packFile.ts';
+import { FORBIDDEN_STEPS } from './patchPath.ts';
 import { BRAND } from '../../brand.ts';
 
 /** "## <kind>: <name>" kinds, and the part of a pack file each becomes. */
@@ -69,7 +70,7 @@ export function readPackMarkdown(text: string): ReadResult {
     const heading = /^##\s*([a-z]+)\s*:\s*(.+?)\s*$/i.exec(line);
     if (heading) {
       const kind = heading[1]!.toLowerCase();
-      if (kind in KINDS) {
+      if (Object.hasOwn(KINDS, kind)) {
         current = { kind: kind as Kind, name: heading[2]!, pairs: [], rows: [], notes: [] };
         sections.push(current);
         skipping = false;
@@ -117,7 +118,8 @@ export function readPackMarkdown(text: string): ReadResult {
 
   const read = readPackJson(JSON.stringify(file));
   if (!read.ok) return read.message === 'The pack has no entries to import.' ? read : { ok: false, message: read.message };
-  read.pack.warnings.unshift(...warnings);
+  // An inherited name both readers left out is said once (#1599).
+  read.pack.warnings.unshift(...warnings.filter((w) => !read.pack.warnings.includes(w)));
   return read;
 }
 
@@ -155,7 +157,7 @@ function build(section: Section, warnings: string[]): Record<string, unknown> {
       case 'light':
         if (key === 'duration') {
           const got = amount(value);
-          const unit = got ? TIME_UNITS[got.unit] : undefined;
+          const unit = got && Object.hasOwn(TIME_UNITS, got.unit) ? TIME_UNITS[got.unit] : undefined;
           if (!got || !unit) notUnderstood(key, value, 'needs a number and a unit, like "6 turns"');
           else Object.assign(data, { duration: got.n, unit });
         } else if (key === 'radius') data.radius = cleanValue(value);
@@ -178,6 +180,10 @@ function build(section: Section, warnings: string[]): Record<string, unknown> {
           if (hp) Object.assign(data, { hp: hp[1], hpAverage: Number(hp[2]) });
           else data.hp = cleanValue(value);
         } else if (key === 'tags') data.tags = value.split(',').map((tag) => tag.trim()).filter(Boolean);
+        // A name every object inherits is never a stat (#1599): "__proto__" would be lost here with no word.
+        else if ((FORBIDDEN_STEPS as readonly string[]).includes(rawKey)) {
+          if (!warnings.includes(unknownPart(rawKey))) warnings.push(unknownPart(rawKey));
+        }
         // Any other key is one of the creature's stats, as written.
         else ((data.fields ??= {}) as Record<string, string>)[rawKey] = cleanValue(value);
         break;

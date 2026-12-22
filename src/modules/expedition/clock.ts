@@ -76,7 +76,7 @@ export function timeUnits(lengths: ClockTime, extra: readonly TimeExtra[] = []):
     // A part of the day (M5b step 6a, ST1; 07 a town mode's `step: { unit: "partOfDay" }`): a third of the day.
     partOfDay: day / 3,
   };
-  for (const e of extra) if (!(e.id in units)) units[e.id] = e.seconds;
+  for (const e of extra) if (!Object.hasOwn(units, e.id)) units[e.id] = e.seconds;
   return units;
 }
 

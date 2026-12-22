@@ -127,7 +127,7 @@ function treasureWeightNotes(file) {
     const weights = isObject(rules.encumbrance) && isObject(rules.encumbrance.treasureWeights) ? rules.encumbrance.treasureWeights : null;
     if (!weights) continue;
     const lacking = new Map();
-    for (const item of placed.filter((i) => !(i.category in weights) && i.treasure !== true)) lacking.set(item.category, [...(lacking.get(item.category) ?? []), item]);
+    for (const item of placed.filter((i) => !Object.hasOwn(weights, i.category) && i.treasure !== true)) lacking.set(item.category, [...(lacking.get(item.category) ?? []), item]);
     for (const [category, found] of lacking) {
       notes.push(
         `rulesSets: "${label(rules)}": encumbrance.treasureWeights has no "${category}", but the pack places items of that category as treasure (${found.map((i) => (isText(i.name) ? i.name : i.id)).join(', ')}); the app won't count them as treasure. Name the category there, or give each item "treasure": true.`,

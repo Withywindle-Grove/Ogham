@@ -31,6 +31,12 @@ describe('equip checks on magic armour with a base to choose', () => {
     expect(equipCheckWith(context([]), mistMail(null), []).blocked).toEqual(["Bog mage can't use Mist mail."]);
   });
 
+  // Purpose: an item already on, in a slot named like something every object inherits, is still found in the way (#1599).
+  it('finds the item on in a slot named "constructor"', () => {
+    const on = { ...mistMail(null), id: 'line-2', equipped: true, details: { slot: 'constructor' } } as InventoryLine;
+    expect(Object.keys(equipCheckWith(null, mistMail(null), [on]).equipped)).toEqual(['constructor']);
+  });
+
   // Purpose: with a base chosen, the class's armour types are checked against that base.
   it('checks the chosen base against the class', () => {
     expect(equipCheckWith(context(['quilted']), mistMail('quilted-coat'), []).blocked).toEqual([]);
