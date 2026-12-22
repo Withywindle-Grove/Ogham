@@ -13,6 +13,10 @@ on:
         required: true
         type: string
 
+# What a job gets when it names no permissions of its own (#1598): its token can only read the code.
+permissions:
+  contents: read
+
 jobs:
   # Names the machines for this whole run (scripts/ci-pick-runner.mjs): always GitHub's, since the PC runners were
   # retired for good (2026-12-02). Every other job reads its answer.
@@ -26,11 +30,12 @@ jobs:
     steps:
       # Its own folder (19 Nov 2026): on the PC a reused folder kept this one-file checkout's sparse setting, and the
       # next job's full checkout came out almost empty (.nvmrc and scripts/ci-jobs.mjs missing, every job failed).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .pick
           sparse-checkout: scripts/ci-pick-runner.mjs
           sparse-checkout-cone-mode: false
+          persist-credentials: false
       - id: pick
         run: |
           set -o pipefail
@@ -44,10 +49,11 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 0
+          # Keeps its token, the only checkout that does: the last step pushes the draft's branch with it.
       - name: List the pull requests merged since the last tag
         id: since
         env:
@@ -65,7 +71,7 @@ jobs:
           echo "date=$(date +'%B %-d, %Y')" >> "$GITHUB_OUTPUT"
       - name: Draft the entry
         id: draft
-        uses: anthropics/claude-code-action@v1.0.290
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
