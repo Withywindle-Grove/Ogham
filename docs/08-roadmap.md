@@ -30,7 +30,7 @@ The tables below are the plan of early November 2026. Since 27 November the work
 | Not built: spell books and spell effects on the Magic tab; encumbrance and item condition on the Pack tab | `specs/magic-tab-spell-books.md`, `magic-tab-spell-effects.md`, `pack-tab-encumbrance.md`, `pack-tab-item-condition.md` |
 | Not built: the caller's path on the dungeon map | #961 |
 | Not built: start-up straight into the last campaign | #895 |
-| Planned, not built: the new Scene and its pack format | `specs/pack-format-for-the-scene.md`, `intents/2026-12-21-scene-build.md` |
+| Planned, not built: the new Scene and its pack format | `specs/scene-build.md`, `specs/scene-advance.md`, `specs/pack-format-for-the-scene.md` |
 | Not built: the fight screens (below), money (M7b), titles and votes (M8) | the rows below |
 
 Table test 1 is replaced by live play sessions (`09b`, 2026-11-11); its plan is history (`archive/table-test-1.md`).
