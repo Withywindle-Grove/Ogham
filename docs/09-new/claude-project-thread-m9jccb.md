@@ -1,1 +1,0 @@
-- 2026-12-22 — [process] The function-lineage check reads a `// mirrors:` line the same with Windows line endings (`readMarkers`, `scripts/check-function-lineage.mjs`) — technical (Claude); the marker check (#1546) split on `\n` only, so on the PC every marker in `src/testing/` failed and no commit could pass there, while CI was green (found building #1586)

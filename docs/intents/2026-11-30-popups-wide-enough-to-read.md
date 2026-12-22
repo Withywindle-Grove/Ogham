@@ -1,6 +1,6 @@
 # Intent: pop-ups wide enough to read
 
-Author: Francis · Date: 2026-11-30 · Status: accepted
+Author: Francis · Date: 2026-11-30 · Status: done (pull request 333); accepted
 
 ## Problem
 Pop-ups that hold reading text are too narrow on a tablet and on a desktop. Most of the screen stays empty while the text runs down a thin column. Francis, 30 Nov, after a picture of a rule's ⓘ pop-up on the campaign's Rules tab (one optional rule's text and a bullet per choice, about 440 px wide on a wide screen):

@@ -15,7 +15,13 @@
 //     file (the brief names one beside the loop's notes, `scratch/<loop>/pr-<n>-body.md`); with none it is
 //     `test-results/review/pr-<n>-body.md` under the folder it runs in (ignored by git). It is written before the range,
 //     so exit 2 has it too.
-// Exit 0: the range printed (it may hold no commit: the review covers the head).
+// The text behind its head (visual reworks retro of 21 Dec 2026, finding 2: in 6 of 14 pull requests the second review
+// had an Important finding for old text): after the range, it looks in the live text for the head's sha, 8 characters
+// or more. The head is the pull request's own newest commit: a merge of the base branch or CI's redraw commit on top of
+// it needs no new text (the text may name either). When nothing but those came after the last `Reviewed:` head, there
+// is nothing to name.
+// Exit 0: the range printed (it may hold no commit: the review covers the head), and the text names the head.
+// Exit 1: the range printed, but the text does not name the head: update the text before the review.
 // Exit 2: no `Reviewed:` line names a commit in the head's history; the whole pull request is the range.
 // Exit 3: it could not read GitHub or git.
 // OGHAM_REVIEW_DELTA_DATA (for testing only): a JSON file read in place of GitHub, `{ "head": "<sha>", "base": "<ref>",
@@ -52,6 +58,38 @@ export function deltaCommits(cwd, { head, reviewed, reviewedShas = [], base }) {
       const [sha, parents, ...subject] = line.split('\t');
       return { sha, subject: subject.join('\t'), merge: parents.trim().split(/\s+/).length > 1 };
     });
+}
+
+/** The subject and author of the commit CI's redraw job makes (.github/workflows/check.yml, "Commit the redraws"). */
+export const REDRAW_SUBJECT = 'Redraw the announced gallery pictures';
+export const REDRAW_AUTHOR = 'github-actions[bot]';
+
+/** Whether a commit is the one CI's redraw job makes. */
+const isRedraw = (cwd, sha) => git(cwd, 'show', '--no-patch', '--format=%an%x09%s', sha) === `${REDRAW_AUTHOR}\t${REDRAW_SUBJECT}`;
+
+/**
+ * The shas the pull request's text may name as its head, newest first: `head`, and while the commit is CI's redraw
+ * commit or a merge that brings in only commits of `base` and redraws, the one under it. The last is the pull
+ * request's own newest commit. Empty when that walk reaches a commit `reviewed` holds: nothing of the pull request's
+ * own came after the review.
+ */
+export function headsToName(cwd, { head, reviewed, base }) {
+  const reaches = (from, sha) => git(cwd, 'rev-list', '--max-count=1', sha, `^${from}`) === '';
+  const notBase = base && isCommit(cwd, base) ? [`^${base}`] : [];
+  const heads = [];
+  for (let sha = head; !reaches(reviewed, sha); ) {
+    heads.push(sha);
+    const [first, ...merged] = git(cwd, 'show', '--no-patch', '--format=%P', sha).split(' ');
+    const brought = merged.length ? git(cwd, 'rev-list', ...merged, `^${first}`, ...notBase).split('\n').filter(Boolean) : [sha];
+    if (!brought.every((c) => isRedraw(cwd, c))) return heads;
+    sha = first;
+  }
+  return [];
+}
+
+/** Whether a text names one of the commits: a word of 8 to 40 hex characters that one of the shas starts with. */
+export function namesOne(text, shas) {
+  return (text.match(/\b[0-9a-f]{8,40}\b/g) ?? []).some((word) => shas.some((sha) => sha.startsWith(word)));
 }
 
 function gh(apiPath) {
@@ -138,6 +176,13 @@ export function run(argv, { cwd = process.cwd(), env = process.env, log = consol
     }
     log(`  ${commits.length} commit(s) in it that no earlier range holds, oldest first:`);
     for (const c of commits) log(`  ${c.sha.slice(0, 8)} ${c.subject}${c.merge ? `  (a merge: read it with git show --remerge-diff ${c.sha.slice(0, 8)})` : ''}`);
+    const heads = headsToName(cwd, { head, reviewed: last.sha, base: read.base });
+    if (heads.length && !namesOne(read.body ?? '', heads)) {
+      log(`review:delta: #${n}: the text does not name the head ${heads.at(-1).slice(0, 8)}: update it before the review`);
+      if (heads.length > 1) log(`  (the pull request's own newest commit; only merges of ${read.base} and CI's redraws came after it)`);
+      log(`  (head, pictures, Screens affected, departures: .claude/agents/driver.md, The fix worker's brief), then run this again.`);
+      return 1;
+    }
     return 0;
   } catch (e) {
     log(`review:delta: #${n}: not read. git could not read the commits: ${(e.stderr?.toString() || e.message).trim().split('\n')[0]}`);

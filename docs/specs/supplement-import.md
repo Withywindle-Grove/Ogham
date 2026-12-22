@@ -1,5 +1,5 @@
 ---
-status: ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–#321 (B), #322–#329 (C). Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seam approved by Francis, 2026-11-30 ("yes"): seam 2 (the database tests on the TEST project), with seam 1's reader tests for the pure parts
+status: built, merged 2026-12-03 (PR #393). Ruled at sitting B, 2026-11-30 ("yes"); tickets #302–#313 (A), #314–#321 (B), #322–#329 (C). Written by the designer from Francis's `/to-spec` of 2026-11-30. The test seam approved by Francis, 2026-11-30 ("yes"): seam 2 (the database tests on the TEST project), with seam 1's reader tests for the pure parts
 loop: 7, spec B of three (sp-19): A `docs/specs/supplement-format.md`; B import and update; C `docs/specs/supplement-switches.md`
 rulings: docs/design/rulings/loop7-supplement-packs-2026-11-30.md (sp-7, sp-16's F4 and F4/I3, sp-17, sp-18, sp-19; its "36 pain items mapped"). `meta.replaces` as built (07, ruled 2026-10-30); of-14 (a patch's removed entry shown "Off")
 intents: docs/intents/2026-11-30-supplement-packs.md (accepted 2026-11-30)

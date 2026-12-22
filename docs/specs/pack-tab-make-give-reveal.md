@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the second of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed and sitting B is ruled (Further Notes); the spec is final
+status: built, merged to `main` 2026-12-20 as 9c34e6cc (PR #1060; tickets #1031 to #1036, #1061, #1066). Send back's word is built in the database only: #1455, open. Departures: see "Built, with departures" at the foot. Written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the second of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed and sitting B is ruled (Further Notes); the spec is final
 loop: the Pack tab, loop 10b of four (pt-2): make, give, reveal, divide and the purse. Before it 10a the tab, lists and rules; after it 10c encumbrance in detail, 10d item condition
 parent: #1012
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1, pt-10, pt-25, pt-30, pt-38, pt-39, pt-46, pt-48 (⚑ 5, ⚑ 6), pt-53). Read with them: K22 (the Reveal pop-up, k22-4), pk-2, pk-3 (Take from the stash), the one-off rulings of 2026-10-23 and 2026-10-24 (a player's one-off waits for the GM; the GM may edit it first), the deletion exceptions (09, Standing rulings), ds-2 (the eye toggle), mt-37 (the plain ✕)
@@ -174,3 +174,28 @@ A player who finds a thing no pack has must go through Add item's search to a sm
 **Order** (for `/to-tickets`): the database steps first (Home One: Divide, hide again), then the readers (form, spark, reveal rows, division), then the make sheet and the GM's sheet, then the spark's readers, then the eye rows, then Divide. It waits for spec 10a's button group and tiles on the integration branch.
 
 **Fragile.** `markerOf` is read on five screens; `RevealPopup` on three. The tickets that change them list every moved picture.
+
+## Built, with departures
+
+PR #1060, merged to `main` 2026-12-20 as 9c34e6cc. Eleven migrations, `20261211000000` to `20261220100000`. Where a row differs from the text above, the row is what the app does.
+
+| Spec line | Built as | Where |
+|---|---|---|
+| **Send back** "(an optional word)"; its player sees it once in a toast (B1) | **Not built in the app** (#1455). The database is ready: `decline_item` takes the word and keeps it apart, for the line's player and the GM. The sheet's Send back is the built Decline, with no word | `supabase/migrations/20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql:604`, `:648`, `src/modules/inventory/inventory.ts:811` |
+| **Value** (B2) | Kept on the thing as `madeValue`, never `value`, so no price or total reads it; no Value field where the setting names no coin | `src/modules/inventory/makeItem.ts:111`, `:154` |
+| 85-D1: Type in one row | Two rows of three on a tablet | `src/app/MakeItemSheet.tsx:72` |
+| "Send to the GM (the accent)" | Only where the thing waits; the GM, and a player whose campaign asks no approval, read "Add" | `src/app/MakeItemSheet.tsx:226` |
+| Offline | Send does not queue: it stays a button and says why it waits | `src/app/PackAddItem.tsx:150` |
+| 85-D2: the facts line | Rows of a label and its value. "Also add to the campaign homebrew" stands in the sheet | `src/app/MadeThingSheet.tsx:138` |
+| **A hidden magic item** (pt-25) | Its category is hidden too: a player's device holds the face's ("magic-ring" reads "ring") until "It is magic" is told | `supabase/migrations/20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql:52` |
+| The same: "as any plain thing" | Any unidentified thing, plain or magic, says no type to a player and stands under "Other things" | `src/modules/inventory/packView.ts:115`, `src/app/PackTabList.tsx:30` |
+| The spark "on every list it is in" | Not on the Equipment lists: they list the packs' entries, not a held thing. "Magic" stays in words beside the spark | `src/ui/parts.tsx:598`, `src/modules/inventory/packView.ts:99` |
+| The reveal: "with Undo in the toast" | No toast: the eye glows once, a second tap turns it back, and the log keeps the Undo | `src/app/RevealEyeRows.tsx:40` |
+| The reveal: other pop-ups stay | The item's Reveal pop-up is gone, and "Tell them everything" with it; the GM's view as the player has the same eye rows | `src/app/ItemSheet.tsx:379` |
+| B3: a told fact hidden again | `inventory.untell`. While the hide stands, the log lines that told it are the GM's alone (`private.gm_only_event`) | `src/modules/inventory/inventory.ts:1074`, `supabase/migrations/20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql:712` |
+| Undo of a give, after a stack is split | Refused once the stack's face has changed since the split, for the GM too; a player's Undo is refused when a line of it is now the GM's | `supabase/migrations/20261220100000_pack10b_fix5_1034_split_stack_changed.sql:32`, `:72`, `supabase/migrations/20261220090000_pack10b_fix4_1034_undone_split_and_partial_undo.sql:67` |
+| **Divide the stash**: from the stash's screen | In its foot, beside Put in. The groups show full names | `src/app/StashScreen.tsx:342`, `src/app/DivideSheet.tsx:130` |
+| Divide puts each share in each purse "through the built purse commands" | One command, `stash.divide`, and one database step with one Undo; a thing given does not join a same-name stack | `src/modules/inventory/stashDivide.ts:51`, `supabase/migrations/20261211000000_mg1_1031_divide_and_hide_again.sql:52`, `:243` |
+| 85-D1 and 85-E1: the plain face | Both sheets keep the Pack's book type (Francis, 20 Dec) | `src/app/MakeItemSheet.tsx`, `src/app/DivideSheet.tsx` |
+
+Sitting C (Francis, 20 Dec) kept the rest as built. Decisions: `docs/09-decisions-log.md`, 2026-12-10 to 2026-12-20 (search MG-1 to MG-6 and "PR 1060").
