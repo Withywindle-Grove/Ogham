@@ -2,7 +2,7 @@
 status: absorbed
 milestone: the Scene build (the last pictures of dungeon movement and traps)
 absorbed-into: docs/specs/scene-build.md (SB8, SB20, SB21, SB23, SB24), 2026-12-22
-supersedes: "their screens wait for his yes" in docs/design/rulings/scene-dungeon-movement-2026-12-22.md and docs/design/rulings/scene-traps-2026-12-22.md (97-G70 excepted)
+supersedes: "their screens wait for his yes" in docs/design/rulings/scene-dungeon-movement-2026-12-22.md and docs/design/rulings/scene-traps-2026-12-22.md, and "waits for his yes" (97-G77) in docs/design/rulings/scene-gm-status-2026-12-22.md; for 97-G70 and 97-G77 by the driver's call, not by a yes (Not ruled, below)
 ---
 
 # The last pictures of dungeon movement and traps (2026-12-22)
@@ -24,4 +24,4 @@ Claude approved the phone frames the same day, by eye and by measured targets; t
 
 ## Not ruled
 
-What Claude decided to finish these rulings stands in the spec, "Readings on traps", 12 and 13, and as "Claude's" in SB20 and SB21. 97-G70, the underlined name in the place's text, has no yes of its own; the spec, "The pictures", says how it is built.
+What Claude decided to finish these rulings stands in the spec, "Readings on traps", 12 and 13, and as "Claude's" in SB20 and SB21. 97-G70, the underlined name in the place's text, and 97-G77, how the status list opens, have no yes of their own. The driver lets both be built; the spec, "Readings on traps", The pictures, says how, and Francis sees them first at sitting C.
