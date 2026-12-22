@@ -131,7 +131,9 @@ describe('the test files by shell guard', () => {
       '/w/scripts/tool.mjs': "import { writeFileSync } from 'node:fs';\nwriteFileSync('tests/layout/x.spec.ts', '');\n",
       '/w/docs.mjs': "import { writeFileSync } from 'node:fs';\nwriteFileSync('docs/notes.md', 'x');\n",
     };
-    const world = { cwd: '/w', exists: (path) => path in files, read: (path) => files[path], tracked: (path) => path === '/w/scripts/tool.mjs' };
+    // The guard asks for a file by its resolved path, which on Windows has a drive letter and backslashes (#1708).
+    const onDisk = new Map(Object.entries(files).map(([path, text]) => [resolve(path), text]));
+    const world = { cwd: '/w', exists: (path) => onDisk.has(path), read: (path) => onDisk.get(path), tracked: (path) => path === resolve('/w/scripts/tool.mjs') };
     const at = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, world);
 
     it.each([

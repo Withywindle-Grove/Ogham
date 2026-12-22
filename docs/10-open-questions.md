@@ -8,7 +8,10 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 5. ⚑ Inscription-style display face for the wordmark and loading screen (yes or no).
 
 **Rest in a settlement** (`specs/town-settlement.md`, SM12; ts-61)
-- ⚑ How a rest applies the setting pack's healing rule in parts of the day: how many parts make the rest the pack asks for, and what interrupts it. Its process flow comes before any screen.
+- ⚑ What interrupts the waking hours of a full day of rest in a settlement (a visit, a custom action, an encounter). The order is ruled: a day of rest, a full sleep, healed on waking (ts-62). The process flow comes before any screen.
+
+**Traps** (`specs/scene-build.md`, SB3; scn-14)
+- ⚑ The trap design session: how the GM springs a trap by hand on the new Scene, what the app then records, and what replaces the trap card (82-8). Process flow before screens.
 
 **The Scene, point to point** (`design/rulings/scene-point-to-point-2026-11-18.md`)
 - ⚑ **A words sweep for "piece"** (scope check; Francis, 2026-11-26, sf-24: "I don't like the term 'pieces', minimize its use"). DT1 is done in its build. Every other place the app shows the word "piece" to a person (a place's pieces, "+ Piece", "Add a piece", "Edit piece", "Remove this piece", the log's lines, the pop-ups) is listed by the builder of the sweep, with a better word each, and comes to him before any screen changes. Nothing else is changed now. `design/rulings/scene-feedback-2026-11-25.md`, sf-24 and sf-27.
