@@ -1,5 +1,5 @@
 ---
-status: building (Francis typed /implement-spec 2026-12-22 03:12 UTC)
+status: built, merged to `main` 2026-12-22 as 812989b7 (PR #1724; parent #1581). Departures: see "Built, with departures" at the foot. Written 2026-12-21 by `/to-spec`
 loop: the Scene advance in the expedition module (architecture pass 6, candidate 3)
 rulings: ap6-4, ap6-5, ap6-8 (`docs/design/rulings/arch-pass-6-2026-12-20.md`); arch1-14 (the first ticket maps the effects and changes no code); ap5-1 (the step plan, built)
 intent: docs/intents/2026-12-20-arch-scene-advance.md
@@ -119,3 +119,16 @@ When the GM taps Next turn, Advance by or Move on, one long function inside the 
 - **Order:** SA1 → SA2 → SA3 → SA5, with SA4 beside SA2 once SA1 is merged. SA4 touches `SceneTime.tsx` in one line, so it merges before SA5.
 - **Tickets, estimate:** 4 low, 5 likely, 6 high. All cloud work: no ticket needs the PC, except the WebKit run at review.
 - **Risk:** the toasts' order at the tap. SA1 exists for it.
+
+## Built, with departures
+
+PR #1724, merged to `main` 2026-12-22 as 812989b7. No migration, and nothing a person can see changed. Where a row differs from the text above, the row is what the code does.
+
+| Spec line | Built as | Where |
+|---|---|---|
+| SA1: "One test file runs the whole Scene" | Four test files, split by kind of step, with shared helpers | `src/app/sceneAdvance*.test.tsx`; `src/testing/stepRecorder.ts`, `stepScene.tsx`, `stepWorlds.ts` |
+| SA2: the callback gives the first toast's words | It gives the Undo beside them, and runs with no words for a step that shows nothing at the tap: the early Undo needs the chain before the step ends | `src/modules/expedition/stepAdvance.ts:173`, `a.sending(shownHeading === null ? null : firstWords(a.season, shownHeading), undo)` |
+| SA2: "the list of refusal words" is handed in | One text is handed in, for a clock or a step that is not read. A command's own refusal comes back with no words: the Scene's command runner says why | `src/modules/expedition/stepAdvance.ts:69`, `stepUnread: string`; `:174`, `return { result: 'refused', words: null }` |
+| SA2: three things are handed in | The screen also hands in `checkEngine` and `heading`. The night rule for a Move on's own check stays in the screen, inside `checkEngine`, so a new caller of the step brings both | `src/modules/expedition/stepAdvance.ts:106`, `:114` |
+
+**Open after this loop:** #1736, one check and not two after the party changes its way of exploring (Francis, 2026-12-22); it needs a picture first and is built with the new Scene. Two older faults, unchanged here: #1706 and #1707.
