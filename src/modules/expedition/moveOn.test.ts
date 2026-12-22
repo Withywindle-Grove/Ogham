@@ -100,6 +100,18 @@ describe('the check a move asks for', () => {
     expect(throughCheckOf([quay], 'pack-reed', 'quay', [])).toBeNull();
   });
 
+  // Purpose (#1663; SB8): with the Region's Encounters switch off a move asks for no check, neither the place's own nor
+  // the setting's, and a crossing lends no chance; a narrower "on" brings the place's back.
+  it('is none where encounters are switched off up the chain', () => {
+    const noEncounters: RuleSwitch = { packId: 'pack-reed', entryId: 'harbour', ruleId: 'encounters', which: 'encounters', value: false };
+    const here = chainOf(ALL, 'pack-reed', 'jetty');
+    expect(moveCheckOf(placeCheckOf(here, [noEncounters]), setting)).toBeNull();
+    expect(moveCheckOf(placeCheckOf([entry('dune', 'The dune')], [{ ...noEncounters, entryId: 'dune' }]), setting)).toBeNull();
+    expect(throughCheckOf(ALL, 'pack-reed', 'breakwater', [])).not.toBeNull();
+    expect(throughCheckOf(ALL, 'pack-reed', 'breakwater', [noEncounters])).toBeNull();
+    expect(moveCheckOf(placeCheckOf(here, [noEncounters, { ...noEncounters, entryId: 'jetty', value: true }]), setting)).toEqual({ name: 'Encounter check', chance: { die: 'd6', on: [1] } });
+  });
+
   // Purpose (B9; p2p-19, page 24 WY1a): a place's check with a table and no chance is a roll on that table, so the Move
   // sheet's last line reads "a roll on Encounters in the harbour." by the table's own name; a check with a chance, or
   // a table the caller can't name, keeps today's words.

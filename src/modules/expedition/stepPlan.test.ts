@@ -120,6 +120,21 @@ describe('the step plan: an advance', () => {
     expect(plan.readsTravelDays).toBe(true);
   });
 
+  // Purpose (#1663; SB8): with resting switched off where the party is, the same step applies no rest, not even a forced
+  // march's; one a person called is still applied.
+  it('applies no rest while resting is off, except one that was called', () => {
+    const forcedDay = (group: RestFlow) =>
+      planOf(
+        stepPlan(
+          scene({ mode: wilderness, morningMode: wilderness, rest: { every: DAY }, restCondition: weary, flows: [group], groups: [{ number: 1, ids: ['ash'] }], travelRows: [{ group: 1, day: 0, forced: 1 }] }),
+          advance({ from: 0, to: DAY, title: 'Next day' }),
+        ),
+      );
+    const off: RestFlow = { ...flow(1, ['ash'], false), restingOff: true };
+    expect(forcedDay(off).rest).toBeNull();
+    expect(forcedDay({ ...off, called: { at: 0, by: null }, open: true }).rest?.actors).toEqual(['ash']);
+  });
+
   // Purpose: a move into a new day closes the evening's camps (D20) and puts the morning's camp line on the card.
   it('a camp closes at a new day, with its morning line', () => {
     const one = planOf(stepPlan(scene({ mode: wilderness, openCamps: [camp('camp-1', 1, 0)] }), advance({ from: 0, to: DAY, title: 'Next day' })));

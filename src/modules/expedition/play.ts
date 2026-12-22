@@ -16,10 +16,12 @@ import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
 import { limitedAbilities, type LimitedAbility } from '../characters/playState.ts';
 import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
+import { chooseWayInRequest } from './exploration.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
 import type { TurnClock } from './placeKnowledge.ts';
+import type { WayOfExploring } from './wayOfExploring.ts';
 import { campaignRow, resetInStep } from './townPlay.ts';
 import { advanceSentence, endDowntimeSentence, endExpeditionSentence, endSessionSentence, fullRestSentence, methodSentence, partOfDaySentence, passDowntimeSentence, safePathsSentence, safePlaceSentence, seasonNotNowSentence, sessionNumberSentence, setTimeSentence, startDowntimeSentence, startExpeditionSentence, startSessionSentence, startTimeSentence } from './clockLog.ts';
 
@@ -550,14 +552,16 @@ export function shownAgainWords(count: number): string {
  * database keeps the clock's time and who went, and the place for the GM only (DG9), and the campaign goes into
  * Adventure. A Where? visited before starts with what was shown at the end of its last visit (gp-5, "any
  * expedition"; the g2b follow-up ruled 2026-11-02): place.backAt for each group placed there, each its own request
- * (its own Verbose line and Undo), as Where now? does. A place never visited: nothing shown, no line.
+ * (its own Verbose line and Undo), as Where now? does. A place never visited: nothing shown, no line. `exploration`: the
+ * GM's way of exploring for that place (scn-9), kept in this same request, so one Undo takes both back; also for a place
+ * made at Start.
  */
 export const startExpedition = defineCommand({
   name: 'expedition.start',
   describe: startExpeditionSentence,
   // Undo marks the expedition it made undone (M5 step 5; hard rule 4); the database lists it in public.undoable_makings.
   undo: ['making'],
-  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; exploration?: WayOfExploring | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, started: Started) => expeditionRow(started),
   run: async (db, user, input): Promise<CommandResult<Started>> => {
@@ -586,6 +590,9 @@ export const startExpedition = defineCommand({
     // The expedition stands either way; a failed seeding says so rather than hiding the start.
     const notBack = (message: string) => failed<Started>(`The expedition started, but the pieces shown last time couldn't be brought back: ${message}`);
     if (visits.error) return notBack(visits.error.message);
+    // The expedition stands and its place's pieces still come back if the choice couldn't be kept; it is said at the end.
+    const startedAt = (visits.data ?? []).find((v) => v.place_id)?.place_id;
+    const chosen = input.exploration && startedAt ? await chooseWayInRequest(db, String(startedAt), input.exploration) : null;
     let backShown = 0;
     for (const visit of visits.data ?? []) {
       if (!visit.place_id) continue;
@@ -594,6 +601,7 @@ export const startExpedition = defineCommand({
       if (!back.ok) return notBack(back.message);
       backShown = Math.max(backShown, back.value);
     }
+    if (chosen && !chosen.ok) return failed(`The expedition started, but the way of exploring couldn't be kept: ${chosen.message}`);
     return ok({ ...started.value, backShown });
   },
 });

@@ -88,6 +88,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `expedition.safePaths` | simple | GM: the GM can lead the party out by safe paths | Player A: a player can't lead the party out by safe paths |
 | `expedition.safePlace` | verbose | GM: the GM can say whether the party ended somewhere safe | Player A: a player can't say whether the party ended somewhere safe |
 | `expedition.start` | simple | GM: the GM can start an expedition<br>GM: the GM can start an expedition at a place<br>GM: the GM can start an expedition at a place picked by id | Player A: a player can't start an expedition |
+| `exploration.choose` | simple | GM: the GM can choose how a place is explored | Player A: a player can't choose how a place is explored<br>Outsider: an outsider can't choose how a place is explored |
 | `field.create` | simple | GM: the GM can add a character field | Player A: a player can't add a character field |
 | `field.delete` | simple | GM: the GM can delete a field nobody has filled in | Player A: a player can't delete a field |
 | `field.reorder` | verbose | GM: the GM can reorder the fields | Player A: a player can't reorder the fields |
@@ -195,6 +196,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `purse.remove` | simple | GM: the GM can take coin out of a character's purse<br>GM: the GM can take coin out of an archived character's purse | Player B: a player can't take coin out of play from their own purse that way |
 | `purse.spend` | simple | Player A: a player can spend from their own purse | Player B: a player can't spend someone else's coin<br>GM: the GM can't spend a player's coin (the GM takes it instead)<br>Outsider: an outsider can't spend anyone's coin<br>Player A: a player can't spend from their archived character's purse |
 | `purse.take` | simple | Player A: a player can take coin from the Party stash<br>Player A: a player can take coin from a dead character's purse<br>GM: the GM can move coin from one character's purse to another's<br>GM: the GM can move coin from an archived character's purse to another character's | Player A: a player can't take coin from a living character's purse<br>Player A: a player can't take stash coin into someone else's purse<br>Outsider: an outsider can't take coin from the Party stash<br>Player A: a player can't take stash coin into their archived character's purse |
+| `region.switch` | simple | GM: the GM can turn a region's encounters off | Player B: a player can't turn a region's encounters off<br>Outsider: an outsider can't turn a region's resting off |
 | `reminder.add` | simple | GM: the GM can make a reminder | Player A: a player can't make a reminder<br>Outsider: an outsider can't make a reminder |
 | `reminder.edit` | simple | GM: the GM can change or stop a reminder | Player B: a player can't change a reminder |
 | `request.answer` | simple | GM: the GM can answer a request<br>GM: the GM can answer a secret activity with its cost | Player A: a player can't answer their own request<br>Player A: a player can't answer a secret activity |

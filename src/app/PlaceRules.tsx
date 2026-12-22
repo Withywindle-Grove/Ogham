@@ -22,7 +22,7 @@ import { whyNotUndone } from './undoWords.ts';
 import {
   GM_ONLY_RULE_WHY,
   loadRuleSwitches,
-  placeCheckOf,
+  ownCheckOf,
   placeRulesOf,
   setCheckInForce,
   setRuleEye,
@@ -361,7 +361,8 @@ export function useStandInCheck({
   // from the tapped button, else centred (page 92 part 2, 92-8; render `tip`).
   const stillSaving = (button?: Element | null) => blocked.explain('Still saving…', '', button);
 
-  const check = switches ? placeCheckOf(chain, switches) : null;
+  // The place's own check, whatever the Region's Encounters switch says: this toggle is that check's.
+  const check = switches ? ownCheckOf(chain, switches) : null;
   const standIn = check?.replaces ? check : null;
   const setting = settingCheck ? `the setting's ${settingCheck}` : "the setting's encounter check";
 

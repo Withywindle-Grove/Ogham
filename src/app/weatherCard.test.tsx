@@ -120,6 +120,26 @@ describe("the players' weather roll (M5b)", () => {
     expect(world.tables.weather_rolls.map((w) => w.undone)).toEqual([true]);
   });
 
+  // Purpose (#1663; SB1): the way of exploring decides the weather on a player's device too, by the way the database
+  // hands it: at a place the GM explores as a Dungeon no weather is due, though the expedition goes by days.
+  it('at a place explored as Wilderness a player has weather due; as a Dungeon, none', async () => {
+    const { campaign, sam } = await table();
+    const expedition = world.tables.expeditions[0]!.id;
+    const at = '2026-12-01T18:00:00Z';
+    world.tables.places.push({ id: 'place-vault', campaign_id: campaign, name: 'The Eel Vault', players_name: '', pack_id: null, pack_entry_id: null, undone: false, version: 1, created_at: at, updated_at: at });
+    world.tables.group_places.push({ id: 'visit-vault', campaign_id: campaign, expedition_id: expedition, group_number: 1, place_id: 'place-vault', shown: false, moved_on: false, undone: false, created_at: at, updated_at: at });
+    const choice = { id: 'choice-vault', campaign_id: campaign, place_id: 'place-vault', way: 'wilderness', over_mark: false, undone: false, created_at: at, updated_at: at };
+    world.tables.exploration_choices.push(choice);
+    await open(sam, 'Scene');
+    expect(await within(await card()).findByText('Weather due')).toBeTruthy();
+    cleanup();
+    choice.way = 'dungeon';
+    await open(sam, 'Scene');
+    // Its reads have come back: nothing says the weather.
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
+    expect(screen.queryByText('Weather due')).toBeNull();
+  });
+
   it("the same prompt is behind the player's \"!\"; entering there closes it, and Scene shows the result folded by the date", async () => {
     // Purpose: notices-for-the-gm (92-11): the weather due is a roll the GM asks for now, so on the player's own screen
     // it stands behind the "!" (not in the Notices box), with its box and Enter roll.

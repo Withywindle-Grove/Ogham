@@ -1,6 +1,6 @@
 // The typed scene builder (spec docs/specs/shared-scenarios.md, SC-B; ap6-2): one way in for each kind of given row a
-// scenario needs (a campaign, a character, an item, a place, a visit, a status, a file, a vote). A scenario gives only the values its rule
-// needs; the defaults below fill the rest, once, one function per kind. Only the writing differs by side: the stand-in
+// scenario needs (a campaign, a character, an item, a place, a visit, a status, a file, a vote, a way of exploring the GM
+// chose). A scenario gives only the values its rule needs; the defaults below fill the rest, once, one function per kind. Only the writing differs by side: the stand-in
 // writer (`standInWriter`, here) fills the columns the database fills itself and pushes the rows; the real writer
 // (supabase/tests/scenarios.test.ts) inserts them with the secret key and reads back the made rows, which proves the
 // default rows are a shape the database takes.
@@ -107,6 +107,11 @@ export interface SceneBuilder {
    * minutes). `secondsLeft` under 0: its time is over and nobody has asked for its end yet.
    */
   vote(caller: CharacterHandle, values: VoteValues): Promise<VoteHandle>;
+  /**
+   * The GM's way of exploring for a place as it was kept when they chose, over a mark or not: for a rule on a mark that
+   * came or went since (the app's own command reads the marks there are now).
+   */
+  wayChoice(place: PlaceHandle, values: Pick<Values<'exploration_choices'>, 'way' | 'over_mark'>): Promise<void>;
 }
 
 /** The rows each kind writes: its invented defaults, then the scenario's values. One function per kind. */
@@ -193,6 +198,9 @@ export function sceneBuilder(writer: SceneWriter, userId: (who: Who) => string):
     async status(character, values) {
       const made = await one(writer, 'character_statuses', sceneRows.status(character, values));
       return { id: String(made.id), campaignId: character.campaignId, actorId: character.id, name: String(made.name) };
+    },
+    async wayChoice(place, values) {
+      await one(writer, 'exploration_choices', { campaign_id: place.campaignId, place_id: place.id, ...values });
     },
     async vote(caller, { secondsLeft, ballots }) {
       const made = await one(writer, 'scene_votes', sceneRows.vote(caller, secondsLeft));
@@ -290,6 +298,7 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
     }),
   },
   scene_votes: { prefix: 'scene-vote', fill: (at) => ({ group_number: 1, called_by: null, state: 'open', result: null, undone: false, created_at: at, updated_at: at }) },
+  exploration_choices: { prefix: 'exploration-choice', fill: (at) => ({ way: null, over_mark: false, undone: false, created_by: null, created_at: at, updated_at: at }) },
   scene_ballots: { prefix: 'scene-ballot', fill: (at) => ({ choice: null, created_at: at, updated_at: at }) },
   assets: { prefix: 'asset', fill: (at) => ({ name: '', visibility: 'gm', visible_to: [], revealed_at: null, uploaded_by: null, created_by: null, created_at: at }) },
 };

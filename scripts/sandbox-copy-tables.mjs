@@ -47,6 +47,8 @@ export const COPY_TABLES = [
   'place_notes',
   'place_pieces',
   'place_rule_switches',
+  // M4 of the Scene build (#1663): the GM's way of exploring for a place.
+  'exploration_choices',
   'group_places',
   'piece_shows',
   'town_piece_shows',

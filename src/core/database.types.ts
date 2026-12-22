@@ -2321,6 +2321,64 @@ export type Database = {
           },
         ]
       }
+      exploration_choices: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          over_mark: boolean
+          place_id: string
+          undone: boolean
+          updated_at: string
+          way: string | null
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          over_mark?: boolean
+          place_id: string
+          undone?: boolean
+          updated_at?: string
+          way?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          over_mark?: boolean
+          place_id?: string
+          undone?: boolean
+          updated_at?: string
+          way?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exploration_choices_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exploration_choices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exploration_choices_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       field_definitions: {
         Row: {
           applies_to: string
@@ -6909,6 +6967,41 @@ export type Database = {
           seconds_left: number
           state: string
           vote_id: string
+        }[]
+      }
+      choose_exploration: {
+        Args: { place: string; way: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          over_mark: boolean
+          place_id: string
+          undone: boolean
+          updated_at: string
+          way: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "exploration_choices"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      group_exploration: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          group_number: number
+          way: string
+        }[]
+      }
+      visited_place_names: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          group_number: number
+          place_id: string
+          place_name: string
         }[]
       }
       scene_place_rows: {

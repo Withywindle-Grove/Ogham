@@ -36,6 +36,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `events` | read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `expeditions` | members read | the GM starts one | the GM changes one | — |
+| `exploration_choices` | the GM reads | — | an undo by the GM | — |
 | `field_definitions` | members read | GM adds | GM edits | GM deletes unused |
 | `finds_seen` | the character's player and the GM read | — | — | — |
 | `given_levels` | the GM and the character's owner read | — | an undo by the GM | — |

@@ -130,7 +130,8 @@ import { addPiece, backAtPlace, editPiece, editPlace, hideAllPieces, hidePiece, 
 import { addPlacePicture, setPlacePicture } from '../modules/expedition/placePicture.ts';
 import { addPlaceMap, setPlaceMap, shareMap } from '../modules/expedition/placeMap.ts';
 import { placeFromPack, type PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
-import { setCheckInForce, setRuleEye } from '../modules/expedition/placeRules.ts';
+import { chooseExploration } from '../modules/expedition/exploration.ts';
+import { setCheckInForce, setRegionSwitch, setRuleEye } from '../modules/expedition/placeRules.ts';
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
@@ -1526,6 +1527,13 @@ export const permissionCases: PermissionCase[] = [
   rule("an outsider can't share a section of a place's knowledge", 'outsider', setKnowledgeShare, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, group: 1, packId: e.packId, entryId: e.packEntryId, sectionAt: 0, share: true }; }, false),
   rule("the GM can switch a place's own check off", 'gm', setCheckInForce, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, on: false }; }, true),
   rule("a player can't switch a place's own check", 'playerB', setCheckInForce, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, on: false }; }, false),
+  // The way of exploring and the Region's two switches (M4 of the Scene build, #1663).
+  rule('the GM can choose how a place is explored', 'gm', chooseExploration, async (w) => { const { campaignId, placeId } = await w.freshIdlePlace(); return { place: { id: placeId, campaignId }, way: 'waterborne' as const }; }, true),
+  rule("a player can't choose how a place is explored", 'playerA', chooseExploration, async (w) => { const { campaignId, placeId } = await w.freshIdlePlace(); return { place: { id: placeId, campaignId }, way: 'waterborne' as const }; }, false),
+  rule("an outsider can't choose how a place is explored", 'outsider', chooseExploration, async (w) => { const { campaignId, placeId } = await w.freshIdlePlace(); return { place: { id: placeId, campaignId }, way: 'waterborne' as const }; }, false),
+  rule("the GM can turn a region's encounters off", 'gm', setRegionSwitch, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, which: 'encounters' as const, on: false }; }, true),
+  rule("a player can't turn a region's encounters off", 'playerB', setRegionSwitch, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, which: 'encounters' as const, on: false }; }, false),
+  rule("an outsider can't turn a region's resting off", 'outsider', setRegionSwitch, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, which: 'resting' as const, on: false }; }, false),
   rule('the GM can start an expedition at a place picked by id', 'gm', startExpedition, async (w) => {
     const { campaignId, placeId } = await w.freshIdlePlace();
     return { campaignId, mode: 'dungeon', placeId };

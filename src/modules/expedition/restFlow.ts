@@ -56,6 +56,8 @@ export interface RestFlow {
   stepsLeft: number;
   /** How many have answered (while open). */
   answered: number;
+  /** Resting is switched off here: only a called rest opens it. */
+  restingOff?: true;
 }
 
 /** Every group's flow: `groups` in play (each with its members), the rest rows, and the mode's rule on the clock. */
@@ -70,21 +72,23 @@ export function restFlows(input: {
   step: number;
   /** The groups that forced the march today and are in camp tonight (camp's Sleep step: "Rest due (forced march)"). */
   forcedGroups?: ReadonlySet<number>;
+  /** Resting is switched off where the party is (`regionAllows`, SB8): nothing falls due; a rest a person calls still opens. */
+  restingOff?: boolean;
 }): RestFlow[] {
   const { rests, startedAt, now, every } = input;
   const step = input.step > 0 ? input.step : every;
   return input.groups.map(({ number, members }) => {
     const rows = members.map((id) => rests.find((r) => r.actorId === id));
     const from = Math.max(startedAt, ...rows.map((r) => r?.periodFrom ?? startedAt));
-    const due = every > 0 && now - from >= every;
+    const due = !input.restingOff && every > 0 && now - from >= every;
     const caller = rows.find((r) => r && r.calledAt !== null && r.calledAt >= from);
     const called = caller ? { at: caller.calledAt!, by: caller.calledBy } : null;
-    const forced = input.forcedGroups?.has(number) ?? false;
+    const forced = !input.restingOff && (input.forcedGroups?.has(number) ?? false);
     const open = due || called !== null || forced;
     const stepsLeft = open ? 0 : Math.max(1, Math.ceil((from + every - now) / step));
     // An answer from before the countdown started (an earlier expedition's, never applied) counts for nothing (#1505).
     const answered = open ? rows.filter((r) => answeredSince(r, from)).length : 0;
-    return { group: number, members: [...members], from, due, called, forced, open, stepsLeft, answered };
+    return { group: number, members: [...members], from, due, called, forced, open, stepsLeft, answered, ...(input.restingOff ? { restingOff: true as const } : {}) };
   });
 }
 
@@ -123,7 +127,7 @@ export function forcedWithoutCamp(
 
 /** The flows with these groups' rest open too (Next day's forced rest without a camp, unanswered). */
 export const withForcedOpen = (flows: readonly RestFlow[], groups: ReadonlySet<number>): RestFlow[] =>
-  groups.size === 0 ? [...flows] : flows.map((f) => (groups.has(f.group) && !f.open ? { ...f, forced: true, open: true, stepsLeft: 0 } : f));
+  groups.size === 0 ? [...flows] : flows.map((f) => (groups.has(f.group) && !f.open && !f.restingOff ? { ...f, forced: true, open: true, stepsLeft: 0 } : f));
 
 /** Whether a character pushed on during this expedition and hasn't rested since. */
 export const pushedOn = (rest: CharacterRest | undefined, startedAt: number): boolean => !!rest && rest.pushedOnAt !== null && rest.pushedOnAt >= startedAt;

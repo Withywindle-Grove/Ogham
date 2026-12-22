@@ -23,7 +23,8 @@ import type { EncounterAnswer, EncounterStepKind } from '../modules/expedition/e
 import { readExploration, type Mode } from '../modules/expedition/modes.ts';
 import { chainAfterRead, readPlaceRulesNow, type ChainEntry } from '../modules/expedition/placeRules.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
-import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { firstWay, loadGroupWays } from '../modules/expedition/exploration.ts';
+import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -128,26 +129,27 @@ export function EncounterLoop({
   // opens with the last place's unit; a failed read keeps the last one read.
   const expeditionId = (cards ?? []).find((c) => c.encounter.expeditionId)?.encounter.expeditionId ?? null;
   const placeKey = `${expeditionId ?? ''}:${String(refresh)}`;
-  const [placeRead, setPlaceRead] = useState<{ key: string; chain: readonly ChainEntry[] }>({ key: '', chain: [] });
+  const [placeRead, setPlaceRead] = useState<{ key: string; chain: readonly ChainEntry[]; way: WayOfExploring | null }>({ key: '', chain: [], way: null });
   useEffect(() => {
     if (!expeditionId) return;
     let current = true;
-    void readPlaceRulesNow(db, campaignId, expeditionId).then((read) => {
-      if (current) setPlaceRead((last) => ({ key: placeKey, chain: chainAfterRead(last.chain, read) }));
+    // The way, the GM's choice included, as the database works it out for the first group, whose place the chain is.
+    void Promise.all([readPlaceRulesNow(db, campaignId, expeditionId), loadGroupWays(db, campaignId)]).then(([read, ways]) => {
+      if (current) setPlaceRead((last) => ({ key: placeKey, chain: chainAfterRead(last.chain, read), way: ways ? firstWay(ways) : last.way }));
     });
     return () => {
       current = false;
     };
   }, [db, campaignId, expeditionId, placeKey]);
   const placeHeld = expeditionId !== null && placeRead.key !== placeKey;
-  const { chain } = placeRead;
+  const { chain, way: known } = placeRead;
   const steps = useMemo(() => {
     if (!mode) return [];
     const rulesSets = setting?.rulesSets ?? [];
-    const way = wayOfExploring({ chain, method: mode });
+    const way = wayOfExploring({ chain, known, method: mode });
     const distanceMode = distanceModeOf(mode, way, chainAreaOf(chain), readExploration(rulesSets).modes);
     return encounterSequence({ rulesSets, mode: distanceMode, way, tables: encounterTablesOf(setting) });
-  }, [setting, mode, chain]);
+  }, [setting, mode, chain, known]);
   const order = useMemo(() => answerOrder(steps), [steps]);
   const rules = useMemo(() => encounterRulesOf(setting), [setting]);
 

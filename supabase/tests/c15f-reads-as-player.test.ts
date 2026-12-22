@@ -5,7 +5,7 @@
 //
 // The fixture: the party split in two travel groups. Wren's (player A) is at the jetty, an adventure Location with a
 // shown piece, a shown picture, a shared section, a rule and its own check. Ash's (player B) is in a town, with the
-// town's piece shown, a place in town listed, and that place's piece and picture shown. So every one of the ten reads
+// town's piece shown, a place in town listed, and that place's piece and picture shown. So every one of the twelve reads
 // sends real rows to one of the two players. What it checks, in plain words:
 //   * the GM asking as Wren's player gets exactly what Wren's player gets, from every read, and as Ash's player exactly
 //     what Ash's player gets; between them every read sends something;
@@ -90,6 +90,9 @@ const READS = [
   'scene_town',
   'scene_town_pieces',
   'scene_town_pictures',
+  // M4 (#1663): each group's way of exploring, and the names of the places it visited.
+  'group_exploration',
+  'visited_place_names',
 ] as const;
 
 /** What each read sends this person for a campaign, as themselves or naming a player. An error fails the test. */
@@ -171,7 +174,7 @@ afterAll(async () => {
 
 describe("the players' Scene reads as a named player (C15f; ruling a2)", () => {
   // Purpose: the GM naming a player gets, from every read, exactly what that player gets asking for themselves; and
-  // between Wren's player and Ash's player, every one of the ten reads sends real rows.
+  // between Wren's player and Ash's player, every one of the twelve reads sends real rows.
   it('gives the GM, as each player, exactly what that player reads; every read sends rows to one of them', async () => {
     const wrens = await readAll(world.playerA, campaignId);
     const ashs = await readAll(world.playerB, campaignId);

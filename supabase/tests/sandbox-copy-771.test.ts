@@ -116,6 +116,9 @@ beforeAll(async () => {
   // A thing destroyed there (#1659) stays destroyed in the copy.
   must(await admin.from('place_units_gone').insert({ campaign_id: c, place_id: ids.place, row_key: '0:thing', qty: 2, name: 'Damp letter' }).select('id'));
 
+  // How the GM has the mill explored (#1663) comes along.
+  must(await admin.from('exploration_choices').insert({ campaign_id: c, place_id: ids.place, way: 'waterborne' }).select('id'));
+
   // State: the clock, the purse, the marching order.
   must(await admin.from('campaign_clocks').update({ seconds: 3600 }).eq('campaign_id', c).select('id'));
   must(await admin.from('purses').update({ coins: { crown: 3, penny: 12 } }).eq('actor_id', ids.wren).select('id'));
@@ -237,12 +240,14 @@ describe('the sandbox copy (#771)', () => {
 
   // Purpose: the clock and the call carry over; the call seen by two players is seen once, by the sandbox player. Where
   // the call was given names the copy's own call and place; no player's own marks or Notes come along (#1658), nor a vote
-  // and its secret ballots (#1660). What was destroyed at the mill is destroyed at the copy's mill (#1659).
+  // and its secret ballots (#1660). What was destroyed at the mill is destroyed at the copy's mill (#1659), and
+  // the copy's mill is explored the way the GM chose (#1663).
   it('carries the clock, the call and what was destroyed over', async () => {
     const send = one<{ id: string }>(await world.admin.from('hook_sends').select('id').eq('campaign_id', copy).single()).id;
     const mill = await byName('places', copy, 'The Sunken Mill', 'id');
     expect(must(await world.admin.from('hook_send_places').select('send_id, place_id').eq('campaign_id', copy))).toEqual([{ send_id: send, place_id: mill.id }]);
     expect(must(await world.admin.from('place_units_gone').select('place_id, row_key, qty, name, undone').eq('campaign_id', copy))).toEqual([{ place_id: mill.id, row_key: '0:thing', qty: 2, name: 'Damp letter', undone: false }]);
+    expect(must(await world.admin.from('exploration_choices').select('place_id, way, over_mark, undone').eq('campaign_id', copy))).toEqual([{ place_id: mill.id, way: 'waterborne', over_mark: false, undone: false }]);
     for (const table of ['player_marks', 'player_notes', 'scene_votes', 'scene_ballots']) expect([table, must(await world.admin.from(table).select('id').eq('campaign_id', copy))]).toEqual([table, []]);
     expect(must(await world.admin.from('campaign_clocks').select('seconds').eq('campaign_id', copy))).toEqual([{ seconds: 3600 }]);
     expect(must(await world.admin.from('hook_sends').select('hook_key').eq('campaign_id', copy))).toEqual([{ hook_key: 'ferry-toll' }]);

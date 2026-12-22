@@ -97,6 +97,9 @@ const PARTS = [
   'encounter_check_for_players',
   // P3c (#733): the town's shown pieces (Places you know); the chapel's piece sends it a real row here.
   'scene_town_pieces',
+  // M4 (#1663): each group's way of exploring, and the names of the places it visited.
+  'group_exploration',
+  'visited_place_names',
 ] as const;
 
 interface Answer {

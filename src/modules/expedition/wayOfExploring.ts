@@ -13,24 +13,42 @@ export function explorationMark(data: Record<string, unknown>): WayOfExploring |
   return WAYS_OF_EXPLORING.find((way) => way === data.exploration) ?? null;
 }
 
+/** The GM's choice for a place (scn-12), by the place's entry id in the chain's pack as it was when they chose. */
+export interface WayChoice {
+  entryId: string;
+  /** Null: the GM ended it, and the pack's mark (or the default) decides again. */
+  way: WayOfExploring | null;
+  /** A mark covered the place when they chose (an override); else none did, and a mark a pack update brings wins over it. */
+  overMark: boolean;
+}
+
 export interface ExploredPlace {
   /** The place the group is at, then the places it sits in; empty where it isn't known (a typed place, a player's device). */
-  chain: readonly ChainPlace[];
-  /** The GM's choices, by the place's entry id in the chain's pack. */
-  choices?: ReadonlyMap<string, WayOfExploring>;
+  chain: readonly (ChainPlace & { oldIds?: readonly string[] })[];
+  /** The GM's choices in the chain's pack, newest first. */
+  choices?: readonly WayChoice[];
+  /**
+   * What the database worked out for the group (`loadGroupWays`): its place's marks, its Area and the GM's choices, which
+   * a player's device can't read. Null or absent where it doesn't say (a typed place with no choice, no place).
+   */
+  known?: WayOfExploring | null;
   /** The expedition's method. */
   method: Pick<Mode, 'id' | 'pace' | 'forArea'>;
 }
 
 /**
- * The way a group explores its place. The nearest answer up the chain decides, the GM's or the pack's; on one place the
- * GM's wins. With no answer, a place whose nearest Area is played as a dungeon is Dungeon and any other is Wilderness.
+ * The way a group explores its place: the database's answer where there is one (`known`), else the same rule here. The
+ * nearest answer up the chain decides, the GM's or the pack's; on one place the GM's wins. A choice the GM made where no
+ * mark was counts only while no mark covers the place (scn-12). With no answer, a place whose nearest Area is played as a dungeon is Dungeon and any other is Wilderness.
  * Only where the place isn't known does the method answer: one stepped by turns is Dungeon; Point to point, or a mode for
  * point-to-point Areas, is not.
  */
-export function wayOfExploring({ chain, choices, method }: ExploredPlace): WayOfExploring {
+export function wayOfExploring({ chain, choices, known, method }: ExploredPlace): WayOfExploring {
+  if (known) return known;
+  const marked = chain.some((place) => explorationMark(place.data) !== null);
   for (const place of chain) {
-    const said = choices?.get(place.entryId) ?? explorationMark(place.data);
+    const choice = choices?.find((c) => c.entryId === place.entryId || place.oldIds?.includes(c.entryId));
+    const said = (choice && (choice.overMark || !marked) ? choice.way : null) ?? explorationMark(place.data);
     if (said) return said;
   }
   if (chain.length > 0) return chainAreaOf(chain)?.mode === 'dungeon' ? 'dungeon' : 'wilderness';
