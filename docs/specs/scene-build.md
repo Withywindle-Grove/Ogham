@@ -1,10 +1,10 @@
 ---
-status: draft for sitting B (written 2026-12-21 by `/to-spec`, typed by Francis 23:18 UTC)
+status: sitting B done, ready for tickets (questions answered 2026-12-21 and 22; written 2026-12-21 by `/to-spec`, typed by Francis 23:18 UTC)
 loop: the Scene build (loop 2 of 3 in Francis's order of 2026-12-21: pack format, Scene build, pack updates)
 rulings: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11); the sitting's items GM 1-113 and player P1-P62 (private notes repository, `scratch/scene-sitting/DESIGN.md`), restated here in full; pfs-2
 intent: docs/intents/2026-12-21-scene-build.md
-mockups: `docs/design/mockups/december/97-scene-sitting-a.html` (pictures, one frame for each screen and state) and `97-scene-wireframe.html` (the approved wireframe, tappable). Approved by Francis 2026-12-21 20:52 UTC (GM and player, tablet); phone (97-H, 97-Q) by Claude the same day.
-migrations: eight, M1 to M8 below. Each is built and tested on the PC (Home One).
+mockups: `docs/design/mockups/december/97-scene-sitting-a.html` (pictures, one frame for each screen and state) and `97-scene-wireframe.html` (the approved wireframe, tappable). Approved by Francis 2026-12-21 20:52 UTC (GM and player, tablet); phone (97-H, 97-Q) by Claude the same day. Added later and approved by Francis: the Exploration switch (97-G46, 97-G47; 2026-12-21 23:44 UTC) and the timers (97-G48 to 97-G52, 97-P24 to 97-P30; 2026-12-22 02:05 UTC); their phone frames (97-H11 to 97-H14, 97-Q11 to 97-Q13) by Claude, 2026-12-22.
+migrations: nine, M1 to M9 below. Each is built and tested on the PC (Home One).
 order: starts after the pack format loop is on `main` (PR 1570). Rows that change `src/app/SceneTime.tsx` start after the Scene advance loop is on `main`.
 go-live: together with the rebuilt packs (Francis, 2026-12-21 21:02 UTC). No fallback for an old pack.
 tickets: (from /to-tickets)
@@ -16,11 +16,11 @@ The GM reads the book's own words on one card and taps them to act. A few large 
 
 **In plain words, for Francis:**
 1. This builds the wireframe you approved. Nothing in it is redesigned here.
-2. The database gets eight new pieces: what you have shown, pictures, votes, suggestions, rest for the whole party, put-away notices and hooks, the Region switches, and giving part of a stack.
+2. The database gets nine new pieces: what you have shown, pictures, votes, timers, suggestions, rest for the whole party, put-away notices and hooks, the Region switches, and giving part of a stack.
 3. Players' devices never receive a row, a picture, a rumour's true or false mark, or a vote that you have not let them see.
 4. Rolling time back undoes whole moves. If the last move was six turns, you roll back six turns, not two.
-5. Five questions are left, at the end ("Questions for sitting B"). Each has my recommended answer.
-6. It is the largest loop so far: about 21 tickets. It does not go live until the packs are rebuilt.
+5. No question is left. Your answers are at the end ("Questions for sitting B").
+6. It is the largest loop so far: about 22 tickets. It does not go live until the packs are rebuilt.
 
 ## Problem Statement
 
@@ -47,6 +47,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | SB15 | Votes | The caller asks, players answer in secret. | 97-P5 to 97-P8, 97-P24, 97-P25, 97-P28, 97-P29, 97-Q11, 97-Q6 |
 | SB16 | Suggestions | Rest, Wait or Travel, to the caller, then to the GM. | 97-P13 to 97-P17, 97-Q5, 97-Q8 |
 | SB17 | Quest, Adventure, Light, summary | The player's four other sheets. | 97-P9 to 97-P12, 97-P18, 97-Q7, 97-Q9 |
+| SB19 | Timers | The GM starts, pauses and stops a timer for the table, pauses a vote, and sets the vote's length. | 97-G48 to 97-G52, 97-P26, 97-P27, 97-P30, 97-H11 to 97-H14, 97-Q12, 97-Q13 |
 | SB18 | Old parts go | The replaced screens and settings leave; the import stops writing GM notes; docs. | none: removal |
 
 ## User Stories
@@ -154,6 +155,10 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 80. As a player, I want to light or put out my light with one tap.
 81. As a player, I want a short summary of another character: hit points, speed and statuses.
 82. As a player, I want never to receive what I must not see, so that the game keeps its secrets.
+83. As a player, I want a vote to end by itself after 3 minutes, so that a player who is away does not hold us back.
+84. As a GM, I want to set a timer for the table at any time, so that a talk or a puzzle has an end.
+85. As a GM, I want to pause a timer or a vote and go on again, so that a break does not cost the players their time.
+86. As a GM, I want to set how long a vote lasts.
 
 ## Implementation Decisions
 
@@ -181,8 +186,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### SB2: the frame
 - Header: the menu and notices at the left; "Session N, turn N"; the time diagram in the middle; "Day N, D Month"; ⋯ and "!" at the right. No place or adventure name. The top 24 px is empty on every screen of the app. The Messages button stays hidden.
 - **Time diagram:** 54 px high; sun by day, moon by night, at the hour; 12 faint dots; a faint line. It rises at the right and sets at the left. It is one picture with a spoken name ("Afternoon, 15:20. Advance time"). A campaign clock without hours shows the diagram at its part of the day.
-- **⋯ menu**, in this order: Start or End expedition; Start or End session; Rest; Grant XP; Advance time; Split party; Hooks and rumours; and, only where the pack has no mark, the way of exploring (SB1). Gone from it: Encounter tables, Procedure, Exploration method, Advance by, Reminders, Travelling in darkness, and the lines that explain. Their screens go only where nothing else opens them (SB18).
-- **GM notices** sit above the place card at the left, one short glowing tile each, closed by its ✕ or a tap: the rest's answer, a vote's result, the caller's suggestion.
+- **⋯ menu**, in this order: Start or End expedition; Start or End session; Rest; Grant XP; Advance time; Timers (SB19); Split party; Hooks and rumours; and, only where the pack has no mark, the way of exploring (SB1). Gone from it: Encounter tables, Procedure, Exploration method, Advance by, Reminders, Travelling in darkness, and the lines that explain. Their screens go only where nothing else opens them (SB18).
+- **GM notices** sit above the place card at the left, one short glowing tile each, closed by its ✕ or a tap: the rest's answer, a vote's result, the caller's suggestion, a running timer (SB19).
 - **Layouts:** two columns at 1180 and 1024; upright per 97-U1 (its layout only); PC the same two columns, wider (not drawn: the first built picture at 1440 goes to Francis at sitting C); phone per 97-H1 and 97-H2, whose order is fixed: header, notices, tiles, marching order, encounter, place card, map, bottom tabs.
 - **A split party:** the page shows one group, chosen as built. Its tiles, card and notices are that group's.
 - **In a settlement and in downtime** the page keeps today's town parts under the new header, tiles and place card (scn-5), until the town loop redraws them.
@@ -270,8 +275,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - The caller's ballot is Yay from the start. One tap votes; a vote can change until the vote ends. **It ends when every player has voted, or when its timer reaches 0:00** (scn-6); the votes given then count, and a player who gave none counts for neither side. The database works out the result once: more yays than nays, "The Yays have it!"; fewer, "Proposition fails! Do better."; equal, "Tie. All smoke, no fire." Abstain counts for neither side.
 - **Secret** (standing ruling): a ballot can be read by its own player only, the GM not included. No count shows. The log says who called the vote and the result, never a ballot; a ballot writes no log line, and its event, if the command layer needs one, holds no choice and is not readable. 04 says a secret ballot stores no voter; this one must, so that it can change. The rule above keeps it hidden, and 04 gets the difference.
 - **Who votes:** each player with an active character in the group. The question is spoken at the table; the app stores no words. A player who is away holds nothing back: the timer ends the vote (scn-6).
-- **The timer** (scn-6, 97-P24, 97-P25, 97-P28, 97-P29): 3 minutes, unless the GM set another length (the Timers sheet, drawn, waits for Francis). The tile shows the time left at the right of its title, and under the buttons 24 small runes in six groups of four, with three stacked dots between the groups. They go dark from the right, each after its share of the time. On a phone there are 12 runes in three groups (97-Q11). The current rune glows more, softly; it brightens and fades out over about 3 seconds. The runes are drawn paths, for show only, hidden from a screen reader; the clock is the spoken timer, and it speaks at the start, at 1 minute, at 30 seconds and at the end, not each second. With "reduce motion" the glow is still and a rune goes out at once. The blue is one new token, `--rune-glow` (light `#1f86e0`, dark `#58b2ff`); it never carries words.
-- **Who ends it:** the vote stores its end time from the database's clock, and a device counts down to that. A ballot after the end is refused. The first device to reach 0:00, or to open the Scene later, asks the database to end the vote; the database refuses before the end time and works out the result once, whoever asks and however often.
+- **The timer** (scn-6, 97-P24, 97-P25, 97-P28, 97-P29): 3 minutes, unless the GM set another length (SB19). The tile shows the time left at the right of its title, and under the buttons 24 small runes in six groups of four, with three stacked dots between the groups. They go dark from the right, each after its share of the time. On a phone there are 12 runes in three groups (97-Q11). The current rune glows more, softly; it brightens and fades out over about 3 seconds. The runes are drawn paths, for show only, hidden from a screen reader; the clock is the spoken timer, and it speaks at the start, at 1 minute, at 30 seconds and at the end, not each second. With "reduce motion" the glow is still and a rune goes out at once. The glow is red, one new token, `--rune-glow` (light `#e8321c`, dark `#ff4a2e`); it never carries words.
+- **Who ends it:** the vote stores its end time from the database's clock, and a device counts down to that. While the GM has it paused (SB19) it stores the seconds left instead, players can still vote, and it still ends when all have voted. A ballot after the end is refused. The first device to reach 0:00, or to open the Scene later, asks the database to end the vote; the database refuses before the end time and works out the result once, whoever asks and however often.
 
 ### SB16: suggestions
 - A player's Rest, Wait or Travel goes to the caller as a tile with their circle and words. The caller's own, or any player's while there is no caller, goes to the GM. The buttons say which: "Suggest to Wren", "Suggest to the GM". A Wait or a Travel row sends at one tap, with Undo.
@@ -285,6 +290,16 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - **Adventure:** the chapters marked for adventuring, a list at the left and the page at the right; on a phone the list, then the page. With several packs: one list in the packs' order; the source line names the pack. Panels marked for the GM are never sent.
 - **Light:** the tile glows with the group's light; the tap acts on the player's own: lit, it goes out, with Undo; not lit, "Light which?" with each source and what it costs. With nothing to light, the sheet says so.
 - **Summary** of another character: portrait, name, level, class, titles, hit points, one speed (the one that counts now), and status rings. It shows nothing the overview hides from other players today.
+
+### SB19: timers
+- **⋯ → Timers** (97-G48, 97-G49) opens one sheet. At the top: minutes with − and +, and "Start timer". Under a line: "Vote timer", minutes with − and +, 3 at first. Both go from 1 to 60 by one minute; at an end the button stays tappable and says why. There is no row for a timer that does not exist: a later kind of timer adds its own row (Francis, 2026-12-22 01:54 UTC).
+- **The GM's timer** is one for the campaign, for every player in every group. It starts at the length on the sheet and remembers it for next time. While it runs, "Start timer" explains: "A timer is running. Stop it first."
+- **On the GM's Scene** it is a notice tile (97-G50): the time left, pause, and ✕, which stops it. Paused (97-G51), it reads "Paused", the time is quiet, and ▶ goes on. A running vote shows there too (97-G52) with its time and pause, and no ✕: the GM cannot end a vote.
+- **On a player's Scene** it is a tile with the clock and the runes of SB15 (97-P26), and "Paused" while it is paused (97-P30), also on the Vote tile. A player cannot pause, stop or close a running timer.
+- **At 0:00** the tile becomes "Time is up!" (97-P27), for players and the GM, closed by its ✕ for that person only. The GM's timer changes nothing in the game. A stopped timer leaves every screen with no word.
+- **Phone:** 97-H11 to 97-H14, 97-Q12, 97-Q13. There the GM's paused tile says "Paused" in the place of its title, so that the buttons fit.
+- **Migration M9:** the campaign's timer (its length, its end time, or the seconds left while paused) and the campaign's vote length, a whole number of minutes; and the paused state of a vote. Players read the timer; only the GM changes it. Five commands, GM only: start, pause, go on, stop, set the vote's length. A new length counts from the next vote. Each writes its event; none writes a log line, and none needs Undo, because the opposite button is on the tile.
+- **Same clock everywhere:** as for a vote, a device counts down to the database's end time and corrects for its own clock. Offline, the count goes on; a pause made meanwhile shows when the device is back.
 
 ### SB18: old parts go
 - The import's no-notes choice is switched on (srp-11, pfs-2).
@@ -302,7 +317,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | M5 | Give part of a stack, to an animal; destroy at a place; Hire as one change, if it needs it | SB4, SB9 |
 | M6 | One rest answer for the group | SB11 |
 | M7 | Put-away and archive marks; place and day on a send; a player's Notes | SB13, SB14, SB17 |
-| M8 | Votes and ballots; suggestions; `mode` on the players' ways | SB15, SB16 |
+| M8 | Votes (with their end time) and ballots; suggestions; `mode` on the players' ways | SB15, SB16 |
+| M9 | The campaign's timer and its vote length; a vote's pause. After M8 | SB19 |
 
 - Each only adds. None drops or renames data, so MAIN can take them before the new Scene goes live and today's Scene keeps working. A ticket that finds it must change what today's Scene reads stops and says so.
 - Every new table has row-level security, is in the sandbox-copy lists, and is on the account-deletion path. Every new logged command is in `logged_commands` with its Undo.
@@ -315,6 +331,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 2. **The whole GM Scene and the whole player Scene**, drawn from one invented test pack (the pack format loop's fixture, grown as rows need it), with the stand-in behind them. Tests tap what a person taps and read what a person reads. No test for a single tile.
 
 - **Hidden data comes first.** For M1, M2, M3, M7 and M8, the first scenario of the ticket is the leak: a player reads the Scene, the store and the log, and finds no unshown word, no row count, no true or false mark, no `suits` line, no real item name, no other player's ballot and no other player's Notes. A player of the other group finds nothing of this group's. The GM finds no ballot.
+- **Timers and votes with a clock:** the tests set the time; none waits. The cases: a vote ended by the last ballot, by the clock, and by two devices at once (one result); a ballot after the end; a pause longer than the time left; a player who tries to pause.
 - **Rules in order get a pair of cases** where the wrong order gives another answer: the way of exploring up the chain; the narrowest encounter rule; the narrowest switch; roll back's stop.
 - **Layout checks** at 1180, 1024, 820 upright, 1440 and 375, light and dark, for the frames named in the Solution, opened in the app's own screens and never from the gallery. Each checks: words not cut, 44 px targets, one glow, text contrast. Messy data: a caller called "Bartholomew Underhill", "Freezing fog", session 12, turn 148, day 999.
 - **Reads for each tap** must not go up from today's count for Next turn.
@@ -337,7 +354,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 2. **Answered** (Francis, 2026-12-21 23:43 UTC, scn-3): "The player and the GM". In SB14.
 3. **Answered** (Francis, 2026-12-21 23:54 UTC, scn-4): "Joins the party at once". In SB4.
 4. **Answered** (Francis, 2026-12-21 23:58 UTC, scn-5): "New Scene, today's town parts below". In the header and card rules above.
-5. **Answered** (Francis, 2026-12-22 00:22 and 01:51 UTC, scn-6): "Mock up a 3 minute timer on the player tile", and for its look "Go with 2 but make the glow blue". In SB15; the GM's Timers sheet waits for his yes.
+5. **Answered** (Francis, 2026-12-22, scn-6 and scn-7): a vote has a 3 minute timer, drawn as runes ("Go with 2", 01:51 UTC; "Make the runes red glow after all", 01:54 UTC), and the GM has a Timers sheet with a pause ("Don't add timer categories until we create them. Right now that's only vote. I need a pause button for timer", 01:54 UTC; the drawings approved 02:05 UTC). In SB15 and SB19.
 
 ### Readings to confirm (built this way unless Francis says no)
 - The sun rises at the right and sets at the left.
@@ -348,6 +365,6 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### Order and size
 - **First:** SB1, SB2 and M1. Then SB3. Then the rest side by side where they share no file. The rows that need `SceneTime.tsx` (SB2, SB7, SB10, SB11) run one after the other, after the Scene advance loop.
 - **SB18 last.** The old Scene stays until the new one covers it, so the branch is always playable.
-- **Tickets, estimate:** 17 low, 21 likely, 27 high; 8 of them are on the PC for their migration. Several rows are two tickets: the PC's database part, then the cloud's screen part.
+- **Tickets, estimate:** 18 low, 22 likely, 29 high; 9 of them are on the PC for their migration. Several rows are two tickets: the PC's database part, then the cloud's screen part.
 - **The branch lives long.** It cannot merge to `main` before the packs are rebuilt, and the order says that loop 3 starts "after" this one. Read as: loop 3 starts when this loop passes sitting C on its branch, and both go live together. The driver merges `main` into the branch after each group of tickets, so that the branch does not drift.
 - **Not checked at this step:** the wireframe with a screen reader; drag on a real iPad; how the page reads with a long real place text. The first ticket of SB3 checks the last with the longest invented text.
