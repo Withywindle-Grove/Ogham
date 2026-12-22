@@ -28,7 +28,8 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
-import { Chip, Note, SkeletonRows, Stepper, SyncTag, ValueReturn } from '../ui/parts.tsx';
+import { Chip, Note, SkeletonRows, SyncTag, ValueReturn } from '../ui/parts.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { usePartRefusal } from './refusal.tsx';
@@ -488,7 +489,15 @@ function FuelSheet({ info, mine, carried, loading, onClose, onPut }: { info: Cam
           rows.map(({ m, line }) => (
             <div key={line.id} className="camp__row">
               <p className="camp__who">{`${line.name} ×${line.qty}, ${m.name}`}</p>
-              <Stepper label={`bundles of ${line.name}`} value={qty[line.id] ?? 1} min={1} max={line.qty} onChange={(v) => setQty({ ...qty, [line.id]: v })} />
+              <LimitStepper
+                label={`bundles of ${line.name}`}
+                value={qty[line.id] ?? 1}
+                min={1}
+                max={line.qty}
+                onChange={(v) => setQty({ ...qty, [line.id]: v })}
+                atLeast={{ title: '1 bundle at least.', why: 'To add none, close this.' }}
+                atMost={{ title: `${line.qty} ${line.qty === 1 ? 'bundle' : 'bundles'} at most.`, why: "That's the whole stack." }}
+              />
               <button type="button" className="button-secondary" onClick={() => onPut(m, line, qty[line.id] ?? 1)}>
                 Put on the fire
               </button>
@@ -543,7 +552,15 @@ function CookSheet({ mine, carried, cooking, loading, onClose, onCook }: {
           food.map((l) => (
             <div key={l.id} className="camp__row">
               <p className="camp__who">{`${l.name} ×${l.qty}`}</p>
-              <Stepper label={`${l.name} to cook`} value={used[l.id] ?? 0} min={0} max={l.qty} onChange={(v) => setUsed({ ...used, [l.id]: v })} />
+              <LimitStepper
+                label={`${l.name} to cook`}
+                value={used[l.id] ?? 0}
+                min={0}
+                max={l.qty}
+                onChange={(v) => setUsed({ ...used, [l.id]: v })}
+                atLeast={{ title: 'None picked.', why: 'Tap + to cook some.' }}
+                atMost={{ title: `${l.qty} at most.`, why: "That's the whole stack." }}
+              />
             </div>
           ))
         )}

@@ -1,4 +1,4 @@
-// The one diff base of check:quick, gallery:changed and layout:affected (menu put-away retro, change 9): the remote
+// The one diff base of check:quick, gallery:changed, layout:affected and layout:undrawn (menu put-away retro, change 9): the remote
 // branch HEAD was cut from, else origin/main. A base given on the command line (or OGHAM_QUICK_BASE) still wins. The
 // rules and the shapes they cannot see: docs/testing.md, The quick check, "One diff base".
 //

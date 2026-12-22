@@ -1,6 +1,6 @@
 # Intent: the encounter loop
 
-Author: Francis · Date: 2026-12-05 · Status: accepted (from the grill-me scope sitting with the driver, 5 Dec 2026; compiled by the designer)
+Author: Francis · Date: 2026-12-05 · Status: done (pull request 647); accepted (from the grill-me scope sitting with the driver, 5 Dec 2026; compiled by the designer)
 
 ## Problem
 When an encounter check turns up a monster or a person, the GM leaves the app for the book: the order of an encounter (surprise, distance, initiative, what each side does, how the others react) is nowhere on the Scene tab, and the reaction table is a search away. A room that holds someone to meet has no way to start any of it. And "Dismiss" on a due encounter check leaves no trace in the GM's log.

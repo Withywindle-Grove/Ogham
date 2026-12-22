@@ -1,5 +1,5 @@
 ---
-status: sitting B done 2026-12-02 (Francis "yes"; tickets #406, #407). Written by the driver from Francis's `/to-spec` of 2026-12-02. The test seams as Francis gave them, 2026-12-02 ("yes"): seam 1 (one function in the inventory module, one test table), seam 2 (a guard test: no screen works out a load itself), seam 3 (the existing screen tests of the starting gear tally and the creation review)
+status: built, merged 2026-12-03 (PR #408). Sitting B done 2026-12-02 (Francis "yes"; tickets #406, #407). Written by the driver from Francis's `/to-spec` of 2026-12-02. The test seams as Francis gave them, 2026-12-02 ("yes"): seam 1 (one function in the inventory module, one test table), seam 2 (a guard test: no screen works out a load itself), seam 3 (the existing screen tests of the starting gear tally and the creation review)
 loop: architecture pass 2, candidate 3 (arch2-1, arch2-2: built first of the three)
 rulings: docs/design/rulings/arch-pass-2-2026-12-02.md (arch2-6, corrected by ca-7); docs/design/rulings/arch-carrier-load-2026-12-02.md (ca-1 to ca-7)
 intents: docs/intents/2026-12-02-arch-carrier-load.md (accepted 2026-12-02)

@@ -1,6 +1,6 @@
 # Intent: the pack creation skill (loop 7c)
 
-Author: Francis · Date: 2026-12-01 · Status: accepted, ruled at sitting A 2026-12-03
+Author: Francis · Date: 2026-12-01 · Status: done (pull request 500); accepted, ruled at sitting A 2026-12-03
 
 ## Problem
 Packs are built from books by an agent session with the converter skill (`skills/content-pack-converter`). When the agent meets information it doesn't know how to process, it guesses. A wrong guess costs a rebuild, and the rebuild is found late.

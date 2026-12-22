@@ -1,7 +1,6 @@
 # Intent: the players' scene (Move on, Common, Knowledge)
 
-Author: Francis · Date: 2026-12-09 · Status: draft (his table feedback of 8 December 2026, F-001, F-002, F-003 and F-013; compiled by Claude for sitting A; loop 7 in his order of 8 December, before level-up)
-
+Author: Francis · Date: 2026-12-09 · Status: done (pull request 1056); his table feedback of 8 December 2026, F-001, F-002, F-003 and F-013; compiled by Claude for sitting A; loop 7 in his order of 8 December, before level-up
 ## Problem
 At the table the players' Scene shows a "Where to?" list whose way buttons do nothing but say that the GM moves the party, a tall Activities box of the setting's common actions (seven or more large buttons), and no Knowledge button. The GM's Move on asks a second time ("Takes … Then …", Back, Move) before the party moves.
 

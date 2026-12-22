@@ -21,4 +21,4 @@ What this intent deliberately leaves alone.
 - ⚑ …
 
 ## Links (filled in later)
-Ruling: — · Plan: — · Pull request: — · Status report: —
+Ruling: — · Mockup: — · Spec: — · Pull request: —
