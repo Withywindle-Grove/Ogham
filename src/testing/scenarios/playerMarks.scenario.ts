@@ -175,7 +175,7 @@ export const scenarios: Scenario[] = [
       // Ash leaves for a group of her own; then something of the weir is shown to Wren's: its players' name reads there alone.
       await ctx.as('playerB', chooseGroup, { character: { id: w.ash.id, campaignId: w.campaign.id, ownerUserId: w.ash.ownerId }, group: null });
       const toWren = await send(ctx, w, 'warden', w.wren);
-      const piece = await ctx.as('gm', addPiece, { campaignId: w.campaign.id, placeId: w.weir.id, kind: 'text', text: 'Green water over black stone.' });
+      const piece = await ctx.as('gm', addPiece, { campaignId: w.campaign.id, placeId: w.weir.id, kind: 'exit', text: 'A gap in the black stones' });
       await ctx.as('gm', showPiece, { campaignId: w.campaign.id, row: { id: visit.id }, piece: { id: piece } });
       for (const id of [call.id, rumour.id, toWren.id]) expect((await where(ctx, 'playerA', w, id))?.placeName, `Player A, once shown (${ctx.side})`).toBe('The old weir');
       expect(leaksIn((await everything(ctx, 'playerA', w)).all, ['Drowned Weir', ...GM_ONLY]), `never the GM's name of it (${ctx.side})`).toEqual([]);

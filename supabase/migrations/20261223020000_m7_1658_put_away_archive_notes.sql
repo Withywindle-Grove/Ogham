@@ -141,11 +141,12 @@ create policy "player marks: an undo by the player" on public.player_marks
   using (player_user_id = (select auth.uid()) and private.is_member(campaign_id))
   with check (player_user_id = (select auth.uid()) and private.is_member(campaign_id));
 
--- A mark is never changed, but for Undo's own mark.
+-- A mark is never changed, but for Undo's own mark, by its player alone: the GM's Undo runs as the database
+-- (private.undo_as_gm), past the policy above, so it is refused here.
 create function private.player_mark_rules() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if nullif(current_setting('grimoire.reverting', true), '') is null then
+  if nullif(current_setting('grimoire.reverting', true), '') is null or old.player_user_id is distinct from (select auth.uid()) then
     raise exception 'You don''t have permission to do that.' using errcode = '42501';
   end if;
   if (to_jsonb(new) - array['undone', 'updated_at']) is distinct from (to_jsonb(old) - array['undone', 'updated_at']) then
@@ -240,20 +241,20 @@ create policy "player notes: the player and the GM read" on public.player_notes
   for select to authenticated using (
     private.is_gm(campaign_id) or (player_user_id = (select auth.uid()) and private.is_member(campaign_id))
   );
--- The GM may lock a row, never write one: their Undo of a player's words is refused as not theirs, in those words.
 create policy "player notes: an undo by the player" on public.player_notes
   for update to authenticated
-  using (private.is_gm(campaign_id) or (player_user_id = (select auth.uid()) and private.is_member(campaign_id)))
+  using (player_user_id = (select auth.uid()) and private.is_member(campaign_id))
   with check (player_user_id = (select auth.uid()) and private.is_member(campaign_id));
 
 -- Security invoker on purpose (as private.place_row_show_rules): a direct write through the API is refused unless it is
--- an Undo putting things back; write_player_notes runs as the database, so its writes pass.
+-- an Undo putting things back; write_player_notes runs as the database, so its writes pass. An Undo is the player's
+-- alone: the GM's runs as the database too (private.undo_as_gm), past the policy above, so it is refused here.
 create function private.player_note_rules() returns trigger
 language plpgsql set search_path = '' as $$
 declare
   reverting boolean := nullif(current_setting('grimoire.reverting', true), '') is not null;
 begin
-  if current_user = 'authenticated' and not reverting then
+  if (current_user = 'authenticated' and not reverting) or (reverting and old.player_user_id is distinct from (select auth.uid())) then
     raise exception 'You don''t have permission to do that.' using errcode = '42501';
   end if;
   if (to_jsonb(new) - array['body', 'undone', 'version', 'updated_at']) is distinct from (to_jsonb(old) - array['body', 'undone', 'version', 'updated_at'])

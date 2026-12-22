@@ -952,7 +952,7 @@ export function createFakeDb(): FakeWorld {
     changes = changes.filter((e) => !(['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && garbIds.has(e.target_id)));
     // Like private.place_row_show_rules (M1 of the Scene build): what an earlier group of that number was shown is kept as it is.
     if (changes.some((e) => e.target_table === 'place_row_shows' && rowOf(e)?.replaced === true)) return refused('That group has changed since.');
-    // Like the undo policies of public.player_marks and public.player_notes (M7 of the Scene build): the player's alone, not the GM's.
+    // Like private.player_mark_rules and private.player_note_rules (M7 of the Scene build): the player's alone, not the GM's.
     if (changes.some((e) => ['player_marks', 'player_notes'].includes(String(e.target_table)) && rowOf(e)?.player_user_id !== user)) {
       return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
     }

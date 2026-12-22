@@ -102,7 +102,14 @@ beforeAll(async () => {
   for (const person of [world.playerA, world.playerB]) {
     const seen = await person.db.rpc('mark_call_seen', { send });
     if (seen.error) throw seen.error;
+    // Each player's own mark on it, and their Notes (#1658): not copied.
+    const away = await person.db.rpc('put_notice_away', { campaign: c, notice_kind: 'hook', notice_about: send });
+    if (away.error) throw away.error;
+    const wrote = await person.db.rpc('write_player_notes', { campaign: c, body: 'The ferryman lies.' });
+    if (wrote.error) throw wrote.error;
   }
+  // Where it was given (#1658): sent before any expedition, so its place is put in as a send at the mill would keep it.
+  must(await admin.from('hook_send_places').insert({ send_id: send, campaign_id: c, place_id: ids.place }).select('send_id'));
 
   // State: the clock, the purse, the marching order.
   must(await admin.from('campaign_clocks').update({ seconds: 3600 }).eq('campaign_id', c).select('id'));
@@ -223,8 +230,13 @@ describe('the sandbox copy (#771)', () => {
     expect(must(await world.admin.from('assets').select('campaign_id, name').eq('id', sigil))).toEqual([{ campaign_id: copy, name: 'A heron' }]);
   });
 
-  // Purpose: the clock and the call carry over; the call seen by two players is seen once, by the sandbox player.
+  // Purpose: the clock and the call carry over; the call seen by two players is seen once, by the sandbox player. Where
+  // the call was given names the copy's own call and place; no player's own marks or Notes come along (#1658).
   it('carries the clock and the call over', async () => {
+    const send = one<{ id: string }>(await world.admin.from('hook_sends').select('id').eq('campaign_id', copy).single()).id;
+    const mill = await byName('places', copy, 'The Sunken Mill', 'id');
+    expect(must(await world.admin.from('hook_send_places').select('send_id, place_id').eq('campaign_id', copy))).toEqual([{ send_id: send, place_id: mill.id }]);
+    for (const table of ['player_marks', 'player_notes']) expect([table, must(await world.admin.from(table).select('id').eq('campaign_id', copy))]).toEqual([table, []]);
     expect(must(await world.admin.from('campaign_clocks').select('seconds').eq('campaign_id', copy))).toEqual([{ seconds: 3600 }]);
     expect(must(await world.admin.from('hook_sends').select('hook_key').eq('campaign_id', copy))).toEqual([{ hook_key: 'ferry-toll' }]);
     expect(must(await world.admin.from('calls_seen').select('player_user_id').eq('campaign_id', copy))).toEqual([{ player_user_id: world.outsider.id }]);
