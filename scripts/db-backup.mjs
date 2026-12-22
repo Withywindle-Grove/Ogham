@@ -8,9 +8,18 @@
 // It stops unless the CLI is linked to the main project and each dump script it prints names the main project
 // (db-backup-lib.mjs): it dumps whatever project the CLI resolves (SUPABASE_PROJECT_ID wins over the link) and names the
 // files main-…, so another project would have had its data saved under the main project's name.
+//
+// `--into=<folder>` saves there instead of backups/: the daily backup (scripts/daily-backup.mjs) uses it, so its files
+// never count as the fresh backup a push to main needs.
 import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dumpTargetProblem, LINKED_REF_FILE, linkedProjectProblem } from './db-backup-lib.mjs';
+import { backupFolder, dumpTargetProblem, LINKED_REF_FILE, linkedProjectProblem } from './db-backup-lib.mjs';
+
+const { folder, error } = backupFolder(process.argv.slice(2));
+if (error) {
+  console.error(`db:backup stopped: ${error}`);
+  process.exit(1);
+}
 
 let linkedRef = null;
 try {
@@ -33,17 +42,24 @@ if (windows && !existsSync(`${PG_BIN}\\pg_dump.exe`)) {
 }
 
 const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
-mkdirSync('backups', { recursive: true });
+mkdirSync(folder, { recursive: true });
 
 for (const [label, flags] of [
   ['structure', []],
   ['data', ['--data-only', '--use-copy']],
 ]) {
   // Our own fixed flags only, so running it as one command line is safe.
-  const script = execSync(`npx supabase db dump --linked --dry-run ${flags.join(' ')}`, {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
+  let script;
+  try {
+    script = execSync(`npx supabase db dump --linked --dry-run ${flags.join(' ')}`, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    // The error itself holds what the CLI printed, connection details included: never let it reach the screen or a log.
+    console.error(`The ${label} backup failed: the Supabase CLI gave no dump script. Check the network and the login (\`npx supabase login\`).`);
+    process.exit(1);
+  }
   // The script names the project it dumps; it must be the main one (only the reason is printed, never the script).
   const target = dumpTargetProblem(script);
   if (target) {
@@ -59,7 +75,7 @@ for (const [label, flags] of [
     // Without PGHOSTADDR or PGSERVICE from the caller: either could send pg_dump past the host checked above (#438).
     env: { ...process.env, PGHOSTADDR: undefined, PGSERVICE: undefined, PATH: windows ? `${PG_BIN};${process.env.PATH}` : process.env.PATH },
   });
-  const file = `backups/main-${stamp}-${label}.sql`;
+  const file = `${folder}/main-${stamp}-${label}.sql`;
   if (dump.status !== 0 || !dump.stdout) {
     console.error(`The ${label} backup failed: ${(dump.stderr || 'no output').split('\n').slice(-3).join(' ').trim()}`);
     process.exit(1);

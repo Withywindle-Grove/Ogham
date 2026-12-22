@@ -3,15 +3,14 @@
 Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` and take the question out here.
 
 **Before M10**
-1. Backup destination for the weekly database backup (private GitHub repo, Google Drive, or other).
 3. ⚑ Symbol family details: small-icon version of the main mark; ogham strokes checked against a scholarly chart; finalised in the style release.
 5. ⚑ Inscription-style display face for the wordmark and loading screen (yes or no).
 
 **Rest in a settlement** (`specs/town-settlement.md`, SM12; ts-61)
 - ⚑ What interrupts the waking hours of a full day of rest in a settlement (a visit, a custom action, an encounter). The order is ruled: a day of rest, a full sleep, healed on waking (ts-62). The process flow comes before any screen.
 
-**Traps** (`specs/scene-build.md`, SB3; scn-14)
-- ⚑ The trap design session: how the GM springs a trap by hand on the new Scene, what the app then records, and what replaces the trap card (82-8). Process flow before screens.
+**Icons** (`06`, Components, Rule book)
+- ⚑ **Another icon for the Log.** The open book now means "opens the rule" in the whole app (Francis, 2026-12-22 16:26 UTC; `06`, Components, Rule book), and the Log has the same icon. Needs a picture with a few icons to pick from.
 
 **Rumours and hooks from a setting pack** (`11` G-313; `specs/fae-woodland-complete.md`, FW7)
 - ⚑ May the GM give a rumour or a hook to players from a setting pack, as from an adventure pack? The app allows only an adventure pack today. It needs a design ruling and a migration; the pack is built without it.
