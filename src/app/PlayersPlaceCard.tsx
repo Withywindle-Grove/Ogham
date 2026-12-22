@@ -92,8 +92,8 @@ export function PlayersTrail({ trail }: { trail: readonly string[] }) {
 
 /**
  * The left column's card (PL1b, PL1c, PL1d; ppf-6): the trail, the numbered name, at the head's right the rule's icon
- * buttons, the place's picture as a small button once shown (ppf-6 c; a tap opens it whole) and Move on (sl-1), the shown
- * pieces in the book's format, Knowledge and Area Rules under them (sf-10, sc-2; a town's above them, 54-1), then what follows it (`children`). `group` ("Group 2") stands over it where a player has a card for each of their groups.
+ * buttons, the place's picture as a small button once shown (ppf-6 c; a tap opens it whole), the shown
+ * pieces in the book's format, Knowledge and Area Rules under them (sf-10, sc-2; a town's above them, 54-1), then what follows it (`children`).
  */
 export function PlayersLocationCard({
   card,
@@ -102,8 +102,6 @@ export function PlayersLocationCard({
   knowledge = [],
   turns = null,
   picture = null,
-  group = null,
-  moveOn = null,
   pairFirst = false,
   children = null,
 }: {
@@ -116,9 +114,6 @@ export function PlayersLocationCard({
   turns?: TurnClock | null;
   /** The place's picture, once the GM shows it (with what PlacePicture needs). */
   picture?: { db: Db; campaignId: string; assetId: string } | null;
-  group?: string | null;
-  /** The accent Move on button at the head's right (sl-1; #914): the players' ask for the next place. */
-  moveOn?: ReactNode;
   /** A town's card keeps Knowledge and Area Rules above its words, as its frame draws (54-1); a place's card has them
    * under its words (sc-2; 81-1, 81-P1). */
   pairFirst?: boolean;
@@ -130,15 +125,13 @@ export function PlayersLocationCard({
   const shown = usePlacePicture(picture);
   return (
     <PlayersTile className="players-place__tile">
-      <section className="players-page__card players-place" aria-label={group ? `${group}: where you are: ${name}` : `Where you are: ${name}`}>
-        {group && <p className="players-page__over">{group}</p>}
+      <section className="players-page__card players-place" aria-label={`Where you are: ${name}`}>
         <PlayersTrail trail={card.trail} />
         <div className="players-place__head">
           <h3 className="players-place__name">{name}</h3>
           <div className="players-place__tools">
             <PlaceRuleButtons rules={rules} />
             {picture && <PlacePicture load={shown} db={picture.db} campaignId={picture.campaignId} assetId={picture.assetId} name={name} small />}
-            {moveOn}
           </div>
         </div>
         {picture && shown.link === 'failed' && <PictureFailed onRetry={shown.retry} />}
@@ -266,20 +259,17 @@ export function KnownLocationSheet({ db, campaignId, place, onClose, asPlayer }:
 
 /**
  * The right column's card (PL1b; p4s-1, p4s-4): the Area's name and the other known Locations (Knowledge
- * and Rules stand on the Location's card since sf-10). `group` names whose card it is ("Group 2"), where a player has
- * one for each of their groups.
+ * and Rules stand on the Location's card since sf-10).
  */
 export function PlayersAreaCard({
   db,
   campaignId,
   card,
-  group = null,
   asPlayer,
 }: {
   db: Db;
   campaignId: string;
   card: PlayersPlaceCard;
-  group?: string | null;
   /** The GM's view as the player (C15f): whose reading a known Location opens with. */
   asPlayer?: string;
 }) {
@@ -291,8 +281,7 @@ export function PlayersAreaCard({
   return (
     <>
       <PlayersTile className="players-area__tile">
-        <section className="players-page__card players-area" aria-label={group ? `${group}: ${label}` : label}>
-          {group && <p className="players-page__over">{group}</p>}
+        <section className="players-page__card players-area" aria-label={label}>
           {card.area && <h3 className="players-page__heading">{card.area}</h3>}
           {card.known.length > 0 && (
             <RowList label={card.area ? `Other places of ${card.area}` : 'Other places you know here'} dotted>

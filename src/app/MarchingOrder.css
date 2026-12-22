@@ -122,20 +122,6 @@
   }
 }
 
-/* In tiles (la-7; LA-T6 #902; 79-12): on the players' Scene the order's own box is its tile, so the card drops its
-   edge and ground and keeps its padding. The tile beside the caller's (sl-12; 81-1: Campaign Rules) centres what it
-   holds, as the caller's banner stands in the middle of its own. */
-.players-marching__order > .marching {
-  border: 0;
-  background: none;
-}
-
-.players-marching__beside {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
 /* "Edit marching order" (97-P4). */
 .marching-list {
   display: flex;

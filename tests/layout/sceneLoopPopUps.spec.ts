@@ -7,7 +7,7 @@
 //   * the GM's view as a player (⚑ 17 of the GM's view): the tap sends nothing and opens "Only the caller asks";
 //   * 81-6 A: Knowledge with nothing shared opens "Knowledge" over the place's name, and says nothing is shared yet;
 //   * 81-6 B: with two sections shared (&shared=2), Knowledge lists them;
-//   * Campaign Rules in the GM's view as a player says why it opens nothing;
+//   * the Caller tile in the GM's view as a player opens the circles to choose from;
 //   * each pop-up stays whole on the screen; nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and
 //     axe finds no serious problem, at 375 and 1180 px, light. Each test saves its picture for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -144,18 +144,21 @@ for (const width of [375, 1180] as const) {
       await openTab(page, 'Scene');
       await expect(page.locator('.players-facts__time')).toContainText('Rest due now');
       const move = page.getByRole('button', { name: 'Move on' });
-      await expect(move).toHaveClass(/button-secondary/);
+      await expect(move).not.toHaveClass(/raised-tile--accent/);
       await expect(page.locator('.prompt-slot .button-primary').first()).toBeVisible();
       expect(await page.locator('.button-primary:visible').count()).toBe(1);
       await page.screenshot({ path: `test-results/layout-screens/81-1-R-move-on-plain-${width}-light.png`, fullPage: true });
     });
 
-    // Purpose (sl-12, sb-3): Campaign Rules in the GM's view as a player says why it opens nothing.
-    test("Campaign Rules in the GM's view as a player", async ({ page }) => {
+    // Purpose (97-P1; #1683): in the GM's view as a player the Caller tile chooses, as the GM may: the party's circles show
+    // under the tiles, and the page passes the checks.
+    test("the Caller tile in the GM's view as a player", async ({ page }) => {
       await gmViewScene(page);
-      await page.getByRole('button', { name: 'Campaign Rules' }).click();
-      const why = page.getByRole('dialog');
-      await checked(page, why, `81-1-campaign-rules-gm-view-${width}-light`);
+      await page.getByRole('button', { name: /^Caller:|^No caller/ }).click();
+      await expect(page.getByRole('group', { name: 'Choose the caller' })).toBeVisible();
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/1683-caller-gm-view-${width}-light.png`, fullPage: true });
     });
   });
 }

@@ -5,15 +5,15 @@
 // long for the card shrinks its circles to 44 px, then goes on in a second line under the first.
 // Dragging a circle moves it: at once for the GM; after a hold for a player, so the page can still be scrolled (a mouse
 // drags at once for both). Without a drag: "Edit marching order", a list with up and down (MarchingOrderList.tsx), whose
-// button here shows only with the keyboard's focus and to a screen reader; the players' ⋯ menu gets it with #1683.
+// button here shows only with the keyboard's focus and to a screen reader; on the players' Scene it is the ⋯ menu's one
+// item instead (#1683; 97-P3), put in the top row (`menuPlace`).
 // A tap: a player's own circle opens their Player tab (`openTab`); any other opens the overview, the GM's too: it holds
 // the GM's + Status until that has another place (#1656's open question).
 // Every move is shown at once and logged, its Undo in the log (92-7); one made from an old copy is refused, said, and the
 // latest shown. Per party group (DG14): one group's order (`group`; 1 is the party), with only its characters; in a split
 // party a player's own group has one line naming who is elsewhere, never where (`ownGroup`; PL6).
-// In tiles (LA-T6 #902; la-7, 79-12): on the players' Scene of today the card stands as tiles of the right column's
-// grid: the caller (its banner, group 1 only) and the tile beside it (`beside`) side by side, then the order across.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
@@ -36,7 +36,7 @@ import {
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
 import { groupName, groupOf, type GroupOf } from '../core/partyGroups.ts';
-import { Tile } from '../ui/TileGrid.tsx';
+import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { SkeletonRows, StackedButton, SyncTag, ValueReturn } from '../ui/parts.tsx';
 import { useTapState } from './tapShown.tsx';
 import { SortableList } from '../ui/SortableList.tsx';
@@ -76,8 +76,7 @@ export function MarchingOrder({
   footer,
   dark = false,
   player,
-  tiles = false,
-  beside,
+  menuPlace = null,
   callerApart = false,
   openTab,
 }: {
@@ -103,15 +102,13 @@ export function MarchingOrder({
    */
   player?: string;
   /**
-   * The players' Scene (la-7; 79-12; 81-1): the card as tiles of its column's grid, the caller and `beside` side by
-   * side, then the order across, with no `footer`.
+   * The players' Scene (97-P3): the place in the top row for its ⋯, which holds "Edit marching order" only. Null (the
+   * GM's Scene; a top row with a ⋯ of its own): the button in the card, for the keyboard and a screen reader.
    */
-  tiles?: boolean;
-  /** In tiles: the tile beside the caller's (sl-12: Campaign Rules), across where the caller has none. */
-  beside?: ReactNode;
+  menuPlace?: HTMLElement | null;
   /**
-   * The caller stands apart from the card (the GM's place page: its Caller tile heads the right column; pp93-1, GP4
-   * #1388): no banner in the card.
+   * The caller stands apart from the card (the GM's place page, pp93-1, GP4 #1388; the players' Scene): its tile
+   * is the page's: no banner in the card.
    */
   callerApart?: boolean;
   /** What a tap on a marcher's circle opens in place of the overview: their Player tab, or null where this viewer has none to open. */
@@ -204,30 +201,21 @@ export function MarchingOrder({
     };
   }, [db, user.id, campaign.id]);
 
-  // In tiles (la-7) the card's own box is its tile: across the column, the tile's tint and corner.
-  const inTile = (card: ReactNode) =>
-    tiles ? (
-      <Tile cols={4} phone="full" flush className="players-marching__order">
-        {card}
-      </Tile>
-    ) : (
-      card
-    );
   if (loaded === null) {
-    return inTile(
+    return (
       <section className="marching" aria-label="Marching order">
         <SkeletonRows rows={3} label="Loading the marching order" />
-      </section>,
+      </section>
     );
   }
   if (loaded === 'error') {
-    return inTile(
+    return (
       <section className="marching" aria-label="Marching order">
         <p className="marching__note" role="alert">
           Couldn't load the marching order. Check your connection and try again.
         </p>
         <StackedButton icon="refresh" label="Try again" onClick={() => reread()} />
-      </section>,
+      </section>
     );
   }
 
@@ -333,6 +321,7 @@ export function MarchingOrder({
     you: !seesAsGm && byId.get(id)?.kind === 'pc' && byId.get(id)?.ownerUserId === (player ?? user.id),
   });
   const cantMove = () => why && blocked.explain("Can't move them now", why);
+  const edit = () => (why ? cantMove() : setEditing(true));
   const callerBanner = group === 1 && !callerApart && (
     <CallerBanner
       db={db}
@@ -346,13 +335,13 @@ export function MarchingOrder({
     />
   );
 
-  const card = (
+  return (
     <section className="marching" aria-labelledby={titleId} onClickCapture={refusal.heard}>
       {/* Heard, never seen: the frames draw the file alone. */}
       <h2 id={titleId} className="visually-hidden">
         {title}
       </h2>
-      {!tiles && callerBanner}
+      {callerBanner}
       {blocked.sheet}
       {refusal.sheet}
       {rows.length === 0 ? (
@@ -393,12 +382,25 @@ export function MarchingOrder({
             </span>
           </ValueReturn>
           {marchTap.waiting && <SyncTag waiting />}
-          <button type="button" className="button-secondary button-secondary--small marching__edit" onClick={() => (why ? cantMove() : setEditing(true))}>
-            Edit marching order
-          </button>
+          {menuPlace ? (
+            createPortal(
+              <MoreMenu label="Scene options">
+                <MenuItems>
+                  <MenuItem icon="marching" onClick={edit}>
+                    Edit marching order
+                  </MenuItem>
+                </MenuItems>
+              </MoreMenu>,
+              menuPlace,
+            )
+          ) : (
+            <button type="button" className="button-secondary button-secondary--small marching__edit" onClick={edit}>
+              Edit marching order
+            </button>
+          )}
         </>
       )}
-      {!tiles && footer}
+      {footer}
 
       {editing && (
         <MarchingOrderList
@@ -424,24 +426,5 @@ export function MarchingOrder({
         />
       )}
     </section>
-  );
-  if (!tiles) return card;
-  // la-7 (81-1): the caller and the tile beside it side by side (each across when alone), then the order across.
-  return (
-    <>
-      {callerBanner && (
-        <Tile look="outlined" cols={beside ? 2 : 4} phone={beside ? 'half' : 'full'} flush className="players-marching__caller">
-          {callerBanner}
-        </Tile>
-      )}
-      {beside && (
-        <Tile look="outlined" cols={callerBanner ? 2 : 4} phone={callerBanner ? 'half' : 'full'} className="players-marching__beside">
-          {beside}
-        </Tile>
-      )}
-      <Tile cols={4} phone="full" flush className="players-marching__order">
-        {card}
-      </Tile>
-    </>
   );
 }

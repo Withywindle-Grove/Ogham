@@ -68,14 +68,14 @@ describe('the players’ Move on (finding 2)', () => {
         <MoveOn {...props} />
       </ToastHost>,
     );
-    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('button-primary');
+    expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('raised-tile--accent');
     rerender(
       <ToastHost>
         <MoveOn {...props} accent={false} />
       </ToastHost>,
     );
     const plain = screen.getByRole('button', { name: 'Move on' });
-    expect(plain.className).toContain('button-secondary');
-    expect(plain.className).not.toContain('button-primary');
+    expect(plain.className).toContain('raised-tile--quiet');
+    expect(plain.className).not.toContain('raised-tile--accent');
   });
 });

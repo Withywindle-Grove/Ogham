@@ -3,9 +3,10 @@
 // invented harbour. What it checks, in plain words:
 //   * the stored rows of 1 to 3 (`&party=six`: two, one, three) draw as one file, the front row first, each row left to
 //     right, the front at the card's right; no title to see, no "Front" or "Rear", no lights line;
-//   * six fit one line of the GM's card on a phone and of both cards on a tablet; eight with long names stay inside the card, at 44 px;
+//   * six fit one line of both cards, on a phone too; eight with long names stay inside the card, at 44 px;
 //   * a player's own circle has the accent ring, and nobody's has it for the GM;
-//   * "Edit marching order" shows with the keyboard's focus only, and opens the list: front at the top, up and down on
+//   * "Edit marching order" is in the top row's ⋯ for a player (#1683), and on the GM's card shows with the keyboard's
+//     focus only; it opens the list: front at the top, up and down on
 //     each row, the ends' arrows looking unavailable and saying why; a long name wraps in its row;
 //   * the GM drags a circle at once, and the file changes;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem, at 1180,
@@ -56,11 +57,20 @@ async function picture(page: Page, width: number, name: string) {
   await card(page).screenshot({ path: `test-results/layout-screens/${name}.png` });
 }
 
-/** Opens the list by keyboard: the button is out of sight until it has the focus. */
-async function openList(page: Page) {
-  const edit = card(page).getByRole('button', { name: 'Edit marching order' });
-  await file(page).locator('.party-circle').last().focus();
-  await page.keyboard.press('Tab');
+/** Opens the list by keyboard: a player from the top row's ⋯ (#1683); the GM from the card's own button, which is out of
+ * sight until it has the focus. */
+async function openList(page: Page, as: 'gm' | 'player') {
+  if (as === 'player') {
+    // The Scene's ⋯ menu, not the Scene tab.
+    // eslint-disable-next-line tome/layout-open-tab
+    await page.getByRole('button', { name: 'Scene options' }).focus();
+    await page.keyboard.press('Enter');
+  } else {
+    await file(page).locator('.party-circle').last().focus();
+    await page.keyboard.press('Tab');
+  }
+  const edit = page.getByRole('button', { name: 'Edit marching order' });
+  if (as === 'player') await edit.focus();
   await expect(edit).toBeFocused();
   const shown = (await edit.boundingBox())!;
   expect(shown.height).toBeGreaterThanOrEqual(43.5);
@@ -86,9 +96,7 @@ for (const size of [
           await openScene(page, as, '&party=six');
           expect(await namesInFile(page)).toEqual(['Wren of the Lantern Wardens', 'Tam', 'Ash', 'Pell', 'Orrin', 'Briar']);
           await expectFileFits(page);
-          // Today's players' Scene on a phone gives the card 309 px, not the frame's 343 (its outer box goes with the new
-          // page): six at 44 px take two lines there until then.
-          expect(await lines(page)).toBe(as === 'player' && size.name === 'phone' ? 2 : 1);
+          expect(await lines(page)).toBe(1);
           await expect(card(page).getByRole('heading', { name: 'Marching order', exact: true })).toHaveClass('visually-hidden');
           await expect(card(page).getByText(/Front|Rear|lights? lit/)).toHaveCount(0);
           await expect(file(page).locator('.party-circle--you')).toHaveCount(as === 'gm' ? 0 : 1);
@@ -135,7 +143,7 @@ for (const size of [
       // place at once and the list stays; the front's up looks unavailable and says why.
       test('the list: up and down on each row, the ends say why', async ({ page }) => {
         await openScene(page, 'player', '&party=six');
-        const list = await openList(page);
+        const list = await openList(page, 'player');
         const rows = list.getByRole('listitem');
         await expect(rows).toHaveCount(6);
         await expect(rows.first()).toContainText('Wren of the Lantern Wardens');
@@ -156,8 +164,8 @@ for (const size of [
 
       // Purpose (97-P4's messy data): a 45-letter name wraps in its row, whole, and the arrows keep their size.
       test('the list: a long name wraps in its row', async ({ page }) => {
-        await openScene(page, 'player', '&party=names');
-        const list = await openList(page);
+        await openScene(page, 'gm', '&party=names');
+        const list = await openList(page, 'gm');
         const name = list.getByText('Bartholomew Reedwater-Finch of the Lower Fens', { exact: true });
         await expect(name).toBeVisible();
         expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

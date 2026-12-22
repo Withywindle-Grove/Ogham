@@ -2,8 +2,8 @@
 // 18 of the December mockups, PL1, PL6 and PL10, approved 2026-11-14, ap-10), in a real browser on the layout page's
 // invented harbour. What it checks, in plain words:
 //   * messy data (?party=eight, PL10): eight in one file (#1656), a long name, 0 of 12, 40 of 40 and 999 of 999; every
-//     circle (the circle alone since #1128, its label naming the hit points) stays inside the card, and the card is
-//     the last in the right column;
+//     circle (the circle alone since #1128, its label naming the hit points) stays inside the card (where the
+//     card stands: playersSceneTiles.spec.ts);
 //   * a split party (?split=1, PL6): the player's own group alone, named plain "Marching order" to a screen reader, with
 //     "Your group. Ash is elsewhere." over the file and no circle for Ash;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem, at 375
@@ -20,7 +20,7 @@ async function openScene(page: Page, extra: string) {
   await expect(page.getByRole('list', { name: 'Marching order, front to back' })).toBeVisible();
 }
 
-const order = (page: Page) => page.locator('.players-page__column[data-column="right"] section.marching');
+const order = (page: Page) => page.locator('.players-page__area[data-area="marching"] section.marching');
 
 for (const width of [375, 1024] as const) {
   for (const scheme of ['light', 'dark'] as const) {
@@ -28,7 +28,7 @@ for (const width of [375, 1024] as const) {
       test.use({ viewport: { width, height: 1000 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       // Purpose (PL10; P13's overflow): with eight in the order, a long name, 0 of 12 and 999 of 999, every circle
-      // stays inside the card, in one file, the card last in the right column.
+      // stays inside the card, in one file.
       test('eight in one file, with messy names and hit points, inside the card', async ({ page }) => {
         await openScene(page, '&party=eight');
         const card = order(page);
@@ -43,19 +43,6 @@ for (const width of [375, 1024] as const) {
           expect(inner.x).toBeGreaterThanOrEqual(box.x - 0.5);
           expect(inner.x + inner.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
         }
-        // Last in the right column (PL1, PL5b: the map, the place's card, the marching order): nothing else in the
-        // column comes after it but today's Split party (P1's departure). Here no map is shared and no other place of
-        // the harbour's Area is known, so no place's card stands over it (fx3-5, 77-B1) and the column may hold it alone.
-        // In tiles (LA-T6, #902) the caller's and the Marching tiles stand over it, and today's actions stand across
-        // both columns under it, in their own `.players-page__across`.
-        const right = page.locator('.players-page__column[data-column="right"]');
-        await expect(right.locator('section.players-area')).toHaveCount(0);
-        const last = await card.boundingBox();
-        const bottoms = await right.evaluate((column) => {
-          const marching = column.querySelector('section.marching')!;
-          return [...column.children].filter((part) => !part.contains(marching) && !part.classList.contains('groups__actions') && !part.classList.contains('players-page__across')).map((part) => part.getBoundingClientRect().bottom);
-        });
-        for (const bottom of bottoms) expect(last!.y).toBeGreaterThanOrEqual(bottom - 0.5);
         await page.screenshot({ path: `test-results/layout-screens/players-marching-eight-${width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

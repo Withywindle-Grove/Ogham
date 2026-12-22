@@ -23,6 +23,7 @@ import { weatherFact } from '../modules/expedition/sceneTop.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { PlayersSceneFacts } from './PlayersScenePage.tsx';
+import { PlayersTopTiles } from './PlayersSceneTiles.tsx';
 import { PlayerTurnActions, turnPartyOf, TURN_SHEET_WORDS } from './PlayerTurnActions.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -264,12 +265,14 @@ describe("the players' turn and weather tiles (82-13 C)", () => {
 
   // Purpose: the weather tile shows today's weather icon before its name, else the built cloud.
   it('the weather tile shows the weather icon, else the cloud', () => {
-    const { unmount } = render(<PlayersSceneFacts view={view('clear')} />);
-    expect(document.querySelector('.scene-fact--weather .scene-fact__icon circle')).not.toBeNull();
+    const top = (icon?: 'clear') => <PlayersTopTiles db={db()} user={sam()} campaignId={campaign} people={[]} caller={null} gm={false} view={view(icon)} onChanged={() => undefined} />;
+    const iconOf = () => screen.getByRole('button', { name: 'Weather: Drizzle.' }).querySelector('.raised-tile__icon')!;
+    const { unmount } = render(top('clear'));
+    expect(iconOf().querySelector('circle')).not.toBeNull();
     unmount();
-    render(<PlayersSceneFacts view={view()} />);
-    expect(document.querySelector('.scene-fact--weather .scene-fact__icon circle')).toBeNull();
-    expect(document.querySelector('.scene-fact--weather .scene-fact__icon path')).not.toBeNull();
+    render(top());
+    expect(iconOf().querySelector('circle')).toBeNull();
+    expect(iconOf().querySelector('path')).not.toBeNull();
   });
 
   // Purpose: the icon comes only once today's weather is in; while it is to roll, the cloud.

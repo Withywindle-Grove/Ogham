@@ -2,10 +2,10 @@
 // of the app, 11 Dec 2026: "general rule, move button icons to the left of the text"; the button group's shape, frame
 // 79-4 G2, approved 2026-12-09). In a real browser, at 1180 and 375 px, in light and dark. Purposes, in plain words:
 //   * every stacked button on these screens draws its icon at the left of its word, the icon level with the word, the
-//     word on one line (unless its row's own rule lets it wrap, as Campaign Rules on its tile), the button still a
+//     word on one line (unless its row's own rule lets it wrap, as the purse's accent), the button still a
 //     44 px tap and 88 px wide at least, nothing cut, nothing scrolling sideways: the gallery's stacked buttons, a
 //     sheet's foot and the At hand rows' actions; the shop's Buy on creation's Gear step; the players' place card
-//     (Knowledge, Area Rules, Campaign Rules) and Split party on their Scene; the Player tab's At hand (Attack, Refill,
+//     (Knowledge, Area Rules) and Split party on their Scene; the Player tab's At hand (Attack, Refill,
 //     Wield, Quiver, Grip, Use); a burnt-out light's tile holds no stacked button since the light tile (lsc-4), only
 //     its ring, inside the tile;
 //   * each screen saves its picture as test-results/layout-screens/icon-left-<screen>-<width>-<scheme>.png, to set
@@ -60,7 +60,7 @@ async function measure(scope: Locator): Promise<Fact[]> {
             width: box.width,
             height: box.height,
             cut: span.scrollWidth > span.clientWidth + 0.5 || word.right > box.right + 0.5,
-            // A row's own exception lets its words wrap (stk-2; Campaign Rules on its tile, the purse's accent).
+            // A row's own exception lets its words wrap (stk-2; the purse's accent).
             mayWrap: getComputedStyle(b).whiteSpace !== 'nowrap',
           };
         }),
@@ -163,7 +163,7 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose: on the players' Scene, Knowledge, Area Rules, Campaign Rules and Split party carry the icon left.
+      // Purpose: on the players' Scene, Knowledge, Area Rules and Split party carry the icon left.
       test('the players’ place card and Split party', async ({ page }) => {
         await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
         await page.goto('/layout.html?as=player&placePage=spot&session=running&ways=1&picture=1&shared=2');
@@ -172,7 +172,7 @@ for (const scheme of ['light', 'dark'] as const) {
         for (const name of ['Area Rules', 'Split party']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
         await settle(page);
         await page.screenshot({ path: shotPath('players-scene', size.width, scheme), fullPage: true });
-        await expectIconLeft(page.locator('body'), 4);
+        await expectIconLeft(page.locator('body'), 3);
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
       });

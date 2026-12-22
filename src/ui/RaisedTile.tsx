@@ -86,6 +86,7 @@ export function RaisedTile({
   open,
   tone = 'muted',
   wide = false,
+  className,
   onClick,
 }: {
   look?: RaisedTileLook;
@@ -95,9 +96,11 @@ export function RaisedTile({
   open?: boolean;
   tone?: 'muted' | 'info';
   wide?: boolean;
+  /** A name for its caller to find it by (the Scene puts the focus back on Light), never a look. */
+  className?: string;
   onClick: () => void;
 }) {
-  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', open && 'raised-tile--open', wide && 'raised-tile--wide'];
+  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', open && 'raised-tile--open', wide && 'raised-tile--wide', className];
   return (
     <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} onClick={onClick}>
       <span className="raised-tile__icon" aria-hidden="true">
