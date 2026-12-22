@@ -55,7 +55,7 @@ beforeAll(async () => {
   must(await world.admin.from('expeditions').insert({ campaign_id: c, mode: 'dungeon' }).select('id'));
   const map = must(await world.admin.from('assets').insert({ campaign_id: c, kind: 'map', name: 'The Bell Cellar, a plan', visibility: 'gm' }).select('id').single()).id as string;
   const place = must(await world.admin.from('places').insert({ campaign_id: c, name: 'The Bell Cellar', map_asset_id: map }).select('id').single()).id as string;
-  must(await world.gm.db.rpc('set_group_place_at', { campaign: c, party_group: 1, place }));
+  must(await world.gm.db.rpc('set_group_place_at', { campaign: c, group_no: 1, place }));
   grid = (must(await world.gm.db.rpc('add_level_grid', { place, asset: map, width: 9, height: 7, feet: 5, pixels: 70 })) as { id: string }).id;
   // The outsider runs a campaign of their own: a GM, but not of this one.
   elsewhere = must(await world.admin.from('campaigns').insert({ name: 'The Salt Road', created_by: world.outsider.id }).select('id').single()).id as string;
