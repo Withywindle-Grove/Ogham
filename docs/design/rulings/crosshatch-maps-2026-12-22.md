@@ -1,7 +1,7 @@
 ---
-status: pending
+status: absorbed
 milestone: maps the app draws; a loop of its own after the Scene build's dungeon map (SB20 to SB23)
-absorbed-into: (none yet; the next step is a spec)
+absorbed-into: docs/specs/crosshatch-maps.md (CM1 to CM6), 2026-12-22
 supersedes: (none)
 ---
 

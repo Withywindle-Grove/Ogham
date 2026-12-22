@@ -3,3 +3,5 @@
 - 2026-12-22 — [packs] **chm-5**: the app and the pack decide that a source map is not usable (missing, blurry, does not fit the squares, or marked by the pack); the GM has no control for it — Francis, 20:25 UTC, card; same file; fewer choices at the table
 - 2026-12-22 — [ui] **chm-6**: the map tile in the crosshatch style is approved for the GM and the players — Francis, 20:28 UTC, card; same file
 - 2026-12-22 — [ui] A square that was not sent to players looks like rock on both kinds of map, and no data names a hidden or blank square — Claude, same file; a name for it would give the hidden room away (hard rule 5)
+- 2026-12-22 — [data] The players' copy of a drawn level is a small drawing in the database, not a picture file: one copy serves both themes and every size, it holds only the floor that the group knows, and a take-back empties it in the same step — Claude; `specs/crosshatch-maps.md`, CM3; the campaign's files stay pictures only
+- 2026-12-22 — [packs] A level with no map file is written as squares: corridors, doors, stairs, features and a "draw" mark in its `vtt` — Claude; `specs/crosshatch-maps.md`, CM1; not built
