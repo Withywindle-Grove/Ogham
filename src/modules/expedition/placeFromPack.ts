@@ -12,6 +12,7 @@ import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type Cu
 import type { Db } from '../../core/supabase.ts';
 import { readablePart, type ReadableData, type WholeData } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
+import { magicWordsOf } from '../library/magicRows.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
 import { PLACE_TYPES } from './placeTree.ts';
 import { fromPackSentence } from './placeLog.ts';
@@ -119,7 +120,7 @@ export function hoardWordsOf(data: Record<string, unknown>): Map<string, string>
 export function magicItemOf(treasure: Record<string, unknown>): { name: string; text: string; noticed: string } | null {
   const magic = isObject(treasure.magicItem) ? treasure.magicItem : null;
   const name = magic ? plainLinks(text(magic.name)).slice(0, PIECE_LEAD_MAX) : '';
-  const words = magic ? plainLinks(text(magic.text)) : '';
+  const words = magic ? magicWordsOf(magic) : '';
   return name && words ? { name, text: words, noticed: plainLinks(text(magic!.noticed)) } : null;
 }
 

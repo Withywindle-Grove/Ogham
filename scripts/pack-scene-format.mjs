@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { bookMarkNotes, bookMarkStackNotes } from './pack-book-marks.mjs';
 import { levelNotes } from './pack-levels.mjs';
+import { magicRowNotes } from './pack-magic-rows.mjs';
 import { packPaths } from './pack-paths.mjs';
 import { waysStacksGearNotes } from './pack-ways-stacks-gear.mjs';
 
@@ -17,6 +18,7 @@ export function sceneFormatNotes(file, { stacked = false, previous = null } = {}
     ...bookMarkNotes(file, { stacked, previous }),
     ...levelNotes(file),
     ...waysStacksGearNotes(file), // PF3, PF4 (#1560)
+    ...magicRowNotes(file), // PF5
   ];
 }
 

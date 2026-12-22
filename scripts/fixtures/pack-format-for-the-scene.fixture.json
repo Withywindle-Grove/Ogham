@@ -17,7 +17,8 @@
     { "id": "sl-npc-wren", "name": "Wren", "role": "Lantern warden", "locationId": "sl-arrival", "statBlockId": "sl-wren-stats" }
   ],
   "items": [
-    { "id": "sl-tin-whistle", "name": "Tin whistle", "category": "gear", "weight": 0 }
+    { "id": "sl-tin-whistle", "name": "Tin whistle", "category": "gear", "weight": 0 },
+    { "id": "sl-glass-dagger", "name": "Green glass dagger", "category": "weapon", "weight": 1 }
   ],
   "locations": [
     { "id": "sl-fen", "name": "The Grey Fen", "type": "region",
@@ -37,7 +38,9 @@
       "treasure": [ { "text": "Tin whistle", "itemId": "sl-tin-whistle", "hoard": "Under the straw" },
                     { "text": "Rusty sickles", "qty": 3, "hoard": "Under the straw" },
                     { "text": "Four reed baskets", "hoard": "Under the straw" },
-                    { "text": "2 clay jugs and 5 tallow stubs", "qty": 1, "hoard": "Under the straw" } ],
+                    { "text": "2 clay jugs and 5 tallow stubs", "qty": 1, "hoard": "Under the straw" },
+        { "text": "Green glass dagger", "itemId": "sl-glass-dagger", "magicItem": { "name": "Sliver of the Slate Mere", "noticed": "Cold, and wet though the hut is dry.",
+          "properties": [ { "id": "sl-sliver-keen", "lead": "Keen", "text": "Its edge never dulls." }, { "id": "sl-sliver-glow", "text": "Held under water, it glows green." } ] } } ],
       "hoards": [ { "name": "Under the straw", "text": "A tin whistle, green with damp." } ],
       "rules": [ { "id": "sl-slick", "name": "Slick slates", "text": "Anyone crossing the wet slates slips on a 1 in 6." } ],
       "hazards": [ { "name": "Rotten rafter", "trigger": "Climbed", "effect": "It snaps" } ],
@@ -65,6 +68,10 @@
         { "id": "sl-loft-creak", "name": "Creaking boards", "encounter": true, "text": "Roll for wanderers when the boards creak." },
         { "id": "sl-loft-owl", "name": "The owl", "encounter": true, "text": "Roll for wanderers when the owl calls." },
         { "id": "sl-loft-draught", "name": "Draught", "encounter": "yes", "text": "Candles gutter here." } ],
+      "treasure": [ { "text": "A bone ring", "magicItem": { "name": "Ring of the Heron Keeper", "properties": "Sees in the dark." } },
+        { "text": "A reed flute", "magicItem": { "name": "Flute of the Fen", "properties": [ { "id": "sl-flute-calm", "text": "Calms a beast that hears it." },
+          { "id": "sl-flute-calm", "text": "Calms a second beast." }, { "text": "Calls the rain." }, { "id": "sl-flute-mute" },
+          { "id": "sl-flute-heron", "lead": "Heron call", "text": "Calls herons to the player's hand." } ] } } ],
       "gm": {
         "sections": [ { "heading": "Loft lore", "text": { "blocks": [ { "id": "sl-lore", "aloud": true, "p": "The loft was a heron keeper's." } ] } } ],
         "text": { "blocks": [
