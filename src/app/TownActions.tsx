@@ -33,7 +33,8 @@ import { loadRequests, sendRequest, type Request } from '../modules/requests/req
 import { askFor, chooseStay, currentStay, type BuyPrompt, loadStatusChanges, morningOf, overnightLines, stayFor, type StatusChange } from '../modules/requests/townRequests.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { HowMany, OptionRow } from '../ui/parts.tsx';
+import { HowMany } from '../ui/LimitStepper.tsx';
+import { OptionRow } from '../ui/parts.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { forSale } from './AddItem.tsx';

@@ -139,10 +139,10 @@ PR #1101 (tickets #1095, #1096, #1097; fix round `fix-1101-review`). Closes #107
 
 | Spec line | Built as | Where |
 |---|---|---|
-| CS2: `resetTownSwitches` "stays only if another caller uses it (none)" | No app caller, still registered: its name is the event type the reset writes, and `public.logged_commands` must match the registry (`supabase/tests/m3-health.test.ts`); its permission cases still check only the GM resets | `src/modules/expedition/townPlay.ts:62` |
-| CS2: the reset joins the clock's request through a tag of its own | `resetInStep` writes `town.reset` (Simple) under the step's request id; `taggedDb` takes a first part, and the reset counts from 100 | `src/modules/expedition/townPlay.ts:89`, called at `src/modules/expedition/play.ts:681` |
-| CS2: "the step's Undo needs no new lookup" | The log's Undo of the reset's own line needed one: `undoTarget` sends the request's clock move, since the database allows a request's reversals by the type of the event picked | `src/core/events.ts:440`, `src/app/LogView.tsx:287` |
-| CS2: the log shows the reset's own line | The log groups by request id, so `town.reset` is kept as its own line | `src/core/events.ts:432` (`OWN_LINE_TYPES`) |
+| CS2: `resetTownSwitches` "stays only if another caller uses it (none)" | No app caller, still registered: its name is the event type the reset writes, and `public.logged_commands` must match the registry (`supabase/tests/m3-health.test.ts`); its permission cases still check only the GM resets | `src/modules/expedition/townPlay.ts` (`resetTownSwitches`) |
+| CS2: the reset joins the clock's request through a tag of its own | `resetInStep` writes `town.reset` (Simple) under the step's request id; `taggedDb` takes a first part, and the reset counts from 100 | `src/modules/expedition/townPlay.ts` (`resetInStep`), called in `src/modules/expedition/play.ts` |
+| CS2: "the step's Undo needs no new lookup" | The log's Undo of the reset's own line needed one: `undoTarget` sends the request's clock move, since the database allows a request's reversals by the type of the event picked | `src/core/events.ts` and `src/app/LogView.tsx` (`undoTarget`) |
+| CS2: the log shows the reset's own line | The log groups by request id, so `town.reset` is kept as its own line | `src/core/events.ts` (`OWN_LINE_TYPES`) |
 | ap5-6: Downtime's jump resets | It does, with no new words (no toast, no card line); the switches show off and the log has the reset's line | `src/app/SceneTime.tsx`, `downtime` |
 | CS3: three light sums, two minute sums, two day sums | Also the camp's day in `makeCamp` (the same sum as `dayOf`) | `src/modules/expedition/sceneReading.ts:40` |
 | CS1: step plan | One `stepPlan` over three kinds of step (`advance`, `town`, `downtime`), typed by overloads; it takes the move's card lines as input | `src/modules/expedition/stepPlan.ts:271` |

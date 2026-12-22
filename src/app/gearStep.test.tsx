@@ -20,11 +20,14 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { undoChange } from '../core/undo.ts';
 import { closeTip, tipSays } from '../testing/buttonTip.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -218,6 +221,79 @@ describe('Gear (cr-14)', () => {
     expect(buy.previousElementSibling?.textContent).toBe('2 gp');
     await user.click(buy);
     await waitFor(() => expect(shopLeft()).toBe('98 gp to spend'));
+  });
+
+  // Purpose (#1016; sc-3, sc-4): the count screen's In hand follows the two-hands rule: a third weapon bought into the
+  // hands puts the others away, the toast says so, and each way back (the toast's Undo, Undo last, the log's Undo of
+  // the put-on) brings back what was in hand. A second weapon that fits puts nothing away.
+  it.each(['the toast’s Undo', 'Undo last', 'the log’s Undo'] as const)('a third weapon bought In hand puts the others away, and %s brings them back', async (door) => {
+    const { campaign, me } = fenWorld();
+    for (const [id, name] of [['bog-dart', 'Bog dart'], ['eel-dart', 'Eel dart']] as const)
+      world.tables.library_entries.push({ id: `entry-item-${id}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'weapon', slot: 'hand', stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
+    const inHand = () => world.tables.inventory_lines.filter((l) => l.actor_id === tam().id && l.equipped && (l.item_data as { slot?: string }).slot === 'hand').map((l) => l.name);
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    await user.type(screen.getByLabelText('Search items'), 'dart');
+    const buyInHand = async (name: string, left: string) => {
+      await user.click(await screen.findByRole('button', { name: `Buy ${name}, 1 gp` }));
+      await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+      await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+      await waitFor(() => expect(shopLeft()).toBe(left));
+    };
+    await buyInHand('Bog dart', '77 gp to spend');
+    expect(inHand()).toEqual(['Reed spear', 'Bog dart']);
+    expect(screen.queryByText(/put away/)).toBeNull();
+    await buyInHand('Eel dart', '76 gp to spend');
+    expect(inHand()).toEqual(['Eel dart']);
+    const said = await screen.findByText('Bought Eel dart for 1 gp. Eel dart in hand; Reed spear and Bog dart put away');
+    if (door === 'the toast’s Undo') await user.click(within(said.closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
+    else if (door === 'Undo last') {
+      await user.click(screen.getByRole('button', { name: 'Done shopping' }));
+      await user.click(await screen.findByRole('button', { name: 'Undo last' }));
+    } else {
+      const dart = world.tables.inventory_lines.find((l) => l.name === 'Eel dart')!;
+      const event = world.tables.events.find((e) => e.type === 'inventory.equip' && e.target_id === dart.id)!;
+      const sam: CurrentUser = { id: me, roles: { [campaign]: 'player' } };
+      expect(await runCommand(createAppRegistry(), world.db, sam, undoChange, { campaignId: campaign, eventId: event.id as string, authorUserId: me })).toMatchObject({ ok: true });
+    }
+    await waitFor(() => expect(inHand()).toEqual(['Reed spear', 'Bog dart']));
+    // The purchase's two doors take the dart back out of the pack; the log's Undo of the put-on leaves it carried.
+    await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.name === 'Eel dart')).toBe(door === 'the log’s Undo'));
+  });
+
+  // Purpose (#1016; review of PR 1711, nit 1): a weapon bought into full hands whose put-on fails is still bought, carried;
+  // what was in hand stays there, and the toast left showing says why, not the purchase's.
+  it('a buy In hand whose put-on fails keeps the weapon carried and says so last', async () => {
+    fenWorld();
+    world.tables.library_entries.push({ id: 'entry-item-eel-dart', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'eel-dart', name: 'Eel dart', data: { id: 'eel-dart', name: 'Eel dart', category: 'weapon', slot: 'hand', hands: 2, stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    await user.type(screen.getByLabelText('Search items'), 'dart');
+    await user.click(await screen.findByRole('button', { name: 'Buy Eel dart, 1 gp' }));
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    // Only the write that puts a line in hand fails.
+    type Writes = { update: (values: Record<string, unknown>) => { failing: (error: { message: string }) => unknown } };
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as Writes;
+      const update = query.update.bind(query);
+      if (table === 'inventory_lines') query.update = (values) => (values.equipped === true ? (update(values).failing({ message: 'The connection dropped.' }) as ReturnType<Writes['update']>) : update(values));
+      return query;
+    }) as never);
+    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await waitFor(() => expect(shopLeft()).toBe('77 gp to spend'));
+    expect(await screen.findByText('The connection dropped.')).toBeTruthy();
+    expect(screen.queryByText(/^Bought Eel dart/)).toBeNull();
+    const held = (name: string) => world.tables.inventory_lines.find((l) => l.actor_id === tam().id && l.name === name)!.equipped;
+    expect({ dart: held('Eel dart'), spear: held('Reed spear') }).toEqual({ dart: false, spear: true });
   });
 
   // Purpose (plan dec-15 row 2; caf-1 to caf-3, caf-10; frames 41-2-gear-merged, 41-2-fix-gear-undo-last): same-name purchases show as one row with their count and summed price, one button a row

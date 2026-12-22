@@ -82,7 +82,8 @@ import { useLogVersion } from './campaignLog.tsx';
 import { playersSceneFromBefore, usePlayersScene } from './useCampaignStore.ts';
 import { CastingStatus, equipCheckWith } from './EquipWarning.tsx';
 import { StatusMarks, useStatusBook } from './Statuses.tsx';
-import { Breakdown, ChoiceCard, StackedButton, Stepper } from '../ui/parts.tsx';
+import { Breakdown, ChoiceCard, StackedButton } from '../ui/parts.tsx';
+import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { forgetKept, keptWhen, keptWords, readKept, type KeptPicks } from './keptCreation.ts';
 import { AVERAGE_LINE, ApprovalFold, AverageStepper, BookType, CreationLeave, CreationLoading, CreationStep, useBackWord, useCreationLeave, useLeaveWord, DerivedFields, DetailRow, EntryPanel, PickGroup, PickRow, StartOverCallout, TableFold, type ReviewPart, type ReviewValue } from '../ui/creation.tsx';
@@ -128,6 +129,7 @@ const opensOnTap = (open?: () => void) =>
       }
     : {};
 const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
+const TOP_LEVEL = LEVELS[LEVELS.length - 1]!;
 const HP_ERROR = 'HP max must be a whole number of at least 1, or left empty.';
 const asRecord = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 /** A character's saved values for the fields left off a form (`off`), to send back unchanged so they stay saved (of-9, cs-3). */
@@ -244,7 +246,15 @@ function CharacterFields({
         {setLevel !== null ? (
           <p className="character-level">You start at level {setLevel}.</p>
         ) : (
-          <Stepper label="starting level" value={level} min={1} max={LEVELS[LEVELS.length - 1]!} onChange={onLevel} />
+          <LimitStepper
+            label="starting level"
+            value={level}
+            min={1}
+            max={TOP_LEVEL}
+            onChange={onLevel}
+            atLeast={{ title: 'Level 1 is the lowest.' }}
+            atMost={{ title: `Level ${TOP_LEVEL} is the highest.` }}
+          />
         )}
         <p className="auth__meta">{levels?.hint ?? "Your GM approves it. Ask them if you're not sure."}</p>
       </div>
