@@ -42,7 +42,7 @@ afterAll(async () => {
 describe('1. no starting coin without the spend', () => {
   // Purpose (#1625): the owner of an approved character can't add a starting coin to a record that holds none; the
   // record stays as it was.
-  it.fails('#1625:refuses a starting coin added alone', async () => {
+  it('#1625:refuses a starting coin added alone', async () => {
     const sedge = await hero(MADE);
     const said = await sedge.write(world.playerA, { ...MADE, moneyCoin: COIN });
     expect({ said, saved: await sedge.saved() }).toEqual({ said: '42501', saved: MADE });
