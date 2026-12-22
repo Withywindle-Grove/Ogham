@@ -236,6 +236,24 @@ describe('appending a section', () => {
     expect(patches(calls)).toEqual([]);
   });
 
+  // Purpose (retro of the level-up loop, finding 4): a shape rule added later (a "Screens affected" line still "?",
+  // an untagged Not done) does not refuse a section the body already holds; the same fault in the appended file still
+  // refuses, named by the file's line; a private name in the old body still refuses.
+  it('holds the appended file, not the sections already posted, to the shape rules', () => {
+    const old = '## #7\n\n### Screens affected\n- BogScreen: ?\n\n### 4. Not done\n- The lantern row.\n';
+    const passed = fakeGh(old);
+    expect(runWith(['42', textFile('The second row.\n'), '--append', 'Row #8'], { gh: passed.gh }).code).toBe(0);
+    expect(patches(passed.calls)).toHaveLength(1);
+    const refused = fakeGh(old);
+    const result = runWith(['42', textFile('Row.\n\n### Screens affected\n- FenCard: ?\n'), '--append', 'Row #8'], { gh: refused.gh });
+    expect(result.code).toBe(1);
+    expect(result.err).toMatch(/pr-text\.md:4: screen without picture/);
+    expect(result.err).not.toMatch(/joined body/);
+    expect(patches(refused.calls)).toEqual([]);
+    const named = fakeGh(`${old}- From the Gloomwater Codex.\n`);
+    expect(runWith(['42', textFile('Row.\n'), '--append', 'Row #8'], { gh: named.gh }).err).toMatch(/joined body of #42:\d+: private name/);
+  });
+
   // A ticket's [ticket] item reaches the spec's pull request only with its filed issue's number (retro of the
   // clock-step loop, finding 5); a plain post (a ticket's own comment, written by the builder) is not held to it.
   it('refuses an appended text whose [ticket] item names no filed issue first', () => {

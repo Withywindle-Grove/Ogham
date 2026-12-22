@@ -147,16 +147,6 @@
   gap: var(--gap);
 }
 
-/* Copy the instructions with its ⓘ (#1133 C, R4-13): one row at every width, the button giving way to the ⓘ. */
-.library__actions--info {
-  flex-wrap: nowrap;
-  align-items: center;
-}
-
-.library__actions--info > .info-button {
-  flex: none;
-}
-
 /* A label with its ⓘ beside it (#1133 C, R4-11): the ⓘ outside the label's small caps, so it draws as every other ⓘ;
    its 44 px reach kept out of the label's height. */
 .library__label-info {
@@ -202,18 +192,6 @@
 .library__about dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.library__instructions {
-  margin: 0;
-  padding: var(--space-3);
-  max-height: 60vh;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: var(--text-16);
-  border: 1px solid var(--rule);
-  background: var(--surface);
 }
 
 /* The Update preview's names (frame 56-5, #318): who it changes, each by name, a sentence per change, then the campaign. */

@@ -17,6 +17,7 @@ import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './
 import { groupNotes, readGroups, type SupplementGroup } from './supplementGroups.ts';
 import { STORED_LISTS } from './storedLists.ts';
 import { replacedBy } from './replaces.ts';
+import { FORBIDDEN_STEPS } from './patchPath.ts';
 import { KEPT_PARTS, keptPartNotes, readChangelog, type ChangelogEntry } from './keptParts.ts';
 
 /** The kinds of entry a pack can hold, and the part of the file each comes from. */
@@ -318,6 +319,28 @@ function secretConditionNotes(key: string, name: string, raw: Record<string, unk
   return notes;
 }
 
+/**
+ * Takes the names every object inherits (`__proto__`, `constructor`, `prototype`) out of a parsed file, at any depth, so
+ * nothing reads or stores them, and returns each one found, once (#1599). A list of what is left, not a recursion: a file
+ * may nest deeper than the call stack.
+ */
+function takeOutInheritedNames(file: unknown): string[] {
+  const found = new Set<string>();
+  const left = [file];
+  while (left.length > 0) {
+    const here = left.pop();
+    if (typeof here !== 'object' || here === null) continue;
+    for (const name of FORBIDDEN_STEPS) {
+      if (Object.hasOwn(here, name) && Reflect.deleteProperty(here, name)) found.add(name);
+    }
+    for (const value of Object.values(here)) left.push(value);
+  }
+  return FORBIDDEN_STEPS.filter((name) => found.has(name));
+}
+
+/** What the reader says about a part it doesn't know. */
+export const unknownPart = (key: string) => `"${key}" isn't a part ${BRAND.appName} knows; it was left out.`;
+
 export function readPackJson(fileText: string): ReadResult {
   let file: unknown;
   try {
@@ -328,6 +351,7 @@ export function readPackJson(fileText: string): ReadResult {
   if (!isObject(file) || file.format !== 'tabletop-pack') {
     return { ok: false, message: 'That file isn\'t a setting-rules pack (its "format" should be "tabletop-pack").' };
   }
+  const inherited = takeOutInheritedNames(file);
   const meta = isObject(file.meta) ? file.meta : {};
   const name = text(meta.name);
   if (!name) return { ok: false, message: 'The pack needs a name (meta.name).' };
@@ -335,7 +359,7 @@ export function readPackJson(fileText: string): ReadResult {
     return { ok: false, message: `The pack's name (meta.name) is ${nameLength(name)} characters long; ${BRAND.appName} keeps names of up to ${NAME_MAX}. Shorten it.` };
   }
 
-  const warnings: string[] = [];
+  const warnings: string[] = inherited.map(unknownPart);
   const problems: string[] = [];
   const entries: PackEntry[] = [];
   // A supplement's parts (sp-8): read on their own, not as entries.
@@ -352,8 +376,8 @@ export function readPackJson(fileText: string): ReadResult {
   for (const [key, value] of Object.entries(file)) {
     if (key === 'format' || key === 'formatVersion' || key === 'meta' || key === 'parts' || key === 'groups') continue;
     if ((KEPT_PARTS as readonly string[]).includes(key)) continue;
-    if (!(key in PACK_PARTS)) {
-      warnings.push(`"${key}" isn't a part ${BRAND.appName} knows; it was left out.`);
+    if (!Object.hasOwn(PACK_PARTS, key)) {
+      warnings.push(unknownPart(key));
       continue;
     }
     if (!Array.isArray(value)) {
@@ -406,7 +430,7 @@ export function readPackJson(fileText: string): ReadResult {
         warnings.push(...secretConditionNotes(key, name, raw));
       } else if (Array.isArray(raw.gmOnly)) {
         const labels = isObject(raw.fields) ? Object.keys(raw.fields) : [];
-        for (const field of raw.gmOnly.map(String).filter((field) => !(field in raw) || field === 'gmOnly')) {
+        for (const field of raw.gmOnly.map(String).filter((field) => !Object.hasOwn(raw, field) || field === 'gmOnly')) {
           if (field.startsWith('fields.') && field.length > 7) {
             const label = field.slice(7);
             if (labels.includes(label)) continue;

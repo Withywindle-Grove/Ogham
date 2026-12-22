@@ -34,11 +34,12 @@ jobs:
     steps:
       # Its own folder (19 Nov 2026): on the PC a reused folder kept this one-file checkout's sparse setting, and the
       # next job's full checkout came out almost empty (.nvmrc and scripts/ci-jobs.mjs missing, every job failed).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .pick
           sparse-checkout: scripts/ci-pick-runner.mjs
           sparse-checkout-cone-mode: false
+          persist-credentials: false
       - id: pick
         run: |
           set -o pipefail
@@ -57,8 +58,10 @@ jobs:
       VITE_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm

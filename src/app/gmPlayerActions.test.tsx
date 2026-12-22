@@ -9,7 +9,7 @@
 //   * Set for runs turnAction.set for that character, with Undo;
 //   * Next turn sits at the sheet's right and is tappable with lines missing; it closes the turn's lines, and the log's
 //     one Next turn line names each character's action.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -18,6 +18,7 @@ import { describeEntry, groupEntries, loadLog, loadLogNames, loadTurnLineNames, 
 import type { Db } from '../core/supabase.ts';
 import { advanceTime } from '../modules/expedition/play.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
+import { comeBack } from '../testing/comeBack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -163,24 +164,24 @@ describe('opening by itself (story 23)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     // The last line arrives; the GM's device reads again (here, coming back to the screen).
     lineOf(orrin, 'hark', 'Hark at a door');
-    await act(async () => window.dispatchEvent(new Event('focus')));
+    await comeBack();
     const sheet = await screen.findByRole('dialog', { name: /Everyone is ready/ });
     await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
     // Orrin changes his mind: cleared, then set again, in the same turn. No second pop-up.
     world.tables.turn_actions.find((t) => t.id === `line-${orrin}`)!.closed = 'cleared';
-    await act(async () => window.dispatchEvent(new Event('focus')));
+    await comeBack();
     await screen.findByRole('button', { name: '2 of 3 ready' });
     world.tables.turn_actions.push({ ...world.tables.turn_actions.find((t) => t.id === `line-${orrin}`)!, id: 'line-orrin-again', closed: null });
-    await act(async () => window.dispatchEvent(new Event('focus')));
+    await comeBack();
     await screen.findByRole('button', { name: 'Everyone is ready' });
     expect(screen.queryByRole('dialog')).toBeNull();
     // A new turn: its last Ready opens the sheet again.
     for (const t of world.tables.turn_actions) t.closed ??= 'turn';
     view.again(600);
-    await act(async () => window.dispatchEvent(new Event('focus')));
+    await comeBack();
     await screen.findByRole('button', { name: '0 of 3 ready' });
     for (const who of [wenna, tamsin, orrin]) world.tables.turn_actions.push({ id: `next-${who}`, campaign_id: campaign, actor_id: who, group_number: 1, clock_seconds: 600, place_id: 'gate-hall', action_id: 'search', action_name: 'Search', words: null, closed: null, undone: false, version: 1, created_by: samId, created_at: '2026-12-11T12:10:00Z' });
-    await act(async () => window.dispatchEvent(new Event('focus')));
+    await comeBack();
     expect(await screen.findByRole('dialog', { name: /Everyone is ready/ })).toBeTruthy();
   });
 });
@@ -195,7 +196,7 @@ describe('opening by itself: a first read (story 23)', () => {
     draw();
     await screen.findByRole('button', { name: 'Everyone is ready' });
     // Read again (coming back to the screen): still nothing new, so still no pop-up.
-    await act(async () => window.dispatchEvent(new Event('focus')));
+    await comeBack();
     await screen.findByRole('button', { name: 'Everyone is ready' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -222,7 +223,7 @@ describe('a hireling in the marching order (review of #973, Important 1)', () =>
     await screen.findByRole('button', { name: '1 of 2 ready' });
     expect(screen.queryByText(/Brannoc/)).toBeNull();
     lineOf(tamsin, 'hark', 'Hark at a door');
-    await act(async () => window.dispatchEvent(new Event('focus')));
+    await comeBack();
     const sheet = await screen.findByRole('dialog', { name: /Everyone is ready/ });
     expect(within(sheet).queryByRole('button', { name: /Set for/ })).toBeNull();
   });

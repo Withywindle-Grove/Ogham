@@ -9,7 +9,6 @@ import { aboutFile } from '../modules/library/aboutFile.ts';
 import { loadPackFile } from '../modules/library/exportPack.ts';
 import { FIND_FROM, findPacks, groupByKind, holdsLine, KIND_GROUPS, needsLine, sortPacks, usedBy as usedByLine, type PackSort } from '../modules/library/libraryList.ts';
 import type { PackKind } from '../modules/library/packFile.ts';
-import { ConvertWithAi } from './ConvertWithAi.tsx';
 import { downloadJson } from './download.ts';
 import {
   importedWords,
@@ -130,7 +129,6 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   const [problem, setProblem] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ pack: LibraryPack; uses: string[] } | null>(null);
   const [browsing, setBrowsing] = useState<{ pack: LibraryPack; entries: BrowsedEntry[]; uses?: string[]; editing?: PackEntry; shown?: string } | null>(null);
-  const [converting, setConverting] = useState(false);
   const [shown, setShown] = useState<PackKind | 'all'>('all');
   const [sort, setSort] = useState<PackSort>('name');
   const [find, setFind] = useState('');
@@ -426,8 +424,6 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     target?.scrollIntoView?.({ block: 'nearest' });
   }, [landOn, packs, card, preview, importId]);
 
-  if (converting) return <ConvertWithAi onBack={() => setConverting(false)} />;
-
   if (browsing?.editing) {
     const { editing } = browsing;
     return (
@@ -531,7 +527,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
             />
             {/* #1133 C, R4-10: what a pack file is, behind the ⓘ at the right of Import a file, while the library is empty. */}
             {Array.isArray(packs) && packs.length === 0 && (
-              <InfoWords title="Import a file" words="Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI." />
+              <InfoWords title="Import a file" words="Import a pack file (JSON or Markdown, made with the converter skill or by hand)." />
             )}
           </ActionBar>
         )}
@@ -578,19 +574,11 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       {Array.isArray(packs) && packs.length === 0 && !preview && (
         <div className="library__empty">
           <p>Nothing in your library yet.</p>
-          <button type="button" className="button-secondary button-secondary--small" onClick={() => setConverting(true)}>
-            Convert a book with an AI
-          </button>
         </div>
       )}
       {list.length > 0 && (
         <>
-          <p className="auth__meta library__own">
-            Your own: {list.length === 1 ? '1 pack' : `${list.length} packs`}.{' '}
-            <button type="button" className="button-secondary button-secondary--small" onClick={() => setConverting(true)}>
-              Convert a book with an AI
-            </button>
-          </p>
+          <p className="auth__meta library__own">Your own: {list.length === 1 ? '1 pack' : `${list.length} packs`}.</p>
           <div className="library__tools">
             {list.length >= FIND_FROM && (
               <input

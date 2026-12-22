@@ -927,17 +927,6 @@ const SCENES: Scene[] = [
     },
   },
   {
-    name: 'library-convert',
-    open: async (page) => {
-      await page.goto('/layout.html?as=gm');
-      await expect(campaignRow(page)).toBeVisible();
-      await page.getByRole('button', { name: 'Account and device options' }).click();
-      await page.getByRole('button', { name: 'Rules library' }).click();
-      await page.getByRole('button', { name: 'Convert a book with an AI' }).click();
-      await expect(page.getByRole('button', { name: 'Copy the instructions' })).toBeVisible();
-    },
-  },
-  {
     name: 'library-delete',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');

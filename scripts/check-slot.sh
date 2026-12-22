@@ -4,6 +4,8 @@
 # Usage: scripts/check-slot.sh git commit -m "..."   or   scripts/check-slot.sh git merge --no-ff <branch>
 #        or   scripts/check-slot.sh npm run check
 #        or   scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>   (the one merge allowed onto a red tip)
+#        or   scripts/check-slot.sh git merge --no-ff origin/main   (after git fetch origin main; also allowed onto a tip
+#             whose only fault is that its pull request conflicts with main)
 # A docs-only commit skips the slot (the docs fast lane, below).
 # Why one: four at once on four cores made tests time out; two at once (Francis's trial, 24 Nov) still timed out the
 # Scene UI tests, so back to one (docs/09-decisions-log.md, [process], 24 Nov). OGHAM_CHECK_SLOTS=2 allows a second.
@@ -67,6 +69,28 @@ fi
 # `check` and `database` green on CI (scripts/tip-green.mjs), or 6 merges land on a red tip unread. The one merge
 # allowed onto a red or running tip is the fix for it: `git merge --no-ff --fixes-red <fix branch>` (the flag is taken
 # out before git runs; the branch stays). Refused before the lock, with an end line, so a waiting builder sees it.
+# A plain merge of origin/main also passes when the tip's only fault is that its pull request conflicts with main:
+# tip-green judges that, asked with --merging-main (retro of the visual reworks, finding 6a; #1577).
+plain_main_merge() { # "$@" = the whole command; true only for `git merge [-q] [--no-ff] [--no-edit] [-m <msg>] origin/main`
+  local mains=0 main
+  shift 2
+  while [ $# -gt 0 ]; do
+    case $1 in
+    -q | --quiet | --no-ff | --no-edit) ;;
+    -m)
+      [ $# -ge 2 ] || return 1
+      shift
+      ;;
+    origin/main) mains=$((mains + 1)) ;;
+    *) return 1 ;; # another branch, a strategy, --no-verify: not a plain merge of main
+    esac
+    shift
+  done
+  [ "$mains" = 1 ] || return 1
+  # A local branch or a tag named origin/main would win over the fetched one, so it must be the same commit.
+  main=$(git rev-parse --verify --quiet 'refs/remotes/origin/main^{commit}') || return 1
+  [ "$(git rev-parse --verify --quiet 'origin/main^{commit}' 2>/dev/null)" = "$main" ]
+}
 if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
   fixes_red=
   saw_fix=
@@ -97,7 +121,9 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
   *" --abort "* | *" --continue "* | *" --quit "*) ;;
   *)
     into=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
-    tip_out=$(node "$(dirname "$0")/tip-green.mjs" "$into" 2>&1)
+    merging_main=()
+    if [ -z "$saw_fix" ] && plain_main_merge "$@"; then merging_main=(--merging-main); fi
+    tip_out=$(node "$(dirname "$0")/tip-green.mjs" "$into" "${merging_main[@]}" 2>&1)
     tip_rc=$?
     echo "$tip_out"
     if [ "$tip_rc" != 0 ]; then
@@ -109,7 +135,7 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
         {
           echo "$tip_out"
           echo "check-slot: stopped: this merge goes onto a tip of $into that is not green (tip-green exit $tip_rc)."
-          echo "Only the fix of a red tip merges onto it: scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>."
+          echo "Only the fix of a red tip merges onto it: scripts/check-slot.sh git merge --no-ff --fixes-red <fix branch>. When a conflict with main is the only fault, main does too: scripts/check-slot.sh git merge --no-ff origin/main."
         } >"$out" 2>/dev/null
         tail -n 2 "$out"
         now=$(date -u +%T)
@@ -120,6 +146,17 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
     ;;
   esac
 fi
+
+made_commit() { # $1 = HEAD before the command (empty in a new repository); true when the command made HEAD
+  [ "$(git rev-parse -q --verify HEAD 2>/dev/null)" != "$1" ] || return 1
+  case $(git log -g -1 --format=%gs 2>/dev/null) in "merge "*": Fast-forward") return 1 ;; esac
+}
+
+docs_only_commit() { # true when the files HEAD changes (against its first parent) are all docs
+  local base
+  base=$(git rev-parse -q --verify HEAD^1 || git hash-object -t tree /dev/null)
+  [ "$(git diff --name-only --no-renames "$base" HEAD | node "$(dirname "$0")/docs-only.mjs" 2>/dev/null)" = "docs" ]
+}
 
 run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with its code
   local s=$1 out
@@ -132,12 +169,30 @@ run() { # $1 = the slot; runs the rest, keeps its output, logs it, exits with it
   # Straight to the file, no pipe: a leftover child holding the output open (a test worker, a watcher) would keep a
   # pipe's reader from ending, so the end line would wait and the lock stay held. The lock's fd 9 is closed for the
   # command, so such a child cannot hold the lock either.
+  local before
+  before=$(git rev-parse -q --verify HEAD 2>/dev/null)
   "$@" >"$out" 2>&1 9>&-
   rc=$?
   cat "$out"
   local now
   now=$(date -u +%T)
   printf '%s\n%s\n' "$now end ${s##*/} rc=$rc secs=$(($(date +%s) - start)) $PWD" "$now out ${s##*/} $out" >>"$LOG"
+  # A commit or merge that landed with no Checked-tree trailer says so at the start of a long run, where no builder
+  # reads it (log words, the rest retro, finding 2): say it again as the last line, and on a `note` line after the
+  # `out` line. The `end` and `out` lines keep their form: builders wait on them. Only a commit this run made counts
+  # (HEAD moved, and not by a fast-forward): `--abort`, "Already up to date" and a fast-forward make none. A docs-only
+  # commit, by its own files, never gets a trailer, so it gets no note. Whether the trailer is lost is read from the
+  # new commit itself: the full check's own tests print the same sentence from their throwaway repositories. The reason
+  # is the output's first such line, which the hook prints before the check starts.
+  if [ "$rc" = 0 ] && [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; } && made_commit "$before" &&
+    ! docs_only_commit &&
+    [ "$(git log -1 --format='%(trailers:key=Checked-tree,valueonly)' HEAD 2>/dev/null | tr -d '[:space:]')" != "$(git rev-parse HEAD^{tree} 2>/dev/null)" ]; then
+    local lost
+    lost=$(grep -m1 -o 'No Checked-tree trailer.*' "$out" 2>/dev/null)
+    [ -n "$lost" ] || lost="No Checked-tree trailer for this commit. A merge of it will run the full check."
+    echo "check-slot: $lost"
+    echo "$now note ${s##*/} $lost $PWD" >>"$LOG"
+  fi
   exit $rc
 }
 

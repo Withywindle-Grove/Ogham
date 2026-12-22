@@ -1,6 +1,6 @@
 # Intent: item counts
 
-Author: Francis · Date: 2026-11-28 · Status: draft (for the build loop's step 1, the design sitting)
+Author: Francis · Date: 2026-11-28 · Status: done (pull request 197)
 
 ## Problem
 Found while bringing a setting pack up to date: a bottle with three portions is stored as `charges`; the screen says "charges" and "Use a charge"; and a setting can hide charge counts from the holder for every item at once (one switch), with no way for the GM to reveal one item's count. Francis, 28 Nov 2026:

@@ -1,12 +1,12 @@
 ---
-status: written 2026-12-18 from the `/to-spec` step (Francis typed it after page 93's approval, 18 Dec 03:51 UTC). No interview: everything below was ruled at the design sitting, answered by Francis at this step (gpp-1 to gpp-6, Further Notes), or is Claude's technical decision (marked "technical").
+status: built, merged to `main` 2026-12-20 as 37c4d22a (PR #1405; tickets #1385 to #1389, #1410, #1414, #1416, #1451). Departures: see "Built, with departures" at the foot. Written 2026-12-18 from the `/to-spec` step (Francis typed it after page 93's approval, 18 Dec 03:51 UTC). No interview: everything below was ruled at the design sitting, answered by Francis at this step (gpp-1 to gpp-6, Further Notes), or is Claude's technical decision (marked "technical").
 loop: the GM place page set (page 93; F-081, F-062, F-051, F-046, F-027, F-052), one spec
 parent: #1384
 rulings: `pp93-1` and `pp93-2` in `docs/09-new/claude-place-page-set-1797559449.md`; this step's answers gpp-1 to gpp-6 in the same file. Read with them: F-027's ruling of 16 Dec (the GM needs only the "No light" warning; feedback log), la-13 (the ranks across), mc-76 (the caller's banner), hr10-1 (no dead button).
 mockups: december/93-gm-place-page-feedback-sitting-a.html, round 2. Approved by Francis 2026-12-18 (02:17 to 03:43 UTC): 93-18C (the band), 93-21 (the Light tile and its pop-up), 93-22 (the whole page), 93-23 (the marching order as columns), 93-16 (book mode, as drawn). Phones 93-P8 and 93-P9 approved by Claude 2026-12-18. Round 1's options (93-15, 93-17, 93-18A/B, 93-19, 93-P7) are history only.
 order: builds start after this spec is on `main`, after the notices loop's place-page tickets (#1362 and the #1297 rows that touch the GM place page) and after #1379 (saved orders leave the app) are merged: they change the same files.
 migrations: none
-tickets: (from /to-tickets)
+tickets: GP1 #1385, GP2 #1386, GP3 #1387, GP4 #1388, GP5 #1389; added in the build: #1410, #1414, #1416 (GP6, sitting C's changes), #1451 (GP6b)
 ---
 
 # Spec: the GM place page set (page 93)
@@ -155,3 +155,29 @@ At the table on 14 to 17 Dec (F-027, F-046, F-051, F-062, F-081) the GM's place 
 - gpp-6 (04:00 UTC): the fainter column fill is shared by the GM's and the players' marching order.
 
 **Fragile.** The notices loop (#1297, #1362) and #1379 change GmPlacePage and MarchingOrder; their merges come first. The Menu bar is shared by every GM section: only the Scene section gets the session line and the date. At 1180 px a long session line and a long date may crowd the campaign's name: the layout check pictures it.
+
+## Built, with departures
+
+PR #1405, merged to `main` 2026-12-20 as 37c4d22a. No migration. Francis ruled the open questions at sitting C and by card (gpp-7 to gpp-20; `docs/09-decisions-log.md`, 2026-12-19 and 2026-12-20). Where a row differs from the text above, the row is what the app does.
+
+| Spec line | Built as | Where |
+|---|---|---|
+| "The fact tiles and the step strip leave the band" | During an expedition the band's ⋯ opens Weather, Rest (with its waiting tag) and Procedure; the Light fact and its waiting tag go to the Light tile (gpp-12) | `src/app/SceneTime.tsx:2606`, `:2611`, `:2622` |
+| The band has no fold | The folded header comes back as the one-row band, with no fold mark and no "Show the top"; the session line and date leave the slim strip (gpp-16; differs from 94-4 and 94-5) | `src/app/SceneTime.tsx:3269`, `src/app/TopRow.tsx:231` |
+| The session line in the Menu bar | None before the first session, on a phone's top line too (gpp-13, gpp-15) | `src/app/SceneBarWords.tsx:107`, `src/modules/expedition/sceneTop.ts:40` |
+| "Day 1 · 14 Thawmonth" | "Day 1, 14 Thawmonth": a comma, by words rule 11 (gpp-14) | `src/app/SceneBarWords.tsx:36` |
+| The dungeon's turn tile stays | It runs across the card's whole width (gpp-9) | `src/app/GmPlacePage.tsx:846` |
+| "The encounter check's switch is in the Rules pop-up" | The pack's own sentence for the check stands under the switch behind an ⓘ (gpp-7), and on the "No encounters here." card too (gpp-15; differs from 48-1) | `src/app/PlaceRules.tsx:252`, `src/app/StandInCheck.tsx:13` |
+| The same, for a place typed by hand | It has no Rules button, so the setting's check shows nowhere on its card (gpp-8) | `src/app/GmPlacePage.tsx:689` |
+| `checkLineWords` keeps its other readers | It had none, so it is removed | `src/modules/expedition/placeRules.ts` |
+| "Reading ahead: the read place's book text" | The head shows the book button alone, no Move on (gpp-10); on a phone it sits beside Back to the party | `src/app/GmPlacePage.tsx:545`, `:957` |
+| Knowledge, Rules and Start encounter at the card's foot | The Calls to adventure line stays under the head, so it comes before them (gpp-11) | `src/app/GmPlacePage.tsx:798` |
+| The Caller tile's circles | They open under the tile, across the whole right column (gpp-17; 93-22 draws none open) | `src/app/CallerTile.tsx:51` |
+| The Light tile is lit or dark | A third state, quiet: nothing lit in daylight, a plain tile with an outline flame, muted (gpp-18; no frame draws it) | `src/modules/expedition/sceneTop.ts:193`, `src/app/LightTile.css:64` |
+| "Wren · 22 turns left" | The carrier's whole name and a comma (gpp-19) | `src/app/LightTile.tsx:54` |
+| "▲ Last turn" | Led by the warning sign, not a plain ▲ (06 words rule 12) | `src/app/LightTile.tsx:55` |
+| A light out or burnt out | "out", with no count of refills (gpp-20; 93-21pb draws "out, 2 refills") | `src/modules/expedition/sceneTop.ts:219` |
+| The pop-up's rows | Under them: what the dark means, and each lit light type's rule (gpp-12) | `src/app/LightTile.tsx:8` |
+| `gmPlaceTiles.ts`: "remove them if no other reader is left" | Nothing in the app reads the file, but it and its test are still there | `src/app/gmPlaceTiles.ts` |
+
+**Open.** #1478: the review's follow-ups.

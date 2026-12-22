@@ -9,6 +9,7 @@
 // kept copy of them.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
+import { listenAcrossReturns } from '../core/comingBack.ts';
 import { watchLog, watchRows, type LoggedChange } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
@@ -98,8 +99,18 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       if (xpTimer) clearTimeout(xpTimer);
       xpTimer = setTimeout(() => setXpVersion((v) => v + 1), SETTLE);
     };
-    const listen = () => {
+    let heardLines: string[] = [];
+    const listen = (joined: () => void) => {
+      // Both channels are in: the log's and the rows'.
+      const waitFor = new Set(['log', 'rows']);
+      const ready = (channel: string) => {
+        if (waitFor.delete(channel) && waitFor.size === 0) joined();
+      };
       const stopLog = watchLog(db, campaignId, (event) => {
+        // Heard on both the old and the new channel while they change over on a return: taken once
+        // (the last 50 lines are remembered).
+        if (event?.id && heardLines.includes(event.id)) return;
+        if (event?.id) heardLines = [...heardLines.slice(-49), event.id];
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
@@ -111,26 +122,22 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         // A change to the setting rules still reloads: the kept copy was forgotten only now.
         if (!rules && isOwnRequest(event?.requestId)) return;
         bump();
-      });
+      }, () => ready('log'));
       // What reaches players without a log line of theirs (M5 step 11): a place shown or hidden, a burnt message.
-      const stopRows = watchRows(db, campaignId, LIVE_ROWS, bump);
+      const stopRows = watchRows(db, campaignId, LIVE_ROWS, bump, () => ready('rows'));
       return () => {
         stopLog();
         stopRows();
       };
     };
-    let stop = listen();
     // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
     // and not after the short wait of a log line: the reload then shares its requests with the tapped part's own
     // reload (readFetch.ts). Measured 2026-12-06, Next turn: 244 requests at once, 413 after the wait; 488 before.
     const stopOwn = onOwnWrite(() => setVersion((v) => v + 1));
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
-    // listen afresh and reload what's on screen.
+    // reload what's on screen at once, and listen afresh just after, each once per return (comingBack.ts, #1602).
     const back = () => {
-      if (document.visibilityState !== 'visible') return;
-      stop();
-      stop = listen();
       // The setting rules are kept unless what they were read under moved meanwhile (#815): then they are forgotten,
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
@@ -138,18 +145,13 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       setXpVersion((v) => v + 1);
       setLevelVersion((v) => v + 1);
     };
-    document.addEventListener('visibilitychange', back);
-    window.addEventListener('focus', back);
-    window.addEventListener('online', back);
+    const stop = listenAcrossReturns(listen, back);
     return () => {
       stop();
       stopOwn();
       if (timer) clearTimeout(timer);
       if (xpTimer) clearTimeout(xpTimer);
       if (levelTimer) clearTimeout(levelTimer);
-      document.removeEventListener('visibilitychange', back);
-      window.removeEventListener('focus', back);
-      window.removeEventListener('online', back);
     };
   }, [db, userId, campaignId, player]);
   const value = useMemo(

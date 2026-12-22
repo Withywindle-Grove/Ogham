@@ -132,7 +132,7 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
   function withTip(databaseConclusion, more = {}) {
     const runs = join(tmpdir(), `tip-runs-${process.pid}-${Date.now()}.json`);
     const database = databaseConclusion === null ? { status: 'in_progress', conclusion: null } : { status: 'completed', conclusion: databaseConclusion };
-    writeFileSync(runs, JSON.stringify({ ...more, pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }] }));
+    writeFileSync(runs, JSON.stringify({ pr_open: true, check_runs: [{ id: 1, name: 'check', status: 'completed', conclusion: 'success' }, { id: 2, name: 'database', ...database }], ...more }));
     const ctx = withMergeHook('#!/bin/sh\ntouch "$PWD/check-ran"\n', { OGHAM_TIP_GREEN_RUNS: runs });
     ctx.git('remote', 'add', 'origin', 'https://github.com/example/repo.git');
     return { ...ctx, runs };
@@ -212,15 +212,115 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(repo, 'check-ran'))).toBe(false);
   });
 
-  // Its fix is main merged in, named with --fixes-red (here `side` stands for origin/main).
-  it('merges main in, named with --fixes-red, onto a tip that conflicts with main', () => {
-    const { git, run, runs, repo } = withTip('success', { pr_number: 972, mergeable: false });
+  const conflict = { pr_number: 972, mergeable: false };
+  const job = (id, name, conclusion) => ({ id, name, status: conclusion === null ? 'in_progress' : 'completed', conclusion });
+
+  /** withTip, with `side` fetched as origin/main too, so one commit can be merged under either name. */
+  function withFetchedMain(databaseConclusion, more) {
+    const ctx = withTip(databaseConclusion, more);
+    ctx.git('update-ref', 'refs/remotes/origin/main', 'side');
+    return ctx;
+  }
+
+  // Its cure is main merged in, plainly: no flag, when the conflict is the tip's only fault, with green runs from
+  // before the conflict or with none (retro of the visual reworks, finding 6a: five pull requests waited on the flag).
+  it.each([
+    ['green runs from before it', {}],
+    ['no run at all', { check_runs: [] }],
+  ])('merges origin/main without a flag onto a tip whose only fault is the conflict, with %s', (_, more) => {
+    const { git, run, runs, repo } = withFetchedMain('success', { ...conflict, ...more });
     const before = git('rev-parse', 'HEAD');
-    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', '--fixes-red', 'side');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', 'origin/main');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('the conflict is the only fault');
+    expect(git('rev-parse', 'HEAD^1')).toBe(before);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(true);
+  });
+
+  // The older way in still works: a ref named with --fixes-red merges onto a conflicting tip.
+  it('still merges the branch named with --fixes-red onto a conflicting tip', () => {
+    const { git, run, runs, repo } = withTip('success', conflict);
+    const before = git('rev-parse', 'HEAD');
+    const result = run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', '--fixes-red', 'side');
     rmSync(runs, { force: true });
     expect(result.status).toBe(0);
     expect(git('rev-parse', 'HEAD^1')).toBe(before);
     expect(existsSync(join(repo, 'check-ran'))).toBe(true);
+  });
+
+  // A conflicting tip with another fault still refuses main: a red or running `check`, `database` or layout shard.
+  it.each([
+    ['check red', [job(1, 'check', 'failure'), job(2, 'database', 'success')]],
+    ['check running', [job(1, 'check', null), job(2, 'database', 'success')]],
+    ['database red', [job(1, 'check', 'success'), job(2, 'database', 'failure')]],
+    ['database running', [job(1, 'check', 'success'), job(2, 'database', null)]],
+    ['a layout shard red', [job(1, 'check', 'success'), job(2, 'database', 'success'), job(3, 'layout shard 3/12', 'failure')]],
+    ['a layout shard running', [job(1, 'check', 'success'), job(2, 'database', 'success'), job(3, 'layout shard 3/12', null)]],
+  ])('refuses origin/main onto a conflicting tip with %s', (_, checkRuns) => {
+    const { git, run, runs, repo } = withFetchedMain('success', { ...conflict, check_runs: checkRuns });
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', 'origin/main');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // Without a conflict nothing is loosened: origin/main onto a red or a running tip is refused like any branch.
+  it.each([
+    ['red', 'failure'],
+    ['running', null],
+  ])('refuses origin/main onto a %s tip with no conflict', (_, conclusion) => {
+    const { run, runs, repo } = withFetchedMain(conclusion, { pr_number: 972, mergeable: true });
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', 'origin/main');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // Only that plain merge passes onto a conflicting tip: not another branch (the same commit under another name
+  // included), not two at once, not one with an option that changes what is merged or skips the hook, and not a message
+  // that only says origin/main.
+  it.each([
+    ['another branch', ['side']],
+    ['another branch beside origin/main', ['origin/main', 'side']],
+    ['another branch whose message is origin/main', ['-m', 'origin/main', 'side']],
+    ['no branch and the message origin/main', ['-m', 'origin/main']],
+    ['origin/main with a strategy option', ['-X', 'theirs', 'origin/main']],
+    ['origin/main with --no-verify', ['--no-verify', 'origin/main']],
+    ['origin/main with --squash', ['--squash', 'origin/main']],
+    ['origin/main spelled another way', ['origin/main~0']],
+  ])('refuses %s onto a conflicting tip', (_, extra) => {
+    const { git, run, runs, repo } = withFetchedMain('success', conflict);
+    const start = git('rev-parse', 'HEAD');
+    const refused = run('git', 'merge', '--no-ff', '-q', ...extra);
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('PR #972 conflicts with main');
+    expect(git('rev-parse', 'HEAD')).toBe(start);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // A local branch named origin/main hides the fetched one from git, so it is not taken for main.
+  it('refuses a local branch named origin/main onto a conflicting tip', () => {
+    const { git, run, runs, repo } = withTip('success', conflict);
+    git('update-ref', 'refs/remotes/origin/main', 'main');
+    git('update-ref', 'refs/heads/origin/main', 'side');
+    const refused = run('git', 'merge', '--no-ff', '-q', '-m', 'merge main', 'origin/main');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+  });
+
+  // On a conflicting tip --fixes-red still needs a ref git knows: origin/main elsewhere in the command does not stand in.
+  it('refuses --fixes-red with no real fix branch onto a conflicting tip, even with origin/main in the command', () => {
+    const { run, runs, repo } = withFetchedMain('success', conflict);
+    const refused = run('git', 'merge', '--no-ff', '-q', 'origin/main', '--fixes-red', 'no-such-branch');
+    rmSync(runs, { force: true });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain('--fixes-red must be followed by the fix branch');
+    expect(existsSync(join(repo, 'check-ran'))).toBe(false);
   });
 
   // A green tip lets the merge through as before.
@@ -305,6 +405,119 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     const out = /^\S+ out \S+ (\S+)$/.exec(lines[end + 1])[1];
     expect(out).toMatch(new RegExp(`/ogham-check-out/repo-\\d{6}\\.log$`));
     expect(readFileSync(out, 'utf8')).toBe('a real test failed\nto stderr\n');
+  });
+
+  // A commit can land with no Checked-tree trailer, said at the start of a run of about 20 minutes, so no builder read
+  // it (log words, the rest retro, finding 2). The slot says it again as the output's last line, and in the times log
+  // after the `out` line, and leaves the `end` and `out` lines as they were.
+  it('repeats a lost trailer as the last line and in the log after the out line', () => {
+    const { repo, env, run, log } = setUp();
+    mkdirSync(join(repo, 'hooks'));
+    const said = 'No Checked-tree trailer for this commit: an untracked file (stray.txt) took part in its check. A merge of it will run the full check.';
+    writeFileSync(join(repo, 'hooks', 'pre-commit'), `#!/bin/sh\necho "${said}" >&2\necho "check: passed"\n`);
+    chmodSync(join(repo, 'hooks', 'pre-commit'), 0o755);
+    execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
+    writeFileSync(join(repo, 'a.txt'), 'a');
+    execFileSync('git', ['add', 'a.txt'], { cwd: repo, env });
+    const result = run('git', 'commit', '-qm', 'a');
+    expect(result.status).toBe(0);
+    expect(result.stdout.trimEnd().split('\n').at(-1)).toBe(`check-slot: ${said}`);
+    const lines = log().trim().split('\n');
+    const end = lines.findIndex((line) => / end .* rc=0 secs=\d+ /.test(line));
+    expect(lines[end]).toMatch(new RegExp(` end ogham-check.lock rc=0 secs=[0-9]+ ${repo}$`));
+    expect(lines[end + 1]).toMatch(/^\S+ out ogham-check.lock \S+$/);
+    expect(lines[end + 2]).toMatch(new RegExp(`^\\S+ note ogham-check.lock ${said.replace(/[().]/g, '\\$&')} ${repo}$`));
+  });
+
+  // A commit that keeps its trailer gets no such line, even when its check's own tests print the sentence from their
+  // throwaway repositories (as scripts/checked-tree.test.mjs does inside the full check): the commit decides.
+  it('adds no trailer line when the commit kept its trailer, whatever its check printed', () => {
+    const { repo, env, run, log } = setUp();
+    mkdirSync(join(repo, 'hooks'));
+    writeFileSync(join(repo, 'hooks', 'pre-commit'), '#!/bin/sh\necho "check: passed"\necho "No Checked-tree trailer for this commit: an unstaged change took part in its check." >&2\n');
+    writeFileSync(join(repo, 'hooks', 'commit-msg'), '#!/bin/sh\ngit interpret-trailers --in-place --trailer "Checked-tree: $(git write-tree)" "$1"\n');
+    for (const hook of ['pre-commit', 'commit-msg']) chmodSync(join(repo, 'hooks', hook), 0o755);
+    execFileSync('git', ['config', 'core.hooksPath', join(repo, 'hooks')], { cwd: repo, env });
+    writeFileSync(join(repo, 'a.txt'), 'a');
+    execFileSync('git', ['add', 'a.txt'], { cwd: repo, env });
+    const result = run('git', 'commit', '-qm', 'a');
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('check-slot: No Checked-tree trailer');
+    expect(log()).not.toContain(' note ');
+  });
+
+  /** A repository with one commit, then a `pre-commit` hook that passes (or fails) and writes no trailer. */
+  function withPlainHook(body = 'exit 0') {
+    const ctx = setUp();
+    const { repo, env } = ctx;
+    const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
+    const write = (path, text) => {
+      mkdirSync(join(repo, path, '..'), { recursive: true });
+      writeFileSync(join(repo, path), text);
+    };
+    git('checkout', '-q', '-b', 'main');
+    write('a.txt', 'a');
+    write('docs/a.md', 'a');
+    git('add', '.');
+    git('commit', '-qm', 'start');
+    const hooks = join(repo, '.git', 'test-hooks');
+    mkdirSync(hooks);
+    for (const hook of ['pre-commit', 'pre-merge-commit']) {
+      writeFileSync(join(hooks, hook), `#!/bin/sh\n${body}\n`);
+      chmodSync(join(hooks, hook), 0o755);
+    }
+    git('config', 'core.hooksPath', hooks);
+    return { ...ctx, git, write };
+  }
+
+  // A docs-only commit never gets a trailer, so it gets no note: in the fast lane, and as a `git commit -a`, which
+  // decides by what it commits and not by the slot it took.
+  it('adds no trailer line for a docs-only commit', () => {
+    const { git, write, run, log } = withPlainHook();
+    write('docs/a.md', 'b');
+    git('add', '.');
+    expect(run('git', 'commit', '-qm', 'staged docs').stdout).not.toContain('check-slot: No Checked-tree trailer');
+    write('docs/a.md', 'c');
+    const result = run('git', 'commit', '-qam', 'docs with -a');
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('check-slot: No Checked-tree trailer');
+    expect(log()).not.toContain(' note ');
+  });
+
+  // A merge commit with no trailer is told; with no reason printed by the hook, the line gives the general one.
+  it('adds the general trailer line to a merge commit whose hook gave no reason', () => {
+    const { git, write, run, log } = withPlainHook();
+    git('checkout', '-q', '-b', 'side');
+    write('b.txt', 'b');
+    git('add', '.');
+    git('commit', '-qm', 'side');
+    git('checkout', '-q', 'main');
+    const result = run('git', 'merge', '--no-ff', '-m', 'merge side', 'side');
+    expect(result.status).toBe(0);
+    const said = 'No Checked-tree trailer for this commit. A merge of it will run the full check.';
+    expect(result.stdout.trimEnd().split('\n').at(-1)).toBe(`check-slot: ${said}`);
+    expect(log()).toContain(` note ogham-check.lock ${said} `);
+  });
+
+  // Only a commit this run made can have lost its trailer: a failed commit, a merge with nothing to do and a
+  // fast-forward make none, though HEAD has no trailer.
+  it('adds no trailer line when the run made no commit', () => {
+    const failing = withPlainHook('exit 1');
+    failing.write('b.txt', 'b');
+    failing.git('add', '.');
+    expect(failing.run('git', 'commit', '-qm', 'b').status).not.toBe(0);
+    expect(failing.log()).not.toContain(' note ');
+    rmSync(root, { recursive: true, force: true });
+
+    const { git, write, run, log } = withPlainHook();
+    git('checkout', '-q', '-b', 'side');
+    write('b.txt', 'b');
+    git('add', '.');
+    git('commit', '-qm', 'side');
+    git('checkout', '-q', 'main');
+    expect(run('git', 'merge', 'side').status).toBe(0);
+    expect(run('git', 'merge', 'side').status).toBe(0);
+    expect(log()).not.toContain(' note ');
   });
 
   // A command can leave a child running that still holds its output (a test worker, a watcher): the slot must not wait

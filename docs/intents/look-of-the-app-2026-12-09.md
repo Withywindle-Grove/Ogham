@@ -1,7 +1,6 @@
 # Intent: the look of the app (buttons, button groups, bento tiles, the toast)
 
-Author: Francis · Date: 2026-12-09 · Status: draft (his table feedback of 8 December 2026, F-007 part 4 and F-008, and his note of 9 December; compiled by Claude for sitting A)
-
+Author: Francis · Date: 2026-12-09 · Status: done (pull request 1051); his table feedback of 8 December 2026, F-007 part 4 and F-008, and his note of 9 December; compiled by Claude for sitting A
 ## Problem
 Ordinary buttons are a white fill on a white card in light mode, and a near-black fill on a near-black pop-up in dark mode. They read as flat boxes, and the answers of a step (the encounter's Surprise answers) look "uninspiring". Rows of buttons on one card mix shapes (icon over word, icon beside word) and widths. The toast's look was ruled on 25 November (page 43) but is not built, and Francis wants it looked at again with a new reference.
 

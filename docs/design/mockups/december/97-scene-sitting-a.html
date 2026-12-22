@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 97, the new Scene (GM, player, phone). Approved by Francis 2026-12-21 20:52 UTC; phone by Claude 2026-12-21.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on pages 90 and 93. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  h3 { font-size:var(--text-16); margin:var(--space-5) 0 var(--space-1); color:#fff; }
+  .note a { color:#6B2A20; }
+</style>
+</head>
+<body>
+<h1>Page 97: the new Scene (GM, player, phone)</h1>
+<div class="note"><p><b>Approved.</b> Francis approved the whole wireframe on 2026-12-21 at 20:52 UTC (artifact "Scene wireframe", version 1797886178-006c). Claude approved the phone frames the same day (Francis's standing ruling, 2026-12-03).</p>
+<p><b>What this is.</b> Pictures of the approved wireframe, one frame for each screen, sheet and state. The wireframe itself, which you can tap, is <a href="97-scene-wireframe.html">97-scene-wireframe.html</a>. Where a picture and the wireframe differ, the wireframe wins. All names and words are invented.</p>
+<p><b>For builders.</b> The spec is <code>docs/specs/scene-build.md</code>. It names the frames of each row. 97-U1 shows the upright <b>layout only</b>: its card was drawn before the card's order and the breadcrumb were settled (97-G1 is right). 97-G46 and 97-G47 were drawn after the wireframe and are not in it (approved by Francis 2026-12-21 23:44 UTC). 97-G48 to G52 and 97-P24 to P30 add the timers (approved by Francis 2026-12-22 02:05 UTC); for a running vote 97-P24 and P28 replace 97-P6 and P7, and 97-Q11 replaces 97-Q3. 97-G53 to G55 are Start expedition's sheet and replace 88-5 (approved by Francis 2026-12-22 03:37 UTC): G53 is the normal sheet, G54 shows where the pack has no mark, G55 is the version before the settlement loop builds Who goes. The page behind the sheet is a stand-in, and so is the picture beside the place: a place with no map shows a plain place icon. When nobody is picked, Start says “Pick who goes first”, as in 88-5b.</p></div>
+<h2>GM Scene (tablet, 1180)</h2>
+<h3>97-G1 · GM Scene, main page</h3>
+<div class="row" data-frame="97-G1"><div class="frame half"><p class="cap">97-G1 · dark</p><img loading="lazy" src="png/97-G1-1180-dark.png" alt="GM Scene, main page, dark"></div><div class="frame half"><p class="cap">97-G1 · light</p><img loading="lazy" src="png/97-G1-1180-light.png" alt="GM Scene, main page, light"></div></div>
+<h3>97-G2 · ⋯ menu</h3>
+<div class="row" data-frame="97-G2"><div class="frame half"><p class="cap">97-G2 · light</p><img loading="lazy" src="png/97-G2-1180-light.png" alt="⋯ menu, light"></div></div>
+<h3>97-G3 · Time diagram tapped: Advance time</h3>
+<div class="row" data-frame="97-G3"><div class="frame half"><p class="cap">97-G3 · light</p><img loading="lazy" src="png/97-G3-1180-light.png" alt="Time diagram tapped: Advance time, light"></div></div>
+<h3>97-G4 · Advance time below zero: Roll back</h3>
+<div class="row" data-frame="97-G4"><div class="frame half"><p class="cap">97-G4 · light</p><img loading="lazy" src="png/97-G4-1180-light.png" alt="Advance time below zero: Roll back, light"></div></div>
+<h3>97-G5 · Caller tile open</h3>
+<div class="row" data-frame="97-G5"><div class="frame half"><p class="cap">97-G5 · light</p><img loading="lazy" src="png/97-G5-1180-light.png" alt="Caller tile open, light"></div></div>
+<h3>97-G6 · Elect caller</h3>
+<div class="row" data-frame="97-G6"><div class="frame half"><p class="cap">97-G6 · light</p><img loading="lazy" src="png/97-G6-1180-light.png" alt="Elect caller, light"></div></div>
+<h3>97-G7 · Notes</h3>
+<div class="row" data-frame="97-G7"><div class="frame half"><p class="cap">97-G7 · light</p><img loading="lazy" src="png/97-G7-1180-light.png" alt="Notes, light"></div></div>
+<h3>97-G8 · Weather sheet</h3>
+<div class="row" data-frame="97-G8"><div class="frame half"><p class="cap">97-G8 · light</p><img loading="lazy" src="png/97-G8-1180-light.png" alt="Weather sheet, light"></div></div>
+<h3>97-G9 · Weather due: Roll for weather</h3>
+<div class="row" data-frame="97-G9"><div class="frame half"><p class="cap">97-G9 · light</p><img loading="lazy" src="png/97-G9-1180-light.png" alt="Weather due: Roll for weather, light"></div></div>
+<h3>97-G10 · Weather due, tapped</h3>
+<div class="row" data-frame="97-G10"><div class="frame half"><p class="cap">97-G10 · light</p><img loading="lazy" src="png/97-G10-1180-light.png" alt="Weather due, tapped, light"></div></div>
+<h3>97-G11 · Encounter sheet, Table</h3>
+<div class="row" data-frame="97-G11"><div class="frame half"><p class="cap">97-G11 · light</p><img loading="lazy" src="png/97-G11-1180-light.png" alt="Encounter sheet, Table, light"></div></div>
+<h3>97-G12 · Encounter sheet, Location</h3>
+<div class="row" data-frame="97-G12"><div class="frame half"><p class="cap">97-G12 · light</p><img loading="lazy" src="png/97-G12-1180-light.png" alt="Encounter sheet, Location, light"></div></div>
+<h3>97-G45 · Encounter sheet, Ad-hoc</h3>
+<div class="row" data-frame="97-G45"><div class="frame half"><p class="cap">97-G45 · light</p><img loading="lazy" src="png/97-G45-1180-light.png" alt="Encounter sheet, Ad-hoc, light"></div></div>
+<h3>97-G13 · Encounter panel above the shrunk place card</h3>
+<div class="row" data-frame="97-G13"><div class="frame half"><p class="cap">97-G13 · light</p><img loading="lazy" src="png/97-G13-1180-light.png" alt="Encounter panel above the shrunk place card, light"></div><div class="frame half"><p class="cap">97-G13 · dark</p><img loading="lazy" src="png/97-G13-1180-dark.png" alt="Encounter panel above the shrunk place card, dark"></div></div>
+<h3>97-G14 · Surprise</h3>
+<div class="row" data-frame="97-G14"><div class="frame half"><p class="cap">97-G14 · light</p><img loading="lazy" src="png/97-G14-1180-light.png" alt="Surprise, light"></div></div>
+<h3>97-G15 · Encounter distance</h3>
+<div class="row" data-frame="97-G15"><div class="frame half"><p class="cap">97-G15 · light</p><img loading="lazy" src="png/97-G15-1180-light.png" alt="Encounter distance, light"></div></div>
+<h3>97-G16 · Initiative</h3>
+<div class="row" data-frame="97-G16"><div class="frame half"><p class="cap">97-G16 · light</p><img loading="lazy" src="png/97-G16-1180-light.png" alt="Initiative, light"></div></div>
+<h3>97-G17 · Reaction</h3>
+<div class="row" data-frame="97-G17"><div class="frame half"><p class="cap">97-G17 · light</p><img loading="lazy" src="png/97-G17-1180-light.png" alt="Reaction, light"></div></div>
+<h3>97-G18 · Reaction modifiers</h3>
+<div class="row" data-frame="97-G18"><div class="frame half"><p class="cap">97-G18 · light</p><img loading="lazy" src="png/97-G18-1180-light.png" alt="Reaction modifiers, light"></div></div>
+<h3>97-G19 · Panel with results</h3>
+<div class="row" data-frame="97-G19"><div class="frame half"><p class="cap">97-G19 · light</p><img loading="lazy" src="png/97-G19-1180-light.png" alt="Panel with results, light"></div></div>
+<h3>97-G20 · Resolve encounter, XP</h3>
+<div class="row" data-frame="97-G20"><div class="frame half"><p class="cap">97-G20 · light</p><img loading="lazy" src="png/97-G20-1180-light.png" alt="Resolve encounter, XP, light"></div></div>
+<h3>97-G21 · Resolve encounter, Treasure</h3>
+<div class="row" data-frame="97-G21"><div class="frame half"><p class="cap">97-G21 · light</p><img loading="lazy" src="png/97-G21-1180-light.png" alt="Resolve encounter, Treasure, light"></div></div>
+<h3>97-G22 · Region tile open</h3>
+<div class="row" data-frame="97-G22"><div class="frame half"><p class="cap">97-G22 · light</p><img loading="lazy" src="png/97-G22-1180-light.png" alt="Region tile open, light"></div></div>
+<h3>97-G23 · Regional knowledge</h3>
+<div class="row" data-frame="97-G23"><div class="frame half"><p class="cap">97-G23 · light</p><img loading="lazy" src="png/97-G23-1180-light.png" alt="Regional knowledge, light"></div></div>
+<h3>97-G24 · Regional rules, with the two switches</h3>
+<div class="row" data-frame="97-G24"><div class="frame half"><p class="cap">97-G24 · light</p><img loading="lazy" src="png/97-G24-1180-light.png" alt="Regional rules, with the two switches, light"></div></div>
+<h3>97-G25 · Move on open: Next turn and Travel</h3>
+<div class="row" data-frame="97-G25"><div class="frame half"><p class="cap">97-G25 · light</p><img loading="lazy" src="png/97-G25-1180-light.png" alt="Move on open: Next turn and Travel, light"></div></div>
+<h3>97-G26 · Travel</h3>
+<div class="row" data-frame="97-G26"><div class="frame half"><p class="cap">97-G26 · light</p><img loading="lazy" src="png/97-G26-1180-light.png" alt="Travel, light"></div></div>
+<h3>97-G27 · Give</h3>
+<div class="row" data-frame="97-G27"><div class="frame half"><p class="cap">97-G27 · light</p><img loading="lazy" src="png/97-G27-1180-light.png" alt="Give, light"></div><div class="frame half"><p class="cap">97-G27 · dark</p><img loading="lazy" src="png/97-G27-1180-dark.png" alt="Give, dark"></div></div>
+<h3>97-G28 · Treasure here</h3>
+<div class="row" data-frame="97-G28"><div class="frame half"><p class="cap">97-G28 · light</p><img loading="lazy" src="png/97-G28-1180-light.png" alt="Treasure here, light"></div></div>
+<h3>97-G29 · NPC sheet</h3>
+<div class="row" data-frame="97-G29"><div class="frame half"><p class="cap">97-G29 · light</p><img loading="lazy" src="png/97-G29-1180-light.png" alt="NPC sheet, light"></div></div>
+<h3>97-G30 · Item sheet</h3>
+<div class="row" data-frame="97-G30"><div class="frame half"><p class="cap">97-G30 · light</p><img loading="lazy" src="png/97-G30-1180-light.png" alt="Item sheet, light"></div></div>
+<h3>97-G31 · Magic item, rows with eyes and the spark</h3>
+<div class="row" data-frame="97-G31"><div class="frame half"><p class="cap">97-G31 · light</p><img loading="lazy" src="png/97-G31-1180-light.png" alt="Magic item, rows with eyes and the spark, light"></div><div class="frame half"><p class="cap">97-G31 · dark</p><img loading="lazy" src="png/97-G31-1180-dark.png" alt="Magic item, rows with eyes and the spark, dark"></div></div>
+<h3>97-G32 · Creature sheet with its picture</h3>
+<div class="row" data-frame="97-G32"><div class="frame half"><p class="cap">97-G32 · light</p><img loading="lazy" src="png/97-G32-1180-light.png" alt="Creature sheet with its picture, light"></div></div>
+<h3>97-G33 · Who slipped?</h3>
+<div class="row" data-frame="97-G33"><div class="frame half"><p class="cap">97-G33 · light</p><img loading="lazy" src="png/97-G33-1180-light.png" alt="Who slipped?, light"></div></div>
+<h3>97-G34 · Table rows</h3>
+<div class="row" data-frame="97-G34"><div class="frame half"><p class="cap">97-G34 · light</p><img loading="lazy" src="png/97-G34-1180-light.png" alt="Table rows, light"></div></div>
+<h3>97-G35 · Areas</h3>
+<div class="row" data-frame="97-G35"><div class="frame half"><p class="cap">97-G35 · light</p><img loading="lazy" src="png/97-G35-1180-light.png" alt="Areas, light"></div></div>
+<h3>97-G36 · Locations</h3>
+<div class="row" data-frame="97-G36"><div class="frame half"><p class="cap">97-G36 · light</p><img loading="lazy" src="png/97-G36-1180-light.png" alt="Locations, light"></div></div>
+<h3>97-G37 · Reading ahead</h3>
+<div class="row" data-frame="97-G37"><div class="frame half"><p class="cap">97-G37 · light</p><img loading="lazy" src="png/97-G37-1180-light.png" alt="Reading ahead, light"></div></div>
+<h3>97-G38 · Map pop-up</h3>
+<div class="row" data-frame="97-G38"><div class="frame half"><p class="cap">97-G38 · light</p><img loading="lazy" src="png/97-G38-1180-light.png" alt="Map pop-up, light"></div></div>
+<h3>97-G39 · Notices at the top left</h3>
+<div class="row" data-frame="97-G39"><div class="frame half"><p class="cap">97-G39 · light</p><img loading="lazy" src="png/97-G39-1180-light.png" alt="Notices at the top left, light"></div></div>
+<h3>97-G40 · Between sessions: Resume</h3>
+<div class="row" data-frame="97-G40"><div class="frame half"><p class="cap">97-G40 · light</p><img loading="lazy" src="png/97-G40-1180-light.png" alt="Between sessions: Resume, light"></div></div>
+<h3>97-G41 · Hooks and rumours</h3>
+<div class="row" data-frame="97-G41"><div class="frame half"><p class="cap">97-G41 · light</p><img loading="lazy" src="png/97-G41-1180-light.png" alt="Hooks and rumours, light"></div></div>
+<h3>97-G42 · Hooks of one adventure</h3>
+<div class="row" data-frame="97-G42"><div class="frame half"><p class="cap">97-G42 · light</p><img loading="lazy" src="png/97-G42-1180-light.png" alt="Hooks of one adventure, light"></div></div>
+<h3>97-G43 · Rumour table</h3>
+<div class="row" data-frame="97-G43"><div class="frame half"><p class="cap">97-G43 · light</p><img loading="lazy" src="png/97-G43-1180-light.png" alt="Rumour table, light"></div></div>
+<h3>97-G44 · Who hears it?</h3>
+<div class="row" data-frame="97-G44"><div class="frame half"><p class="cap">97-G44 · light</p><img loading="lazy" src="png/97-G44-1180-light.png" alt="Who hears it?, light"></div></div>
+<h3>97-G46 · ⋯ menu where the pack has no mark: the Exploration row</h3>
+<div class="row" data-frame="97-G46"><div class="frame half"><p class="cap">97-G46 · light</p><img loading="lazy" src="png/97-G46-1180-light.png" alt="⋯ menu where the pack has no mark: the Exploration row, light"></div><div class="frame half"><p class="cap">97-G46 · dark</p><img loading="lazy" src="png/97-G46-1180-dark.png" alt="⋯ menu where the pack has no mark: the Exploration row, dark"></div></div>
+<h3>97-G47 · The Exploration row tapped</h3>
+<div class="row" data-frame="97-G47"><div class="frame half"><p class="cap">97-G47 · light</p><img loading="lazy" src="png/97-G47-1180-light.png" alt="The Exploration row tapped, light"></div><div class="frame half"><p class="cap">97-G47 · dark</p><img loading="lazy" src="png/97-G47-1180-dark.png" alt="The Exploration row tapped, dark"></div></div>
+<h3>97-G48 · ⋯ menu with Timers</h3>
+<div class="row" data-frame="97-G48"><div class="frame half"><p class="cap">97-G48 · light</p><img loading="lazy" src="png/97-G48-1180-light.png" alt="⋯ menu with Timers, light"></div><div class="frame half"><p class="cap">97-G48 · dark</p><img loading="lazy" src="png/97-G48-1180-dark.png" alt="⋯ menu with Timers, dark"></div></div>
+<h3>97-G49 · Timers sheet</h3>
+<div class="row" data-frame="97-G49"><div class="frame half"><p class="cap">97-G49 · light</p><img loading="lazy" src="png/97-G49-1180-light.png" alt="Timers sheet, light"></div><div class="frame half"><p class="cap">97-G49 · dark</p><img loading="lazy" src="png/97-G49-1180-dark.png" alt="Timers sheet, dark"></div></div>
+<h3>97-G50 · The GM’s timer, running</h3>
+<div class="row" data-frame="97-G50"><div class="frame half"><p class="cap">97-G50 · light</p><img loading="lazy" src="png/97-G50-1180-light.png" alt="The GM’s timer, running, light"></div><div class="frame half"><p class="cap">97-G50 · dark</p><img loading="lazy" src="png/97-G50-1180-dark.png" alt="The GM’s timer, running, dark"></div></div>
+<h3>97-G51 · The GM’s timer, paused</h3>
+<div class="row" data-frame="97-G51"><div class="frame half"><p class="cap">97-G51 · light</p><img loading="lazy" src="png/97-G51-1180-light.png" alt="The GM’s timer, paused, light"></div><div class="frame half"><p class="cap">97-G51 · dark</p><img loading="lazy" src="png/97-G51-1180-dark.png" alt="The GM’s timer, paused, dark"></div></div>
+<h3>97-G52 · A running vote on the GM’s Scene</h3>
+<div class="row" data-frame="97-G52"><div class="frame half"><p class="cap">97-G52 · light</p><img loading="lazy" src="png/97-G52-1180-light.png" alt="A running vote on the GM’s Scene, light"></div><div class="frame half"><p class="cap">97-G52 · dark</p><img loading="lazy" src="png/97-G52-1180-dark.png" alt="A running vote on the GM’s Scene, dark"></div></div>
+<h3>97-G53 · Start expedition, the pack marks the place</h3>
+<div class="row" data-frame="97-G53"><div class="frame half"><p class="cap">97-G53 · light</p><img loading="lazy" src="png/97-G53-1180-light.png" alt="Start expedition, the pack marks the place, light"></div><div class="frame half"><p class="cap">97-G53 · dark</p><img loading="lazy" src="png/97-G53-1180-dark.png" alt="Start expedition, the pack marks the place, dark"></div></div>
+<h3>97-G54 · Start expedition, no mark: Way of exploring; one character stays</h3>
+<div class="row" data-frame="97-G54"><div class="frame half"><p class="cap">97-G54 · light</p><img loading="lazy" src="png/97-G54-1180-light.png" alt="Start expedition, no mark: Way of exploring; one character stays, light"></div><div class="frame half"><p class="cap">97-G54 · dark</p><img loading="lazy" src="png/97-G54-1180-dark.png" alt="Start expedition, no mark: Way of exploring; one character stays, dark"></div></div>
+<h3>97-G55 · Start expedition, first version: the whole party goes</h3>
+<div class="row" data-frame="97-G55"><div class="frame half"><p class="cap">97-G55 · light</p><img loading="lazy" src="png/97-G55-1180-light.png" alt="Start expedition, first version: the whole party goes, light"></div><div class="frame half"><p class="cap">97-G55 · dark</p><img loading="lazy" src="png/97-G55-1180-dark.png" alt="Start expedition, first version: the whole party goes, dark"></div></div>
+
+<h2>GM Scene, upright (820)</h2>
+<h3>97-U1 · Upright layout: the map is the fourth tile of the top row</h3>
+<div class="row" data-frame="97-U1"><div class="frame half"><p class="cap">97-U1 · dark</p><img loading="lazy" src="png/97-U1-820-dark.png" alt="Upright layout: the map is the fourth tile of the top row, dark"></div></div>
+
+<h2>Player Scene (tablet, 1180)</h2>
+<h3>97-P1 · Player Scene, main page with a call to adventure and a level</h3>
+<div class="row" data-frame="97-P1"><div class="frame half"><p class="cap">97-P1 · light</p><img loading="lazy" src="png/97-P1-1180-light.png" alt="Player Scene, main page with a call to adventure and a level, light"></div><div class="frame half"><p class="cap">97-P1 · dark</p><img loading="lazy" src="png/97-P1-1180-dark.png" alt="Player Scene, main page with a call to adventure and a level, dark"></div></div>
+<h3>97-P2 · Player place card with every kind of row shown</h3>
+<div class="row" data-frame="97-P2"><div class="frame half"><p class="cap">97-P2 · light</p><img loading="lazy" src="png/97-P2-1180-light.png" alt="Player place card with every kind of row shown, light"></div></div>
+<h3>97-P3 · ⋯ menu</h3>
+<div class="row" data-frame="97-P3"><div class="frame half"><p class="cap">97-P3 · light</p><img loading="lazy" src="png/97-P3-1180-light.png" alt="⋯ menu, light"></div></div>
+<h3>97-P4 · Edit marching order</h3>
+<div class="row" data-frame="97-P4"><div class="frame half"><p class="cap">97-P4 · light</p><img loading="lazy" src="png/97-P4-1180-light.png" alt="Edit marching order, light"></div></div>
+<h3>97-P5 · Caller open: Vote and Notes</h3>
+<div class="row" data-frame="97-P5"><div class="frame half"><p class="cap">97-P5 · light</p><img loading="lazy" src="png/97-P5-1180-light.png" alt="Caller open: Vote and Notes, light"></div></div>
+<h3>97-P6 · A vote, for a player who did not call it</h3>
+<div class="row" data-frame="97-P6"><div class="frame half"><p class="cap">97-P6 · light</p><img loading="lazy" src="png/97-P6-1180-light.png" alt="A vote, for a player who did not call it, light"></div><div class="frame half"><p class="cap">97-P6 · dark</p><img loading="lazy" src="png/97-P6-1180-dark.png" alt="A vote, for a player who did not call it, dark"></div></div>
+<h3>97-P7 · A vote, for the caller</h3>
+<div class="row" data-frame="97-P7"><div class="frame half"><p class="cap">97-P7 · light</p><img loading="lazy" src="png/97-P7-1180-light.png" alt="A vote, for the caller, light"></div></div>
+<h3>97-P8 · Vote result</h3>
+<div class="row" data-frame="97-P8"><div class="frame half"><p class="cap">97-P8 · light</p><img loading="lazy" src="png/97-P8-1180-light.png" alt="Vote result, light"></div></div>
+<h3>97-P9 · Light which?</h3>
+<div class="row" data-frame="97-P9"><div class="frame half"><p class="cap">97-P9 · light</p><img loading="lazy" src="png/97-P9-1180-light.png" alt="Light which?, light"></div><div class="frame half"><p class="cap">97-P9 · dark</p><img loading="lazy" src="png/97-P9-1180-dark.png" alt="Light which?, dark"></div></div>
+<h3>97-P10 · Quest, Hooks</h3>
+<div class="row" data-frame="97-P10"><div class="frame half"><p class="cap">97-P10 · light</p><img loading="lazy" src="png/97-P10-1180-light.png" alt="Quest, Hooks, light"></div><div class="frame half"><p class="cap">97-P10 · dark</p><img loading="lazy" src="png/97-P10-1180-dark.png" alt="Quest, Hooks, dark"></div></div>
+<h3>97-P11 · Quest, Rumours</h3>
+<div class="row" data-frame="97-P11"><div class="frame half"><p class="cap">97-P11 · light</p><img loading="lazy" src="png/97-P11-1180-light.png" alt="Quest, Rumours, light"></div></div>
+<h3>97-P12 · Adventure reader</h3>
+<div class="row" data-frame="97-P12"><div class="frame half"><p class="cap">97-P12 · light</p><img loading="lazy" src="png/97-P12-1180-light.png" alt="Adventure reader, light"></div></div>
+<h3>97-P13 · Move on open: Rest, Wait, Travel</h3>
+<div class="row" data-frame="97-P13"><div class="frame half"><p class="cap">97-P13 · light</p><img loading="lazy" src="png/97-P13-1180-light.png" alt="Move on open: Rest, Wait, Travel, light"></div><div class="frame half"><p class="cap">97-P13 · dark</p><img loading="lazy" src="png/97-P13-1180-dark.png" alt="Move on open: Rest, Wait, Travel, dark"></div></div>
+<h3>97-P14 · Suggest a rest</h3>
+<div class="row" data-frame="97-P14"><div class="frame half"><p class="cap">97-P14 · light</p><img loading="lazy" src="png/97-P14-1180-light.png" alt="Suggest a rest, light"></div></div>
+<h3>97-P15 · Suggest a wait</h3>
+<div class="row" data-frame="97-P15"><div class="frame half"><p class="cap">97-P15 · light</p><img loading="lazy" src="png/97-P15-1180-light.png" alt="Suggest a wait, light"></div></div>
+<h3>97-P16 · Suggest a way on</h3>
+<div class="row" data-frame="97-P16"><div class="frame half"><p class="cap">97-P16 · light</p><img loading="lazy" src="png/97-P16-1180-light.png" alt="Suggest a way on, light"></div></div>
+<h3>97-P17 · The caller gets a suggestion</h3>
+<div class="row" data-frame="97-P17"><div class="frame half"><p class="cap">97-P17 · light</p><img loading="lazy" src="png/97-P17-1180-light.png" alt="The caller gets a suggestion, light"></div></div>
+<h3>97-P18 · Another character’s summary</h3>
+<div class="row" data-frame="97-P18"><div class="frame half"><p class="cap">97-P18 · light</p><img loading="lazy" src="png/97-P18-1180-light.png" alt="Another character’s summary, light"></div><div class="frame half"><p class="cap">97-P18 · dark</p><img loading="lazy" src="png/97-P18-1180-dark.png" alt="Another character’s summary, dark"></div></div>
+<h3>97-P19 · Rest due, for the caller</h3>
+<div class="row" data-frame="97-P19"><div class="frame half"><p class="cap">97-P19 · light</p><img loading="lazy" src="png/97-P19-1180-light.png" alt="Rest due, for the caller, light"></div></div>
+<h3>97-P20 · Elect a caller</h3>
+<div class="row" data-frame="97-P20"><div class="frame half"><p class="cap">97-P20 · light</p><img loading="lazy" src="png/97-P20-1180-light.png" alt="Elect a caller, light"></div></div>
+<h3>97-P21 · A picture from the GM</h3>
+<div class="row" data-frame="97-P21"><div class="frame half"><p class="cap">97-P21 · light</p><img loading="lazy" src="png/97-P21-1180-light.png" alt="A picture from the GM, light"></div></div>
+<h3>97-P22 · Browsing a visited place</h3>
+<div class="row" data-frame="97-P22"><div class="frame half"><p class="cap">97-P22 · light</p><img loading="lazy" src="png/97-P22-1180-light.png" alt="Browsing a visited place, light"></div></div>
+<h3>97-P23 · Notifications menu</h3>
+<div class="row" data-frame="97-P23"><div class="frame half"><p class="cap">97-P23 · light</p><img loading="lazy" src="png/97-P23-1180-light.png" alt="Notifications menu, light"></div></div>
+<h3>97-P24 · A vote with its 3 minute timer</h3>
+<div class="row" data-frame="97-P24"><div class="frame half"><p class="cap">97-P24 · light</p><img loading="lazy" src="png/97-P24-1180-light.png" alt="A vote with its 3 minute timer, light"></div><div class="frame half"><p class="cap">97-P24 · dark</p><img loading="lazy" src="png/97-P24-1180-dark.png" alt="A vote with its 3 minute timer, dark"></div></div>
+<h3>97-P25 · The vote’s timer, near its end</h3>
+<div class="row" data-frame="97-P25"><div class="frame half"><p class="cap">97-P25 · light</p><img loading="lazy" src="png/97-P25-1180-light.png" alt="The vote’s timer, near its end, light"></div><div class="frame half"><p class="cap">97-P25 · dark</p><img loading="lazy" src="png/97-P25-1180-dark.png" alt="The vote’s timer, near its end, dark"></div></div>
+<h3>97-P26 · The GM’s timer, for a player</h3>
+<div class="row" data-frame="97-P26"><div class="frame half"><p class="cap">97-P26 · light</p><img loading="lazy" src="png/97-P26-1180-light.png" alt="The GM’s timer, for a player, light"></div><div class="frame half"><p class="cap">97-P26 · dark</p><img loading="lazy" src="png/97-P26-1180-dark.png" alt="The GM’s timer, for a player, dark"></div></div>
+<h3>97-P27 · Time is up</h3>
+<div class="row" data-frame="97-P27"><div class="frame half"><p class="cap">97-P27 · light</p><img loading="lazy" src="png/97-P27-1180-light.png" alt="Time is up, light"></div><div class="frame half"><p class="cap">97-P27 · dark</p><img loading="lazy" src="png/97-P27-1180-dark.png" alt="Time is up, dark"></div></div>
+<h3>97-P28 · A vote with its timer, for the caller</h3>
+<div class="row" data-frame="97-P28"><div class="frame half"><p class="cap">97-P28 · light</p><img loading="lazy" src="png/97-P28-1180-light.png" alt="A vote with its timer, for the caller, light"></div><div class="frame half"><p class="cap">97-P28 · dark</p><img loading="lazy" src="png/97-P28-1180-dark.png" alt="A vote with its timer, for the caller, dark"></div></div>
+<h3>97-P29 · The vote’s timer at 0:00</h3>
+<div class="row" data-frame="97-P29"><div class="frame half"><p class="cap">97-P29 · light</p><img loading="lazy" src="png/97-P29-1180-light.png" alt="The vote’s timer at 0:00, light"></div><div class="frame half"><p class="cap">97-P29 · dark</p><img loading="lazy" src="png/97-P29-1180-dark.png" alt="The vote’s timer at 0:00, dark"></div></div>
+<h3>97-P30 · The GM’s timer, paused, for a player</h3>
+<div class="row" data-frame="97-P30"><div class="frame half"><p class="cap">97-P30 · light</p><img loading="lazy" src="png/97-P30-1180-light.png" alt="The GM’s timer, paused, for a player, light"></div><div class="frame half"><p class="cap">97-P30 · dark</p><img loading="lazy" src="png/97-P30-1180-dark.png" alt="The GM’s timer, paused, for a player, dark"></div></div>
+
+<h2>Phone (375)</h2>
+<h3>97-H1 · GM, first screen</h3>
+<div class="row" data-frame="97-H1"><div class="frame phone"><p class="cap">97-H1 · light</p><img loading="lazy" src="png/97-H1-375-light.png" alt="GM, first screen, light"></div><div class="frame phone"><p class="cap">97-H1 · dark</p><img loading="lazy" src="png/97-H1-375-dark.png" alt="GM, first screen, dark"></div></div>
+<h3>97-H2 · GM, whole column</h3>
+<div class="row" data-frame="97-H2"><div class="frame phone"><p class="cap">97-H2 · light</p><img loading="lazy" src="png/97-H2-375-light.png" alt="GM, whole column, light"></div></div>
+<h3>97-H3 · GM, encounter panel</h3>
+<div class="row" data-frame="97-H3"><div class="frame phone"><p class="cap">97-H3 · light</p><img loading="lazy" src="png/97-H3-375-light.png" alt="GM, encounter panel, light"></div></div>
+<h3>97-H4 · GM, Move on open</h3>
+<div class="row" data-frame="97-H4"><div class="frame phone"><p class="cap">97-H4 · light</p><img loading="lazy" src="png/97-H4-375-light.png" alt="GM, Move on open, light"></div></div>
+<h3>97-H5 · GM, Caller open</h3>
+<div class="row" data-frame="97-H5"><div class="frame phone"><p class="cap">97-H5 · light</p><img loading="lazy" src="png/97-H5-375-light.png" alt="GM, Caller open, light"></div></div>
+<h3>97-H6 · GM, encounter sheet from the foot</h3>
+<div class="row" data-frame="97-H6"><div class="frame phone"><p class="cap">97-H6 · light</p><img loading="lazy" src="png/97-H6-375-light.png" alt="GM, encounter sheet from the foot, light"></div><div class="frame phone"><p class="cap">97-H6 · dark</p><img loading="lazy" src="png/97-H6-375-dark.png" alt="GM, encounter sheet from the foot, dark"></div></div>
+<h3>97-H7 · GM, weather sheet</h3>
+<div class="row" data-frame="97-H7"><div class="frame phone"><p class="cap">97-H7 · light</p><img loading="lazy" src="png/97-H7-375-light.png" alt="GM, weather sheet, light"></div></div>
+<h3>97-H8 · GM, map over its key</h3>
+<div class="row" data-frame="97-H8"><div class="frame phone"><p class="cap">97-H8 · light</p><img loading="lazy" src="png/97-H8-375-light.png" alt="GM, map over its key, light"></div></div>
+<h3>97-H9 · GM, ⋯ menu</h3>
+<div class="row" data-frame="97-H9"><div class="frame phone"><p class="cap">97-H9 · light</p><img loading="lazy" src="png/97-H9-375-light.png" alt="GM, ⋯ menu, light"></div></div>
+<h3>97-H10 · GM, messy data</h3>
+<div class="row" data-frame="97-H10"><div class="frame phone"><p class="cap">97-H10 · light</p><img loading="lazy" src="png/97-H10-375-light.png" alt="GM, messy data, light"></div><div class="frame phone"><p class="cap">97-H10 · dark</p><img loading="lazy" src="png/97-H10-375-dark.png" alt="GM, messy data, dark"></div></div>
+<h3>97-Q1 · Player, first screen</h3>
+<div class="row" data-frame="97-Q1"><div class="frame phone"><p class="cap">97-Q1 · light</p><img loading="lazy" src="png/97-Q1-375-light.png" alt="Player, first screen, light"></div><div class="frame phone"><p class="cap">97-Q1 · dark</p><img loading="lazy" src="png/97-Q1-375-dark.png" alt="Player, first screen, dark"></div></div>
+<h3>97-Q2 · Player, whole column</h3>
+<div class="row" data-frame="97-Q2"><div class="frame phone"><p class="cap">97-Q2 · light</p><img loading="lazy" src="png/97-Q2-375-light.png" alt="Player, whole column, light"></div></div>
+<h3>97-Q3 · Player, a vote</h3>
+<div class="row" data-frame="97-Q3"><div class="frame phone"><p class="cap">97-Q3 · light</p><img loading="lazy" src="png/97-Q3-375-light.png" alt="Player, a vote, light"></div><div class="frame phone"><p class="cap">97-Q3 · dark</p><img loading="lazy" src="png/97-Q3-375-dark.png" alt="Player, a vote, dark"></div></div>
+<h3>97-Q4 · Player, a notice</h3>
+<div class="row" data-frame="97-Q4"><div class="frame phone"><p class="cap">97-Q4 · light</p><img loading="lazy" src="png/97-Q4-375-light.png" alt="Player, a notice, light"></div></div>
+<h3>97-Q5 · Player, Move on open</h3>
+<div class="row" data-frame="97-Q5"><div class="frame phone"><p class="cap">97-Q5 · light</p><img loading="lazy" src="png/97-Q5-375-light.png" alt="Player, Move on open, light"></div></div>
+<h3>97-Q6 · Player, Caller open</h3>
+<div class="row" data-frame="97-Q6"><div class="frame phone"><p class="cap">97-Q6 · light</p><img loading="lazy" src="png/97-Q6-375-light.png" alt="Player, Caller open, light"></div></div>
+<h3>97-Q7 · Player, Quest</h3>
+<div class="row" data-frame="97-Q7"><div class="frame phone"><p class="cap">97-Q7 · light</p><img loading="lazy" src="png/97-Q7-375-light.png" alt="Player, Quest, light"></div></div>
+<h3>97-Q8 · Player, Travel</h3>
+<div class="row" data-frame="97-Q8"><div class="frame phone"><p class="cap">97-Q8 · light</p><img loading="lazy" src="png/97-Q8-375-light.png" alt="Player, Travel, light"></div></div>
+<h3>97-Q9 · Player, summary</h3>
+<div class="row" data-frame="97-Q9"><div class="frame phone"><p class="cap">97-Q9 · light</p><img loading="lazy" src="png/97-Q9-375-light.png" alt="Player, summary, light"></div><div class="frame phone"><p class="cap">97-Q9 · dark</p><img loading="lazy" src="png/97-Q9-375-dark.png" alt="Player, summary, dark"></div></div>
+<h3>97-Q10 · Player, browsing</h3>
+<div class="row" data-frame="97-Q10"><div class="frame phone"><p class="cap">97-Q10 · light</p><img loading="lazy" src="png/97-Q10-375-light.png" alt="Player, browsing, light"></div></div>
+<h3>97-H11 · GM, Timers sheet</h3>
+<div class="row" data-frame="97-H11"><div class="frame phone"><p class="cap">97-H11 · light</p><img loading="lazy" src="png/97-H11-375-light.png" alt="GM, Timers sheet, light"></div><div class="frame phone"><p class="cap">97-H11 · dark</p><img loading="lazy" src="png/97-H11-375-dark.png" alt="GM, Timers sheet, dark"></div></div>
+<h3>97-H12 · GM, timer running</h3>
+<div class="row" data-frame="97-H12"><div class="frame phone"><p class="cap">97-H12 · light</p><img loading="lazy" src="png/97-H12-375-light.png" alt="GM, timer running, light"></div><div class="frame phone"><p class="cap">97-H12 · dark</p><img loading="lazy" src="png/97-H12-375-dark.png" alt="GM, timer running, dark"></div></div>
+<h3>97-H13 · GM, timer paused</h3>
+<div class="row" data-frame="97-H13"><div class="frame phone"><p class="cap">97-H13 · light</p><img loading="lazy" src="png/97-H13-375-light.png" alt="GM, timer paused, light"></div><div class="frame phone"><p class="cap">97-H13 · dark</p><img loading="lazy" src="png/97-H13-375-dark.png" alt="GM, timer paused, dark"></div></div>
+<h3>97-H14 · GM, a running vote</h3>
+<div class="row" data-frame="97-H14"><div class="frame phone"><p class="cap">97-H14 · light</p><img loading="lazy" src="png/97-H14-375-light.png" alt="GM, a running vote, light"></div><div class="frame phone"><p class="cap">97-H14 · dark</p><img loading="lazy" src="png/97-H14-375-dark.png" alt="GM, a running vote, dark"></div></div>
+<h3>97-H15 · GM, Start expedition, a marked place</h3>
+<div class="row" data-frame="97-H15"><div class="frame phone"><p class="cap">97-H15 · light</p><img loading="lazy" src="png/97-H15-375-light.png" alt="GM, Start expedition, a marked place, light"></div><div class="frame phone"><p class="cap">97-H15 · dark</p><img loading="lazy" src="png/97-H15-375-dark.png" alt="GM, Start expedition, a marked place, dark"></div></div>
+<h3>97-H16 · GM, Start expedition, no mark</h3>
+<div class="row" data-frame="97-H16"><div class="frame phone"><p class="cap">97-H16 · light</p><img loading="lazy" src="png/97-H16-375-light.png" alt="GM, Start expedition, no mark, light"></div><div class="frame phone"><p class="cap">97-H16 · dark</p><img loading="lazy" src="png/97-H16-375-dark.png" alt="GM, Start expedition, no mark, dark"></div></div>
+<h3>97-H17 · GM, Start expedition, first version</h3>
+<div class="row" data-frame="97-H17"><div class="frame phone"><p class="cap">97-H17 · light</p><img loading="lazy" src="png/97-H17-375-light.png" alt="GM, Start expedition, first version, light"></div><div class="frame phone"><p class="cap">97-H17 · dark</p><img loading="lazy" src="png/97-H17-375-dark.png" alt="GM, Start expedition, first version, dark"></div></div>
+<h3>97-Q11 · Player, a vote with its timer</h3>
+<div class="row" data-frame="97-Q11"><div class="frame phone"><p class="cap">97-Q11 · light</p><img loading="lazy" src="png/97-Q11-375-light.png" alt="Player, a vote with its timer, light"></div><div class="frame phone"><p class="cap">97-Q11 · dark</p><img loading="lazy" src="png/97-Q11-375-dark.png" alt="Player, a vote with its timer, dark"></div></div>
+<h3>97-Q12 · Player, the GM’s timer</h3>
+<div class="row" data-frame="97-Q12"><div class="frame phone"><p class="cap">97-Q12 · light</p><img loading="lazy" src="png/97-Q12-375-light.png" alt="Player, the GM’s timer, light"></div><div class="frame phone"><p class="cap">97-Q12 · dark</p><img loading="lazy" src="png/97-Q12-375-dark.png" alt="Player, the GM’s timer, dark"></div></div>
+<h3>97-Q13 · Player, the GM’s timer paused</h3>
+<div class="row" data-frame="97-Q13"><div class="frame phone"><p class="cap">97-Q13 · light</p><img loading="lazy" src="png/97-Q13-375-light.png" alt="Player, the GM’s timer paused, light"></div><div class="frame phone"><p class="cap">97-Q13 · dark</p><img loading="lazy" src="png/97-Q13-375-dark.png" alt="Player, the GM’s timer paused, dark"></div></div>
+
+</body>
+</html>
