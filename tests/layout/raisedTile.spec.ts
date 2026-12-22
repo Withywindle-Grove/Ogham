@@ -21,7 +21,7 @@ const SCHEMES = ['light', 'dark'] as const;
 
 async function openGallery(page: Page, theme: string, row: number) {
   await page.goto(`/gallery.html?theme=${theme}`);
-  await expect(page.locator('#raised-tiles .raised-tiles')).toHaveCount(6);
+  await expect(page.locator('#raised-tiles .raised-tiles')).toHaveCount(7);
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -60,7 +60,7 @@ for (const size of SIZES) {
       // Purposes 1, 2 and 3.
       test('the words of a row shrink together, then wrap between words', async ({ page }) => {
         await openGallery(page, scheme, size.row);
-        const rows = await allOf(page.locator('#raised-tiles .raised-tiles'), { atLeast: 6 });
+        const rows = await allOf(page.locator('#raised-tiles .raised-tiles'), { atLeast: 7 });
         for (const row of rows) {
           const words = await wordsOf(row);
           expect(new Set(words.map((w) => w.size)).size, JSON.stringify(words)).toBe(1);
@@ -70,10 +70,10 @@ for (const size of SIZES) {
         }
         const accentRow = await wordsOf(rows[1]!);
         expect(accentRow.map((w) => w.size)).toEqual([24, 24]);
-        const weather = (await wordsOf(rows[4]!)).find((w) => w.text === 'Roll for weather')!;
+        const weather = (await wordsOf(rows[5]!)).find((w) => w.text === 'Roll for weather')!;
         expect(weather.size).toBeLessThan(24);
         if (size.name === 'tablet') expect(weather.lines).toBe(1);
-        const long = (await wordsOf(rows[5]!)).find((w) => w.text === 'Bartholomew Underhill')!;
+        const long = (await wordsOf(rows[6]!)).find((w) => w.text === 'Bartholomew Underhill')!;
         expect(long).toMatchObject({ size: 16, lines: 2 });
       });
 
@@ -86,6 +86,9 @@ for (const size of SIZES) {
           const b = (await tile.boundingBox())!;
           expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
         }
+        // A place kept for later (#1742) is a picture: no button, no word.
+        const kept = section.locator('.raised-tile--placeholder');
+        expect(await kept.evaluate((el) => [el.tagName, el.textContent, el.getAttribute('aria-hidden')])).toEqual(['DIV', '', 'true']);
         const accent = section.locator('.raised-tile--accent').first();
         const colours = await accent.evaluate((el) => {
           const probe = document.createElement('i');

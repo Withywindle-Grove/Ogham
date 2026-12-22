@@ -13,7 +13,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { regionTile } from './gmTiles.ts';
+import { rulesTile } from './gmTiles.ts';
 
 async function openTown(page: Page, when: 'under' | 'between', extra = '', larger = false) {
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
@@ -83,7 +83,7 @@ for (const size of [
       // Purpose: a hamlet with nothing more to say shows no empty Overview, Tables card or watch's box.
       test('a bare hamlet shows nothing empty', async ({ page }) => {
         await openTown(page, 'under', '&bare=1');
-        await expect(await regionTile(page, 'Knowledge')).toBeVisible();
+        await expect(await rulesTile(page, 'Region')).toBeVisible();
         await expect(page.getByRole('group', { name: 'Overview' })).toHaveCount(0);
         await expect(page.getByRole('region', { name: 'Tables' })).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'The watch' })).toHaveCount(0);

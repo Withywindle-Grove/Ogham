@@ -4126,6 +4126,10 @@ if (lr8 === 'messy') {
   );
 }
 
+// The GM's Rules tile, Region and Adventure with something to read (#1742), only with &region=1 or &region=messy.
+const regionFlag = new URLSearchParams(window.location.search).get('region');
+if (regionFlag === '1' || regionFlag === 'messy') (await import('./layoutRegion.ts')).addRegion(world, regionFlag === 'messy');
+
 // Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
 // both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both
 // packs; with ?lr9=messy also a weapon with a 45-letter name that weighs 999, and a page with a 45-letter heading;

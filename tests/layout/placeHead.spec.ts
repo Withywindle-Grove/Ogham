@@ -137,7 +137,7 @@ for (const size of [
       const look = await marked.first().evaluate((el) => ({ weight: Number(getComputedStyle(el).fontWeight), line: getComputedStyle(el).textDecorationLine }));
       expect(look.weight).toBeGreaterThanOrEqual(700);
       expect(look.line).toContain('underline');
-      // No check's card on the page (pp93-1; story 15): the check's switch is the Rules sheet's.
+      // No check's card on the page (pp93-1; story 15): the check's switch comes back with #1680.
       await expect(card.getByRole('switch', { name: /Encounter check/ })).toHaveCount(0);
       await expect(card.getByText('Checks here')).toHaveCount(0);
       // No "+ Piece" row (gpp-1), and neither Knowledge nor Rules (#1669): Notes after the last piece.

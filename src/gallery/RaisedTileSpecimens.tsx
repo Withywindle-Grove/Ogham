@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { timeUnits } from '../modules/expedition/clock.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
-import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { RaisedTile, RaisedTilePlaceholder, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { TimeDiagram } from '../ui/TimeDiagram.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -37,7 +37,7 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       <Specimen name="Quiet, and the accent across two columns">
         <div className="gallery__scene">
           <RaisedTiles>
-            <RaisedTile icon={roll} word="Region" open={false} onClick={nothing} />
+            <RaisedTile icon={roll} word="Rules" open={false} onClick={nothing} />
             <RaisedTile look="accent" icon={<StepIcon name="travel" size={56} />} word="Move on" open={false} wide onClick={nothing} />
           </RaisedTiles>
         </div>
@@ -52,6 +52,15 @@ export function RaisedTileSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           <RaisedTiles columns={2} label="Caller">
             <RaisedTile icon={<Icon name="three-friends" size={56} />} word="Elect caller" onClick={nothing} />
             <RaisedTile icon={<Icon name="quill-ink" size={56} />} word="Notes" onClick={nothing} />
+          </RaisedTiles>
+        </div>
+      </Specimen>
+      <Specimen name="A place kept for later: its picture alone, no word and no button (the row Rules opens)">
+        <div className="gallery__scene">
+          <RaisedTiles label="Rules">
+            <RaisedTilePlaceholder icon={<Icon name="pointy-hat" size={56} />} />
+            <RaisedTile icon={<Icon name="treasure-map" size={56} />} word="Region" onClick={nothing} />
+            <RaisedTile icon={<Icon name="mountain-climbing" size={56} />} word="Adventure" onClick={nothing} />
           </RaisedTiles>
         </div>
       </Specimen>

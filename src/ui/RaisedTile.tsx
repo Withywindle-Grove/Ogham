@@ -70,6 +70,18 @@ export function RaisedTiles({ columns = 3, label, children }: { columns?: 2 | 3;
   );
 }
 
+/**
+ * A place a row keeps for later (pts-4; page 97, 97-G67, approved 2026-12-22; #1742): a tile's face with its icon and no
+ * word. A picture, not a button: it takes no focus and no tap, and a screen reader passes over it.
+ */
+export function RaisedTilePlaceholder({ icon }: { icon: ReactNode }) {
+  return (
+    <div className="raised-tile raised-tile--placeholder" aria-hidden="true">
+      <span className="raised-tile__icon">{icon}</span>
+    </div>
+  );
+}
+
 /** Quiet; glowing, for the one thing that needs the person now; accent, for the page's one accent button. */
 export type RaisedTileLook = 'quiet' | 'glowing' | 'accent';
 

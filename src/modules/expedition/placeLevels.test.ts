@@ -7,7 +7,7 @@ import { readPackFile } from '../library/packMarkdown.ts';
 import fixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
 import { readCheck } from './modes.ts';
 import { chainOf, type ChainEntry } from './placeRules.ts';
-import { levelsAt } from './placeLevels.ts';
+import { knowledgeLevels, levelsAt, ruleLevels } from './placeLevels.ts';
 
 const PACK = 'pack-format-for-the-scene';
 const SETTING_CHECK = readCheck({ id: 'wandering', name: 'Wandering monsters', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] } })!;
@@ -66,5 +66,30 @@ describe('the levels at a place', () => {
     const levels = levelsAt(chainAt(places(), 'sl-loft'));
     const marks = Object.fromEntries(levels.flatMap((l) => l.rules.map((r) => [r.rule.id, r.encounter])));
     expect(marks).toEqual({ 'sl-loft-creak': 'inForce', 'sl-loft-owl': 'inForce', 'sl-loft-draught': null, 'sl-hut-noise': 'superseded', 'sl-hut-damp': null, 'sl-fen-wander': 'superseded' });
+  });
+});
+
+describe("the Region sheet's two tabs (#1742)", () => {
+  const read = (levels: ReturnType<typeof ruleLevels>) => levels.map((l) => [l.name, l.rules.map((r) => r.rule.id)]);
+
+  // Purpose (97-G68): Knowledge shows the levels that have some of their own, narrowest first, and never a level's name
+  // with nothing under it (the arrival and the setting have none).
+  it('gives Knowledge the levels with some of their own, narrowest first', () => {
+    const levels = knowledgeLevels(levelsAt(chainAt(places(), 'sl-arrival'), { name: 'The setting', check: SETTING_CHECK }));
+    expect(levels.map((l) => [l.name, l.sections.map((s) => s.heading)])).toEqual([['The Slate Hut', ['The hut']], ['The Grey Fen', ['The fen']]]);
+  });
+
+  // Purpose (97-G24): of several encounter rules Rules shows the narrowest only; a level left with no rule that holds, or
+  // with a check and no words (the setting), is left out, and every other rule stays.
+  it('gives Rules the narrowest encounter rule only, and leaves out a level left with nothing', () => {
+    expect(read(ruleLevels(levelsAt(chainAt(places(), 'sl-arrival'), { name: 'The setting', check: SETTING_CHECK })))).toEqual([
+      ['Arrival', ['sl-slick']],
+      ['The Slate Hut', ['sl-hut-noise', 'sl-hut-damp']],
+    ]);
+  });
+
+  // Purpose: with no narrower encounter rule or check, the region's own encounter rule holds, so it shows.
+  it("shows the region's encounter rule where nothing narrower has one", () => {
+    expect(read(ruleLevels(levelsAt(chainAt(places(), 'sl-reedbed'))))).toEqual([['The Grey Fen', ['sl-fen-wander']]]);
   });
 });

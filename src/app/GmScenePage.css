@@ -48,8 +48,8 @@
     grid-row: 1;
   }
 
-  /* Region a quarter, Move on the rest. */
-  .scene-page__area[data-area='bottom'] .raised-tiles--3 {
+  /* Rules a quarter, Move on the rest; the row Rules opens keeps its three equal places. */
+  .scene-page__area[data-area='bottom'] .raised-tiles--3:first-child {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 

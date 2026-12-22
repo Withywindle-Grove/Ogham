@@ -57,3 +57,13 @@ export function levelsAt(chain: readonly ChainEntry[], setting: { name: string; 
   });
   return setting?.check ? [...levels, { owner: null, name: setting.name, sections: [], rules: [], check: setting.check }] : levels;
 }
+
+/** The Region sheet's Knowledge tab (97-G68, #1742): the levels with the book's Knowledge of their own, narrowest first. */
+export const knowledgeLevels = (levels: readonly Level[]): Level[] => levels.filter((l) => l.sections.length > 0);
+
+/**
+ * The Region sheet's Rules tab (97-G24, #1742): the levels with a rule of their own that holds, narrowest first. A
+ * superseded encounter rule is left out, so of several only the narrowest shows, and with it a level left with nothing.
+ */
+export const ruleLevels = (levels: readonly Level[]): Level[] =>
+  levels.map((l) => ({ ...l, rules: l.rules.filter((r) => r.encounter !== 'superseded') })).filter((l) => l.rules.length > 0);

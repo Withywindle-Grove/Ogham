@@ -4,7 +4,7 @@
 // stand-in database. In plain words:
 //   * in Reedmouth, a town from a pack, the GM gets the place page: no rule's button (pp93-1), the book button "From the
 //     book" once (no piece says the book's words, fx3-10; pp93-1), the Calls line and the picture's row each once; "Overview" reads Safe and the cost of living; the town's facts
-//     and "About the town" are not on the card (they are in Knowledge); the watch's box is the card's last part;
+//     and "About the town" are not on the card (About the town is in Region, #1742); the watch's box is the card's last part;
 //   * a Tables row carries the table's mark and its name in the regular weight's class;
 //   * a town with no watch, no facts and no tables draws no box, no Tables card and no empty Overview;
 //   * between expeditions Move on and every eye open their pop-up and write nothing, and Move on is plain;
@@ -25,7 +25,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { openDepart, startExpedition } from '../testing/depart.ts';
 import { noCaller } from '../testing/noCaller.ts';
 import { typePlace } from '../testing/pickPlace.ts';
-import { regionTile } from '../testing/regionTile.ts';
+import { openRegion, regionTile } from '../testing/regionTile.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -147,9 +147,8 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
   });
 
   // Purpose (story 4, l5b-2): Overview reads Safe and the cost of living; the town's facts and "About the town" are
-  // not on the card (they are in Knowledge).
-  it('reads Overview on the card, and keeps the facts and About the town in Knowledge', async () => {
-    const user = userEvent.setup();
+  // not on the card; what the book says about the town is in Region, on Knowledge (#1742).
+  it('reads Overview on the card, and keeps About the town in Region’s Knowledge', async () => {
     const { trip, row } = await inTown(REEDMOUTH);
     page(trip, row);
     const overview = await screen.findByRole('group', { name: 'Overview' });
@@ -158,10 +157,9 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     expect(within(card()).queryByText(/Warden Halewyn/)).toBeNull();
     expect(within(card()).queryByText('About the town')).toBeNull();
     expect(within(card()).queryByText('The Wardens’ grip')).toBeNull();
-    await user.click(await regionTile('Knowledge'));
-    const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
-    expect(within(sheet).getByText(/Warden Halewyn/)).toBeTruthy();
-    expect(within(sheet).getByText('The Wardens’ grip')).toBeTruthy();
+    const sheet = await openRegion();
+    expect(within(sheet).getByRole('heading', { name: 'The Wardens’ grip' })).toBeTruthy();
+    expect(within(sheet).getByText('They tax the quay.')).toBeTruthy();
   });
 
   // Purpose (trb-1): the watch's box stands on the GM's card, its last part, with Reedmouth's watch and the stat block
@@ -192,7 +190,7 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     const { trip, row } = await inTown(HAMLET, null);
     page(trip, row, null);
     expect(await screen.findByRole('heading', { name: 'Otter Holm', level: 2 })).toBeTruthy();
-    await regionTile('Knowledge');
+    await regionTile();
     // The pack's entry is read once its book row can show; give it a turn, then check nothing empty stands.
     await waitFor(() => expect(screen.queryByText('Still reading the pack…')).toBeNull());
     expect(screen.queryByRole('group', { name: 'The watch' })).toBeNull();
