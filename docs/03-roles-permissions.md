@@ -38,7 +38,7 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 | See a character's personal purse | ✅ | ✅ own | — | ❌ hidden |
 | Add coin to a character's purse or the Party stash, or take coin out of play (`purse.add`, `purse.remove`) | ✅ | — | — | — |
 | Spend coin, or give it to another character or the stash (`purse.spend`, `purse.give`) | — (the GM takes it out or moves it) | ✅ own | — | — |
-| Take coin from the Party stash, or from a Down or dead character's purse (`purse.take`) | ✅ from any purse to a character's | ✅ into their own | — | — |
+| Take coin from the Party stash, or from a Down or dead character's purse (`purse.take`) | ✅ from any purse to a character's | ✅ from the stash, into their own purse; — from their own purse (spend or give) | — | ✅ into their own character's purse only |
 | See a character's alignment (ruled 2026-11-02; the setting's `alignmentVisibility`, 07) | ✅ | ✅ own | — | view when the setting says `all` (default); ❌ hidden when `owner` (the log line a give writes for an alignment copy is read by the new owner and the GM only, gv-1, `design/rulings/dec-night-2026-11-14.md`) |
 | Add / edit / roll back party ledger entries | ✅ | ✅ | ✅ | ✅ (all logged, rollback available) |
 | Split Loot | ✅ | — | Treasurer (from M8) | — (until M8 any player can send the GM a draft; M7b-1) |
