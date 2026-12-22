@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createAppRegistry } from '../app/commandRegistry.ts';
-import { describeEntry, groupEntries, type LogEvent, type LogNames } from './events.ts';
+import { createAppRegistry } from '../../app/commandRegistry.ts';
+import { describeEntry, groupEntries, type LogEvent, type LogNames } from '../../core/events.ts';
 
 // An answer to a request that moved the group's travel row, in plain words. Invented names only. Travel's own lines
 // moved to the expedition module with their cases (src/modules/expedition/travelLog.test.ts; LW7, #1522). The
-// answer's line moved to the requests module (LW11, #1526), so these read the app's registry, as the log does; the
-// file moves beside the module at LW12 (a cloud thread cannot delete a test file).
+// answer's line moved to the requests module (LW11, #1526), so these read the app's registry, as the log does; this
+// file moved here from src/core (#1552).
 const registry = createAppRegistry();
 const names: LogNames = {
   me: 'user-sam',
