@@ -1,6 +1,7 @@
 ---
 status: written 2026-12-22 by `/to-spec`, typed by Francis (22:49 UTC). Sitting B is open: "Questions for sitting B", at the end
 loop: the Pack tab
+parent: #1854
 rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-30). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
 intent: none of its own; the sitting opened on the audit of 2026-12-21 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/pack-tab-audit/`)
 mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). Francis approved the tablet frames on 2026-12-22 from 20:34 to 22:48 UTC. The phone frames are Claude's to approve. Two frames have no yes yet: 100-P26 and 100-P27
@@ -17,7 +18,7 @@ One page shows what a character carries, where it is, and how heavy it is. Each 
 **In plain words, for Francis:**
 1. This builds the page you approved. Nothing in it is redesigned here.
 2. The database gets three new pieces: conditions on a thing, what happens to a dead character's things, and who may see and move coin.
-3. Today the other players can read the purse of a Down character. Your ruling "only the player gives" ends that too.
+3. Today the other players can read the purse of a Down character. You ruled "only the player gives". I read that as an end to this too. It is my reading, not your words.
 4. Coin and things that a player adds count at once. That rule is built with the Player tab. This loop draws the buttons.
 5. Some parts of the two older specs were never drawn in the new look: materials, "What can go wrong", Draw, and the rule that counts items in two bands. They are not in this loop.
 
@@ -172,7 +173,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - A condition whose option is switched off stays on the thing and shows. The list does not offer it.
 
 ### PKT2: the dead and the Down
-- **Migration KM2.** When a character dies, everything they carry goes to the Party Stash: worn, in hand, loose, each container with its contents, and all the coin of the purse (pkb-27). It is part of `character.die` (#1828): one logged change and one Undo. If #1828 is on the branch, KM2 extends its function. It never adds a second command.
+- **Migration KM2.** When a character dies, everything they carry goes to the Party Stash: worn, in hand, loose, each container with its contents, and all the coin of the purse (pkb-27; that the coin goes too is Claude's reading). It is part of `character.die` (#1828): one logged change and one Undo. If #1828 is on the branch, KM2 extends its function. It never adds a second command.
 - **On the way** a thing is no longer worn, in hand or pinned. A lit light goes out. Its conditions, charges, face and told facts stay as they are.
 - A thing that still waits for the GM (from before #1825) goes too, and still waits.
 - **Undo of Dies** always takes the death back. Things and coin still in the stash go back to where they were. For the rest the toast says what did not: "The reed spear did not come back. Wren took it." Coin comes back up to what the stash still holds.
@@ -276,9 +277,19 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 ### PKT10: Add item and Custom item
 - **Add item** (100-P21): the search, one strip of type tiles, the rows of every attached pack in one list. A player sees what is for sale, the GM everything, as built. A strip with more types than fit scrolls sideways by itself; the page does not.
 - **A plus adds one at once** (`inventory.add`). The row becomes − N +. A second plus adds to the same line. − takes back what this pop-up added, down to none, and never touches what the character had before. A thing sold as a bundle adds its units, and − takes the bundle back.
-- **Where it goes:** a container made for it (a quiver for arrows), else the first container with room, else Carried loose. The row says it: "You have 1, in the backpack". Nothing is put on by itself. **This changes the built rule** (`addPlaces`, `src/modules/inventory/addItemTable.ts`), which puts armour on and leaves the rest loose. Its readers are this pop-up and the custom item's form; creation's shop does not read it.
+- **Where it goes** (told to Francis step by step on 2026-12-22, 21:30 UTC, and approved with pkb-17 and pkb-18). The first line that fits:
+
+  | The thing | It goes |
+  |---|---|
+  | A container made for it has room (a quiver for arrows) | There, as built |
+  | Armour, and no armour is worn | Worn |
+  | A weapon, and the hands it needs are free | In hand |
+  | Any other, and a container has room | The first container with room |
+  | None of these | Carried loose |
+
+  Adding never replaces what is worn or in hand, and never asks. Armour or a weapon that the class may not use goes to a container or Loose (reading). A shield counts as a weapon here: in hand when a hand is free (reading). The row says where it went: "You have 1, in the backpack". **This changes the built rule** (`addPlaces`, `src/modules/inventory/addItemTable.ts`), which puts armour on also when other armour is worn, puts no weapon in hand, and leaves the rest loose. Its readers are this pop-up and the custom item's form.
 - A thing that needs an answer still asks it, as built: the base of a magic armour, the GM's roll of charges.
-- A tap on a row opens the thing's words to read.
+- A tap on a row opens the thing to read: its words, weight and cost.
 - **Quick taps** join: the pop-up shows the count at once, and sends one change for a run of taps on one row. The GM's note names the thing once, with its count.
 - **Nothing found** (100-P22): the accent reads "Make “eel hook”", and opens the form with that name.
 - **Custom item** (100-P23): the name, six types, the type's own field, Weight with Small, How many, Value, the words, "Copy a list item", and the accent Add. The checks are the built ones (`src/modules/inventory/makeItem.ts`). Value is a whole number of the coin whose worth is 1, or of the first coin when none is; the label names it.
@@ -328,7 +339,7 @@ The pack checker has its own tests, as each format change does. Layout checks op
 - **Death:** a full pack with a container in a container, a lit light, a thing that waits, coin of each kind; an empty pack; Undo at once; Undo after one thing and some coin were taken; Undo after a Divide; a death while another player has the stash open.
 - **Hands:** each row of the table in PKT5; a shield; a lit torch; a thing the class may not hold; a pack already past two hands.
 - **Places:** a container with exactly enough room, and one too little; the wrong kind; a stack that fits only in part; seven places.
-- **Rules in order get a pair of cases** where the wrong order gives another answer: where an added thing goes (made for it, room, loose), and what is replaced in hand.
+- **Rules in order get a pair of cases** where the wrong order gives another answer: where an added thing goes (each line of the table in PKT10 against the next), and what is replaced in hand.
 - **Purse:** nothing typed; one more than there is; two coins at once, one of them too much; 0 and 999,999,999; three and four coins; a setting with one coin; no `metal`; the GM's three buttons.
 - **Stash:** the last thing taken by two players at the same time (one gets it, the other reads why); a container taken with all in it; coin that does not divide; 2 and 8 characters; a character who dies while Divide is open.
 - **Add item:** twenty quick taps are 20 things, few changes and one name in the note; − back to none; − never under what was there before; a bundle; nothing found.
@@ -370,7 +381,8 @@ The pack checker has its own tests, as each format change does. Layout checks op
 - Undo of a death brings back what is still in the stash, and names what is not.
 - A light that is replaced in hand and goes to Loose stays lit. The player puts it out.
 - Everything in hand counts for the two hands, also on the Player tab.
-- An added thing goes to the first bag with room, as 100-P21 shows it, and is never put on by itself.
+- An added thing that the class may not use goes to a bag or Loose, never on. A shield goes in hand when a hand is free.
+- A dead character's coin goes to the Party Stash with the things.
 - A minus on a bag that holds something opens the bag, and drops nothing.
 - A condition is on the whole stack.
 - Everyone who is not dead shares in Divide, also a character whose player is absent.
