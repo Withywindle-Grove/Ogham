@@ -1,0 +1,150 @@
+// #1719, with #1635 (hard rule 5): a pack Update's log line stored before the log followed the mask, and readable by
+// players, becomes the GM's when it names something players may not read. The one-off statement is the last one of
+// migration 20261222121000_fix_1584_log_follows_mask.sql. Here old lines are stored as they once were (everyone's), the
+// statement is read out of the migration's file and run on this test's own campaign alone, and the log is read through
+// each person's own client. TEST project or a local database only; invented names.
+//
+// Purposes, one sentence each:
+//   - As a player, not allowed: a stored line that names a secret condition itself, whether its name or only its notes
+//     are secret.
+//   - As a player, not allowed: a stored line that names a patch on a masked item's untold part.
+//   - As a player, not allowed: a stored line that names a patch on a field another entry keeps hidden.
+//   - As a player, not allowed: a stored line that names a patch which changes what an entry keeps hidden (`gmOnly`).
+//   - As a player, not allowed: a stored line that names a patch on a secret condition (#1635).
+//   - As a player, allowed: stored lines that name nothing hidden (a plain item, an open condition, a patch on either,
+//     and a patch on the open part of an entry with a hidden field).
+//   - The GM reads every line as before, and no line is removed or changed but for who may read it.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../../src/app/commandRegistry.ts';
+import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
+import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import type { Db } from '../../src/core/supabase.ts';
+import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { importPack, updatePack } from '../../src/modules/library/library.ts';
+import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
+import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
+
+type Fields = Record<string, unknown>;
+
+const MIGRATION = Object.values(
+  import.meta.glob<string>('../migrations/20261222121000_fix_1584_log_follows_mask.sql', { query: '?raw', import: 'default', eager: true }),
+)[0]!;
+
+let world: World;
+const registry = createAppRegistry();
+const asDb = (person: Person) => person.db as unknown as Db;
+async function ok<I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<O> {
+  const done = await runCommand(registry, asDb(world.gm), (await loadCurrentUser(asDb(world.gm))) as CurrentUser, command, input);
+  if (!done.ok) throw new Error(done.message);
+  return done.value;
+}
+function packOf(name: string, version: string, parts: Fields) {
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name, version }, ...parts }));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
+const rope = { id: 'rope', name: 'Reed rope', category: 'trinket' };
+const dread = { id: 'bog-dread', name: 'Bog dread', appearsAs: 'Restless', gmOnly: ['name'] };
+const soaked = { id: 'fen-soaked', name: 'Fen-soaked' };
+const ring = { id: 'eel-ring', name: 'Eel ring', category: 'trinket', cursed: true };
+const flute = { id: 'reed-flute', name: 'Reed flute', category: 'trinket', notes: 'It calls eels', gmOnly: ['notes'] };
+const patch = (kind: string, id: string, change: Fields) => ({ id: `${id}-mark`, match: { kind, ids: [id] }, change });
+
+/** Each pack's first version holds `was`; its Update adds the rest, so its line names only what is added. */
+const PACKS: Record<string, { was?: Fields; adds: Fields }> = {
+  'Secret name': { adds: { conditions: [dread] } },
+  'Secret notes': { adds: { conditions: [{ id: 'bog-chill', name: 'Bog chill', notes: 'It ends at dawn', gmOnly: ['notes'] }] } },
+  'Patch on a masked item': { was: { items: [rope, ring] }, adds: { items: [rope, ring], patches: [patch('item', 'eel-ring', { description: 'It bites' })] } },
+  'Patch on a hidden field': { was: { items: [rope, flute] }, adds: { items: [rope, flute], patches: [patch('item', 'reed-flute', { notes: 'It calls pike' })] } },
+  'Patch on what is hidden': { adds: { patches: [patch('item', 'rope', { gmOnly: ['notes'] })] } },
+  'Patch on a secret condition': { was: { conditions: [dread] }, adds: { conditions: [dread], patches: [patch('condition', 'bog-dread', { icon: '☽' })] } },
+  'Open item': { adds: { items: [rope, { id: 'hook', name: 'Reed hook', category: 'trinket' }] } },
+  'Open condition': { adds: { conditions: [soaked] } },
+  'Patch on an open item': { adds: { patches: [patch('item', 'rope', { weightCoin: 3 })] } },
+  'Patch on an open condition': { was: { conditions: [soaked] }, adds: { conditions: [soaked], patches: [patch('condition', 'fen-soaked', { icon: '☂' })] } },
+  'Patch on an open part': { was: { items: [rope, flute] }, adds: { items: [rope, flute], patches: [patch('item', 'reed-flute', { weightCoin: 3 })] } },
+};
+const OPEN = ['Open condition', 'Open item', 'Patch on an open condition', 'Patch on an open item', 'Patch on an open part'];
+
+/** The packs whose Update line, naming something, a person reads. */
+async function packsReadBy(person: Person): Promise<string[]> {
+  const lines = must(await person.db.from('events').select('after').eq('campaign_id', world.campaignId).eq('type', 'library.update'));
+  const named = lines.map((line) => line.after as { pack_name: string; added: string[]; changed: string[]; removed: string[] });
+  return [...new Set(named.filter((line) => [...line.added, ...line.changed, ...line.removed].length > 0).map((line) => line.pack_name))].sort();
+}
+/** Every line of the campaign without who may read it: how many, and one sum over their contents. */
+const contents = () =>
+  runSql(
+    sqlTarget(),
+    `select count(*) as lines, md5(string_agg((to_jsonb(e) - 'audience')::text, '|' order by e.id)) as sum from public.events e where e.campaign_id = '${world.campaignId}'`,
+  );
+
+let before: { player: string[]; gm: string[]; contents: string };
+let after: typeof before;
+
+beforeAll(async () => {
+  world = await buildWorld();
+  for (const [name, { was, adds }] of Object.entries(PACKS)) {
+    const packId = await ok(importPack, { pack: packOf(name, '1', { items: [rope], ...was }) });
+    await ok(attachPack, { campaignId: world.campaignId, packId });
+    await ok(updatePack, { packId, ownerUserId: world.gm.id, pack: packOf(name, '2', { items: [rope], ...adds }) });
+  }
+  // As stored before the log followed the mask: every one of these lines is everyone's.
+  runSql(sqlTarget(), `update public.events set audience = 'all' where campaign_id = '${world.campaignId}' and type = 'library.update'`);
+  const read = async () => ({ player: await packsReadBy(world.playerA), gm: await packsReadBy(world.gm), contents: contents() });
+  before = await read();
+
+  // The migration's last statement, kept to this campaign: other tests' lines are not this test's to change.
+  const statement = MIGRATION.slice(MIGRATION.lastIndexOf('with named as ('));
+  const mine = statement.replace(/(update public\.events e set audience = 'gm'\s+where )/, `$1e.campaign_id = '${world.campaignId}' and `);
+  if (mine === statement) throw new Error('The migration’s last statement is not the one this test reads.');
+  runSql(sqlTarget(), mine);
+  after = await read();
+}, 300_000);
+afterAll(async () => {
+  await world.admin.from('packs').delete().eq('owner_user_id', world.gm.id).is('campaign_id', null);
+  await tearDownWorld(world);
+}, 60_000);
+
+describe('stored lines of a pack Update that name something hidden become the GM’s', () => {
+  it('before the statement runs, a player and the GM read all of them', () => {
+    expect(before.player).toEqual(Object.keys(PACKS).sort());
+    expect(before.gm).toEqual(Object.keys(PACKS).sort());
+  });
+
+  it.fails('#1719:a player reads no line that names a condition whose name is secret', () => {
+    expect(after.player).not.toContain('Secret name');
+  });
+
+  it.fails('#1719:a player reads no line that names a condition whose notes are secret', () => {
+    expect(after.player).not.toContain('Secret notes');
+  });
+
+  it.fails('#1719:a player reads no line that names a patch on a masked item', () => {
+    expect(after.player).not.toContain('Patch on a masked item');
+  });
+
+  it.fails('#1719:a player reads no line that names a patch on another entry’s hidden field', () => {
+    expect(after.player).not.toContain('Patch on a hidden field');
+  });
+
+  it.fails('#1719:a player reads no line that names a patch changing what an entry keeps hidden', () => {
+    expect(after.player).not.toContain('Patch on what is hidden');
+  });
+
+  it('a player reads no line that names a patch on a secret condition (#1635)', () => {
+    expect(after.player).not.toContain('Patch on a secret condition');
+  });
+
+  it('a player still reads every line that names nothing hidden', () => {
+    expect(after.player.filter((name) => OPEN.includes(name))).toEqual(OPEN);
+  });
+
+  it('the GM still reads every line, and nothing but who may read them changed', () => {
+    expect(after.gm).toEqual(before.gm);
+    expect(after.contents).toEqual(before.contents);
+  });
+});
