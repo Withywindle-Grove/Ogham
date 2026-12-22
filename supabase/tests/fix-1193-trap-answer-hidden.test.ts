@@ -140,19 +140,19 @@ describe('a trap whose hazard the GM never showed', () => {
     expect(await linesAbout(world.playerA, early.campaignId, 'check_results', early.answer.id)).toEqual([]);
   });
 
-  it.fails('after Downtime, a player still reads no answer of it, though another hazard of the place was shown', async () => {
+  it('after Downtime, a player still reads no answer of it, though another hazard of the place was shown', async () => {
     expect(await resultNames(world.playerA, t.campaignId)).not.toContain(t.trapName);
   });
 
-  it.fails('after Downtime, a player reads no log line of its answer', async () => {
+  it('after Downtime, a player reads no log line of its answer', async () => {
     expect(await linesAbout(world.playerA, t.campaignId, 'check_results', t.answer.id)).toEqual([]);
   });
 
-  it.fails("after Downtime, a player reads neither the GM's note on that line nor the note's own line", async () => {
+  it("after Downtime, a player reads neither the GM's note on that line nor the note's own line", async () => {
     expect({ notes: await notesRead(world.playerA, note.id), lines: (await linesAbout(world.playerA, t.campaignId, 'notes', note.id)).length }).toEqual({ notes: 0, lines: 0 });
   });
 
-  it.fails('after Downtime, a player reads neither the answer nor the line of a trap that has no look to show', async () => {
+  it('after Downtime, a player reads neither the answer nor the line of a trap that has no look to show', async () => {
     const lines = await linesAbout(world.playerA, t.campaignId, 'check_results', grate.id);
     expect({ named: (await resultNames(world.playerA, t.campaignId)).includes('A falling grate in 3'), lines: lines.length }).toEqual({ named: false, lines: 0 });
   });
@@ -209,7 +209,7 @@ describe('a trap whose show the GM undid', () => {
     });
   }, 120_000);
 
-  it.fails('stays hidden from the player after Downtime, its row and its line', async () => {
+  it('stays hidden from the player after Downtime, its row and its line', async () => {
     const lines = await linesAbout(world.playerA, t.campaignId, 'check_results', t.answer.id);
     expect({ named: (await resultNames(world.playerA, t.campaignId)).includes(t.trapName), lines: lines.length }).toEqual({ named: false, lines: 0 });
   });

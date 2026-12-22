@@ -37,12 +37,12 @@ function trapWorld(show: { shown: boolean; undone: boolean } | null) {
 }
 
 describe("a trap's answer in the stand-in", () => {
-  it.fails('stays from a player after Downtime when the GM never showed the trap', async () => {
+  it('stays from a player after Downtime when the GM never showed the trap', async () => {
     const t = trapWorld(null);
     expect(await t.reads(t.player)).toEqual({ answers: [], lines: ['rest'], notes: [] });
   });
 
-  it.fails('stays from a player after Downtime when the GM undid the show', async () => {
+  it('stays from a player after Downtime when the GM undid the show', async () => {
     const t = trapWorld({ shown: true, undone: true });
     expect(await t.reads(t.player)).toEqual({ answers: [], lines: ['rest'], notes: [] });
   });
