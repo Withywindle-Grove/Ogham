@@ -34,12 +34,13 @@ export default defineConfig({
     reducedMotion: 'reduce',
     ...devices['Desktop Safari'],
   },
-  // Chromium runs one spec file only (pp-24; ruling 5 of docs/plans/dec-15-save-bonus.md): the at-times line's 80 px
-  // check, "20 vs venom" on one line or broken after "vs" in both engines. CI's Playwright image carries Chromium; on a
-  // PC it is a one-time download, `npx playwright install chromium` (docs/testing.md), no new package.
+  // Chromium runs two spec files only: the at-times line's 80 px check (pp-24; ruling 5 of
+  // docs/plans/dec-15-save-bonus.md), "20 vs venom" on one line or broken after "vs" in both engines; and the packaged
+  // app under its security policy (#1597), since players use both engines. CI's Playwright image carries Chromium; on
+  // a PC it is a one-time download, `npx playwright install chromium` (docs/testing.md), no new package.
   projects: [
     { name: 'webkit', use: { browserName: 'webkit' } },
-    { name: 'chromium', testMatch: /saveBonusTile\.spec\.ts$/, use: { ...devices['Desktop Chrome'], browserName: 'chromium' } },
+    { name: 'chromium', testMatch: /(saveBonusTile|securityPolicy)\.spec\.ts$/, use: { ...devices['Desktop Chrome'], browserName: 'chromium' } },
   ],
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
