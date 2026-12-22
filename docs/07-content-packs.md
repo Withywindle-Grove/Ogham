@@ -67,7 +67,7 @@ Around the table:
 1. **JSON** (canonical). What the app stores and exports.
 2. **Structured Markdown** (human-friendly). The app converts it to JSON with a simple, deterministic parser: no AI.
 
-The app does **not** read PDFs. Converting a PDF happens outside the app, using the pack creation skill with Claude, or any LLM given the instructions in the appendix. `npm run pack:check -- <file>` checks a pack with the app's own reader before importing: the counts the import preview will show, anything left out and why, and entries the in-app editor would ask to fix, plus format notes on the parts the app reads from M7 (Characters, XP and spells). Empty values may be left out or written as `null`.
+The app does **not** read PDFs. Converting a PDF happens outside the app, using the pack creation skill with Claude. `npm run pack:check -- <file>` checks a pack with the app's own reader before importing: the counts the import preview will show, anything left out and why, and entries the in-app editor would ask to fix, plus format notes on the parts the app reads from M7 (Characters, XP and spells). Empty values may be left out or written as `null`.
 
 ## JSON format (version 1)
 
@@ -1594,16 +1594,3 @@ How a pack is made from a book (the team, the order, the checks, the review and 
 ### 19. The coverage report (ruling 15)
 
 What a review reports, and where the report goes, is the pack creation skill's: [`.claude/skills/pack-creation/roles/reviewer.md`](../.claude/skills/pack-creation/roles/reviewer.md).
-
-## Appendix: instructions shown in the app ("Convert with an AI")
-
-The app shows this text with a copy button (Rules library → **Convert a book with an AI…**), followed by this document's format sections, read from this file when the app is built. It works with Claude, ChatGPT or any capable LLM:
-
-These instructions are for setting and homebrew packs. Adventures use the pack creation skill ([`.claude/skills/pack-creation/`](../.claude/skills/pack-creation/)) and the adventure rules (Adventure packs (format version 3)).
-
-> Convert the attached rules content into a tabletop-pack content pack.
-> Output a single JSON object with `"format": "tabletop-pack"` and `"formatVersion": 2`, following the spec below exactly.
-> Keep the rules exact: use the book's own wording wherever it states a rule, and every number as printed. Where the content comes from a book, keep the book's own wording for everything else it prints too (descriptions, names, lists), and write a short plain line only where the book prints nothing; content of your own stays in your own words. The pack is private to the person who owns the book. Put each fact in its proper field, not in a note.
-> Use lowercase-dash ids. Put any stat that doesn't have its own key into `fields` as label → value.
-> If something is ambiguous, add it to `meta.notes` instead of guessing.
-> [The JSON format section of this document is appended here.]
