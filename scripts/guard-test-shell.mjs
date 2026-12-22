@@ -283,8 +283,9 @@ function verbWrites(command, w, verb, world, context) {
   if (sub === 'rm') {
     const free = command === 'rm' && context.shape?.verb === 'rm';
     if (!rest.filter(isTest).every((word) => isDeadWord(word, world) || (free && isUnheldWord(word, world)))) return true;
-    // A folder's test files (#1580): plain `rm` takes a folder only with -r.
-    if (command === 'rm' && !flags.some((f) => /^-[a-z]*r/i.test(f) || f === '--recursive')) return false;
+    // A folder's test files (#1580): plain `rm` takes a folder only with -r, or its files by `*`.
+    const deep = flags.some((f) => /^-[a-z]*r/i.test(f) || f === '--recursive') || paths.some((word) => /(?:^|[\\/])\*$/.test(word));
+    if (command === 'rm' && !deep) return false;
     return paths.filter((word) => !isTest(word)).some((word) =>
       testsUnder(word, bases, world).some((file) => !isDeadWord(resolve(world.top?.(resolve(bases[0], pathOf(word))) ?? bases[0], file), world)));
   }
@@ -292,7 +293,8 @@ function verbWrites(command, w, verb, world, context) {
     // The last path is where they go: a folder with tests in it may take a new file.
     const held = paths.slice(0, -1).flatMap((word) => (isTestWord(word) ? [] : testsUnder(word, bases, world)));
     const free = command === 'git' && context.shape?.verb === 'mv';
-    if (held.length > 0) return !(free && isSafeFolderMove(context.shape.paths, held, world));
+    // Both answers hold (review of PR 1704, finding 1): a folder moved to a test file's name is no safe folder move.
+    if (held.length > 0 && !(free && isSafeFolderMove(context.shape.paths, held, world))) return true;
     return tests && !(free && isSafeMove(context.shape.paths, world));
   }
   return command === 'git' && tests && (sub === 'checkout' || sub === 'restore');

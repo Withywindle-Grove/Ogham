@@ -135,8 +135,12 @@ describe('the pipeline holds its secrets tightly (#1598)', () => {
   })
 
   // Purpose: a push carries its token as a header on that one command, so nothing has to keep it.
+  const pushLines = (text) => text.split('\n').filter((line) => !/^\s*#/.test(line) && /\bgit\b.*\spush(?:\s|$)/.test(line))
+  it('a git push in any form is found, and a comment that names one is not', () => {
+    expect(pushLines('  git push\n  # git push\n  git -c a=b push origin fen\n  git config push.default simple')).toHaveLength(2)
+  })
   it.each(files)('%s pushes only with a one-off header', (f) => {
-    const pushes = read(f).split('\n').filter((line) => !/^\s*#/.test(line) && /\bgit\b.*\spush\s/.test(line))
+    const pushes = pushLines(read(f))
     expect(pushes.filter((line) => !line.includes('.extraheader=AUTHORIZATION: basic $auth" push origin '))).toEqual([])
     expect(pushes).toHaveLength(f === 'check.yml' || f === 'changelog-draft.yml' ? 1 : 0)
   })

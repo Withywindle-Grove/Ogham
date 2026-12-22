@@ -801,13 +801,16 @@ export function runGit(args, cwd, input, extraEnv = {}) {
   return execFileSync('git', args, options);
 }
 
-/** The staged renames of a `git diff --cached -M --name-status -z` listing: a map from each new path to its old one. */
+/**
+ * The test files a `git diff --cached -M --name-status -z` listing renames: a map from each new path to its old one. A
+ * file that was no test file before is left out: its tests never ran, so they are new (review of PR 1704, nit 3).
+ */
 export function stagedRenames(listing) {
   const parts = listing.split('\0');
   const renames = new Map();
   for (let i = 0; i < parts.length && parts[i] !== ''; ) {
     const two = /^[RC]/.test(parts[i]); // A rename or a copy lists two paths, any other change one.
-    if (parts[i].startsWith('R')) renames.set(parts[i + 2], parts[i + 1]);
+    if (parts[i].startsWith('R') && isTestFile(parts[i + 1])) renames.set(parts[i + 2], parts[i + 1]);
     i += two ? 3 : 2;
   }
   return renames;

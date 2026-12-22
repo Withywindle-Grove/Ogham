@@ -247,6 +247,8 @@ describe('the test files by shell guard', () => {
     ['rm --recursive', 'rm --recursive ./src/log'],
     ['git rm -r of a folder', 'git rm -r src/log'],
     ['rm -r from a cd', 'cd src && rm -rf log'],
+    ['rm of what a folder holds', 'rm src/log/*'],
+    ['git mv of a folder to a test file\'s name', 'git mv src/log src/app/logWords.test.ts'],
   ])('blocks an older way round: %s', (_name, command) => {
     expect(older(command)).toBe(MESSAGE);
   });
@@ -266,6 +268,7 @@ describe('the test files by shell guard', () => {
     'grep -rn rm src/log',
     'cd src/log && grep -n rm a.test.ts',
     'rm -rf src/art',
+    'rm src/art/*',
     'rm -rf dist /tmp/src',
     'git mv src/art src/pictures',
     'mv /tmp/new.ts src/log',
@@ -402,6 +405,8 @@ describe('the test files by shell guard', () => {
   // Purpose 7, #1580: the text decides too, and a throwaway named from its own folder is still a throwaway.
   it('blocks rm of an untracked test that holds a committed test\'s last copy', () => {
     expect(removed('rm src/log/tmp.test.ts', rmWorld({ lost: ['src/log/tmp.test.ts'] }))).toBe(MESSAGE);
+  });
+  it('reads a test named from its own folder as it reads its full path', () => {
     const inside = { ...rmWorld(), cwd: resolve('/w/src/log') };
     expect(removed('rm tmp.test.ts', inside)).toBeNull();
     expect(removed('rm old.test.ts', inside)).toBe(MESSAGE);
@@ -583,6 +588,25 @@ describe('the test files by shell guard', () => {
       mkdirSync(join(dir, 'src/new'));
       expect(real('rm -r src/new')).toBeNull();
       expect(real(`rm -rf ${join(tmpdir(), 'no-such-src')}`)).toBeNull();
+      rmSync(join(dir, 'src/new'), { recursive: true });
+    });
+
+    // Review of PR 1704, nit 4: the repository's own top holds its tests; another repository may go whole; and a folder
+    // holding a moved test whose staging was dropped holds a live test, though git tracks none there.
+    it('reads the top folder, a clone elsewhere, and a folder with a moved, unstaged test', () => {
+      expect(real('git rm -r .')).toBe(MESSAGE);
+      expect(real('rm -rf ./*')).toBe(MESSAGE);
+      const clone = mkdtempSync(join(tmpdir(), 'guard-test-clone-'));
+      git('clone', '-q', dir, clone);
+      expect(real(`rm -rf ${clone}`)).toBeNull();
+      rmSync(clone, { recursive: true, force: true });
+      mkdirSync(join(dir, 'src/new'));
+      writeFileSync(join(dir, 'src/new/try.test.ts'), "it('try', () => {});\n");
+      expect(real('rm -r src/new')).toBeNull();
+      git('mv', 'src/log/b.test.ts', 'src/new/b.test.ts');
+      git('reset', '-q');
+      expect(real('rm -r src/new')).toBe(MESSAGE);
+      renameSync(join(dir, 'src/new/b.test.ts'), join(dir, 'src/log/b.test.ts'));
       rmSync(join(dir, 'src/new'), { recursive: true });
     });
 

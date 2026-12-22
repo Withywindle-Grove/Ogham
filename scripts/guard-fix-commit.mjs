@@ -118,8 +118,9 @@ export function dropsFailsForNewTitle(before, after) {
 }
 
 export const RENAMED_MESSAGE =
-  'The fix removes `.fails` and changes nothing else in that test, its title included (bq-6). A new test starts with ' +
-  '`.fails`, in a commit of its own. Put the test back as committed and remove only `.fails`. If the test must change, ' +
+  'The fix removes `.fails` and changes nothing else in that test, its title included (bq-6). If the test was renamed, ' +
+  'put it back as committed and remove only `.fails`. If the plain test is a new one, take it out of this commit: a new ' +
+  'test starts with `.fails`, in a commit of its own. If the test must change, ' +
   'do not pick a branch yourself. Stop and report to the driver, who names the branch.';
 
 /** True when the path is a file under src/ that is not a test. */

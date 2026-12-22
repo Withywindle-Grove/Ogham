@@ -49,6 +49,24 @@ export function realWorld(cwd = process.cwd(), git = runGit) {
       return undefined;
     }
   };
+  // The files HEAD holds that are gone from disk, staged or not, from the top; undefined when git can't answer.
+  // Against HEAD, not the index: third review of PR 1572, finding 1. An exact rename is no deletion, unless it takes a
+  // test file to a name its runner does not read (#1611).
+  const missing = (path) => {
+    const top = topOf(path, git);
+    if (!top) return undefined;
+    try {
+      const listing = git(['diff', 'HEAD', '-M100%', '--name-status', '--diff-filter=DR', '-z'], top);
+      const parts = listing.split('\0');
+      const gone = [];
+      for (let i = 0; i < parts.length && parts[i] !== ''; i += parts[i].startsWith('R') ? 3 : 2) {
+        if (parts[i] === 'D' || !staysTest(parts[i + 1], parts[i + 2])) gone.push(parts[i + 1]);
+      }
+      return gone;
+    } catch {
+      return undefined;
+    }
+  };
   return {
     cwd,
     exists: existsSync,
@@ -62,24 +80,7 @@ export function realWorld(cwd = process.cwd(), git = runGit) {
     },
     top: (path) => topOf(path, git),
     canonical: canonicalPath,
-    // The files HEAD holds that are gone from disk, staged or not, from the top; undefined when git can't answer.
-    // Against HEAD, not the index: third review of PR 1572, finding 1. An exact rename is no deletion, unless it takes a
-    // test file to a name its runner does not read (#1611).
-    missing: (path) => {
-      const top = topOf(path, git);
-      if (!top) return undefined;
-      try {
-        const listing = git(['diff', 'HEAD', '-M100%', '--name-status', '--diff-filter=DR', '-z'], top);
-        const parts = listing.split('\0');
-        const gone = [];
-        for (let i = 0; i < parts.length && parts[i] !== ''; i += parts[i].startsWith('R') ? 3 : 2) {
-          if (parts[i] === 'D' || !staysTest(parts[i + 1], parts[i + 2])) gone.push(parts[i + 1]);
-        }
-        return gone;
-      } catch {
-        return undefined;
-      }
-    },
+    missing,
     // The runners' config files at the top, as one text ('' when none is there); undefined when git can't tell the top.
     runnerConfigs: (path) => {
       const top = topOf(path, git);
@@ -100,7 +101,19 @@ export function realWorld(cwd = process.cwd(), git = runGit) {
     },
     tracked: (path) => ask(path, ['ls-files', '-z'], (out) => out !== ''),
     committed: (path) => ask(path, ['log', '--all', '-1', '--format=%H'], (out) => out.trim() !== ''),
-    filesUnder: (path) => ask(path, ['ls-files', '-z'], (out) => out.split('\0').filter(Boolean)),
+    // The files git tracks under a folder, from the top. While a test file HEAD holds is gone from disk, the untracked
+    // ones too: one of them may be that test, moved and unstaged (review of PR 1704, nit 4). The whole repository only
+    // when it is the one the command runs in: a throwaway clone elsewhere may go.
+    filesUnder: (path) => {
+      const top = topOf(resolve(path, 'x'), git);
+      if (!top || (top === resolve(path) && top !== topOf(resolve(cwd, 'x'), git))) return undefined;
+      const all = (missing(path) ?? []).some((file) => isTestFile(file)) ? ['--cached', '--others', '--exclude-standard'] : ['--cached'];
+      try {
+        return git(['ls-files', '-z', ...all, '--', `:(top,icase)${relative(top, path).replace(/\\/g, '/')}`], top).split('\0').filter(Boolean);
+      } catch {
+        return undefined;
+      }
+    },
     // Whether this file's text is a committed test's that the last commit no longer holds in any test file (#1580). A
     // text git never stored, and a copy of a test the last commit holds, are not.
     lastCopy: (path) => {

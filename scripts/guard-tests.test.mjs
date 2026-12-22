@@ -623,10 +623,11 @@ describe('the fix-branch test guard: reading what the branch has committed (gd-1
     }
   });
 
-  // Purpose: git's listing holds one path for most changes and two for a rename or a copy; only renames are kept.
-  it('reads the renames of a staged listing among other changes', () => {
-    const listing = ['M', 'src/a.ts', 'R087', 'src/old.test.ts', 'src/new.test.ts', 'C100', 'src/b.ts', 'src/c.ts', 'D', 'src/d.ts', 'R100', 'x', 'y', ''].join('\0');
-    expect([...stagedRenames(listing)]).toEqual([['src/new.test.ts', 'src/old.test.ts'], ['y', 'x']]);
+  // Purpose: git's listing holds one path for most changes and two for a rename or a copy; only the renames of test files
+  // are kept, so a text file renamed to a test file still counts as new tests (review of PR 1704, nit 3).
+  it('reads the test files a staged listing renames, among other changes', () => {
+    const listing = ['M', 'src/a.ts', 'R087', 'src/old.test.ts', 'src/new.test.ts', 'C100', 'src/b.test.ts', 'src/c.test.ts', 'D', 'src/d.ts', 'R100', 'src/lamp.txt', 'src/lamp.test.ts', 'R100', 'src/e.test.ts', 'src/f.test.ts', ''].join('\0');
+    expect([...stagedRenames(listing)]).toEqual([['src/new.test.ts', 'src/old.test.ts'], ['src/f.test.ts', 'src/e.test.ts']]);
     expect(stagedRenames('').size).toBe(0);
   });
 
