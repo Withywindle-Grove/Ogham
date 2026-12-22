@@ -7,8 +7,178 @@
 // - Retro of the Notices loop, finding 1: a template string's literal head is a name; every perf-*.mjs speed script
 //   is read; a removed toast's words of two or more are listed, marked "(toast)", even when src/ still holds them, on
 //   a spec line that waits for a toast or a status or finds text; a toast the diff shows again is not.
-import { describe, expect, it } from 'vitest';
-import { affectedSpecs, namesOn, speedScripts, toastWordsFromDiff, tokensFromDiff } from './layout-affected.mjs';
+// - Visual reworks retro, finding 4 (#1576): words that went behind an ⓘ are listed. A comment and a unit test do not
+//   hold a word, in the diff or in src/; a sentence removed in one place and added in another is listed "(moved)";
+//   a spec that holds the words as a pattern, or with an escaped apostrophe, matches; an edit around words, and a move
+//   of one or two words, are not listed.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { withoutGitVariables } from './git-test-env.mjs';
+import {
+  affectedSpecs,
+  diffWithoutComments,
+  movedWordsFromDiff,
+  namesOn,
+  patternWords,
+  run,
+  speedScripts,
+  toastWordsFromDiff,
+  tokensFromDiff,
+  withoutComments,
+} from './layout-affected.mjs';
+
+describe('run, words that went behind an ⓘ (#1576)', () => {
+  const made = [];
+  afterEach(() => {
+    for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** A throwaway repository: `before` is committed, `after` is written over it; returns what the command prints. */
+  function listed(before, after) {
+    const cwd = mkdtempSync(path.join(tmpdir(), 'layout-affected-'));
+    made.push(cwd);
+    const git = (...args) => execFileSync('git', args, { cwd, env: withoutGitVariables(process.env), stdio: 'pipe' });
+    const write = (files) => {
+      for (const [name, text] of Object.entries(files)) {
+        mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true });
+        writeFileSync(path.join(cwd, name), text);
+      }
+    };
+    git('init', '-q');
+    write({ 'scripts/other.mjs': '', ...before });
+    git('add', '.');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'before');
+    write(after);
+    const lines = [];
+    run(['HEAD'], { cwd, log: (line) => lines.push(line) });
+    return lines.slice(1);
+  }
+
+  // As in 35136c30: the first sentence stays, the second goes to a constant shown behind an ⓘ. One spec holds the
+  // old line as a pattern (lu4-share-party-xp.spec.ts), one as a string with an escaped apostrophe (gmTownPlaces.spec.ts).
+  it('lists the specs that wait for a line cut in two, held as a pattern or with an escaped apostrophe', () => {
+    expect(
+      listed(
+        {
+          'src/app/Bog.tsx': [
+            'export const Bog = () => (',
+            '  <div>',
+            '    <p className="bog-line">No lurkers yet. Marks from the bog gather here until dawn.</p>',
+            '    <hr />',
+            "    <p>The marsh lists no inns. A warden's town adds its own.</p>",
+            '  </div>',
+            ');',
+          ].join('\n'),
+          'tests/layout/pattern.spec.ts': 'await expect(sheet.getByText(/^No lurkers yet\\. Marks from the bog gather/)).toBeVisible();',
+          'tests/layout/string.spec.ts': "await expect(page.getByText('The marsh lists no inns. A warden\\'s town adds its own.')).toBeVisible();",
+          'tests/layout/clean.spec.ts': 'await expect(page.getByText(/^No lurkers/)).toBeVisible();',
+        },
+        {
+          'src/app/Bog.tsx': [
+            "export const GATHERS = 'Marks from the bog gather here until dawn.';",
+            'export const ADDS = "A warden\'s town adds its own.";',
+            'export const Bog = () => (',
+            '  <div>',
+            '    <p className="bog-line">',
+            '      No lurkers yet. <InfoWords words={GATHERS} />',
+            '    </p>',
+            '    <hr />',
+            '    <p>',
+            '      The marsh lists no inns. <InfoWords words={ADDS} />',
+            '    </p>',
+            '  </div>',
+            ');',
+          ].join('\n'),
+        },
+      ),
+    ).toEqual([
+      'tests/layout/pattern.spec.ts  No lurkers yet. Marks from the bog gather here until dawn.',
+      "tests/layout/string.spec.ts  The marsh lists no inns. A warden's town adds its own.",
+    ]);
+  });
+
+  // As in 2b84f3b3 (spellListPick.spec.ts): the line went, and a comment and a unit test still quoted it.
+  it('lists a removed line that only a comment and a unit test still quote', () => {
+    const line = 'The charms follow once a lantern is picked.';
+    expect(
+      listed(
+        {
+          'src/app/Charms.tsx': `export const Charms = () => <div>\n  {open && <p>${line}</p>}\n</div>;\n`,
+          'src/app/charms.test.tsx': `it('waits', () => expect(screen.getByText('${line}')).toBeTruthy());\n`,
+          'tests/layout/charms.spec.ts': `await expect(page.getByText('${line}')).toBeVisible();`,
+        },
+        {
+          'src/app/Charms.tsx': `export const Charms = () => <div>\n  {/* "${line}" removed. */}\n</div>;\n`,
+          'src/app/charms.test.tsx': `it('is gone', () => expect(screen.queryByText('${line}')).toBeNull());\n`,
+        },
+      ),
+    ).toEqual([`tests/layout/charms.spec.ts  ${line}`]);
+  });
+
+  it('lists a whole line that went to a constant, marked "(moved)"', () => {
+    expect(
+      listed(
+        {
+          'src/app/Wardens.tsx': 'const a = 1;\nconst b = 2;\nexport const W = () => <p>Wardens you marked yourself</p>;\n',
+          'tests/layout/wardens.spec.ts': "await expect(page.getByText('Wardens you marked yourself')).toBeVisible();",
+        },
+        { 'src/app/Wardens.tsx': "export const FROM = 'Wardens you marked yourself';\nconst a = 1;\nconst b = 2;\nexport const W = () => <InfoWords words={FROM} />;\n" },
+      ),
+    ).toEqual(['tests/layout/wardens.spec.ts  Wardens you marked yourself (moved)']);
+  });
+});
+
+describe('withoutComments', () => {
+  it('blanks comments line for line, and keeps // and /* in strings and JSX text', () => {
+    const text = ["const url = 'https://bog.example'; // Bog lurker", '/* Lantern', '   Warden */', '<p>See https://fen.example {/* Hidden words */}</p>;', '/** Doc words */', 'const last = 1;'].join('\n');
+    const live = withoutComments(text, 'src/ui/X.tsx');
+    expect(live.split('\n').map((line) => line.trimEnd())).toEqual(["const url = 'https://bog.example';", '', '', expect.stringMatching(/^<p>See https:\/\/fen\.example \{ +\}<\/p>;$/), '', 'const last = 1;']);
+  });
+
+  it('blanks CSS comments', () => {
+    expect(withoutComments('/* .bog-old */ .bog-new {}', 'src/ui/X.css').trim()).toBe('.bog-new {}');
+  });
+});
+
+describe('diffWithoutComments', () => {
+  // The added line shows no comment mark of its own: only its file says it stands inside one.
+  it('blanks an added line inside a longer comment, and keeps a removed line of code', () => {
+    const diff = ['diff --git a/src/a.ts b/src/a.ts', '--- a/src/a.ts', '+++ b/src/a.ts', '@@ -1 +2 @@', "-const say = 'Bog lurker';", "+ 'Bog lurker' was here"].join('\n');
+    const texts = { old: "const say = 'Bog lurker';\n", new: "/*\n 'Bog lurker' was here\n*/\n" };
+    expect(tokensFromDiff(diff)).toEqual([]);
+    expect(tokensFromDiff(diffWithoutComments(diff, (side) => texts[side]))).toEqual(['Bog lurker']);
+  });
+});
+
+describe('movedWordsFromDiff', () => {
+  const head = ['--- a/src/app/Bog.tsx', '+++ b/src/app/Bog.tsx'];
+
+  it('leaves out words that stay in their hunk, and a move of one or two words', () => {
+    const diff = [...head, '@@ -1 +1 @@', '-<p className="a">Bog lurkers sleep here</p>', '+<p className="b">Bog lurkers sleep here</p>', '@@ -9 +8,0 @@', '-<b>Lantern Warden</b>', '@@ -20,0 +20 @@', '+<b>Lantern Warden</b>'];
+    expect(movedWordsFromDiff(diff.join('\n'))).toEqual([]);
+  });
+
+  it('leaves out code that stands between two strings on a line', () => {
+    const line = "tone={lit === '' ? null : 'dim'}";
+    const diff = [...head, '@@ -1 +0,0 @@', `-${line}`, '@@ -20,0 +20 @@', `+${line}`];
+    expect(namesOn(line, 'src/app/Bog.tsx')).toContain('? null :');
+    expect(movedWordsFromDiff(diff.join('\n'))).toEqual([]);
+  });
+
+  it('finds words removed in one hunk and added in another', () => {
+    const diff = [...head, '@@ -1 +0,0 @@', '-<p>Bog lurkers sleep here</p>', '@@ -20,0 +20 @@', "+const SAY = 'Bog lurkers sleep here';"];
+    expect(movedWordsFromDiff(diff.join('\n'))).toEqual(['Bog lurkers sleep here']);
+  });
+});
+
+describe('patternWords', () => {
+  it('reads the plain words of a pattern, cut at what may vary, and no path or division', () => {
+    expect(patternWords("getByText(/^Bog lurker\\. Lamps? lit [\\d,]+ marks were given$/); goto('/a b/c'); x = a b / c / d; // two words / here")).toEqual(['Bog lurker. Lamp', 'marks were given']);
+  });
+});
 
 describe('speedScripts', () => {
   // Every perf-*.mjs and bench*.mjs script finds screens by their words too, so they are read beside the layout
