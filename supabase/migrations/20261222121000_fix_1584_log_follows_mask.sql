@@ -15,8 +15,9 @@
 --   4. public.import_pack: an Update's players' line names no item masked before or after it, in any campaign that uses
 --      the pack; and a patch is judged again once the entries that came with it are written (#1232). Same signature,
 --      same security settings and grants; nothing else differs. private.log_pack_update is unchanged.
---   5. Lines already stored that name a masked item, or a patch on a secret condition (#1635), become the GM's:
---      public.events.audience only, no value removed.
+--   5. Lines already stored that name a masked item, a secret condition or a patch players may not read (#1635, #1719)
+--      become the GM's, and so do the lines of a homebrew condition with a secret part (#1722): public.events.audience
+--      only, no value removed.
 -- "For sale" is read as before, on the row as it is now: an item put on sale is still announced.
 -- Drops, renames and deletes no data; no table, column, read rule or existing grant changes.
 
@@ -326,6 +327,28 @@ update public.events e set audience = 'gm'
 from masked m
 where e.target_table = 'library_entries' and e.audience <> 'gm' and e.campaign_id = m.campaign_id and e.target_id = m.target_id;
 
+-- A homebrew condition's lines, stored before #968 made a secret condition the GM's (#1722): they hold its true name and
+-- its id. All of them become the GM's when it has a secret part today, or had one in any line of its entry or of its hidden
+-- part, as for an item above: an unsure line is closed. Covers a condition since deleted.
+-- realtime-ok: as above, and only the lines of homebrew conditions with a secret part change, once each.
+with conditions as (
+  select e.campaign_id, e.target_id from public.events e where e.target_table = 'library_entries'
+  group by 1, 2
+  having bool_or(coalesce(e.after ->> 'kind', e.before ->> 'kind') = 'condition')
+    or exists (select 1 from public.library_entries x where x.id = e.target_id and x.kind = 'condition')
+), secret as materialized (
+  select c.campaign_id, c.target_id from conditions c
+  where exists (
+      select 1 from public.library_entries x where x.id = c.target_id and private.secret_condition('condition', private.entry_whole(x.id)))
+    or exists (
+      select 1 from public.events h
+      where h.campaign_id = c.campaign_id and h.target_id = c.target_id and h.target_table in ('library_entries', 'library_entry_secrets')
+        and (private.secret_condition('condition', h.before -> 'data') or private.secret_condition('condition', h.after -> 'data')))
+)
+update public.events e set audience = 'gm'
+from secret s
+where e.target_table = 'library_entries' and e.audience <> 'gm' and e.campaign_id = s.campaign_id and e.target_id = s.target_id;
+
 -- A pack Update's players' line becomes the GM's, whole, when it names an item of its pack that is masked. The pack is
 -- the one the line's link still points to, or one of the same name and the same owner (a pack taken off a campaign and put
 -- back has a new link). An item no longer in the pack under that name can't be recognised: its line stays as it is.
@@ -352,26 +375,50 @@ where e.id in (
   where private.is_masked(private.entry_whole(x.id), c.ids)
 );
 
--- The same for a pack Update's players' line that names a patch on a secret condition (#1635, #1232's lines already
--- stored): a patch's name holds the ids it reaches. The pack is found as above, and the patch is judged as a new Update
--- judges it (private.patch_hides_target_field), old ids of the condition included. Patches on anything else are not
--- asked about. A patch no longer in the pack under that name can't be recognised: its line stays as it is.
--- realtime-ok: as above, and only the Update lines that name a patch on a secret condition change, at most one per Update and campaign.
+-- The same for a pack Update's players' line that names a secret condition (stored before #968), or a patch players may
+-- not read, as a patch's name holds the ids it reaches: one on a secret condition (#1635), on a masked item's untold part
+-- or on a field its entry keeps hidden (#1719). The pack is found as above. Each entry is judged by the questions a new
+-- Update asks (private.player_facing_entry, private.patch_hides_target_field), old ids of the target included. The
+-- second finds a masked item only through a campaign's link to its pack, so for a pack no campaign uses any more the
+-- masked items of that pack are asked about here, under the categories of the campaign whose line it is. An entry no longer
+-- in the pack under that name can't be recognised: its line stays as it is.
+-- realtime-ok: as above, and only the Update lines that name such a condition or patch change, at most one per Update and campaign.
 with named as (
-  select e.id, e.after, cp.pack_id
+  select e.id, e.campaign_id, e.after, cp.pack_id
   from public.events e join public.campaign_packs cp on cp.id = e.target_id
   where e.target_table = 'campaign_packs' and e.type = 'library.update' and e.audience <> 'gm'
   union
-  select e.id, e.after, p.id
+  select e.id, e.campaign_id, e.after, p.id
   from public.events e join public.packs p on p.name = e.after ->> 'pack_name' and p.owner_user_id = e.actor_user_id
   where e.target_table = 'campaign_packs' and e.type = 'library.update' and e.audience <> 'gm'
-), patches as materialized (
-  select x.pack_id, x.name, private.entry_whole(x.id) as whole
+), entries as materialized (
+  -- Only what a line names: the questions below are costly.
+  select x.pack_id, x.kind, x.name, private.entry_whole(x.id) as whole
   from public.library_entries x
-  where x.kind = 'patch' and x.pack_id in (select n.pack_id from named n)
+  where x.kind in ('condition', 'patch') and exists (
+    select 1 from named n
+    where n.pack_id = x.pack_id and (n.after -> 'added' ? x.name or n.after -> 'changed' ? x.name or n.after -> 'removed' ? x.name))
+), unlinked as materialized (
+  -- The masked items of the packs no campaign uses any more.
+  select distinct n.pack_id, i.pack_entry_id, w.whole
+  from (select distinct pack_id, campaign_id from named) n
+  join public.library_entries i on i.pack_id = n.pack_id and i.kind = 'item'
+  cross join lateral (select private.entry_whole(i.id) as whole) w
+  where not exists (select 1 from public.campaign_packs cp where cp.pack_id = n.pack_id)
+    and private.is_masked(w.whole, private.unidentified_categories(n.campaign_id))
 ), secret as materialized (
-  select p.pack_id, p.name from patches p
-  where case when p.whole -> 'match' ->> 'kind' = 'condition' then private.patch_hides_target_field(p.pack_id, p.whole) else false end
+  select x.pack_id, x.name from entries x
+  where case
+    when not private.player_facing_entry(x.kind, x.whole) then true
+    when x.kind = 'patch' then private.patch_hides_target_field(x.pack_id, x.whole)
+      or (x.whole -> 'match' ->> 'kind' = 'item' and exists (
+        select 1 from unlinked u
+        where u.pack_id = x.pack_id
+          and (u.pack_entry_id = any (private.patch_ids(x.whole))
+            or (cardinality(private.patch_ids(x.whole)) = 0 and u.whole ->> 'category' = btrim(x.whole -> 'match' ->> 'category')))
+          and private.patch_touches_face(x.whole, u.whole)))
+    else false
+  end
 )
 update public.events e set audience = 'gm'
 where e.id in (
