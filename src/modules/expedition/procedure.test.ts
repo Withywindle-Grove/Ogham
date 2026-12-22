@@ -217,15 +217,20 @@ describe('point to point (p2p-6)', () => {
   const byHour: Expedition = { ...byTurn, mode: pointToPoint(fen.modes, 'hour') };
   const byDay: Expedition = { ...byTurn, mode: pointToPoint(fen.modes, 'day') };
 
-  // Purpose: light and rest still fall due by the setting's rules: a light burns down and goes out on the same turns
-  // as in the setting's own turn mode, and the rest reminder comes on the setting's fifth turn, while none of that
-  // mode's checks is raised.
-  it('light and rest fall due by the setting’s rules, with none of the setting’s checks', () => {
-    const turns = pressNext({ ...byTurn, lights: [rushlight] }, 6);
+  // Purpose: in a Dungeon light and rest still fall due by the setting's rules: a light burns down and goes out on the
+  // same turns as in the setting's own turn mode, and the rest reminder comes on the setting's fifth turn, while none of
+  // that mode's checks is raised.
+  it('in a Dungeon light and rest fall due by the setting’s rules, with none of the setting’s checks', () => {
+    const turns = pressNext({ ...byTurn, mode: pointToPoint(fen.modes, 'turn', 'dungeon'), lights: [rushlight] }, 6);
     expect(turns.map((t) => said(t))).toEqual([[], [], [], [], ['rest', 'Rushlight low'], ['Rushlight out']]);
     const creep = pressNext({ ...byTurn, mode: modeById(fen.modes, 'creep')!, lights: [rushlight] }, 6);
     expect(turns.map((t) => [t.rest, t.lights])).toEqual(creep.map((t) => [t.rest, t.lights]));
     expect(turns[4]!.rest).toEqual({ count: 1, condition: 'weary', length: { value: 1, unit: 'turn' }, note: 'Five turns on, one off.' });
+  });
+
+  // Purpose: outside a Dungeon a step of a turn brings no turn rule for rest (SB1), while a light still burns by turns.
+  it('outside a Dungeon the turn rule for rest never falls due', () => {
+    expect(pressNext({ ...byTurn, lights: [rushlight] }, 6).map((t) => said(t))).toEqual([[], [], [], [], ['Rushlight low'], ['Rushlight out']]);
   });
 
   // Purpose: by days, the rest reminder is the setting's day rule (every sixth day), not its turn rule.
@@ -276,6 +281,18 @@ describe('point to point (p2p-6)', () => {
     expect(day.prompts.filter((p) => p.kind === 'weather')).toMatchObject([{ tableId: 'weather-any', count: 1 }]);
     expect(nextSteps(wet, 2 * turnsInDay)!.prompts.filter((p) => p.kind === 'weather')).toMatchObject([{ count: 2 }]);
     expect(weatherNow({ ...wet, mode: modeById(fen.modes, 'creep')! })).toBeNull();
+  });
+
+  // Purpose: the way of exploring decides the setting's weather, not the step (SB1): a place marked a Dungeon has none by
+  // turns or by days, not even a day mode's own; a place marked Wilderness has it in the setting's turn mode too.
+  it('has the setting’s weather outside a Dungeon only, whatever the step', () => {
+    const wet = { ...byTurn, situation: { choices: on } };
+    expect([wet, { ...byDay, situation: wet.situation }].map((e) => weatherFor({ ...e, way: 'dungeon' }))).toEqual([null, null]);
+    const roam = modeById(fen.modes, 'roam')!;
+    expect(weatherFor({ ...wet, mode: { ...roam, weather: fen.weather }, way: 'dungeon' })).toBeNull();
+    const creep = modeById(fen.modes, 'creep')!;
+    expect(weatherFor({ ...wet, mode: creep, way: 'wilderness' })).toEqual(fen.weather);
+    expect(weatherFor({ ...wet, mode: { ...creep, weather: fen.weather }, way: 'dungeon' })).toEqual(fen.weather);
   });
 
   // Purpose: by days the same weather comes with each day's step; with the setting's weather rule switched off, or a

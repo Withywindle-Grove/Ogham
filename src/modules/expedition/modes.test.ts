@@ -251,18 +251,19 @@ describe('point to point, the app’s own method (p2p-6)', () => {
     expect(pointToPoint(fen.modes).procedure.map((s) => [s.id, s.kind])).toEqual([['time', 'auto']]);
   });
 
-  // Purpose: rest and camp keep running by the setting's rules for the unit of time: by turns, the setting's
-  // turn-by-turn mode's; by days, its day-by-day mode's; a mode with that very unit comes before one of the same pace;
-  // a setting with no rule for it gives none.
-  it('keeps the setting’s rest and camp for its unit of time', () => {
-    expect(pointToPoint(fen.modes, 'turn').rest).toEqual(creep.rest);
-    expect(pointToPoint(fen.modes, 'turn').camp).toEqual(creep.camp);
-    expect(campOf(pointToPoint(fen.modes, 'turn'), fen.modes)).toEqual(campOf(creep, fen.modes));
-    expect(pointToPoint(fen.modes, 'day').rest).toEqual(roam.rest);
-    expect(campOf(pointToPoint(fen.modes, 'day'), fen.modes)).toEqual(campOf(roam, fen.modes));
-    // An hour is day by day: with no mode stepped by the hour, the first day-by-day mode's rule.
-    expect(pointToPoint(fen.modes, 'hour').rest).toEqual(roam.rest);
-    // A mode with the very unit comes before an earlier one that only shares its pace.
+  // Purpose: rest and camp run by the setting's rules for the way of exploring (SB1), not for the unit of the ways: in a
+  // Dungeon the setting's turn-by-turn mode's, else its day-by-day mode's, a place whose ways take turns included; of
+  // those, a mode with that very unit comes first; a setting with no mode for the way gives none.
+  it('keeps the setting’s rest and camp for the way of exploring', () => {
+    for (const unit of ['turn', 'hour', 'day']) {
+      expect(pointToPoint(fen.modes, unit, 'dungeon').rest).toEqual(creep.rest);
+      expect(campOf(pointToPoint(fen.modes, unit, 'dungeon'), fen.modes)).toEqual(campOf(creep, fen.modes));
+      for (const way of ['wilderness', 'waterborne', undefined] as const) {
+        expect(pointToPoint(fen.modes, unit, way).rest).toEqual(roam.rest);
+        expect(campOf(pointToPoint(fen.modes, unit, way), fen.modes)).toEqual(campOf(roam, fen.modes));
+      }
+    }
+    // A mode with the very unit comes before an earlier one for the same way.
     const byHour = readExploration([
       {
         exploration: {
@@ -274,7 +275,8 @@ describe('point to point, the app’s own method (p2p-6)', () => {
       },
     ]).modes;
     expect(pointToPoint(byHour, 'hour').rest?.every).toEqual({ value: 8, unit: 'hour' });
-    expect(pointToPoint(byHour, 'turn')).toMatchObject({ rest: null, camp: null });
+    expect(pointToPoint(byHour, 'turn').rest?.every).toEqual({ value: 6, unit: 'day' });
+    expect(pointToPoint(byHour, 'turn', 'dungeon')).toMatchObject({ rest: null, camp: null });
     expect(pointToPoint(FALLBACK_MODES)).toMatchObject({ rest: null, camp: null });
   });
 

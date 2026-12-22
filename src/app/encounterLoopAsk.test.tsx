@@ -96,7 +96,7 @@ describe('A run asked for over a new card', () => {
   });
 });
 
-describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () => {
+describe("The Distance sheet's unit from the way of exploring (SB1, EB3)", () => {
   // An invented setting: a turn-by-turn way in feet and a day-by-day way in yards, and one encounter step, the distance.
   const rules = {
     id: 'moor-rules',
@@ -143,11 +143,18 @@ describe("The Distance sheet's unit from the Area, at Point to point (EB3)", () 
     expect((within(sheet).getByRole('textbox', { name: 'Distance in yards' }) as HTMLInputElement).value).toBe('70');
   });
 
-  // Purpose: where the expedition plays a setting's own mode, the Area changes nothing.
-  it("keeps a setting's own mode as built", async () => {
+  // Purpose: the place decides in a setting's own mode too (SB1): played by turns, a place the pack marks a dungeon reads
+  // feet, and the same place without the mark, in a point-to-point Area, reads yards.
+  it("follows the place's mark in a setting's own mode", async () => {
+    where.chain = inArea('pointToPoint');
+    where.chain[0]!.data.exploration = 'dungeon';
+    open(modes[0]);
+    const marked = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
+    expect(within(marked).getByRole('textbox', { name: 'Distance in feet' })).toBeTruthy();
+    cleanup();
     where.chain = inArea('pointToPoint');
     open(modes[0]);
-    const sheet = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
-    expect(within(sheet).getByRole('textbox', { name: 'Distance in feet' })).toBeTruthy();
+    const plain = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
+    expect(within(plain).getByRole('textbox', { name: 'Distance in yards' })).toBeTruthy();
   });
 });

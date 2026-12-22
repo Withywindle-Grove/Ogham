@@ -194,6 +194,11 @@ describe('rest (DG5)', () => {
     expect(restNow(creep, units, 0, 0, TURN)).toMatchObject({ button: 'Rest this turn', resting: 'Resting this turn', condition: 'weary' });
   });
 
+  // Purpose (SB1): the words follow the way of exploring, not the step: a rest at sea is a day's, one in a dungeon a turn's.
+  it('says Rest this turn in a Dungeon only, whatever the step', () => {
+    expect((['dungeon', 'wilderness', 'waterborne'] as const).map((way) => restNow(roam, units, 0, 0, TURN, way)!.button)).toEqual(['Rest this turn', 'Rest today', 'Rest today']);
+  });
+
   it('day modes say Rest today; a mode without a rest rule has none', () => {
     expect(restNow(roam, units, 0, 0, units.day!)).toMatchObject({ button: 'Rest today', resting: 'Resting today' });
     expect(restNow(readMode({ id: 'x', name: 'X', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], rest: null }), units, 0, 0, TURN)).toBeNull();
