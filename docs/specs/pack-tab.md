@@ -8,7 +8,7 @@ mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). 
 migrations: four, KM1 to KM4 below. Each is built and tested on the PC (Home One)
 order: starts after the new Scene (`docs/specs/scene-build.md`) is on `main`, and after two database tickets of the Player tab, #1825 and #1828
 replaces: the screens of `docs/specs/pack-tab-encumbrance.md` (10c) and the conditions of `docs/specs/pack-tab-item-condition.md` (10d). Nothing is built from those two files any more
-tickets: none yet (`/to-tickets`)
+tickets: #1868 to #1889, sub-issues of #1854, and #1084 (approved by Francis on a card, 2026-12-22 23:32 UTC)
 ---
 
 # Spec: the Pack tab
@@ -315,7 +315,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **What changes the limit:** one is a full row; two or more are half tiles; the last odd one stays at the left. Each has its figure, "+200" or "−50". A tap opens the thing's pop-up, or the rule of what is not a thing. The list comes from the one reader of the load. Today that reader knows things that raise the limit and containers that add room. This ticket adds the score of `scoreLimit` (PKT3), as 100-P25 draws it: "Muscle 16, +50". A tap opens the score's rule.
 - **Every thing that weighs,** heaviest first, then by name. The purse is a row. Each container is a row with its own weight, and its contents are rows too. A bag that weighs by how full it is, or always the same, is one row with that weight, and its contents are not listed. The rows add up to the load. The flat weight for small gear, where the setting has one, is a last row with no minus.
 - **The minus** drops one, with Undo. On a container that holds something it opens the container's pop-up in place of dropping. The Purse has no minus; a tap opens the Purse.
-- **#1084** (one reading of the carried load) comes first, and joins this loop.
+- **#1084** (one reading of the carried load) comes first, and joins this loop. It is built on an old branch (6c1e9435); the ticket brings that commit forward.
 - **Coin in slot mode** (Francis, 23:12 UTC: "figure out the rule"). `coinsPerSlot` coins take one slot, and a part of that number takes a whole slot: at 100, 1 to 100 coins take 1 and 101 take 2. The count is all coins together. With two bands, coin counts in the stowed one (reading). Without the field, coin takes no slot, as today. Francis's slot setting has 100. In coin mode and armour mode coin counts already (`src/modules/inventory/encumbrance.ts`).
 - **Its readers:** each place that prints or uses the load or its band. They are listed under "Readers" in 10c; the ticket searches again.
 - **Armour mode** keeps the built pop-up ("7 keep"). So does the built slot rule with **two bands** (equipped and stowed), which Francis's slot setting uses.
@@ -323,7 +323,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 ### PKT12: old parts go
 - Gone: At hand, Heaviest, Made by you and the sort on this tab; the stash's screen; the old item sheet, purse sheet, Add item table, places sheet and Divide sheet, with their tests and gallery specimens. The burden pop-up stays for armour mode and two bands. A part goes only when no other screen uses it.
 - The commands stay registered, so that old log lines and their Undo still read.
-- Closed by this loop: #1740, #1413, #1038, #1039. #1407 (the stash's stored name) goes with PKT9 if it is still open. Also closed: #1037 and #1040 to #1044, and their parents #1013 and #1014. What this loop builds of them has new tickets.
+- Closed by this loop: #1740, #1413. #1407 (the stash's stored name) goes with PKT9 if it is still open. The tickets of the two older specs, #1037 to #1044, #1013 and #1014, were closed as replaced on 2026-12-22 (Francis's yes, 23:32 UTC).
 - Docs: 03 (the Down or dead rows, conditions, the GM's give), 04 (InventoryLine, Purse), 05 (Purses; Inventory and encumbrance), 06 (layouts, Components with their Code column), 07, 11, `docs/testing.md`'s checklist, `CHANGELOG.md`.
 
 ### The migrations
@@ -374,6 +374,24 @@ The pack checker has its own tests, as each format change does. Layout checks op
 - The GM's correction of a line of party experience (its own session).
 
 ## Further Notes
+
+### The tickets
+
+| Row | Tickets |
+|---|---|
+| PKT1 | #1869 (KM1) |
+| PKT2 | #1870 (KM2), #1871 (KM3) |
+| PKT3 | #1868 |
+| PKT4 | #1873, #1874 |
+| PKT5 | #1875, #1876 (in hand), #1886 (Draw), #1871 (Draw's read) |
+| PKT6 | #1877, #1878 (the figures) |
+| PKT7 | #1879 |
+| PKT8 | #1880, #1871 (the GM's give) |
+| PKT9 | #1881, #1882 (Divide) |
+| PKT10 | #1883, #1884 (Custom item) |
+| PKT11 | #1084, #1872 (KM4), #1885 |
+| PKT12 | #1887 |
+| Pack work | #1888, #1889 |
 
 ### Order and go-live
 1. The new Scene is on `main` first. Then #1825 and #1828 of the Player tab. The integration branch `pack-tab` starts from the tip of `player-tab` while the Player tab is not on `main`, because it uses that loop's pop-up and pinned rows; after that, from `main`.
