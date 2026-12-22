@@ -23,6 +23,9 @@ vi.mock('./LogView.tsx', () => ({
   ),
 }));
 
+// The kept setting rules are tested elsewhere (packTabOpen.test.tsx): here a return finds nothing moved in them.
+vi.mock('./campaignSetting.ts', async (actual) => ({ ...(await actual<typeof import('./campaignSetting.ts')>()), checkCampaignSetting: async () => false }));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -155,6 +158,39 @@ describe('the Log button in the top row', () => {
       });
       expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Purpose (#1602; A12): a return fires up to three events; they reload the screen behind once, at once, and open the
+  // log's two channels afresh once. A return a minute later does so again, and an entry on the new channel is heard.
+  it('coming back to the app reloads once and listens afresh once, however many events it fires', () => {
+    vi.useFakeTimers();
+    const joined = vi.spyOn(db, 'channel');
+    try {
+      app();
+      expect(joined).toHaveBeenCalledTimes(2);
+      for (let back = 1; back <= 2; back += 1) {
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          window.dispatchEvent(new Event('focus'));
+          window.dispatchEvent(new Event('online'));
+        });
+        expect(screen.getByText(`Reloaded ${back} times`)).toBeTruthy();
+        act(() => {
+          vi.advanceTimersByTime(60_000);
+        });
+        expect(screen.getByText(`Reloaded ${back} times`)).toBeTruthy();
+        expect(joined).toHaveBeenCalledTimes(2 + 2 * back);
+        expect(listeners.size).toBe(1);
+      }
+      act(() => arrive());
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Reloaded 3 times')).toBeTruthy();
+    } finally {
+      joined.mockRestore();
       vi.useRealTimers();
     }
   });

@@ -2,6 +2,7 @@
 // the campaign's ticks, and the device coming back. A row of public.campaign_ticks carries no values (pa-1): it says
 // something of the campaign changed (the campaign's row, with its tick number) or the person's own membership or role
 // did (their own row, `user_id` set: any tick).
+import { onReturn } from './comingBack.ts';
 import { readsChanged } from './readFetch.ts';
 import type { Db } from './supabase.ts';
 
@@ -24,25 +25,18 @@ function watchTicks(db: Db, campaignId: string, ticked: (upTo: number) => void):
 }
 
 /**
- * Hears the campaign's ticks (`ticked`, up to a tick; Infinity: any), and the device coming back (visible, focused,
- * online: `back`), when a paused connection heard nothing meanwhile: the ticks are listened to afresh first. Gives back
- * the function that stops both.
+ * Hears the campaign's ticks (`ticked`, up to a tick; Infinity: any), and the device coming back (`back`), when a paused
+ * connection heard nothing meanwhile: the ticks are listened to afresh just after, once per return (comingBack.ts).
+ * Gives back the function that stops both.
  */
 export function listenToCampaign(db: Db, campaignId: string, ticked: (upTo: number) => void, back: () => void): () => void {
   let stopNow = watchTicks(db, campaignId, ticked);
-  const woke = () => {
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  const stopReturns = onReturn(back, () => {
     stopNow();
     stopNow = watchTicks(db, campaignId, ticked);
-    back();
-  };
-  window.addEventListener('focus', woke);
-  window.addEventListener('online', woke);
-  document.addEventListener('visibilitychange', woke);
+  });
   return () => {
+    stopReturns();
     stopNow();
-    window.removeEventListener('focus', woke);
-    window.removeEventListener('online', woke);
-    document.removeEventListener('visibilitychange', woke);
   };
 }

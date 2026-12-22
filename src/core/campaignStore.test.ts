@@ -212,6 +212,30 @@ describe('the campaign store (seam 2)', () => {
     stop();
   });
 
+  it('listens on the ticks afresh once per return, however many events the return fires', async () => {
+    // Purpose: one return opens one new tick channel, not one per event (#1602), and a tick on it still reads (A12).
+    vi.useFakeTimers();
+    const ticks = tickingDb();
+    const joined = vi.spyOn(ticks.db, 'channel');
+    const read = handRead<string>();
+    const store = storeOn(ticks.db);
+    const stop = store.subscribe('scene', read.reader, () => undefined);
+    await read.answer(0, { value: 'before the nap', tick: 1 });
+    for (let back = 1; back <= 2; back += 1) {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event('online'));
+      await read.answer(back, { value: 'back', tick: 1 + back });
+      vi.advanceTimersByTime(60_000);
+      expect(joined).toHaveBeenCalledTimes(1 + back);
+      expect(ticks.listeners()).toHaveLength(1);
+      expect(read.calls).toHaveLength(1 + back);
+    }
+    ticks.tick(9);
+    expect(read.calls).toHaveLength(4);
+    stop();
+  });
+
   it('tells each screen\'s reader of a change, and shows the last content at once when a screen comes back', async () => {
     // Purpose: switching away and back shows what was read, then reads again (ticks went unheard meanwhile).
     const { db } = tickingDb();

@@ -9,6 +9,7 @@
 // kept copy of them.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
+import { onReturn } from '../core/comingBack.ts';
 import { watchLog, watchRows, type LoggedChange } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
@@ -126,11 +127,8 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     const stopOwn = onOwnWrite(() => setVersion((v) => v + 1));
     // A phone or tablet pauses the live connection while the screen is locked or another app is in front, and
     // changes made meanwhile never arrive (A12, M4b gate 2026-10-25). Coming back (visible, focused, online):
-    // listen afresh and reload what's on screen.
+    // reload what's on screen at once, and listen afresh just after, each once per return (comingBack.ts, #1602).
     const back = () => {
-      if (document.visibilityState !== 'visible') return;
-      stop();
-      stop = listen();
       // The setting rules are kept unless what they were read under moved meanwhile (#815): then they are forgotten,
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
@@ -138,18 +136,17 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       setXpVersion((v) => v + 1);
       setLevelVersion((v) => v + 1);
     };
-    document.addEventListener('visibilitychange', back);
-    window.addEventListener('focus', back);
-    window.addEventListener('online', back);
+    const stopReturns = onReturn(back, () => {
+      stop();
+      stop = listen();
+    });
     return () => {
+      stopReturns();
       stop();
       stopOwn();
       if (timer) clearTimeout(timer);
       if (xpTimer) clearTimeout(xpTimer);
       if (levelTimer) clearTimeout(levelTimer);
-      document.removeEventListener('visibilitychange', back);
-      window.removeEventListener('focus', back);
-      window.removeEventListener('online', back);
     };
   }, [db, userId, campaignId, player]);
   const value = useMemo(
