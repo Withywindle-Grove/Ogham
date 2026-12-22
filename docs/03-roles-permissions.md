@@ -124,6 +124,8 @@ A hireling's pack is always open to their employer.
 
 **A player's suggestion** (a Rest, a Wait or a way on; SB16 in `specs/scene-build.md`, #1661; enforced by the database): each player suggests, as their own character in play, to the caller of their group. The caller's own goes to the GM, and so does any player's while the group has no caller. **It is read by its writer, that caller and the GM, and by no other player.** Only the caller passes one on to the GM. Its writer takes it back; the caller and the GM each put it away from their own view, and nobody else is told. The GM's Undo reaches no player's suggestion. It changes nothing in the game, and nobody accepts one. No answer tells a player that a wall, a door or a way is hidden: a path through one is taken like any other, and a way or a map not shown gets the answer of one that isn't there.
 
+**A group's plan on a dungeon map** (its squares and the way at their end; SB20 in `specs/scene-build.md`, #1790; enforced by the database): the GM alone draws, clears, reads and carries it out. No player reads it by any table, function, event or line of the log, the caller of that group neither, and no answer tells a player that there is one: only the squares a turn has walked reach them, as every step's do. The campaign's tick tells their device only that something changed.
+
 ## Planned, not built
 
 No command exists for these yet.

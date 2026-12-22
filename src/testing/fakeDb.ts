@@ -25,6 +25,7 @@ import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, rea
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
+import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, inGroupThen, revealedEvent } from './fakeDb/eventsRead.ts';
@@ -115,6 +116,7 @@ export interface FakeWorld {
     | 'grid_moves'
     | 'grid_reveals'
     | 'level_grid_views'
+    | 'group_plans'
     | 'turn_actions'
     | 'turn_states'
     | 'way_reveals'
@@ -308,6 +310,8 @@ export function createFakeDb(): FakeWorld {
     // HO-2 (…_ho2_dm_copy_per_group.sql): each group's players' copy of a level (the GM's rows; players read their
     // copy through level_for_players, and its file only while it is tied to one of their groups).
     level_grid_views: [],
+    // M10 of the Scene build (…_m10_1790_group_plans.sql): each group's plan on a level; the GM's alone.
+    group_plans: [],
     // The dungeon turn (DT-A, …_dt_a_944_dungeon_turn.sql): Player Actions (every member's), the turn's familiar mark,
     // a hidden way's reveal and a door's state (the GM's alone).
     turn_actions: [],
@@ -613,6 +617,8 @@ export function createFakeDb(): FakeWorld {
             table === 'grid_moves' ||
             table === 'grid_reveals' ||
             table === 'level_grid_views' ||
+            // Like the database (M10 of the Scene build): a plan holds squares, so its lines are the GM's alone.
+            table === 'group_plans' ||
             // Like the database (DT-A): the familiar mark, a way's reveal and a door's state are the GM's alone.
             table === 'turn_states' ||
             table === 'way_reveals' ||
@@ -1005,7 +1011,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -1564,7 +1570,28 @@ export function createFakeDb(): FakeWorld {
   // request and the same part, and a request that names no part matches none. The log's other lines here keep no part.
   const samePart = (e: Row, tag: Tag) => !('request_part' in e) || (tag?.part !== undefined && e.request_part === tag.part);
   const madeBy = (table: string, tag: Tag) =>
-    tag?.requestId ? tables.events.find((e) => e.request_id === tag.requestId && e.target_table === table && e.before === null && e.actor_user_id === me() && samePart(e, tag)) : undefined;
+    tag?.requestId ? tables.events.find((e) => e.request_id === tag.requestId && e.target_table === table && e.before === null && e.actor_user_id === me() && samePart(e, tag) && !writtenHere(e)) : undefined;
+  // Like private.written_here: inside a turn (public.take_turn, #1790), what its own earlier parts wrote is no repeat.
+  let turnFrom = Infinity;
+  const writtenHere = (e: Row) => Number(e.seq) > turnFrom;
+  /** A call of many parts, as the database's transaction runs it: refused, every row is as it was. */
+  const allOrNothing = (run: () => Result): Result => {
+    const were = (Object.entries(tables) as [string, Row[]][]).map(([name, rows]) => ({ name, rows, kept: rows.map((row) => ({ row, was: structuredClone(row) })) }));
+    turnFrom = Math.max(seq, ...tables.events.map((e) => Number(e.seq) || 0));
+    const result = run();
+    turnFrom = Infinity;
+    if (result.error) {
+      for (const { name, rows, kept } of were) {
+        for (const { row, was } of kept) {
+          for (const key of Object.keys(row)) delete row[key];
+          Object.assign(row, was);
+        }
+        rows.splice(0, rows.length, ...kept.map((k) => k.row));
+        (tables as unknown as Record<string, Row[]>)[name] = rows;
+      }
+    }
+    return result;
+  };
   const isStale = (row: Row, seen: unknown) => seen !== undefined && seen !== null && row.version !== seen;
   const staleResult: Result = { data: null, error: { message: STALE, code: STALE_CODE } };
   const plain = (message: string): Result => ({ data: null, error: { message } });
@@ -2159,6 +2186,12 @@ export function createFakeDb(): FakeWorld {
     }
     return [...keys.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   };
+  // Like private.grid_path_ok (DM-C): one to 500 squares of the grid, each next to the one before.
+  const gridPathOk = (path: unknown, level: Row): boolean => {
+    if (!Array.isArray(path) || path.length < 1 || path.length > 500 || !gridSquares(path, level)) return false;
+    const steps = path as [number, number][];
+    return steps.every((s, i) => i === 0 || Math.max(Math.abs(s[0] - steps[i - 1]![0]), Math.abs(s[1] - steps[i - 1]![1])) === 1);
+  };
   // Like private.add_grid_move (DM-C): a move on a live grid of the campaign, by the GM.
   const gridMove = (args: Row, kind: 'step' | 'place', path: unknown, tag: Tag): Result => {
     const made = madeBy('grid_moves', tag);
@@ -2168,9 +2201,8 @@ export function createFakeDb(): FakeWorld {
     if (!level || level.campaign_id !== args.campaign || level.replaced || level.undone) return raised("That map isn't in this campaign.");
     withGroupRows();
     if (!tables.party_groups.some((g) => g.campaign_id === args.campaign && g.number === Number(args.party_group))) return raised("That group isn't in this campaign.");
-    const squares = Array.isArray(path) && path.length >= 1 && path.length <= 500 ? gridSquares(path, level) : undefined;
     const steps = path as [number, number][];
-    if (!squares || steps.some((s, i) => i > 0 && Math.max(Math.abs(s[0] - steps[i - 1]![0]), Math.abs(s[1] - steps[i - 1]![1])) !== 1)) return raised("That path isn't on this map.");
+    if (!gridPathOk(path, level)) return raised("That path isn't on this map.");
     const cleared = gridSquares(args.explored ?? [], level);
     if (!cleared) return raised("Those squares aren't on this map.");
     const last = steps[steps.length - 1]!;
@@ -3110,6 +3142,26 @@ export function createFakeDb(): FakeWorld {
       plain: plainText,
       logMade: (row, tag) => log('exploration_choices', null, structuredClone(row), tag),
       change: (row, patch, tag) => changeRow('exploration_choices', row, patch, tag),
+    }),
+    // Each group's plan on a dungeon map, and the whole turn (M10 of the Scene build): one call of the built functions.
+    ...groupPlanRpcs<Tag>(tables, {
+      me,
+      newId: () => newId('group-plan'),
+      isGm: isGmOf,
+      ready: withGroupRows,
+      played: (campaign, group) => activeIn(campaign).some((a) => groupNumberOf(a.id) === group),
+      visit: (campaign, group) => tables.group_places.filter((g) => g.campaign_id === campaign && g.expedition_id === tripOf(campaign)?.id && Number(g.group_number) === group && !g.moved_on && !g.undone).at(-1),
+      hasRoute: (pack, route) => routeWholeOf(String(pack), route) !== null,
+      pathOk: gridPathOk,
+      madeBefore: (tag) => madeBy('group_plans', tag)?.target_id,
+      repeated,
+      logMade: (row, tag) => log('group_plans', null, structuredClone(row), tag),
+      stale: staleResult,
+      step: (args, tag) => clockRpcs.step_party!(args, tag),
+      setPlace: (args, tag) => groupRpcs.set_group_place_at!(args, tag),
+      backAtPlace: (args, tag) => groupRpcs.back_at_place!(args, tag),
+      advance: (args, tag) => clockRpcs.advance_clock!(args, tag),
+      allOrNothing,
     }),
     // Like public.send_places, public.put_notice_away, public.archive_hook and public.write_player_notes (M7 of the Scene
     // build, …_m7_1658_put_away_archive_notes.sql): where a send was given, as the reader may have it; and the player's
@@ -8530,7 +8582,7 @@ class Query implements PromiseLike<Result> {
         return this.tables.group_places.some((g) => g.place_id === row.id && g.shown === true && !g.undone && !g.moved_on && groups.includes(Number(g.group_number)));
       });
     }
-    if (this.table === 'status_secrets' || this.table === 'status_hidden_parts' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves' || this.table === 'level_grids' || this.table === 'grid_moves' || this.table === 'grid_reveals' || this.table === 'level_grid_views' || this.table === 'turn_states' || this.table === 'way_reveals' || this.table === 'door_states') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'status_secrets' || this.table === 'status_hidden_parts' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves' || this.table === 'level_grids' || this.table === 'grid_moves' || this.table === 'grid_reveals' || this.table === 'level_grid_views' || this.table === 'group_plans' || this.table === 'turn_states' || this.table === 'way_reveals' || this.table === 'door_states') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b step 1): the GM reads all travel and Lost rows; a player their own group's travel, and
     // its Lost only while the campaign's Getting lost is Open.
     if (this.table === 'travel_groups' || this.table === 'group_lost') {
@@ -8892,7 +8944,7 @@ const LOGGED = [
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'status_hidden_parts', 'character_rests',
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states',
-  'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views',
+  'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.

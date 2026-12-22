@@ -326,6 +326,17 @@ beforeAll(async () => {
       const view = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'all' }).select('id').single()).id as string;
       return { campaignId: world.campaignId, gridId: (made.data as { id: string }).id, viewAssetId: view };
     },
+    async freshMarker(drawn = false) {
+      // M10 (#1790): the party on an expedition, set down at 1,1 of a fresh grid, its plan (when asked for) drawn by the GM.
+      await this.party('together');
+      await this.freshPlace();
+      const { campaignId, gridId } = await this.freshLevelGrid();
+      const put = await world.gm.db.rpc('place_party', { campaign: campaignId, party_group: 1, grid: gridId, x: 1, y: 1 });
+      if (put.error) throw put.error;
+      const plan = drawn ? await world.gm.db.rpc('set_group_plan', { campaign: campaignId, party_group: 1, grid: gridId, path: [[2, 1], [3, 1]] }) : null;
+      if (plan?.error) throw plan.error;
+      return { campaignId, gridId };
+    },
     async freshGridReveal() {
       // DM6: a room of a fresh grid revealed to the players by the GM.
       const { campaignId, gridId } = await this.freshLevelGrid();

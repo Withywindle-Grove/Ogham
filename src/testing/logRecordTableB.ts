@@ -328,6 +328,11 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('map.reveal', 'grid_reveals', 'reveal-1', null, { grid_id: 'grid-mill', label: '3. The Larder', squares: [[1, 1]], hidden: false })),
   row('map.hide', priya, 'You hid a revealed part of the map from players again.',
     event('map.hide', 'grid_reveals', 'reveal-1', { hidden: false }, { hidden: true })),
+  // A group's plan (M10 of the Scene build, #1790): the log shows neither line (`shownInLog`).
+  row('plan.set', priya, 'You drew a plan for the party on the map.',
+    event('plan.set', 'group_plans', 'plan-1', null, { group_number: 1, grid_id: 'grid-mill', path: [[2, 1], [3, 1]], way: null })),
+  row('plan.clear', priya, 'You cleared the plan of Group 2 on the map.',
+    event('plan.clear', 'group_plans', 'plan-2', null, { group_number: 2, grid_id: 'grid-mill', path: [], way: null })),
 
   // The dungeon turn (DT-A, #944): Player Actions, the familiar mark, a hidden way, a door's state. Added when main
   // (the log's record) met dungeon-turn; the sentences are describeEntry's at that merge.

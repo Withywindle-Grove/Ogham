@@ -80,6 +80,12 @@ beforeAll(async () => {
   // The GM's way of exploring for the place (#1663): made through its function alone, so the secret key does it here too.
   const chosen = { campaign_id: c, place_id: place, way: 'waterborne', created_by: world.gm.id };
   gmRows.exploration_choices = { id: (must(await world.admin.from('exploration_choices').insert(chosen).select('id').single()) as { id: string }).id, link: 'created_by' };
+  // The party's plan on a level's map (#1790), with the marker it was drawn from: made through its functions alone too.
+  const insert = async (table: string, row: Record<string, unknown>) => (must(await world.admin.from(table).insert({ campaign_id: c, ...row }).select('id').single()) as { id: string }).id;
+  const plan = await insert('assets', { kind: 'map', name: 'The Drowned Stair, a plan', visibility: 'gm' });
+  const grid = await insert('level_grids', { place_id: place, asset_id: plan, width: 5, height: 5, feet: 5, pixels: 70, walls: [], doors: [] });
+  const marker = await insert('grid_moves', { group_number: 1, grid_id: grid, kind: 'place', path: [[1, 1]], at_col: 1, at_row: 1, feet: 0, clock_seconds: 0, explored: [[1, 1]] });
+  gmRows.group_plans = { id: await insert('group_plans', { group_number: 1, grid_id: grid, from_move_id: marker, visit_id: visit, path: [[2, 1]], created_by: world.gm.id }), link: 'created_by' };
   question = await make('requests', 'created_by', { kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
   // The party's request: the GM asks everyone, no player and no character.
   partyAsk = (must(await gm.from('requests').insert({ campaign_id: c, kind: 'escapeRoll', direction: 'gmAsks', text: 'Everyone: swim for it.' }).select('id').single()) as { id: string }).id;

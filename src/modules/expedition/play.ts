@@ -17,6 +17,7 @@ import type { BonusHpColumns } from '../characters/hp.ts';
 import { limitedAbilities, type LimitedAbility } from '../characters/playState.ts';
 import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
 import { chooseWayInRequest } from './exploration.ts';
+import { turnPartsSent, type TurnPart } from './groupPlans.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
@@ -690,13 +691,13 @@ export interface TravelDayStart {
 // `resetTown` (CS2, ap5-2; #1070): the step plan says the move reaches the morning with a town switch on (sw-3); both
 // switches turn off in the same request, after the clock has moved, so the move's one Undo puts them back too.
 type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
-const advance = async (db: Db, input: Advance, meta?: RunMeta) => {
+/** `plans` (M10 of the Scene build, #1790): what the turn does with each group's plan on a dungeon map, in the clock's own call: all of it or none. */
+type Turn = Advance & { plans?: readonly TurnPart[] };
+const advance = async (db: Db, input: Turn, meta?: RunMeta) => {
   // Read before the send on Next day (Command.ready below): here at once.
   const days = await input.days;
-  const moved = await rpcRow(
-    db.rpc('advance_clock', { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) }),
-    toClock,
-  );
+  const step = { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) };
+  const moved = await rpcRow(input.plans?.length ? db.rpc('take_turn', { ...step, plans: turnPartsSent(input.plans) }) : db.rpc('advance_clock', step), toClock);
   if (!moved.ok || (!input.camps?.length && !input.resetTown)) return moved;
   // The clock has moved (review B1): from here the tap's limit cancels nothing, and a failure of the camps or the
   // reset is "may have changed" (the clock is read again), not a refusal.
@@ -727,7 +728,7 @@ export const advanceTime = defineCommand({
   // Undo marks the applied rest's condition undone (M5b g6, B5) and puts back a light it burnt out (M5 step 7, ruled M5-9); the database lists it in public.undoable_makings and public.undoable_deletions.
   undo: ['making', 'deletion'],
   log: 'verbose',
-  target: (input: Advance) => ({ campaignId: input.campaignId }),
+  target: (input: Turn) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   change: (input) => {
     if (!Number.isInteger(input.seconds) || input.seconds < 1) return null;

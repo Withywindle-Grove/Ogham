@@ -119,6 +119,7 @@ const world: CaseWorld = {
   freshClosedWay: async () => ({ packId: 'pack-fresh', route: 'reed-gate-way' }),
   freshMapCopy: async () => ({ placeId: 'place-fresh', assetId: 'asset-map-fresh' }),
   freshLevelGrid: async () => ({ campaignId, gridId: 'grid-fresh', viewAssetId: 'asset-view-fresh' }),
+  freshMarker: async () => ({ campaignId, gridId: 'grid-fresh' }),
   freshGridReveal: async () => ({ campaignId, revealId: 'reveal-grid-fresh' }),
   freshCallerGrid: async () => ({ caller: character('actor-caller', 'playerA', 'approved'), other: character('actor-other', 'playerB', 'approved'), gridId: 'grid-caller' }),
   freshHiddenWay: async () => ({ packId: 'pack-fresh', route: 'bolt-hole-way' }),

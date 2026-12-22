@@ -144,6 +144,15 @@ beforeAll(async () => {
   must(await gm.from('notes').insert({ campaign_id: c, text: 'The mill wheel still turns.', annotates_event_id: line }).select('id'));
   must(await gm.from('requests').insert({ campaign_id: c, kind: 'askGm', direction: 'gmAsks', actor_id: ids.wren, requester_id: world.playerA.id }).select('id'));
 
+  // The party at the mill, its marker on the mill's grid, and the GM's plan for it (#1790).
+  const visit = one<{ id: string }>(await gm.from('group_places').insert({ campaign_id: c, expedition_id: ids.expedition, group_number: 1, place_id: ids.place }).select('id').single()).id;
+  const grid = one<{ id: string }>(await admin.from('level_grids').insert({ campaign_id: c, place_id: ids.place, asset_id: mapAsset, width: 9, height: 7, feet: 5, pixels: 70, walls: [], doors: [] }).select('id').single()).id;
+  const marker = { campaign_id: c, group_number: 1, grid_id: grid, kind: 'place', path: [[1, 1]], at_col: 1, at_row: 1, feet: 0, clock_seconds: 3600, explored: [[1, 1]] };
+  must(await admin.from('grid_moves').insert(marker).select('id'));
+  const drawn = await gm.rpc('set_group_plan', { campaign: c, party_group: 1, grid, path: [[2, 1], [3, 2]] });
+  if (drawn.error) throw drawn.error;
+  expect(visit).toBe((drawn.data as { visit_id: string }).visit_id);
+
   // Retired last (Q3 = a: the copy starts active).
   must(await admin.from('campaigns').update({ retired_at: new Date().toISOString() }).eq('id', c).select('id'));
 
@@ -267,6 +276,15 @@ describe('the sandbox copy (#771)', () => {
     expect(must(await world.admin.from('campaign_clocks').select('seconds').eq('campaign_id', copy))).toEqual([{ seconds: 3600 }]);
     expect(must(await world.admin.from('hook_sends').select('hook_key').eq('campaign_id', copy))).toEqual([{ hook_key: 'ferry-toll' }]);
     expect(must(await world.admin.from('calls_seen').select('player_user_id').eq('campaign_id', copy))).toEqual([{ player_user_id: world.outsider.id }]);
+  });
+
+  // Purpose: the GM's plan for the party comes along (#1790) and still stands in the copy, on the copy's own grid; the
+  // sandbox player reads none of it.
+  it("carries the party's plan on the map over, for the GM alone", async () => {
+    const grid = one<{ id: string }>(await world.admin.from('level_grids').select('id').eq('campaign_id', copy).single()).id;
+    const read = (db: typeof world.gm.db) => db.rpc('group_plans_now', { campaign: copy });
+    expect(must(await read(world.gm.db))).toEqual([{ group_number: 1, grid_id: grid, path: [[2, 1], [3, 2]], way: null }]);
+    expect(must(await read(world.outsider.db))).toEqual([]);
   });
 
   // Purpose: the history is left out, and what pointed at it no longer does: no past session (the expedition's link is

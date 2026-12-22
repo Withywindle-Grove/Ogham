@@ -191,6 +191,8 @@ Every change goes through one of these commands, which checks `can(user, command
 | `placeKnowledge.eye` | simple | GM: the GM can share a section of a place's knowledge with a group | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
 | `placeRule.eye` | simple | GM: the GM can open or close a place's rule to players | Player A: a player can't open a place's rule<br>Outsider: an outsider can't open a place's rule |
 | `placeRule.inForce` | simple | GM: the GM can switch a place's own check off | Player B: a player can't switch a place's own check |
+| `plan.clear` | verbose | GM: the GM can clear a group's plan | Player A: a player can't clear their group's plan<br>Outsider: an outsider can't clear a group's plan |
+| `plan.set` | verbose | GM: the GM can draw a group's plan on the map | Player A: a player can't draw their group's plan<br>Outsider: an outsider can't draw a group's plan |
 | `playerNotes.write` | verbose | Player A: a player can write their Notes | GM: the GM can't write a player's Notes<br>Outsider: an outsider can't write Notes |
 | `profile.rename` | none | Player A: a person can change their own display name | Player A: a person can't change someone else's display name |
 | `purse.add` | simple | GM: the GM can give coin to a character<br>GM: the GM can give coin to the Party stash | Player A: a player can't make coin from nothing |
@@ -246,7 +248,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `tables.pin` | verbose | GM: the GM can pin a table for this session | Player A: a player can't pin a table |
 | `tables.readByHand` | simple | GM: the GM can record a row read by hand | Player A: a player can't record a row read by hand |
 | `tables.unpin` | verbose | GM: the GM can unpin a table | Player B: a player can't unpin a table |
-| `time.advance` | verbose | GM: the GM can take the next turn | Player A: a player can't move the clock<br>Outsider: an outsider can't move the clock |
+| `time.advance` | verbose | GM: the GM can take the next turn<br>GM: the GM can take a turn that carries a group's plan out | Player A: a player can't move the clock<br>Outsider: an outsider can't move the clock<br>Player A: a player can't take a turn that carries their group's plan out |
 | `time.advanceBy` | simple | GM: the GM can advance the clock by an odd amount | Player B: a player can't advance the clock by an odd amount |
 | `time.downtime` | simple | GM: the GM can let a day pass in downtime | Player A: a player can't let time pass in downtime |
 | `time.partOfDay` | simple | GM: the GM can move on to the next part of the day | Player A: a player can't move on to the next part of the day |

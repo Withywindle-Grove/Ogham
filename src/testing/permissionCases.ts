@@ -136,7 +136,8 @@ import { setCheckInForce, setRegionSwitch, setRuleEye } from '../modules/expedit
 import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
-import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../modules/expedition/dungeonMaps.ts';
+import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
+import { clearGroupPlan, setGroupPlan } from '../modules/expedition/groupPlans.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
@@ -374,6 +375,8 @@ export interface CaseWorld {
    * every member, not tied yet; sb-1).
    */
   freshLevelGrid(): Promise<{ campaignId: string; gridId: string; viewAssetId: string }>;
+  /** The party on an expedition, its marker at 1,1 of a fresh level's grid; with `drawn`, its plan leads to 3,1 (M10, #1790). */
+  freshMarker(drawn?: boolean): Promise<{ campaignId: string; gridId: string }>;
   /** A room of a fresh grid revealed to the players (DM6), not hidden. */
   freshGridReveal(): Promise<{ campaignId: string; revealId: string }>;
   /** As freshCaller, with a live 10 by 8 grid in that campaign (DM8, the caller's path). */
@@ -1509,6 +1512,21 @@ export const permissionCases: PermissionCase[] = [
   rule("an outsider can't reveal part of the map", 'outsider', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
   rule('the GM can hide a reveal again', 'gm', hideGridReveal, async (w) => w.freshGridReveal(), true),
   rule("a player can't hide a reveal", 'playerB', hideGridReveal, async (w) => w.freshGridReveal(), false),
+  // A group's plan (M10 of the Scene build, #1790): the GM's alone to draw, to clear and to carry out with the turn.
+  rule("the GM can draw a group's plan on the map", 'gm', setGroupPlan, async (w) => ({ ...(await w.freshMarker()), group: 1, path: [[2, 1], [3, 1]] as Square[], way: null }), true),
+  rule("a player can't draw their group's plan", 'playerA', setGroupPlan, async (w) => ({ ...(await w.freshMarker()), group: 1, path: [[2, 1], [3, 1]] as Square[], way: null }), false),
+  rule("an outsider can't draw a group's plan", 'outsider', setGroupPlan, async (w) => ({ ...(await w.freshMarker()), group: 1, path: [[2, 1], [3, 1]] as Square[], way: null }), false),
+  rule("the GM can clear a group's plan", 'gm', clearGroupPlan, async (w) => ({ campaignId: (await w.freshMarker(true)).campaignId, group: 1 }), true),
+  rule("a player can't clear their group's plan", 'playerA', clearGroupPlan, async (w) => ({ campaignId: (await w.freshMarker(true)).campaignId, group: 1 }), false),
+  rule("an outsider can't clear a group's plan", 'outsider', clearGroupPlan, async (w) => ({ campaignId: (await w.freshMarker(true)).campaignId, group: 1 }), false),
+  rule("the GM can take a turn that carries a group's plan out", 'gm', advanceTime, async (w) => {
+    const { campaignId } = await w.freshMarker(true);
+    return { campaignId, clock: await w.clockOf(campaignId), seconds: 600, plans: [{ group: 1, walked: [[2, 1]] as Square[] }] };
+  }, true),
+  rule("a player can't take a turn that carries their group's plan out", 'playerA', advanceTime, async (w) => {
+    const { campaignId } = await w.freshMarker(true);
+    return { campaignId, clock: await w.clockOf(campaignId), seconds: 600, plans: [{ group: 1, walked: [[2, 1]] as Square[] }] };
+  }, false),
   // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the
   // GM for any character (Set for); never another player, never an outsider (sb-2: every player reads every line, and
   // writes only their own).

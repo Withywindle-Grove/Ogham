@@ -21,6 +21,9 @@
 //   a secret condition's true name "Marsh lure Q7S####"           its name shown (`shown` holds `name`)
 //   its secret effect              "Q7T#### follows the lights."  never (never shown here)
 //   its condition id               "lure-q7r####"                 back on the status only once nothing is hidden: never here
+// And one drawn plan of the party on a level's map (#1790), a turn of it carried out: what is left of it is the GM's alone.
+//   a square of the plan left      [473,306] to [476,306]         never (471 and 472 are walked, so the party's)
+//   the way at the plan's end      "stair-q7w0001"                never
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -33,7 +36,8 @@
 //      in NOT_SWEPT with its reason; no table read and no function call as a player fails (READ_FAILS_OK names the
 //      ones that may, with why), and none is cut at the 1,000-row cap.
 //   S3 The sweep sweeps: each step ran; a hit is found from a table and from a function; each kind that can be told is
-//      found where it is told; each kind that is never told is found by the GM's sweep; and the plain sequences end with
+//      found where it is told; each kind that is never told is found by the GM's sweep (a plan's in its table, its read
+//      and its events), and the players read the squares walked; and the plain sequences end with
 //      exactly their facts told ("tell": the name and the spark; "tell > spark": the name; "all > hide": the power; "added
 //      only", "tell > hide" and a status only put on: nothing), else a sweep that reads nothing, or a told test that
 //      excuses too much, would pass S1.
@@ -61,7 +65,10 @@ import { undoChange } from '../../src/core/undo.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { useCharge } from '../../src/modules/inventory/charges.ts';
 import { addItem, moveItem, removeItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
-import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { addLevelGrid, loadLevelForPlayers, placeParty, type Square } from '../../src/modules/expedition/dungeonMaps.ts';
+import { setGroupPlan } from '../../src/modules/expedition/groupPlans.ts';
+import { setPlace } from '../../src/modules/expedition/placePlay.ts';
+import { advanceTime, loadScene, startExpedition } from '../../src/modules/expedition/play.ts';
 import { addStatus, hideStatusPart, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
@@ -118,7 +125,9 @@ const CANARIES = {
   S: { of: 'status', what: "a secret condition's true name", told: 'status' },
   T: { of: 'status', what: "a secret condition's secret effect", told: 'never' },
   R: { of: 'status', what: "a secret condition's id", told: 'never' },
-} satisfies Record<string, { of: 'item' | 'status'; what: string; told: Told }>;
+  Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
+  W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
+} satisfies Record<string, { of: 'item' | 'status' | 'plan'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
 const KINDS = Object.keys(CANARIES) as Kind[];
 const toldOf = (kind: Kind): Told => CANARIES[kind].told;
@@ -126,7 +135,10 @@ const ITEM_KINDS = KINDS.filter((kind) => CANARIES[kind].of === 'item');
 /** The kinds a sequence can tell, and the kinds it never tells. */
 const TOLD_KINDS = KINDS.filter((kind) => toldOf(kind) !== 'never');
 const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
-const FIND = /Q7([NPDGST])(\d{4})|magic-q7c(\d{4})|lure-q7r(\d{4})/gi;
+const FIND = /Q7([NPDGST])(\d{4})|magic-q7c(\d{4})|lure-q7r(\d{4})|\[47([3-6]),306\]|stair-q7w(\d{4})/gi;
+/** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
+const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
+const STAIR = 'stair-q7w0001';
 /**
  * A rules set's own list of item categories names each category by its id ({"id":"magic-q7c0001","name":"Grey rods",…}):
  * players read the rules sets (07, rulesSets), and that list says no line is magic. Only that shape is taken out before
@@ -232,6 +244,8 @@ const STATUS_ORDERS = statusOrders(3);
 
 let packId = '';
 let statusPackId = '';
+let stairPackId = '';
+let gridId = '';
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -482,6 +496,8 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   actor: (reader) => (reader === world.playerB ? world.ashId : world.wrenId),
   actor_id: (reader) => (reader === world.playerB ? world.ashId : world.wrenId),
   character_id: (reader) => (reader === world.playerB ? world.ashId : world.wrenId),
+  // The one level's grid, with the party's marker and its plan on it (#1790).
+  grid: () => gridId,
   // A players' read asked as the reader themself: what that player reads (c15f).
   as_player: (reader) => reader.id,
 };
@@ -504,7 +520,6 @@ const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: st
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
 const NOT_SWEPT: Record<string, string> = {
-  level_for_players: 'reads one dungeon level grid by its id; this world has none, and no item or status is on one',
   town_parts_shown: "reads one town visit's shown parts by the visit's id; this world has no town",
   shop_stock_in: "reads a shop's stock by its service or day; this world has no shop, and stock holds no line or status",
   weather_die: "reads a weather table's die by the table's id; holds no item or status",
@@ -542,8 +557,8 @@ function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
   if (value === null || value === undefined) return;
   const text = (typeof value === 'string' ? value : JSON.stringify(value)).replace(CATEGORY_LIST_ENTRY, '"id":"(a category list)"');
   for (const match of text.matchAll(FIND)) {
-    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : 'R')) as Kind;
-    const index = Number(match[2] ?? match[3] ?? match[4]);
+    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : 'W')) as Kind;
+    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6]);
     const at = match.index ?? 0;
     into.push({ reader, where, kind, index, snippet: text.slice(Math.max(0, at - 40), at + 40) });
   }
@@ -610,6 +625,37 @@ async function imported(pack: Parameters<typeof importPack.run>[2]['pack']): Pro
   return done.value as string;
 }
 
+/**
+ * The party at a place with a level's map, a plan drawn to a stair the pack hides, and a turn that walks its first two
+ * squares (#1790): the plan's rows, its events and the turn's all hold squares and a way no player may read.
+ */
+async function planOnTheMap() {
+  const campaignId = world.campaignId;
+  const did = async <I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I): Promise<O> => {
+    const done = await as(world.gm, command, input, crypto.randomUUID());
+    if (!done.ok) throw new Error(`${command.name}: ${done.message}`);
+    return done.value;
+  };
+  const read = readPackJson(
+    JSON.stringify({
+      format: 'tabletop-pack', formatVersion: 4, meta: { name: 'Canary Fen Stairs', kind: 'adventure' },
+      locations: [{ id: 'fen-cellar', name: 'The Fen Cellar', type: 'location' }, { id: 'fen-vault', name: 'The Fen Vault', type: 'location' }],
+      routes: [{ id: STAIR, from: 'fen-cellar', to: 'fen-vault', hidden: true, travel: { value: 1, unit: 'turn' } }],
+    }),
+  );
+  if (!read.ok) throw new Error(read.message);
+  stairPackId = await imported(read.pack);
+  await did(attachPack, { campaignId, packId: stairPackId });
+  const map = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The Fen Cellar, a plan', visibility: 'gm' }).select('id').single()).id as string;
+  const place = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Fen Cellar', pack_id: stairPackId, pack_entry_id: 'fen-cellar', map_asset_id: map }).select('id').single()).id as string;
+  await did(setPlace, { campaignId, group: 1, name: 'The Fen Cellar', placeId: place });
+  gridId = (await did(addLevelGrid, { campaignId, placeId: place, assetId: map, width: 500, height: 400, feet: 5, pixels: 10, walls: [], doors: [] })).id;
+  await did(placeParty, { campaignId, group: 1, gridId, at: [470, 306] });
+  await did(setGroupPlan, { campaignId, group: 1, gridId, path: PLAN, way: STAIR });
+  const clock = (await loadScene(asDb(world.gm), campaignId))!.clock!;
+  await did(advanceTime, { campaignId, clock, seconds: 600, plans: [{ group: 1, walked: PLAN.slice(0, 2) }] });
+}
+
 beforeAll(async () => {
   world = await buildWorld();
   packId = await imported(itemPack(ITEM_ORDERS.length));
@@ -620,6 +666,7 @@ beforeAll(async () => {
   }
   const started = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
   if (!started.ok) throw new Error(started.message);
+  await planOnTheMap();
   for (const row of must(await world.admin.from('library_entries').select('id, pack_entry_id').eq('pack_id', packId)) as { id: string; pack_entry_id: string }[]) {
     itemEntries.set(Number(row.pack_entry_id.replace('rod-', '')), row.id);
   }
@@ -677,7 +724,7 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!world) return;
   await world.admin.from('campaign_packs').delete().eq('campaign_id', world.campaignId);
-  for (const pack of [packId, statusPackId]) if (pack) await world.admin.from('packs').delete().eq('id', pack);
+  for (const pack of [packId, statusPackId, stairPackId]) if (pack) await world.admin.from('packs').delete().eq('id', pack);
   await tearDownWorld(world);
 }, 300_000);
 
@@ -729,7 +776,7 @@ describe('the hidden-values canary (#1496)', () => {
     }
   });
 
-  it('S3: the sweep sweeps: each step ran, each kind is found where it should be, and the plain sequences end hidden', () => {
+  it('S3: the sweep sweeps: each step ran, each kind is found where it should be, and the plain sequences end hidden', async () => {
     for (const action of ITEM_ACTIONS) expect(ran.get(`item ${action}`) ?? 0, `item ${action}`).toBeGreaterThan(0);
     for (const action of STATUS_ACTIONS) expect(ran.get(`status ${action}`) ?? 0, `status ${action}`).toBeGreaterThan(0);
     expect(readables.length).toBeGreaterThan(20);
@@ -741,6 +788,14 @@ describe('the hidden-values canary (#1496)', () => {
     }
     // Each kind that is never told is there for the GM to read.
     for (const kind of NEVER_KINDS) expect(gm.hits.some((h) => h.kind === kind), `the GM reads ${CANARIES[kind].what}`).toBe(true);
+    // A plan's canaries are in each place that holds a plan, and the players' read of the level answers for its walked squares.
+    for (const kind of ['Q', 'W'] as const) {
+      for (const where of [`table group_plans, column ${kind === 'Q' ? 'path' : 'way'}`, 'function group_plans_now', 'table events, column after']) {
+        expect(gm.hits.some((h) => h.kind === kind && h.where === where), `the GM reads ${CANARIES[kind].what} in ${where}`).toBe(true);
+      }
+    }
+    const level = await loadLevelForPlayers(asDb(world.playerA), gridId);
+    expect(level?.squares).toEqual([[470, 306], ...PLAN.slice(0, 2)]);
     // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).
     for (const [kind, order, told] of [
       ['item', '(added only)', []],

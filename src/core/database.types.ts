@@ -2821,6 +2821,87 @@ export type Database = {
           },
         ]
       }
+      group_plans: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_move_id: string
+          grid_id: string
+          group_number: number
+          id: string
+          path: Json
+          undone: boolean
+          updated_at: string
+          visit_id: string
+          way: string | null
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          from_move_id: string
+          grid_id: string
+          group_number: number
+          id?: string
+          path: Json
+          undone?: boolean
+          updated_at?: string
+          visit_id: string
+          way?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          from_move_id?: string
+          grid_id?: string
+          group_number?: number
+          id?: string
+          path?: Json
+          undone?: boolean
+          updated_at?: string
+          visit_id?: string
+          way?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_plans_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_plans_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_plans_from_move_id_fkey"
+            columns: ["from_move_id"]
+            isOneToOne: false
+            referencedRelation: "grid_moves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_plans_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_plans_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "group_places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hook_send_ends: {
         Row: {
           campaign_id: string
@@ -8462,6 +8543,29 @@ export type Database = {
         }
       }
       close_message: { Args: { message: string }; Returns: number }
+      clear_group_plan: {
+        Args: { campaign: string; party_group: number }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_move_id: string
+          grid_id: string
+          group_number: number
+          id: string
+          path: Json
+          undone: boolean
+          updated_at: string
+          visit_id: string
+          way: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "group_plans"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       clear_turn_action: {
         Args: { actor: string }
         Returns: {
@@ -9203,6 +9307,15 @@ export type Database = {
       give_xp: {
         Args: { campaign: string; gives: Json }
         Returns: string[]
+      }
+      group_plans_now: {
+        Args: { campaign: string }
+        Returns: {
+          grid_id: string
+          group_number: number
+          path: Json
+          way: string
+        }[]
       }
       groups_meeting: {
         Args: { campaign: string }
@@ -10827,6 +10940,35 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_group_plan: {
+        Args: {
+          campaign: string
+          grid: string
+          party_group: number
+          path: Json
+          way?: string
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_move_id: string
+          grid_id: string
+          group_number: number
+          id: string
+          path: Json
+          undone: boolean
+          updated_at: string
+          visit_id: string
+          way: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "group_plans"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_knowledge_share: {
         Args: {
           campaign: string
@@ -11657,6 +11799,30 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "sheet_changes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      take_turn: {
+        Args: {
+          by_seconds: number
+          campaign: string
+          days?: Json
+          plans: Json
+          rest?: Json
+          seen_version: number
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          id: string
+          seconds: number
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campaign_clocks"
           isOneToOne: true
           isSetofReturn: false
         }
