@@ -49,6 +49,7 @@ export async function addPlayersNotices(world: FakeWorld, { gm, campaign, flag }
 export function addTimedFriend(world: FakeWorld, campaign: string): void {
   const tess = world.addPerson('tess@example.com', 'Tess');
   const friend = world.addCharacter(campaign, 'Moss Underweir', { ownerId: tess, approval: 'approved' });
+  Object.assign(world.tables.actors.find((a) => a.id === friend)!, { hp_current: 9, hp_max: 14 });
   world.addMember(campaign, tess, 'player', friend);
   const mire = world.tables.character_statuses.find((s) => s.id === 'status-p1-mire')!;
   world.tables.character_statuses.push({ ...mire, id: 'status-friend-mire', actor_id: friend });

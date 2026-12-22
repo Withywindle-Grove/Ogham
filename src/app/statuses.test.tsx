@@ -327,12 +327,13 @@ describe('statuses on characters', () => {
     expect(world.tables.status_secrets).toEqual([expect.objectContaining({ id: made.id, ends_at: 3 * TURN })]);
     cleanup();
 
-    // Sam (Wren's player): the symbol, active, with no time; nothing secret reaches the device.
+    // Sam (Wren's player): the ring in the summary (#1692), active, with no time, and its sheet says whose the time is;
+    // nothing secret reaches the device.
     marching(t, 'sam');
     await user.click(await screen.findByRole('button', { name: 'Wren, Fen-sight. Details' }));
     card = await screen.findByRole('dialog', { name: 'Wren' });
-    expect(await within(card).findByText("Time left is the GM's")).toBeTruthy();
-    expect(within(card).getByRole('img', { name: 'Fen-sight, active' })).toBeTruthy();
+    await user.click(await within(card).findByRole('button', { name: 'Fen-sight, active. Details' }));
+    expect(await within(await screen.findByRole('dialog', { name: 'Fen-sight' })).findByText("Time left is the GM's")).toBeTruthy();
     expect((await world.db.from('status_secrets').select('*').eq('campaign_id', t.campaign)).data).toEqual([]);
   });
 
@@ -505,8 +506,11 @@ describe("a secret condition's status, as players see it (KG-4)", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Wren, Restless. Details' }));
     const card = await screen.findByRole('dialog', { name: 'Wren' });
-    const row = await within(card).findByRole('button', { name: 'Restless, 3 turns left. Must follow the marsh lights at night.. Details' });
-    expect(within(row).getByText('3 turns left')).toBeTruthy();
+    // The ring in the summary says the length; its sheet, the length and the effect (#1692).
+    await user.click(await within(card).findByRole('button', { name: 'Restless, 3 turns left. Details' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Restless' });
+    expect(sheet.textContent).toMatch(/3 of \d+ turns left/);
+    expect(within(sheet).getByText(/Must follow the marsh lights at night\./)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Fen lure/);
   });
 

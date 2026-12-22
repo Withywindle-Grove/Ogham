@@ -386,9 +386,10 @@ export function CharacterStatuses({
   /**
    * In the head, how three or more are drawn: `bare` (the ring alone, ps-5) or `tile` (the name and time left under
    * each ring, 64-C1, pp-16). The head's rings on their own row (one column) are tiles; beside the portrait (a tablet
-   * held sideways, the 96 px head) they stay bare (Francis, 6 Dec, "C": the aligned top, ls-1, is kept).
+   * held sideways, the 96 px head) they stay bare (Francis, 6 Dec, "C": the aligned top, ls-1, is kept). `big`: every
+   * count is the 84 px ring alone (another character's summary, 97-P18).
    */
-  crowded?: 'bare' | 'tile';
+  crowded?: 'bare' | 'tile' | 'big';
   /**
    * In the head on a tablet and a PC (mpd-4; frames 89-D1, 89-D3): every count drawn `named`, the ring over its name,
    * never its time; the time stays in each ring's spoken name and on its tap. Over `crowded` and the one-or-two words.
@@ -605,7 +606,7 @@ export function CharacterStatuses({
     // One or two: the name and time in words beside the ring (P2); three or more: the ring alone (P1), or on their own
     // row the tile, its name and time left under each ring (64-C1, approved 2026-12-05; story 85 of the loop).
     // On a tablet and a PC every count is `named` (mpd-4).
-    const layout: RingLayout = named ? 'named' : count <= 2 ? 'beside' : crowded;
+    const layout: RingLayout = named ? 'named' : crowded === 'big' ? 'big' : count <= 2 ? 'beside' : crowded;
     return (
       <div className="char-statuses char-statuses--head">
         {count > 0 && (

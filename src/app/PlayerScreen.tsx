@@ -7,7 +7,7 @@ import { cardLine, shortLabel, type FieldDefinition } from '../modules/character
 import { downAtOf } from '../modules/characters/hp.ts';
 import { useShownHp } from './HpInPlace.tsx';
 import { combatFields, skillsOf } from '../modules/characters/play.ts';
-import { SheetScope } from '../ui/Dialog.tsx';
+import { BookFacesScope, SheetScope } from '../ui/Dialog.tsx';
 import { limitedAbilities, loadCharacterPlay, noPlayRow, pinnedNames, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
 import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
@@ -40,8 +40,9 @@ import { DrawerSections } from './shellMenu.tsx';
 import { noLightNotice, type NoticesInBar } from './player/PlayerNotices.tsx';
 import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
-import { LightRingHost, useCharacterLight, type StoredLight } from './LightSection.tsx';
+import { useCharacterLight, type StoredLight } from './LightSection.tsx';
 import { LightRingWithCasts } from './player/LightCasts.tsx';
+import { LightPopUp } from './player/SceneLightSheet.tsx';
 import { Darkness, useNoLight, type StoredDark } from './Darkness.tsx';
 import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrgent.tsx';
 import { restWaitsFor } from './player/underWay.ts';
@@ -725,22 +726,22 @@ export function PlayerScreen({
   // no part of the screen's grid. The character's figures are worked out once, above the early returns, for the pop-up's
   // casts and the tabs alike.
   const figures = characterFigures(setting, character, fieldDefs);
-  const lightRing = lightView.ring?.open ? (
+  const lightPopUp = !lightView.ring?.open ? null : play && setting ? (
+    <LightRingWithCasts
+      db={db}
+      user={user}
+      spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units }}
+      view={lightView}
+    />
+  ) : (
+    <LightPopUp view={lightView} />
+  );
+  const lightRing = lightPopUp && (
     <SheetScope.Provider value>
-      <TabPopUps>
-        {play && setting ? (
-          <LightRingWithCasts
-            db={db}
-            user={user}
-            spells={{ setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units }}
-            view={lightView}
-          />
-        ) : (
-          <LightRingHost view={lightView} />
-        )}
-      </TabPopUps>
+      {/* Asked from the Scene (#1692), it is that page's sheet, in that page's faces. */}
+      {lightView.ring?.from === 'scene' ? <BookFacesScope.Provider value>{lightPopUp}</BookFacesScope.Provider> : <TabPopUps>{lightPopUp}</TabPopUps>}
     </SheetScope.Provider>
-  ) : null;
+  );
 
   // pst-5, pst-11: nothing that named the campaign stays (the title, the head and its avatar, the tabs).
   // Silent here: the host shows it, and moves the focus, when the Scene's read (read with the same tick) is refused too,
@@ -1086,7 +1087,7 @@ export function PlayerScreen({
                     <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
                   ],
                   light: lightView,
-                  body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} />,
+                  body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
                 }}
               />
             </PlayersNoticesContext.Provider>

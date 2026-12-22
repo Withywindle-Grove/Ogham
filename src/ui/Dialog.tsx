@@ -271,6 +271,7 @@ export function Dialog({
   readingAction,
   plainTitle = false,
   largeTitle = false,
+  headRow,
   backTo,
   onLeave,
 }: {
@@ -369,6 +370,11 @@ export function Dialog({
    */
   largeTitle?: boolean;
   /**
+   * Variant **no title** (#1692; Francis, 2026-12-22: no header that repeats what was just tapped): what stands at the
+   * head's left in the title's place, ✕ at its right as always. `label` still names the pop-up for a screen reader.
+   */
+  headRow?: ReactNode;
+  /**
    * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
    * a run carries a quiet Back (the back icon, then the word; #1133 R3-52) at its head's left, spoken "Back to <step>": it goes back a step inside the run
    * (`onBack`) and never closes it. Only with `onBack`; the ✕ keeps its place and its 44 px.
@@ -466,7 +472,7 @@ export function Dialog({
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
+          {headRow !== undefined ? <div className="dialog__head-row">{headRow}</div> : <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
@@ -570,7 +576,7 @@ export function Dialog({
               </button>
             )
           )}
-          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
+          {headRow !== undefined ? <div className="dialog__head-row">{headRow}</div> : <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}

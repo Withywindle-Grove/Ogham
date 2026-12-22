@@ -45,6 +45,12 @@
   margin-block-end: var(--space-1);
 }
 
+/* The head with no title (#1692): what stands in its place takes the room left of ✕. */
+.dialog__head-row {
+  flex: 1;
+  min-inline-size: 0;
+}
+
 /* A head that holds the book's heading (an entry's name): the card's 8 px gap alone under it, so a two-line name keeps
    that distance from what follows (finding 4 of page 70, frames A1 and F3). */
 .dialog__head:has(> .book-heading, > .dialog__titles > .book-heading) {

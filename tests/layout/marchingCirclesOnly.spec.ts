@@ -3,8 +3,8 @@
 //   * on the players' Scene each marcher is a circle alone: no name, hit points, bar, light words or statuses on the
 //     card; each circle is a 44 px tap or more, and its label names the character;
 //   * Wren's lit rushlight keeps its ring and flame on her circle (point 1);
-//   * a player's tap on another's circle opens that character's details: the name as its title, the hit points and their
-//     bar, and the statuses (point 2); the pop-up passes the layout and accessibility checks; a tap on their own opens
+//   * a player's tap on another's circle opens that character's summary: the name as its title, the hit points and the
+//     statuses' rings (point 2; #1692); the pop-up passes the layout and accessibility checks; a tap on their own opens
 //     their own Player tab (#1656), and the GM's tap opens the details with + Status;
 //   * a long name shows as initials, and the screen reader and the pop-up get it whole (point 4);
 //   * the GM's place page in a dungeon draws the order as circles too (la-13; 82-1);
@@ -69,14 +69,14 @@ for (const size of [
       await card(page).screenshot({ path: `test-results/layout-screens/1128-players-order-${size.width}-light.png` });
     });
 
-    // Purpose (#1128, point 2): a player's tap on another's circle opens that character's details: the name, the hit points with their bar, and the statuses.
-    test("a tap on another's circle opens the details", async ({ page }) => {
+    // Purpose (#1128, point 2; the summary since #1692, 97-P18): a player's tap on another's circle opens that character's summary: the name, the hit points and the statuses' rings.
+    test("a tap on another's circle opens their summary", async ({ page }) => {
       await openPlayersScene(page);
       await card(page).getByRole('button', { name: /^Ash, / }).click();
       const popUp = page.getByRole('dialog', { name: 'Ash' });
       await expect(popUp).toBeVisible();
-      await expect(popUp.locator('.hp-bar')).toHaveCount(1);
-      await expect(popUp.getByRole('heading', { name: 'Statuses' })).toBeVisible();
+      await expect(popUp.getByText('Hit points')).toBeVisible();
+      await expect(popUp.getByRole('group', { name: 'Statuses' }).getByRole('button').first()).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/1128-details-${size.width}-light.png` });

@@ -149,6 +149,13 @@
   gap: 0;
 }
 
+/* Big (another character's summary, 97-P18): the 84 px ring alone. */
+.status-ring--big {
+  inline-size: 84px;
+  min-block-size: 84px;
+  gap: 0;
+}
+
 /* Beside (one or two statuses, frame P2): the ring, then its name and the time left in words at its right. */
 .status-ring--beside {
   flex-direction: row;

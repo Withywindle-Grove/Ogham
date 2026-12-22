@@ -50,8 +50,7 @@
 //               tests/layout/gmHiddenFacts.spec.ts
 //   &presets=lost  River Rules' presets on a rules set Fen Rules wins (#842); &titled=1 River Rules' book named by its
 //               title (#842); tests/layout/ruleSourcesPictures.spec.ts
-//   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
-//   &lights=rule       Wren's rushlight lit, its type with the rule in its `notes` (pp-15, frames 64-B2 and 64-B4)
+//   &lights=several    two reed lamps beside Wren's rushlights (the Light tile's "Light which?")
 //   &lights=party|out|ten  the GM's Light tile's lights (GP5 #1389; frames 93-21 to 93-22b): see the block that builds them
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
 //               onto her six as well (his Add item, which joins the stack); `many` six things (the card's "and N
@@ -1137,9 +1136,6 @@ if (findsFlag) {
     return undone === null ? 'nothing to undo' : undone.ok ? 'ok' : undone.message;
   };
 }
-/** The rushlight's rule with &lights=rule (pp-15; invented). */
-const LIGHT_RULE_NOTES =
-  'Lights a 30-foot circle. Put down, it keeps burning; dropped in a fight, it goes out on 1–2 on a d6. Hung over the water from an [[item:eel-trap|eel trap]], it draws eels. A [[item:tinder-box|tinder box]] lights it.';
 // A light (M5 step 7, invented): River Rules' rushlight, used up when it burns out, and four of them in Wren's pack,
 // so Light lights one in one tap (key journey 5).
 world.tables.library_entries.push({
@@ -1156,14 +1152,10 @@ world.tables.library_entries.push({
     radius: '30 ft',
     warnAt: 1,
     consumed: true,
-    // &lights=rule (pp-15, 64-B2, 64-B4): the light type's rule, long enough to wrap on a phone, with one link mark to a
-    // thing the setting holds (it opens) and one to a thing it doesn't (its label in plain words).
-    ...(new URLSearchParams(window.location.search).get('lights') === 'rule' ? { notes: LIGHT_RULE_NOTES } : {}),
   },
 });
 line('line-rushlights', wren, 'Rushlights', { category: 'light', qty: 4, stack: 10, item_data: { lightTypeId: 'rushlight' } });
-// &lights=several (PL8's Light button, the local review): two reed lamps too, so the Light pop-up's Light opens
-// "Which light?".
+// &lights=several: two reed lamps too, so "Light which?" (97-P9) has two rows.
 if (new URLSearchParams(window.location.search).get('lights') === 'several') {
   world.tables.library_entries.push({
     id: 'entry-reed-lamp',
@@ -3121,10 +3113,6 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   if (new URLSearchParams(window.location.search).get('lights') === 'low') {
     await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 1200, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
-  // &lights=rule (pp-15): Wren's rushlight lit, so the Light pop-up names its type and says its rule.
-  if (new URLSearchParams(window.location.search).get('lights') === 'rule') {
-    await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
-  }
   // &caller=1 (sl-1, #914): Wren, Sam's, is the caller, so a player's Move on sends the ask; &caller=other: Ash is, so
   // Sam's tap names the caller (81-3 B; review of PR 1056, finding 4).
   const callerFlag = new URLSearchParams(window.location.search).get('caller');
@@ -3712,6 +3700,24 @@ if (new URLSearchParams(window.location.search).get('importFails') === '1') {
   const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
   (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
     name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+}
+
+// &notes=fail|elsewhere (#1692): each save of a player's Notes gets no answer; or the first one finds the page written on
+// another device since.
+const notesFlag = new URLSearchParams(window.location.search).get('notes');
+if (notesFlag === 'fail' || notesFlag === 'elsewhere') {
+  const real = world.db.rpc.bind(world.db) as unknown as (name: string, args: Record<string, unknown>) => PromiseLike<unknown>;
+  let written = false;
+  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: Record<string, unknown>) => {
+    if (name !== 'write_player_notes') return real(name, args);
+    if (notesFlag === 'elsewhere') {
+      if (!written) void real(name, { ...args, body: 'The reeve keeps two ledgers.' }).then(() => undefined);
+      written = true;
+      return real(name, args);
+    }
+    const failed = Object.assign(Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }), { setHeader: () => failed });
+    return failed;
+  };
 }
 
 // &dropped=1 with ?placePage=spots|spot (#969): the place page's reads of the pack's lines (their `identity`), tables and

@@ -59,6 +59,7 @@ import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import type { CharacterLightView } from './LightSection.tsx';
 import { MarchingOrder } from './MarchingOrder.tsx';
 import { registry } from './services.ts';
 import { usePhone } from './useWide.ts';
@@ -251,6 +252,7 @@ export function PartyGroups({
   errorLine = false,
   openTab,
   menuPlace = null,
+  light = null,
 }: {
   db: Db;
   user: CurrentUser;
@@ -282,6 +284,8 @@ export function PartyGroups({
   openTab?: (marcher: Marcher) => (() => void) | null;
   /** The players' Scene: where the page's ⋯ stands in the top row (97-P3); null where the row has a ⋯ of its own. */
   menuPlace?: HTMLElement | null;
+  /** The players' Scene: the character's own light, which the page's Light tile lights and puts out (SB17). */
+  light?: CharacterLightView | null;
 }) {
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
   const refusal = usePartRefusal();
@@ -805,6 +809,9 @@ export function PartyGroups({
             caller={callerId}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
+            ownLight={light}
+            // Only a player has Notes (scn-3): theirs, or in the GM's view of them that player's, to read.
+            notesOf={readAs !== undefined ? { player: readAs } : isGm(user, campaign.id) ? null : 'own'}
             onChanged={() => setVersion((v) => v + 1)}
           />
         }

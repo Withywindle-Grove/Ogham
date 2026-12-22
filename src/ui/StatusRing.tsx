@@ -181,7 +181,7 @@ export function StatusRing({ words, label, onOpen, layout = 'tile', ...look }: R
   const className = layout === 'tile' ? 'status-ring' : `status-ring status-ring--${layout}`;
   const inside = (
     <>
-      <StatusRingMark {...look} />
+      <StatusRingMark {...look} big={layout === 'big'} />
       {layout === 'tile' && (
         <>
           {name}
@@ -216,9 +216,10 @@ export function StatusRing({ words, label, onOpen, layout = 'tile', ...look }: R
  * with one or two statuses, dec-13 C2, frame P2: the name and the time left in words at the ring's right); `bare` (the
  * head with three or more, frame P1: the ring alone, its name and time in its label and on the tap); `named` (the
  * Player screen's head on a tablet and a PC, mpd-4, frames 89-D1, 89-D3: the ring over its name, never its time,
- * which stays in its label and on the tap).
+ * which stays in its label and on the tap); `big` (another character's summary, 97-P18: the 84 px ring alone, its name
+ * and time in its label and on the tap).
  */
-export type RingLayout = 'tile' | 'beside' | 'bare' | 'named';
+export type RingLayout = 'tile' | 'beside' | 'bare' | 'named' | 'big';
 
 /** The head's "+N" (dec-13 C2, frame P1): the statuses not in view, one tap away. */
 export function StatusRingMore({ count, onOpen }: { count: number; onOpen: () => void }) {

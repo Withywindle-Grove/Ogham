@@ -7,8 +7,8 @@
 // drags at once for both). Without a drag: "Edit marching order", a list with up and down (MarchingOrderList.tsx), whose
 // button here shows only with the keyboard's focus and to a screen reader; on the players' Scene it is the ⋯ menu's one
 // item instead (#1683; 97-P3), put in the top row (`menuPlace`).
-// A tap: a player's own circle opens their Player tab (`openTab`); any other opens the overview, the GM's too: it holds
-// the GM's + Status until that has another place (#1656's open question).
+// A tap: a player's own circle opens their Player tab (`openTab`); any other opens its summary (SB17, #1692). On the GM's
+// own Scene a tap opens the overview: it holds the GM's + Status until that has another place (#1656's open question).
 // Every move is shown at once and logged, its Undo in the log (92-7); one made from an old copy is refused, said, and the
 // latest shown. Per party group (DG14): one group's order (`group`; 1 is the party), with only its characters; in a split
 // party a player's own group has one line naming who is elsewhere, never where (`ownGroup`; PL6).
@@ -46,6 +46,7 @@ import { useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { CharacterOverview } from './CharacterOverview.tsx';
+import { CharacterSummary } from './CharacterSummary.tsx';
 import { MarchingOrderList } from './MarchingOrderList.tsx';
 import { PartyCircle, type CircleLight } from './PartyCircle.tsx';
 import { CallerBanner } from './CallerBanner.tsx';
@@ -412,7 +413,23 @@ export function MarchingOrder({
         />
       )}
 
-      {overview && (
+      {overview && !seesAsGm && (
+        <CharacterSummary
+          db={db}
+          user={user}
+          character={overview}
+          initials={initials.get(overview.id) ?? '?'}
+          isCaller={overview.id === caller}
+          setting={setting}
+          showHp={seesHp(overview)}
+          bonus={bonusOf(overview)}
+          book={statusBook}
+          refresh={logVersion + version}
+          onChanged={() => reread()}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {overview && seesAsGm && (
         <CharacterOverview
           db={db}
           user={user}
