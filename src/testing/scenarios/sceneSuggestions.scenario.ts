@@ -324,10 +324,10 @@ export const scenarios: Scenario[] = [
       const path = await send(ctx, 'playerA', t, pathOn(t.grid));
       const rest = await send(ctx, 'playerB', t, MORNING);
       for (const { what, type, left, act } of endings) {
-        expect(await ids(ctx, 'gm', t), `before ${what} (${ctx.side})`).toEqual([rest, path]);
         await act();
         expect(await readBy(ctx, t), `after ${what} (${ctx.side})`).toEqual(left ? { a: [rest], b: [rest], gm: [rest] } : { a: [], b: [], gm: [] });
         await ctx.undo('gm', await lineOf(ctx, t, type));
+        expect(await ids(ctx, 'gm', t), `given back after ${what} (${ctx.side})`).toEqual([rest, path]);
         // The two newest log lines, the Undo's and its move's, are still led by the move's own row.
         const lines = groupEntries((await logRead(ctx, 'gm', campaignId)).events).slice(0, 2);
         expect(lines.map((e) => e.main.targetTable), `the log after ${what} and its Undo (${ctx.side})`).not.toContain('scene_suggestions');
