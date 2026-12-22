@@ -1,6 +1,6 @@
 # Intent: the shared scenarios, started with hidden data
 
-Author: architecture pass 6, from Francis's rulings · Date: 2026-12-20 · Status: accepted (ap6-1, ap6-2, ap6-9; Francis: "Go with your choices", "Yes to each")
+Author: architecture pass 6, from Francis's rulings · Date: 2026-12-20 · Status: done (pull request 1534); accepted (ap6-1, ap6-2, ap6-9; Francis: "Go with your choices", "Yes to each")
 Source: the architecture review of 20 Dec 2026 (grimoire-notes `scratch/architecture-review-2026-12-20/architecture-review.html`, candidates 2 and 4). Ogham `main` at 5050f8e5. Ruling already in force: arch3-1 (`docs/intents/2026-12-06-arch-shared-scenarios.md`), held by ap5-15 until this pass.
 
 ## Francis's words

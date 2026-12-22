@@ -1,7 +1,6 @@
 # Intent: the performance loop
 
-Author: Francis · Date: 2026-12-06 · Status: draft (his words of 5 and 6 December 2026; compiled by the session that ran the review)
-
+Author: Francis · Date: 2026-12-06 · Status: done (pull request 736); his words of 5 and 6 December 2026; compiled by the session that ran the review
 ## Problem
 The app is slow at the table. A tap is followed by a long wait before anything happens. The GM and the players both feel it. It costs attention, which is the one thing the app is meant to save.
 

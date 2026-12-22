@@ -1,6 +1,6 @@
 # Intent: open from the device, and every tap at once (the 10x)
 
-Author: Francis · Date: 2026-12-09 · Status: accepted (his words of 9 December 2026; compiled by the speed-pass thread)
+Author: Francis · Date: 2026-12-09 · Status: done (pull requests 908, 1210), except start-up straight into the last campaign (#895); accepted (his words of 9 December 2026; compiled by the speed-pass thread)
 
 ## Problem
 Measured on 9 December with seven devices on the test project over the real network (grimoire-notes `scratch/performance-2026-12-09/notes.md`): opening a campaign takes 4.3 to 4.6 s on a player's device, and 1.3 to 1.7 s the second time; the GM's Next day shows after 1.4 to 1.9 s; another person's change reaches the other screens 2.6 to 5 s after the tap. One round trip to the database already costs about 0.13 s, so trimming requests cannot reach 10x. Where the app shows a tap at once (giving an item), the result is on screen in 0.05 s: that is the 10x, and today only three taps have it.

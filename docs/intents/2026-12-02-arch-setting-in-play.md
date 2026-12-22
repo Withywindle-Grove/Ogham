@@ -1,6 +1,6 @@
 # Intent: the setting in play, one module
 
-Author: architecture pass 2 (loop step 7), from Francis's rulings · Date: 2026-12-02 · Status: accepted (arch2-1, arch2-2, arch2-7, arch2-8, arch2-10, Francis: "yes")
+Author: architecture pass 2 (loop step 7), from Francis's rulings · Date: 2026-12-02 · Status: done (pull request 848); accepted (arch2-1, arch2-2, arch2-7, arch2-8, arch2-10, Francis: "yes")
 
 ## Problem
 The campaign's stacked, gated, patched setting is built in the app and handed out as raw arrays, and each reader searches it itself: "class by id" is written 22 times, "the pack on top wins" 37 times, the choices in play worked out 13 times. About 105 call sites. The rename fallback is called after each reader's own lookup (12 sites in 9 files). Separately, 17 raw `library_entries` reads in 8 files each cast the data and pick their own failed answer; only two lay the GM's hidden part over.

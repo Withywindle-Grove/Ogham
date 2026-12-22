@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { noteOwnRequest, ownWriteDone } from '../core/ownWrites.ts';
-import { CampaignLog, LogButton, useLogVersion } from './campaignLog.tsx';
+import { CampaignLog, LogButton, useHeardShares, useLogVersion } from './campaignLog.tsx';
 
 // The log itself is tested elsewhere; here it's a stand-in that can report an undo.
 vi.mock('./LogView.tsx', () => ({
@@ -22,6 +22,9 @@ vi.mock('./LogView.tsx', () => ({
     </section>
   ),
 }));
+
+// The kept setting rules are tested elsewhere (packTabOpen.test.tsx): here a return finds nothing moved in them.
+vi.mock('./campaignSetting.ts', async (actual) => ({ ...(await actual<typeof import('./campaignSetting.ts')>()), checkCampaignSetting: async () => false }));
 
 afterEach(() => {
   cleanup();
@@ -43,8 +46,9 @@ const db = {
         if (filter.table === 'events') listener = onNew;
         return channel;
       },
-      subscribe: () => {
+      subscribe: (onStatus?: (status: string) => void) => {
         if (listener) listeners.add(listener);
+        setTimeout(() => onStatus?.('SUBSCRIBED'), 100);
         return channel;
       },
       unsubscribe: () => listener && listeners.delete(listener),
@@ -155,6 +159,80 @@ describe('the Log button in the top row', () => {
       });
       expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Purpose (#1602; A12): a return fires up to three events; they reload the screen behind once, at once, and open the
+  // log's two channels afresh once. A return a minute later does so again, and an entry on the new channel is heard.
+  it('coming back to the app reloads once and listens afresh once, however many events it fires', () => {
+    vi.useFakeTimers();
+    const joined = vi.spyOn(db, 'channel');
+    try {
+      app();
+      expect(joined).toHaveBeenCalledTimes(2);
+      for (let back = 1; back <= 2; back += 1) {
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          window.dispatchEvent(new Event('focus'));
+          window.dispatchEvent(new Event('online'));
+        });
+        expect(screen.getByText(`Reloaded ${back} times`)).toBeTruthy();
+        act(() => {
+          vi.advanceTimersByTime(60_000);
+        });
+        expect(screen.getByText(`Reloaded ${back} times`)).toBeTruthy();
+        expect(joined).toHaveBeenCalledTimes(2 + 2 * back);
+        expect(listeners.size).toBe(1);
+      }
+      act(() => arrive());
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Reloaded 3 times')).toBeTruthy();
+    } finally {
+      joined.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  // Purpose (#1602; review of PR 1622, Important 1): an entry that arrives before the new channels are in is heard, and
+  // a line heard on both the old and the new channel (a share-out) is taken once.
+  it('hears an entry between a return and its new channels, and keeps a share-out heard twice once', () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const share = { new: { id: 'line-1', target_table: 'xp_shares', after: { id: 'share-1', actor_id: 'wren', given: 40 } } };
+    function Shares() {
+      return <p>{useHeardShares().length} shares</p>;
+    }
+    try {
+      render(
+        <CampaignLog db={db} user={user} campaignId="campaign-reedmouth">
+          <Screen />
+          <Shares />
+        </CampaignLog>,
+      );
+      act(() => void window.dispatchEvent(new Event('focus')));
+      expect(screen.getByText('Reloaded 1 times')).toBeTruthy();
+      // The rejoin waits (150 ms), then the new channels join (100 ms).
+      act(() => arrive());
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByText('Reloaded 2 times')).toBeTruthy();
+      // The new channels are in, and the old ones still open beside them: both hear the share-out.
+      expect(listeners.size).toBe(2);
+      act(() => {
+        for (const listener of listeners) listener(share);
+      });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(listeners.size).toBe(1);
+      expect(screen.getByText('Reloaded 3 times')).toBeTruthy();
+      expect(screen.getByText('1 shares')).toBeTruthy();
+    } finally {
+      vi.restoreAllMocks();
       vi.useRealTimers();
     }
   });

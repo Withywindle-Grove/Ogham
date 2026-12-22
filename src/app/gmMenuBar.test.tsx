@@ -21,10 +21,11 @@
 //      (sc-1; nfg-b4): never "Nothing waits for you.".
 //  11. With an ask and a character waiting, Notices counts both and opens its pop-up with the character's card.
 //  12. With an ask waiting but the players unread, Notices opens its pop-up saying "Still reading what waits.", as case 6.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
+import { comeBack } from '../testing/comeBack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { findRenameTap } from '../testing/gmBar.ts';
 import { openSections, openTab } from '../testing/playerTabs.ts';
@@ -159,12 +160,12 @@ describe("the GM's Menu bar", () => {
     await screen.findByRole('dialog', { name: 'Nothing waits for you.' });
     // A character arrives for approval; the GM's device reads again (here, coming back to the screen).
     const hollis = world.addCharacter(campaign, 'Hollis', { ownerId: sam, approval: 'pending' });
-    await act(async () => window.dispatchEvent(new Event('focus')));
+    await comeBack();
     await screen.findByRole('button', { name: 'Notices, 1 waiting' });
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
     // Approved elsewhere: the count is back to 0, and the pop-up stays shut.
     world.tables.actors.find((a) => a.id === hollis)!.approval = 'approved';
-    await act(async () => window.dispatchEvent(new Event('focus')));
+    await comeBack();
     await screen.findByRole('button', { name: 'Notices' });
     expect(screen.queryByRole('dialog', { name: 'Nothing waits for you.' })).toBeNull();
   });

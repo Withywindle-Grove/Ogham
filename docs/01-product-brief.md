@@ -1,6 +1,6 @@
 # 01 — Product Brief
 
-**Name:** the app (**Tome**, ruled 2026-11-07; earlier Nemeton, and Grimoire as the working title). Kept easy to change: the name never goes into database names, ids, code identifiers, the repo name or the pack format. The repo stays `grimoire`; the pack format ID stays `tabletop-pack`.
+**Name:** the app (**Tome**, ruled 2026-11-07; earlier Nemeton, and Grimoire as the working title). Kept easy to change: the name never goes into database names, ids, code identifiers, the repo name or the pack format. The repository is `Ogham`; the pack format ID stays `tabletop-pack`.
 
 ## Vision
 
@@ -36,21 +36,27 @@ Limit paperwork and distraction to maximize in-person play and conversation. Eve
 
 ## R1 (MVP) focus: player tracking and adventuring
 
-See `08-roadmap.md` for the full release plan. In short, R1 delivers:
-- Accounts, campaigns, GM and players, companies, titles (hats; Treasurer and Archivist carry powers)
-- Characters with GM-defined fields, portraits, XP awards and level thresholds, personal purses, inventory with containers, encumbrance (none, armour, coin **or** slot, chosen per campaign)
-- Character creation: **guided** from the rules pack, or **freeform** for tables without one.
-- Adventure mode and Downtime mode
-- Expeditions: rounds/turns/days, GM-defined time triggers, light sources, marching order
-- Combat tracker with statuses and stat blocks
-- Optional GM add-ins: monster disposition, surprise and encounter tables (data from rules packs, results entered by hand)
-- Party fund ledger, Split Loot, editable party charter
-- Voting mini-app
-- Fiat, campaign log with notes (simple/verbose), rollback
-- Content library (items, classes, rules, stat blocks) via upload and in-app editor
-- Hirelings, holdings, organizations and long-term projects with their full working (M9), designed in one full design session held after the 5 December play session (2026-11-24)
-- Scene tab: the shared view on every player's device and on an optional tablet or small monitor for the table; offline reading of sheets
-- In-app alerts; dictation for quick text
+The full release plan is `08-roadmap.md`; how each part behaves is `05-features.md`.
+
+**Built**
+- Accounts, campaigns, GM and players, parties (optional), invites
+- Characters with GM-defined fields and portraits; creation **guided** from the rules pack or **freeform**; XP, the party's XP, level-up and training
+- Inventory with containers, encumbrance (none, armour, coin **or** slot, chosen per campaign), personal purses, the Party Stash and dividing its coin
+- Magic: spells, memorising and praying, casting, patrons
+- Adventure mode and Downtime mode; expeditions: turns and days, reminders, light, weather, travel, camp and rest, marching order
+- Places, towns and dungeon maps, shown to the players as the GM reveals them; the Scene tab on every player's device (a spare tablet or small monitor can show it for the table)
+- Encounters up to the fight: surprise, distance, initiative, reaction; statuses
+- The campaign log with notes (simple and verbose), Undo, fiat
+- The Rules library: packs by upload, homebrew in the in-app editor
+- Messages, requests, and Notices for what waits on someone
+- Rules and the last-seen campaign readable offline
+
+**Planned in R1, not built**
+- Fights on a screen (the engine is built): tracker, damage, death, morale, escape
+- Party fund ledger, Split Loot, the party charter
+- Voting, and titles (hats; Treasurer and Archivist carry powers)
+- Hirelings, holdings, organizations and long-term projects with their full working, after one full design session
+- In-app alerts; changing things offline; dictation for quick text; exporting everything as JSON
 
 ## Out of scope for R1
 

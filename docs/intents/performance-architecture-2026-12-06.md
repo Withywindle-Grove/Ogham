@@ -1,7 +1,6 @@
 # Intent: a lasting fix for speed, seven people at the table
 
-Author: Francis · Date: 2026-12-06 · Status: draft (his words of 6 December 2026; compiled by the session that ran the performance review)
-
+Author: Francis · Date: 2026-12-06 · Status: done (pull requests 736, 908, 1208), except start-up straight into the last campaign (#895); his words of 6 December 2026; compiled by the session that ran the performance review
 ## Problem
 A live play test on 6 December could not be played: the app was too slow to use. The fixes of the same day (`docs/09-new/perf-*.md`) trim the waits of one device. They do not change why the app is slow with a full table: each screen part asks the database for its own rows, and asks again after every change by anyone.
 

@@ -6,8 +6,34 @@
 - Hours will vary week to week. The dates are a **forecast, not a contract**. They flex.
 - Each milestone has a Google Calendar date with alerts 1 week and 1 day before.
 - A weekly check-in (Sundays, 5:47pm ET) asks how many hours went in and what got done. If the plan drifts a week or more either way, it proposes new dates for every remaining milestone and moves them only after you say yes.
-- Each milestone ends with a **gate**: you try it, approve it, and it's committed before the next one starts.
-- **Gate workflow:** `.claude/README.md`, Gate workflow.
+- **No milestone gate runs any more** (Francis, 2026-12-22): each loop ends with his own check (sitting C), and no old gate walk is owed, M5b's included. A milestone's name stays as the name of a group of features, and the "Gate check" column is history.
+
+## Where we are
+
+The tables below are the plan of early November 2026. Since 27 November the work runs as loops (`CLAUDE.md`, The build loop), and no date here is a promise.
+
+| On `main` | Specs (`docs/specs/`) |
+|---|---|
+| Creation and packs: supplements, setting rules, switches, the pack creation skill | `creation-loop`, `creation-entry-format`, `supplement-*`, `setting-format`, `setting-switches`, `setting-in-play`, `adventure-format`, `place-words`, `update-at-scale`, `pack-creation-skill` |
+| Characters: the Player tab, party XP, training, level-up | `player-sitting`, `player-feedback`, `player-pack-loop`, `level-up-loop` |
+| Magic: cantrips, read and cast, memorise and pray | `magic-loop`, `magic-tab-read-and-cast`, `magic-tab-memorise-and-pray` |
+| Pack: one carried load, lists and rules, make, give and reveal | `carrier-load`, `keep-pack-gaps`, `pack-tab-lists-and-rules`, `pack-tab-make-give-reveal` |
+| Scene: encounters, notices, the GM's place page | `scene-pack`, `scene-loop`, `encounter-loop`, `encounter-loop-b`, `encounter-steps`, `notices-for-the-gm`, `gm-place-page` |
+| Dungeon: turns, maps, the clock, light | `dungeon-turn`, `dungeon-maps`, `clock-step-plan`, `light-speed-charge` |
+| Town: asking and buying, the town's places | `town-ask-buy`, `town-rest` |
+| Speed, look and fixes | `performance-store`, `speed-batch`, `speed-table`, `device-copy`, `look-of-the-app`, `popups-wide`, `fixes-loop*`, `undo-module`, `log-words-*`, `shared-scenarios` |
+
+| Not on `main` | Where |
+|---|---|
+| Paused until the new Scene is live: the town and settlement redesign (scn-5) | `specs/town-settlement.md` (#1136) |
+| Paused until the new Scene is live, then new pictures on its encounter panel: monsters at the table | `specs/monsters-at-the-table.md` (#576) |
+| Not built: spell books and spell effects on the Magic tab; encumbrance and item condition on the Pack tab | `specs/magic-tab-spell-books.md`, `magic-tab-spell-effects.md`, `pack-tab-encumbrance.md`, `pack-tab-item-condition.md` |
+| Not built: the caller's path on the dungeon map | #961 |
+| Not built: start-up straight into the last campaign | #895 |
+| Planned, not built: the new Scene and its pack format | `specs/scene-build.md`, `specs/scene-advance.md`, `specs/pack-format-for-the-scene.md` |
+| Not built: the fight screens (below), money (M7b), titles and votes (M8) | the rows below |
+
+Table test 1 is replaced by live play sessions (`09b`, 2026-11-11); its plan is history (`archive/table-test-1.md`).
 
 ## R0 — Foundations: passed 2026-10-18
 
@@ -33,8 +59,8 @@ The app shell, the tokens, the approved R1 mockups and the checks. Its checklist
 | M9 | **Hirelings, holdings, organizations and projects — the complete design, built once, in slices by play need** (ruled 2026-11-04: retainers in play first — hire, contract terms, wages due, shares, loyalty and morale, death and replacement — then downtime's wages, loyalty and projects, then holdings and strongholds and organizations when a character founds one; animals and vehicles as carriers are designed and built here (ha-3: mounts and pack animals with the retainers slice, carts when a party buys one; boats stay with water travel); scope is what the settings' books say; R2's deep items fold in here; a **design session with a paper test after the M5b gate and before M7b**, so money knows about payroll and income; no basic version first: dates aren't the constraint and a basic version would be built twice). Retainers join Award XP's Who shares with the pack's `xp.retainerShare` (2026-10-29), downtime threads, Scene modes, (handouts and maps moved to M8b); offline sheets, dictation; retainer warnings and the loyalty reminder switch on; log filters and search in the full log (from the top row) **The GM offline queue** (ruled 2026-10-25): replay with recalculation, each command carrying its clock time, the "GM was offline N min · N turns caught up" line, one GM device queuing at a time, "GM offline · time paused" for players, the read-only second GM device, undo once synced, the cache cleared on sign-out (fallback: only Next turn, checks and reminders queue). **Rulings (small version)** (2026-10-28; 05 Log): "Note a ruling" in the GM's ⋯ menu, "Keep as a ruling" on any note, a Rulings filter in the log, and **Export rulings** (Markdown for the converter skill). | Jan 10, 2027 | Scene tab on a tablet; sheet readable in airplane mode |
 | M10 | Hardening: permissions audit, JSON export, keep-alive ping, bug fixing, deploy, group accounts; uptime alert (backups, error reporting and visibility tests already in place from Pre-test hardening; M10 re-checks them) ◈ "Sign out other devices" for a lost device (2026-10-25). | Jan 17, 2027 | Every player logs in on their own device |
 | Pre-test hardening | Nightly automatic database backup with one practice restore, error reporting (crash reports plus a "report a problem" button), automated visibility tests run as each role (no other players' purses, monster HP, GM notes or other campaigns), one-time wipe script that takes a backup first | Set at check-in | Practice restore succeeds; visibility tests pass; wipe script tested on grimoire-test |
-| Table test 1 | Whole group plays one real session with the app, after M8b; the session runs the chosen published adventure from its private pack; plan in docs/table-test-1.md. Prep: revisit the site address (rename on Vercel, a subdomain, or a bought domain) before players install the app | Sat Jan 23, 2027 | Passes the criteria in docs/table-test-1.md |
-| — | R1 complete: two real play-test sessions (from table test 1), feedback, R2 priorities | Jan 31, 2027 | Group prefers it to the old method |
+| Table test 1 | Replaced by live play sessions (`09b`, 2026-11-11); the old plan: [archive/table-test-1.md](archive/table-test-1.md). Still to do before players install the app: revisit the site address | — | — |
+| — | R1 complete: two real play-test sessions (live play sessions), feedback, R2 priorities | Jan 31, 2027 | Group prefers it to the old method |
 
 **Also in R1 (skill only, no app change):** **Homebrew from a request** (scope added 2026-10-30): the pack creation skill also makes small homebrew packs from a GM's plain request, asking the follow-up questions that matter, for the many small changes made between sessions ([`.claude/skills/pack-creation/SKILL.md`](../.claude/skills/pack-creation/SKILL.md#1-intake), Intake, Other sources). The in-app guided version stays in R2 (Guided pack conversion).
 
@@ -52,11 +78,11 @@ There's no scope freeze. Any new feature or change to an approved design gets a 
 > **Recommendation:** [Now / Later / R2 / Drop] because …
 > **Options:** A Now · B Later · C R2 · D Drop
 
-Rules of thumb: touches foundations (data model, permissions, event log, pack format) → usually cheaper now · screen or layout only → usually fine later · changes what the table test can measure → lean before the test · pushes back the next gate by more than a week → flag it and offer a smaller version · rare at the table → lean later.
+Rules of thumb: touches foundations (data model, permissions, event log, pack format) → usually cheaper now · screen or layout only → usually fine later · changes what live play can show → lean before the next session · pushes back the next loop by more than a week → flag it and offer a smaller version · rare at the table → lean later.
 
 **Silent choices (standing rule, 2026-10-31).** Where the rulings are silent and an agent had to choose, a choice that is already built and harmless counts as ruled unless Francis objects at the gate. The agent lists each such choice in its status report (and the plan's ⚑ list says "chosen: …"), so they are reviewed in one place, not one by one.
 
-Technical checks (no change to behaviour or screens) are ruled in Claude Code. Anything that would change 05, 06 or 08 goes to the design Project. Every ruling is logged in 09 with a "Scope:" prefix.
+Technical checks (no change to behaviour or screens) are ruled in Claude Code. Anything that would change 05, 06 or 08 goes to a `designer` session. Every ruling is logged in 09 with a "Scope:" prefix.
 
 ## App sweep
 
@@ -64,15 +90,15 @@ Technical checks (no change to behaviour or screens) are ruled in Claude Code. A
 
 ## Style release
 
-**Style release** (timing ruled 2026-11-04, in two steps: a **token pass** before table test 1, late Nov / Dec, between milestones after the M5b gate — type scale, colour pairs with contrast checked, surfaces, spacing, all through 06's tokens, one builder PR plus the gallery pictures re-approved once; the **full release** below after the table test, together with the name question, so renaming and restyling land in one move; the style session's method: collect the gallery and ~10 real screens light/dark on iPad and 375 px → a direction board → one side-by-side token mockup → a look on the iPad with Francis → the ruling): a carved, earthy, primordial look across the app; final symbol family; dictionary-entry loading screen explaining the app's name (currently Nemeton); Folio's structure kept; Ogham's sayings on the loading screen. Direction: the app as a threshold to the spirit or fae realm; dawn (light) and dusk (dark) themes; an 'Ember sky' sunset gradient accent used sparingly (plum 6E3B5E · rose-red C2566A · coral E9845F · amber F2A65A · gold F7D58B, tuned for contrast in the release); gold for Ogham and memory; calm ink and parchment elsewhere; one lightly carved mark family (Nemeton in ogham around a simple oak leaf as the main mark; Ogham's notched stem; grove of four trees around a fire with a gradient flame; etched stem); nothing that pulls eyes from the table. Full brief is in the design Project (style-direction-brief).
+**Style release** (timing ruled 2026-11-04, in two steps: a **token pass** before table test 1 (replaced by live play sessions), late Nov / Dec, between milestones after the M5b gate — type scale, colour pairs with contrast checked, surfaces, spacing, all through 06's tokens, one builder PR plus the gallery pictures re-approved once; the **full release** below after the table test, together with the name question, so renaming and restyling land in one move; the style session's method: collect the gallery and ~10 real screens light/dark on iPad and 375 px → a direction board → one side-by-side token mockup → a look on the iPad with Francis → the ruling): a carved, earthy, primordial look across the app; final symbol family; dictionary-entry loading screen explaining the app's name (Tome, `src/brand.ts`); Folio's structure kept; Ogham's sayings on the loading screen. Direction: the app as a threshold to the spirit or fae realm; dawn (light) and dusk (dark) themes; an 'Ember sky' sunset gradient accent used sparingly (plum 6E3B5E · rose-red C2566A · coral E9845F · amber F2A65A · gold F7D58B, tuned for contrast in the release); gold for Ogham and memory; calm ink and parchment elsewhere; one lightly carved mark family (Nemeton in ogham around a simple oak leaf as the main mark; Ogham's notched stem; grove of four trees around a fire with a gradient flame; etched stem); nothing that pulls eyes from the table. Full brief is in the design Project (style-direction-brief).
 
 ## R2 — Retainers, holdings and downtime (target Feb 21, 2027, tentative)
 
-The early follow-up release.
-- **Headline: Dungeon navigation**: the players' map-tap navigation and fog; the model (rooms, exits, doors with states, position) and the GM-side move are M8b's (ha-4) (2026-10-28)
-- **Priority: Mix and match**: setting packs that require each other (`meta.requires`), and rules patches (11 G-22, G-06; 2026-10-28)
+The early follow-up release. In R2 to "Later / maybe", **Built** marks what `main` already has.
+- **Headline: Dungeon navigation**: the players' map-tap navigation and fog; the model (rooms, exits, doors with states, position) and the GM-side move are M8b's (ha-4) (2026-10-28) **Built in part:** the players' map and fog, and the GM moving the party by tapping it (`party.step`, GM only). Players moving the party, and the caller's path (#961): not built.
+- **Priority: Mix and match**: setting packs that require each other (`meta.requires`), and rules patches (11 G-22, G-06; 2026-10-28) **Built:** `meta.requires` is read and a pack patches the entries of another, rules sets included (`src/modules/library/ruleGroups.ts`, `patchPath.ts`).
 - **Guided pack conversion**: a flow covering the three survey questions → tailored instructions to copy into your own AI → upload, check and a plain fix list → import (the app does no AI work; a design session comes first) (2026-10-28)
-- **From the zine survey, format already in 07** (ruled 2026-11-01): item materials (G-51), point-buy skills (G-66), item-count encumbrance (G-67); body parts with their own hit points on the fight screen (G-59, with G-02)
+- **From the zine survey, format already in 07** (ruled 2026-11-01): item materials (G-51), point-buy skills (G-66), item-count encumbrance (G-67); body parts with their own hit points on the fight screen (G-59, with G-02) **Built:** point-buy skills only (`src/modules/characters/expertise.ts`).
 - ~~Animals and vehicles as carriers~~ **designed and built with M9's hirelings (ha-3)**: animals a subcategory of hirelings, vehicles their own category, carriers on the Pack's "Other" section (ruled 2026-10-24)
 - ~~Hirelings and followers in depth~~ **moved to M9 (2026-11-04): built complete there**; R2 keeps only what the books don't have (a domain economy beyond the settings' rules, if ever)
 - ~~Holdings and strongholds~~ **moved to M9 (2026-11-04)** as the books describe them; domain extras beyond the books stay R2
@@ -83,16 +109,16 @@ The early follow-up release.
 - Downtime progress tracking (weeks, counters, clocks, costs over time): **moved to R1** (M7, dt-19); R2 keeps the per-character calendar
 - Downtime actions catalog (from packs), downtime calendar per character
 - Multi-class screens (the data model already supports it)
-- Treasure-type rolling helper and encounter XP totals
+- Treasure-type rolling helper and encounter XP totals **Built in part:** foes' XP is summed when an encounter card closes (`src/modules/characters/foesXp.ts`); no treasure rolling.
 - ~~"Acts last" flag and heal-per-round statuses~~ **M6's engine hooks (ha-2)**; R2 keeps regeneration's "rises again unless killed a certain way"
 - Level drain action (reverses a level-up) and "Lose a level" (GM; reverses a level-up using pack data and the pack's levelLoss rule, Use/Keep for edited values, logged and undoable; moved from M7, 2026-10-28), subdual damage counter
-- GM-rolled skills (pack flag; player sees "GM rolls", optionally with the chance; GM console shows real numbers)
+- GM-rolled skills (pack flag; player sees "GM rolls", optionally with the chance; GM console shows real numbers) **Built:** the pack's `gmRolls` (`src/modules/characters/play.ts`), said on the skill sheet.
 - ~~Automatic initiative modifiers (DEX, race) in individual mode~~ **M6's engine hook (ha-2)**
 - Pictures in GM messages; maps-and-pictures strip in the Explore location panel
 - Tapping hexes on a map (an image's `gridOverlay`; S17, 2026-10-25)
 - New rule-hook kinds, only as needs appear
 - Players propose packs from their library to the GM (preview, attach or decline)
-- Traps, puzzles, door states (stuck, locked, spiked) and room treasure as structured things, at the latest (narrative GM notes in R1; ruled 2026-10-30, DG13)
+- Traps, puzzles, door states (stuck, locked, spiked) and room treasure as structured things, at the latest (narrative GM notes in R1; ruled 2026-10-30, DG13) **Built in part:** door states (`door.setState`) and traps (`src/app/TrapCard.tsx`); puzzles not built.
 - Verbatim rules text the owner pastes into private packs (`rulesText`, shown behind "Full text ›"; packs flagged `meta.containsBookText` and never sent to other accounts)
 
 ## R3 — World and table (target Mar 21, 2027, tentative)
@@ -103,7 +129,7 @@ The early follow-up release.
 - Email notifications
 - Multi-GM support (West Marches style)
 - Optional fixed voice command grammar (no AI)
-- Automatic light/dark theme (device setting or ambient light)
+- Automatic light/dark theme (device setting or ambient light) **Built in part:** the app follows the device's setting (`src/ui/tokens.css`); no ambient light.
 - Player-to-player messages and notes hidden from the GM (optional per campaign)
 - A sign suggested from a character's birthday (`derivedFrom: "birthday"`, from the calendar; CS-1, 2026-10-25)
 - Accessibility mode (per person, Off by default): Move up / Move down in action sheets, alternatives to gestures, larger targets (ruled 2026-10-25)
@@ -123,7 +149,7 @@ Accounted for in the architecture now; not built until R1–R3 are stable.
 - ◈ Parallel expeditions (West Marches style): several groups out at once, each with its own clock (2026-10-25)
 - Grid-based combat (low priority; dungeon navigation comes first, in R2)
 - Players enter damage to foes (removed from M6 by the fight dry run, 2026-10-29; the GM records damage to foes, players tap a target)
-- Activities in turn modes with "Act…" (X-2 for turn modes; moved out of M5 by the dungeon dry run, 2026-10-30, DG12): the GM narrates from the GM screen meanwhile
+- Activities in turn modes with "Act…" (X-2 for turn modes; moved out of M5 by the dungeon dry run, 2026-10-30, DG12): the GM narrates from the GM screen meanwhile **Built in part:** a player chooses an action for the turn (`turnAction.set`, `src/app/PlayerTurnActions.tsx`).
 - Separate clocks per group of a split party (2026-10-30, DG14; R1 keeps one clock for every group)
 - Generating shop stock automatically from a setting's random tables (2026-10-30, settlement dry run, ST13; R1 has the GM answer each buying request)
 - Repair of a damaged item as a town service (2026-11-01, G-52: the damaged state itself is a condition on the item)
@@ -142,11 +168,11 @@ Accounted for in the architecture now; not built until R1–R3 are stable.
   - The character file (G-245): its own loop
   - Gear rules by the user, one worn item of a kind, a carrier by count and kind, unread item fields, a weapon that fails (G-275, G-279, G-280, G-246, G-264; #596 4 Dec items 5, 8, 10): a later gear loop
   - Setting items with no slot figure: the Pack Creator
-- **The magic loop** (`design/rulings/magic-loop-a-2026-12-05.md`, `specs/magic-loop.md`, page 68): after the creation, encounter and player and pack loops, before the fixes loop. Cantrips after creation, always ready or prepared as the pack's `known.memorise` says (G-49), a trait's powers at the pick step (G-213), a cast that starts a light (G-113), and the pack checker's warnings on a missing `memorise` and the old trait-entry spell form (mg-8, mg-13). The level-up's cantrip pick goes to the level-up loop (mg-11)
-- **The fixes loop** (2026-12-05; `intents/fixes-loop-2026-12-05.md`, `design/rulings/fixes-loop-a-2026-12-05.md`): its contents are the ten items of Francis's feedback of 5 December and nothing older: the faults first, then the visible items (sitting A held 2026-12-05, fxl-1 to fxl-9 ruled, page 67 approved), then its spec (`specs/fixes-loop.md`, written 2026-12-05; its build waits for the magic loop's)
-- **The slow-taps review loop** (his item 2: "Slow taps is its own loop and is a comprehensive review"): after the fixes loop and before loop B (the encounter loop's second half, enc-9)
-- **The older fixes list** (pp-19, enc-9): items 3, 6, 7, 71 and 59 of the gap list are in fixes loop 2 (fx2-1, below); item 77 was already done (07, ZS-T3); item 8 is parked to a later loop (fx2-13)
-- **Fixes loop 2** (2026-12-07; `intents/fixes-loop-2-2026-12-07.md`, `design/rulings/fixes-loop-2-a-2026-12-07.md`, page 72): after the performance loop. Francis's feedback of 6 December (items 1 to 6, 7a, 8 to 12, 15, 16, 19 to 21), #715, #716 and the older fixes G3, G6, G7, G59, G71
+- **The magic loop** (`design/rulings/magic-loop-a-2026-12-05.md`, `specs/magic-loop.md`, page 68): after the creation, encounter and player and pack loops, before the fixes loop. Cantrips after creation, always ready or prepared as the pack's `known.memorise` says (G-49), a trait's powers at the pick step (G-213), a cast that starts a light (G-113), and the pack checker's warnings on a missing `memorise` and the old trait-entry spell form (mg-8, mg-13). The level-up's cantrip pick goes to the level-up loop (mg-11) **Built** (#670).
+- **The fixes loop** (2026-12-05; `intents/fixes-loop-2026-12-05.md`, `design/rulings/fixes-loop-a-2026-12-05.md`): its contents are the ten items of Francis's feedback of 5 December and nothing older: the faults first, then the visible items (sitting A held 2026-12-05, fxl-1 to fxl-9 ruled, page 67 approved), then its spec (`specs/fixes-loop.md`, written 2026-12-05; its build waits for the magic loop's) **Built** (#671).
+- **The slow-taps review loop** (his item 2: "Slow taps is its own loop and is a comprehensive review"): after the fixes loop and before loop B (the encounter loop's second half, enc-9) **Built**, as the performance loop (`specs/performance-store.md`).
+- **The older fixes list** (pp-19, enc-9): items 3, 6, 7, 71 and 59 of the gap list are in fixes loop 2 (fx2-1, below); item 77 was already done (07, ZS-T3); item 8 is parked to a later loop (fx2-13) **Built** in fixes loop 2 (#764), item 8 apart.
+- **Fixes loop 2** (2026-12-07; `intents/fixes-loop-2-2026-12-07.md`, `design/rulings/fixes-loop-2-a-2026-12-07.md`, page 72): after the performance loop. Francis's feedback of 6 December (items 1 to 6, 7a, 8 to 12, 15, 16, 19 to 21), #715, #716 and the older fixes G3, G6, G7, G59, G71 **Built** (#764).
 - **After fixes loop 2** (fx2-4, fx2-12, fx2-13), each its own loop, order not set: every spell open to a character in book format and the books' quick reference tables, two items in the ⋯ menu, together (his items 14, as redefined, and 18); a review of what the Player tab shows (item 13); of what the Magic tab shows; of what the Pack tab shows; a roll marked on an ability (7b, the pack format) and a follow-up option shown under its parent (gap list 8). The sweep of the newest pack's abilities, traits and skills (7c) runs once the book format is merged
 - Edit matrix rows in the app (2026-10-30; the in-app editor changes only a matrix's name, die and notes). Workaround: export the pack, then fix the rows with the converter
 - **Generators (Francis, 2026-11-01; parked, release to be set at the prep-space design session before M8b):** GM prep tools that roll and assemble from the packs' own tables, never inventing content — an **NPC and monster creator** (from the setting's stat blocks and behaviour overlays, e.g. monster-overlay), a **treasure, trap and puzzle generator**, a **dungeon room generator**, a **hex generator**, a **town generator**. Each writes into the campaign's homebrew (prep space, 05) so the GM can edit the result. **Ruled 2026-11-01: downtime and prep first; use at the table comes later.** The town/downtime generator is first in line; its source material is the zine-compendium pack (town services, hiring retainers, inns and taverns).
