@@ -1,4 +1,4 @@
-// The pack checker's notes on the new Scene's pack format (spec pack-format-for-the-scene, PF1 to PF7), gathered in one
+// The pack checker's notes on the new Scene's pack format (spec pack-format-for-the-scene, PF1 to PF7, PF10), gathered in one
 // place so scripts/check-pack.mjs, which stays at 400 lines (cs-10), calls this module once per file and once per
 // stack: a later row adds its own module's notes to `sceneFormatNotes` (and to `printSceneStack` when a stack shows
 // more), never another call in check-pack.mjs. Also the checker's arguments: `--stack` and `--previous <file>` (PF1:
@@ -11,6 +11,7 @@ import { levelNotes } from './pack-levels.mjs';
 import { magicRowNotes } from './pack-magic-rows.mjs';
 import { packPaths } from './pack-paths.mjs';
 import { pictureNotes } from './pack-pf6-pictures.mjs';
+import { hazardRowNotes } from './pack-pf10-hazard-row.mjs';
 import { hookRumourNotes } from './pack-pf7-hooks-rumours.mjs';
 import { waysStacksGearNotes } from './pack-ways-stacks-gear.mjs';
 
@@ -24,6 +25,7 @@ export function sceneFormatNotes(file, { stacked = false, previous = null, pictu
     ...magicRowNotes(file), // PF5
     ...pictureNotes(file, { picture }), // PF6: a creature's or a person's picture; `picture`, a bundle's reader
     ...hookRumourNotes(file), // PF7
+    ...hazardRowNotes(file), // PF10: a hazard's row
   ];
 }
 
