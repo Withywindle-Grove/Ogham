@@ -71,9 +71,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // Back to the Scene's Light fact once a light is lit (P10 audit 1): the fact, a button, never a field. And after
   // "Got it" puts a players' revealed card away (sf-7b): the next revealed card's "Got it", a button, never a field.
   '/src/app/SceneTime.tsx': 2,
-  // After a send that leaves things (Francis picked A, 24 Nov), the hoard's first row not sent, a button, never a field.
-  // (Back to the hoard's piece as its sheet closes is the Dialog's own rule now.)
-  '/src/app/HoardSheet.tsx': 1,
+  // After a give that leaves things (Francis picked A, 24 Nov; #1672), the hand that took the given row's place, a
+  // button, never a field. (Back to the hoard's piece as its sheet closes is the Dialog's own rule now.)
+  '/src/app/TreasureHere.tsx': 1,
   // After a person's coin leaves her list (EB4, #801; page 74, finding 11): the row after it, else "Edit the piece's
   // words"; both buttons, never a field.
   '/src/app/PersonSheetView.tsx': 1,

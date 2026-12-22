@@ -270,6 +270,7 @@ export function Dialog({
   readingAction,
   plainTitle = false,
   largeTitle = false,
+  firstRow,
   backTo,
   onLeave,
 }: {
@@ -361,6 +362,11 @@ export function Dialog({
    * you read across (Magic rules, Spell lists).
    */
   largeTitle?: boolean;
+  /**
+   * Variant **No title** (Francis, 2026-12-22; #1745): the sheet's own first row in the title's place, the ✕ at its
+   * right, for a sheet whose title would only repeat what was tapped. `label` still names it for a screen reader.
+   */
+  firstRow?: ReactNode;
   /**
    * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
    * a run carries a quiet Back (the back icon, then the word; #1133 R3-52) at its head's left, spoken "Back to <step>": it goes back a step inside the run
@@ -563,7 +569,11 @@ export function Dialog({
               </button>
             )
           )}
-          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
+          {firstRow !== undefined ? (
+            <div className="dialog__first-row">{firstRow}</div>
+          ) : (
+            <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
+          )}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}

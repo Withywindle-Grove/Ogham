@@ -154,7 +154,7 @@ for (const size of SIZES) {
     });
 
     // C-23 (the charges roll), C-30 (the wear warning: the item sheet opens this same card, and no layout state reaches
-    // one), C-65 (Send to with no character), C-29 (the notices' Next): sheets no other scene opens, drawn alone
+    // one), C-65 (the Give sheet with no character), C-29 (the notices' Next): sheets no other scene opens, drawn alone
     // (`?la1133c=`). The roll prompt's pair and the wear warning's ways out are one button group with
     // Even rows (#1133 rule 3).
     test('the charges roll: Save and Cancel, one group with their icons', async ({ page }) => {
@@ -180,11 +180,11 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    test('Send to with no character: one sentence', async ({ page }) => {
+    test('the Give sheet with no character: one sentence', async ({ page }) => {
       await page.goto('/layout.html?la1133c=sendto');
-      const dialog = page.getByRole('dialog', { name: 'Send to' });
+      const dialog = page.getByRole('dialog', { name: 'Give the silver ring' });
       await expect(dialog.getByText('No character can take it yet.')).toBeVisible();
-      await expect(dialog.getByText(/party stash/)).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: 'Send to party stash' })).toBeVisible();
       await settled(page, 'send to');
       await page.screenshot({ path: shot('send-to-empty', size.width) });
       expect(await layoutProblems(page)).toEqual([]);

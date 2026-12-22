@@ -1,0 +1,7 @@
+- 2026-12-22 — [ui] How many stands at the top of the Give sheet, typed or stepped, and is not a step before it; the title counts along — 97-G27 draws one sheet, and a step before it would cost a tap (scene-build SB9, #1672)
+- 2026-12-22 — [ui] Nobody is chosen when the Give sheet opens, unless this device remembers who last got that kind of thing; Give with nobody chosen says "Choose who gets it." — a wrong first name would send treasure to the wrong pack in one tap (#1672)
+- 2026-12-22 — [ui] Give on any Treasure piece opens the one list of the whole place, not that piece's hoard alone — the frame shows one list, and two Gives side by side would else open two different ones (97-G28, #1672)
+- 2026-12-22 — [ui] The rows of what was sent (with Take it back) and "Edit the piece's words" stand under the boxes of Treasure here, though the frame draws neither — both were in the sheet it replaces, and neither has another place yet (#1672)
+- 2026-12-22 — [ui] Someone else takes one treasure at a time: Send all from a person's sheet does not offer it — each gift outside the party is its own change with its own Undo (#1672, #1732)
+- 2026-12-22 — [ui] Drop and Move keep the stacked foot of page 96; only Give takes page 97's pair of buttons, with no Not now — page 97 is the newer approval and draws Give alone (#1672)
+- 2026-12-22 — [tech] The words and sends of giving a person's things moved from `personHolds.ts` to `personGive.ts`, and the toasts of both givers to `giveToasts.tsx` — both files had passed 400 lines (cs-10, #1672)

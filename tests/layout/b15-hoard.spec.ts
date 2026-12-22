@@ -4,12 +4,12 @@
 // under test-results/layout-screens/b15-*.png, to be set beside the approved frame. Purposes, in plain words:
 //   HM1. The GM's place card at the wreck shows the Strongbox in the book's words with Give that opens it (fxl-1; page
 //        67, 67-2 A: Give where its arrow stood), and the Lantern of the Drowned as its own piece, both hidden.
-//   HM2. A tap on the Strongbox's Give opens its hoard: the book's line, a row a thing with its count (coin a row like
-//        any other), Send all.
+//   HM2. A tap on the Strongbox's Give opens Treasure here (#1672): a box a thing with its count (coin a box like any
+//        other), Send all to party stash. How it looks: giveSheet1672.spec.ts.
 //   HM3. Once the hoard is sent to Wren, the GM's eye on the lantern's piece shows it and says so in a toast.
 //   HM4. Wren's player, once the piece is shown, reads the lantern by its real name on the Pack and in its sheet.
-//   HM5. The hoard after everything is sent (to Wren, Ash and the party stash): each row says where it went, and Send
-//        all is gone.
+//   HM5. The list after everything is sent (to Wren, Ash and the party stash): a line a send says where it went, and Send
+//        all to party stash is gone.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px (layoutProblems).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -24,6 +24,7 @@ const NAME = 'Lantern of the Drowned';
 /** The Strongbox's Give while something is left (fxl-1), and its arrow once everything is sent. */
 const GIVE = 'Strongbox: give its things';
 const SENT = 'Strongbox: sent. Open it';
+const SEND_ALL = 'Send all to party stash';
 
 async function open(page: Page, scheme: 'light' | 'dark', who: 'gm' | 'player', b15: '' | 'sent' | 'shown') {
   await page.emulateMedia({ colorScheme: scheme });
@@ -59,21 +60,13 @@ for (const size of SIZES) {
         await shot(page, 'hm1', size.width, scheme, truth);
       });
 
-      // Purpose: HM2, the hoard's sheet: its things with their counts and one Send all.
-      test('HM2: a tap on the Strongbox opens its hoard with counts and Send all', async ({ page }) => {
+      // Purpose: HM2, the Strongbox's things with their counts, and one Send all.
+      test('HM2: a tap on the Strongbox opens its things with counts and Send all', async ({ page }) => {
         await openCard(page, scheme, '');
         await page.getByRole('button', { name: GIVE }).click();
-        await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
-        await expect(page.getByText('240 herons', { exact: true })).toBeVisible();
-        await expect(page.getByText('Moon opals ×2')).toBeVisible();
-        await expect(page.getByText('Swords ×4')).toBeVisible();
-        await expect(page.getByText('Daggers ×5')).toBeVisible();
-        // Each thing's name in the book's bold, the edit row's words in the plain weight (⚑ 5 of #158, B, 28 Nov; FD5).
-        const weight = (words: string) => page.getByText(words, { exact: true }).evaluate((el) => Number(getComputedStyle(el).fontWeight));
-        for (const words of ['240 herons', 'Moon opals ×2', 'Swords ×4']) expect(await weight(words)).toBe(700);
-        expect(await weight("Edit the piece's words")).toBe(400);
+        await expect(page.getByRole('button', { name: SEND_ALL })).toBeVisible();
+        await expect(page.locator('.treasure-row__name')).toHaveText(['240 herons', '2 moon opals', '4 swords', '5 daggers', 'Hooded lantern']);
         expect(await layoutProblems(page)).toEqual([]);
-        await shot(page, 'hm2', size.width, scheme);
       });
 
       // Purpose: HM3, the GM's eye on the lantern's piece, after the hoard went to Wren, shows it with a toast.
@@ -103,16 +96,17 @@ for (const size of SIZES) {
         await shot(page, 'hm4-sheet', size.width, scheme);
       });
 
-      // Purpose: HM5, the hoard after everything was sent: each row says where it went, and there is no Send all.
-      test('HM5: the hoard once all is sent says where each thing went', async ({ page }) => {
+      // Purpose: HM5, the list after everything was sent: each send says where it went, and there is no Send all.
+      test('HM5: the list once all is sent says where each thing went', async ({ page }) => {
         await openCard(page, scheme, 'sent');
         // fxl-1: everything sent, the Strongbox's arrow is back in Give's place and opens it.
         await expect(page.getByRole('button', { name: GIVE })).toHaveCount(0);
         await page.getByRole('button', { name: SENT }).click();
-        await expect(page.getByText(/Sent to Wren of the Lantern Wardens/).first()).toBeVisible();
-        await expect(page.getByText('Sent to Ash').first()).toBeVisible();
-        await expect(page.getByText('In the party stash').first()).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Send all' })).toHaveCount(0);
+        const list = page.getByRole('dialog', { name: 'Treasure here' });
+        await expect(list.getByText(/Sent to Wren of the Lantern Wardens/).first()).toBeVisible();
+        await expect(list.getByText('Sent to Ash').first()).toBeVisible();
+        await expect(list.getByText('In the party stash').first()).toBeVisible();
+        await expect(list.getByRole('button', { name: SEND_ALL })).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, 'hm5', size.width, scheme);
       });
@@ -131,9 +125,9 @@ for (const size of SIZES) {
         const box = page.getByRole('button', { name: GIVE });
         await box.focus();
         await page.keyboard.press('Enter');
-        await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
+        await expect(page.getByRole('button', { name: SEND_ALL })).toBeVisible();
         await page.keyboard.press('Escape');
-        await expect(page.getByRole('button', { name: 'Send all' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: SEND_ALL })).toHaveCount(0);
         await expect(box).toBeFocused();
       });
 
@@ -144,24 +138,24 @@ for (const size of SIZES) {
         await openCard(page, scheme, '');
         await page.getByRole('button', { name: GIVE }).focus();
         await page.keyboard.press('Enter');
-        await page.getByRole('button', { name: 'Send all' }).click();
-        await page.getByRole('button', { name: 'To the party stash' }).click();
+        await page.getByRole('button', { name: SEND_ALL }).click();
         await expect(page.getByText(/^Put in the party stash: /)).toBeVisible();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(page.getByRole('button', { name: SENT })).toBeFocused();
       });
 
-      // Purpose (the same pick): a send that leaves other things in the hoard brings its sheet back with focus on the
-      // first row not sent yet, so the next send is one key away.
-      test('a send of one row brings the hoard back with focus on the first row not sent', async ({ page }) => {
+      // Purpose (the same pick): a send that leaves other things goes back to the list with focus on the hand that took
+      // the sent box's place, so the next give is one key away.
+      test('a send of one thing goes back to the list with focus on the next hand', async ({ page }) => {
         await openCard(page, scheme, '');
         await page.getByRole('button', { name: GIVE }).focus();
         await page.keyboard.press('Enter');
-        await page.locator('.hoard-sheet .list-row__body').filter({ hasText: '240 herons' }).click();
-        await page.getByRole('button', { name: 'To the party stash' }).click();
+        const list = page.getByRole('dialog', { name: 'Treasure here' });
+        await list.getByRole('button', { name: 'Give 240 herons' }).click();
+        await page.getByRole('button', { name: 'Send to party stash' }).click();
         await expect(page.getByText(/^Put in the party stash: /)).toBeVisible();
-        await expect(page.locator('.hoard-sheet').getByText('In the party stash')).toBeVisible();
-        await expect(page.locator('.hoard-sheet .list-row__body').filter({ hasText: 'Moon opals ×2' })).toBeFocused();
+        await expect(list.getByText('In the party stash')).toBeVisible();
+        await expect(list.getByRole('button', { name: 'Give 2 moon opals' })).toBeFocused();
       });
 
       // Purpose (Home Two's re-check, Francis picked 1b, 24 Nov): a mouse click on the dimmed page outside the hoard's
@@ -171,20 +165,20 @@ for (const size of SIZES) {
         const box = page.getByRole('button', { name: GIVE });
         await box.focus();
         await page.keyboard.press('Enter');
-        await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
-        await page.mouse.click(8, 120);
+        await expect(page.getByRole('button', { name: SEND_ALL })).toBeVisible();
+        await page.mouse.click(8, 40);
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(box).toBeFocused();
       });
 
-      // Purpose (impeccable audit 6, Francis picked 2026-11-24): a focused row of the hoard's sheet wears the whole
-      // focus ring, its four sides inside the sheet, not two full-width rules with the sides cut off.
-      test('a focused row of the hoard wears the whole focus ring', async ({ page }) => {
+      // Purpose (impeccable audit 6, Francis picked 2026-11-24): a focused box of the list wears the whole focus ring, its
+      // four sides inside the sheet, not two full-width rules with the sides cut off.
+      test('a focused box of the list wears the whole focus ring', async ({ page }) => {
         await openCard(page, scheme, '');
-        // By the keyboard, as the ring is for: the sheet opens with focus on its first row.
+        // By the keyboard, as the ring is for: the sheet opens with focus on its first box.
         await page.getByRole('button', { name: GIVE }).focus();
         await page.keyboard.press('Enter');
-        const row = page.locator('.hoard-sheet .list-row__body').first();
+        const row = page.locator('.treasure-row__body').first();
         await expect(row).toBeFocused();
         const ring = await row.evaluate((el) => {
           const style = getComputedStyle(el);

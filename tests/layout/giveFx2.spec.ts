@@ -5,7 +5,7 @@
 // test-results/layout-screens/fx2-*.png, to be set beside the frames. Purposes, in plain words:
 //   67-2 A, 67-10, 67-11 B. A Treasure piece with something left to give carries Give (the Stacked button, the open
 //        palm) where its arrow stood: 44 px or more both ways, 8 px from the eye; its words are no button. A sent piece
-//        has its arrow back, named for it. A tap on Give opens the find sheet as built.
+//        has its arrow back, named for it. A tap on Give opens Treasure here (#1672).
 //   Focus: the sent piece's sheet opened from its arrow, "Take it back", then closed: focus lands on Give, not the page.
 //   Messy (`fx2=messy`): a hoard with a 44-letter name beside its Give: its words wrap, the button keeps its size, and
 //        nothing overflows, a phone included.
@@ -69,14 +69,16 @@ for (const size of SIZES) {
         await shot(page, size.frame, size.width, scheme);
       });
 
-      // Purpose: a tap on Give opens the find sheet as built, and the sent piece's arrow opens where the thing went.
-      test('Give opens the find sheet; the arrow opens where the thing went', async ({ page }) => {
+      // Purpose: a tap on Give opens Treasure here (#1672), and so does the sent piece's arrow; its line there opens where
+      // the thing went.
+      test('Give opens Treasure here; so does the arrow, with where the thing went', async ({ page }) => {
         await open(page, scheme);
         await give(page, 'Strongbox').click();
-        await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Send all to party stash' })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await page.getByRole('button', { name: 'Bronze ring: sent. Open it' }).click();
+        await page.getByRole('dialog', { name: 'Treasure here' }).getByRole('button', { name: /^Bronze ring/ }).click();
         await expect(page.getByRole('button', { name: 'Take it back' })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, `${size.frame}-sent-sheet`, size.width, scheme);
@@ -89,6 +91,7 @@ for (const size of SIZES) {
         await open(page, scheme);
         await page.getByRole('button', { name: 'Bronze ring: sent. Open it' }).focus();
         await page.keyboard.press('Enter');
+        await page.getByRole('dialog', { name: 'Treasure here' }).getByRole('button', { name: /^Bronze ring/ }).click();
         await page.getByRole('button', { name: 'Take it back' }).click();
         await expect(give(page, 'Bronze ring')).toHaveCount(1);
         await page.keyboard.press('Escape');
@@ -110,7 +113,7 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, `${size.frame}-messy`, size.width, scheme);
         await button.click();
-        await expect(page.getByText('Iron nail ×999')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Give 999 iron nail' })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
       });
     });

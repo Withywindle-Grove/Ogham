@@ -41,17 +41,6 @@
   font-weight: var(--weight-book-name);
 }
 
-/* PK5's two equal answers, full width, one under the other. */
-.hoard-sheet__answers {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.hoard-sheet__answers .stacked-button {
-  inline-size: 100%;
-}
-
 /* A focused row wears the whole focus ring (impeccable audit 6): the sheet's scrolling body clips anything past its
    padding box, which cut the ring's sides off and left two full-width rules. The row's button reaches a step into the
    sheet's padding on each side, its words where they were, and the ring sits just inside it, rounded. */

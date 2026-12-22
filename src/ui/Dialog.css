@@ -91,6 +91,13 @@
   overflow-wrap: anywhere;
 }
 
+/* Variant "No title" (#1745): the sheet's first row beside the ✕. */
+.dialog__first-row {
+  flex: 1;
+  min-inline-size: 0;
+  padding-block-start: var(--space-2);
+}
+
 /* Variant "Figure head" (plan dec-player-figure-sheet; mockup december/14, P7 and P7b): a figure's sheet (a save, a
    score, armour class, attack) has its title at the save tile's size and its number large at the right, level with the
    title's middle, before ✕. A long title wraps beside it; the number never breaks. */

@@ -1042,10 +1042,13 @@ if (divideFlag) {
 }
 void ash;
 // A long Give list (#1535; page 96, 96-1B and 96-P1), only with ?give=crowd: six more people in Wren's party, as at the
-// table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its stacked foot.
+// table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its foot; Hob a hireling and Mutt an
+// animal companion (97-G27, #1672).
 if (new URLSearchParams(window.location.search).get('give') === 'crowd') {
-  for (const name of ['Bram', 'Odile', 'Marisol Thistlewick-Fenhallow of the Lower Saltmarsh', 'Pell', 'Tamsin', 'Hob']) {
-    world.addCharacter(campaign, name, { ownerId: gm, approval: 'approved' });
+  for (const name of ['Bram', 'Odile', 'Marisol Thistlewick-Fenhallow of the Lower Saltmarsh', 'Pell', 'Tamsin', 'Hob', 'Mutt']) {
+    const id = world.addCharacter(campaign, name, { ownerId: gm, approval: 'approved' });
+    const kind = name === 'Hob' ? 'hireling' : name === 'Mutt' ? 'animal' : null;
+    if (kind) Object.assign(world.tables.actors.find((a) => a.id === id)!, { kind });
   }
 }
 // New until Got it (K20b), only with ?finds=…: what the GM sends to Wren from an invented place (K16b's send, a road

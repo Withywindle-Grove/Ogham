@@ -1,0 +1,7 @@
+/* The Give sheet's count (#1672): the typed stepper, and All beside it. Tokens only. */
+.give-sheet__count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}

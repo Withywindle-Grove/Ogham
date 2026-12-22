@@ -447,7 +447,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     setEditing(piece);
   };
   // B15 (page 30): a hoard's piece opens its hoard; a magic item's eye also names the item wherever it is held.
-  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, placeName: place ? numberedName(current?.key ?? null, place.name) : '', turns, onEdit: editPiece, onChanged });
+  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, turns, onEdit: editPiece, onChanged });
   // dec5-gaps F (#192; page 50): a person's piece opens her sheet of things; her Carries line under the piece.
   const person = usePersonThings({
     db,

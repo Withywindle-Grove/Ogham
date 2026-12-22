@@ -18,16 +18,17 @@ const SIZES = [
 
 const SCREENS: { name: string; button: string | RegExp; words: string; sheet: string | null; open: (page: Page) => Promise<void> }[] = [
   {
-    name: 'give',
+    // Drop's how many (Give's is typed too since #1672; its words are checked in src/app/GiveSheet.test.tsx).
+    name: 'drop',
     button: 'More how many',
     words: "18 at most.That's the whole stack.",
-    sheet: 'Give Reed arrows',
+    sheet: 'Drop Reed arrows',
     open: async (page) => {
       await page.goto('/layout.html?as=player&give=crowd');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
       await page.getByRole('button', { name: /^Reed arrows/ }).click();
-      await page.getByRole('button', { name: 'Give to' }).click();
+      await page.getByRole('button', { name: 'Drop' }).click();
     },
   },
   {
