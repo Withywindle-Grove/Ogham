@@ -22,7 +22,7 @@ Francis ruled this 03:25 to 03:52, 17:04 to 17:09, 18:02 and 19:56 UTC, on pictu
 - **nrs-9** (17:08, "approve both") The tile for a broken night, in both kinds of setting (97-G96, 97-G97).
 - **nrs-10** (17:09, "approve. we may add an until X later, but not now") The player's Rest sheet with no title (97-P45, 97-P46). "Until X" is not built.
 - **nrs-11** (18:02, "Yes", on the picture) The GM's own Rest sheet, from the ⋯ menu: the player's sheet with "Rest" on the button, so that the GM can start a rest without the players (97-G98).
-- **nrs-12** (19:56, card, "Approve") Where the setting asks for a sleep roll, Quiet night opens the tile "A quiet night" with every circle on. The GM taps off anyone who failed the roll, then Morning (97-G99).
+- **nrs-12** (19:56, card, "Approve") Where the setting asks for a sleep roll, Quiet night opens the tile "A quiet night" with every circle on. The GM taps off anyone who failed the roll, then Morning (97-G99). It narrows nrs-5 for such a setting only.
 
 ## Not ruled
 
