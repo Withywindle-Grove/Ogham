@@ -22,9 +22,9 @@ Read by the loop's skills (`to-spec`, `to-tickets`, `implement-spec`, `code-revi
 - **Close.** A ticket closes when its work merges into the spec's integration branch: comment with the commit, then close. The parent issue closes when the spec's pull request merges.
 - **Never** file an issue in another repository.
 
-## A ticket's size (lp-6)
+## A ticket's size (lp-6; the number since 22 Dec 2026)
 
-A ticket must fit one fresh worker of about 150,000 tokens, its reading included. So every ticket:
+A ticket must fit one fresh worker: about 100,000 tokens of its own reading and work, on top of what a thread holds before its first action (about 81,500 on 22 Dec 2026, so about 180,000 in all). Split a larger one. So every ticket:
 
 - names the sections of the spec it implements, by heading;
 - names the parts of `docs/` it needs by file and heading, never a whole file (`docs/05`, `06`, `09` and `testing.md` are each too large to read whole);
