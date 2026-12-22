@@ -11,7 +11,12 @@
 // A test file is what `isTestFile` (scripts/guard-tests.mjs) says, or the folder of the layout or database tests
 // (`tests/layout`, `supabase/tests`). Reading is free:
 // `grep`, `cat`, `git diff`, `git log` and `git checkout <branch>` (no `--`, no test file) go through. It stops a mistake;
-// it is not a lock (a script that writes the file, `python -c`, is not seen).
+// it is not a lock.
+// Retro of the Notices loop, finding 5 (a builder's script reordered a test and dropped a `waitFor`): it also blocks a
+// script run by an interpreter (`node`, `python`, `perl`, `ruby`, `bun`, `deno`, `tsx`) when its code writes files and
+// names a test file or a test folder. The code is the text of `-e`, `-c`, `-p` or a here-document (the whole command),
+// or the script file's text, read when the hook runs; the command's own words count as names too. A script file the
+// repository tracks, or one under node_modules, goes through: it is a reviewed tool (`node scripts/…`).
 // Except (Scene loop retro, finding 5): `git rm` of test files that each test only code already deleted goes through
 // (`isDeadTestFile`, scripts/guard-tests.mjs: every test names what a gone module exported), so dead code and its
 // tests leave in one commit.
@@ -221,6 +226,53 @@ function writesTest(segment, world, context) {
   return false;
 }
 
+/** A program that runs a script: `node`, `python3`, `py`, `perl`, `ruby`, `bun`, `deno`, `tsx`, `ts-node`. */
+const INTERPRETER = /^(?:node|nodejs|python[\d.]*|py|perl|ruby|bun|deno|tsx|ts-node)(?:\.exe)?$/i;
+
+/** A flag whose next word is code: `node -e`, `node -p`, `node --eval`, `python -c`, `perl -e`, `perl -pe`. */
+const INLINE = /^(?:-[a-zA-Z]*[ecpE]|--eval|--print)$/;
+
+/** Code that writes, moves or deletes a file. */
+const WRITES =
+  /\b(?:writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream|renameSync|unlinkSync|rmSync|copyFileSync|cpSync|truncateSync|write_text|write_bytes|shutil|os\.remove|os\.replace|os\.rename|os\.unlink)\b|\.(?:rename|unlink|rm|copyFile|cp|truncate)\(|\bopen\([^)]*,\s*['"][wax]|\.write\(/;
+
+/** Whether a text names a test file, or a folder of tests, in any of its words. */
+function namesTest(text) {
+  if (/(?:^|[\s'"`/(])tests[/\\]/.test(text)) return true;
+  return [...text.matchAll(/[\w@.*/\\-]+/g)].some((m) => isTestWord(m[0]));
+}
+
+/** Whether a segment runs a script whose code writes files and names a test file. */
+function runsTestWriter(segment, command, world) {
+  const w = words(segment);
+  const verb = w.findIndex((x) => INTERPRETER.test(x.replace(/\\/g, '/').split('/').pop() ?? ''));
+  if (verb < 0) return false;
+  const rest = w.slice(verb + 1);
+  // Two checks, both run (review of PR 1404, finding 1 and its delta review): an inline flag anywhere judges the whole
+  // command, and a script file is read whether or not an inline-looking flag came first (`python -E` is python's
+  // "ignore environment"; `edit.py -c x` is the script's own argument; `python -X utf8 -c …` has a value before `-c`).
+  // Python's inline flag is `-c` only.
+  const python = /^py(?:thon[\d.]*)?(?:\.exe)?$/i.test(w[verb].replace(/\\/g, '/').split('/').pop() ?? '');
+  const inline = rest.some((x) => (python ? /^-[a-zA-Z]*c$/.test(x) : INLINE.test(x)));
+  // Code in the command itself: `-e`/`-c`, a here-document, or code read from stdin (`python3 -`).
+  if ((inline || segment.includes('<<') || rest.includes('-')) && WRITES.test(command) && namesTest(command)) return true;
+  // The script: the first word with no dash that is a file on disk (an option's value is skipped, as it is no file).
+  const base = world.cwd ?? process.cwd();
+  const at = rest.findIndex((x) => !x.startsWith('-') && world.exists(resolve(base, x)));
+  if (at < 0 || rest.slice(0, at).includes('-m')) return false; // `python -m pytest`: a module, not a script file.
+  const file = rest[at];
+  if (/(?:^|[/\\])node_modules[/\\]/.test(file)) return false;
+  const full = resolve(world.cwd ?? process.cwd(), file);
+  if (!world.exists(full) || (world.tracked ?? (() => false))(full)) return false;
+  let text = '';
+  try {
+    text = world.read(full);
+  } catch {
+    return false;
+  }
+  return WRITES.test(text) && namesTest(`${text}\n${rest.join(' ')}`);
+}
+
 // The config files that can name one test file to run (review of PR 1572, nit 6).
 const RUNNER_CONFIGS = ['playwright.config.ts', 'playwright.chromium.config.ts', 'vite.config.ts', 'vitest.db.config.ts'];
 
@@ -319,7 +371,9 @@ export function decide(input, world = realWorld(typeof input?.cwd === 'string' ?
   if (typeof command !== 'string') return null;
   const parts = segments(command);
   const context = { shape: shapeOf(command, world) };
-  return parts.some((segment) => writesTest(segment, world, context)) ? MESSAGE : null;
+  if (parts.some((segment) => writesTest(segment, world, context))) return MESSAGE;
+  // `world.tracked` is undefined outside a repository: the script is read then (retro of the Notices loop, finding 5).
+  return parts.some((segment) => runsTestWriter(segment, command, world)) ? MESSAGE : null;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

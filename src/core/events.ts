@@ -220,35 +220,84 @@ export async function loadLog(
   return { events: rows.slice(0, PAGE).map(toLogEvent), more: rows.length > PAGE };
 }
 
+/** The most rows the database sends for one request (Supabase's max_rows): a longer read goes a page at a time. */
+const MAX_ROWS = 1000;
+/** The most ids one request names: a longer list makes an address too long to send. */
+const IDS_AT_ONCE = 100;
+
+const eventsOf = (db: Db, campaignId: string) => db.from('events').select(EVENT_COLUMNS).eq('campaign_id', campaignId);
+
+/**
+ * The events a query matches, newest first, a page at a time by `seq`, so the newest are never the ones cut off. Reads
+ * on until the last page, or until `enough` says the page just read goes back far enough. Null on error.
+ */
+async function pagedEvents(
+  query: () => ReturnType<typeof eventsOf>,
+  enough: (page: readonly LogEvent[]) => boolean | Promise<boolean> = () => false,
+): Promise<LogEvent[] | null> {
+  const events: LogEvent[] = [];
+  for (;;) {
+    const last = events.at(-1);
+    const { data, error } = await (last ? query().lt('seq', last.seq) : query()).order('seq', { ascending: false }).limit(MAX_ROWS);
+    if (error) return null;
+    const page = (data as EventRow[]).map(toLogEvent);
+    events.push(...page);
+    if (page.length < MAX_ROWS || (await enough(page))) return events;
+  }
+}
+
+/** The events whose `column` is one of `ids`, asked for a few ids at a time. Null on error. */
+async function eventsNaming(db: Db, campaignId: string, column: 'request_id' | 'reverts_event_id', ids: readonly string[]): Promise<LogEvent[] | null> {
+  const batches = Array.from({ length: Math.ceil(ids.length / IDS_AT_ONCE) }, (_, i) => ids.slice(i * IDS_AT_ONCE, (i + 1) * IDS_AT_ONCE));
+  const found = await Promise.all(batches.map((batch) => pagedEvents(() => eventsOf(db, campaignId).in(column, batch))));
+  const read = found.filter((events) => events !== null);
+  return read.length === found.length ? read.flat() : null;
+}
+
+/** Each event once, oldest first. */
+const onceInOrder = (events: readonly LogEvent[]): LogEvent[] => [...new Map(events.map((e) => [e.id, e])).values()].sort((a, b) => a.seq - b.seq);
+
 /**
  * Every line one command wrote in a campaign that the reader may read, with the lines that reversed them, oldest first
  * (B15: the hoard's "Sent to …" and where a found thing is now, read from the GM's send lines). Null on error.
  */
 export async function loadCommandLog(db: Db, campaignId: string, type: string): Promise<LogEvent[] | null> {
-  const lines = await db.from('events').select(EVENT_COLUMNS).eq('campaign_id', campaignId).eq('type', type).order('seq', { ascending: true });
-  if (lines.error) return null;
-  const rows = lines.data as EventRow[];
-  const ids = rows.map((r) => r.id);
-  const back = ids.length > 0 ? await db.from('events').select(EVENT_COLUMNS).eq('campaign_id', campaignId).in('reverts_event_id', ids) : { data: [], error: null };
-  if (back.error) return null;
-  const seen = new Set(ids);
-  return [...rows, ...(back.data as EventRow[]).filter((r) => !seen.has(r.id))].map(toLogEvent).sort((a, b) => a.seq - b.seq);
+  const lines = await pagedEvents(() => eventsOf(db, campaignId).eq('type', type));
+  if (!lines) return null;
+  const back = await eventsNaming(db, campaignId, 'reverts_event_id', lines.map((e) => e.id));
+  return back && onceInOrder([...lines, ...back]);
 }
 
 /**
- * One row's history (the Status ring's sheet, plan m5b-creation-retest-3 F: "Set by" and its log line): every log
- * entry with an event on that row, newest first, each with all the events of its request. Null on error.
+ * One row's own events, oldest first, without the other events of their requests: every one, or, with `enough`, the
+ * newest, back to the page `enough` says yes to. Null on error.
  */
-export async function loadTargetLog(db: Db, campaignId: string, targetTable: string, targetId: string): Promise<LogEntry[] | null> {
-  const touching = await db.from('events').select(EVENT_COLUMNS).eq('campaign_id', campaignId).eq('target_table', targetTable).eq('target_id', targetId).order('seq', { ascending: true });
-  if (touching.error) return null;
-  const rows = (touching.data ?? []) as EventRow[];
-  const requests = [...new Set(rows.flatMap((r) => (r.request_id ? [r.request_id] : [])))];
-  const withRequests = requests.length > 0 ? await db.from('events').select(EVENT_COLUMNS).eq('campaign_id', campaignId).in('request_id', requests) : { data: [], error: null };
-  if (withRequests.error) return null;
-  const byId = new Map<string, EventRow>();
-  for (const row of [...rows, ...((withRequests.data ?? []) as EventRow[])]) byId.set(row.id, row);
-  return groupEntries([...byId.values()].map(toLogEvent));
+export async function loadTargetEvents(
+  db: Db,
+  campaignId: string,
+  targetTable: string,
+  targetId: string,
+  enough?: (page: readonly LogEvent[]) => boolean | Promise<boolean>,
+): Promise<LogEvent[] | null> {
+  const events = await pagedEvents(() => eventsOf(db, campaignId).eq('target_table', targetTable).eq('target_id', targetId), enough);
+  return events && events.reverse();
+}
+
+/**
+ * The two ends of one row's history (the Status ring's sheet, plan m5b-creation-retest-3 F: its log line and "Set by"):
+ * its newest log entry and its first, each with all the events of its request; the same entry twice for a row with
+ * one. Null when the reader can read no line of it, or on error.
+ */
+export async function loadTargetEnds(db: Db, campaignId: string, targetTable: string, targetId: string): Promise<{ newest: LogEntry; first: LogEntry } | null> {
+  const end = (ascending: boolean) => eventsOf(db, campaignId).eq('target_table', targetTable).eq('target_id', targetId).order('seq', { ascending }).limit(1);
+  const [top, bottom] = await Promise.all([end(false), end(true)]);
+  if (top.error || bottom.error) return null;
+  const touching = ([...top.data, ...bottom.data] as EventRow[]).map(toLogEvent);
+  const requests = await eventsNaming(db, campaignId, 'request_id', [...new Set(touching.flatMap((e) => (e.requestId ? [e.requestId] : [])))]);
+  if (!requests) return null;
+  const entries = groupEntries(onceInOrder([...touching, ...requests]));
+  const [newest, first] = [entries[0], entries.at(-1)];
+  return newest && first ? { newest, first } : null;
 }
 
 /** One read of public.log_names: each key one table's rows as loadLogNames used to read them on their own. */

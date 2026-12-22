@@ -486,7 +486,7 @@ describe('the workflow uses the plan', () => {
     expect(workflow).toMatch(/- name: List the pictures drawn\n {8}if: always\(\)\n/);
     expect(workflow).toContain("find test-results -name '*.png' | sed 's|^test-results/||' | sort; fi > layout-screens-index.txt");
     expect(workflow).toMatch(
-      /- name: Keep the pictures index\n {8}if: always\(\)\n {8}continue-on-error: true\n {8}uses: actions\/upload-artifact@v7\n {8}with:\n {10}name: layout-screens-index-\$\{\{ matrix\.shard \}\}\n {10}path: layout-screens-index\.txt\n/,
+      /- name: Keep the pictures index\n {8}if: always\(\)\n {8}continue-on-error: true\n {8}uses: actions\/upload-artifact@[^\n]+\n {8}with:\n {10}name: layout-screens-index-\$\{\{ matrix\.shard \}\}\n {10}path: layout-screens-index\.txt\n/,
     );
   });
 

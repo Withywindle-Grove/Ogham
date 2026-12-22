@@ -16,6 +16,9 @@
 //      another case counts as the same name, and a linked file or folder is not let through.
 //   9. The two cases go through only as the whole command on one line, with plain paths that resolve to themselves:
 //      each command shape the review of PR 1572 found (findings 1-5) is blocked.
+//  10. A script run by node, python or the like, inline or from an untracked file, whose code writes files and names a
+//      test file, is blocked; one that only reads, writes other files, or is tracked by the repository goes through
+//      (retro of the Notices loop, finding 5).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -117,6 +120,52 @@ describe('the test files by shell guard', () => {
       expect(decide({ tool_name: 'Bash', tool_input: { command } }, moved)).toBe(MESSAGE);
     }
     expect(decide({ tool_name: 'Bash', tool_input: { command: 'rm src/app/TravelPopUp.test.tsx' } }, world)).toBeNull();
+  });
+
+  // Purpose 10 (retro of the Notices loop, finding 5).
+  describe('a script run by an interpreter', () => {
+    const files = {
+      '/w/fix.mjs': "import { readFileSync, writeFileSync } from 'node:fs';\nconst f = 'src/app/smoke.test.tsx';\nwriteFileSync(f, readFileSync(f, 'utf8').replace('a', 'b'));\n",
+      '/w/edit.py': "import sys\nfor p in sys.argv[1:]:\n    open(p, 'w').write('x')\n",
+      '/w/specs.py': "import glob\nfor p in glob.glob('tests/layout/*.ts'):\n    print(open(p).read())\n",
+      '/w/scripts/tool.mjs': "import { writeFileSync } from 'node:fs';\nwriteFileSync('tests/layout/x.spec.ts', '');\n",
+      '/w/docs.mjs': "import { writeFileSync } from 'node:fs';\nwriteFileSync('docs/notes.md', 'x');\n",
+    };
+    const world = { cwd: '/w', exists: (path) => path in files, read: (path) => files[path], tracked: (path) => path === '/w/scripts/tool.mjs' };
+    const at = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, world);
+
+    it.each([
+      "node -e \"require('fs').writeFileSync('src/app/smoke.test.tsx', '')\"",
+      "python3 -c \"open('tests/layout/importCard.spec.ts', 'w').write('x')\"",
+      "python3 - <<'EOF'\nopen('tests/layout/importCard.spec.ts', 'w').write('x')\nEOF",
+      'node fix.mjs',
+      'python3 edit.py tests/layout/importCard.spec.ts',
+      // Review of PR 1404, finding 1: python's -E is not inline code, and a script's own -c is not the interpreter's.
+      'python -E edit.py tests/layout/importCard.spec.ts',
+      'python3 edit.py -c x tests/layout/importCard.spec.ts',
+      'node fix.mjs -p',
+      // Delta review of PR 1404, finding 1: an option's value before the inline flag does not hide it, nor the script.
+      "python -X utf8 -c \"open('tests/layout/importCard.spec.ts', 'w').write('x')\"",
+      "node -r ./x -e \"require('fs').writeFileSync('src/app/smoke.test.tsx', '')\"",
+      'python -X utf8 edit.py tests/layout/importCard.spec.ts',
+      // Rules in order: an inline flag whose code does not write still lets the script file be read.
+      'perl -p fix.mjs',
+    ])('blocks %s', (command) => {
+      expect(at(command)).toBe(MESSAGE);
+    });
+
+    // Code that only reads tests, code that writes other files, a script the repository tracks, and a module run with
+    // -m go through.
+    it.each([
+      "node -e \"console.log(require('fs').readFileSync('src/app/smoke.test.tsx', 'utf8').length)\"",
+      'python3 specs.py',
+      'node docs.mjs',
+      'node scripts/tool.mjs',
+      'python3 -m pytest tests/',
+      'node missing.mjs src/app/smoke.test.tsx',
+    ])('lets %s through', (command) => {
+      expect(at(command)).toBeNull();
+    });
   });
 
   // Purpose 3.

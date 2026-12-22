@@ -42,6 +42,10 @@ concurrency:
   group: review-${{ github.event.pull_request.number }}-${{ (github.event.action != 'labeled' || github.event.label.name == 'review' || github.event.label.name == 'ready') && 'run' || 'skip' }}
   cancel-in-progress: true
 
+# What a job gets when it names no permissions of its own (#1598): its token can only read the code.
+permissions:
+  contents: read
+
 jobs:
   # Names the machines for this whole run (scripts/ci-pick-runner.mjs): always GitHub's, since the PC runners were
   # retired for good (2026-12-02). Every other job reads its answer.
@@ -61,11 +65,12 @@ jobs:
     steps:
       # Its own folder (19 Nov 2026): on the PC a reused folder kept this one-file checkout's sparse setting, and the
       # next job's full checkout came out almost empty (.nvmrc and scripts/ci-jobs.mjs missing, every job failed).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .pick
           sparse-checkout: scripts/ci-pick-runner.mjs
           sparse-checkout-cone-mode: false
+          persist-credentials: false
       - id: pick
         run: |
           set -o pipefail
@@ -93,9 +98,10 @@ jobs:
       # Why there is no review, when there is none: the comment job says so on the pull request.
       problem: ${{ steps.text.outputs.problem }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       # Spend (Francis, 12 Dec 2026): on "ready", a Spec pull request whose local review covers its head is not
       # reviewed again for money. Any answer but exit 0 (not covered, no local comment, GitHub unread) runs the review.
       - name: Does the local review cover the head?
@@ -129,7 +135,7 @@ jobs:
       - name: Review against REVIEW.md
         id: review
         if: steps.skip.outputs.skipped == ''
-        uses: anthropics/claude-code-action@v1.0.290
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         env:
           GH_TOKEN: ${{ github.token }}
         with:
@@ -196,10 +202,11 @@ jobs:
     steps:
       # Its own folder (19 Nov 2026), like pick's: a sparse checkout in a reused PC folder left the next job's full
       # checkout almost empty. review.md stays in the working folder; only the script lives in .review-tools.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .review-tools
           sparse-checkout: .github/scripts
+          persist-credentials: false
       - name: Post the review
         env:
           GH_TOKEN: ${{ github.token }}

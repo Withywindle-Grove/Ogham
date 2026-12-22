@@ -615,7 +615,7 @@ export function skillsOf(
   const everyone = (Array.isArray(listed) ? listed : []).filter(isRecord).filter((d) => text(d.id) !== '');
   const ofEveryone = new Map(everyone.map((d) => [text(d.id), d]));
   const codes = Object.keys(filled).filter((k) => k.startsWith('skills.')).map((k) => k.slice('skills.'.length));
-  const classOrder = [...Object.keys(names).filter((c) => codes.includes(c)), ...codes.filter((c) => !(c in names))].filter((c) => !ofEveryone.has(c));
+  const classOrder = [...Object.keys(names).filter((c) => codes.includes(c)), ...codes.filter((c) => !Object.hasOwn(names, c))].filter((c) => !ofEveryone.has(c));
   const raceTargets = isRecord(refs.race?.skillTargets) ? refs.race.skillTargets : {};
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   const one = (code: string, group: Skill['group']): Skill => {

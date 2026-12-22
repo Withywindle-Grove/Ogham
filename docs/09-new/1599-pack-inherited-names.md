@@ -1,0 +1,1 @@
+- 2026-12-22 — [technical] A pack file's `__proto__`, `constructor` and `prototype` keys are taken out as it is read, at any depth, and named once as an unknown part; a word a pack writes is looked up in a table with `Object.hasOwn`, never `in` — an inherited name passed as a known part, and a rules set's `__proto__` reached the merged rules (#1599)
