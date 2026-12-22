@@ -5,7 +5,7 @@
 // Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
 // private.gm_only_event is copied below (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
-// mirrors: private.event_readable from 20261111100000_fm1_group_log_audience.sql
+// mirrors: private.event_readable from 20261222131000_fix_1193_trap_answer_hidden.sql
 // mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
 // mirrors: private.gm_only_event from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
@@ -18,14 +18,48 @@ export interface EventReadTables extends StatusLineTables {
   members: Row[];
   events: Row[];
   check_results: Row[];
+  places: Row[];
+  group_places: Row[];
+  place_pieces: Row[];
+  piece_shows: Row[];
+}
+
+const trim = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/** Like private.trap_revealed (#1193): the trap's hazard has a show that was not undone, on any visit to its place. */
+function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trapName: unknown): boolean {
+  const visit = tables.group_places.find((v) => v.id === key.split(':')[1] && v.campaign_id === campaignId);
+  const place = visit && tables.places.find((p) => p.id === visit.place_id && p.campaign_id === campaignId);
+  if (!place) return false;
+  const placeKey = trim(place.pack_key);
+  return tables.place_pieces.some((p) => {
+    const name = trim(p.gm_value);
+    return (
+      p.place_id === place.id && p.campaign_id === campaignId && p.kind === 'hazard' && name !== '' &&
+      trim(trapName) === (placeKey ? `${name} in ${placeKey}` : name) &&
+      tables.piece_shows.some((s) => s.piece_id === p.id && s.campaign_id === campaignId && !s.undone)
+    );
+  });
+}
+
+type TrapTables = Pick<EventReadTables, 'places' | 'group_places' | 'place_pieces' | 'piece_shows'>;
+
+/** Like private.check_result_hidden_trap (#1193): the check result is a trap's answer whose trap is not revealed yet. */
+export function hiddenTrap(tables: TrapTables, result: Row | undefined): boolean {
+  const key = String(result?.check_key ?? '');
+  return !!result && key.startsWith('trap:') && !trapRevealed(tables, result.campaign_id, key, result.name);
 }
 
 /** Like the reading rules (fm-1): a group's line or note is read by the players who were in the group when it was written. */
 export const inGroupThen = (row: Row, userId: string | null) =>
   row.audience === 'group' && Array.isArray(row.group_user_ids) && userId !== null && row.group_user_ids.includes(userId);
 
-/** Like the database (M5 step 6): a line kept for Downtime reaches members once the campaign has gone into Downtime after it. */
-export function revealedEvent(tables: Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean {
+/**
+ * Like the database (M5 step 6; private.event_revealed): a line kept for Downtime reaches members once the campaign has
+ * gone into Downtime after it; a line about a trap's answer only once its trap is revealed too (#1193).
+ */
+export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean {
+  if (event.target_table === 'check_results' && hiddenTrap(tables, tables.check_results.find((r) => r.id === event.target_id))) return false;
   if (event.reveal_at !== 'downtime') return true;
   // A revealed check result's lines (open, in Downtime, or by the GM's hand).
   if (event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && r.revealed && !r.undone)) return true;
