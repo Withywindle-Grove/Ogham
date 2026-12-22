@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the first of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed and sitting B is ruled (Further Notes)
+status: built, merged to `main` 2026-12-16 as c4397404 (PR #1053; tickets #1022 to #1030, #1054, #1080, #1083, #1263 and fix rounds A to O). Departures: see "Built, with departures" at the foot; sitting C ruled on 16 Dec 2026 (rulings 1 to 16). Written 2026-12-10 from Francis's `/to-spec` in the sitting's thread (the first of four, pt-2; no interview: everything below was ruled at sitting A, pt-1 to pt-53, and drawn on page 85). Parts checked against the code on the branch's base (`main` at 6a909fc). The test seams are agreed and sitting B is ruled (Further Notes)
 loop: the Pack tab, loop 10a of four (pt-2): the tab, lists and rules. Then 10b make, give, reveal, divide and the purse; 10c encumbrance in detail; 10d item condition
 parent: #1008
 rulings: docs/design/rulings/pack-tab-a-2026-12-10.md (pt-1 to pt-53; the proposals pt-3 to pt-12 stand with page 85's approval, pt-53). Read with them: la-4 (a button group), la-9 (the Pack tab's bento, 79-9 C), la-1 to la-6 (button fill, groups, toast), pir-1 to pir-3 (item rows, #867), F-021 (weight column, sort), mt-10 (every item pinnable), mt-17, mt-21 (the top bar), mt-37 (the plain ✕), pin-2 (pins, 2026-11-15)
@@ -30,36 +30,36 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 - **Groups**, in order: **At hand** (the things pinned, with their action button, "2 pinned with an action"), **Worn and in hand**, **Carried loose**, then **each container as its own box** ("Backpack", "Holds 63 of 400", its fill bar, its things inside), then the **quiver** ("arrows only, 22 of 24"), then **Tiny things** folded to one line ("6 items: Needle, Tinder, Twine…").
 - **A container's box folds** (pt-13): ▾ open; ▸ folded to one line ("2 items: Chalk, Rushlights ×4"). The fold is kept on the device for each container.
 - **Every row** carries the pin star at its start (muted; the accent when pinned), the name with "×3" for a stack, the line under it (where it is and its words), the weight at the right (pir-1), and › to its sheet. A pinned thing shows on the Player tab At hand (mt-10).
-- **The quiver** (pt-29): with two kinds in it, one is marked **In use ✓**; a tap on another makes it the one fired (the built Quiver mode, `src/modules/inventory/weaponModes.ts`).
+- **The quiver** (pt-29): with two kinds in it, one is marked **In use ✓**; another kind carries a **Fire these** button that makes it the one fired (ruling 3; the built Quiver mode, `src/modules/inventory/weaponModes.ts`).
 - The right column's tiles stay in view while the list scrolls (pt-48, finding 1).
 
 **The tiles** (pt-7, pt-14 to pt-16, pt-43, pt-49, pt-50; 85-A1). The right column is the bento of 79-9 C, each tile's value in the heading type at 24 px, a chevron on a tile that opens more, the whole tile the tap.
 
-- **Load and movement** (across): the band's name ("Unhurried"), the feet a turn ("120 ft a turn"), **the load bar** (M1, pt-43: four blocks, one a band, from pale to red, the load as the dark fill, the band names under it), and a line under ("173 of 1,000 coins' weight · 40 ft a round in a fight · Laden at 250"). The tap opens the built burden pop-up (`BurdenSheet`) until loop 10c redraws it.
-- **Heaviest**: the three heaviest things, each with its weight, each a tap to its sheet (⚑ 3 closed, pt-48; ⚑ B4).
+- **Load and movement** (across): the band's name ("Unhurried"), the feet a turn ("120 ft a turn"), **the load bar** (M1, pt-43: four blocks, one a band, from pale to red, the load as the dark fill, the band names under it), and a line under (commas, no middle dot, words rule 11, ruling 7: "173 of 1,000, Laden at 250"). The tap opens the built burden pop-up (`BurdenSheet`) until loop 10c redraws it.
+- **Heaviest**: the three heaviest things, each with its weight, each a tap to its sheet (⚑ 3 closed, pt-48; ⚑ B4). The tile has no › of its own (ruling 4).
 - **Purse**: the gold as its value, the other coins under it, and **Purse** (an icon button, no "…", pt-50) at the tile's right; it opens the built purse sheet (`src/app/PurseSheet.tsx`).
 - **Party stash**: "5 things, 412 gold" and **Stash** at the tile's right; it opens the built `StashScreen`.
 - **Made by you**: "1 waiting" and the first thing's name; the tap opens the built list of things waiting for the GM (the `WaitingCard`'s sheet). Making itself is loop 10b. When nothing waits, the tile is left out.
 - **Equipment rules** and **Equipment lists**: one button group across the column (la-4).
 - No tile carries words that explain it (pt-16).
 
-**The foot** (85-A1): the count ("24 items"), **Make an item…** (it opens the built make sheet until loop 10b), and **Add item** (the screen's one accent button).
+**The foot** (85-A1): the count ("24 items"), **Make an item** (no "…" in a button's words, #1133 rule 2, ruling 9; it opens the built make sheet until loop 10b), and **Add item** (the screen's one accent button).
 
-**An item's sheet** (pt-8, pt-17, pt-48; 85-B1, APPROVED). The book format: the name as the heading with the pin star and a plain ✕ (mt-37); one line of labelled facts ("Weight 25 coins · Cost 1 gold · Type Adventuring gear"); the pack's words; the source line ("Setting pack, Equipment").
+**An item's sheet** (pt-8, pt-17, pt-48; 85-B1, APPROVED). The book format: the name as the heading with the pin star and a plain ✕ (mt-37); one line of labelled facts a space apart, no middle dot (words rule 11; ruling 7): "Weight 25 coins  Cost 1 gold  Type Adventuring gear", where Type is the pack's name for the item's category (ruling 8); the pack's words; the source line ("Setting pack, Equipment").
 
 - **Move to**: a button group of the places this character has that can take it, the place it is in first, marked with the Selected wash (finding 4). One tap moves, at once, with Undo in the toast. A place that cannot take it (full, or the wrong kind) stays tappable and says why in a pop-up (hard rule 10).
-- **Give to…, Use one…, Drop** (the built actions) sit on one row in **the leaving fill** (K1 Rose, pt-39): they take the thing out of the pack. No words explain the fill (pt-17).
+- **Give to, Use a charge, Drop** (the built actions, no "…"; Use a charge only on a thing with charges) sit on one row in **the leaving fill** (K1 Rose, pt-39): they take the thing out of the pack. No words explain the fill (pt-17).
 - "Type", never "Kind" (pt-23).
 
-**A container's sheet** (pt-18, pt-19, pt-49; 85-B2). The same, with "Holds 63 of 400 coins' weight · Weighs 20 empty", the fill bar (the load bar's look: a track from pale to red, the fill dark, pt-49), its things as rows, then "Move the backpack and all in it to": **Worn**, **In hand**, **Party stash** (never Carried loose, pt-18), then **Empty** (all in it to Carried loose at once, with Undo, no question, pt-19), **Give to…**, **Drop** (the leaving fill; they take the container with all in it).
+**A container's sheet** (pt-18, pt-19, pt-49; 85-B2). The same, with "Holds 63 of 400 coins' weight, weighs 20 empty" (a comma, words rule 11), the fill bar (the load bar's look: a track from pale to red, the fill dark, pt-49), its things as rows, then "Move the backpack and all in it to": **Worn** (or **In hand** where the container has no worn slot: one place, ruling 2), **Party stash** (never Carried loose, pt-18), then **Empty** (all in it to Carried loose at once, with Undo, no question, pt-19), **Give to…**, **Drop** (the leaving fill; they take the container with all in it).
 
 **Add item** (pt-9, pt-20, pt-21, pt-31, pt-44, pt-48; 85-C1, APPROVED; 85-P2, APPROVED). For what is found and what the GM grants; it never pays (pt-21: buying is in town only).
 
-- The search across, and **All packs ▾** at its right end (pt-44), which opens the packs sheet (85-G3).
+- The search across, and **All packs ▾** at its right end (pt-44), which opens the packs sheet (85-G3). The search row stays in view under the pop-up's title while a long list scrolls (ruling 12). A thing put At hand gets a line of its own and never joins a same-name stack (ruling 1).
 - **The type** as a button group (J2): All, then each type the loaded packs have, in the setting's `itemCategories` order.
 - **One book table** of every loaded pack's items that match: Item (with its words under), Cost (as reference), Weight, Pack, "You have 1" where the character has it, and + (a stepper once chosen). A table caption says how many were found.
-- **The foot**: **Into the backpack ▾** (a button that opens the places, At hand first, pt-21; finding 3), "Not here? Make an item…", and **Add 1 Storm lantern** (the accent).
-- On a phone (85-P2): the search, All packs ▾, the type group in two rows, the rows with pin star, weight and +, "Into the backpack" and **Add 1** on the foot.
+- **The foot**: **Into the backpack ▾** (a button that opens the places, At hand first, pt-21; finding 3), "Not here? Make an item", and **Add 1 Storm lantern** (the accent).
+- On a phone (85-P2): the search, All packs ▾ (kept at the search's right end, with the "found" bar, ruling 11), the type group in two rows, the rows with pin star, weight and +, "Into the backpack" and **Add 1** on the foot. "Not here? Make an item" stays, on its own line above the foot (ruling 10).
 
 **Equipment rules** (85-G1, APPROVED). A sheet: the setting's equipment chapter, the adventuring chapter's encumbrance and treasure rules, word for word in the book format, headings as contents, other packs' rules after under their own names (⚑ B1).
 
@@ -67,11 +67,11 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 
 **The picks applied everywhere this loop draws** (pt-38, pt-39, pt-43, pt-49):
 
-- **The button group** (J2): a tinted track; the chosen one raised, white (the rule colour in dark), its words in the accent; a ✓ only where several can be chosen. A variant of la-4's group, named in 06's components.
+- **The button group** (J2): a tinted track; the chosen one raised, white (the rule colour in dark), its words in the accent (the lighter copper in dark, ruling 6); a ✓ only where several can be chosen. A variant of la-4's group, named in 06's components.
 - **The leaving fill** (K1 Rose): its own pair of tokens, light and dark (hard rule 7).
 - **The load bar** (M1) and **the fill bar** (pt-49): one part.
 
-**The Player tab's Load tile** (pt-51; 85-N). The built Load tile takes the M1 load bar: the band's name as its value, the four blocks with the dark fill, and "173 of 1,000 · Laden at 250" under it. The tap opens the burden pop-up, as built.
+**The Player tab's Load tile** (pt-51; 85-N). The built Load tile takes the M1 load bar: the band's name as its value, the four blocks with the dark fill, and "173 of 1,000, Laden at 250" under it. The tap opens the burden pop-up, as built.
 
 **The phone** (85-P1). One column: the Load and movement tile across, Purse and Party stash side by side, Rules and Lists as one group, then the list with its heads, then the foot.
 
@@ -128,7 +128,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 49. As a player, I want to choose where an added thing goes from one foot button, so that it lands in the right place.
 50. As a player, I want At hand among the places for an added thing, so that a found torch can go straight to my hand.
 51. As a player, I want Add item never to take coin, so that what I find or the GM gives me is free.
-52. As a player, I want "Not here? Make an item…" on Add item's foot, so that I can make a thing the packs do not have.
+52. As a player, I want "Not here? Make an item" on Add item's foot, so that I can make a thing the packs do not have.
 53. As a GM, I want to grant a thing through Add item on a character's pack, so that what I hand out lands at once.
 54. As a player, I want to read the setting's equipment chapter word for word, so that I do not need the book.
 55. As a player, I want the chapter's headings as contents, so that I can jump to the part I need.
@@ -173,7 +173,7 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 - **`AddItem`** (`src/app/AddItem.tsx`) is rebuilt for the Pack tab as 85-C1 draws it; its creation variant is not changed.
 - **Folds** use the built device memory (`src/app/packOpen.ts`), widened to one key a container.
 - **New sheets:** Equipment rules (85-G1), Equipment lists (85-G2), the packs sheet (85-G3). Each a sheet from the tab, closed by a plain ✕.
-- **Words** follow the voice guide (06): "Name", "Weight", "At hand", "Worn and in hand", "Carried loose", "Tiny things", "In use", "Holds 63 of 400", "Load and movement", "Heaviest", "Purse", "Party stash", "Stash", "Made by you", "1 waiting", "Equipment rules", "Equipment lists", "Move to", "Empty", "All packs ▾", "Into the backpack ▾", "Not here? Make an item…", "You have 1". The pack's words stay the pack's.
+- **Words** follow the voice guide (06): "Name", "Weight", "At hand", "Worn and in hand", "Carried loose", "Tiny things", "In use", "Holds 63 of 400", "Load and movement", "Heaviest", "Purse", "Party stash", "Stash", "Made by you", "1 waiting", "Equipment rules", "Equipment lists", "Move to", "Empty", "All packs ▾", "Into the backpack ▾", "Not here? Make an item", "You have 1". The pack's words stay the pack's.
 - **Sizes** (mt-35): the sheets of this loop take the larger reading size; the final draft's impeccable audit checks them.
 
 ### Pack format (07) and the pack checker (none: data and logic only)
@@ -220,3 +220,50 @@ At the table a player hunts for a thing in a long list that cannot be sorted, an
 **Order** (for `/to-tickets`): the readers (view model, sort, folds, G-280, Add item's table, chapter, lists), then the parts (load bar, J2 group, leaving fill), then the tab, then the sheets (item, container, Add item, rules, lists, packs), then the Player tab's Load tile. The bento uses the look of the app loop's tile parts, so it waits for that loop on `main`.
 
 **Fragile.** The load bar part is read on five screens: their pictures move together. `ItemSheet` is read At hand too. The ticket that changes either lists every moved picture.
+
+## Built, with departures
+
+PR #1053 (tickets #1022 to #1030, #1054, #1080, #1083, #1263; fix rounds A to O; merged `c4397404`, 16 Dec 2026). Migrations: `20261211020000_lr10_1054_open_panels`, `20261211021000_lr10_1054_panel_provenance` (LR-10) and `20261213020000_lr11_1080_open_panels_over_rules_read` (LR-11). Page 85 is the picture of record. "Ruling n" is sitting C on PR 1053, 16 Dec 2026. Later loops changed some rows; each says so.
+
+| Spec line | Built as | Where |
+|---|---|---|
+| The tiles' values come from the view model, Purse included | The view model carries no purse; the Purse tile takes the `purse` prop the screen passes (LR-6) | `src/app/PackTabTiles.tsx:102` |
+| A carrier limited by count and kind is the quiver | Any container with `capacityCount` or `holds` is a quiver box (LR-1) | `src/modules/inventory/packTabView.ts:256` (`if (limit) {`) |
+| Groups in order, then Tiny things | Armour mode's Gear and the animal and vehicle groups sit after the quiver (LR-1) | `src/modules/inventory/packTabView.ts:272` |
+| Heaviest: the three heaviest things | A thing that weighs 0 is left out (LR-1) | `src/modules/inventory/packTabView.ts:283` (`.filter((r) => r.weight > 0)`) |
+| "You have 1" | Counts the things in the lines: 18 arrows read "You have 18", not 1 (LR-2) | `src/modules/inventory/addItemTable.ts:76` |
+| Equipment rules: every rule marked as gear's | The mark may sit on one entry of a GM reference panel. A pack with no mark falls back to names ("Equipment", "Encumbrance") and the optional rule keyed `encumbrance` (LR-3) | `src/modules/library/rulesFor.ts:19`, `src/modules/library/gearRules.ts:99` |
+| B7: a panel reaches players unless it carries `"gmOnly": true` | Read fail-closed: a panel opens only with no `gmOnly` or `false`; "true", "yes", 1 stay the GM's (LR-10, fix A) | `src/modules/library/packFile.ts:104` |
+| A panel, whole | An open panel reaches players without its `provenance`; a list mark takes `provenance` into the list (LR-10, fix C) | `src/modules/library/packFile.ts:116` |
+| Equipment rules, "Only you" | Marks a panel closed to players, and a top-level list that names `entries`; an open list mark is not "Only you" (fix C, D) | `src/modules/library/gearRules.ts:78` |
+| LR-12: callers pass only the line | `equipPlan(line, lines, first = [])`: a third argument, the ids the equip warning's offer takes off first, which still count in the hands | `src/modules/inventory/wieldHands.ts:30` |
+| Add item into At hand: carried loose, then pinned | One request: `inventory.add` takes `pinned`, writes the pin with a new line and never joins a same-name stack, so no Undo in toast or log. This breaks sw-10; ruling 1 keeps them apart (fix A; 09 adds the case to sw-11's list) | `src/modules/inventory/inventory.ts:333`, `src/app/PackAddItem.tsx:203` |
+| Add item's places | No "In hand" place: a weapon goes to the hand from its sheet. A full container stays listed and says why (LR-2, LR-8) | `src/modules/inventory/addItemTable.ts:151` |
+| Add item: the search, packs and type group | The sheet is a pop-up over the tab; one thing is chosen at a time; the GM's note and magic armour's "Which base armour?" stay under the table; 85-P2's pin star on each phone row is not built | `src/app/PackAddItem.tsx:289` |
+| Add item's search row | Stays under the pop-up's title while a long list scrolls (ruling 12) | `src/app/PackAddItem.tsx:315` (`add-item__search-row--stuck`) |
+| "Not here? Make an item…" and "Make an item…" | No "…": #1133 rule 2 is newer than page 85 (ruling 9). On a phone the tab's button reads "Make"; "Not here? Make an item" stays on its own line above the foot (ruling 10). The foot has no count of the items (#1133 B, K5) | `src/app/PackAddItem.tsx:372`, `src/app/PackParts.tsx:131` |
+| Quiver: "a tap on another makes it the one fired" | A "Fire these" button on the other kind (spoken "Fire Reed arrows instead"), the row's own tap still opens its sheet (ruling 3) | `src/app/PackScreen.tsx:1020` |
+| Heaviest, each tap to its sheet | The tile has no › (ruling 4); each row opens its thing | `src/app/PackTabTiles.tsx:129` |
+| The load tile | Slot and armour modes keep the built `LoadSummary` (page 85 draws coin mode); the levels' names show on the Pack tab only | `src/app/PackTabTiles.tsx:53` |
+| Move to: a J2 group | Radio rows, the place a thing is in first and chosen, what each place holds at the right (ff-7, 94-7C; this loop built buttons three a row). The J2 track is Add item's and the Equipment lists' (ruling 7) | `src/app/ItemSheet.tsx:886` (`<RadioRows`) |
+| Move to a container: Worn, In hand, Party stash | One worn place: Worn for a worn slot, else In hand, the row's words (`wornText`); an item line stores one `equipped` flag (LR-7, ruling 2). A stack moves whole. The Party Stash is no Move to place (F-070) | `src/modules/inventory/moveToPlaces.ts:19` |
+| Empty | One tap to Carried loose with Undo; the built Empty dialog's other choices (stash, give all, drop all) are gone (LR-7) | `src/app/ItemSheet.tsx:912` |
+| Icons | The set's nearest, on Add item's places: At hand `grab`, Carried loose `open-palm`, Worn `leather-boot`, a container `swap-bag`; the stash's button `open-chest`, Empty `jug`, the lists' button `spell-book` (85 draws icons the set lacks) | `src/app/AddItemPlaces.tsx:12`, `src/app/PackTabTiles.tsx:168`, `src/app/ItemSheet.tsx:914`, `src/app/EquipmentFilters.tsx:22` |
+| A container sheet's head | The bag icon before the name (ruling 14: 85-B2 draws a knapsack, the set has none) | `src/app/ItemSheet.tsx:629` (`titleIcon`) |
+| A container's things | Rows with pin star and › (LR-7b); an action on a thing closes its sheet and the container's shows again; the thing's sheet opens over the container's | `src/app/PackScreen.tsx:972` (`<CarrierItems`) |
+| The facts line's Type | The pack's name for the item's category (`itemCategories[].name`), else the kind word; a weapon's or armour's own line stands for Type (ruling 8) | `src/app/ItemSheet.tsx:327` |
+| The count ("×3") | 14 px, regular, on the tab and the container's sheet; 85-A1 and 85-B2 draw 16 px (ruling 16) | `src/app/ItemSheet.css:41` |
+| 85-A1: the list wider than the tiles | List 23 to tiles 20, no rule, only while the tab shows its own tiles (ruling 15) | `src/app/PlayerScreen.css:55` |
+| 85-G3: the packs sheet | Count under the pack's name, dotted rules, none over the first pack (ruling 13); the title "Packs" and the buttons keep the book's face | `src/app/EquipmentFilters.tsx:68` |
+| J2's chosen words in dark | The lighter copper, Accent 4, 5.08:1 on the rule colour, not the accent (4.17:1): ruling 6 | `src/ui/tokens.css:277` (`--track-chosen-text: var(--accent-4);`) |
+| Equipment lists: a row opens the item's sheet, read only | Opens the item's entry (`ItemEntry`), not the item sheet; the type group starts with All, which shows every type's table; the first column head is "Item"; a pack's short name under each item when several packs have items; the last column reads "You have N" | `src/app/EquipmentSheets.tsx:210` |
+| Equipment rules | One page at a time, chosen from the contents, the first open | `src/app/EquipmentSheets.tsx:54` (`useState<string | null>(null)`) |
+| Facts line and the sort mark | No middle dot, and the sort arrow stays the chevron, not 85-A1's filled up-triangle (words rule 11, ruling 7) | `src/app/PackTabList.tsx:101`, `src/app/ItemSheet.tsx:642` |
+
+**Not departures, built later.** The container's things with a star and › (a LR-7 departure) came with LR-7b; the six places in a list came back to rows of three in fix B.
+
+**Sitting C.** Ten rulings kept what was built (1 to 6, 9 to 11, 16; 5 is "Not now" on a player's Rules list); six went to fix K (7b, 8, 12 to 15), with fixes M, N and O after the delta reviews.
+
+**Owed.** The spec's `carrierLoad` line is left for its own ticket.
+
+Decisions: `docs/09-decisions-log.md`, 2026-12-10 to 2026-12-16, tags `[items]`, `[ui]`, `[perm]`, `[packs]`, `[words]`.

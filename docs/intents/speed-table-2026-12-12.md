@@ -1,6 +1,6 @@
 # Intent: fast at the table, with every device in play
 
-Author: Francis · Date: 2026-12-12 · Status: accepted (his words of 12 December 2026; compiled by the speed thread)
+Author: Francis · Date: 2026-12-12 · Status: done (pull request 1208); accepted (his words of 12 December 2026; compiled by the speed thread)
 
 ## Problem
 After the performance loop, the speed batch and the device copy loop, the app is still slow at the table. On 12 December's speed check (grimoire-notes `scratch/speed-check/report-2026-12-12.md`, branch `claude/project-thread-0fihhc`), a player's first open still takes about 5 s with seven devices. One GM Next turn costs about 180 requests across seven devices, 133 of them from the GM's device. The cause is the design: each change sends a small signal, and each device then reads its whole screen again from the database. So each added device makes every tap slower for every device. The plan of 12 December (grimoire-notes `scratch/speed-next/plan-2026-12-12.md`, branch `claude/project-thread-x9ic8a`) gives the findings and the stages.

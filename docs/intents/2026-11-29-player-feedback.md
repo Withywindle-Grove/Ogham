@@ -1,6 +1,6 @@
 # Intent: Player screen feedback of 29 November
 
-Author: Francis (written by the design agent from his rulings) · Date: 2026-11-29 · Status: ruled (plf-1 to plf-12); waiting for the driver to make a loop of it, before 5 December
+Author: Francis (written by the design agent from his rulings) · Date: 2026-11-29 · Status: done (pull request 257); ruled (plf-1 to plf-12)
 
 ## Problem
 Francis tested the live Player screen on 29 Nov. Three of his points need a build after a ruling:

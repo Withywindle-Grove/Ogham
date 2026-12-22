@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-10 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 82's approval at 15:05 UTC). No interview: everything below was ruled at sitting A. Seams: Further Notes, "Seams".
+status: built, merged 2026-12-19 (PR #972); ticket #961, the caller's path, is not built and still open. Written 2026-12-10 from the `/to-spec` step (Francis typed it in the sitting's thread, after page 82's approval at 15:05 UTC). No interview: everything below was ruled at sitting A. Seams: Further Notes, "Seams".
 loop: dungeon exploration (loop 11 of Francis's order of 8 Dec), spec 2 of 2: maps from VTT files and the party on the grid (DX-4 with DX-5). Spec 1 is `docs/specs/dungeon-turn.md`.
 parent: #943
 rulings: docs/design/rulings/dungeon-exploration-a-2026-12-10.md (dxa-1 to dxa-5, dxa-6's map half, dxa-9, dxa-10, dxa-11, dxa-12, dxa-15 items 1, 3, 4, 6 and 7, dxa-16, dxa-19, dxa-21, dxa-22's map half, dxa-23's map half; P-2, P-3, P-5, P-6, P-9, P-10); 09 lines in docs/09-new/claude-project-thread-ryx031.md. Earlier rulings read with them: G-235 (the grid, parked until now), G-05, G-25, pg-1 (the map card), fx3-6 (the GM's map key, page 77-C), sl-1 (a caller's ask), elb-6 (a lock), ds-2 (the eye), the island keep's map rulings of 4 Dec (5 ft squares, levels that go up)

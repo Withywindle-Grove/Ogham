@@ -1,6 +1,6 @@
 # Intent: encounter loop B (arriving at an Area, and the trip back)
 
-Author: Francis · Date: 2026-12-06 · Status: accepted (his words to the driver, 5 and 6 Dec 2026; compiled by the designer, nothing added)
+Author: Francis · Date: 2026-12-06 · Status: done (pull request 797); accepted (his words to the driver, 5 and 6 Dec 2026; compiled by the designer, nothing added)
 
 ## What Francis said (word for word)
 

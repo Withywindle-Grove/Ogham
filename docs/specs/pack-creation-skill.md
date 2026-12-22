@@ -1,5 +1,5 @@
 ---
-status: sitting B done 2026-12-03 (test seam A); tickets #487 (#488 to #495, #179)
+status: built, merged 2026-12-03 (PR #500). Sitting B done 2026-12-03 (test seam A); tickets #487 (#488 to #495, #179)
 loop: 7c, one spec
 rulings: docs/design/rulings/loop7c-pack-creation-skill-2026-12-03.md (7c-1 to 7c-12, 7c-1b); docs/design/rulings/loop8-intent-flags-2026-12-03.md (7c-13, 7c-14)
 intents: docs/intents/2026-12-01-pack-creation-skill.md (accepted, ruled 2026-12-03)

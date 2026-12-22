@@ -1,5 +1,5 @@
 ---
-status: draft for sitting B. Written by the designer from Francis's `/to-spec` of 2026-12-01 ("write all five 7b specs now"). The test seams as Francis gave them, 2026-12-01: seam 1 (the pack reader: a pack file in, entries and notes out) and seam 2 (`pack:check`: a file or a stack in, notes out)
+status: built, merged 2026-12-03 (PR #385). Written by the designer from Francis's `/to-spec` of 2026-12-01 ("write all five 7b specs now"). The test seams as Francis gave them, 2026-12-01: seam 1 (the pack reader: a pack file in, entries and notes out) and seam 2 (`pack:check`: a file or a stack in, notes out)
 loop: 7b, spec A of five (lb-9's split): A the setting's format and checker (this file); B the adventure's format; C the setting's switches; D Update at scale; E the place words (`docs/specs/place-words.md`)
 rulings: docs/design/rulings/loop7b-setting-and-adventure-packs-2026-11-30.md (lb-2, lb-3, lb-7, lb-10, lb-12, lb-14, lb-17, lb-23 for C-F2 to C-F8, lb-24 for C-I2, lb-26, lb-27; ⚑ 13's A-F8 row; "Every survey and audit item mapped", C-T3). Loop 7's format as built stands: `docs/specs/supplement-format.md` (parts, groups, entry `replaces`, `--stack`, `pack:diff`, the hidden-fields split), and the 22 Nov rule (an id hints at nothing; 09, 2026-11-28 [perm])
 intents: docs/intents/2026-11-30-setting-and-adventure-packs.md (accepted 2026-11-30)

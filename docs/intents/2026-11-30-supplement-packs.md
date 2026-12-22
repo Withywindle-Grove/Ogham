@@ -1,6 +1,6 @@
 # Intent: supplement packs, taken in well
 
-Author: Francis · Date: 2026-11-30 · Status: accepted
+Author: Francis · Date: 2026-11-30 · Status: done (pull requests 330, 393, 400); accepted
 
 ## Problem
 A supplement (a pack that is not a setting: the zine, and others like it) carries three different kinds of content, but the pack format and the app treat it mostly as one heap of options. Building and checking such a pack is slow and error-prone: the Pack Creator's pain list (30 Nov) has 36 items: 15 in the format, 10 in the tooling, 6 in the import, 5 in the review. A new issue of the zine (the seventh) is about to be added, and the pack is to be rebuilt.
