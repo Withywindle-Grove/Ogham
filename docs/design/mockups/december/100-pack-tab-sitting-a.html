@@ -31,8 +31,8 @@
 </head>
 <body>
 <h1>Page 100: the Pack tab</h1>
-<div class="note"><p><b>What Francis approved.</b> The tablet drawings, one by one, on 2026-12-22 from 20:34 to 22:48 UTC. The rulings are pkb-1 to pkb-34, <code>docs/design/rulings/pack-tab-2026-12-22.md</code>. Each frame says whose yes it has. The phone, the upright tablet and the PC are by Claude. The PC and the upright tablet have the tablet’s own layout, wider and narrower.</p>
-<p><b>What came after the sitting.</b> 100-P26 (a thing with an act of its own), 100-P27 (a bag’s own pop-up) and 100-P29 (the Load tile past the limit): approved by Francis at 23:03, 23:04 and 23:07 UTC, at the sitting on the spec. Nothing on this page waits for his yes.</p>
+<div class="note"><p><b>What Francis approved.</b> The tablet drawings, one by one, on 2026-12-22 from 20:34 to 22:48 UTC. The rulings are pkb-1 to pkb-41, <code>docs/design/rulings/pack-tab-2026-12-22.md</code>. Each frame says whose yes it has. The phone, the upright tablet and the PC are by Claude. The PC and the upright tablet have the tablet’s own layout, wider and narrower.</p>
+<p><b>What came after the sitting.</b> 100-P26 (a thing with an act of its own), 100-P27 (a bag’s own pop-up) and 100-P29 (the Load tile past the limit): approved by Francis at 23:03, 23:04 and 23:07 UTC, at the sitting on the spec. 100-P30 to P32 (Draw): “Approve for now we’ll revisit when we encounter a draw item”, 23:16 UTC. Nothing on this page waits for his yes.</p>
 <p><b>What is not as he saw it.</b> The layouts are the same. These parts changed, each to follow a later ruling or a rule of the project:</p>
 <ul>
 <li>A thing’s pop-up has three buttons everywhere: Alter condition, Give, Drop. The first pictures had two, because pkb-19 came after them.</li>
@@ -40,7 +40,7 @@
 <li>Some example figures are other invented ones, because the first ones were too near to printed ones (hard rule 2): what a bag holds, some weights, the speeds, what a coin is worth, the spear’s qualities.</li>
 <li>The page behind each pop-up shows the same state as the pop-up.</li>
 </ul>
-<p>All names, figures and rules on this page are invented. Not drawn: a picture of a thing with a material, “What can go wrong” and Draw (10d), and the load rule with two bands (frame 85-H2). There is no screen to take from a Down or dead character (pkb-28).</p></div>
+<p>All names, figures and rules on this page are invented. A material, and what can go wrong with a weapon, are conditions (pkb-35, pkb-36), so they have no drawing of their own. The load rule that counts things (frame 85-H2) is dropped (pkb-38). There is no screen to take from a Down or dead character (pkb-28).</p></div>
 <div class="note"><p><b>For builders.</b></p>
 <ul>
 <li><b>Colour</b> is on the icons of the top row only. The tiles are plain (pkb-14). The coins are gold, the chest is red, the book is blue.</li>
@@ -49,10 +49,11 @@
 <li><b>A bag’s head has two targets.</b> The arrow folds the bag. The name opens the bag’s pop-up (100-P27).</li>
 <li><b>In hand</b> is never grey (pkb-5). A full container is grey, stays a button (<code>aria-disabled</code>, never <code>disabled</code>) and says why (100-P6).</li>
 <li><b>What is left and the act that uses it</b> stand in one line under the name (100-P26, P27). The places and the three buttons are the same on every thing.</li>
+<li><b>Draw</b> (100-P30 to P32): the app draws nothing by chance and stores nothing. The player draws a real card, or rolls, and taps its row. A tap shows that row alone; Draw another goes back to the list. Every name shows, so a player can read any card: Francis was told.</li>
 <li><b>The plus in the stash</b> takes one of a stack at a time (pkb-31). On the coin it opens 100-P19.</li>
 <li><b>In the stash</b> a thing’s pop-up has Take and Give, no star, and its weight (100-P18).</li>
 <li><b>The alert</b> always reads “Overburdened:” and “Cannot move!”, in two rows (pkb-26). It never takes other words from a pack.</li>
-<li><b>The phone:</b> one column, the places in the order of the tablet, left column first. A pop-up rises from the foot. Add item is one wide button under the row Purse, Stash and Equipment; the two Equipment tiles open between them. Alter condition has a line of its own above Give and Drop. In Divide the circles stand under the name. Four coins stand two by two. The alert has a line of its own above the bar. The load’s pop-up and the custom item’s form scroll as a whole.</li>
+<li><b>The phone:</b> one column, the places in the order of the tablet, left column first. A pop-up rises from the foot. Add item is one wide button under the row Purse, Stash and Equipment; the two Equipment tiles open between them. Alter condition has a line of its own above Give and Drop. In Divide the circles stand under the name. The list behind Draw has two columns; the tablet has three. Four coins stand two by two. The alert has a line of its own above the bar. The load’s pop-up and the custom item’s form scroll as a whole.</li>
 <li><b>New colours</b> need tokens: silver, copper and the fourth coin; the gold of a coin, apart from the light’s gold.</li>
 </ul></div>
 <div class="note"><p><b>Critique of the tablet</b> (<code>impeccable critique</code>, 2026-12-22, by Claude; the skill’s short form, so no detector ran). <b>33 of 40.</b> System status 3, the table’s words 4, control 4, consistency 4, error prevention 3, recognition 3, speed of use 4, calm 3, recovery 3, help 2.</p>
@@ -117,6 +118,15 @@
 <h3>100-P27 · A bag’s own pop-up</h3>
 <p class="cap">Approved by Francis 2026-12-22 23:04 UTC (pkb-33).</p>
 <div class="row" data-frame="100-P27"><div class="frame half"><p class="cap">100-P27 · light</p><img loading="lazy" src="png/100-P27-1180-light.png" alt="A bag’s own pop-up, light"></div><div class="frame half"><p class="cap">100-P27 · dark</p><img loading="lazy" src="png/100-P27-1180-dark.png" alt="A bag’s own pop-up, dark"></div></div>
+<h3>100-P30 · Draw: a thing with its own table</h3>
+<p class="cap">Approved for now by Francis 2026-12-22 23:16 UTC (pkb-37); he looks again when a thing with Draw comes up in play.</p>
+<div class="row" data-frame="100-P30"><div class="frame half"><p class="cap">100-P30 · light</p><img loading="lazy" src="png/100-P30-1180-light.png" alt="Draw: a thing with its own table, light"></div><div class="frame half"><p class="cap">100-P30 · dark</p><img loading="lazy" src="png/100-P30-1180-dark.png" alt="Draw: a thing with its own table, dark"></div></div>
+<h3>100-P31 · Draw: the list</h3>
+<p class="cap">Approved for now by Francis 2026-12-22 23:16 UTC (pkb-37); he looks again when a thing with Draw comes up in play.</p>
+<div class="row" data-frame="100-P31"><div class="frame half"><p class="cap">100-P31 · light</p><img loading="lazy" src="png/100-P31-1180-light.png" alt="Draw: the list, light"></div><div class="frame half"><p class="cap">100-P31 · dark</p><img loading="lazy" src="png/100-P31-1180-dark.png" alt="Draw: the list, dark"></div></div>
+<h3>100-P32 · Draw: one card</h3>
+<p class="cap">Approved for now by Francis 2026-12-22 23:16 UTC (pkb-37); he looks again when a thing with Draw comes up in play.</p>
+<div class="row" data-frame="100-P32"><div class="frame half"><p class="cap">100-P32 · light</p><img loading="lazy" src="png/100-P32-1180-light.png" alt="Draw: one card, light"></div><div class="frame half"><p class="cap">100-P32 · dark</p><img loading="lazy" src="png/100-P32-1180-dark.png" alt="Draw: one card, dark"></div></div>
 <h3>100-P9 · A thing with conditions</h3>
 <p class="cap">Approved by Francis 2026-12-22 (pkb-19, pkb-20, pkb-30).</p>
 <div class="row" data-frame="100-P9"><div class="frame half"><p class="cap">100-P9 · light</p><img loading="lazy" src="png/100-P9-1180-light.png" alt="A thing with conditions, light"></div><div class="frame half"><p class="cap">100-P9 · dark</p><img loading="lazy" src="png/100-P9-1180-dark.png" alt="A thing with conditions, dark"></div></div>
@@ -216,6 +226,15 @@
 <h3>100-Q27 · A bag’s own pop-up</h3>
 <p class="cap">By Claude, 2026-12-22, after the audit.</p>
 <div class="row" data-frame="100-Q27"><div class="frame phone"><p class="cap">100-Q27 · light</p><img loading="lazy" src="png/100-Q27-375-light.png" alt="A bag’s own pop-up, light"></div><div class="frame phone"><p class="cap">100-Q27 · dark</p><img loading="lazy" src="png/100-Q27-375-dark.png" alt="A bag’s own pop-up, dark"></div></div>
+<h3>100-Q30 · Draw: a thing with its own table</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q30"><div class="frame phone"><p class="cap">100-Q30 · light</p><img loading="lazy" src="png/100-Q30-375-light.png" alt="Draw: a thing with its own table, light"></div><div class="frame phone"><p class="cap">100-Q30 · dark</p><img loading="lazy" src="png/100-Q30-375-dark.png" alt="Draw: a thing with its own table, dark"></div></div>
+<h3>100-Q31 · Draw: the list</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q31"><div class="frame phone"><p class="cap">100-Q31 · light</p><img loading="lazy" src="png/100-Q31-375-light.png" alt="Draw: the list, light"></div><div class="frame phone"><p class="cap">100-Q31 · dark</p><img loading="lazy" src="png/100-Q31-375-dark.png" alt="Draw: the list, dark"></div></div>
+<h3>100-Q32 · Draw: one card</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q32"><div class="frame phone"><p class="cap">100-Q32 · light</p><img loading="lazy" src="png/100-Q32-375-light.png" alt="Draw: one card, light"></div><div class="frame phone"><p class="cap">100-Q32 · dark</p><img loading="lazy" src="png/100-Q32-375-dark.png" alt="Draw: one card, dark"></div></div>
 <h3>100-Q9 · A thing with conditions</h3>
 <p class="cap">By Claude, 2026-12-22, after the audit.</p>
 <div class="row" data-frame="100-Q9"><div class="frame phone"><p class="cap">100-Q9 · light</p><img loading="lazy" src="png/100-Q9-375-light.png" alt="A thing with conditions, light"></div><div class="frame phone"><p class="cap">100-Q9 · dark</p><img loading="lazy" src="png/100-Q9-375-dark.png" alt="A thing with conditions, dark"></div></div>
