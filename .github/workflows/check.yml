@@ -119,8 +119,9 @@ jobs:
   # fails when the newest automatic review comment says the review didn't run, unless the pull request's text holds the line
   # `Automatic review: not run, Francis said go (<date>)` (retro of the speed batch, finding 2: PR 906 merged after its
   # review stopped at the turn limit). It also fails when a ticket the text closes has no `## #<n>` section (npm run
-  # pr-text:check; retro of Magic 9b, finding 6). A comment posted or replaced, or the text fixed, after the label: re-run
-  # this job (it does not run on an edit of the text).
+  # pr-text:check; retro of Magic 9b, finding 6), and when a fix merge (`review-<pr>-fixes-<letter>`) names a fix
+  # letter the text does not (retro of Pack tab 10a, finding 4). A comment posted or replaced, or the text fixed, after
+  # the label: re-run this job (it does not run on an edit of the text).
   local-review:
     needs: pick
     if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.title, 'Spec:') && contains(github.event.pull_request.labels.*.name, 'ready')
