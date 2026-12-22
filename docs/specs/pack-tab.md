@@ -5,9 +5,9 @@ parent: #1854
 rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-34). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
 intent: none of its own; the sitting opened on the audit of 2026-12-21 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/pack-tab-audit/`)
 mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). Francis approved the tablet frames on 2026-12-22 from 20:34 to 22:48 UTC. The phone frames are Claude's to approve. 100-P26, P27 and P29 were drawn after the sitting: "Questions for sitting B"
-migrations: three, KM1 to KM3 below. Each is built and tested on the PC (Home One)
+migrations: four, KM1 to KM4 below. Each is built and tested on the PC (Home One)
 order: starts after the new Scene (`docs/specs/scene-build.md`) is on `main`, and after two database tickets of the Player tab, #1825 and #1828
-replaces: the screens of `docs/specs/pack-tab-encumbrance.md` (10c) and the conditions of `docs/specs/pack-tab-item-condition.md` (10d). What stays there: "Out of Scope"
+replaces: the screens of `docs/specs/pack-tab-encumbrance.md` (10c) and the conditions of `docs/specs/pack-tab-item-condition.md` (10d). Nothing is built from those two files any more
 tickets: none yet (`/to-tickets`)
 ---
 
@@ -20,7 +20,7 @@ One page shows what a character carries, where it is, and how heavy it is. Each 
 2. The database gets three new pieces: conditions on a thing, what happens to a dead character's things, and who may see and move coin.
 3. Today the other players can read the purse of a Down character. You ruled "only the player gives". I read that as an end to this too. It is my reading, not your words.
 4. Coin and things that a player adds count at once. That rule is built with the Player tab. This loop draws the buttons.
-5. Some parts of the two older specs were never drawn in the new look: materials, "What can go wrong", Draw, and the rule that counts items in two bands. They are not in this loop.
+5. Of the two older specs, some parts end here, some join, and little is left (your ruling of 23:12 UTC). A material is a condition. What goes wrong with a weapon gives it a condition. Draw is new here. The rule that counts things in place of weight is dropped.
 
 ## Problem Statement
 
@@ -34,7 +34,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 | PKT2 | The dead and the Down | All that a dead character carries goes to the Party Stash. Nobody takes from a Down character. | none: data and logic only |
 | PKT3 | Pack format | The metal of a coin, the unit of the load, and what a condition does to a thing. | none: data and logic only |
 | PKT4 | The page | The top row, the places in two columns, the GM's view, the sizes. | 100-P1 to P4, G1, U1, W1, Q1 to Q4, Q28, H1 |
-| PKT5 | A thing's pop-up | One shape for every thing: the words, the places, Give, Drop. | 100-P5 to P8, P26, P27, Q5 to Q8, Q26, Q27 |
+| PKT5 | A thing's pop-up | One shape for every thing: the words, the places, Give, Drop. | 100-P5 to P8, P26, P27, P30 to P32, Q5 to Q8, Q26, Q27, Q30 to Q32 |
 | PKT6 | Conditions, shown | Alter condition, the list, a custom condition. | 100-P9 to P11, Q9 to Q11 |
 | PKT7 | Give | The Scene's one Give sheet, with the count in its title. | 100-P12, P13, Q12, Q13 |
 | PKT8 | Purse | A box for each coin; Spend, Give, Gain. | 100-P14, P15, Q14, Q15 |
@@ -72,7 +72,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 22. As a player with two things in hand, I want to be asked which one I replace.
 23. As a player with a stack, I want − and +, so that I count rations as I eat them.
 24. As a player, I want to use a thing from its pop-up when it has an act of its own.
-25. As a player, I want to empty a bag in one tap.
+25. As a player, I want to empty a bag in one tap, and to draw from a deck and read only the card that I drew.
 26. As a player, I want Give and Drop at the same place in each pop-up.
 27. As a player, I want to choose in the Give sheet how many of a stack I give.
 
@@ -188,7 +188,12 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **`currency[].metal`**: `gold`, `silver`, `copper` or `pale`. It gives the coin icon its colour. Without it the icon has the quiet colour of the other icons. The app never works the metal out from the worth.
 - **`encumbrance.coin.unit` and `encumbrance.slot.unit`**: the word after the limit, as one and many. Without it the app says "coins" and "slots".
 - **`appliesTo: "item"`** on a condition is in 07 and nothing reads it yet. From this loop a condition with it is offered for things and no longer for characters. Its optional fields, from 10d: `endsWith` (the button's word, "Repaired" when left out), `next`, `effects` (`attack`, `damage`, `ac`, `halfDamage`, `minDamage`), and a new one, `stopsWorking: true`, which turns its sign red.
-- **The checker** says: a metal it does not know, a `next` that names no condition, `effects` on a condition that is not for things.
+- **A material is a condition** (Francis, 2026-12-22 23:12 UTC: "1 is a condition"). There is no material row and no command for it. A pack writes "Bronze" as a condition for things, with its `effects`, its words, and "Remove" as its `endsWith`. The format's `materials[]` and `materialId` (G-51) are marked as replaced in 07. A pack that has `materials[]` still imports; the app reads nothing from it, and the checker warns that a condition replaces it. Writing the old materials as conditions is pack work, on Francis's PC. A material that changes the weight says so in its words; the app does not change the weight (reading).
+- **What goes wrong gives a condition** ("2 causes a condition"). A misfire, a natural 1 or a break has no row and no button of its own. The rule is in the thing's words; the player then uses Alter condition. The prompt planned for `breaksOnUse` (G-35) is not built.
+- **`encumbrance.scoreLimit`**, new: how a score changes the limit. `{ "ability": "<id>", "table": [{ "min": 16, "add": 50 }] }`; the highest `min` that the score reaches counts; `add` is a whole number in the unit of the mode and may be below 0. It moves every band and the most, as `carryBonus` does. None of Francis's packs has such a rule for every character today; until one does, no row shows.
+- **`encumbrance.slot.coinsPerSlot`** is in 07 and read by nothing. It is read from now on (PKT11).
+- **An item's own table** (it-1): `refs.tableId`, and the table's `uses`. Draw reads only a table with `treasure.itemUse`.
+- **The checker** says: a `scoreLimit` with an ability it does not know or two rows with one `min`; a metal it does not know, a `next` that names no condition, `effects` on a condition that is not for things.
 - `docs/11-modelling-gaps.md`: G-52 moves to built when the loop merges. The coin's metal is G-320 there, and this ticket closes it.
 - 07 and the pack-creation skill get the fields in this ticket. No migration, unless the import refuses an unknown field; then the ticket stops and says so.
 
@@ -236,6 +241,11 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **A pack already past two hands** on the first day stays as it is. The rule runs when a thing goes in hand. When more than two things are in hand, the question has a button for each, and the one picked goes.
 - **The buttons:** Alter condition, Give, Drop, one row of three equal parts. In the stash: Take and Give (PKT9).
 - **A thing with an act of its own** (Use a charge, Light, Put out, Drink, Read) has that button at the right end of the line under the name, beside what it uses: "3 charges left", then Use a charge (100-P26). **A container** has the same line: what it holds, its bar, and Empty at the right (100-P27). Empty takes what is directly inside to Carried loose at once, with Undo (`inventory.empty`, as built, to `carried`). A bag inside keeps its own things. An empty bag's Empty says "Nothing is in it." This is what the built sheet does (`src/app/ItemSheet.tsx`). 
+- **Draw** (Francis, 23:12 UTC: "lets draw this now"; 100-P30 to P32; no yes yet: question 6). A thing whose own table is for use has the button Draw in the line under the name, beside the number of rows ("18 cards").
+  - Draw opens the list: "Draw a real card, then tap it here." and one tile for each row, with its name. What stands in brackets at the end of a row's name is the small line ("Queen of cups"). A table with a die says "Roll d100, then tap the row.", as the built pop-up does (`TableRollPopUp`, `src/app/EncounterTables.tsx`), and its small line is the number.
+  - A tap opens that row alone: its name, its words, the source, and Draw another, which goes back to the list. ✕ goes back to the page.
+  - The app draws and rolls nothing. Nothing is stored or logged (B6 of 10d).
+  - **Who sees it** (hard rule 5): the holder and the GM, and only when the holder knows the thing's true name. A player's device cannot read a pack's tables today. KM1 adds one read for this: the names of the rows, and the words of the one row that is asked for, without a part that is marked for the GM. A table that says what was found (`treasure.itemFound`) or that the GM reads (`treasure.itemReference`) gives a player nothing, by the app or by a direct call.
 - **Drop** on a stack asks how many, as built. A container is dropped as today.
 
 ### PKT6: conditions, shown
@@ -302,27 +312,30 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **The head:** the load, "of 1,200 coins", the key ("Exploring, a turn", "Combat, a round"), the book icon and ✕. The book icon opens the setting's rule on load, with its source. No rule in the pack: no icon.
 - **Each band** is a tile: its name, "up to 450", its two speeds. The band the character is in has the selected look. The speeds come from `turnAndRound` (`packTabView.ts`). A band with no round figure shows one speed. A band with words and no figure shows the words.
 - **Past the last band:** the load and the bars are red, no band is selected, and the alert stands beside the key: "Overburdened:" over "Cannot move!". These words are the app's, and never change (pkb-26). The pack's `overMax` words show in the rule only. In the dark, the alert's glow stays as drawn: its words pass the contrast check only as large words. The Load tile on the page past the limit is 100-P29 (phone 100-Q29): "Overburdened", then "1,510 of 1,450. Cannot move!" in red, with red bars.
-- **What changes the limit:** one is a full row; two or more are half tiles; the last odd one stays at the left. Each has its figure, "+200" or "−50". A tap opens the thing's pop-up, or the rule of what is not a thing. The list comes from the one reader of the load. Today that reader knows things that raise the limit and containers that add room; it knows no score such as "Muscle 16", which 100-P25 draws. That row shows when the strength adjustment is built (Out of Scope).
+- **What changes the limit:** one is a full row; two or more are half tiles; the last odd one stays at the left. Each has its figure, "+200" or "−50". A tap opens the thing's pop-up, or the rule of what is not a thing. The list comes from the one reader of the load. Today that reader knows things that raise the limit and containers that add room. This ticket adds the score of `scoreLimit` (PKT3), as 100-P25 draws it: "Muscle 16, +50". A tap opens the score's rule.
 - **Every thing that weighs,** heaviest first, then by name. The purse is a row. Each container is a row with its own weight, and its contents are rows too. A bag that weighs by how full it is, or always the same, is one row with that weight, and its contents are not listed. The rows add up to the load. The flat weight for small gear, where the setting has one, is a last row with no minus.
 - **The minus** drops one, with Undo. On a container that holds something it opens the container's pop-up in place of dropping. The Purse has no minus; a tap opens the Purse.
 - **#1084** (one reading of the carried load) comes first, and joins this loop.
-- **Armour mode** and a rule with **two bands** have no frame. They keep the built pop-up until they have one (Out of Scope).
+- **Coin in slot mode** (Francis, 23:12 UTC: "figure out the rule"). `coinsPerSlot` coins take one slot, and a part of that number takes a whole slot: at 100, 1 to 100 coins take 1 and 101 take 2. The count is all coins together. With two bands, coin counts in the stowed one (reading). Without the field, coin takes no slot, as today. Francis's slot setting has 100. In coin mode and armour mode coin counts already (`src/modules/inventory/encumbrance.ts`).
+- **Its readers:** each place that prints or uses the load or its band. They are listed under "Readers" in 10c; the ticket searches again.
+- **Armour mode** keeps the built pop-up ("7 keep"). So does the built slot rule with **two bands** (equipped and stowed), which Francis's slot setting uses.
 
 ### PKT12: old parts go
 - Gone: At hand, Heaviest, Made by you and the sort on this tab; the stash's screen; the old item sheet, purse sheet, Add item table, places sheet and Divide sheet, with their tests and gallery specimens. The burden pop-up stays for armour mode and two bands. A part goes only when no other screen uses it.
 - The commands stay registered, so that old log lines and their Undo still read.
-- Closed by this loop: #1740, #1413, #1038, #1039. #1407 (the stash's stored name) goes with PKT9 if it is still open. #1037 and #1040 to #1044: `/to-tickets` cuts them to what "Out of Scope" leaves.
+- Closed by this loop: #1740, #1413, #1038, #1039. #1407 (the stash's stored name) goes with PKT9 if it is still open. Also closed: #1037 and #1040 to #1044, and their parents #1013 and #1014. What this loop builds of them has new tickets.
 - Docs: 03 (the Down or dead rows, conditions, the GM's give), 04 (InventoryLine, Purse), 05 (Purses; Inventory and encumbrance), 06 (layouts, Components with their Code column), 07, 11, `docs/testing.md`'s checklist, `CHANGELOG.md`.
 
 ### The migrations
 
 | # | Holds | Row |
 |---|---|---|
-| KM1 | A line's conditions, two commands | PKT1 |
+| KM1 | A line's conditions, two commands; the read of one row of a thing's own table | PKT1, PKT5 |
 | KM2 | A dead character's things and coin go to the stash, inside `character.die`; Divide leaves out the dead. After #1828 | PKT2 |
 | KM3 | No take from, and no read of, a Down or dead character's purse by other players; the GM's `purse.give` | PKT2, PKT8 |
+| KM4 | The load's twin counts coin in slot mode and the score of `scoreLimit`. A change of a purse or of that score records the load's word again | PKT11 |
 
-None drops, renames or deletes data. KM3 takes a right away; it removes no row. A new table has row-level security, is in the sandbox-copy lists, and is on the account-deletion path. A new logged command is in `logged_commands`, with its Undo and its permission cases. The load's twin in the database does not change.
+None drops, renames or deletes data. KM3 takes a right away; it removes no row. A new table has row-level security, is in the sandbox-copy lists, and is on the account-deletion path. A new logged command is in `logged_commands`, with its Undo and its permission cases. 
 
 ## Testing Decisions
 
@@ -344,13 +357,15 @@ The pack checker has its own tests, as each format change does. Layout checks op
 - **Purse:** nothing typed; one more than there is; two coins at once, one of them too much; 0 and 999,999,999; three and four coins; a setting with one coin; no `metal`; the GM's three buttons.
 - **Stash:** four quick taps on a stack of four take four, with one Undo; the last thing taken by two players at the same time (one gets it, the other reads why); a container taken with all in it; coin that does not divide; 2 and 8 characters; a character who dies while Divide is open.
 - **Add item:** twenty quick taps are 20 things, few changes and one name in the note; − back to none; − never under what was there before; a bundle; nothing found.
+- **Draw:** a deck and a table with a die; another player, and a holder who does not know the true name, get nothing by a direct call; a `treasure.itemFound` table gives a player nothing; a row with a part for the GM; 100 rows.
+- **Coin in slots:** 0, 1, 99, 100, 101 and 999,999 coins; no `coinsPerSlot`; two bands. **The score:** each side of a `min`, below the lowest, a negative `add`; the app and the database give the same band.
 - **Load:** 0; exactly at a limit, and one over; past the last band; none, one, two and three things that change the limit; coin and slot; a load that is not tracked; a bag that weighs by how full it is; the rows add up to the load.
 - **Layout:** 1440, 1180, 1024, 820 and 375 px, light and dark, with pictures; long names, 0 and 999; an empty pack and one with forty things; larger text; targets of 44 px; no sideways scroll; text contrast, the red alert and the combat figure too; axe clean. On a phone the first thing shows without a scroll. The keyboard does not cover the Purse's buttons at 1024 × 768. WebKit runs on GitHub.
 
 ## Out of Scope
 
-- **From 10d, not drawn in the new look:** a thing's material, "What can go wrong", Draw, breaking on use. They keep their place in `docs/specs/pack-tab-item-condition.md` and need a drawing first.
-- **From 10c, not drawn:** the rule that counts items in two bands, the strength adjustment, coin in slot mode, and armour mode in the new look. They keep their place in `docs/specs/pack-tab-encumbrance.md`.
+- **Dropped** (Francis, 23:12 UTC: "Drop 4"): the rule that counts things in place of weight (10c, G-67), with its strength variant. `docs/11-modelling-gaps.md` says so.
+- Armour mode, and the built slot rule with two bands, in the new look.
 - A change to a custom item after it is made. The sitting named it (pkb-30), but no drawing shows the button. Until then: drop it and make it again.
 - Treasure at a place, and the GM's sends (the Scene).
 - Hirelings' and animals' packs.
@@ -374,8 +389,9 @@ The pack checker has its own tests, as each format change does. Layout checks op
 2. **Is 100-P26 right (a thing with a button of its own)?** APPROVED (Francis on a card, 2026-12-22 23:03 UTC; pkb-32), as drawn.
 3. **Is 100-P27 right (a bag's own pop-up, with Empty)?** APPROVED (Francis on a card, 2026-12-22 23:04 UTC; pkb-33), as drawn.
 4. **Is 100-P29 right (the Load tile past the limit)?** APPROVED (Francis on a card, 2026-12-22 23:07 UTC; pkb-34), as drawn.
-5. **May the parts of 10c and 10d that were not redrawn wait for a later loop?** Open. Proposed: yes.
-6. **Are the two test seams right?** Open. Proposed: yes, the same two as for the Player tab.
+5. **May the parts of 10c and 10d that were not redrawn wait?** ANSWERED (Francis, 2026-12-22 23:12 UTC): "Drop 4 / 1 is a condition / 2 causes a condition / 3 lets draw this now, deck of many things is the example / 5 is drawn / 6 figure out the rule I think is 100/slot / 7 keep". The numbers: 1 material, 2 what can go wrong, 3 Draw, 4 load by number of things, 5 a score that raises the limit, 6 coin in slots, 7 armour mode. Not named: 8, a change to a custom item. It waits.
+6. **Is Draw right as drawn (100-P30 to P32)?** Open; shown to Francis on 2026-12-22.
+7. **Are the two test seams right?** Open. Proposed: yes, the same two as for the Player tab.
 
 ### Readings (Claude's; built this way, and Francis can change each at sitting C)
 - The readings in the rulings file all stand.
@@ -388,5 +404,6 @@ The pack checker has its own tests, as each format change does. Layout checks op
 - A minus on a bag that holds something opens the bag, and drops nothing.
 - A condition on a stack asks how many, starting at one, and that part becomes a row of its own.
 - Everyone who is not dead shares in Divide, also a character whose player is absent.
+- Coin in slots rounds up, and counts as stowed.
 - What the stash showed of who put a thing in, and when, is in the log only.
 - The GM's note on a thing given ("From the drowned shrine") goes with the old Add item.

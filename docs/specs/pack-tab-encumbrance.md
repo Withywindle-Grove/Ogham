@@ -8,7 +8,7 @@ tickets: EN-1 #1037, EN-2 #1038, EN-3 #1039 (filed 2026-12-10 after Francis appr
 mockups: december/85-pack-tab-sitting-a.html (page 85), approved 2026-12-10 (pt-53): 85-H1, 85-H2, with the picks of 85-K (K1, the leaving fill), 85-L (L5, the band row) and 85-M (M1, the load bar). The PC does not differ from the tablet; the phone keeps the pop-up one column wide (06, 375 px rules)
 when: written now; builds after spec 10a's tickets on its integration branch (this loop reads 10a's load bar, leaving fill and Load tile)
 migrations: one (Home One): the database's load twin counts the purse's coin and the strength adjustment
-replaced-in-part: 2026-12-22, by `docs/specs/pack-tab.md` (PKT11). The pop-up "Load and movement" (85-H1) is not built from this file. What stays here, and needs a drawing before its screen part: the item-based rule and two bands (85-H2), the strength adjustment, coin in slot mode, armour mode in the new look
+replaced: 2026-12-22, by `docs/specs/pack-tab.md` (PKT11). Nothing is built from this file. Dropped by Francis: the item-based rule (85-H2) and its strength variant. Moved there: coin in slot mode, a score that changes the limit. Unchanged in the app: armour mode's pop-up, and the slot rule with two bands
 ---
 
 # Spec: the Pack tab, encumbrance in detail (loop 10c)
