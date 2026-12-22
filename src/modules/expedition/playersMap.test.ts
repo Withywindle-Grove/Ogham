@@ -114,6 +114,59 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(copyKey('whole', 10, 6)).toBe('10x6:whole');
   });
 
+  it.fails('gives a new key when a secret door is found, and the same one for the same unfound doors in any order', () => {
+    // Purpose (#1593; hard rule 5): the copy is made again when a door is found (it may show) and when it is hidden
+    // again, also on a level revealed whole.
+    const key = copyKey as unknown as (cleared: Square[] | 'whole', width: number, height: number, unfound: ReadonlySet<number>) => string;
+    expect(key([[0, 0]], 10, 6, new Set([1, 3]))).toBe(key([[0, 0]], 10, 6, new Set([3, 1])));
+    expect(key([[0, 0]], 10, 6, new Set([1, 3]))).not.toBe(key([[0, 0]], 10, 6, new Set([1])));
+    expect(key('whole', 10, 6, new Set([1]))).not.toBe(key('whole', 10, 6, new Set()));
+  });
+
+  it.fails("covers a secret door's whole place with the wall just past each of its ends", () => {
+    // Purpose (#1593; hard rule 5): the patches of a door from (5, 3) to (5, 4) reach past both its ends and a quarter
+    // square to each side, and what they draw is taken from outside the door, so no part of a printed mark is copied.
+    interface Patch { corners: { x: number; y: number }[]; transform: number[] }
+    const { wallPatches } = playersMapModule as unknown as { wallPatches: (doors: { line: number[][] }[], scale: { x: number; y: number }) => Patch[] };
+    for (const line of [[[5, 3], [5, 4]], [[2, 2], [3, 2]], [[1, 1], [2, 2]]]) {
+      const patches = wallPatches([{ line }], { x: 100, y: 100 });
+      expect(patches).toHaveLength(2);
+      const [a, b] = line.map(([x, y]) => ({ x: x! * 100, y: y! * 100 })) as [{ x: number; y: number }, { x: number; y: number }];
+      const long = Math.hypot(b.x - a.x, b.y - a.y);
+      const along = { x: (b.x - a.x) / long, y: (b.y - a.y) / long };
+      const place = (p: { x: number; y: number }) => ({ along: (p.x - a.x) * along.x + (p.y - a.y) * along.y, across: (p.y - a.y) * along.x - (p.x - a.x) * along.y });
+      const reach = patches.flatMap((p) => p.corners.map(place));
+      expect(Math.min(...reach.map((r) => r.along))).toBeLessThan(0);
+      expect(Math.max(...reach.map((r) => r.along))).toBeGreaterThan(long);
+      expect(Math.min(...reach.map((r) => r.across))).toBeLessThanOrEqual(-25);
+      expect(Math.max(...reach.map((r) => r.across))).toBeGreaterThanOrEqual(25);
+      // The two halves meet in the middle: each reaches it.
+      for (const patch of patches) {
+        const at = patch.corners.map((c) => place(c).along);
+        expect(Math.min(...at)).toBeLessThanOrEqual(long / 2);
+        expect(Math.max(...at)).toBeGreaterThanOrEqual(long / 2);
+        // Where each corner's paint comes from in the picture: the transform the other way round.
+        const [ta, tb, tc, td, te, tf] = patch.transform as [number, number, number, number, number, number];
+        const det = ta * td - tb * tc;
+        for (const c of patch.corners) {
+          const from = place({ x: (td * (c.x - te) - tc * (c.y - tf)) / det, y: (ta * (c.y - tf) - tb * (c.x - te)) / det });
+          expect(from.along < 0 || from.along > long).toBe(true);
+          expect(from.across).toBeCloseTo(place(c).across, 5);
+        }
+      }
+    }
+    // A door with no length has no wall to take.
+    expect(wallPatches([{ line: [[5, 3], [5, 3]] }, { line: [] }], { x: 100, y: 100 })).toEqual([]);
+  });
+
+  it.fails('sends at once when a found door is hidden again, and not when one is found', () => {
+    // Purpose (#1593): like a square taken back, a door taken back does not wait.
+    const { doorsTakenBack } = playersMapModule as unknown as { doorsTakenBack: (before: ReadonlySet<number>, now: ReadonlySet<number>) => boolean };
+    expect(doorsTakenBack(new Set([1]), new Set([1, 3]))).toBe(true);
+    expect(doorsTakenBack(new Set([1, 3]), new Set([1]))).toBe(false);
+    expect(doorsTakenBack(new Set([1]), new Set([1]))).toBe(false);
+  });
+
   it('paints a hidden square dark and leaves an explored one as it is', () => {
     // Purpose: hard rule 5 — in the copy players receive, a square nobody explored or revealed is covered in the fog's
     // colour, in the picture's own pixels; an explored square is not touched.
