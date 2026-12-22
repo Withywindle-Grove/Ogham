@@ -1,0 +1,150 @@
+/* The raised tile (scene-build, "Rules for the whole Scene"; #1654; page 97, 97-G1, 97-G5, 97-G9, 97-H1). Tokens only.
+   `--tile-fit` is the row's one share of the full size, 1 down to two thirds, set by RaisedTiles. */
+.raised-tiles {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.raised-tiles--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.raised-tiles--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.raised-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: var(--tile-height);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+}
+
+.raised-tile:active {
+  background: var(--tint);
+}
+
+.raised-tile--wide {
+  grid-column: span 2;
+}
+
+.raised-tile__icon {
+  --icon-size: var(--tile-icon);
+  display: flex;
+  flex: none;
+  inline-size: calc(var(--icon-size) * var(--tile-fit, 1));
+  block-size: calc(var(--icon-size) * var(--tile-fit, 1));
+  color: var(--muted);
+}
+
+.raised-tile__icon > svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.raised-tile--info .raised-tile__icon {
+  color: var(--info);
+}
+
+/* The whole tile's width, so what the word needs is measured against what it has. A line breaks between words; one word
+   wider than the tile at the smallest size breaks, rather than run over the next tile. */
+.raised-tile__word {
+  align-self: stretch;
+  font-family: var(--font-book-text);
+  font-weight: var(--weight-book-name);
+  font-size: calc(var(--text-24) * var(--tile-fit, 1));
+  line-height: var(--line-heading);
+  overflow-wrap: break-word;
+}
+
+/* While measured: each word on one line at its full size. */
+.raised-tiles[data-measuring] .raised-tile__word {
+  font-size: var(--text-24);
+  white-space: nowrap;
+}
+
+/* At the smallest size: the tile's whole width, before a long word may break (a long name on a phone). */
+.raised-tiles[data-smallest] .raised-tile {
+  padding-inline: 0;
+}
+
+/* Glowing: the accent's edge inside the tile, and round it the glow, which breathes. Only the glow's opacity moves. */
+.raised-tile--glowing {
+  box-shadow: inset 0 0 0 var(--line-selected) var(--accent);
+}
+
+.raised-tile--glowing .raised-tile__icon {
+  color: var(--accent);
+}
+
+.raised-tile--glowing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--tile-glow);
+  pointer-events: none;
+  animation: raised-tile-breathe var(--glow-breathe) ease-in-out infinite;
+}
+
+@keyframes raised-tile-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.raised-tile--accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.raised-tile--accent:active {
+  background: var(--accent-4);
+}
+
+.raised-tile--accent .raised-tile__icon {
+  color: var(--on-accent);
+}
+
+/* Open: its own small tiles show under the row. */
+.raised-tile--open {
+  box-shadow: var(--tile-ring);
+}
+
+@media (max-width: 599px) {
+  .raised-tiles {
+    gap: var(--space-2);
+  }
+
+  .raised-tile {
+    min-block-size: var(--tile-height-phone);
+  }
+
+  .raised-tile__icon {
+    --icon-size: var(--tile-icon-phone);
+  }
+}
+
+/* Reduced motion: the glow stands still, as drawn. */
+@media (prefers-reduced-motion: reduce) {
+  .raised-tile--glowing::after {
+    animation: none;
+  }
+}
+
+:root[data-motion='reduced'] .raised-tile--glowing::after {
+  animation: none;
+}
