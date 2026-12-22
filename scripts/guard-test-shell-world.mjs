@@ -1,6 +1,6 @@
 // What the test-file shell guard (scripts/guard-test-shell.mjs) asks of the disk and of git, and how a test file's folder
 // group and ending are read.
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { canonicalPath, isTestFile, runGit } from './guard-tests.mjs';
@@ -104,11 +104,13 @@ export function realWorld(cwd = process.cwd(), git = runGit, temp = tmpdir()) {
     committed: (path) => ask(path, ['log', '--all', '-1', '--format=%H'], (out) => out.trim() !== ''),
     // The files git tracks under a folder, from the top. While a test file HEAD holds is gone from disk, the untracked
     // ones too: one of them may be that test, moved and unstaged (review of PR 1704, nit 4). A whole repository in the
-    // system's temporary folder may go, a throwaway clone, unless the command runs in it (`bases`: the folders it may).
+    // system's temporary folder may go, a throwaway clone, unless the session or the command runs in it (`bases`: the
+    // folders the command may run in; `git -C` leaves the session's folder out of them).
     filesUnder: (path, bases = [cwd]) => {
       const top = topOf(resolve(path, 'x'), git);
       if (!top) return undefined;
-      const throwaway = !relative(temp, top).startsWith('..') && !bases.some((base) => topOf(resolve(base, 'x'), git) === top);
+      const inTemp = relative(temp, top); // Absolute between two Windows drives.
+      const throwaway = !inTemp.startsWith('..') && !isAbsolute(inTemp) && ![cwd, ...bases].some((base) => topOf(resolve(base, 'x'), git) === top);
       if (top === resolve(path) && throwaway) return undefined;
       const all = (missing(path) ?? []).some((file) => isTestFile(file)) ? ['--cached', '--others', '--exclude-standard'] : ['--cached'];
       try {

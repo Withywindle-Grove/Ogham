@@ -39,7 +39,9 @@
 // When git gives no answer, the command is blocked.
 // Ways round it that it also reads (#1580): `(rm …)` and `$(rm …)`, a command continued over lines, `C:src/…`, a `>`
 // joined to the word before it, a path read from the folder of `git -C <dir>` or of a `cd` in the command, a trailing
-// slash, `/./` and `//`, and a folder that holds test files git tracks, for `rm -r`, `mv`, `git rm` and `git mv`. A
+// slash, `/./` and `//`, and a folder that holds test files git tracks, for `rm -r`, `mv`, `git rm` and `git mv`, and
+// for a plain `rm` with a wildcard (`*` read as git reads it, across folders: `rm *.ts` at the top is blocked). The words
+// a brace stands for (`{a,b}`) are not read. A whole repository in the temporary folder may go when nothing runs in it. A
 // `git mv <folder> <new folder>` goes through as one safe move does, when each test file in it could move alone.
 // Claude Code passes the tool call as JSON on stdin; exit code 2 blocks it and shows the message on stderr.
 import { posix, relative, resolve } from 'node:path';

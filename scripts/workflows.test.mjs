@@ -135,7 +135,7 @@ describe('the pipeline holds its secrets tightly (#1598)', () => {
   })
 
   const pushLines = (text) => text.split('\n').filter((line) => !/^\s*#/.test(line) && /\bgit\b.*\spush(?:\s|$)/.test(line))
-  // Purpose: the search below sees every form of a push, a bare one included.
+  // Purpose: `pushLines` sees every form of a push, a bare one included.
   it('a git push in any form is found, and a comment that names one is not', () => {
     expect(pushLines('  git push\n  # git push\n  git -c a=b push origin fen\n  git config push.default simple')).toHaveLength(2)
   })

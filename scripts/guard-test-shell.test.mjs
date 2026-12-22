@@ -591,9 +591,24 @@ describe('the test files by shell guard', () => {
       rmSync(join(dir, 'src/new'), { recursive: true });
     });
 
-    // Review of PR 1704, nit 4: the repository's own top holds its tests; another repository may go whole; and a folder
-    // holding a moved test whose staging was dropped holds a live test, though git tracks none there.
-    it('reads the top folder, a clone elsewhere, and a folder with a moved, unstaged test', () => {
+    // Third review of PR 1704, finding 1: the session's own repository counts, in the temporary folder too, when
+    // `git -C` moves the command elsewhere and other options aim it back.
+    it("blocks git rm of the session's own repository when git -C points elsewhere", () => {
+      expect(real(`git -C / --git-dir=${dir}/.git --work-tree=${dir} rm -r ${dir}`)).toBe(MESSAGE);
+      expect(real(`GIT_DIR=${dir}/.git GIT_WORK_TREE=${dir} git -C / rm -r ${dir}`)).toBe(MESSAGE);
+    });
+
+    // Second review of PR 1704, nit 2: a plain rm takes the tests a wildcard stands for, with no -r.
+    it('blocks a plain rm whose wildcard takes a tracked test, and lets one that takes none go', () => {
+      expect(real('rm src/log/*.ts')).toBe(MESSAGE);
+      expect(real('rm src/log/a*')).toBe(MESSAGE);
+      expect(real('rm src/log/*.snap')).toBeNull();
+    });
+
+    // Review of PR 1704, nit 4: the repository's own top holds its tests, for a session outside it too; another
+    // repository may go whole; and a folder holding a moved test whose staging was dropped holds a live test, though git
+    // tracks none there.
+    it('reads the top folder from inside and outside, a clone elsewhere, and a folder with a moved, unstaged test', () => {
       expect(real('git rm -r .')).toBe(MESSAGE);
       expect(real('rm -rf ./*')).toBe(MESSAGE);
       const clone = mkdtempSync(join(tmpdir(), 'guard-test-clone-'));
@@ -606,10 +621,6 @@ describe('the test files by shell guard', () => {
       expect(outside(`git -C ${dir} rm -r .`)).toBe(MESSAGE);
       expect(outside(`rm -rf ${dir}/*`, '/no-temp')).toBe(MESSAGE);
       expect(outside(`rm -rf ${dir}`)).toBeNull();
-      // Nit 2: a wildcard is read as git reads it, with no -r.
-      expect(real('rm src/log/*.ts')).toBe(MESSAGE);
-      expect(real('rm src/log/a*')).toBe(MESSAGE);
-      expect(real('rm src/log/*.snap')).toBeNull();
       mkdirSync(join(dir, 'src/new'));
       writeFileSync(join(dir, 'src/new/try.test.ts'), "it('try', () => {});\n");
       expect(real('rm -r src/new')).toBeNull();
