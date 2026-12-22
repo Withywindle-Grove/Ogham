@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // A place's own activities as players get them (#915; docs/specs/scene-loop.md SC4, SC5; the dungeon-turn spec, story
 // 9a), from the fix round of PR 1056 (fix line 5; finding 1). Invented places and activities. The tests, purpose first:
-//   - In a method stepped by turns, with no dungeon mark of its own (SB1, `wayOfMethod`), the "What do you do?" sheet lists the setting's actions, then the place's own
+//   - In a dungeon mode the turn tile's "What do you do?" sheet lists the setting's actions, then the place's own
 //     activities, then its Area's, once the place is shown (story 9a); never its Region's.
+//   - A method stepped by turns with no dungeon mark draws no "What do you do?" and reads no turn actions (#1669).
 //   - The players' card read sends each activity with its link marks made plain and only the fields the reader reads
 //     (id, name, group, text, source, chance): an id inside a mark, or any other key a writer added, is a GM-only fact
 //     (hard rule 5; 20261113200000_players_never_get_link_ids.sql). The stand-in database mirrors the read.
@@ -37,7 +38,7 @@ afterEach(() => cleanup());
  * A table of two delving at the mill wheel, a Location in the Sunken Mill (an Area) in Saltmere Fen (a Region), each
  * with activities of its own (`wheel` replaces the wheel's); the wheel's description hidden until `showFirst`.
  */
-async function atTheMill(wheel: unknown[] = [{ id: 'sluice', name: 'Raise the sluice gate', text: 'Two hands on the wheel; it groans.' }]) {
+async function atTheMill(wheel: unknown[] = [{ id: 'sluice', name: 'Raise the sluice gate', text: 'Two hands on the wheel; it groans.' }], mark: { forArea?: string } = { forArea: 'dungeon' }) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -61,7 +62,7 @@ async function atTheMill(wheel: unknown[] = [{ id: 'sluice', name: 'Raise the sl
       id: 'fen-rules',
       name: 'Fen rules',
       exploration: {
-        modes: [{ id: 'delve', name: 'Delving', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], movement: {} }],
+        modes: [{ id: 'delve', name: 'Delving', step: { value: 1, unit: 'turn' }, ...mark, procedure: [], checks: [], movement: {} }],
         playerActions: [{ id: 'listen', name: 'Listen', group: 'Doors', text: 'Hold still and listen at the door.' }],
       },
     },
@@ -99,7 +100,7 @@ async function atTheMill(wheel: unknown[] = [{ id: 'sluice', name: 'Raise the sl
 }
 
 describe('the turn tile’s own activities (dungeon-turn story 9a; #915)', () => {
-  // Purpose (story 9a; fix line 5; SB1): in a method stepped by turns the "What do you do?" sheet lists the setting's actions, then the
+  // Purpose (story 9a; fix line 5): in a dungeon mode the "What do you do?" sheet lists the setting's actions, then the
   // shown place's own activities, then its Area's, and never its Region's.
   it('lists the setting’s actions, then the place’s own, then its Area’s', async () => {
     const t = await atTheMill();
@@ -112,6 +113,19 @@ describe('the turn tile’s own activities (dungeon-turn story 9a; #915)', () =>
     expect(actions.indexOf('Listen')).toBeLessThan(actions.indexOf('Raise the sluice gate'));
     expect(actions.indexOf('Raise the sluice gate')).toBeLessThan(actions.indexOf('Ring the drowned bell'));
     expect(actions).not.toContain('Wade the fen');
+  }, 30000);
+
+  // Purpose (#1669; the request budget of a players' Scene): a method stepped by turns with no dungeon mark draws no
+  // "What do you do?", so the player's device reads no turn actions.
+  it('draws no "What do you do?" and reads no turn actions without the dungeon mark', async () => {
+    const t = await atTheMill(undefined, {});
+    await t.showFirst();
+    const from = vi.spyOn(world.db, 'from');
+    t.open();
+    await screen.findByText('A wheel half under black water.');
+    await new Promise((done) => setTimeout(done, 300));
+    expect(screen.queryByRole('button', { name: 'What do you do?' })).toBeNull();
+    expect(from.mock.calls.map(([table]) => String(table))).not.toContain('turn_actions');
   }, 30000);
 });
 

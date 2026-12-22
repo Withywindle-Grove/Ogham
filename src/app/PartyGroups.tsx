@@ -77,7 +77,6 @@ import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './Pl
 import { usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
-import { wayOfMethod } from '../modules/expedition/wayOfExploring.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import './PartyGroups.css';
@@ -734,10 +733,9 @@ export function PartyGroups({
     const read = areaCards.cards.get(n);
     return here && placeLineShows(here) && read && read.here.placeId === here.placeId ? read.activities : [];
   };
-  // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a Dungeon only (a player's
-  // device knows the expedition's method alone, `wayOfMethod`), for each of the player's characters in play; then the
-  // place's own activities and its Area's (as the Activities tile lists them).
-  const turnParty = !gm && tripMode && wayOfMethod(tripMode) === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
+  // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a dungeon mode only, for each of
+  // the player's characters in play; then the place's own activities and its Area's (as the Activities tile lists them).
+  const turnParty = !gm && tripMode?.forArea === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
   const turnActions =
     turnParty && turnParty.actors.length > 0 ? (
       <PlayerTurnActions
