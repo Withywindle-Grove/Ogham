@@ -86,7 +86,7 @@ export function trapsToAsk(input: { visitId: string; key: string | null; hazards
   });
 }
 
-/** The front row of a group's marching order as it shows (who has left dropped, newcomers at the back), by id. */
+/** Who walks first in a group's marching order as it shows (who has left dropped, newcomers at the back), by id; empty with no one. */
 export function frontOf(rows: Rows, party: readonly string[]): string[] {
   return arrange(rows, party)[0] ?? [];
 }
@@ -99,7 +99,7 @@ export interface TrapsHere {
 
 /**
  * The GM's read for a group's visit at a place made from a pack: the place's hazards (its own entry), the trap answers
- * already recorded on this visit, and the group's front row by name. Null when something can't be read.
+ * already recorded on this visit, and who walks first in the group, by name. Null when something can't be read.
  */
 export async function loadTrapsHere(db: Db, campaignId: string, row: GroupPlace): Promise<TrapsHere | null> {
   const pack = row.place?.pack;

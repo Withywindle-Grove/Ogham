@@ -493,14 +493,17 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Scene with the marching order, a character's overview open (M5 step 8): HP, light, moves (no Keep lit, #1132).
+    // The GM's Scene with the marching order, a character's overview open (M5 step 8): HP, light, + Status (no Keep lit,
+    // #1132; no moves since #1656).
     name: 'gm-scene-overview',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
-      await expect(page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' }).getByRole('button', { name: /^Walk beside|A row of their own/ }).first()).toBeVisible();
+      const overview = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' });
+      await expect(overview.getByRole('button', { name: 'Add a status to Wren of the Lantern Wardens' })).toBeVisible();
+      await expect(overview.getByRole('button', { name: /^Walk beside|A row of their own/ })).toHaveCount(0);
     },
   },
   {

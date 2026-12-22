@@ -177,9 +177,8 @@ describe("the GM's marching order leaves the slice's read to his Scene", () => {
       if (!own()) sent.push(name);
       return rpc(name, args);
     }) as never);
-    const slider = screen.getAllByRole('slider', { name: /^Move (Wren|Ash)$/ }).at(-1)!;
-    slider.focus();
-    await user.keyboard('{ArrowUp}');
+    await user.click(screen.getByRole('button', { name: 'Edit marching order' }));
+    await user.click(screen.getAllByRole('button', { name: /^Move (Wren|Ash) forward$/ }).at(-1)!);
     // The move has no toast (the row shows it, #1342): wait for its event.
     await waitFor(() => expect(world.tables.events.some((e) => e.type === 'marching.set')).toBe(true));
     await settle();

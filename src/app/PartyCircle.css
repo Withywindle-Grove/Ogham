@@ -49,6 +49,16 @@
   border-color: var(--warning);
 }
 
+/* The viewer's own character (97-P1): the accent's ring and its glow; a lit light keeps its own ring and flame. */
+.party-circle--you .party-circle__disc .portrait {
+  border: var(--line-strong) solid var(--accent);
+}
+
+.party-circle--you .party-circle__disc {
+  border-radius: 50%;
+  box-shadow: 0 0 var(--space-3) color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
 .party-circle__halo {
   position: absolute;
   inset: var(--space-1);

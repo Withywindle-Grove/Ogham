@@ -17,7 +17,6 @@ export const SUBHEADS = [
   '.waiting-card__title',
   '.place-page__heading',
   '.keeper-box__heading',
-  '.marching__title',
   '.stash__head',
   '.call-card__heading',
 ].join(', ');
