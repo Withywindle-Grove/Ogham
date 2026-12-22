@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-22 by `/to-spec`, typed by Francis (20:56 UTC). Sitting B, 2026-12-22 21:03 to 21:15 UTC: Francis answered questions 1 to 4; the test seams (question 5) are Claude's reading. Ready for `/to-tickets`
+status: written 2026-12-22 by `/to-spec`, typed by Francis (20:56 UTC). Sitting B, 2026-12-22 21:03 to 21:15 UTC: Francis answered questions 1 to 4; the test seams (question 5) are Claude's reading. Tickets filed 2026-12-22
 loop: the Player tab
 rulings: `docs/design/rulings/player-tab-2026-12-22.md` (ptb-1 to ptb-27). Read with it: gms-1 to gms-5 (`scene-gm-status-2026-12-22.md`), ps-2a and ps-5, lu-1, lu-13 to lu-15 and lu-20, #1737 ("Yes, the GM approves", 2026-12-22)
 intent: none of its own; the sitting opened on Francis's words of 2026-12-22 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/player-tab-design/`)
@@ -7,7 +7,7 @@ mockups: `docs/design/mockups/december/99-player-tab-sitting-a.html` (page 99). 
 migrations: five, PM1 to PM5 below. Each is built and tested on the PC (Home One)
 order: starts after the new Scene (`docs/specs/scene-build.md`, PR 1718) is on `main`
 go-live: after the pack work in "Order and go-live"
-tickets: (from /to-tickets)
+tickets: #1824 to #1851 (filed 2026-12-22, after Francis approved the breakdown at 22:29 UTC; native blocked-by links; each a sub-issue of #1819), with #750 from an earlier loop. By row: PLT1 #1824; PLT2 #1833, #1834; PLT3 #1835, #1836; PLT4 #1837; PLT5 #1838, #750; PLT6 #1829, #1830; PLT7 #1839, #1840; PLT8 #1828, #1841; PLT9 #1842; PLT10 #1825, #1843; PLT11 #1826, #1844, #1845, #1846; PLT12 #1827, #1847; PLT13 #1848 to #1851; pack work #1831, #1832. Home One: #1824 to #1828
 ---
 
 # Spec: the Player tab
