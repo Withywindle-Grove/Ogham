@@ -13,6 +13,7 @@ import { campaignUnits, type SceneState, type TravelDayStart } from '../modules/
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { Choices } from '../modules/library/options.ts';
 import { stepSeconds, weatherNow } from '../modules/expedition/procedure.ts';
+import type { TravelMorning } from '../modules/expedition/stepAdvance.ts';
 import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type WeatherTags } from '../modules/expedition/travel.ts';
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
@@ -264,4 +265,10 @@ export function dayStartWords(travel: Pick<Travel, 'name' | 'unit'>, who: string
   if (before.pending && !after.pending) parts.push(`${who} ${TRAVEL_PLACE_WORDS.arrived(before.pending.placeName || null)}`);
   else if (after.pending) parts.push(TRAVEL_PLACE_WORDS.owed(after.pending.owed, after.pending.placeName || null));
   return parts.join(', ');
+}
+
+/** The new day's travel as a step of time asks for it (`advanceStep`): the view at the time reached, its days and words. */
+export async function loadTravelMorning(...at: Parameters<typeof loadTravelView>): Promise<TravelMorning | null> {
+  const view = await loadTravelView(...at);
+  return view && { rows: view.rows, starts: () => travelDayStarts(view), words: (...said) => dayStartWords(view.travel, ...said) };
 }
