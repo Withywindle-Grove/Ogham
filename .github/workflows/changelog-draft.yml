@@ -53,7 +53,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          # Keeps its token, the only checkout that does: the last step pushes the draft's branch with it.
+          # Keeps its token, the only checkout that does: the last step pushes the draft's branch.
       - name: List the pull requests merged since the last tag
         id: since
         env:

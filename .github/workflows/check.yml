@@ -218,7 +218,8 @@ jobs:
           # The merge commit and its first parent (main before it), to list what a pull request's merge changes. A push
           # to main fetches its base (main's last green run) itself, below.
           fetch-depth: 2
-          # The two fetches below (the scan's and main's last green commit) need no token: the repository is public.
+          # The two fetches below (the scan's and main's last green commit) need no token: the repository is public
+          # (so does the one review-covers.mjs makes in review.yml).
           persist-credentials: false
       # The private-names scan (Francis, 2026-11-21; docs/testing.md, The private-names scan). The repository is
       # public and a cloud session has no private list for its commit hook, so every pull request is scanned here for
