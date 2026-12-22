@@ -12,14 +12,13 @@ import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { giveFind, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, undoFind } from '../modules/expedition/findSend.ts';
+import { giveFind, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, secondsAtSend, undoFind, type ClockChanges } from '../modules/expedition/findSend.ts';
 import { hoardRows, magicPieceOf, namedThings, oneThing, thingPieceHoard, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
 import { heldLinesOf, loadHolders, loadRevealed, showItemTruth } from '../modules/expedition/itemTruth.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
-import { secondsAt } from '../modules/inventory/stashHistory.ts';
 import { loadCampaignEntries, loadCampaignPacks, type CampaignEntry } from '../modules/library/campaignPacks.ts';
 import { settingKeysOf, type SettingPack } from '../modules/expedition/settingEntries.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -158,7 +157,7 @@ export function useHoards({
   const show = useToast();
   const [setting, setSetting] = useState<Setting | null>(null);
   const [events, setEvents] = useState<LogEvent[]>([]);
-  const [clock, setClock] = useState<Awaited<ReturnType<typeof loadClockChanges>>>(null);
+  const [clock, setClock] = useState<ClockChanges | null>(null);
   const [tick, setTick] = useState(0);
   const [open, setOpen] = useState<Open>(null);
   const [busy, setBusy] = useState(false);
@@ -202,7 +201,7 @@ export function useHoards({
   /** The turn a send was made in ("turn 3"), counted in the expedition under way; null when it can't be said. */
   const sentStep = (seq: number): string | null => {
     if (!clock) return null;
-    const seconds = secondsAt({ seq }, clock.changes, clock.seconds);
+    const seconds = secondsAtSend(seq, clock);
     return seconds === null ? null : sharedStep(seconds, turns);
   };
   const nameOf = useCallback((id: string) => setting?.carriers.find((c) => c.actorId === id)?.name ?? 'someone', [setting]);

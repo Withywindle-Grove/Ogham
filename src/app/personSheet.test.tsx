@@ -357,16 +357,21 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(within(again).queryByText(BEFORE)).toBeNull();
   });
 
-  // Purpose (#1601): in a campaign whose clock had moved more than 1,000 times before the send, her thing's sheet still
-  // names the turn of the clock's newest move before it, not of the 1,000th.
-  it('names the turn a thing was sent in after more than 1,000 moves of the clock', async () => {
+  // Purpose (#1601): in a campaign whose clock has moved more than 1,000 times, her thing's sheet names the turn of the
+  // clock's newest move before the send: with the moves before the send (not the 1,000th's turn), and with them after it
+  // (the read goes back to the oldest send of what she carries).
+  it.each([
+    ['before', -1101],
+    ['after', 1_000_000],
+  ])('names the turn a thing was sent in, with more than 1,000 moves of the clock %s the send', async (_, from) => {
     const user = userEvent.setup();
     const { trip, row } = await sentAtShedNowAtWatch();
     const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
-    for (let n = 1; n <= 1100; n += 1) {
-      const after = { seconds: n === 1100 ? 1200 : 6000 };
-      world.tables.events.push({ id: `move-${n}`, seq: n - 1101, campaign_id: campaign, type: 'clock.advance', level: 'verbose', audience: 'all', actor_user_id: gmId, target_table: 'campaign_clocks', target_id: clock.id, before: { seconds: 0 }, after, fiat: false, reason: null, reverts_event_id: null, request_id: `move-request-${n}`, created_at: '2026-12-01T10:00:00Z' });
-    }
+    const move = (seq: number, seconds: number) =>
+      world.tables.events.push({ id: `move-${seq}`, seq, campaign_id: campaign, type: 'clock.advance', level: 'verbose', audience: 'all', actor_user_id: gmId, target_table: 'campaign_clocks', target_id: clock.id, before: { seconds: 0 }, after: { seconds }, fiat: false, reason: null, reverts_event_id: null, request_id: `move-request-${seq}`, created_at: '2026-12-01T10:00:00Z' });
+    for (let n = 0; n < 1100; n += 1) move(from + n, 6000);
+    // The newest move before the send: twenty minutes in, the third turn.
+    move(-1, 1200);
     page(trip, row, false, TURNS);
     await user.click(await screen.findByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
     await user.click(await within(await herSheet()).findByRole('button', { name: BEFORE }));

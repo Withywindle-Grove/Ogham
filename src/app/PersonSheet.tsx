@@ -19,7 +19,7 @@ import { capitalised } from '../core/chargeUnit.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { giveFind, loadClockChanges, loadSentPlaces, sentHeld, undoFind } from '../modules/expedition/findSend.ts';
+import { giveFind, loadClockChanges, loadSentPlaces, sentHeld, secondsAtSend, undoFind, type ClockChanges } from '../modules/expedition/findSend.ts';
 import {
   CANNOT_SEND_COIN_WORDS,
   cannotSendCoin,
@@ -49,7 +49,6 @@ import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
-import { secondsAt } from '../modules/inventory/stashHistory.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
@@ -112,7 +111,7 @@ export function usePersonThings({
   // The GM's sends; 'unread' when the log couldn't be read and nothing was read before. A failed read keeps the last good
   // one, as HoardSheet does, so a blip never reads as "nothing was sent" and offers a thing twice (#197's review S1).
   const [events, setEvents] = useState<LogEvent[] | 'unread' | null>(null);
-  const [clock, setClock] = useState<Awaited<ReturnType<typeof loadClockChanges>>>(null);
+  const [clock, setClock] = useState<ClockChanges | null>(null);
   // Other places' names and pack entries, as read; their map key is applied while drawing (`keyOf` may read late).
   const [sentPlaces, setSentPlaces] = useState<Awaited<ReturnType<typeof loadSentPlaces>>>(null);
   const [tick, setTick] = useState(0);
@@ -216,7 +215,7 @@ export function usePersonThings({
   };
   const sentStep = (seq: number): string | null => {
     if (!clock) return null;
-    const seconds = secondsAt({ seq }, clock.changes, clock.seconds);
+    const seconds = secondsAtSend(seq, clock);
     return seconds === null ? null : sharedStep(seconds, turns);
   };
 

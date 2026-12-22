@@ -2,8 +2,7 @@
 // more than 1,000 times (#1601). Invented names only.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import { secondsAt } from '../inventory/stashHistory.ts';
-import { loadClockChanges } from './findSend.ts';
+import { loadClockChanges, secondsAtSend } from './findSend.ts';
 import { sharedStep } from './placeKnowledge.ts';
 
 const TURN = 600;
@@ -35,7 +34,7 @@ describe("the clock's changes around a send (#1601)", () => {
   /** The clock's seconds at a send at this place in the log. */
   const at = async (seq: number) => {
     const clock = (await loadClockChanges(world.db, campaign, Promise.resolve([{ seq }])))!;
-    return secondsAt({ seq }, clock.changes, clock.seconds);
+    return secondsAtSend(seq, clock);
   };
 
   beforeEach(() => {
@@ -68,7 +67,15 @@ describe("the clock's changes around a send (#1601)", () => {
     moved(2500);
     const sends = [{ seq: 25_005 }, { seq: 3_005 }, { seq: 16_005 }];
     const clock = (await loadClockChanges(world.db, campaign, Promise.resolve(sends)))!;
-    expect(sends.map((s) => secondsAt(s, clock.changes, clock.seconds)! / TURN)).toEqual([2500, 300, 1600]);
+    expect(sends.map((s) => secondsAtSend(s.seq, clock)! / TURN)).toEqual([2500, 300, 1600]);
+  });
+
+  // Purpose: a send older than the changes read (they were read for a newer one) has no time, never a wrong one.
+  it('gives no time for a send older than the changes read go back', async () => {
+    moved(2500);
+    const clock = (await loadClockChanges(world.db, campaign, Promise.resolve([{ seq: 25_005 }])))!;
+    expect(secondsAtSend(25_005, clock)).toBe(2500 * TURN);
+    expect(secondsAtSend(3_005, clock)).toBeNull();
   });
 
   // Purpose: with no send to place in time the read stops at one page; with the sends unread it takes every change.
