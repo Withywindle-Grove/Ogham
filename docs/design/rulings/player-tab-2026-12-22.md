@@ -7,7 +7,7 @@ supersedes: once built, the At hand list that fills itself and "Hide from At han
 
 # The Player tab (2026-12-22)
 
-Francis ruled this from 17:27 to 19:54 UTC, on pictures and cards. His last word, "All pictures on one page - approved" (19:54), was on a private page with the coin note, Edit, switching characters, the level tile and Purse. The frames, each with whose yes it has: page 98, `../mockups/december/98-player-tab-sitting-a.html`. Every step, with each picture he saw: the private notes repository, `scratch/player-tab-design/`.
+Francis ruled this from 17:27 to 19:54 UTC, on pictures and cards. His last word, "All pictures on one page - approved" (19:54), was on a private page with the coin note, Edit, switching characters, the level tile and Purse. The frames, each with whose yes it has: page 99, `../mockups/december/99-player-tab-sitting-a.html`. Every step, with each picture he saw: the private notes repository, `scratch/player-tab-design/`.
 
 This file gives the end state. An id keeps its number from the sitting; where a later ruling changed an earlier one, only the later form stands here. The notes of the sitting write the ids pt-1 to pt-26; here they are ptb-1 to ptb-26, because pt- is taken (the patrons).
 
@@ -59,7 +59,7 @@ This file gives the end state. An id keeps its number from the sitting; where a 
 | Rules | d20, blue | Notes, Reference, Magic (the Magic tab) |
 
 - The tiles inside stay stone. The GM's own d20 on the Scene stays stone.
-- **Grey tiles:** Retinue and Strongholds until each has a page; Magic for a character without magic. A grey tile stays tappable, and a tap says why (98-P32, P33). For this tile it is the look that hard rule 10 waits for: `aria-disabled`, never `disabled`.
+- **Grey tiles:** Retinue and Strongholds until each has a page; Magic for a character without magic. A grey tile stays tappable, and a tap says why (99-P32, P33). For this tile it is the look that hard rule 10 waits for: `aria-disabled`, never `disabled`.
 - **ptb-25** "we may remove the pack icon from "Domain" but leave it for now": ptb-26 then made it Purse. Ask again when Retinue and Strongholds are built.
 
 ## The lists and the books
@@ -97,7 +97,7 @@ Not rulings: Francis can change each at sitting C.
 
 - A torch wielded as a weapon counts as a weapon in hand; a pinned torch that is not in hand is a row with Wield.
 - "Hide from At hand" goes: only a weapon in hand shows by itself, and it always shows.
-- With nothing pinned at the right, the star line does not show (98-P3). Its spoken name is "Pinned".
+- With nothing pinned at the right, the star line does not show (99-P3). Its spoken name is "Pinned".
 - Coin spent before the GM's Undo: Undo takes back what is left and says so. One note for each player.
 - A tap on the hit point figure stays as built too: it opens the small sheet to type the total (06, HP box).
 - The pop-ups at the left show no weight, value or slot (tfh-1), and "Put in" stays in the Pack.
@@ -105,7 +105,7 @@ Not rulings: Francis can change each at sitting C.
 - In Details the player's own words (name, looks, party) stand below a thin line, and a row shows only when the character has the thing.
 - A patron's `cult` and `statBlockId` stay with the GM (07, Patrons).
 - A dead present character, or none, also needs the GM's yes for a switch. A character the GM approves during the adventure, for a player who has none, needs no second yes. A request still open when the expedition ends takes effect then.
-- The phone, the upright tablet, the PC and the GM's view: page 98.
+- The phone, the upright tablet, the PC and the GM's view: page 99.
 
 ## For the spec
 
@@ -113,7 +113,7 @@ Not rulings: Francis can change each at sitting C.
 2. **Packs (07):** a mark for the rules on characters, with chapter and order (today `rulesFor` has `gear` and `adventuring`); each section whole in one panel; the whole printed entry on a class, a race and a patron; `uses` on abilities that say "once per day" in words only; the supplement's panels opened to players.
 3. **Tokens (06):** the light and dark edge of the star line; the gold, red and blue of the parent tiles, so that a later change of the light or status colours does not move them.
 4. **Tickets:** #1057 is needed by Edit. #554, #750 and #846 belong to the book format here. The Down ring's tap needs a new ticket.
-5. **To settle:** where a pinned section of Reference shows (no picture; Claude's proposal: at the right, a half tile with its name); whether an act with its own button and no `uses` stands at the left (Claude proposed it, Francis gave no word); what happens to rows hidden today with "Hide from At hand"; the notice of lu-13 beside the blue tile; the numbered findings on page 98.
+5. **To settle:** where a pinned section of Reference shows (no picture; Claude's proposal: at the right, a half tile with its name); whether an act with its own button and no `uses` stands at the left (Claude proposed it, Francis gave no word); what happens to rows hidden today with "Hide from At hand"; the notice of lu-13 beside the blue tile; the numbered findings on page 99.
 6. **Not here:** the Purse's own screen (the Pack sitting); #1134 (another session); fights.
 
 ## Docs to update when it is built
