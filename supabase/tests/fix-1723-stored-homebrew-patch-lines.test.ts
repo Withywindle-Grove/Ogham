@@ -11,6 +11,7 @@
 //   - As a player, not allowed: the stored lines of such a patch since deleted, or since pointed at an open condition.
 //   - As a player, not allowed: the stored lines of a patch on a secret condition since deleted, or since opened (an
 //     unsure line is closed).
+//   - As a player, not allowed: the stored lines of a patch on a secret condition of another pack, since deleted.
 //   - As a player, not allowed: the stored lines of a patch that names an item not for sale.
 //   - As a player, allowed: the stored lines of a patch on an open condition, and on an item for sale.
 //   - The GM reads every line as before, and no line is removed or changed but for who may read it.
@@ -21,7 +22,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
-import { importPack } from '../../src/modules/library/library.ts';
+import { deletePack, importPack } from '../../src/modules/library/library.ts';
 import { readPackJson, type EntryKind } from '../../src/modules/library/packFile.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
@@ -91,6 +92,16 @@ beforeAll(async () => {
   await save('item', { id: 'rope', name: 'Reed rope', category: 'trinket' });
   await save('item', { id: 'peat-brick', name: 'Peat brick', category: 'trinket', forSale: false });
 
+  // Another pack with a secret condition, deleted once a homebrew patch names that condition.
+  const lost = readPackJson(
+    JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Lost moods', version: '1' }, conditions: [{ id: 'silt-gloom', name: 'Silt gloom', ...secret }] }),
+  );
+  if (!lost.ok) throw new Error(lost.message);
+  const lostId = await ok(importPack, { pack: lost.pack });
+  await ok(attachPack, { campaignId: world.campaignId, packId: lostId });
+  await savePatch('Other pack deleted', 'condition', 'silt-gloom', { icon: '☽' });
+  await ok(deletePack, { packId: lostId, ownerUserId: world.gm.id });
+
   // The second save changes the name alone, so its line holds nothing but the two names.
   await savePatch('Secret condition', 'condition', 'bog-dread', { icon: '☽' });
   await savePatch('Secret condition', 'condition', 'bog-dread', { icon: '☽' }, 'Bog dread by moonlight');
@@ -149,6 +160,10 @@ describe('stored lines about a homebrew patch players may not read become the GM
 
   it('#1723:a player reads no line of a patch on a secret condition since opened', () => {
     expect(after.player['Condition opened']).toBe(0);
+  });
+
+  it('#1629-F3:a player reads no line of a patch on a secret condition whose pack is deleted', () => {
+    expect(after.player['Other pack deleted']).toBe(0);
   });
 
   it('#1723:a player reads no line of a patch that names an item not for sale', () => {

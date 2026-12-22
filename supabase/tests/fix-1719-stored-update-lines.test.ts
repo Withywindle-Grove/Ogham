@@ -1,7 +1,8 @@
 // #1719, with #1635 (hard rule 5): a pack Update's log line stored before the log followed the mask, and readable by
-// players, becomes the GM's when it names something players may not read. The one-off statement is the last one of
-// migration 20261222121000_fix_1584_log_follows_mask.sql. Here old lines are stored as they once were (everyone's), the
-// statement is read out of the migration's file and run on this test's own campaign alone, and the log is read through
+// players, becomes the GM's when it names something players may not read, or something its pack no longer holds under that
+// name (review of PR 1629, F1: nothing is left to tell whether it was hidden). The two one-off statements are the last two
+// of migration 20261222121000_fix_1584_log_follows_mask.sql. Here old lines are stored as they once were (everyone's), the
+// statements are read out of the migration's file and run on this test's own campaign alone, and the log is read through
 // each person's own client. TEST project or a local database only; invented names.
 //
 // Purposes, one sentence each:
@@ -11,6 +12,13 @@
 //   - As a player, not allowed: a stored line that names a patch on a field another entry keeps hidden.
 //   - As a player, not allowed: a stored line that names a patch which changes what an entry keeps hidden (`gmOnly`).
 //   - As a player, not allowed: a stored line that names a patch on a secret condition (#1635).
+//   - As a player, not allowed: a stored line that names a patch on an item that is not for sale (F2).
+//   - As a player, not allowed: a stored line that names a patch still in its pack, whose secret condition is gone (F3).
+//   - As a player, not allowed: a stored Update line that names a masked item its pack no longer holds, whether an Update
+//     removed it or its entry has another name since (F1).
+//   - As a player, not allowed: a stored line that names a masked item its pack dropped, though another pack of that name
+//     holds it.
+//   - A stored line that names a plain item since removed is closed too (an unsure line is closed); the GM reads it (F1).
 //   - As a player, allowed: stored lines that name nothing hidden (a plain item, an open condition, a patch on either,
 //     and a patch on the open part of an entry with a hidden field).
 //   - The GM reads every line as before, and no line is removed or changed but for who may read it.
@@ -48,12 +56,14 @@ function packOf(name: string, version: string, parts: Fields) {
 
 const rope = { id: 'rope', name: 'Reed rope', category: 'trinket' };
 const dread = { id: 'bog-dread', name: 'Bog dread', appearsAs: 'Restless', gmOnly: ['name'] };
+const hollow = { id: 'fen-hollow', name: 'Fen hollow', appearsAs: 'Restless', gmOnly: ['name'] };
 const soaked = { id: 'fen-soaked', name: 'Fen-soaked' };
 const ring = { id: 'eel-ring', name: 'Eel ring', category: 'trinket', cursed: true };
 const flute = { id: 'reed-flute', name: 'Reed flute', category: 'trinket', notes: 'It calls eels', gmOnly: ['notes'] };
+const charm = { id: 'pike-charm', name: 'Pike charm', category: 'trinket', forSale: false };
 const patch = (kind: string, id: string, change: Fields) => ({ id: `${id}-mark`, match: { kind, ids: [id] }, change });
 
-/** Each pack's first version holds `was`; its Update adds the rest, so its line names only what is added. */
+/** Each pack's first version holds `was`, its Update `adds`, so its line names only what differs. */
 const PACKS: Record<string, { was?: Fields; adds: Fields }> = {
   'Secret name': { adds: { conditions: [dread] } },
   'Secret notes': { adds: { conditions: [{ id: 'bog-chill', name: 'Bog chill', notes: 'It ends at dawn', gmOnly: ['notes'] }] } },
@@ -61,6 +71,12 @@ const PACKS: Record<string, { was?: Fields; adds: Fields }> = {
   'Patch on a hidden field': { was: { items: [rope, flute] }, adds: { items: [rope, flute], patches: [patch('item', 'reed-flute', { notes: 'It calls pike' })] } },
   'Patch on what is hidden': { adds: { patches: [patch('item', 'rope', { gmOnly: ['notes'] })] } },
   'Patch on a secret condition': { was: { conditions: [dread] }, adds: { conditions: [dread], patches: [patch('condition', 'bog-dread', { icon: '☽' })] } },
+  'Patch on an item not for sale': { was: { items: [rope, charm] }, adds: { items: [rope, charm], patches: [patch('item', 'pike-charm', { weightCoin: 3 })] } },
+  'Patch whose secret condition is gone': { was: { conditions: [hollow] }, adds: { conditions: [hollow], patches: [patch('condition', 'fen-hollow', { icon: '☽' })] } },
+  'Masked item since removed': { was: { items: [rope, ring] }, adds: {} },
+  'Masked item since renamed': { was: { items: [rope, ring] }, adds: { items: [rope, { ...ring, weightCoin: 3 }] } },
+  'Masked item, a namesake kept': { was: { items: [rope, ring] }, adds: {} },
+  'Plain item since removed': { was: { items: [rope, { id: 'hook', name: 'Reed hook', category: 'trinket' }] }, adds: {} },
   'Open item': { adds: { items: [rope, { id: 'hook', name: 'Reed hook', category: 'trinket' }] } },
   'Open condition': { adds: { conditions: [soaked] } },
   'Patch on an open item': { adds: { patches: [patch('item', 'rope', { weightCoin: 3 })] } },
@@ -91,17 +107,29 @@ beforeAll(async () => {
     const packId = await ok(importPack, { pack: packOf(name, '1', { items: [rope], ...was }) });
     await ok(attachPack, { campaignId: world.campaignId, packId });
     await ok(updatePack, { packId, ownerUserId: world.gm.id, pack: packOf(name, '2', { items: [rope], ...adds }) });
+    if (name === 'Patch whose secret condition is gone') runSql(sqlTarget(), `delete from public.library_entries where pack_id = '${packId}' and pack_entry_id = 'fen-hollow'`);
+    if (name === 'Masked item since renamed') runSql(sqlTarget(), `update public.library_entries set name = 'Eel band' where pack_id = '${packId}' and pack_entry_id = 'eel-ring'`);
   }
+  // Another pack of the same name and owner, in no campaign, holds the dropped item's name, and there it is not masked.
+  await ok(importPack, { pack: packOf('Masked item, a namesake kept', '1', { items: [{ id: 'eel-ring', name: 'Eel ring', category: 'trinket' }] }) });
   // As stored before the log followed the mask: every one of these lines is everyone's.
   runSql(sqlTarget(), `update public.events set audience = 'all' where campaign_id = '${world.campaignId}' and type = 'library.update'`);
+  // The GM's part of a line also names the condition, as changed: here the line names the patch alone, as a players' line did.
+  runSql(
+    sqlTarget(),
+    `update public.events set after = jsonb_set(after, '{changed}', '[]') where campaign_id = '${world.campaignId}' and type = 'library.update' and after ->> 'pack_name' = 'Patch whose secret condition is gone'`,
+  );
   const read = async () => ({ player: await packsReadBy(world.playerA), gm: await packsReadBy(world.gm), contents: contents() });
   before = await read();
 
-  // The migration's last statement, kept to this campaign: other tests' lines are not this test's to change.
-  const statement = MIGRATION.slice(MIGRATION.lastIndexOf('with named as ('));
-  const mine = statement.replace(/(update public\.events e set audience = 'gm'\s+where )/, `$1e.campaign_id = '${world.campaignId}' and `);
-  if (mine === statement) throw new Error('The migration’s last statement is not the one this test reads.');
-  runSql(sqlTarget(), mine);
+  // The migration's last two statements, kept to this campaign: other tests' lines are not this test's to change.
+  for (const at of [MIGRATION.indexOf('with told as ('), MIGRATION.lastIndexOf('with named as (')]) {
+    if (at < 0) continue;
+    const statement = MIGRATION.slice(at, MIGRATION.indexOf(';', at) + 1);
+    const mine = statement.replace(/(update public\.events e set audience = 'gm'\s+where )/, `$1e.campaign_id = '${world.campaignId}' and `);
+    if (mine === statement) throw new Error('The migration’s statement is not the one this test reads.');
+    runSql(sqlTarget(), mine);
+  }
   after = await read();
 }, 300_000);
 afterAll(async () => {
@@ -110,7 +138,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe('stored lines of a pack Update that name something hidden become the GM’s', () => {
-  it('before the statement runs, a player and the GM read all of them', () => {
+  it('before the statements run, a player and the GM read all of them', () => {
     expect(before.player).toEqual(Object.keys(PACKS).sort());
     expect(before.gm).toEqual(Object.keys(PACKS).sort());
   });
@@ -137,6 +165,30 @@ describe('stored lines of a pack Update that name something hidden become the GM
 
   it('a player reads no line that names a patch on a secret condition (#1635)', () => {
     expect(after.player).not.toContain('Patch on a secret condition');
+  });
+
+  it('#1629-F2:a player reads no line that names a patch on an item that is not for sale', () => {
+    expect(after.player).not.toContain('Patch on an item not for sale');
+  });
+
+  it('#1629-F3:a player reads no line that names a patch whose secret condition is gone', () => {
+    expect(after.player).not.toContain('Patch whose secret condition is gone');
+  });
+
+  it('#1629-F1:a player reads no line that names a masked item an Update removed', () => {
+    expect(after.player).not.toContain('Masked item since removed');
+  });
+
+  it('#1629-F1:a player reads no line that names a masked item by a name its entry no longer has', () => {
+    expect(after.player).not.toContain('Masked item since renamed');
+  });
+
+  it('#1629-D3:a player reads no line that names a masked item its pack dropped, though another pack of that name holds it', () => {
+    expect(after.player).not.toContain('Masked item, a namesake kept');
+  });
+
+  it('#1629-F1:a line that names a plain item since removed is closed too, as nothing is left to judge it by', () => {
+    expect(after.player).not.toContain('Plain item since removed');
   });
 
   it('a player still reads every line that names nothing hidden', () => {

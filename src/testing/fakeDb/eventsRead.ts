@@ -5,10 +5,10 @@
 // Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
 // private.gm_only_event is copied below (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
-// mirrors: private.event_readable from 20261222131000_fix_1193_trap_answer_hidden.sql
+// mirrors: private.event_readable from 20261223040000_fix_1726_log_read_cost.sql
 // mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
-// mirrors: private.gm_only_event from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
+// mirrors: private.gm_only_event from 20261223040000_fix_1726_log_read_cost.sql
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;
@@ -130,7 +130,7 @@ export function linesAbsorbing(events: Row[], line: unknown): Set<unknown> {
 }
 
 /**
- * Like private.gm_only_event, last in supabase/migrations/20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
+ * Like private.gm_only_event, last in supabase/migrations/20261223040000_fix_1726_log_read_cost.sql
  * (#1034 finding 2; C1 of …_pack10b_1034_1033_category_and_sent_back_word.sql), for a reader who is not the GM: a look's
  * edit and a hide; a tell or reveal undone, or hidden again later; an Undo of any of those; and a line on an inventory
  * line that holds its name, its copy or its told charges while, on that line or a stack it was merged into, a hide
