@@ -263,8 +263,9 @@ describe('B15: a thing sent while its truth is shown', () => {
   it('6. arrives named, and the send’s own Undo takes it back whole', async () => {
     visit = (await loadGroupPlaces(asDb(world.gm), world.campaignId, visit.expeditionId))!.get(1)!;
     await ok(as(world.gm, showPiece, { campaignId: world.campaignId, row: visit, piece: { id: magicPieceId } }));
+    // Another lantern's row: the hoard's own (2:thing) went in 1 above, and is refused a second time (#1659).
     const sent = await ok(
-      as(world.gm, giveFind, { campaignId: world.campaignId, to: world.ashId, placeId, things: [{ name: 'Hooded lantern', qty: 1 }], coins: {}, rows: ['2:thing'], named: [{ piece: magicPieceId, thing: 0 }] }),
+      as(world.gm, giveFind, { campaignId: world.campaignId, to: world.ashId, placeId, things: [{ name: 'Hooded lantern', qty: 1 }], coins: {}, rows: ['7:thing'], named: [{ piece: magicPieceId, thing: 0 }] }),
     );
     expect(sent.notNamed).toBe(false);
     const ash = must(await world.admin.from('inventory_lines').select('id').eq('actor_id', world.ashId).eq('name', 'Hooded lantern'));
@@ -484,8 +485,9 @@ describe('B15: a named stack split or partly given (the local review of the carr
     await ok(as(world.gm, joinUp, { campaignId: world.campaignId, together: true, from: 2, into: 1 }));
 
     // The GM sends Wren two hooded lanterns, named as they arrive (the lantern's piece was revealed in 4, hidden since).
+    // From another row: the hoard's own went in 1 (#1659).
     const sent = await ok(
-      as(world.gm, giveFind, { campaignId: world.campaignId, to: world.wrenId, placeId, things: [{ name: 'Hooded lantern', qty: 2 }], coins: {}, rows: ['2:thing'], named: [{ piece: magicPieceId, thing: 0 }] }),
+      as(world.gm, giveFind, { campaignId: world.campaignId, to: world.wrenId, placeId, things: [{ name: 'Hooded lantern', qty: 2 }], coins: {}, rows: ['8:thing'], named: [{ piece: magicPieceId, thing: 0 }] }),
     );
     expect(sent.notNamed).toBe(false);
     const stacks = must(await world.admin.from('inventory_lines').select('id').eq('actor_id', world.wrenId).eq('name', 'Hooded lantern').eq('qty', 2)) as { id: string }[];

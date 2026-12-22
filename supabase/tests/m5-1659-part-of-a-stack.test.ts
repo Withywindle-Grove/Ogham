@@ -31,6 +31,7 @@ import { buildWorld, must, tearDownWorld, type Person, type World } from './worl
 type Row = Record<string, unknown>;
 let world: World;
 let mule = '';
+let places = 0; // a campaign holds one place of a name
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
 const userOf = async (person: Person) => (await loadCurrentUser(asDb(person))) as CurrentUser;
@@ -41,7 +42,7 @@ async function ok<I, T, O>(person: Person, command: Command<I, T, O>, input: I):
   return done.value;
 }
 const stored = async (table: string, match: Row = {}) => must(await world.admin.from(table).select('*').match({ campaign_id: world.campaignId, ...match })) as Row[];
-const freshPlace = async () => must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: 'The Drowned Mill' }).select('id').single()).id as string;
+const freshPlace = async () => must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: `The Drowned Mill ${(places += 1)}` }).select('id').single()).id as string;
 const arrows = (qty: number, key = '0:thing'): RowUnits => ({ key, qty, of: 12 });
 const give = (placeId: string, rows: SentRow[], qty: number, to = world.wrenId, name = 'Reed arrows') => ({ campaignId: world.campaignId, to, placeId, things: [{ name, qty }], coins: {}, rows });
 /** The function as a device calls it, with a request id of its own or one said (a retry). */
@@ -153,7 +154,7 @@ describe('part of a stack found, and Destroy at a place, in the database', () =>
   });
 
   it('lets a player give part of a stack to an animal companion', async () => {
-    const line = must(await world.admin.from('inventory_lines').insert({ campaign_id: world.campaignId, actor_id: world.wrenId, name: 'Oat cakes', qty: 6 }).select('id, version').single()) as { id: string; version: number };
+    const line = must(await world.admin.from('inventory_lines').insert({ campaign_id: world.campaignId, actor_id: world.wrenId, name: 'Oat cakes', qty: 6, how_got: 'found' }).select('id, version').single()) as { id: string; version: number };
     const carrier = (actorId: string) => ({ campaignId: world.campaignId, actorId, locationId: null, ownerUserId: world.playerA.id, archived: false });
     await ok(world.playerA, moveItem, { line: { id: line.id, version: line.version, carrier: carrier(world.wrenId) }, to: carrier(mule), qty: 2, of: 6 });
     expect((await stored('inventory_lines', { name: 'Oat cakes' })).map((l) => [l.actor_id, l.qty]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([[mule, 2], [world.wrenId, 4]]);
