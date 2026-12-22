@@ -37,8 +37,8 @@ The retro citations that once sat inside the rules of `.claude/agents/driver.md`
 - After each merge is pushed, read the tip's database check before the n … — retro of fixes loop 3, finding 2: red 5 h 17 min across 6 merges, and the review started on it
 - After each merge is pushed, read the tip's database check before the n … — retro of the reader faults loop, finding 4: it was red 11 hours and nobody read it
 - After each merge is pushed, read the tip's database check before the n … — retro of Scene advance, finding 3: the review waited 52 minutes for a picture run, with check and database green after 7 minutes
-- After each visible ticket merges into the integration branch, Home One … — retro of the player-pack loop, finding 4: a WebKit-only race in a changed spec cost a full 12-shard run
-- At the review's start, Home One runs the whole WebKit layout suite on  … — retro of the look of the app loop, finding 1: two specs the loop did not change, but whose screens it changed, first failed in the `ready` run
+- After each visible ticket merges into the integration branch, the thre … — retro of the player-pack loop, finding 4: a WebKit-only race in a changed spec cost a full 12-shard run
+- At the review's start, the review thread starts the whole WebKit layou … — retro of the look of the app loop, finding 1: two specs the loop did not change, but whose screens it changed, first failed in the `ready` run
 - Posting: post a pull request's or an issue's text with npm run pr-text … — retro of the clock-step loop, finding 5
 - Posting: post a pull request's or an issue's text with npm run pr-text … — retro of the look of the app, finding 5: PR 1051's text reached 106,844 characters and was read whole four times
 - Posting: post a pull request's or an issue's text with npm run pr-text … — retro of encounter loop B, finding 7
