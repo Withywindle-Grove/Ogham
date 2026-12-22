@@ -4,7 +4,7 @@ loop: the Pack tab
 parent: #1854
 rulings: `docs/design/rulings/pack-tab-2026-12-22.md` (pkb-1 to pkb-30). Read with it: ptb-15, ptb-24 and ptb-26 (`player-tab-2026-12-22.md`), srp-8 (`scene-redesign-pack-2026-12-21.md`), sitting B of `docs/specs/pack-tab-item-condition.md` (B1, B2, B5)
 intent: none of its own; the sitting opened on the audit of 2026-12-21 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/pack-tab-audit/`)
-mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). Francis approved the tablet frames on 2026-12-22 from 20:34 to 22:48 UTC. The phone frames are Claude's to approve. Two frames have no yes yet: 100-P26 and 100-P27
+mockups: `docs/design/mockups/december/100-pack-tab-sitting-a.html` (page 100). Francis approved the tablet frames on 2026-12-22 from 20:34 to 22:48 UTC. The phone frames are Claude's to approve. 100-P26, P27 and P29 were drawn after the sitting: "Questions for sitting B"
 migrations: three, KM1 to KM3 below. Each is built and tested on the PC (Home One)
 order: starts after the new Scene (`docs/specs/scene-build.md`) is on `main`, and after two database tickets of the Player tab, #1825 and #1828
 replaces: the screens of `docs/specs/pack-tab-encumbrance.md` (10c) and the conditions of `docs/specs/pack-tab-item-condition.md` (10d). What stays there: "Out of Scope"
@@ -40,7 +40,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 | PKT8 | Purse | A box for each coin; Spend, Give, Gain. | 100-P14, P15, Q14, Q15 |
 | PKT9 | Party Stash and Divide | A pop-up. A plus takes a thing. Divide with a circle for each character. | 100-P16 to P20, Q16 to Q20 |
 | PKT10 | Add item and Custom item | A plus adds at once. | 100-P21 to P23, Q21 to Q23 |
-| PKT11 | Load | The bands, what changes the limit, every thing by weight. | 100-P24, P25, Q24, Q25 |
+| PKT11 | Load | The bands, what changes the limit, every thing by weight. | 100-P24, P25, P29, Q24, Q25, Q29 |
 | PKT12 | Old parts go | The replaced parts leave; docs. | none: removal |
 
 ## User Stories
@@ -97,7 +97,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 
 **The Party Stash**
 43. As a player, I want the stash over my page, so that I do not leave it.
-44. As a player, I want one tap to take a thing, with Undo.
+44. As a player, I want one tap to take one of a thing, with Undo.
 45. As a player, I want to read a thing in the stash before I take it.
 46. As a player, I want to take some of the stash's coin.
 47. As a player, I want to give a thing from the stash to a friend.
@@ -168,7 +168,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **Commands:** `inventory.markCondition` and `inventory.endCondition`, each logged, each with Undo. The owner and the GM may use both (B1). On a thing in the Party Stash only the GM may, because its pop-up has no such button (100-P18).
 - A pack condition is on a thing once. A custom condition has a name of 1 to 60 characters, and words of up to 500.
 - **A condition with `next`** (PKT3): when it is marked a second time, the next one takes its place.
-- **It goes with the thing** by give, move, take, divide and death. A thing with a condition does not join a stack of things that have none. The pop-up marks the whole stack. To mark one of a stack, the player first gives or moves it apart (reading).
+- **It goes with the thing** by give, move, take, divide and death. A thing with a condition does not join a stack of things that have none. On a stack, a plus in the list first asks how many, with the prompt that Drop uses today, starting at one. That part becomes a row of its own, in the same change with one Undo (reading). When its last condition ends, it joins the stack again if one of the same thing stands in the same place.
 - **Who reads it:** whoever reads the line, a custom condition's words too.
 - A condition whose option is switched off stays on the thing and shows. The list does not offer it.
 
@@ -194,6 +194,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 
 ### PKT4: the page
 - **The top row:** the portrait (a tap opens the Player tab), Load, Purse, Stash, Equipment, Add item. No tile has a heading. Load has the band's name, one line ("260 of 1,200, Laden at 450") and the bar. Purse has the largest coin held and the others under it, or "No coin". Add item is the one accent.
+- **Larger text:** at 125 % the row takes two lines where a word does not fit its tile. No word is cut.
 - **Equipment** opens two tiles under the row, Rules and Lists; a second tap closes them. Both open the built sheets (`src/app/EquipmentSheets.tsx`). Lists takes the strip of type tiles of Add item.
 - **The left column:** Worn and in hand, then Carried loose. **The right column:** one box for each container, in the order of the pack today. The columns never balance.
 - **A row:** star, icon of its kind, name, count, one quiet line, weight. The quiet line has the place (Worn, In hand, lit), charges left, and conditions. A thing with no weight has an empty right end. A tap on the row opens the pop-up. A tap on the star pins.
@@ -201,7 +202,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **Weights:** a campaign that does not track load has no Load tile and no weights. In slot mode the figures are slots.
 - **The GM's view** (100-G1, H1): the same page with "‹ Scene" or "‹ Players", the band, and no "!". What the GM does here is logged as the GM's.
 - **Other sizes:** the upright tablet, the PC and the phone as page 100 draws them. The reading order and the focus order follow what shows.
-- **On the phone** (100-Q1 to Q28), where it differs from the tablet:
+- **On the phone** (100-Q1 to Q29), where it differs from the tablet:
   - The page: Add item is a full-width button under the row Purse, Stash, Equipment. The two Equipment tiles open between them.
   - A thing: Alter condition has a line of its own above Give and Drop.
   - Give: the button Give is first, and Send to party stash is under it.
@@ -234,12 +235,12 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **Readers of that rule,** which all change with it: this pop-up, Wield on the Player tab, the gear check's "anyway" and "Stow the shield", the toast's words. The ticket searches for more and lists each one.
 - **A pack already past two hands** on the first day stays as it is. The rule runs when a thing goes in hand. When more than two things are in hand, the question has a button for each, and the one picked goes.
 - **The buttons:** Alter condition, Give, Drop, one row of three equal parts. In the stash: Take and Give (PKT9).
-- **A thing with an act of its own** (Use a charge, Light, Put out, Drink, Read) has that button at the right end of the line under the name, beside what it uses: "3 charges left", then Use a charge (100-P26). **A container** has the same line: what it holds, its bar, and Empty at the right (100-P27). Neither frame has Francis's yes yet: until then the ticket builds the data and the tests, and stops before that part of the screen.
+- **A thing with an act of its own** (Use a charge, Light, Put out, Drink, Read) has that button at the right end of the line under the name, beside what it uses: "3 charges left", then Use a charge (100-P26). **A container** has the same line: what it holds, its bar, and Empty at the right (100-P27). Empty takes what is directly inside to Carried loose at once, with Undo (`inventory.empty`, as built, to `carried`). A bag inside keeps its own things. An empty bag's Empty says "Nothing is in it." This is what the built sheet does (`src/app/ItemSheet.tsx`). 
 - **Drop** on a stack asks how many, as built. A container is dropped as today.
 
 ### PKT6: conditions, shown
 - **In the pop-up** each condition is a row above the book's words: the warning sign, the name, its words, and its way back at the row's end. The way back has the pack's word, or "Repaired"; a custom one has "Remove". The sign is red when the thing does not work. A tap on the row opens the whole rule, in the book's format, with its source. For a custom one it opens nothing.
-- **Alter condition** opens the list (100-P10): the setting's conditions for things, each with a plus. A plus marks at once, and the row then reads "Added". A tap on "Added" takes it away. At the foot is "+ Custom condition", which opens a name, the words, and the accent Add (100-P11).
+- **Alter condition** opens the list (100-P10): the setting's conditions for things, each with a plus. A plus marks at once (a stack asks how many first, PKT1), and the row then reads "Added". A tap on "Added" takes it away. At the foot is "+ Custom condition", which opens a name, the words, and the accent Add (100-P11).
 - With no such condition in the setting, the button opens the custom form at once.
 - **A condition with `next` that is on** keeps its plus beside "Added", so that it can be marked again (reading).
 - **The figures.** A condition with `effects` changes the thing's figures, and the roll's lines name it: "Bent −1". Several add up. `halfDamage` rounds up. No damage goes under `minDamage`.
@@ -264,12 +265,12 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 
 ### PKT9: Party Stash and Divide
 - **The pop-up** (100-P16): the coin as the first row, the loose things, then a box for each container. A row has an icon, a name, a count and a plus. No weight in a row.
-- **The plus** takes the thing to this page's character, to Carried loose, with Undo. How many of a stack it takes is question 1.
+- **The plus** takes the thing to this page's character, to Carried loose, with Undo. It takes one of a stack (Francis, sitting B, 2026-12-22 23:00 UTC); the row's count goes down by one, and the last one takes the row away. Quick taps on one row join into one change with one Undo, as in PKT10. To take more in one act, the player taps the row.
 - **A tap on a row** opens the thing's pop-up (100-P18): the words, a Weight line, conditions, Take and Give. No star, no places. A stack has − and + there, starting at all; they choose how many to take and change nothing by themselves. A tap on a container's name opens the same pop-up; Take takes it with all in it.
 - **The coin's plus** opens 100-P19: the Purse's boxes with the stash's coin, "You have 30" under each, and the accent Take (`purse.take`).
 - **Divide** (100-P20). The line at the top says what each gets and what stays. Each thing is a row with one small circle for each character. A tap marks who gets it, a second tap takes the mark away. No mark: it stays. One accent button does it all in one change with one Undo (`stash.divide`, as built).
 - **Who shares** (pkb-14): every approved character that is not archived and not dead, the Down too. Nobody can be taken out. The command still takes a list, and the sheet sends them all.
-- When the circles do not fit beside the name, they take a second line in the row. Each circle has the character's name and the thing's as its spoken name.
+- When the circles do not fit beside the name, they take a second line in the row. Each circle has the character's name and the thing's as its spoken name. Where two characters have the same first letter, their circles show two letters, until portraits are built.
 - Nothing to divide, or no connection: the button says why, as built.
 - **An empty stash** (100-P17) has no Divide.
 - The stash as the GM opens it from the list of packs has no character. There the rows have no plus, and the pop-up has Give alone (reading).
@@ -300,7 +301,7 @@ On a phone, a player sees no item when the Pack tab opens. On a tablet, the tile
 - **It opens from** the Load tile, and from the places that open the burden pop-up today: the full sheet and creation's Gear step open it to read, with no minus. The Player tab's Load tile opens the Pack tab (ptb-25), not this pop-up.
 - **The head:** the load, "of 1,200 coins", the key ("Exploring, a turn", "Combat, a round"), the book icon and ✕. The book icon opens the setting's rule on load, with its source. No rule in the pack: no icon.
 - **Each band** is a tile: its name, "up to 450", its two speeds. The band the character is in has the selected look. The speeds come from `turnAndRound` (`packTabView.ts`). A band with no round figure shows one speed. A band with words and no figure shows the words.
-- **Past the last band:** the load and the bars are red, no band is selected, and the alert stands beside the key: "Overburdened:" over "Cannot move!". These words are the app's, and never change (pkb-26). The pack's `overMax` words show in the rule only. The Load tile on the page has red bars too, and its large word is "Overburdened" (reading).
+- **Past the last band:** the load and the bars are red, no band is selected, and the alert stands beside the key: "Overburdened:" over "Cannot move!". These words are the app's, and never change (pkb-26). The pack's `overMax` words show in the rule only. In the dark, the alert's glow stays as drawn: its words pass the contrast check only as large words. The Load tile on the page past the limit is 100-P29 (phone 100-Q29): "Overburdened", then "1,510 of 1,450. Cannot move!" in red, with red bars. It has no yes yet: question 4.
 - **What changes the limit:** one is a full row; two or more are half tiles; the last odd one stays at the left. Each has its figure, "+200" or "−50". A tap opens the thing's pop-up, or the rule of what is not a thing. The list comes from the one reader of the load. Today that reader knows things that raise the limit and containers that add room; it knows no score such as "Muscle 16", which 100-P25 draws. That row shows when the strength adjustment is built (Out of Scope).
 - **Every thing that weighs,** heaviest first, then by name. The purse is a row. Each container is a row with its own weight, and its contents are rows too. A bag that weighs by how full it is, or always the same, is one row with that weight, and its contents are not listed. The rows add up to the load. The flat weight for small gear, where the setting has one, is a last row with no minus.
 - **The minus** drops one, with Undo. On a container that holds something it opens the container's pop-up in place of dropping. The Purse has no minus; a tap opens the Purse.
@@ -327,7 +328,7 @@ None drops, renames or deletes data. KM3 takes a right away; it removes no row. 
 
 A good test does what a person does and reads what a person reads. It does not test how a part is made. Its purpose is written first, in one plain sentence.
 
-**Seams** (Claude's proposal, question 5; the two the new Scene and the Player tab use):
+**Seams** (Claude's proposal, question 6; the two the new Scene and the Player tab use):
 1. **Commands and reads, through the shared scenarios** (`src/testing/scenarios/`), on the stand-in and on the real database. Everything stored, allowed or hidden is tested here.
 2. **The whole Pack tab,** drawn from one invented test pack, with the stand-in behind it. No test for a single tile. Prior art: `src/app/packTabStore.test.tsx`, `src/app/gmViewPack.test.tsx`.
 
@@ -335,13 +336,13 @@ The pack checker has its own tests, as each format change does. Layout checks op
 
 - **Leaks first.** Another player reads the purse of a character who is well, Down and dead, by the app and by a direct call, and gets nothing. The log line of a death names no amount. An unidentified thing keeps its face in the stash after a death, in Divide and in Load.
 - **Permissions:** for each new or changed command, the owner, another player, the GM and an outsider; a draft, a Down, a dead and an archived character.
-- **Conditions:** mark, end and Undo of each; the same one twice; `next`; a custom one; on a stack; through give, move, take, divide and death; an option switched off; `effects` alone and added up; `halfDamage` on an odd number; at `minDamage`.
+- **Conditions:** mark, end and Undo of each; the same one twice; `next`; a custom one; one of a stack of twenty, all twenty, and the way back into the stack; through give, move, take, divide and death; an option switched off; `effects` alone and added up; `halfDamage` on an odd number; at `minDamage`.
 - **Death:** a full pack with a container in a container, a lit light, a thing that waits, coin of each kind; an empty pack; Undo at once; Undo after one thing and some coin were taken; Undo after a Divide; a death while another player has the stash open.
 - **Hands:** each row of the table in PKT5; a shield; a lit torch; a thing the class may not hold; a pack already past two hands.
 - **Places:** a container with exactly enough room, and one too little; the wrong kind; a stack that fits only in part; seven places.
 - **Rules in order get a pair of cases** where the wrong order gives another answer: where an added thing goes (each line of the table in PKT10 against the next), and what is replaced in hand.
 - **Purse:** nothing typed; one more than there is; two coins at once, one of them too much; 0 and 999,999,999; three and four coins; a setting with one coin; no `metal`; the GM's three buttons.
-- **Stash:** the last thing taken by two players at the same time (one gets it, the other reads why); a container taken with all in it; coin that does not divide; 2 and 8 characters; a character who dies while Divide is open.
+- **Stash:** four quick taps on a stack of four take four, with one Undo; the last thing taken by two players at the same time (one gets it, the other reads why); a container taken with all in it; coin that does not divide; 2 and 8 characters; a character who dies while Divide is open.
 - **Add item:** twenty quick taps are 20 things, few changes and one name in the note; − back to none; − never under what was there before; a bundle; nothing found.
 - **Load:** 0; exactly at a limit, and one over; past the last band; none, one, two and three things that change the limit; coin and slot; a load that is not tracked; a bag that weighs by how full it is; the rows add up to the load.
 - **Layout:** 1440, 1180, 1024, 820 and 375 px, light and dark, with pictures; long names, 0 and 999; an empty pack and one with forty things; larger text; targets of 44 px; no sideways scroll; text contrast, the red alert and the combat figure too; axe clean. On a phone the first thing shows without a scroll. The keyboard does not cover the Purse's buttons at 1024 × 768. WebKit runs on GitHub.
@@ -369,11 +370,12 @@ The pack checker has its own tests, as each format change does. Layout checks op
 7. The release note says: your pinned things are on the Player tab; coin you add counts at once; when a character dies, the party gets the things.
 
 ### Questions for sitting B
-1. **Does the plus in the Party Stash take the whole stack, or one?** Open. Proposed: the whole stack. A tap on the row takes a part.
-2. **Is 100-P26 right (a thing with a button of its own)?** Open. Proposed: as drawn.
-3. **Is 100-P27 right (a bag's own pop-up, with Empty)?** Open. Proposed: as drawn.
-4. **May the parts of 10c and 10d that were not redrawn wait for a later loop?** Open. Proposed: yes.
-5. **Are the two test seams right?** Open. Proposed: yes, the same two as for the Player tab.
+1. **Does the plus in the Party Stash take the whole stack, or one?** RULED (Francis on a card, 2026-12-22 23:00 UTC): "One at a time". A tap on the row takes any number.
+2. **Is 100-P26 right (a thing with a button of its own)?** APPROVED (Francis on a card, 2026-12-22 23:03 UTC), as drawn.
+3. **Is 100-P27 right (a bag's own pop-up, with Empty)?** APPROVED (Francis on a card, 2026-12-22 23:04 UTC), as drawn.
+4. **Is 100-P29 right (the Load tile past the limit)?** Open. Proposed: as drawn.
+5. **May the parts of 10c and 10d that were not redrawn wait for a later loop?** Open. Proposed: yes.
+6. **Are the two test seams right?** Open. Proposed: yes, the same two as for the Player tab.
 
 ### Readings (Claude's; built this way, and Francis can change each at sitting C)
 - The readings in the rulings file all stand.
@@ -384,7 +386,7 @@ The pack checker has its own tests, as each format change does. Layout checks op
 - An added thing that the class may not use goes to a bag or Loose, never on. A shield goes in hand when a hand is free.
 - A dead character's coin goes to the Party Stash with the things.
 - A minus on a bag that holds something opens the bag, and drops nothing.
-- A condition is on the whole stack.
+- A condition on a stack asks how many, starting at one, and that part becomes a row of its own.
 - Everyone who is not dead shares in Divide, also a character whose player is absent.
 - What the stash showed of who put a thing in, and when, is in the log only.
 - The GM's note on a thing given ("From the drowned shrine") goes with the old Add item.
