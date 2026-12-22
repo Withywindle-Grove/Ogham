@@ -90,7 +90,7 @@ beforeAll(async () => {
   // A shared pack (the GM's library) with a call, sent to the party; both players saw it.
   const made = await gm.rpc('import_pack', {
     meta: { name: 'The ferry weirs', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '' },
-    entries: [{ kind: 'adventureHook', pack_entry_id: 'ferry-toll', name: 'The ferryman owes a toll', data: { text: 'A note under the ferry bell.', pays: 'A favour', giver: null, order: 0 } }],
+    entries: [{ kind: 'adventureHook', pack_entry_id: 'ferry-toll', name: 'The ferryman owes a toll', data: { text: 'A note under the ferry bell.', pays: 'A favour', giver: { name: 'Old Marrow', role: 'ferryman', place: '3 The ferry' }, order: 0 } }],
     replace_pack_id: null,
   });
   if (made.error) throw made.error;
@@ -110,6 +110,9 @@ beforeAll(async () => {
   }
   // Where it was given (#1658): sent before any expedition, so its place is put in as a send at the mill would keep it.
   must(await admin.from('hook_send_places').insert({ send_id: send, campaign_id: c, place_id: ids.place }).select('send_id'));
+  // The GM ended it (#1728).
+  const ended = await gm.rpc('end_hook', { send });
+  if (ended.error) throw ended.error;
   // A thing destroyed there (#1659) stays destroyed in the copy.
   must(await admin.from('place_units_gone').insert({ campaign_id: c, place_id: ids.place, row_key: '0:thing', qty: 2, name: 'Damp letter' }).select('id'));
   // Coin given there to someone outside the party (#1732) stays given in the copy.
@@ -235,13 +238,16 @@ describe('the sandbox copy (#771)', () => {
   });
 
   // Purpose: the clock and the call carry over; the call seen by two players is seen once, by the sandbox player. Where
-  // the call was given names the copy's own call and place; no player's own marks or Notes come along (#1658). What was
+  // the call was given names the copy's own call and place; no player's own marks or Notes come along (#1658). Who gave it
+  // and that the GM ended it are the copy's own call's too, once each (#1728). What was
   // destroyed at the mill is destroyed at the copy's mill (#1659), and what was given there to someone outside the party
   // is given at the copy's, with who has it (#1732).
   it('carries the clock, the call and what was destroyed or given away over', async () => {
     const send = one<{ id: string }>(await world.admin.from('hook_sends').select('id').eq('campaign_id', copy).single()).id;
     const mill = await byName('places', copy, 'The Sunken Mill', 'id');
     expect(must(await world.admin.from('hook_send_places').select('send_id, place_id').eq('campaign_id', copy))).toEqual([{ send_id: send, place_id: mill.id }]);
+    expect(must(await world.admin.from('hook_send_givers').select('send_id, name, role').eq('campaign_id', copy))).toEqual([{ send_id: send, name: 'Old Marrow', role: 'ferryman' }]);
+    expect(must(await world.admin.from('hook_send_ends').select('send_id, undone').eq('campaign_id', copy))).toEqual([{ send_id: send, undone: false }]);
     expect(must(await world.admin.from('place_units_gone').select('place_id, row_key, coin, qty, name, given_to, undone').eq('campaign_id', copy).order('row_key'))).toEqual([
       { place_id: mill.id, row_key: '0:thing', coin: null, qty: 2, name: 'Damp letter', given_to: null, undone: false },
       { place_id: mill.id, row_key: '1:coin', coin: 'penny', qty: 5, name: '9 pennies', given_to: 'Old Marrow', undone: false },

@@ -195,6 +195,9 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('notice.putAway', 'player_marks', 'mark-1', null, { mark: 'putAway', kind: 'level', about: 'level-4', undone: false }, bySam)),
   row('hook.archive', priya, 'Sam archived a call to adventure.',
     event('hook.archive', 'player_marks', 'mark-2', null, { mark: 'archived', kind: 'hook', about: 'send-1', undone: false }, bySam)),
+  // The GM's end of a sent hook (#1728), added after the record's base.
+  row('hook.end', sam, 'Your GM ended a call to adventure.',
+    event('hook.end', 'hook_send_ends', 'end-1', null, { send_id: 'send-1', undone: false })),
   row('playerNotes.write', priya, 'Sam wrote in their Notes.',
     event('playerNotes.write', 'player_notes', 'page-1', { body: 'The bell.' }, { body: 'The bell, the rope.' }, bySam)),
   row('sheet.requestChange', priya, 'Sam asked the GM to change Wren’s Strength from 9 to 11.',

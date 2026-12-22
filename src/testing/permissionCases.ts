@@ -52,6 +52,7 @@ import { readPackJson, type ReadPack } from '../modules/library/packFile.ts';
 import { markCallSeen, type CallSendRef } from '../modules/library/callCards.ts';
 import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { giveRumour } from '../modules/library/rumours.ts';
+import { endHook } from '../modules/library/sentHooks.ts';
 import { resetStock, setStock } from '../modules/requests/shopStock.ts';
 import { addItem, approveItem, declineItem, editItemLook, emptyContainer, equipAnyway, equipItem, giveAway, hideFromAtHand, moveItem, noteRuleSkipped, pinItem, removeItem, revealItemField, setBaseArmour, setItemQty, setWeaponMode, tellItem, untellItem, useItem, type CarrierRef, type ItemCopy } from '../modules/inventory/inventory.ts';
 import { arrangeScreen } from '../modules/characters/screenLayout.ts';
@@ -1608,6 +1609,11 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't archive a hook sent to another player's character", 'playerB', archiveHook, async (w) => ({ send: await w.freshCallSend('wren') }), false),
   rule("the GM can't archive a hook", 'gm', archiveHook, async (w) => ({ send: await w.freshCallSend('party') }), false),
   rule("an outsider can't archive a hook", 'outsider', archiveHook, async (w) => ({ send: await w.freshCallSend('party') }), false),
+  // The GM ends a sent hook (#1728): the GM's alone, whoever it was sent to.
+  rule('the GM can end a hook sent to the party', 'gm', endHook, async (w) => ({ send: await w.freshCallSend('party') }), true),
+  rule('the GM can end a hook sent to one character', 'gm', endHook, async (w) => ({ send: await w.freshCallSend('wren') }), true),
+  rule("a player can't end a hook sent to their own character", 'playerA', endHook, async (w) => ({ send: await w.freshCallSend('wren') }), false),
+  rule("an outsider can't end a hook", 'outsider', endHook, async (w) => ({ send: await w.freshCallSend('party') }), false),
   // The only save of these cases in the campaign, so it is that player's first.
   rule('a player can write their Notes', 'playerA', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), true),
   rule("the GM can't write a player's Notes", 'gm', writePlayerNotes, (w) => ({ campaignId: w.campaignId, body: 'The bell, the rope.', version: null }), false),

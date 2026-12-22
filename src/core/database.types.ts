@@ -2763,6 +2763,87 @@ export type Database = {
           },
         ]
       }
+      hook_send_ends: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          id: string
+          send_id: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          id?: string
+          send_id: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          send_id?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hook_send_ends_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hook_send_ends_send_id_fkey"
+            columns: ["send_id"]
+            isOneToOne: false
+            referencedRelation: "hook_sends"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hook_send_givers: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          name: string
+          role: string
+          send_id: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          name: string
+          role?: string
+          send_id: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          name?: string
+          role?: string
+          send_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hook_send_givers_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hook_send_givers_send_id_fkey"
+            columns: ["send_id"]
+            isOneToOne: true
+            referencedRelation: "hook_sends"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hook_send_places: {
         Row: {
           campaign_id: string
@@ -8258,6 +8339,23 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      end_hook: {
+        Args: { send: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          id: string
+          send_id: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "hook_send_ends"
           isOneToOne: true
           isSetofReturn: false
         }

@@ -22,6 +22,7 @@ import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWords, shownBookRows } from './fakeDb/bookRowShows.ts';
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
+import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, inGroupThen, revealedEvent } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
@@ -135,6 +136,8 @@ export interface FakeWorld {
     | 'hook_send_places'
     | 'player_marks'
     | 'player_notes'
+    | 'hook_send_givers'
+    | 'hook_send_ends'
     | 'finds_seen'
     | 'calls_seen'
     | 'shop_stock'
@@ -339,6 +342,9 @@ export function createFakeDb(): FakeWorld {
     hook_send_places: [],
     player_marks: [],
     player_notes: [],
+    // Who gave each sent hook, kept with the send, and the sends the GM ended (#1728, …_hook_1728_giver_and_end.sql).
+    hook_send_givers: [],
+    hook_send_ends: [],
     // The seen mark (K20, pk-13): one row per character, written only by mark_finds_seen.
     finds_seen: [],
     // The seen mark on a call (P7, p7-1): one row a send and a player, written only by mark_call_seen.
@@ -485,6 +491,8 @@ export function createFakeDb(): FakeWorld {
     // Like the database (fm-1, private.log_audience_travel_groups): a travel command's line, and its undo, are the
     // group's: read by the players in the group when the line is written, and the GM.
     const groupLine = table === 'travel_groups' && (reverting ? reverting.audience === 'group' : TRAVEL_GROUP_LINES.includes(String(tag?.type)));
+    // A send, or the send an end is of.
+    const sent = table === 'hook_sends' ? row : table === 'hook_send_ends' ? tables.hook_sends.find((s) => s.id === row.send_id) : undefined;
     const audience =
       table === 'notes'
         ? String(row.audience)
@@ -501,10 +509,11 @@ export function createFakeDb(): FakeWorld {
             ? 'owner'
             : 'gm'
         : // Like the database (dec-12 B): a send to the party is everyone's; to a character, its player's.
-          table === 'hook_sends'
-          ? row.actor_id === null
+          // So does its end (#1728, private.log_audience_hook_send_ends).
+          sent
+          ? sent.actor_id === null
             ? 'all'
-            : row.player_user_id
+            : sent.player_user_id
               ? 'owner'
               : 'gm'
         : // Like the database (P7): a call's seen mark's lines are its player's alone, even for a call to the party.
@@ -622,7 +631,7 @@ export function createFakeDb(): FakeWorld {
       audience,
       owner_user_id:
         audience === 'owner'
-          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? row.player_user_id)) ?? null)
+          ? ((table === 'purses' ? purseOwner(row) : table === 'finds_seen' || table === 'patron_standings' || table === 'xp_shares' || table === 'given_levels' || table === 'trainings' || table === 'level_ups' ? markOwner(row) : carried ? carrier?.owner_user_id : (row.owner_user_id ?? row.requester_id ?? (sent ?? row).player_user_id)) ?? null)
           : null,
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: groupLine ? Number(row.group_number) : null,
@@ -957,8 +966,9 @@ export function createFakeDb(): FakeWorld {
     changes = changes.filter((e) => !(['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && garbIds.has(e.target_id)));
     // Like private.place_row_show_rules (M1 of the Scene build): what an earlier group of that number was shown is kept as it is.
     if (changes.some((e) => e.target_table === 'place_row_shows' && rowOf(e)?.replaced === true)) return refused('That group has changed since.');
-    // Like private.place_units_gone_rules (M5 of the Scene build): a destroy undone never comes back.
-    if (changes.some((e) => e.target_table === 'place_units_gone' && rowOf(e)?.undone === true && e.before)) return refused("That can't be changed.");
+    // Like private.place_units_gone_rules (M5 of the Scene build): a destroy undone never comes back. Nor does a hook's
+    // end (#1728, private.hook_send_end_rules).
+    if (changes.some((e) => ['place_units_gone', 'hook_send_ends'].includes(String(e.target_table)) && rowOf(e)?.undone === true && e.before)) return refused("That can't be changed.");
     // Like private.player_mark_rules and private.player_note_rules (M7 of the Scene build): the player's alone, not the GM's.
     if (changes.some((e) => ['player_marks', 'player_notes'].includes(String(e.target_table)) && rowOf(e)?.player_user_id !== user)) {
       return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
@@ -968,7 +978,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'player_marks', 'player_notes', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -3003,6 +3013,7 @@ export function createFakeDb(): FakeWorld {
       };
       tables.hook_sends.push(row);
       keepSendPlace(tables, row, hearingGroups(campaign, actorId));
+      keepSendGiver(tables, row, plainText);
       log('hook_sends', null, structuredClone(row), tag);
       return copy(row);
     },
@@ -3018,6 +3029,20 @@ export function createFakeDb(): FakeWorld {
     },
     put_notice_away: ({ campaign, notice_kind, notice_about }, tag) => markForMe(campaign, 'putAway', notice_kind, notice_about, tag),
     archive_hook: ({ send }, tag) => markForMe(tables.hook_sends.find((s) => s.id === send)?.campaign_id, 'archived', 'hook', send, tag),
+    // Like public.end_hook (#1728, …_hook_1728_giver_and_end.sql): the GM ends one send of a hook, once.
+    end_hook: ({ send }, tag) => {
+      const sent = tables.hook_sends.find((s) => s.id === send);
+      if (!sent || !isGmOf(sent.campaign_id)) return refused("You don't have permission to do that.");
+      const made = madeBy('hook_send_ends', tag);
+      if (made) return copy(tables.hook_send_ends.find((e) => e.id === made.target_id));
+      const refusal = endHookRefusal(tables, sent);
+      if (refusal) return plain(refusal);
+      const at = new Date(Date.now() + nextId).toISOString();
+      const row: Row = { id: newId('hook-end'), campaign_id: sent.campaign_id, send_id: sent.id, undone: false, created_at: at, updated_at: at };
+      tables.hook_send_ends.push(row);
+      log('hook_send_ends', null, structuredClone(row), tag);
+      return copy(row);
+    },
     write_player_notes: ({ campaign, body, was_version }, tag) => {
       if (!isMemberOf(campaign) || isGmOf(campaign)) return refused("You don't have permission to do that.");
       const typed = typeof body === 'string' ? body : '';
@@ -8200,7 +8225,8 @@ class Query implements PromiseLike<Result> {
     // Like the database (K20): a seen mark has no write grant; only mark_finds_seen writes it.
     // A reveal's words (sf-7a) likewise: only show_check_words and take_back_check_words write it.
     // So do where a send was given, a player's marks and their Notes (M7 of the Scene build), and the units destroyed (M5).
-    if ((this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
+    // So do who gave a hook, and its end (#1728).
+    if ((SENT_HOOK_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -8471,6 +8497,11 @@ class Query implements PromiseLike<Result> {
         if (this.patch || this.deleting || !this.isMember(row.campaign_id) || row.undone) return false;
         return row.actor_id === null || row.player_user_id === this.me();
       });
+    }
+    // Who gave a hook and its end (#1728) are read by whoever reads the send.
+    if (SENT_HOOK_TABLES.includes(this.table)) {
+      const reads = (send: Row) => this.isMember(send.campaign_id) && !send.undone && (send.actor_id === null || send.player_user_id === this.me());
+      rows = rows.filter((row) => sentHookRowReadable(row, this.isGm(row.campaign_id), reads, this.tables.hook_sends));
     }
     // Like the access rules (M5b g4): a message reaches its two parties only (the GM and the character's player), and
     // a disappearing one leaves its recipient once they've closed it.
@@ -8762,7 +8793,7 @@ const LOGGED = [
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views',
-  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'player_marks', 'player_notes', 'place_moves', 'purses',
+  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',
