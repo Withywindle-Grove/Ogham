@@ -20,7 +20,7 @@ Francis answered eight questions, 17:10 to 17:19 UTC, one picture and one card a
 - **pts-35** (17:17, card) More levels than fit: "Yes, slide sideways" (97-G103).
 - **trp-11** (17:18, on the picture: "show me other button options"; 17:19: "I like B") The trap pop-up has one row of the three states, Armed, Disarmed and Sprung. A tap on the new state changes it (97-G71 to G74). The buttons Spring, Disarm and Re-arm of the first drawing go.
 
-Claude approved the phone frames the same day, by eye and by measured targets; their `impeccable audit` is owed before the build: 97-H21 to H25, 97-H27 to H30, 97-H50 to H52, 97-Q15 and 97-Q16. (Done the same day, 97-Q14 too; the frames are drawn again with its fixes.)
+Claude approved the phone frames the same day, by eye and by measured targets; their `impeccable audit` was owed then: 97-H21 to H25, 97-H27 to H30, 97-H50 to H52, 97-Q15 and 97-Q16. (Done the same day, 97-Q14 too; the frames are drawn again with its fixes.)
 
 ## Not ruled
 
