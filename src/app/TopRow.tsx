@@ -138,8 +138,8 @@ export function TopRow({
     session?: ReactNode;
     date?: ReactNode;
   };
-  /** The GM's phone row (#1336; 92-P5, 92-P5s): ≡, `notices`, the name, `urgent`, ✉; Reference in the drawer. Given on a phone and on its side (≡ there too). */
-  phoneRow?: { notices: ReactNode; urgent: ReactNode };
+  /** The GM's phone row (#1336; 92-P5, 92-P5s): ≡, `notices`, the name, `urgent`, ✉; Reference in the drawer. Given on a phone and on its side (≡ there too). With `standard` (the player's Scene, #1689; 97-Q4): `notices` alone, beside ≡. */
+  phoneRow?: { notices: ReactNode; urgent?: ReactNode };
   /** The GM's header folded on Scene (FB-6; 94-4, 94-5, 94-P2): the strip's title and Next turn, the band over the page. */
   fold?: FoldParts;
   /** Slides away on a scroll down and comes back on a scroll up (#1461; topRowAway.ts); false where the screen folds its own way (the GM's Scene). */
@@ -273,7 +273,7 @@ export function TopRow({
               ‹ {back}
             </button>
           ) : withDrawer ? (
-            <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} bare />
+            <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} after={phoneRow?.notices} bare />
           ) : campaign ? (
             <button type="button" className="button-quiet top-row__back" onClick={onBack}>
               <CampaignBack {...campaign} />

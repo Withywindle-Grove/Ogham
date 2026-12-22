@@ -439,6 +439,31 @@
   max-width: 1024px;
 }
 
+/* Variant "Menu" (#1689; 97-P23): it drops from the top row's left end, under the row (`--top-row-h`, TopRow.tsx). */
+.dialog__backdrop--menu {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding-block-start: calc(var(--top-row-h, 0px) + var(--space-5));
+}
+
+@media (min-width: 600px) {
+  .dialog__backdrop--menu {
+    padding-inline-start: var(--space-6);
+  }
+}
+
+.dialog--menu {
+  width: min(520px, 100%);
+  max-height: 100%;
+}
+
+.dialog--menu .dialog__title {
+  color: var(--muted);
+  font-size: var(--text-14);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* Drawer (the phone's navigation, final drafts A11, slice E; mockup creation/17): the whole height at the left, over
    the dimmed page, clear of the notch and the home indicator. Its rows scroll inside it when they don't fit. */
 .dialog__backdrop--drawer {

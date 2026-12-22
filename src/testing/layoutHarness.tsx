@@ -2377,6 +2377,11 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
+  // &notices=1|many, and &friend=timed with ?p1=timed (#1689; layoutPlayersNotices.ts).
+  const noticesFlag = new URLSearchParams(window.location.search).get('notices');
+  const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
+  if (noticesFlag === '1' || noticesFlag === 'many') await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag });
+  if (new URLSearchParams(window.location.search).get('friend') === 'timed') (await import('./layoutPlayersNotices.ts')).addTimedFriend(world, p1Campaign);
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);

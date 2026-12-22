@@ -266,14 +266,20 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // C-66: a player's timed status on the Scene (the Player tab's own head opens it in the book's faces, which leave the
-    // line out): "Only the GM changes the time left." behind an ⓘ beside the time.
-    test("a player's timed status: the time left with its ⓘ", async ({ page }) => {
-      await page.goto('/layout.html?as=player&p1=timed');
+    // C-66: a timed status on the Scene, on another character of the party (a player's own circle opens their Player tab
+    // since #1656, whose head opens a status in the book's faces, which leave the line out): "Only the GM changes the time
+    // left." behind an ⓘ beside the time.
+    test("a player reads another's timed status: the time left with its ⓘ", async ({ page }) => {
+      await page.goto('/layout.html?as=player&p1=timed&friend=timed');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await openTab(page, 'Scene');
-      await page.getByRole('button', { name: /^Brannoch Fenward, .*Details$/ }).first().click();
-      await page.getByRole('dialog', { name: 'Brannoch Fenward' }).getByRole('button', { name: /^Mire-sleep/ }).click();
+      // Purpose (#1656): their own circle goes to the Player tab, and opens no card.
+      await page.getByRole('button', { name: /^Brannoch Fenward, / }).first().click();
+      await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await openTab(page, 'Scene');
+      await page.getByRole('button', { name: /^Moss Underweir, .*Details$/ }).first().click();
+      await page.getByRole('dialog', { name: 'Moss Underweir' }).getByRole('button', { name: /^Mire-sleep/ }).click();
       const sheet = page.getByRole('dialog', { name: 'Mire-sleep' });
       await expect(sheet.getByText(/days left/)).toBeVisible();
       await expect(sheet.getByText('Only the GM changes the time left.')).toHaveCount(0);

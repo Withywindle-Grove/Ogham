@@ -1,0 +1,122 @@
+// The players' notices, each its own tile (scene-build SB14, "Notifications"; #1689; page 97, frames 97-P1, 97-P23 and
+// 97-Q4, approved 2026-12-21; the phone's by Claude), in a real browser on the layout page's invented character
+// (`&notices=1|many&levelUp=ready`, src/testing/layoutPlayersNotices.ts), at 1180, 1024, 820, 1440 and 375 px, light and
+// dark. What it checks, in plain words:
+//   * wide, the tiles stand over the place's card, as wide as it, and the right column starts beside the first of them;
+//     upright, between the top row and the card; on a phone, first on the page;
+//   * "Got it" and ✕ are 44 px; a tile put away leaves the page and the bar's Notices counts it;
+//   * the Notifications menu drops under the bar at the left, 520 px wide, or a phone's width less its margins;
+//   * with no notice left their box takes no room;
+//   * long words and a long place stay inside their tile;
+//   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
+// Each test saves its picture, to stand beside its frame.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { openTab } from './playerTabs.ts';
+import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
+
+const HOOK = 'A call to adventure, for the party';
+const LEVEL = 'Level 4 is ready';
+
+async function openScene(page: Page, notices: '1' | 'many') {
+  await page.goto(`/layout.html?as=player&p1=1&levelUp=ready&notices=${notices}`);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await openTab(page, 'Scene');
+  await expect(page.getByRole('region', { name: HOOK })).toBeVisible();
+  await expect(page.getByRole('group', { name: LEVEL })).toBeVisible();
+  await settled(page);
+}
+async function settled(page: Page) {
+  await page.evaluate(() => document.fonts.ready);
+  await waitForSettled(page, 'the notices');
+}
+
+const area = (page: Page, name: string) => page.locator(`.players-page__area[data-area="${name}"]`);
+const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
+const bottom = (b: { y: number; height: number }) => b.y + b.height;
+
+async function checked(page: Page, name: string, within?: string) {
+  await page.screenshot({ path: `test-results/layout-screens/${name}.png` });
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page, within)).toEqual([]);
+}
+
+for (const width of [1180, 1024, 820, 1440, 375] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the players' notices (${width} px, ${scheme})`, () => {
+      test.use({ viewport: { width, height: width === 820 ? 1180 : width === 375 ? 812 : 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
+      const wide = width >= 1024;
+      const phone = width < 600;
+
+      // Purpose (97-P1, 97-Q4): the tiles stand where their frame draws them, one under another, the hook before the level.
+      test('the tiles stand over the card', async ({ page }) => {
+        await openScene(page, '1');
+        await checked(page, `97-P1-notices-${width}-${scheme}`);
+        const tiles = await page.locator('.notice-tile').evaluateAll((all) => all.map((t) => t.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })));
+        expect(tiles).toHaveLength(2);
+        expect(tiles[1]!.y).toBeGreaterThan(bottom(tiles[0]!));
+        const top = (await area(page, 'top').boundingBox())!;
+        const card = await box(page, '.players-page__area[data-area="card"] .players-page__tile');
+        // As wide as the card, and over it.
+        expect(Math.abs(tiles[0]!.width - card.width)).toBeLessThanOrEqual(1);
+        expect(card.y).toBeGreaterThan(bottom(tiles[1]!));
+        if (wide) {
+          expect(Math.abs(tiles[0]!.y - top.y)).toBeLessThanOrEqual(1);
+          expect(top.x).toBeGreaterThan(tiles[0]!.x + tiles[0]!.width);
+        } else if (phone) expect(top.y).toBeGreaterThan(bottom(tiles[1]!));
+        else expect(tiles[0]!.y).toBeGreaterThanOrEqual(bottom(top));
+        for (const name of [`Got it: ${HOOK}`, `Put away: ${LEVEL}`]) {
+          const target = (await page.getByRole('button', { name }).boundingBox())!;
+          expect(target.height).toBeGreaterThanOrEqual(44);
+          expect(target.width).toBeGreaterThanOrEqual(44);
+        }
+      });
+
+      // Purpose (97-P23, 97-Q4): what was put away is counted beside ≡ and listed in the menu under the bar; the emptied
+      // box leaves no gap over the page.
+      test('put away, they are counted and listed in the menu', async ({ page }) => {
+        await openScene(page, '1');
+        await page.getByRole('button', { name: `Got it: ${HOOK}` }).click();
+        await page.getByRole('button', { name: `Put away: ${LEVEL}` }).click();
+        await expect(page.locator('.notice-tile')).toHaveCount(0);
+        // The box is out of the flow: what follows it starts where the page does.
+        const pageTop = (await box(page, '.players-page')).y;
+        const firstShown = wide ? await box(page, '.players-page__area[data-area="card"] .players-page__tile') : (await area(page, 'top').boundingBox())!;
+        expect(Math.abs(firstShown.y - pageTop)).toBeLessThanOrEqual(1);
+        const notices = page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ waiting$/ });
+        await expect(notices).toBeVisible();
+        const bar = await box(page, '.top-row');
+        await notices.click();
+        const menu = page.getByRole('dialog', { name: 'Notifications' });
+        await expect(menu.getByRole('button', { name: new RegExp(HOOK) })).toBeVisible();
+        await expect(menu.getByRole('button', { name: LEVEL })).toBeVisible();
+        await settled(page);
+        const card = (await menu.boundingBox())!;
+        expect(card.y).toBeGreaterThanOrEqual(bar.y);
+        expect(card.x).toBeLessThanOrEqual(32);
+        expect(Math.round(card.width)).toBe(phone ? width - 32 : 520);
+        await checked(page, `97-P23-menu-${width}-${scheme}`, '[role="dialog"]');
+        // A row reads the hook again.
+        await menu.getByRole('button', { name: new RegExp(HOOK) }).click();
+        await expect(page.getByRole('dialog', { name: HOOK }).getByText(/^The harbour office of Saltwick/)).toBeVisible();
+        await settled(page);
+        await checked(page, `97-P23-again-${width}-${scheme}`, '[role="dialog"]');
+      });
+
+      // Purpose (messy data): two rumours beside the hook, one with a very long text, at a long-named place: every word
+      // stays inside its tile, and "Got it" keeps its size.
+      test('long words stay inside their tile', async ({ page }) => {
+        await openScene(page, 'many');
+        await expect(page.locator('.notice-tile')).toHaveCount(4);
+        const out = await page.locator('.notice-tile').evaluateAll((all) =>
+          all.flatMap((tile) => {
+            const edge = tile.getBoundingClientRect();
+            return [...tile.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > edge.right + 0.5).map((e) => e.className.toString());
+          }),
+        );
+        expect(out).toEqual([]);
+        await checked(page, `97-notices-many-${width}-${scheme}`);
+      });
+    });
+  }
+}
