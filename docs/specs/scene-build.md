@@ -198,6 +198,9 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - It draws `gm.text` through `bookRowsOf` and nothing the app rewrote (srp-1): read-aloud, then the ➽ rows with their ▸ lists, then danger, encounter and location rules, then the reference boxes (people, items, tables). Bold and underlined words are emphasis, never links. No book-mode switch. The source line is at the foot.
 - **An eye on each block that has an `id`.** Shut is hidden, open is shown. A tap shows or hides the row for the group on the page, at once, with Undo.
 - **Migration M1: what was shown.** A new command stores the show of one row: campaign, place, group, the row's id and **the row's words, copied by the database from the pack's entry**, never sent by the GM's device. A creature's or person's row stores its name, its description and, for a person, its traits, and never a `statLine` block. A table stores only the row the GM tapped, after the table's name. A Danger box is refused. A row keeps its words if the pack is updated later; hiding and showing again copies the new words.
+- **A trap's reveal follows the new eye.** Whether players may learn that a trap was sprung (#1193) is decided today by the old shows (`piece_shows`: the hazard's look, shown). M1 changes that one reader, `private.trap_revealed`, to count a show of the trap's row; a show made in the old store still counts. The four rules stay as Francis kept them: a show on any visit counts; hiding the row later changes nothing; Undo of the show hides the trap's answer again; a trap with no description for players stays the GM's. So M1 keeps the record of a show after a hide, and tells a hide from an Undo.
+  - **The link.** Nothing ties a hazard to its row today (`hazards[]` has a name and a look; a block has an `id`). This spec adds one optional field, `row`, to a `hazards[]` entry: the `id` of the block that describes the trap to players. With no `row`, no show can reveal it. 07, the checker and the pack-creation skill get the field with M1; the pack updates loop fills it.
+  - **The trap card** (82-8, `src/app/TrapCard.tsx`: Sprung or Not sprung on entering) stays as built. It asks no more once the trap's row is shown, by the same reader (`trapsToAsk`'s `found`). No frame of page 97 draws it: the SB3 ticket shows its place on the new page before it is built.
 - The players' read of the Scene returns only these stored words, for the player's own group, in the book's order. It never returns that other rows exist.
 - The stored shows of the old pieces (`piece_shows`, `knowledge_shares`) stay in the database. The new player card does not read them. Places visited before the go-live then show no text to players until the GM opens an eye. This is accepted with "no fallback for old packs"; the release note says it.
 - **A settlement is the one exception** (scn-11): what the pack marks public there shows to players on arrival, with no eye tapped. Everywhere else nothing shows until the GM shows it. The settlement loop builds the exception (`town-settlement.md`, SM6), because the `public` mark is its field. Until then a town's places keep today's eyes. M1's store and the players' read take the places of a settlement like any other place, so that the settlement loop adds the public ones to that read and makes no second store.
@@ -316,7 +319,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 
 | # | Holds | Row |
 |---|---|---|
-| M1 | Shown book rows and the players' narrow read, a settlement's places included | SB3 |
+| M1 | Shown book rows and the players' narrow read, a settlement's places included; the trap's reveal reads them. After #1193's migration | SB3 |
 | M2 | Shown rows of a magic item | SB4 |
 | M3 | A shown picture, copied to the campaign, and who put it away | SB4 |
 | M4 | The Region's two switches; the GM's way of exploring for a place | SB1, SB8 |
@@ -336,7 +339,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 1. **Commands and players' reads, through the shared scenarios**, on the stand-in and on the real database. Everything stored or hidden is tested here.
 2. **The whole GM Scene and the whole player Scene**, drawn from one invented test pack (the pack format loop's fixture, grown as rows need it), with the stand-in behind them. Tests tap what a person taps and read what a person reads. No test for a single tile.
 
-- **Hidden data comes first.** For M1, M2, M3, M7 and M8, the first scenario of the ticket is the leak: a player reads the Scene, the store and the log, and finds no unshown word, no row count, no true or false mark, no `suits` line, no real item name, no other player's ballot and no other player's Notes. A player of the other group finds nothing of this group's. The GM finds no ballot.
+- **Hidden data comes first.** For M1, M2, M3, M7 and M8, the first scenario of the ticket is the leak: a player reads the Scene, the store and the log, and finds no unshown word, no row count, no answer or log line of a trap whose row was never shown (the four rules of SB3, one case each), no true or false mark, no `suits` line, no real item name, no other player's ballot and no other player's Notes. A player of the other group finds nothing of this group's. The GM finds no ballot.
 - **Timers and votes with a clock:** the tests set the time; none waits. The cases: a vote ended by the last ballot, by the clock, and by two devices at once (one result); a ballot after the end; a pause longer than the time left; a player who tries to pause.
 - **Rules in order get a pair of cases** where the wrong order gives another answer: the way of exploring up the chain; the narrowest encounter rule; the narrowest switch; roll back's stop.
 - **Layout checks** at 1180, 1024, 820 upright, 1440 and 375, light and dark, for the frames named in the Solution, opened in the app's own screens and never from the gallery. Each checks: words not cut, 44 px targets, one glow, text contrast. Messy data: a caller called "Bartholomew Underhill", "Freezing fog", session 12, turn 148, day 999.
@@ -346,7 +349,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 
 ## Out of Scope
 
-- The pack format and its checker, other than `exploration` (loop 1). Rebuilding packs and cleaning old notes (loop 3).
+- The pack format and its checker, other than `exploration` and a hazard's `row` (loop 1). Rebuilding packs and cleaning old notes (loop 3).
 - Ad-hoc encounters. The Messages button. Any change to level-up.
 - The town page's own redesign, and downtime's.
 - Charter votes, titles and the company (M8).
