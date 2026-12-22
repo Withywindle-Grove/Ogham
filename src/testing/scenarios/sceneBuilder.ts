@@ -1,5 +1,5 @@
 // The typed scene builder (spec docs/specs/shared-scenarios.md, SC-B; ap6-2): one way in for each kind of given row a
-// scenario needs (a campaign, a character, an item, a place, a visit, a status, a file). A scenario gives only the values its rule
+// scenario needs (a campaign, a character, an item, a place, a visit, a status, a file, a vote). A scenario gives only the values its rule
 // needs; the defaults below fill the rest, once, one function per kind. Only the writing differs by side: the stand-in
 // writer (`standInWriter`, here) fills the columns the database fills itself and pushes the rows; the real writer
 // (supabase/tests/scenarios.test.ts) inserts them with the secret key and reads back the made rows, which proves the
@@ -76,6 +76,17 @@ export interface FileValues {
   name?: string;
 }
 
+export interface VoteHandle {
+  id: string;
+  campaignId: string;
+}
+
+export interface VoteValues {
+  secondsLeft: number;
+  /** Who votes in it, and what each has given; null: nothing yet. */
+  ballots: Partial<Record<Who, 'yay' | 'nay' | 'abstain' | null>>;
+}
+
 export interface SceneBuilder {
   /** The campaign, run by the GM, with Player A and Player B as players; the outsider is not a member. */
   campaign(values?: Values<'campaigns'>): Promise<CampaignHandle>;
@@ -91,6 +102,11 @@ export interface SceneBuilder {
   status(character: CharacterHandle, values?: Values<'character_statuses'>): Promise<StatusHandle>;
   /** A file: its asset row and its stored bytes. */
   file(campaign: CampaignHandle, values: FileValues): Promise<FileHandle>;
+  /**
+   * A vote already called, with its ballots: for a rule on its clock, as no test waits (the app's own command gives it 3
+   * minutes). `secondsLeft` under 0: its time is over and nobody has asked for its end yet.
+   */
+  vote(caller: CharacterHandle, values: VoteValues): Promise<VoteHandle>;
 }
 
 /** The rows each kind writes: its invented defaults, then the scenario's values. One function per kind. */
@@ -131,6 +147,8 @@ export const sceneRows = {
     visibility: values.visibility,
     visible_to: values.visibility === 'users' ? shownTo : [],
   }),
+  vote: (caller: CharacterHandle, secondsLeft: number): Row => ({ campaign_id: caller.campaignId, called_by: caller.ownerId, ends_at: new Date(Date.now() + secondsLeft * 1000).toISOString() }),
+  ballot: (vote: VoteHandle, playerId: string, choice: string | null): Row => ({ vote_id: vote.id, campaign_id: vote.campaignId, player_user_id: playerId, choice }),
 };
 
 /** An invented file's bytes (the bucket takes pictures). */
@@ -175,6 +193,12 @@ export function sceneBuilder(writer: SceneWriter, userId: (who: Who) => string):
     async status(character, values) {
       const made = await one(writer, 'character_statuses', sceneRows.status(character, values));
       return { id: String(made.id), campaignId: character.campaignId, actorId: character.id, name: String(made.name) };
+    },
+    async vote(caller, { secondsLeft, ballots }) {
+      const made = await one(writer, 'scene_votes', sceneRows.vote(caller, secondsLeft));
+      const vote: VoteHandle = { id: String(made.id), campaignId: caller.campaignId };
+      await writer.insert('scene_ballots', (Object.keys(ballots) as Who[]).map((who) => sceneRows.ballot(vote, userId(who), ballots[who] ?? null)));
+      return vote;
     },
     async file(campaign, values) {
       const made = await one(writer, 'assets', sceneRows.file(campaign.id, (values.shownTo ?? []).map(userId), values));
@@ -265,6 +289,8 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
       updated_at: at,
     }),
   },
+  scene_votes: { prefix: 'scene-vote', fill: (at) => ({ group_number: 1, called_by: null, state: 'open', result: null, undone: false, created_at: at, updated_at: at }) },
+  scene_ballots: { prefix: 'scene-ballot', fill: (at) => ({ choice: null, created_at: at, updated_at: at }) },
   assets: { prefix: 'asset', fill: (at) => ({ name: '', visibility: 'gm', visible_to: [], revealed_at: null, uploaded_by: null, created_by: null, created_at: at }) },
 };
 

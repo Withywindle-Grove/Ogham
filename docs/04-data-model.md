@@ -250,6 +250,8 @@ One line each; every column is in `src/core/database.types.ts`, and who writes e
 | `hook_send_places` | the place a hook or a rumour was given at (M7 of the Scene build, #1658), kept when it is sent: the character's group's place, or the party's when every group is at one place | send, place | the GM (players: the place's players' name once something of it was shown to their group, with the send's clock, through `send_places`) |
 | `player_marks` | a player's own mark: a notice put away, or a hook sent to them archived (#1658); for that player only, on all their devices | player (empty once the account is deleted), mark, kind (level, hook, rumour, vote, ask, rest), about (which one: the send's id, or the notice's key), undone | that player and the GM |
 | `player_notes` | a player's Notes: one page for each player and campaign (scn-3, #1658), at most 20000 characters. Not the older character notes (`notes`), which everyone reads | player (empty once the account is deleted), body, undone, version (a save from an old copy is refused) | that player and the GM; only the player writes |
+| `scene_votes` | a vote the caller asks of their group at the table (M8 of the Scene build, #1660); the question is spoken, never kept | group, called_by (empty once the account is deleted), ends_at (by the database's clock), state (`open`, `ended`), result (`yays`, `nays`, `tie`), undone | the GM and the players who vote in it |
+| `scene_ballots` | one player's ballot in a Scene vote, made at the call. It stores its voter, so that it can change until the vote ends; it writes no event | vote, player (empty once the account is deleted), choice (`yay`, `nay`, `abstain`; empty: not given) | that player only, **not the GM** |
 | `shop_stock` | the answer for one thing at one shop on one day | service, item, day, answer (`in`, `out`, `undecided`), undone | the GM (players: what is in stock, through `shop_stock_in`) |
 | `campaign_ticks` | a count that moves when the campaign's data changes, so a device reads again; one for the campaign, one a person | tick, user | members the campaign's; each person their own |
 | `group_place_signals` | a count that moves when what a group's players see of its place changes | group, tick | the GM and the group's players |
@@ -318,7 +320,7 @@ None of these has a table, a setting or a column in the app today.
 
 **Split Loot draft** (M7b-1, until M8's titles) — a player's Split Loot sent to the GM: companyId, haul lines, shares as proposed, proposedBy, status (`waiting` | `applied` | `declined`). Applying it is the GM's Split Loot (one confirm, then one undoable log step). A haul line that came from a character's pack (claimed coins or gems) records that line and its quantity, so the split takes it out of the pack and undo puts it back; **keepOut** marks a line kept out of the split (ruled 2026-10-29, E45).
 
-**Voting:**
+**Voting** (charter votes; a vote at the table is `scene_votes` and `scene_ballots`, above, whose secret ballot does store its voter):
 
 **Vote** — id, campaignId, companyId (optional), question, options[], ballot (`open` | `secret`), threshold (`majority` | `unanimous`), calledBy, closesAt, eligible (players only), status (`open`, `closed`, `sanctioned`, `overruled`, `cancelled`), result, gmNote. Broadcast to all screens when called. Required for charter changes (unanimous), joining a company, and creating or assigning titles (simple majority); otherwise optional. May reference what it decides (a charter version, a title, a joining character).
 

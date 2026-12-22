@@ -217,6 +217,9 @@ Every change goes through one of these commands, which checks `can(user, command
 | `rules.reorder` | simple | GM: the GM can move setting rules in the stack | Player A: a player can't move setting rules in the stack |
 | `rules.setOptions` | simple | GM: the GM can change optional rules | Player A: a player can't change optional rules |
 | `rumour.give` | simple | GM: the GM can give a rumour to the party<br>GM: the GM can give a rumour to one character | Player A: a player can't give a rumour<br>Outsider: an outsider can't give a rumour |
+| `sceneVote.call` | simple | Player A: the caller can call a vote | Player B: a player who isn't the caller can't call a vote<br>GM: the GM can't call a vote<br>Outsider: an outsider can't call a vote |
+| `sceneVote.cast` | none | Player B: a player can give their ballot | GM: the GM can't vote<br>Outsider: an outsider can't vote |
+| `sceneVote.end` | simple | Player B: a player's device can end a vote whose time is over<br>GM: the GM's device can end a vote whose time is over | Outsider: an outsider can't end a vote |
 | `session.end` | simple | GM: the GM can end the session | Player A: a player can't end the session |
 | `session.setNumber` | simple | GM: the GM can set the session number | Player A: a player can't set the session number |
 | `session.start` | simple | GM: the GM can start a session | Player A: a player can't start a session |

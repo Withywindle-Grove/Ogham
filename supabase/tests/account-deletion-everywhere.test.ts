@@ -95,6 +95,9 @@ beforeAll(async () => {
   if (away.error) throw away.error;
   const wrote = await a.rpc('write_player_notes', { campaign: c, body: 'The eels know the stair.' });
   if (wrote.error) throw wrote.error;
+  // A vote Player A called and voted in, still open (#1660).
+  const vote = (must(await world.admin.from('scene_votes').insert({ campaign_id: c, called_by: world.playerA.id, ends_at: new Date(Date.now() + 180_000).toISOString() }).select('id').single()) as { id: string }).id;
+  must(await world.admin.from('scene_ballots').insert({ vote_id: vote, campaign_id: c, player_user_id: world.playerA.id, choice: 'nay' }).select('id'));
 }, 300_000);
 
 afterAll(async () => {
@@ -132,6 +135,8 @@ describe('deleting an account keeps every row it is linked to', () => {
     const own = async (table: string, columns: string) => must(await world.admin.from(table).select(columns).eq('campaign_id', world.campaignId)) as unknown as Record<string, unknown>[];
     expect(await own('player_marks', 'about, player_user_id')).toEqual([{ about: 'level-4', player_user_id: null }]);
     expect(await own('player_notes', 'body, player_user_id')).toEqual([{ body: 'The eels know the stair.', player_user_id: null }]);
+    expect(await own('scene_votes', 'called_by, state')).toEqual([{ called_by: null, state: 'open' }]);
+    expect(await own('scene_ballots', 'choice, player_user_id')).toEqual([{ choice: 'nay', player_user_id: null }]);
   });
 
   it("after that player's deletion, the GM's Undo of an earlier change to their character still works", async () => {

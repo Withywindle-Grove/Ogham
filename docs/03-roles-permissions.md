@@ -118,6 +118,8 @@ A hireling's pack is always open to their employer.
 
 **Patches players can see** (look-back reviews of #437 and #554, approved 2026-11-10; 07 "Who reads a patch"): a patch reaches players only when it would show them nothing they can't already read. A patch is the GM's when its match names a GM-only kind or no kind at all, when it names an item (by id) that a player can't see yet (an item no pack contains included: hd-1), or when it changes a hidden field (a rules set's monsters, magic items, procedures or GM reference panels, open ones included (LR-10, #1054); an entry's `gmOnly` fields or the list itself). The same rule decides the log line and a pack update's "what changed" line. **Stored copies on a device** follow it too: a change in one pack or campaign that opens or closes an item or patch elsewhere (an item made for sale or not, a kit added or removed, a reveal, an option, an exception, a pack attached or detached) marks every campaign it can reach, so each player's device downloads its copies again on the next start. Enforced by the database.
 
+**A vote at the table** (Scene votes; SB15 in `specs/scene-build.md`, #1660; enforced by the database): only the caller calls one, for their own group; the GM neither calls, votes nor ends one. Each player with an active character in the group when it is called votes. **A ballot is read by its own player only, the GM not included**: not in the log, not in an event, not in a live signal, not in an Undo. The GM and those who vote read who called it and the result. Charter votes are a different thing (below).
+
 ## Planned, not built
 
 No command exists for these yet.
@@ -131,8 +133,8 @@ No command exists for these yet.
 | Change the party charter | ✅ fiat | ✅ propose | ✅ propose | ✅ propose (unanimous player vote after the founding version; until M8 the GM applies proposals, M7b-1) |
 | Pin notes, edit and merge others' notes, write session summaries (the GM edits any note today, `note.edit`) | ✅ | — | Archivist | — |
 | Propose a new title or title holder | — | ✅ | ✅ | ✅ (goes to a vote) |
-| Call a vote | ✅ | ✅ | ✅ | ✅ |
-| Cast a vote | ❌ | ✅ | ✅ | ✅ |
+| Call a charter vote (not a Scene vote, above) | ✅ | ✅ | ✅ | ✅ |
+| Cast a charter vote | ❌ | ✅ | ✅ | ✅ |
 | Sanction / overrule a vote | ✅ | — | — | — |
 | Switch the active character during an adventure (#1737; the approval has no command: `member.setActiveCharacter` switches at once) | ✅ approves | ✅ asks, own approved characters | — | — |
 | Refresh an ability's uses by hand | ✅ | — | — | — |
