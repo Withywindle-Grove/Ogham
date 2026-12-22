@@ -78,6 +78,20 @@ export const destroyTreasureSentence: LogSentence = (entry, { gm, names, counted
   return `${gm} destroyed ${counted(typeof row.name === 'string' ? row.name : 'something', row.qty)}${place ? `, at ${place}` : ''}.`;
 };
 
+// Treasure given from a place to someone outside the party (#1732), the GM's log alone: "You gave Reed arrows ×5 to Old
+// Marrow, at The Drowned Mill." A line for each row it took, in one entry: the things' counts together, each coin by its
+// words.
+export const giveOutsideSentence: LogSentence = (entry, { gm, names, counted }) => {
+  const rows = entry.events.filter((e) => e.targetTable === 'place_units_gone').map((e) => e.after ?? {});
+  const things = rows.filter((r) => typeof r.coin !== 'string');
+  const coin = rows.flatMap((r) => (typeof r.coin === 'string' ? [names.coinAmount?.(r.coin, Number(r.qty)) ?? `${Number(r.qty)} ${r.coin}`] : []));
+  const first = rows[0] ?? {};
+  const name = typeof first.name === 'string' ? first.name : 'something';
+  const list = [...(things.length > 0 || rows.length === 0 ? [counted(name, things.reduce((sum, r) => sum + Number(r.qty), 0))] : []), ...coin].join(', ');
+  const place = typeof first.place_id === 'string' ? names.placeNames?.get(first.place_id) : undefined;
+  return `${gm} gave ${list} to ${typeof first.given_to === 'string' ? first.given_to : 'someone outside the party'}${place ? `, at ${place}` : ''}.`;
+};
+
 // A find undone (K16b, pk-12; the GM's own Undo, public.undo_find): "Your GM took back <thing>, <coin>." Coin names its
 // amount only for a reader of the purse's change, as above. On the GM's own log "You took back …" (sitting C of loop 4,
 // ⚑ 10).

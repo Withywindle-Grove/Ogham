@@ -4682,7 +4682,9 @@ export type Database = {
       place_units_gone: {
         Row: {
           campaign_id: string
+          coin: string | null
           created_at: string
+          given_to: string | null
           id: string
           name: string
           place_id: string
@@ -4693,7 +4695,9 @@ export type Database = {
         }
         Insert: {
           campaign_id: string
+          coin?: string | null
           created_at?: string
+          given_to?: string | null
           id?: string
           name: string
           place_id: string
@@ -4704,7 +4708,9 @@ export type Database = {
         }
         Update: {
           campaign_id?: string
+          coin?: string | null
           created_at?: string
+          given_to?: string | null
           id?: string
           name?: string
           place_id?: string
@@ -6629,7 +6635,9 @@ export type Database = {
         }
         Returns: {
           campaign_id: string
+          coin: string | null
           created_at: string
+          given_to: string | null
           id: string
           name: string
           place_id: string
@@ -8450,6 +8458,34 @@ export type Database = {
           to_actor: string
         }
         Returns: string
+      }
+      give_treasure_outside: {
+        Args: {
+          campaign: string
+          the_place: string
+          thing_name: string
+          to_whom: string
+          units: Json
+        }
+        Returns: {
+          campaign_id: string
+          coin: string | null
+          created_at: string
+          given_to: string | null
+          id: string
+          name: string
+          place_id: string
+          qty: number
+          row_key: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "place_units_gone"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       give_level: {
         Args: {

@@ -12,7 +12,7 @@ import type { Db } from '../../core/supabase.ts';
 import { secondsAt } from '../inventory/stashHistory.ts';
 import { thingPieces, type Coins, type HoardRow } from './hoard.ts';
 import { giveFindSentence, undoFindSentence } from './findLog.ts';
-import { ALL, destroyTreasure, taken, unitKey, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
+import { ALL, destroyTreasure, giveOutside, taken, unitKey, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
 
 /** One thing to send: an item of the setting rules by its library entry, or a one-off by its words. */
 export type FindThing = { libraryEntryId: string; qty: number } | { name: string; qty: number };
@@ -176,7 +176,7 @@ export const undoFind = defineCommand({
   },
 });
 
-export const FIND_COMMANDS = [giveFind, undoFind, destroyTreasure] as const;
+export const FIND_COMMANDS = [giveFind, undoFind, destroyTreasure, giveOutside] as const;
 
 /**
  * The reason's find, when this line carries one. A counted send (M5, #1659) keeps its rows and their units in the GM
@@ -204,7 +204,7 @@ const isRowUnits = (value: unknown): value is RowUnits =>
 
 /**
  * What went from this place (M5, #1659), from the GM's log of sends (those undone count for nothing) and the units
- * destroyed: `leftOf` says what is left of a row. A row a send named without a count went whole. A held thing counts at
+ * destroyed or given outside the party (#1732): `leftOf` says what is left of a row. A row a send named without a count went whole. A held thing counts at
  * every place she appears (dg-12), a hoard's row at this one. The database counts the same way (private.check_units_left).
  */
 export function goneUnits(events: readonly LogEvent[], destroyed: readonly DestroyedUnits[], placeId: string): GoneUnits {
@@ -217,7 +217,7 @@ export function goneUnits(events: readonly LogEvent[], destroyed: readonly Destr
     for (const u of send.units) if (here(send.placeId, u.key)) add(unitKey(u), u.qty);
     for (const key of send.rows) if (!counted.has(key) && here(send.placeId, key)) whole.add(key);
   }
-  for (const d of destroyed) if (here(d.placeId, d.key)) add(d.key, d.qty);
+  for (const d of destroyed) if (here(d.placeId, d.key)) add(unitKey(d), d.qty);
   return { units, whole };
 }
 

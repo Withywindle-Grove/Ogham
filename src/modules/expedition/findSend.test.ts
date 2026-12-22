@@ -120,8 +120,8 @@ describe('"Sent to <Name>", read from the log', () => {
     expect(sentRows([], 'stair').size).toBe(0);
   });
 
-  // Purpose (#1659): what is left of a row is what it has, less the live sends' units and the units destroyed here; an
-  // undone send and another place's rows count for nothing, a held thing counts wherever it was sent from, a row sent
+  // Purpose (#1659, #1732): what is left of a row is what it has, less the live sends' units and the units destroyed here
+  // or given from here to someone outside the party, coin by coin; an undone send and another place's rows count for nothing, a held thing counts wherever it was sent from, a row sent
   // before counts were kept is all gone, and a count lowered by a pack update never reads below 0.
   it('reads what is left of each row', () => {
     const gm = (id: string, request: string, placeId: string, units: RowUnits[], rows = units.map((u) => u.key)) =>
@@ -134,11 +134,11 @@ describe('"Sent to <Name>", read from the log', () => {
         gm('e4', 'r4', 'weir', [{ key: '2:thing', qty: 6, of: 12 }, { key: 'held:sedge:oil', qty: 1, of: 3 }]),
         event('e5', 'r5', { find: { to: 'wren', placeId: 'stair', rows: ['7:thing'] } }),
       ],
-      [{ placeId: 'stair', key: '2:thing', qty: 1 }, { placeId: 'weir', key: '3:thing', qty: 1 }],
+      [{ placeId: 'stair', key: '2:thing', qty: 1 }, { placeId: 'weir', key: '3:thing', qty: 1 }, { placeId: 'stair', key: '0:coin', coin: 'heron', qty: 5 }, { placeId: 'stair', key: '0:coin', coin: 'gull', qty: 3 }],
       'stair',
     );
     const left = (key: string, of: number, coin?: string) => leftOf(gone)({ key, qty: of, of, ...(coin ? { coin } : {}) });
-    expect([left('2:thing', 12), left('0:coin', 40, 'heron'), left('0:coin', 40, 'bit'), left('held:sedge:oil', 3), left('3:thing', 2)]).toEqual([6, 30, 40, 2, 2]);
+    expect([left('2:thing', 12), left('0:coin', 40, 'heron'), left('0:coin', 40, 'bit'), left('0:coin', 8, 'gull'), left('held:sedge:oil', 3), left('3:thing', 2)]).toEqual([6, 25, 40, 5, 2, 2]);
     expect([left('7:thing', 9), left('2:thing', 4)]).toEqual([0, 0]);
   });
 });

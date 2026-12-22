@@ -6374,10 +6374,37 @@ export function createFakeDb(): FakeWorld {
       const tooFew = unitsRefusal(tables, campaign, the_place, [asked], []);
       if (tooFew) return plain(tooFew);
       const at = new Date().toISOString();
-      const row: Row = { id: newId('units-gone'), campaign_id: campaign, place_id: the_place, row_key: the_key, qty: how_many, name, undone: false, created_at: at, updated_at: at };
+      const row: Row = { id: newId('units-gone'), campaign_id: campaign, place_id: the_place, row_key: the_key, coin: null, qty: how_many, name, given_to: null, undone: false, created_at: at, updated_at: at };
       tables.place_units_gone.push(row);
       log('place_units_gone', null, structuredClone(row), tag);
       return copy(row);
+    },
+    // Like public.give_treasure_outside (#1732): the GM gives units of a treasure to someone outside the party.
+    // mirrors: public.give_treasure_outside from 20261223100000_give_1732_outside_the_party.sql
+    give_treasure_outside: ({ campaign, the_place, to_whom, units, thing_name }, tag) => {
+      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      if (!tables.places.some((p) => p.id === the_place && p.campaign_id === campaign && !p.undone)) return plain("That place isn't in this campaign.");
+      const who = typeof to_whom === 'string' ? to_whom.trim() : '';
+      if (!who) return plain('Say who or what it goes to.');
+      if ([...who].length > 100) return plain('A name is at most 100 characters.');
+      const name = typeof thing_name === 'string' ? thing_name.trim() : '';
+      if (name.length < 1 || name.length > 200) return plain('A thing needs its words or its item.');
+      if (!Array.isArray(units) || units.length === 0) return plain('Choose something to send.');
+      if (units.length > 100) return plain('Send at most 100 things, as a list.');
+      const coinKeys = coinKeysOf(campaign);
+      const asked = units.filter((u): u is Asked => isRowUnits(u, coinKeys));
+      if (asked.length < units.length || new Set(asked.map((u) => `${u.key} ${u.coin ?? ''}`)).size < asked.length) return plain('How many must be a whole number, 1 or more.');
+      const made = madeBy('place_units_gone', tag);
+      if (made) return copy(tables.place_units_gone.find((g) => g.id === made.target_id));
+      const tooFew = unitsRefusal(tables, campaign, the_place, asked, []);
+      if (tooFew) return plain(tooFew);
+      const at = new Date().toISOString();
+      const rows = asked.map((u): Row => ({ id: newId('units-gone'), campaign_id: campaign, place_id: the_place, row_key: u.key, coin: u.coin ?? null, qty: u.qty, name, given_to: who, undone: false, created_at: at, updated_at: at }));
+      for (const row of rows) {
+        tables.place_units_gone.push(row);
+        log('place_units_gone', null, structuredClone(row), tag);
+      }
+      return copy(rows[0]);
     },
     purse_add: (args, header) => {
       const p = purseOf(args.campaign, args.actor, args.location);
