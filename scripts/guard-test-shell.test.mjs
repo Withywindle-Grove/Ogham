@@ -144,6 +144,12 @@ describe('the test files by shell guard', () => {
       'python -E edit.py tests/layout/importCard.spec.ts',
       'python3 edit.py -c x tests/layout/importCard.spec.ts',
       'node fix.mjs -p',
+      // Delta review of PR 1404, finding 1: an option's value before the inline flag does not hide it, nor the script.
+      "python -X utf8 -c \"open('tests/layout/importCard.spec.ts', 'w').write('x')\"",
+      "node -r ./x -e \"require('fs').writeFileSync('src/app/smoke.test.tsx', '')\"",
+      'python -X utf8 edit.py tests/layout/importCard.spec.ts',
+      // Rules in order: an inline flag whose code does not write still lets the script file be read.
+      'perl -p fix.mjs',
     ])('blocks %s', (command) => {
       expect(at(command)).toBe(MESSAGE);
     });

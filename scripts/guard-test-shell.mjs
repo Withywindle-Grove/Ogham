@@ -248,18 +248,20 @@ function runsTestWriter(segment, command, world) {
   const verb = w.findIndex((x) => INTERPRETER.test(x.replace(/\\/g, '/').split('/').pop() ?? ''));
   if (verb < 0) return false;
   const rest = w.slice(verb + 1);
-  // Only the interpreter's own flags, before the script's name, count (review of PR 1404, finding 1: `python -E` is
-  // python's "ignore environment", and `edit.py -c x` is the script's own argument). Python's inline flag is `-c` only.
-  const lead = rest.findIndex((x) => !x.startsWith('-') || x === '-');
-  const flags = lead < 0 ? rest : rest.slice(0, lead);
+  // Two checks, both run (review of PR 1404, finding 1 and its delta review): an inline flag anywhere judges the whole
+  // command, and a script file is read whether or not an inline-looking flag came first (`python -E` is python's
+  // "ignore environment"; `edit.py -c x` is the script's own argument; `python -X utf8 -c …` has a value before `-c`).
+  // Python's inline flag is `-c` only.
   const python = /^py(?:thon[\d.]*)?(?:\.exe)?$/i.test(w[verb].replace(/\\/g, '/').split('/').pop() ?? '');
-  const inline = flags.some((x) => (python ? /^-[a-zA-Z]*c$/.test(x) : INLINE.test(x)));
+  const inline = rest.some((x) => (python ? /^-[a-zA-Z]*c$/.test(x) : INLINE.test(x)));
   // Code in the command itself: `-e`/`-c`, a here-document, or code read from stdin (`python3 -`).
-  if ((inline || segment.includes('<<') || rest[lead] === '-') && WRITES.test(command) && namesTest(command)) return true;
-  if (inline || rest[lead] === '-') return false;
-  if (flags.includes('-m')) return false; // `python -m pytest`: a module, not a script file.
-  const file = lead < 0 ? undefined : rest[lead];
-  if (!file || /(?:^|[/\\])node_modules[/\\]/.test(file)) return false;
+  if ((inline || segment.includes('<<') || rest.includes('-')) && WRITES.test(command) && namesTest(command)) return true;
+  // The script: the first word with no dash that is a file on disk (an option's value is skipped, as it is no file).
+  const base = world.cwd ?? process.cwd();
+  const at = rest.findIndex((x) => !x.startsWith('-') && world.exists(resolve(base, x)));
+  if (at < 0 || rest.slice(0, at).includes('-m')) return false; // `python -m pytest`: a module, not a script file.
+  const file = rest[at];
+  if (/(?:^|[/\\])node_modules[/\\]/.test(file)) return false;
   const full = resolve(world.cwd ?? process.cwd(), file);
   if (!world.exists(full) || (world.tracked ?? (() => false))(full)) return false;
   let text = '';
