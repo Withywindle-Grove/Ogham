@@ -122,5 +122,32 @@
                   { "mode": "dungeon", "by": "jump", "name": "Jumping", "value": 1, "unit": "round" },
                   { "mode": "underwater", "by": "swim", "name": "Swimming", "value": 3, "unit": "turn" } ] },
     { "id": "sl-gap", "from": "sl-arrival", "to": "sl-loft", "travel": { "value": 2, "unit": "turn" } }
+  ],
+  "adventureHooks": [
+    { "id": "sl-lost-lamp", "name": "The lost lamp", "giverNpcId": "sl-npc-wren", "pays": "A dry bed for a season",
+      "text": { "blocks": [ { "lead": "Find the lamp", "text": "Wren's second lantern went out on the fen and never came back." },
+                            { "p": "She offers a dry bed for a season." } ] },
+      "suits": "A party that likes the dark." },
+    { "id": "sl-ferry-call", "name": "The ferry call", "text": "A bell rings at the ford each night; no ferry comes.", "pays": "Free crossings",
+      "giver": { "name": "Old Moss", "role": "ferryman", "placeId": "sl-arrival" },
+      "suits": { "blocks": [ { "p": "A party with a boat, or none." } ] } },
+    { "id": "sl-both-givers", "name": "Two givers", "text": "Both want it done.", "pays": "Thanks", "giverNpcId": "sl-npc-wren", "giver": { "name": "Old Moss" } },
+    { "id": "sl-far-giver", "name": "A far giver", "text": "Sent from afar.", "pays": "Thanks", "giver": { "name": "Tam", "placeId": "sl-nowhere" } },
+    { "id": "sl-nameless-giver", "name": "A nameless giver", "text": "Someone asked.", "pays": "Thanks", "giver": { "role": "stranger" } },
+    { "id": "sl-odd-suits", "name": "An odd suits line", "text": "A plain ask.", "pays": "Thanks", "suits": 7 }
+  ],
+  "tables": [
+    { "id": "sl-fen-rumours", "name": "Fen rumours", "uses": "world.rumours", "die": "d6",
+      "description": "Roll 1d6; add 1 for a night spent at the hut. Roll again on a rumour already told.",
+      "rows": [ { "min": 1, "max": 3, "result": "The lantern walks by itself.", "truth": "false" },
+                { "min": 4, "max": 6, "result": "Wren keeps a second lantern.", "truth": "true" } ] },
+    { "id": "sl-quiet-rumours", "name": "Quiet rumours", "uses": "world.rumours", "die": "d6",
+      "rows": [ { "min": 1, "max": 6, "result": "The slates were laid by herons.", "truth": "partial" } ] }
+  ],
+  "gmReference": [
+    { "id": "sl-adventuring", "title": "Adventuring in the fen", "rulesFor": "adventuring",
+      "entries": [ { "heading": "Wet ground", "text": "Each hour on the fen soaks one item." } ] },
+    { "id": "sl-odd-mark", "title": "An odd mark", "rulesFor": "weather",
+      "entries": [ { "heading": "Mist", "text": "Mist lifts at noon." } ] }
   ]
 }
