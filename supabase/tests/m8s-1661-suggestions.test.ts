@@ -91,7 +91,10 @@ describe('suggestions, in the database', () => {
     expect(must(await db.from('scene_suggestions').select('*'))).toEqual([]);
     expect(must(await db.from('campaigns').select('id, scene_suggestions(id)').eq('id', c))).toEqual([{ id: c, scene_suggestions: [] }]);
     expect(must(await db.from('actors').select('id, scene_suggestions(id)').eq('id', world.wrenId))).toEqual([{ id: world.wrenId, scene_suggestions: [] }]);
-    expect(must(await db.from('events').select('id').eq('target_table', 'scene_suggestions'))).toEqual([]);
+    const theirs = (own.data as { id: string }).id;
+    const line = (person: Person) => person.db.from('events').select('type').eq('target_id', theirs);
+    expect([must(await line(world.playerA)), must(await line(world.gm))]).toEqual([[{ type: 'sceneSuggestion.send' }], [{ type: 'sceneSuggestion.send' }]]);
+    expect(must(await line(world.playerB))).toEqual([]);
   });
 
   it('leaves one suggestion of two sent at once, and of one sent twice', async () => {

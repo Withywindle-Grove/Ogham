@@ -85,7 +85,7 @@ async function atTheWeir(ctx: ScenarioContext): Promise<Weir> {
   const gate = await ctx.build.place(t.campaign, { name: 'The Reed Gate', pack_id: packId, pack_entry_id: 'gate' });
   const cellar = await ctx.build.place(t.campaign, { name: 'The Bell Cellar', pack_id: packId, pack_entry_id: 'cellar' });
   const visit = await ctx.build.visit(gate, { created_at: new Date(Date.now() + 1000).toISOString() });
-  const piece = await ctx.as('gm', addPiece, { campaignId, placeId: gate.id, kind: 'text', text: 'Reeds hiss in the wind.' });
+  const piece = await ctx.as('gm', addPiece, { campaignId, placeId: gate.id, kind: 'description', text: 'Reeds hiss in the wind.' });
   await ctx.as('gm', showPiece, { campaignId, row: { id: visit.id }, piece: { id: piece } });
   const level = async (place: PlaceHandle) => {
     const map = await ctx.build.file(t.campaign, { visibility: 'gm', kind: 'map' });
