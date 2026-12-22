@@ -178,17 +178,26 @@ describe('the Rules library by kind', () => {
     expect(screen.getByText('Made by')).toBeTruthy();
   });
 
-  // Purpose: an empty library says so, with the import and the AI converter; what a pack file is opens from the ⓘ beside
-  // Import a file, not from a line on the screen (#1133 C, R4-10).
-  it('an empty library says so, with the import, its ⓘ and the AI converter', async () => {
+  // Purpose: an empty library says so, with the import and no AI converter (#1630); what a pack file is opens from the ⓘ
+  // beside Import a file, not from a line on the screen (#1133 C, R4-10).
+  it('an empty library says so, with the import and its ⓘ, and no AI converter', async () => {
     const user = await openLibrary();
     expect(await screen.findByText('Nothing in your library yet.')).toBeTruthy();
     expect(screen.getByLabelText('Import a file')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Convert a book with an AI' })).toBeTruthy();
-    const words = 'Import a pack file (JSON or Markdown, made with the converter skill or by hand), or convert a book with an AI.';
+    expect(screen.queryByRole('button', { name: /convert a book/i })).toBeNull();
+    const words = 'Import a pack file (JSON or Markdown, made with the converter skill or by hand).';
     expect(screen.queryByText(words)).toBeNull();
     await user.click(screen.getByRole('button', { name: words }));
     expect(within(screen.getByRole('dialog', { name: 'Import a file' })).getByText(words)).toBeTruthy();
+  });
+
+  // Purpose (#1630): a library with packs keeps Import a file and offers no way to convert a book with an AI.
+  it('a library with packs has the import and no AI converter', async () => {
+    addPack('Fen Rules', 'setting');
+    await openLibrary();
+    await screen.findByText('Fen Rules');
+    expect(screen.getByLabelText('Import a file')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /convert a book/i })).toBeNull();
   });
 
   it('one pack (one kind): no chips and no find field', async () => {
