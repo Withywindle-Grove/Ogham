@@ -8,6 +8,7 @@ tickets: IC-1 #1040, IC-2 #1041, IC-3 #1042, IC-4 #1043, IC-5 #1044 (filed 2026-
 mockups: december/85-pack-tab-sitting-a.html (page 85), approved 2026-12-10 (pt-53): 85-I1, 85-I2, with the picks of 85-J (J2) and 85-K (K1). The PC does not differ from the tablet; the phone keeps the sheets one column wide (06, 375 px rules)
 when: written now; builds after spec 10a's tickets on its integration branch (this loop reads 10a's item sheet); the material's weight reads spec 10c's load
 migrations: one (Home One): an inventory line's conditions and material, their commands' log rows, and the load twin's material weight
+replaced-in-part: 2026-12-22, by `docs/specs/pack-tab.md` (PKT1, PKT3, PKT6). Conditions are not built from this file; "Mark condition" is now "Alter condition". What stays here, and needs a drawing before its screen part: a thing's material, "What can go wrong", Draw, breaking on use
 ---
 
 # Spec: the Pack tab, item condition (loop 10d)
