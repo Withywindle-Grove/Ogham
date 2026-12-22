@@ -113,7 +113,7 @@ describe('pack:check on rule text (pf-18)', () => {
   it("errs on each block the reader can't use", () => {
     const { errors } = ruleTextCheck({ blocks: [{ words: 'x' }, { lead: 'Sinking' }, { box: [{ box: [{ p: 'In' }] }, { p: 'Kept' }] }, { list: ['Drop', 3] }] }, at, ctx());
     expect(errors).toEqual([
-      `${at}: block 1 ({"words":"x"}) has no known marker (p, h, lead, list, table, tableRef, box, source); left out.`,
+      `${at}: block 1 ({"words":"x"}) has no known marker (p, h, lead, list, table, tableRef, box, source, statLine); left out.`,
       `${at}: block 2 (lead "Sinking") has no text; left out.`,
       `${at}: block 3 (box), block 1 (box) is inside a box; a box holds blocks, never another box; left out.`,
       `${at}: block 4 (list), item 2 (3) isn't words; left out.`,
@@ -278,7 +278,7 @@ describe('pack:check on a trait note (tfb-5)', () => {
     expect(ruleTextFileCheck(bad).errors).toEqual([
       'classes[0].abilities[1].note: block 2 (lead "Hearth-right") has no text; left out.',
       'classes[0].abilities[1].note: block 3 (p) has no words; left out.',
-      'classes[0].abilities[1].note: block 4 ({"quote":"Not a block."}) has no known marker (p, h, lead, list, table, tableRef, box, source); left out.',
+      'classes[0].abilities[1].note: block 4 ({"quote":"Not a block."}) has no known marker (p, h, lead, list, table, tableRef, box, source, statLine); left out.',
     ]);
     const failed = run(bad);
     expect(failed.code).toBe(1);
