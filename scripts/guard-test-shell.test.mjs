@@ -140,6 +140,10 @@ describe('the test files by shell guard', () => {
       "python3 - <<'EOF'\nopen('tests/layout/importCard.spec.ts', 'w').write('x')\nEOF",
       'node fix.mjs',
       'python3 edit.py tests/layout/importCard.spec.ts',
+      // Review of PR 1404, finding 1: python's -E is not inline code, and a script's own -c is not the interpreter's.
+      'python -E edit.py tests/layout/importCard.spec.ts',
+      'python3 edit.py -c x tests/layout/importCard.spec.ts',
+      'node fix.mjs -p',
     ])('blocks %s', (command) => {
       expect(at(command)).toBe(MESSAGE);
     });

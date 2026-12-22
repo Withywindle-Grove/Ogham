@@ -248,10 +248,17 @@ function runsTestWriter(segment, command, world) {
   const verb = w.findIndex((x) => INTERPRETER.test(x.replace(/\\/g, '/').split('/').pop() ?? ''));
   if (verb < 0) return false;
   const rest = w.slice(verb + 1);
+  // Only the interpreter's own flags, before the script's name, count (review of PR 1404, finding 1: `python -E` is
+  // python's "ignore environment", and `edit.py -c x` is the script's own argument). Python's inline flag is `-c` only.
+  const lead = rest.findIndex((x) => !x.startsWith('-') || x === '-');
+  const flags = lead < 0 ? rest : rest.slice(0, lead);
+  const python = /^py(?:thon[\d.]*)?(?:\.exe)?$/i.test(w[verb].replace(/\\/g, '/').split('/').pop() ?? '');
+  const inline = flags.some((x) => (python ? /^-[a-zA-Z]*c$/.test(x) : INLINE.test(x)));
   // Code in the command itself: `-e`/`-c`, a here-document, or code read from stdin (`python3 -`).
-  if (rest.some((x) => INLINE.test(x)) || segment.includes('<<') || rest[0] === '-') return WRITES.test(command) && namesTest(command);
-  if (rest.includes('-m')) return false; // `python -m pytest`: a module, not a script file.
-  const file = rest.find((x) => !x.startsWith('-'));
+  if ((inline || segment.includes('<<') || rest[lead] === '-') && WRITES.test(command) && namesTest(command)) return true;
+  if (inline || rest[lead] === '-') return false;
+  if (flags.includes('-m')) return false; // `python -m pytest`: a module, not a script file.
+  const file = lead < 0 ? undefined : rest[lead];
   if (!file || /(?:^|[/\\])node_modules[/\\]/.test(file)) return false;
   const full = resolve(world.cwd ?? process.cwd(), file);
   if (!world.exists(full) || (world.tracked ?? (() => false))(full)) return false;
