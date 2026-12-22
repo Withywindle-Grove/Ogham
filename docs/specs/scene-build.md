@@ -1,7 +1,7 @@
 ---
 status: sitting B done, ready for tickets (questions answered 2026-12-21 and 22; written 2026-12-21 by `/to-spec`, typed by Francis 23:18 UTC)
 loop: the Scene build (loop 2 of 3 in Francis's order of 2026-12-21: pack format, Scene build, pack updates)
-rulings: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11); the sitting's items GM 1-113 and player P1-P62 (private notes repository, `scratch/scene-sitting/DESIGN.md`), restated here in full; pfs-2
+rulings: `docs/design/rulings/scene-redesign-pack-2026-12-21.md` (srp-1 to srp-11); the sitting's items GM 1-113 and player P1-P62 (private notes repository, `scratch/scene-sitting/DESIGN.md`), restated here in full; pfs-2; scn-1 to scn-11 (the questions at the end)
 intent: docs/intents/2026-12-21-scene-build.md
 mockups: `docs/design/mockups/december/97-scene-sitting-a.html` (pictures, one frame for each screen and state) and `97-scene-wireframe.html` (the approved wireframe, tappable). Approved by Francis 2026-12-21 20:52 UTC (GM and player, tablet); phone (97-H, 97-Q) by Claude the same day. Added later and approved by Francis: the Exploration switch (97-G46, 97-G47; 2026-12-21 23:44 UTC) and the timers (97-G48 to 97-G52, 97-P24 to 97-P30; 2026-12-22 02:05 UTC); their phone frames (97-H11 to 97-H14, 97-Q11 to 97-Q13) by Claude, 2026-12-22.
 migrations: nine, M1 to M9 below. Each is built and tested on the PC (Home One).
@@ -31,16 +31,16 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 | # | Row | What changes | Frames |
 |---|---|---|---|
 | SB1 | Way of exploring | The app always knows Dungeon, Wilderness or Waterborne: from the pack, or from the GM's switch. Travelling in darkness goes. | 97-G46, 97-G47 (the switch); the rest: data and logic only |
-| SB2 | The frame | Header, time diagram, ⋯ menu, tiles, notices, upright and phone layouts, the plain ✕. | 97-G1, 97-G2, 97-G39, 97-G40, 97-U1, 97-H1, 97-H2, 97-H9, 97-H10 |
+| SB2 | The frame | Header, time diagram, ⋯ menu, tiles, notices, upright and phone layouts, the plain ✕. | 97-G1, 97-G2, 97-G39, 97-G40, 97-U1, 97-H1, 97-H2, 97-H9, 97-H10; Start expedition's sheet: **owed** |
 | SB3 | The place card | The book's words, rows with eyes, boxes and tables. | 97-G1, 97-H2 |
 | SB4 | What a box opens | Creature, person and item sheets, magic item rows, a shown picture, "Who slipped?", a table's rows. | 97-G29 to 97-G34 |
 | SB5 | Finding a place | Breadcrumb, Areas, Locations, reading ahead, the map pop-up. | 97-G35 to 97-G38, 97-H8 |
 | SB6 | Caller, Weather, Light | Three tiles and their sheets. | 97-G5 to 97-G10, 97-H5, 97-H7 |
-| SB7 | Encounter | The sheet, the run, the panel, Resolve. | 97-G11 to 97-G21, 97-G45, 97-H3, 97-H6 |
+| SB7 | Encounter | The sheet, the run, the panel, Resolve. | 97-G11 to 97-G21, 97-G45, 97-H3, 97-H6; the name of the rules in use: **owed** |
 | SB8 | Region | Knowledge and Rules, with two switches. | 97-G22 to 97-G24 |
 | SB9 | Give and treasure | The one Give sheet, Treasure here, part of a stack, Destroy. | 97-G27, 97-G28, 97-G30 |
 | SB10 | Move on and time | Next turn, Travel, Advance time, roll back. | 97-G3, 97-G4, 97-G25, 97-G26, 97-H4 |
-| SB11 | Rest | All or none, answered by the caller. | 97-G39, 97-P19, 97-P20 |
+| SB11 | Rest | On an expedition: all or none, answered by the caller. | 97-G39, 97-P19, 97-P20 |
 | SB12 | Marching order | One file, front at the right, drag to change. | 97-G1, 97-P1, 97-P3, 97-P4 |
 | SB13 | Hooks and rumours, GM | One sheet to tell them from. | 97-G41 to 97-G44 |
 | SB14 | The player's Scene | Its tiles, its card, browsing, notifications. | 97-P1, 97-P2, 97-P21 to 97-P23, 97-Q1, 97-Q2, 97-Q4, 97-Q10 |
@@ -180,6 +180,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### SB1: the way of exploring
 - **One reader** answers Dungeon, Wilderness or Waterborne for a group's place. The light warning, the rest rule, the run's rules (distance above all), the Travel times, the Light or Weather tile, and the turn's length read it, and nothing else decides it.
 - **Where it comes from.** No pack field says "inside" or "on water" today (07 has only an Area's `mode`: `dungeon`, `pointToPoint`, `settlement`). This spec adds one optional field to a place and to an area: `exploration`: `"dungeon"`, `"wilderness"` or `"waterborne"`. The nearest one up the place's chain decides. With none, **the GM has a switch** (scn-2): a ⋯ row "Exploration" with the current choice beside it, there only while no mark covers the place (97-G46). A tap opens Dungeon, Wilderness and Waterborne; one tap sets it and closes (97-G47). The choice is kept for that place in the campaign (with M4), is logged, and has Undo. Until the GM chooses, an Area played as a dungeon is Dungeon and everything else is Wilderness. So a point-to-point area stops being a dungeon by default, and a pack marks its inside places `dungeon`. A mark that a later pack update brings wins over the GM's choice. Francis approved both drawings on 2026-12-21 at 23:44 UTC; they are not in the wireframe. 07, the checker and the pack-creation skill get the field in this row; the pack updates loop fills it.
+- **In a settlement** the same rule holds: the pack's mark, else the GM's switch, else Wilderness. An Area's `mode: settlement` is not a way of exploring. So a fight in a town with no mark starts with the wilderness rules, and the encounter's sheets name the rules in use so that the GM sees it (scn-10, SB7). A pack marks a settlement's streets and buildings; the pack updates loop does it.
 - **Travelling in darkness goes.** Nothing reads or writes the campaign setting any more. The stored value stays where it is, unread; no migration. Players' "No light" shows in a Dungeon only.
 - **Readers to change:** `darkness.ts`, `Darkness.tsx`, `SceneTime.tsx` (the switch, the reminder, the day's light words); `modes.ts` (`pointToPoint`, whose turn unit makes it count as a dungeon, and `settingModeFor`), `procedure.ts`, `encounterSequence.ts`, `stripSteps.ts`, `areas.ts`, `sceneTop.ts`, `EncounterCardRun.tsx`. The ticket searches again and lists each line, toast and log sentence that prints a turn, a rest or a distance.
 
@@ -187,10 +188,11 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - Header: the menu and notices at the left; "Session N, turn N"; the time diagram in the middle; "Day N, D Month"; ⋯ and "!" at the right. No place or adventure name. The top 24 px is empty on every screen of the app. The Messages button stays hidden.
 - **Time diagram:** 54 px high; sun by day, moon by night, at the hour; 12 faint dots; a faint line. It rises at the right and sets at the left. It is one picture with a spoken name ("Afternoon, 15:20. Advance time"). A campaign clock without hours shows the diagram at its part of the day.
 - **⋯ menu**, in this order: Start or End expedition; Start or End session; Rest; Grant XP; Advance time; Timers (SB19); Split party; Hooks and rumours; and, only where the pack has no mark, the way of exploring (SB1). Gone from it: Encounter tables, Procedure, Exploration method, Advance by, Reminders, Travelling in darkness, and the lines that explain. Their screens go only where nothing else opens them (SB18).
+- **Start expedition** (scn-9) asks Where. It asks for the way of exploring, Dungeon, Wilderness or Waterborne, only where neither the picked place nor a place above it has a mark; the choice is then the GM's switch for that place (SB1, M4). With a mark, the sheet has no such row. "Exploration method" and its line "Set by …" go. "Who goes" comes with the settlement loop (`town-settlement.md`, SM2), because only that loop records who stays in a settlement; until then the whole party goes, as today. The sheet's frame is owed (88-5 redrawn): this part starts after Francis approves it.
 - **GM notices** sit above the place card at the left, one short glowing tile each, closed by its ✕ or a tap: the rest's answer, a vote's result, the caller's suggestion, a running timer (SB19).
 - **Layouts:** two columns at 1180 and 1024; upright per 97-U1 (its layout only); PC the same two columns, wider (not drawn: the first built picture at 1440 goes to Francis at sitting C); phone per 97-H1 and 97-H2, whose order is fixed: header, notices, tiles, marching order, encounter, place card, map, bottom tabs.
 - **A split party:** the page shows one group, chosen as built. Its tiles, card and notices are that group's.
-- **In a settlement and in downtime** the page keeps today's town parts under the new header, tiles and place card (scn-5), until the town loop redraws them.
+- **In a settlement and in downtime** the page keeps today's town parts under the new header, tiles and place card (scn-5), until the town loop redraws them. The two town switches (Out and about today, Active tonight) and Next part of day stay too. The ⋯ menu's order leaves room for the town loop's "View the Settlement tab".
 
 ### SB3: the place card
 - It draws `gm.text` through `bookRowsOf` and nothing the app rewrote (srp-1): read-aloud, then the ➽ rows with their ▸ lists, then danger, encounter and location rules, then the reference boxes (people, items, tables). Bold and underlined words are emphasis, never links. No book-mode switch. The source line is at the foot.
@@ -198,6 +200,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - **Migration M1: what was shown.** A new command stores the show of one row: campaign, place, group, the row's id and **the row's words, copied by the database from the pack's entry**, never sent by the GM's device. A creature's or person's row stores its name, its description and, for a person, its traits, and never a `statLine` block. A table stores only the row the GM tapped, after the table's name. A Danger box is refused. A row keeps its words if the pack is updated later; hiding and showing again copies the new words.
 - The players' read of the Scene returns only these stored words, for the player's own group, in the book's order. It never returns that other rows exist.
 - The stored shows of the old pieces (`piece_shows`, `knowledge_shares`) stay in the database. The new player card does not read them. Places visited before the go-live then show no text to players until the GM opens an eye. This is accepted with "no fallback for old packs"; the release note says it.
+- **A settlement is the one exception** (scn-11): what the pack marks public there shows to players on arrival, with no eye tapped. Everywhere else nothing shows until the GM shows it. The settlement loop builds the exception (`town-settlement.md`, SM6), because the `public` mark is its field. Until then a town's places keep today's eyes. M1's store and the players' read take the places of a settlement like any other place, so that the settlement loop adds the public ones to that read and makes no second store.
 - **Notes** leave the card: they open from the Caller tile (SB6). "Recently" leaves both Scenes.
 
 ### SB4: what a box opens
@@ -221,10 +224,11 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 
 ### SB7: encounters
 - **The tile** glows while an encounter check is due. A tap opens Table, Location or Ad-hoc ("Under construction"). In Table a row's tap opens the panel; in Location the GM picks one or more, then Start encounter. It opens at its first step each time.
-- **The run:** Surprise → Distance → Initiative → Reaction. Each answer moves to the next. ✕ ends the whole run and keeps the answers given. No Back, no step count. Each sheet shows only the rules for the current way of exploring (SB1). A step the setting does not have is skipped.
+- **The run:** Surprise → Distance → Initiative → Reaction. Each answer moves to the next. ✕ ends the whole run and keeps the answers given. No Back, no step count. Each sheet shows only the rules for the current way of exploring (SB1), and names that way, such as "Dungeon" (scn-10; its drawing is owed, and this one word waits for Francis's yes). A step the setting does not have is skipped.
 - **The panel** is above the place card. A tap on the shrunk card swaps them. It shows a box for each creature or person, a row for each treasure with Give, then the results. Reroll starts the run again. Resolve encounter ends it.
 - **Resolve:** XP first: a stepper for each kind of foe beaten, Additional XP, and the share line by the campaign's rule. Then Treasure: what was not given. A commit or a Skip on one tab opens the other; after both, the encounter ends. Leaving with ✕ ends nothing.
 - "Two tide crabs" with a count rolled on the table: the GM's number is set in the panel's box, as built.
+- **In a settlement** the same tile, run, panel and Resolve are used (scn-10); there is no second encounter pop-up. The settlement loop adds a "Who" step before the run (`town-settlement.md`, SM11). For that, one function answers who is in an encounter, and the run, the panel, Resolve's shares and the players' read all ask it. In this loop it answers the group, as today, and nothing new is stored.
 - **Readers of the old run:** the encounter card in the "!" pop-ups, the notices, the log and the players' Scene line. Each opens or names the new panel.
 
 ### SB8: Region
@@ -248,7 +252,8 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 - Every move goes through the Scene advance loop's function. No tile gets its own copy.
 
 ### SB11: rest
-- **Migration M6:** rest has one answer for the group: rest or push on. The caller's player gives it for everyone; the database checks that they play the caller now. The GM may answer too. It writes each character's rest as today, so statuses, the log and Undo keep working.
+- **On an expedition only** (scn-8). In a settlement, between expeditions, each character rests for itself: no caller answers, and M6's command is refused for a group with no expedition open. The settlement loop builds that rest (`town-settlement.md`, "Rest here" on a place: ts-30, SM9). Until then rest between expeditions stays as built, and the ⋯ menu shows Rest on an expedition only.
+- **Migration M6:** rest has one answer for a group on an expedition: rest or push on. The caller's player gives it for everyone; the database checks that they play the caller now. The GM may answer too. It writes each character's rest as today, so statuses, the log and Undo keep working.
 - ⋯ Rest, or a rest that falls due, puts "Rest due" on the caller's screen, with the rule. With no caller, every player gets "Elect a caller", and it changes to Rest due for the new caller once the GM sets one. The GM gets "Party rests." or "Party pushes on."
 - While Resting is off for the region, nothing falls due; ⋯ Rest still works.
 - **Readers of the old answers for each character:** the rest pop-up, `restFlow.ts` ("N of M answered"), the step plan, `clockLog.ts`, `campRestStatus.ts` and the "!" item. "Who rests" is always everyone.
@@ -264,7 +269,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 
 ### SB14: the player's Scene
 - The same frame. Top row: Caller, Weather, Light. Bottom row: Quest, Adventure, Move on. ⋯ holds "Edit marching order" only.
-- **The card** is the GM's without what is hidden: no eyes, no shaded boxes, no Danger, no stat line, and only the shown rows. A place with nothing shown reads its name and no empty box.
+- **The card** is the GM's without what is hidden: no eyes, no shaded boxes, no Danger, no stat line, and only the shown rows. A place with nothing shown reads its name and no empty box. A settlement's public places are the one exception (scn-11, SB3).
 - **Browsing:** Areas and Locations list only visited places. A read place shows what was shown there and "Back to the Scene". Nothing on it moves the party.
 - **Notes** (Caller tile): one writing box for each player and campaign, the GM's box in look (97-G7), saved as they type. The player and the GM can read it, no other player (scn-3); only the player can write it. The GM reads it in the built view of a player (the View band), not on the GM's own Scene. An ⓘ by the title says "Your GM can read this." It needs one small table, in M7. The older character notes, which everyone reads, stay where they are.
 - **Notifications:** one tile each above the card. ✕ puts it away, stored for the player so that it holds on all their devices. What waits for the player now (a vote, a GM's ask, Rest due) goes to "!"; what can wait (a level, a hook, a rumour) goes to the notices, with a count. A tile that is answered leaves both.
@@ -304,18 +309,19 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### SB18: old parts go
 - The import's no-notes choice is switched on (srp-11, pfs-2).
 - Removed with their tests and gallery specimens: the book mode, the place's rewritten pieces on both Scenes, the old encounter sheets, the rest pop-up for each character, "Recently", the reminders entry, the kept darkness switch, the old Move on sheet. Stored rows stay.
+- **Not removed here:** the town parts under the card, the two town switches, Next part of day, and Start and End downtime. They leave with the settlement loop.
 - 03, 04, 05, 06 (layouts, Components with their Code column), 07 (`exploration`), `docs/testing.md`'s checklist and `CHANGELOG.md` are brought up to date.
 
 ### The migrations
 
 | # | Holds | Row |
 |---|---|---|
-| M1 | Shown book rows and the players' narrow read | SB3 |
+| M1 | Shown book rows and the players' narrow read, a settlement's places included | SB3 |
 | M2 | Shown rows of a magic item | SB4 |
 | M3 | A shown picture, copied to the campaign, and who put it away | SB4 |
 | M4 | The Region's two switches; the GM's way of exploring for a place | SB1, SB8 |
 | M5 | Give part of a stack, to an animal; destroy at a place; Hire as one change, if it needs it | SB4, SB9 |
-| M6 | One rest answer for the group | SB11 |
+| M6 | One rest answer for a group on an expedition | SB11 |
 | M7 | Put-away and archive marks; place and day on a send; a player's Notes | SB13, SB14, SB17 |
 | M8 | Votes (with their end time) and ballots; suggestions; `mode` on the players' ways | SB15, SB16 |
 | M9 | The campaign's timer and its vote length; a vote's pause. After M8 | SB19 |
@@ -355,6 +361,10 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 3. **Answered** (Francis, 2026-12-21 23:54 UTC, scn-4): "Joins the party at once". In SB4.
 4. **Answered** (Francis, 2026-12-21 23:58 UTC, scn-5): "New Scene, today's town parts below". In the header and card rules above.
 5. **Answered** (Francis, 2026-12-22, scn-6 and scn-7): a vote has a 3 minute timer, drawn as runes ("Go with 2", 01:51 UTC; "Make the runes red glow after all", 01:54 UTC), and the GM has a Timers sheet with a pause ("Don't add timer categories until we create them. Right now that's only vote. I need a pause button for timer", 01:54 UTC; the drawings approved 02:05 UTC). In SB15 and SB19.
+6. **Answered** (Francis, 2026-12-22 02:38 UTC, scn-8), who decides a rest in a settlement: "Each character decides". On an expedition the caller still answers for the party. In SB11.
+7. **Answered** (Francis, 2026-12-22 02:40 UTC, scn-9), what Start expedition asks: "Where and who goes"; the way of exploring only where the pack has no mark. In SB2.
+8. **Answered** (Francis, 2026-12-22 02:49 UTC, scn-10), the Scene's encounter steps in a settlement too: "Yes, one way everywhere", with a "Who" step there, and the sheet names the rules in use. In SB1 and SB7.
+9. **Answered** (Francis, 2026-12-22 02:51 UTC, scn-11), a settlement's public places on arrival: "Yes, in settlements only". In SB3 and SB14.
 
 ### Readings to confirm (built this way unless Francis says no)
 - The sun rises at the right and sets at the left.
