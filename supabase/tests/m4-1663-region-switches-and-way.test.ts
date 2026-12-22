@@ -25,7 +25,6 @@ import { buildWorld, must, tearDownWorld, type Person, type World } from './worl
 type Row = Record<string, unknown>;
 let world: World;
 let pack = '';
-let trip = '';
 let elsewhere = '';
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
@@ -39,7 +38,7 @@ async function ok<I, T, O>(person: Person, command: Command<I, T, O>, input: I):
 
 const stored = async (table: string, match: Row) => must(await world.admin.from(table).select('*').match(match)) as Row[];
 const placed = async (values: Row) => must(await world.admin.from('places').insert({ campaign_id: world.campaignId, ...values }).select('id').single()).id as string;
-const visit = async (place: string, expedition = trip) => must(await world.admin.from('group_places').insert({ campaign_id: world.campaignId, expedition_id: expedition, group_number: 1, place_id: place }).select('id'));
+const visit = async (place: string, expedition: string) => must(await world.admin.from('group_places').insert({ campaign_id: world.campaignId, expedition_id: expedition, group_number: 1, place_id: place }).select('id'));
 const choose = (person: Person, place: string, way: 'dungeon' | 'wilderness' | 'waterborne') => run(person, chooseExploration, { place: { id: place, campaignId: world.campaignId }, way });
 
 beforeAll(async () => {
@@ -48,7 +47,6 @@ beforeAll(async () => {
   must(await world.admin.from('campaign_packs').insert({ campaign_id: world.campaignId, pack_id: pack, option_choices: {}, priority: 50 }).select('id'));
   const entry = (id: string, name: string, data: Row = {}) => ({ pack_id: pack, kind: 'location', pack_entry_id: id, name, data: { id, name, type: 'location', ...data } });
   must(await world.admin.from('library_entries').insert([entry('weir', 'The Long Weir'), entry('sluice', 'The Old Sluice', { gmOnly: ['exploration'], exploration: 'waterborne' })]).select('id'));
-  trip = must(await world.admin.from('expeditions').insert({ campaign_id: world.campaignId, mode: 'dungeon' }).select('id').single()).id as string;
   // The outsider runs a campaign of their own: a GM, but not of this one.
   elsewhere = must(await world.admin.from('campaigns').insert({ name: 'The Salt Road', created_by: world.outsider.id }).select('id').single()).id as string;
   must(await world.admin.from('members').insert({ campaign_id: elsewhere, user_id: world.outsider.id, base_role: 'gm' }).select('id'));
@@ -119,14 +117,19 @@ describe('the way of exploring and the Region\'s switches, in the database', () 
     const earlier = await placed({ name: 'The salt pans', players_name: 'White pans' });
     const taken = await placed({ name: 'The false light' });
     const sluice = await placed({ name: 'The Old Sluice', pack_id: pack, pack_entry_id: 'sluice' });
-    const other = async (values: Row) => must(await world.admin.from('expeditions').insert({ campaign_id: world.campaignId, mode: 'dungeon', ended_at: 600, ...values }).select('id').single()).id as string;
-    await visit(earlier, await other({}));
-    await visit(taken, await other({ undone: true }));
-    await visit(sluice);
-    await visit(earlier);
-    await visit(sluice);
-    // The mark is in the entry's hidden part, where the database put it on the import.
-    expect(must(await world.admin.from('library_entry_secrets').select('data').eq('pack_id', pack))).toMatchObject([{ data: { exploration: 'waterborne' } }]);
+    // One expedition ends, one is undone, and the third is under way: the database allows one under way at a time.
+    const started = async () => must(await world.admin.from('expeditions').insert({ campaign_id: world.campaignId, mode: 'dungeon' }).select('id').single()).id as string;
+    const change = async (id: string, values: Row) => must(await world.admin.from('expeditions').update(values).eq('id', id).select('id'));
+    const first = await started();
+    await visit(earlier, first);
+    await change(first, { ended_at: 0, summary: { seconds: 0 } });
+    const second = await started();
+    await visit(taken, second);
+    await change(second, { undone: true });
+    const third = await started();
+    for (const place of [sluice, earlier, sluice]) await visit(place, third);
+    // The mark is in the entry's hidden part, where the database put it.
+    expect(must(await world.admin.from('library_entry_secrets').select('id').eq('pack_id', pack).eq('data->>exploration', 'waterborne'))).toHaveLength(1);
     const names = (await loadVisitedPlaces(asDb(world.playerA), world.campaignId))!;
     expect(names).toEqual([{ group: 1, placeId: earlier, name: 'White pans' }, { group: 1, placeId: sluice, name: 'The Old Sluice' }]);
     expect([...(await loadGroupWays(asDb(world.playerA), world.campaignId))!]).toEqual([[1, 'waterborne']]);
