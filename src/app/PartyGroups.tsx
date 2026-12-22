@@ -678,7 +678,6 @@ export function PartyGroups({
         recent={recent}
         regionalTables={regionalTables}
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
-        phone={phone}
         marching={marchingOf(n, { callerApart: true })}
         turns={turns}
         townRules={townRules}

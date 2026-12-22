@@ -2,8 +2,8 @@
 // fx3-4, #863; page 77, frame 77-A1, approved 2026-12-09), in a real browser on the layout page's invented wreck:
 // `&carries=1` puts Mother Sedge there (one person to meet); `&details=1` the Ferryman ×3, the Mud crab ×4, an Eel and
 // Old Harl (four). What it checks, in plain words:
-//   * the card's foot: Start encounter alone, across, above Notes (Knowledge and Rules are behind Region, #1669), plain,
-//     the horn beside its word on one line; no "+ Piece", "+ Picture" or "Hide all" (gpp-1);
+//   * the card's foot: Start encounter alone, under the book's words (Knowledge and Rules are behind Region, #1669; Notes
+//     left the card, #1671), plain, the horn beside its word on one line; no "+ Piece", "+ Picture" or "Hide all" (gpp-1);
 //   * one person: the tap opens the run's first sheet; the run left, the new "An encounter" card is the place page's
 //     tile and waits behind the "!" (notices-for-the-gm, #1334; F-059, 92-12), reads "At 2. The Wreck." with her
 //     Detail row, and has no Change and no reveal (65-7 C);
@@ -42,15 +42,15 @@ for (const size of [
     test.describe(`Start encounter at a place (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (#1669; gm-place-page GP3, #1387; gpp-1): Start encounter stands alone after the pieces, straight above
-      // Notes, 44 px or more and not cut, plain, the horn beside its word on one line. No Knowledge, Rules, "+ Piece",
-      // "+ Picture" or "Hide all" on the card.
-      test('the foot row: Start encounter alone above Notes, no + Piece row', async ({ page }) => {
+      // Purpose (#1669; #1671; gm-place-page GP3, #1387; gpp-1): Start encounter stands alone after the book's words, last
+      // on the card, 44 px or more and not cut, plain, the horn beside its word on one line. No Knowledge, Rules, Notes,
+      // "+ Piece", "+ Picture" or "Hide all" on the card.
+      test('the foot row: Start encounter alone, last on the card, no + Piece row', async ({ page }) => {
         await openWreck(page, 'carries');
         await expect(start(page)).toBeVisible();
         await expect(start(page)).not.toHaveClass(/button-primary/);
         const card = page.locator('.place-page__card');
-        for (const name of ['+ Piece', '+ Picture', 'Hide all', 'Knowledge', 'Rules']) await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0);
+        for (const name of ['+ Piece', '+ Picture', 'Hide all', 'Knowledge', 'Rules', 'Notes']) await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0);
         await start(page).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/gm-scene-place-foot-${size.name}-${scheme}.png` });
         const foot = await start(page).evaluate((el) => {
@@ -59,12 +59,12 @@ for (const size of [
         });
         expect(foot.height).toBeGreaterThanOrEqual(44);
         expect(foot.cut).toBe(false);
-        // After the last piece, straight above Notes.
-        const lastPiece = await page.locator('.place-page__card .place-page__piece').last().evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
-        const notes = await box(page, '.place-page__card .place-page__notes');
-        expect(foot.top).toBeGreaterThanOrEqual(lastPiece);
-        expect(notes.top).toBeGreaterThanOrEqual(foot.bottom);
-        expect(notes.top - foot.bottom).toBeLessThan(40);
+        // After the book's words, last on the card.
+        const words = await box(page, '.place-page__card .book-rows');
+        const whole = await box(page, '.place-page__card');
+        expect(foot.top).toBeGreaterThanOrEqual(words.bottom);
+        expect(whole.bottom - foot.bottom).toBeGreaterThanOrEqual(0);
+        expect(whole.bottom - foot.bottom).toBeLessThan(40);
         // The horn beside its word, on one line (not over it, as a stacked button has it).
         const parts = await start(page).evaluate((el) => {
           const icon = el.querySelector('svg')!.getBoundingClientRect();

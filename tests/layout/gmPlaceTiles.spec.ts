@@ -2,10 +2,9 @@
 // of december/93, approved 2026-12-18; since #1669 beside the page's tiles, page 97), in a real browser on the layout
 // page's invented harbour (`?as=gm&placePage=spot&session=running`; src/testing/layoutHarness.tsx). The page round it is
 // gmScenePage.spec.ts's. What it checks, in plain words:
-//   1. The card's top (pp93-1; GP2, #1386): the name with the book button (the scroll icon) at its right, and no rule
-//      icon; no Checks here, no turn tile, no book fold, and neither Move on, Knowledge nor Rules, which are tiles.
-//   2. Book mode (93-16): a tap on the book button presses it (the Selected look) and shows the book's text in place of
-//      the place rows; Notes stays; a second tap brings the rows back.
+//   1. The card's top (pp93-1; GP2, #1386; #1671): the name alone, with no book button and no rule icon; no Checks here,
+//      no turn tile, no book fold, and neither Move on, Knowledge nor Rules, which are tiles.
+//   2. The words (#1671; scene-build SB3): the book's own text under the name, with no mode to switch and no Notes.
 //   3. The states: something waiting (no Waiting for you, Move on the accent, Notices counts it), someone to meet (Start
 //      encounter alone at the card's foot), a day-by-day mode and a walk with its own check (still no Checks here), the
 //      day view (the day's controls under the card).
@@ -29,17 +28,6 @@ const box = async (l: Locator) => {
   return b;
 };
 
-// The colour a token resolves to on this page, as a computed background (rgb(...)), to compare with a tile's ground.
-const tokenColour = (page: Page, token: string) =>
-  page.evaluate((name) => {
-    const probe = document.createElement('div');
-    probe.style.background = `var(${name})`;
-    document.body.append(probe);
-    const colour = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return colour;
-  }, token);
-
 async function openPage(page: Page, extra = '') {
   // The map's picture, served as mapParts.spec.ts serves it, so the map tile draws (review of #1280, round 2, Important 3).
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
@@ -55,66 +43,29 @@ for (const size of SIZES) {
     test.describe(`the place's card on the GM's Scene (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purposes 1 and 4 (93-22; #1669): the card's top with the book button at the name's right, and none of the parts
-      // that are tiles now.
-      test('93-22: the name with the book button, and no tile’s button on the card', async ({ page }) => {
+      // Purposes 1, 2 and 4 (93-22; #1669; #1671): the card's top is the name alone, the book's words straight under it,
+      // and none of the parts that are tiles now.
+      test('93-22: the name alone over the book’s words, and no tile’s button on the card', async ({ page }) => {
         await openPage(page, '&map=added&bare=1');
         const card = page.locator('.place-page__card');
-        const bookButton = card.getByRole('button', { name: 'From the book', exact: true });
-        await expect(bookButton).toBeVisible();
-        await expect(bookButton).toHaveAttribute('aria-pressed', 'false');
+        await expect(card.getByRole('button', { name: 'From the book', exact: true })).toHaveCount(0);
+        await expect(card.getByRole('button', { name: 'Notes' })).toHaveCount(0);
+        const words = card.locator('.book-rows');
+        await expect(words).toContainText('The fourth mooring ring is new iron');
+        const head = await box(card.locator('.place-page__title-row'));
+        expect((await box(words)).y).toBeGreaterThanOrEqual(head.y + head.height - 0.5);
         await expect(card.getByText('Checks here')).toHaveCount(0);
         await expect(card.getByText('From the book, for the GM')).toHaveCount(0);
         await expect(card.locator('.tile-grid')).toHaveCount(0);
         await expect(card.getByText(/^Turn \d/)).toHaveCount(0);
         for (const name of ['Move on', 'Knowledge', 'Rules']) await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0);
         await expect(page.locator('.place-rule-buttons')).toHaveCount(0);
-        // The book button: a full tap wide, no wider than it is tall, at the card's right, level with the name.
-        const [b, n, row] = [await box(bookButton), await box(card.locator('.place-page__name')), await box(card.locator('.place-page__title-row'))];
-        expect(b.width).toBeGreaterThanOrEqual(44);
-        expect(b.width).toBeLessThanOrEqual(b.height + 0.5);
-        expect(Math.abs(b.x + b.width - (row.x + row.width))).toBeLessThanOrEqual(1);
-        expect(b.x).toBeGreaterThanOrEqual(n.x + n.width - 1);
         await expect(page.locator('.map-tile img')).toBeVisible();
         await expect(page.getByText(/^\d+ here$/)).toHaveCount(0);
         await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/93-22-place-top-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-      });
-
-      // Purpose 2 (93-16; stories 19 to 22): book mode on the jetty with its pieces: pressed in the Selected look, the
-      // book's text in place of the place rows, Notes still there; a second tap brings the rows back.
-      test('93-16: book mode, the book’s text in place of the rows, then the rows again', async ({ page }) => {
-        await openPage(page);
-        const bookButton = page.getByRole('button', { name: 'From the book', exact: true });
-        const pieces = page.locator('.place-page__pieces');
-        await expect(pieces).toBeVisible();
-        const plain = await bookButton.evaluate((el) => getComputedStyle(el).backgroundColor);
-        await bookButton.click();
-        await expect(bookButton).toHaveAttribute('aria-pressed', 'true');
-        const text = page.getByRole('region', { name: 'From the book', exact: true });
-        await expect(text).toContainText('The fourth mooring ring is new iron');
-        await expect(pieces).toHaveCount(0);
-        const notes = page.getByRole('button', { name: 'Notes' });
-        await expect(notes).toBeAttached();
-        // The Selected look (tf-4): the --selected wash, unlike the plain button's own fill.
-        const pressed = await bookButton.evaluate((el) => getComputedStyle(el).backgroundColor);
-        expect(pressed).toBe(await tokenColour(page, '--selected'));
-        expect(pressed).not.toBe(plain);
-        // The text stands where the rows stood: above Notes.
-        expect((await box(text)).y).toBeLessThan((await box(notes)).y);
-        if (size.width >= 600) await page.screenshot({ path: `test-results/layout-screens/93-16-book-mode-${size.name}-${scheme}.png`, fullPage: true });
-        else {
-          await text.evaluate((el) => el.scrollIntoView({ block: 'start' }));
-          await page.screenshot({ path: `test-results/layout-screens/93-P8-book-mode-${size.name}-${scheme}.png` });
-        }
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await bookButton.click();
-        await expect(bookButton).toHaveAttribute('aria-pressed', 'false');
-        await expect(pieces).toBeVisible();
-        await expect(text).toHaveCount(0);
       });
 
       // Purpose 3 (92-1; notices-for-the-gm, "Move on"): with something waiting (a player's ask) the page is as with
@@ -131,8 +82,8 @@ for (const size of SIZES) {
       });
 
       // Purpose 3 (GP3, #1387; #1669): with someone to meet (`&ids=1`: a ferryman and bog lurkers at the jetty), Start
-      // encounter stands alone at the card's foot, after the pieces.
-      test('Start encounter alone at the card’s foot, after the pieces', async ({ page }) => {
+      // encounter stands alone at the card's foot, after the book's words.
+      test('Start encounter alone at the card’s foot, after the words', async ({ page }) => {
         await openPage(page, '&ids=1');
         const card = page.locator('.place-page__card');
         const meet = card.getByRole('button', { name: 'Start encounter' });
@@ -140,8 +91,8 @@ for (const size of SIZES) {
         // The `has` locator is read inside each group, so it starts from the page, not the card.
         const group = card.locator('.button-group', { has: page.getByRole('button', { name: 'Start encounter' }) });
         await expect(group.locator('> button')).toHaveText(['Start encounter']);
-        const pieces = await box(page.locator('.place-page__pieces'));
-        expect((await box(meet)).y).toBeGreaterThanOrEqual(pieces.y + pieces.height - 0.5);
+        const words = await box(card.locator('.book-rows'));
+        expect((await box(meet)).y).toBeGreaterThanOrEqual(words.y + words.height - 0.5);
         await meet.scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-meet-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

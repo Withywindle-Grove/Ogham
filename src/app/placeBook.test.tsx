@@ -1,0 +1,336 @@
+// @vitest-environment jsdom
+// The GM's place card in the book's own words, with an eye on each row (#1671; docs/specs/scene-build.md, SB3; page 97,
+// 97-G1 and 97-H2, approved 2026-12-21): the whole GM page on the stand-in database. Invented places, people and words
+// only (hard rule 2). In plain words:
+//   * a long fact shows whole, to its last words (pfs-3); a name the pack marks is bold and underlined, never a tap;
+//   * an eye shows its row to the group on the page at once and is stored; a second tap hides it; no toast; a refused
+//     show goes back and says why; the log's Undo closes it; two quick taps end as the last one; an eye of a table's row
+//     names the row by the pack's own count; a failed read says so and can be tried again; a danger box has no eye;
+//   * a box and the stat line in it are two buttons side by side, neither inside the other;
+//   * a box's tap: a danger box starts its encounter, a person's opens her sheet, an item's its entry, a rule's the Rules
+//     sheet, a hoard's its find sheet, and Move on is plain while a find sheet is open; what no pack has says so; reading
+//     between expeditions, a danger box says why it starts nothing.
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { undoChange } from '../core/undo.ts';
+import { showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { noCaller } from '../testing/noCaller.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { CampaignLog } from './campaignLog.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
+import { BOOK_UNREAD, GmPlacePage, NOT_UNDER_WAY } from './GmPlacePage.tsx';
+import { EYES_UNREAD } from './PlaceBook.tsx';
+import { SceneWaitingProvider } from './sceneWaiting.tsx';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+const registry = createAppRegistry();
+let world: FakeWorld;
+let gmId: string;
+let campaign: string;
+const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
+
+beforeEach(() => {
+  world = createFakeDb();
+  gmId = world.addPerson('priya@lantern.example', 'Priya');
+  campaign = world.addCampaign('The Ash Barrows', gmId);
+  world.signInAs(gmId);
+  forgetPackPlaces();
+  forgetCampaignSetting();
+});
+afterEach(cleanup);
+
+const LAST_WORDS = 'and the last of the eels is counted at dawn.';
+const LONG_FACT = `${'The weir keeper writes down every eel. '.repeat(40)}Then the gate is shut ${LAST_WORDS}`;
+const STAT_LINE = 'Bog lurker (2): armour 6, 2 hit dice, claw 1d6.';
+const SHED = {
+  id: 'eel-shed',
+  name: 'The Eel Shed',
+  key: '4',
+  type: 'location',
+  playerView: { text: 'A long shed over the water.', people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] },
+  hoards: [{ name: 'Tar barrel', text: 'Two moon opals under the tar.' }],
+  treasure: [{ text: 'Moon opal', qty: 2, hoard: 'Tar barrel' }],
+  rules: [{ id: 'cold-water', name: 'Cold water', text: 'A character in the water is cold at once.' }],
+  gm: {
+    text: {
+      blocks: [
+        { id: 'arrive', aloud: true, p: 'Eels turn in the dark water.' },
+        { id: 'keeper', lead: 'Keeper', text: 'She answers to [[npc:mother-sedge|Mother Sedge]].' },
+        { id: 'count', p: LONG_FACT },
+        { id: 'never', title: 'Danger', box: [{ p: 'Lurkers rise under the boards.' }, { statLine: STAT_LINE, statBlockId: 'bog-lurker' }], tap: { fight: ['bog-lurker'] } },
+        { title: 'Mother Sedge', box: [{ p: 'She knows the tides.' }], tap: { npc: 'mother-sedge' } },
+        { title: 'Iron key', box: [{ p: 'It hangs by the door.' }], tap: { item: 'iron-key' } },
+        { title: 'Cold water', box: [{ p: 'The boards are slick.' }], tap: { rule: 'cold-water' } },
+        { title: 'Tar barrel', box: [{ p: 'It is heavier than tar.' }], tap: { hoard: 'Tar barrel' } },
+        { title: 'Lost bell', box: [{ p: 'No pack has it.' }], tap: { item: 'lost-bell' } },
+        { id: 'drift', tableRef: 'eel-drift' },
+      ],
+    },
+  },
+};
+const DRIFT = { id: 'eel-drift', name: 'What drifts by', die: 'd6', rows: [{ min: 1, max: 2, result: 'Rope' }, { note: 'No result here.' }, { min: 3, max: 6, result: 'A drowned bell' }] };
+
+/** The party (or a second group) at the shed; `data` its pack entry. */
+async function atShed(data: Record<string, unknown> & { id: string; name: string } = SHED, group = 1) {
+  world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'setting', version: '1', format_version: 4, source: '', notes: '', extra_meta: {}, updated_at: '2026-10-18T12:00:00Z' });
+  world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, overrides: {}, priority: 1 });
+  const entry = (kind: string, id: string, name: string, more: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...more } });
+  entry('location', data.id, data.name, data);
+  entry('table', DRIFT.id, DRIFT.name, DRIFT);
+  entry('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A grey shape under the duckweed.' });
+  entry('npc', 'mother-sedge', 'Mother Sedge', { role: 'the weir keeper', holds: [{ itemId: 'iron-key', note: 'On a cord' }] });
+  entry('item', 'iron-key', 'Iron key', { description: 'Cold, and too large for the door.' });
+  const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
+  const trip = started.data!.id;
+  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group, name: '', packEntry: { packId: 'pack-reed', packEntryId: data.id, name: data.name, data } });
+  if (!moved.ok) throw new Error(moved.message);
+  return { trip, group, row: (await loadGroupPlaces(world.db, campaign, trip))!.get(group)! };
+}
+
+function page({ trip, group, row }: Awaited<ReturnType<typeof atShed>>, between = false) {
+  render(
+    <ToastHost>
+      <CampaignLog db={world.db} user={gm()} campaignId={campaign}>
+        <SceneWaitingProvider>
+          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={between ? null : trip} group={group} groupLabel={group === 1 ? null : `Group ${group}`} row={row} checks={[]} recent={[]} callerNow={noCaller} onChanged={() => undefined} />
+        </SceneWaitingProvider>
+      </CampaignLog>
+    </ToastHost>,
+  );
+  return userEvent.setup();
+}
+
+const words = () => document.querySelector<HTMLElement>('.book-rows')!;
+const eye = (name: string | RegExp) => screen.findByRole('switch', { name: typeof name === 'string' ? `Show players: ${name}` : name });
+const isOpen = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
+/** The rows shown now, as stored: the group, the row, a table's row. */
+const shown = () => world.tables.place_row_shows.filter((s) => s.shown === true && !s.undone).map((s) => [s.group_number, s.row_id, s.table_row ?? null]);
+
+describe('the book’s words on the card', () => {
+  // Purpose (pfs-3): a fact longer than 1,000 characters is read from the stored book text, to its last words.
+  it('shows a fact of over 1,000 characters whole', async () => {
+    page(await atShed());
+    expect(LONG_FACT.length).toBeGreaterThan(1000);
+    expect((await screen.findByText(new RegExp(LAST_WORDS))).textContent).toBe(LONG_FACT);
+  });
+
+  // Purpose (srp-1): a name the pack marks reads as its words, in the marked look; nothing on it can be tapped, though a
+  // box beside it opens the same person.
+  it('marks a name and never makes it a tap', async () => {
+    page(await atShed());
+    const name = (await screen.findAllByText('Mother Sedge')).find((n) => n.classList.contains('book-rows__name'))!;
+    expect(name.tagName).toBe('STRONG');
+    expect(name.closest('button, a, [role="button"], [role="link"]')).toBeNull();
+    expect(within(words()).queryAllByRole('link')).toHaveLength(0);
+    expect(words().textContent).not.toContain('[[');
+  });
+
+  // Purpose: a place whose pack entry can't be read says so with Try again, and the try reads it.
+  it('says a failed read, and Try again reads the words', async () => {
+    const there = await atShed();
+    const kept = world.tables.library_entries.splice(0);
+    const user = page(there);
+    expect(await screen.findByText(BOOK_UNREAD)).toBeTruthy();
+    world.tables.library_entries.push(...kept);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Eels turn in the dark water.')).toBeTruthy();
+  });
+});
+
+describe('the eye on each row', () => {
+  // Purpose: one tap shows the row to the group at once, before the answer, with no toast; a second tap hides it.
+  it('shows the row at once, and hides it again', async () => {
+    const user = page(await atShed());
+    const keeper = await eye('Keeper');
+    expect(isOpen(keeper)).toBe(false);
+    let answer: () => void = () => undefined;
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementationOnce(((name: never, args: never) => new Promise<void>((go) => (answer = go)).then(() => rpc(name, args))) as never);
+    await user.click(keeper);
+    expect(isOpen(keeper)).toBe(true);
+    expect(shown()).toEqual([]);
+    await act(async () => answer());
+    await waitFor(() => expect(shown()).toEqual([[1, 'keeper', null]]));
+    expect(isOpen(keeper)).toBe(true);
+    expect(document.querySelector('.toast')).toBeNull();
+    expect(isOpen(await eye('Eels turn in the dark water.'))).toBe(false);
+    await user.click(keeper);
+    await waitFor(() => expect(shown()).toEqual([]));
+    expect(isOpen(keeper)).toBe(false);
+  });
+
+  // Purpose: a row shown before is open when the page is drawn: the eyes are the stored ones.
+  it('opens the eye of a row shown before', async () => {
+    const there = await atShed();
+    await runCommand(registry, world.db, gm(), showBookRow, { campaignId: campaign, placeId: there.row.place!.id, group: 1, rowId: 'keeper' });
+    page(there);
+    expect(isOpen(await eye('Keeper'))).toBe(true);
+    expect(isOpen(await eye('Eels turn in the dark water.'))).toBe(false);
+  });
+
+  // Purpose: a refused show goes back and gives the database's reason; nothing is stored.
+  it('goes back and says why when the show is refused', async () => {
+    const user = page(await atShed());
+    const keeper = await eye('Keeper');
+    vi.spyOn(world.db, 'rpc').mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'That row isn’t in the book’s text any more.' } } as never);
+    await user.click(keeper);
+    expect(await screen.findByText('That row isn’t in the book’s text any more.')).toBeTruthy();
+    expect(isOpen(await eye('Keeper'))).toBe(false);
+    expect(shown()).toEqual([]);
+  });
+
+  // Purpose (92-6): with no toast, the log keeps the Undo; the eye on the open page follows it.
+  it('closes when the log’s Undo takes the show back', async () => {
+    const user = page(await atShed());
+    await user.click(await eye('Keeper'));
+    await waitFor(() => expect(shown()).toHaveLength(1));
+    const line = [...world.tables.events].reverse().find((e) => e.target_table === 'place_row_shows')!;
+    await act(async () => {
+      const undone = await runCommand(registry, world.db, gm(), undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gmId });
+      expect(undone.ok).toBe(true);
+    });
+    await waitFor(async () => expect(isOpen(await eye('Keeper'))).toBe(false));
+  });
+
+  // Purpose: a second tap before the first one's answer is not lost: the row ends as the last tap says.
+  it('ends as the last of two quick taps', async () => {
+    const user = page(await atShed());
+    const keeper = await eye('Keeper');
+    await user.dblClick(keeper);
+    await waitFor(() => expect(world.tables.place_row_shows.map((s) => s.shown)).toEqual([false]));
+    expect(isOpen(keeper)).toBe(false);
+  });
+
+  // Purpose (hand-off of #1657): a table's row is shown by its number in the pack's own list, the row the app can't
+  // read counted: the bell is row 2, not 1.
+  it('shows the table’s row that was tapped', async () => {
+    const user = page(await atShed());
+    expect(await screen.findByText('A drowned bell')).toBeTruthy();
+    await user.click(await eye(/A drowned bell$/));
+    await waitFor(() => expect(shown()).toEqual([[1, 'drift', 2]]));
+    expect(isOpen(await eye(/A drowned bell$/))).toBe(true);
+    expect(isOpen(await eye(/Rope$/))).toBe(false);
+  });
+
+  // Purpose: in a split party the eye is the group's whose page this is.
+  it('shows to the group on the page', async () => {
+    const user = page(await atShed(SHED, 2));
+    await user.click(await eye('Keeper'));
+    await waitFor(() => expect(shown()).toEqual([[2, 'keeper', null]]));
+  });
+
+  // Purpose (hard rule 5): a danger box is never shown, even with an id, and even where its fight is badly written.
+  it('gives a danger box no eye', async () => {
+    const badly = { ...SHED, gm: { text: { blocks: [...SHED.gm.text.blocks, { id: 'badly', title: 'Hidden danger', box: [{ p: 'Something waits.' }], tap: { fight: [] } }] } } };
+    page(await atShed(badly));
+    await eye('Keeper');
+    expect(within(words()).getByText('Hidden danger', { exact: false })).toBeTruthy();
+    expect(within(words()).queryByRole('switch', { name: /danger/i })).toBeNull();
+  });
+
+  // Purpose: a failed read of the eyes says so: an eye that may be wrong never looks sure. Try again reads them.
+  it('says a failed read of the eyes, and Try again reads them', async () => {
+    const there = await atShed();
+    await runCommand(registry, world.db, gm(), showBookRow, { campaignId: campaign, placeId: there.row.place!.id, group: 1, rowId: 'keeper' });
+    const from = world.db.from.bind(world.db);
+    let down = true;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: never) => {
+      const read = from(table);
+      if (table !== 'place_row_shows' || !down) return read;
+      const failing = { eq: () => failing, then: (go: (value: unknown) => unknown) => Promise.resolve({ data: null, error: { message: 'down' } }).then(go) };
+      return { select: () => failing };
+    }) as never);
+    const user = page(there);
+    expect(await screen.findByText(EYES_UNREAD)).toBeTruthy();
+    down = false;
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(async () => expect(isOpen(await eye('Keeper'))).toBe(true));
+    expect(screen.queryByText(EYES_UNREAD)).toBeNull();
+  });
+});
+
+describe('a box’s tap', () => {
+  // Purpose: the box and its stat line are two real buttons, side by side in the page's structure: a button inside a
+  // button is lost to a keyboard and a screen reader. The stat line opens its creature, the box starts the encounter.
+  it('a danger box and its stat line are two buttons, neither inside the other', async () => {
+    const user = page(await atShed());
+    const start = await screen.findByRole('button', { name: 'Start the encounter: Bog lurker' });
+    const stats = screen.getByRole('button', { name: STAT_LINE });
+    expect(start.contains(stats) || stats.contains(start)).toBe(false);
+    expect(start.closest('.book-rows__box')).toBe(stats.closest('.book-rows__box'));
+    expect(words().querySelectorAll('button button, a button, button a')).toHaveLength(0);
+    await user.click(stats);
+    expect(within(await screen.findByRole('dialog')).getByText(/A grey shape under the duckweed/)).toBeTruthy();
+    expect(world.tables.waiting_encounters).toHaveLength(0);
+  });
+
+  // Purpose: a danger box's tap makes the encounter with the creatures it names, at this place.
+  it('a danger box starts its encounter', async () => {
+    const user = page(await atShed());
+    await user.click(await screen.findByRole('button', { name: 'Start the encounter: Bog lurker' }));
+    await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
+    expect(JSON.stringify(world.tables.waiting_encounters[0])).toContain('bog-lurker');
+  });
+
+  // Purpose: a person's box opens her own sheet, with what she carries, not only her entry's words.
+  it('a person’s box opens her sheet', async () => {
+    const user = page(await atShed());
+    await user.click(await screen.findByRole('button', { name: 'Open Mother Sedge' }));
+    const sheet = await screen.findByRole('dialog', { name: '4. The Eel Shed: Mother Sedge' });
+    expect(within(sheet).getByText('Iron key')).toBeTruthy();
+  });
+
+  // Purpose: an item's box opens its entry; a rule's box the Rules sheet, with the rule in it.
+  it('an item’s box opens its entry, a rule’s box the Rules sheet', async () => {
+    const user = page(await atShed());
+    await user.click(await screen.findByRole('button', { name: 'Open Iron key' }));
+    const entry = await screen.findByRole('dialog');
+    expect(within(entry).getByText(/Cold, and too large for the door/)).toBeTruthy();
+    await user.click(within(entry).getByRole('button', { name: /Close/ }));
+    await user.click(screen.getByRole('button', { name: 'Open the rule: Cold water' }));
+    expect(await within(await screen.findByRole('dialog', { name: /Rules/ })).findByText('Cold water')).toBeTruthy();
+  });
+
+  // Purpose: a hoard's box opens its find sheet, which holds the accent, so Move on is plain until it closes (page 44,
+  // TR1's note; the local review of #120, finding 3).
+  it('a hoard’s box opens its find sheet, and Move on is plain while it is open', async () => {
+    const user = page(await atShed());
+    const moveOn = () => screen.getByRole('button', { name: 'Move on', hidden: true });
+    const barrel = await screen.findByRole('button', { name: 'Open the treasure: Tar barrel' });
+    expect(moveOn().className).toContain('raised-tile--accent');
+    // The find is read after the words.
+    await waitFor(async () => {
+      await user.click(barrel);
+      expect(screen.getByRole('dialog', { name: /Tar barrel/ })).toBeTruthy();
+    });
+    const sheet = screen.getByRole('dialog', { name: /Tar barrel/ });
+    expect(within(sheet).getByText('Moon opal ×2')).toBeTruthy();
+    expect(moveOn().className).not.toContain('raised-tile--accent');
+    await user.click(within(sheet).getByRole('button', { name: /Close/ }));
+    expect(moveOn().className).toContain('raised-tile--accent');
+  });
+
+  // Purpose (hard rule 10): a box that names what no attached pack has still answers its tap.
+  it('says when no pack has what the box names', async () => {
+    const user = page(await atShed());
+    await user.click(await screen.findByRole('button', { name: 'Open Lost bell' }));
+    expect(await screen.findByText('That isn’t in your packs.')).toBeTruthy();
+  });
+
+  // Purpose: between expeditions a danger box starts nothing and says why.
+  it('between expeditions, a danger box says why it starts nothing', async () => {
+    const user = page(await atShed(), true);
+    await user.click(await screen.findByRole('button', { name: 'Start the encounter: Bog lurker' }));
+    expect(await screen.findByText(NOT_UNDER_WAY.title)).toBeTruthy();
+    expect(world.tables.waiting_encounters).toHaveLength(0);
+  });
+});

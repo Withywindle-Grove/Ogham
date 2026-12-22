@@ -42,6 +42,10 @@ const PARTY_XP_TABLES = new Set(['party_xp_lines']);
 // session starting or ending moves the mode). The notice reads again only after one of these (`useLevelVersion`).
 const LEVEL_TABLES = new Set(['given_levels', 'trainings', 'level_ups', 'mentors', 'requests', 'campaigns', 'campaign_clocks', 'expeditions', 'sessions']);
 
+// What the eyes of a place's book text read (#1671): a row shown or hidden, an Undo of either, and a character moved to
+// another group (the group's record is carried or put aside). A Next turn is none of them, so it reads nothing more.
+const BOOK_ROW_TABLES = new Set(['place_row_shows', 'party_group_members']);
+
 /** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
 export interface HeardShare {
   id: string;
@@ -63,6 +67,7 @@ type CampaignLogValue = {
   version: number;
   xpVersion: number;
   levelVersion: number;
+  bookRowVersion: number;
   heardShares: readonly HeardShare[];
   /** The share-outs whose "+N XP" this visit has shown (review of #1049 delta, Important 4): once per visit, not per mount. */
   shownShares: Set<string>;
@@ -75,6 +80,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
   const [version, setVersion] = useState(0);
   const [xpVersion, setXpVersion] = useState(0);
   const [levelVersion, setLevelVersion] = useState(0);
+  const [bookRowVersion, setBookRowVersion] = useState(0);
   const [heardShares, setHeardShares] = useState<readonly HeardShare[]>([]);
   const [shownShares] = useState(() => new Set<string>());
   const userId = user.id;
@@ -86,6 +92,11 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let xpTimer: ReturnType<typeof setTimeout> | null = null;
     let levelTimer: ReturnType<typeof setTimeout> | null = null;
+    let bookRowTimer: ReturnType<typeof setTimeout> | null = null;
+    const bumpBookRows = () => {
+      if (bookRowTimer) clearTimeout(bookRowTimer);
+      bookRowTimer = setTimeout(() => setBookRowVersion((v) => v + 1), SETTLE);
+    };
     const bumpLevel = () => {
       if (levelTimer) clearTimeout(levelTimer);
       levelTimer = setTimeout(() => setLevelVersion((v) => v + 1), SETTLE);
@@ -116,6 +127,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         else if (player && mayMakeItemKnown(event)) void checkKnownItems(db, userId, campaignId, event?.requestId).then((forgot) => forgot && bump());
         if (event?.targetTable && PARTY_XP_TABLES.has(event.targetTable)) bumpXp();
         if (event?.targetTable && LEVEL_TABLES.has(event.targetTable)) bumpLevel();
+        if (event?.targetTable && BOOK_ROW_TABLES.has(event.targetTable)) bumpBookRows();
         const share = heardShareOf(event);
         if (share) setHeardShares((heard) => [...heard.slice(-19), share]);
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
@@ -144,6 +156,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       setVersion((v) => v + 1);
       setXpVersion((v) => v + 1);
       setLevelVersion((v) => v + 1);
+      setBookRowVersion((v) => v + 1);
     };
     const stop = listenAcrossReturns(listen, back);
     return () => {
@@ -152,11 +165,12 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       if (timer) clearTimeout(timer);
       if (xpTimer) clearTimeout(xpTimer);
       if (levelTimer) clearTimeout(levelTimer);
+      if (bookRowTimer) clearTimeout(bookRowTimer);
     };
   }, [db, userId, campaignId, player]);
   const value = useMemo(
-    () => ({ db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed }),
-    [db, user, campaignId, version, xpVersion, levelVersion, heardShares, shownShares, changed],
+    () => ({ db, user, campaignId, version, xpVersion, levelVersion, bookRowVersion, heardShares, shownShares, changed }),
+    [db, user, campaignId, version, xpVersion, levelVersion, bookRowVersion, heardShares, shownShares, changed],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -172,6 +186,11 @@ export function useLogVersion(): number {
 /** Goes up by one after a log line about party XP (from any device), or on coming back to the page: when to read it again. */
 export function usePartyXpVersion(): number {
   return useContext(Context)?.xpVersion ?? 0;
+}
+
+/** Goes up by one after a log line about a place's shown book rows or a group's members (from any device), or on coming back. */
+export function useBookRowVersion(): number {
+  return useHeldWhileHidden(useContext(Context)?.bookRowVersion ?? 0);
 }
 
 /**

@@ -14,7 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
-import { addPiece } from '../modules/expedition/placePlay.ts';
+import { addPiece, loadGroupPlaces, showPiece } from '../modules/expedition/placePlay.ts';
 import { registry } from './services.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
@@ -102,16 +102,15 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   expect(screen.queryByText('Started at The Drowned Stair')).toBeNull();
 
-  // Step 2. The place holds a piece and the GM shows it to players (M5b g2, B1: piece by piece). The piece is put on by
-  // the command "+ Piece" ran: the GM's place page has no "+ Piece" since gpp-1 (gm-place-page GP3, #1387).
+  // Step 2. The place holds a piece and the GM shows it to players (M5b g2, B1: piece by piece), both by their commands:
+  // the GM's place page has no "+ Piece" since gpp-1 (gm-place-page GP3, #1387), and its card draws a pack's book text,
+  // not pieces, since #1671.
   expect(screen.queryByRole('button', { name: '+ Piece' })).toBeNull();
   const stair = world.tables.places.find((p) => p.name === 'The Drowned Stair')!;
   const added = await runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, addPiece, { campaignId: campaign, placeId: String(stair.id), kind: 'description', text: 'Black water laps at the steps' });
   expect(added).toMatchObject({ ok: true });
-  await user.click(await screen.findByRole('button', { name: 'Show players' }));
-  // Page 92 part 2 (92-6): the eye glows and there is no toast; the eye now offers to hide it.
-  expect(await screen.findByRole('button', { name: 'Hide from players' })).toBeTruthy();
-  expect(document.querySelector('.toast')).toBeNull();
+  const here = (await loadGroupPlaces(world.db, campaign, String(world.tables.expeditions[0]!.id)))!.get(1)!;
+  expect(await runCommand(registry, world.db, { id: gm, roles: { [campaign]: 'gm' } }, showPiece, { campaignId: campaign, row: here, piece: here.pieces[0]! })).toMatchObject({ ok: true });
 
   // Step 3. Sam sees where they are, and (no light in the group) lights a rushlight.
   user = await open(sam, false, 'Scene');

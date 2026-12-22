@@ -387,11 +387,11 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose (I3): the hoard's sheet at the wreck (the Strongbox's Give): Send all, icon left.
+      // Purpose (I3): the hoard's sheet at the wreck (the Strongbox's box): Send all, icon left.
       test('the hoard’s sheet', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=wreck&session=running');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('button', { name: 'Strongbox: give its things' }).click();
+        await page.getByRole('button', { name: 'Open the treasure: Strongbox' }).click();
         await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
         await settle(page);
         await page.screenshot({ path: shotPath('hoard', size.width, scheme) });

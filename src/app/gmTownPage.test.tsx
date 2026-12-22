@@ -2,8 +2,8 @@
 // The town on the GM's place page (loop 5b piece E, TC1; spec docs/specs/town-rest.md, "Piece E" and seam 1; rulings
 // l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, with page 23 LA1 winning). Invented town and words only, on the
 // stand-in database. In plain words:
-//   * in Reedmouth, a town from a pack, the GM gets the place page: no rule's button (pp93-1), the book button "From the
-//     book" once (no piece says the book's words, fx3-10; pp93-1), the Calls line and the picture's row each once; "Overview" reads Safe and the cost of living; the town's facts
+//   * in Reedmouth, a town from a pack, the GM gets the place page: no rule's button (pp93-1), the book's words on the
+//     card (#1671), the Calls line and the picture's row (under the card) each once; "Overview" reads Safe and the cost of living; the town's facts
 //     and "About the town" are not on the card (they are in Knowledge); the watch's box is the card's last part;
 //   * a Tables row carries the table's mark and its name in the regular weight's class;
 //   * a town with no watch, no facts and no tables draws no box, no Tables card and no empty Overview;
@@ -44,6 +44,7 @@ let campaign: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 
 const WATCH_WORDS = 'Six Wardens with poles and nets.';
+const REEDS = 'Reedmouth stands where the river forgets itself among the reeds.';
 const REEDMOUTH = {
   id: 'reedmouth',
   name: 'Reedmouth',
@@ -56,7 +57,7 @@ const REEDMOUTH = {
     population: 1100,
     watch: { text: WATCH_WORDS, leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry is raised.' }], statBlockId: 'heron-warden' },
   },
-  gm: { text: 'Reedmouth stands where the river forgets itself among the reeds.', sections: [{ heading: 'The Wardens’ grip', text: 'They tax the quay.' }] },
+  gm: { text: { blocks: [{ p: REEDS, id: 'reeds' }] }, sections: [{ heading: 'The Wardens’ grip', text: 'They tax the quay.' }] },
   rules: [{ id: 'trouble', name: 'Trouble in town', button: 'The watch comes', text: 'A cry raised brings the watch.' }],
   tableIds: ['locals'],
 };
@@ -125,19 +126,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the town on the GM's place page (piece E, TC1)", () => {
-  // Purpose (story 3): in Reedmouth the card is the place's card as built: the Calls line and the picture's row, each
-  // once, and Move on; the book button once, as no piece says the book's words (fx3-10, #1299; pp93-1); no rule's
-  // button beside it (pp93-1: the rule is in Rules).
+  // Purpose (story 3; #1671): in Reedmouth the card is the place's card: the book's words and the Calls line, each once,
+  // and Move on; the picture's row once, under the card; no rule's button (pp93-1: the rule is in Rules).
   it("draws the place card's parts once each, in a town", async () => {
     const { trip, row } = await inTown(REEDMOUTH, 'safe', true);
     page(trip, row);
     expect(await screen.findByRole('heading', { name: 'Reedmouth', level: 2 })).toBeTruthy();
     expect(await screen.findAllByRole('button', { name: /^Calls to adventure/ })).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /^The watch comes/ })).toBeNull();
-    // fx3-10 (page 77, 77-H1; #1299): no piece of Reedmouth says the book's words, so the book button keeps them, once.
-    expect(screen.getAllByRole('button', { name: 'From the book' })).toHaveLength(1);
+    expect(await within(card()).findAllByText(REEDS)).toHaveLength(1);
     // The picture's row, loaded or failed (piece L: the stand-in's file never loads): its one row and its one eye.
     expect(document.querySelectorAll('.place-page__piece--picture')).toHaveLength(1);
+    expect(card().querySelector('.place-page__piece--picture')).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Show players the picture' })).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'Move on' })).toHaveLength(1);
     // The town's own parts stand under the card, not in it (#1669).
@@ -218,29 +218,25 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     expect(document.querySelectorAll('.button-primary, .raised-tile--accent')).toHaveLength(0);
   });
 
-  // Purpose (story 8; gpp-1): between expeditions a piece's eye and the picture's eye each open "Not shown yet" and
-  // write nothing; with a piece shown there is no Hide all for the pieces (the foot row went, gm-place-page GP3).
-  it('between expeditions, an eye opens "Not shown yet" and writes nothing; no Hide all', async () => {
+  // Purpose (story 8; #1671): between expeditions the eye of a row of the book's text and the picture's eye each open
+  // "Not shown yet" and write nothing.
+  it('between expeditions, an eye opens "Not shown yet" and writes nothing', async () => {
     const user = userEvent.setup();
     const { row } = await inTown(REEDMOUTH, 'safe', true);
-    // One piece shown before the expedition ended (Hide all stood for it until gpp-1).
-    const shown = { ...row, pieces: row.pieces.map((p, at) => (at === 0 ? { ...p, shown: true } : p)) };
-    page(null, shown);
+    page(null, row);
     const events = world.tables.events.length;
-    const shows = world.tables.piece_shows.length;
     const closeWhy = async () => {
       const why = await screen.findByRole('dialog', { name: NOT_SHOWN_YET.title });
       expect(within(why).getByText(NOT_SHOWN_YET.why)).toBeTruthy();
       await user.click(within(why).getByRole('button', { name: /Close/ }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: NOT_SHOWN_YET.title })).toBeNull());
     };
-    await user.click((await screen.findAllByRole('button', { name: /^Show players/ })).find((b) => b.closest('.place-page__piece--picture') === null)!);
+    await user.click(await screen.findByRole('switch', { name: /^Show players: Reedmouth stands/ }));
     await closeWhy();
+    expect(screen.getByRole('switch', { name: /^Show players: Reedmouth stands/ }).getAttribute('aria-checked')).toBe('false');
     await user.click(screen.getByRole('button', { name: 'Show players the picture' }));
     await closeWhy();
-    expect(screen.queryByRole('button', { name: 'Hide all' })).toBeNull();
     expect(world.tables.events.length).toBe(events);
-    expect(world.tables.piece_shows.length).toBe(shows);
   });
 
   // Purpose (story 9): during an expedition in a town, with nothing waiting, Move on is the one accent, as at any place.

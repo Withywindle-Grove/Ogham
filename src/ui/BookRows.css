@@ -1,0 +1,259 @@
+/* A place's book text on the Scene's card (BookRows.tsx; #1671; page 97, 97-G1 and 97-H2). Tokens only. Drawn inside
+   `.book-faces`, so its words take the book's face. */
+.book-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+}
+
+.book-rows__row {
+  min-inline-size: 0;
+}
+
+/* The words, then the eye in a column of its own. */
+.book-rows__row--eye {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tap);
+  gap: var(--space-2);
+  align-items: start;
+}
+
+/* The eye's place is kept while the eyes are being read: no row moves when they come. */
+.book-rows__eye {
+  display: flex;
+  min-block-size: var(--tap);
+  min-inline-size: var(--tap);
+}
+
+.book-rows__glow {
+  display: inline-flex;
+  border-radius: var(--radius);
+}
+
+.book-rows__words {
+  position: relative;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A tap covers the words it stands for, at least the tap size; a stat line's own button lies over it. */
+.book-rows__tap {
+  position: absolute;
+  inset: 0;
+  min-block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  cursor: pointer;
+}
+
+.book-rows__tap:active {
+  background: var(--tint);
+}
+
+.book-rows__p {
+  margin: 0;
+  /* A plain text keeps the pack's own line breaks. */
+  white-space: pre-line;
+}
+
+.book-rows__p + .book-rows__p {
+  margin-block-start: var(--space-1);
+}
+
+.book-rows__p strong,
+.book-rows__list strong,
+.book-rows__title {
+  font-weight: var(--weight-book-name);
+}
+
+.book-rows__name {
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: 0.15em;
+}
+
+.book-rows__heading {
+  margin: 0;
+  color: var(--book-subhead);
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+.book-rows__aloud {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--line-strong) solid var(--light-glow);
+}
+
+.book-rows__mark {
+  margin-inline-end: var(--space-2);
+  color: var(--book-label);
+  font-size: var(--text-16);
+}
+
+.book-rows__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.book-rows__list {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+ul.book-rows__list {
+  list-style: none;
+}
+
+ul.book-rows__list > li::before {
+  margin-inline-end: var(--space-2);
+  color: var(--book-label);
+  content: '▸' / '';
+  font-size: var(--text-14);
+}
+
+/* The shaded boxes. With an eye, the shade is the words' alone and the eye stands beside it. */
+.book-rows__box:not(.book-rows__row--eye),
+.book-rows__box.book-rows__row--eye > .book-rows__words {
+  min-block-size: var(--tap-step);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid color-mix(in srgb, var(--muted) 30%, transparent);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+/* The tap covers the box's padding too. */
+.book-rows__box:not(.book-rows__row--eye) {
+  position: relative;
+}
+
+.book-rows__box:not(.book-rows__row--eye) > .book-rows__words {
+  position: static;
+}
+
+/* A Danger box never has an eye, so its box is its row. */
+.book-rows__box--danger:not(.book-rows__row--eye) {
+  border-inline-start: var(--line-strong) solid var(--accent);
+}
+
+.book-rows__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.book-rows__inner > .book-rows__p + .book-rows__p {
+  margin-block-start: 0;
+}
+
+.book-rows__entry {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-name);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.book-rows__descriptor {
+  font-style: italic;
+}
+
+.book-rows__stat {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid color-mix(in srgb, var(--muted) 30%, transparent);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  color: var(--ink);
+}
+
+.book-rows__stat--tap {
+  position: relative;
+  min-block-size: var(--tap);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.book-rows__stat--tap:active {
+  background: var(--tint);
+}
+
+.book-rows__table-wrap {
+  overflow-x: auto;
+}
+
+.book-rows__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-16);
+}
+
+.book-rows__table caption {
+  padding-block-end: var(--space-2);
+  font-size: var(--text-20);
+  text-align: start;
+}
+
+.book-rows__die {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+}
+
+.book-rows__table th,
+.book-rows__table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.book-rows__table td {
+  border-block-start: var(--line-hair) dotted var(--control);
+}
+
+.book-rows__table--by-roll td:first-child,
+.book-rows__table--by-roll th:first-child {
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-weight: var(--weight-heading);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.book-rows__table .book-rows__table-eye {
+  inline-size: var(--tap);
+  padding: 0;
+}
+
+.book-rows__source {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+@media (max-width: 599px) {
+  .book-rows__aloud {
+    padding-inline-start: var(--space-3);
+  }
+
+  .book-rows__box:not(.book-rows__row--eye),
+  .book-rows__box.book-rows__row--eye > .book-rows__words {
+    padding: var(--space-3);
+  }
+
+  .book-rows {
+    font-size: var(--text-16);
+  }
+
+  .book-rows__aloud,
+  .book-rows__table caption {
+    font-size: inherit;
+  }
+}

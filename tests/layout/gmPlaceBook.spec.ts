@@ -1,0 +1,160 @@
+// The GM's place card in the book's own words (#1671; scene-build SB3; page 97, 97-G1 and 97-H2, approved 2026-12-21),
+// in a real browser on the layout page's invented jetty (`&bookRows=1`, the frame's words; `long`, the messy one: the
+// longest text, a name of 73 letters, 0 and 999), at 1180, 1024, 820, 1440 and 375 px, light and dark. In plain words:
+//   * the words stand in the frame's order: read aloud, the rows and their list, the danger, the place's rule, the
+//     person, the thing, the table;
+//   * the danger's box has the accent at its left edge;
+//   * every eye stands in one column at the right, 44 px, and covers no words;
+//   * a box's tap covers the box, and the stat line in it is a button of its own that lies over it and takes its own tap;
+//   * nothing is cut or runs out of the card, nothing scrolls sideways, and axe finds no serious problem.
+// Each test saves its picture.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+
+async function openCard(page: Page, words: '1' | 'long') {
+  await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
+  await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&bookRows=${words}`);
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await expect(page.locator('.book-rows .eye-toggle').first()).toBeVisible();
+  await expect(page.locator('section.marching .party-circle').first()).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+  });
+}
+
+const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/gm-place-book-${name}.png`, fullPage: true });
+const box = (page: Page, words: string) => page.locator('.book-rows__box').filter({ hasText: words });
+
+/** Words that run out of the card's own words, or are cut there. */
+const cut = (page: Page) =>
+  page.locator('.book-rows').evaluate((rows) => {
+    const { left, right } = rows.getBoundingClientRect();
+    return [...rows.querySelectorAll<HTMLElement>('p, li, td, th, caption, h3, .book-rows__stat')]
+      .filter((el) => {
+        if (el.querySelector('.visually-hidden')) return false;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()].some((r) => r.width > 0 && (r.left < left - 1 || r.right > right + 1)) || el.scrollWidth > el.clientWidth + 1;
+      })
+      .map((el) => el.textContent);
+  });
+
+/** The eyes: one column, each 44 px, none over any words. */
+async function eyesStand(page: Page) {
+  const eyes = await page.locator('.book-rows .eye-toggle').evaluateAll((els) =>
+    els.map((el) => {
+      const eye = el.getBoundingClientRect();
+      const row = el.closest('.book-rows__row, tr')!;
+      const over = [...row.querySelectorAll('.book-rows__words, td:not(.book-rows__table-eye)')].some((words) => {
+        const w = words.getBoundingClientRect();
+        return w.right > eye.left + 1 && w.left < eye.right - 1;
+      });
+      return { width: eye.width, height: eye.height, right: Math.round(eye.right), inTable: !!el.closest('table'), over };
+    }),
+  );
+  expect(eyes.length).toBeGreaterThan(3);
+  for (const eye of eyes) {
+    expect(eye.width).toBeGreaterThanOrEqual(44);
+    expect(eye.height).toBeGreaterThanOrEqual(44);
+    expect(eye.over).toBe(false);
+  }
+  expect(new Set(eyes.filter((e) => !e.inTable).map((e) => e.right)).size).toBe(1);
+}
+
+for (const width of [1180, 1024, 820, 1440, 375] as const) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`the book's words on the GM's card (${width} px, ${scheme})`, () => {
+      test.use({ viewport: { width, height: width === 820 ? 1180 : 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
+
+      // Purpose (97-G1, 97-H2): the card reads as the frame draws it, top to bottom, the danger's box edged in the accent.
+      test('the jetty of the frame', async ({ page }) => {
+        await openCard(page, '1');
+        const tops = await page.locator('.book-rows').evaluate((rows) =>
+          ['Black piles lean', 'Straw.', 'Bell buoy.', 'Ferryman.', 'Wants:', 'Danger.', 'Slick planks.', 'A tired smuggler', 'Burns under water', 'Nothing. The bell stills.'].map((words) => {
+            const found = [...rows.querySelectorAll('p, li, td')].find((el) => el.textContent?.replace('➽', '').trim().startsWith(words) || (el.textContent ?? '').includes(` ${words}`));
+            return found ? found.getBoundingClientRect().top : null;
+          }),
+        );
+        expect(tops).not.toContain(null);
+        expect([...tops].sort((a, b) => a! - b!)).toEqual(tops);
+        await eyesStand(page);
+        const edge = await box(page, 'Danger.').evaluate((el) => {
+          const probe = document.createElement('div');
+          probe.style.color = 'var(--accent)';
+          el.appendChild(probe);
+          const accent = getComputedStyle(probe).color;
+          probe.remove();
+          const { borderLeftWidth, borderTopWidth, borderLeftColor } = getComputedStyle(el);
+          return { wider: parseFloat(borderLeftWidth) > parseFloat(borderTopWidth), accent: borderLeftColor === accent };
+        });
+        expect(edge).toEqual({ wider: true, accent: true });
+        expect(await cut(page)).toEqual([]);
+        await shot(page, `frame-${width}-${scheme}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (ticket #1671: "the longest invented text reads well"): the longest words, names and numbers stay whole
+      // inside the card, and the eyes keep their column.
+      test('the longest invented text', async ({ page }) => {
+        await openCard(page, 'long');
+        await expect(page.getByText('The last line says who paid.', { exact: false })).toBeVisible();
+        await eyesStand(page);
+        expect(await cut(page)).toEqual([]);
+        await shot(page, `long-${width}-${scheme}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+    });
+  }
+}
+
+// Purpose: while the eyes are still being read their place is kept, so no row moves under a finger when they come. The
+// gallery draws the same words with the eyes and without them.
+test('no row moves when the eyes come', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto('/gallery.html?theme=light');
+  const rows = page.locator('#book-rows .book-rows');
+  await expect(rows).toHaveCount(3);
+  await page.evaluate(() => document.fonts.ready);
+  await expect(rows.nth(0).getByRole('switch').first()).toBeVisible();
+  await expect(rows.nth(2).getByRole('switch')).toHaveCount(0);
+  const heights = await rows.evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().height)));
+  expect(heights[2]).toBe(heights[0]);
+});
+
+// Purpose (92-6): an eye's tap opens it at once, and the eye alone glows; no toast stands over the page.
+test('an eye’s tap opens it, with its glow and no toast', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await openCard(page, '1');
+  const eye = page.getByRole('switch', { name: 'Show players: Straw' });
+  await eye.click();
+  await expect(eye).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.book-rows__glow').filter({ has: eye })).toHaveClass(/reveal-glow/);
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/layout-screens/gm-place-book-eye-tapped-1180.png' });
+});
+
+test.describe('a box’s taps', () => {
+  test.use({ viewport: { width: 375, height: 820 }, reducedMotion: 'reduce' });
+
+  // Purpose: the whole box answers a finger, and the stat line in it answers for itself: a tap in the box's corner
+  // starts the encounter; a tap on the middle of the stat line opens the creature and starts nothing.
+  test('the box takes a tap anywhere, the stat line takes its own', async ({ page }) => {
+    await openCard(page, '1');
+    const danger = box(page, 'Danger.');
+    await danger.scrollIntoViewIfNeeded();
+    const at = (await danger.boundingBox())!;
+    const hit = (x: number, y: number) => page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.closest('button')?.className ?? '', [x, y]);
+    expect(await hit(at.x + 12, at.y + 8)).toBe('book-rows__tap');
+    expect(await hit(at.x + at.width - 12, at.y + at.height - 8)).toBe('book-rows__tap');
+    const stat = (await danger.locator('.book-rows__stat--tap').boundingBox())!;
+    expect(stat.height).toBeGreaterThanOrEqual(44);
+    expect(await hit(stat.x + stat.width / 2, stat.y + stat.height / 2)).toContain('book-rows__stat--tap');
+    await danger.locator('.book-rows__stat--tap').click();
+    await expect(page.getByRole('dialog')).toContainText('A clicking shore scavenger.');
+    await shot(page, 'creature-375');
+  });
+});

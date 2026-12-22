@@ -208,7 +208,7 @@ test.describe("the GM's Scene, its other states (1180 px)", () => {
     await expect(popUp).toContainText('A hidden way, to 5. The sea cave');
     await page.screenshot({ path: 'test-results/layout-screens/gm-scene-hidden-way-open-1180.png' });
     await openScene(page, DAY);
-    await expect(page.locator('.place-page__card .place-page__pieces')).toBeVisible();
+    await expect(page.locator('.place-page__card .book-rows')).toBeVisible();
     await expect(hidden).toHaveCount(0);
   });
 

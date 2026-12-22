@@ -1,0 +1,116 @@
+// The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|long`) and the gallery's specimen
+// (#1671): `1` the words of page 97 (97-G1, 97-H2), `long` the messy one, with the longest text, names and numbers.
+// Invented (hard rule 2).
+
+interface BookPlace {
+  /** What the place's pack entry gets on top of its own. */
+  place: Record<string, unknown>;
+  /** The entries its boxes and tables name. */
+  entries: readonly { kind: string; id: string; name: string; data: Record<string, unknown> }[];
+}
+
+const RISES = {
+  kind: 'table',
+  id: 'what-rises',
+  name: 'What rises',
+  data: {
+    die: 'd6',
+    rows: ['Nothing. The bell stills.', 'A shoal of silver eels.', 'A drowned sailor’s boot.', 'Two tide crabs, hungry.', 'A sealed bottle with a map inside.', 'The bog lurker, rising.'].map((result, at) => ({ min: at + 1, max: at + 1, result })),
+  },
+};
+const CRAB = { kind: 'statBlock', id: 'tide-crab', name: 'Tide crab', data: { description: 'A clicking shore scavenger.' } };
+const LANTERN = { kind: 'item', id: 'drowned-lantern', name: 'Drowned lantern', data: { description: 'Burns under water for one hour a day.' } };
+const ODO = { kind: 'npc', id: 'odo-marsh', name: 'Odo Marsh', data: { role: 'a tired smuggler' } };
+
+const PLAIN: BookPlace = {
+  place: {
+    rules: [{ id: 'slick-planks', name: 'Slick planks', text: 'Anyone who runs on the jetty saves or slides into the water.' }],
+    gm: {
+      text: {
+        blocks: [
+          { id: 'piles', aloud: true, p: 'Black piles lean into the tide. A lantern burns beside a sleeping [[npc:odo-marsh|ferryman]], and something glints in the [[rule:straw|straw]] by his boots. Out past the last pile, a [[rule:bell-buoy|bell buoy]] knocks.' },
+          { id: 'straw', lead: 'Straw', text: 'Hides a purse: 34 herons and a silver thimble.' },
+          { id: 'bell-buoy', lead: 'Bell buoy', text: 'Rings when anything swims beneath it. Roll on [[table:what-rises|What rises]] each time it rings.' },
+          { id: 'ferryman', lead: 'Ferryman', text: 'Odo Marsh, 52, drowsy smuggler. Mended blue coat, one gold tooth, a [[item:drowned-lantern|drowned lantern]] at his side.' },
+          { list: ['Wants: a dry bed and no questions.', 'Fears: the harbour watch.', 'If woken: offers passage to the island for 10 herons.'] },
+          {
+            title: 'Danger',
+            box: [{ p: 'Each turn, on a 1 in 6, two [[statBlock:tide-crab|tide crabs]] scuttle up from the shallows.' }, { statLine: 'Tide crab: armour 4, 1 hit die (5 hp), pincer 1d4, speed 60 ft, morale 6, 10 XP.', statBlockId: 'tide-crab' }],
+            tap: { fight: ['tide-crab'] },
+          },
+          { title: 'Slick planks', box: [{ p: 'Anyone who runs on the jetty saves or slides into the water.' }], tap: { rule: 'slick-planks' } },
+          { title: 'Odo Marsh', box: [{ p: 'A tired smuggler.' }, { statLine: 'Armour 7, 1 hit die (4 hp), club 1d4, speed 90 ft, morale 7, 10 XP.', statBlockId: 'odo-stats' }, { list:['Boatman: never capsizes in calm water.'] }], tap: { npc: 'odo-marsh' } },
+          { title: 'Drowned lantern', box: [{ p: 'Burns under water for one hour a day. While lit, no one within 10 ft can drown.' }], tap: { item: 'drowned-lantern' } },
+          { id: 'rises', tableRef: 'what-rises' },
+        ],
+      },
+    },
+  },
+  entries: [RISES, CRAB, LANTERN, ODO, { kind: 'statBlock', id: 'odo-stats', name: 'Odo Marsh', data: { description: 'A tired smuggler.' } }],
+};
+
+const LONG_NAME = 'Bartholomew Underhill of the Nine Drowned Tides and the Long Sedge Causeway';
+const TIDES = 'The weir keeper writes down every eel that passes the seaward gate, and every boat, and the name of whoever is in it. ';
+
+const LONG: BookPlace = {
+  place: {
+    treasure: [{ text: 'Iron nail', qty: 999, hoard: 'The strongbox of the Drowned Wardens of Saltwick' }],
+    gm: {
+      text: {
+        blocks: [
+          { id: 'aloud', aloud: true, p: `${TIDES.repeat(5)}Out past the last pile, a [[rule:bell|bell buoy of the Outer Bar and the Lantern Coast]] knocks.` },
+          { id: 'long', lead: `The ledger of ${LONG_NAME}`, text: `${TIDES.repeat(14)}The last line says who paid.` },
+          { id: 'steps', numbered: true, list: ['Lift the third plank from the landward end, which gives a hand’s breadth under a loaded cart.', 'Count to 999.', 'Take 0 herons, or all of them.'] },
+          { h: 'Under the seaward half, where the planks are nailed and not pegged' },
+          { id: 'word', p: 'Saltmarshwatchtowerstairsofthedrownedwardensoffenwickandtheouterbar is cut into the pile.' },
+          {
+            title: 'Danger',
+            box: [
+              { p: `999 [[statBlock:long-crab|${LONG_NAME}]] rise at once. ${TIDES}` },
+              { statLine: `${LONG_NAME} (999): armour 0, 999 hit dice (999 hp), pincer 1d4 or 1d6 or 1d8, speed 999 ft (333 ft in deep water), morale 12, 0 XP.`, statBlockId: 'long-crab' },
+              { statLine: 'A second crab no pack has: armour 9.' },
+            ],
+            tap: { fight: ['long-crab'] },
+          },
+          { id: 'chest', title: 'The strongbox of the Drowned Wardens of Saltwick', box: [{ p: 'Rusted to one lump under the sailcloth, with a ledger nobody can read.' }], tap: { hoard: 'The strongbox of the Drowned Wardens of Saltwick' } },
+          { title: LONG_NAME, box: [{ p: TIDES }, { table: { title: 'What he pays', die: 'd4', columns: ['', 'Herons'], rows: [['1', '0'], ['2–4', '999']] } }], tap: { npc: 'long-odo' } },
+          { id: 'drift', table: { title: `What drifts past the jetty of ${LONG_NAME}`, die: 'd100', columns: ['', 'By day, at low water', 'By night, at the turn of the tide'], rows: [['01–99', 'Nothing', TIDES], ['100', '999 eels', 'Saltmarshwatchtowerstairsofthedrownedwardens']] } },
+          { source: 'From your adventure: The Reed Marches and the Drowned Harbour of the Lantern Coast, p. 999.' },
+        ],
+      },
+    },
+  },
+  entries: [
+    { ...CRAB, id: 'long-crab', name: LONG_NAME },
+    { ...ODO, id: 'long-odo', name: LONG_NAME },
+  ],
+};
+
+export const BOOK_PLACES = { '1': PLAIN, long: LONG } as const;
+
+type Fields = Record<string, unknown>;
+const listOf = (value: unknown): Fields[] => (Array.isArray(value) ? (value as Fields[]) : []);
+
+/**
+ * Marks one of the layout page's older places for the Scene, as its pack would: its book text, or its pieces' words where
+ * it has none, each block with an id, then a box for each creature, person, hoard and item it holds, whose tap opens that
+ * one. `nameOf` gives a pack entry's name.
+ */
+export function markPlace(place: object, nameOf: (kind: string, id: string) => string | undefined): void {
+  const at = place as Fields;
+  const view = (at.playerView ?? {}) as Fields;
+  const gm = (at.gm ?? {}) as Fields;
+  const own = listOf((gm.text as Fields | undefined)?.blocks);
+  const words: Fields[] = own.length > 0 ? own : [...(view.text ? [{ p: view.text }] : []), ...listOf(view.aspects)];
+  const box = (title: unknown, text: unknown, tap: Fields): Fields => ({ title, box: [{ p: text }], tap });
+  const entryBox = (tap: string, kind: string, id: unknown, text: unknown): Fields[] => (typeof id === 'string' ? [box(nameOf(kind, id) ?? text, text, { [tap]: id })] : []);
+  const blocks = [
+    ...words,
+    // A setting's creature (`statBlockRef`, "<pack>:<id>") is named by its id alone: a tap finds it in every attached pack.
+    ...listOf(at.contents).flatMap((c) => (c.appearance ? entryBox('fight', 'statBlock', c.statBlockId ?? (typeof c.statBlockRef === 'string' ? c.statBlockRef.split(':').pop() : undefined), c.appearance) : [])),
+    ...listOf(view.people).flatMap((p) => entryBox('npc', 'npc', p.npcId, p.description)),
+    ...listOf(at.hoards).map((h) => box(h.name, h.text, { hoard: h.name })),
+    ...listOf(at.treasure).flatMap((t) => (t.hoard ? [] : entryBox('item', 'item', t.itemId, t.text))),
+  ];
+  if (blocks.length > 0) at.gm = { ...gm, text: { blocks: blocks.map((block, i) => ({ id: `row-${i + 1}`, ...block })) } };
+}

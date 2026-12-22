@@ -1,0 +1,85 @@
+// How the Scene's card sets out a place's book text (#1671; docs/specs/scene-build.md, SB3; page 97, 97-G1 and 97-H2).
+// Invented places, creatures and words only. In plain words:
+//   * within one heading the rows stand in SB3's order: read aloud, the narrative, the danger, the place's rules, the
+//     people, the items, the tables; two rows of one kind keep the book's order;
+//   * a heading starts its own part: no row leaves its heading;
+//   * a list stands under the row it belongs to; after a box it stands next to it; first of all, on its own;
+//   * the page is at the foot;
+//   * a table's rows keep the number they have in the pack's own list, a row the app can't read counted too;
+//   * a row's eye is named by its term, its title or its first words.
+import { describe, expect, it } from 'vitest';
+import { bookCardOf, bookCardTable, bookRowName, type BookCard } from './bookCard.ts';
+import { bookRowsOf } from './bookRows.ts';
+
+type Entry = { kind: string; packEntryId: string; name: string; data: Record<string, unknown> };
+const rowsOf = (...blocks: Record<string, unknown>[]) => bookRowsOf<Entry>({ gm: { text: { blocks } }, rules: [{ id: 'cold', name: 'Cold water', text: 'It bites.' }] }, []);
+const nameOf = (card: BookCard<Entry>) => card.parts.map((part) => [bookRowName(part.row), ...part.under.map((list) => bookRowName(list.row))].join(' > '));
+const box = (title: string, tap?: Record<string, unknown>) => ({ box: [{ p: 'Words.' }], title, ...(tap ? { tap } : {}) });
+const table = { table: { title: 'Drift', rows: [['1', 'Rope']], columns: ['d6', 'Found'] } };
+
+describe('the order of a place’s rows', () => {
+  // Purpose: SB3's order holds wherever the pack puts the rows. Every kind stands against its next one, written the
+  // other way round, so a rule of the order that is lost turns this test red.
+  it('stands each kind in its place, from the read-aloud words to the tables', () => {
+    const rows = rowsOf(table, box('A bell', { item: 'bell' }), box('Mother Sedge', { npc: 'sedge' }), box('Cold water', { rule: 'cold' }), box('Danger', { fight: ['lurker'] }), { p: 'Narrative.' }, { p: 'Aloud.', aloud: true });
+    expect(nameOf(bookCardOf(rows))).toEqual(['Aloud.', 'Narrative.', 'Danger', 'Cold water', 'Mother Sedge', 'A bell', 'Drift']);
+  });
+
+  // Purpose: rows of one kind are not sorted among themselves; a treasure's box and a plain box count as the place's own.
+  it('keeps the book’s order within a kind', () => {
+    const rows = rowsOf(box('Chest', { hoard: 'Chest' }), { p: 'Second.' }, box('Aside'), { lead: 'Third', text: 'Words.' }, box('Cold water', { rule: 'cold' }));
+    expect(nameOf(bookCardOf(rows))).toEqual(['Second.', 'Third', 'Chest', 'Aside', 'Cold water']);
+  });
+
+  // Purpose: a heading's rows stay under it, though a later heading holds words that would stand first.
+  it('never moves a row out of its heading', () => {
+    const rows = rowsOf({ p: 'Before.' }, { h: 'The hall' }, table, { p: 'In the hall.' }, { h: 'The loft' }, { p: 'Aloud in the loft.', aloud: true });
+    expect(nameOf(bookCardOf(rows))).toEqual(['Before.', 'The hall', 'In the hall.', 'Drift', 'The loft', 'Aloud in the loft.']);
+  });
+
+  // Purpose: a list belongs to the words before it: under a term or a paragraph, beside a box (it takes the box's
+  // place), alone under a heading or first of all.
+  it('keeps a list with the words before it', () => {
+    const rows = rowsOf({ list: ['First'] }, { lead: 'Desk', text: 'Words.' }, { list: ['Ink'] }, { list: ['Quill'] }, box('Mother Sedge', { npc: 'sedge' }), { list: ['Her keys'] }, { p: 'Last.' }, { h: 'Loft' }, { list: ['Nets'] });
+    expect(nameOf(bookCardOf(rows))).toEqual(['First', 'Desk > Ink > Quill', 'Last.', 'Mother Sedge', 'Her keys', 'Loft', 'Nets']);
+  });
+
+  // Purpose: the page is the card's foot, wherever the pack writes it.
+  it('puts the book’s page at the foot', () => {
+    const card = bookCardOf(rowsOf({ source: 'p. 12' }, { p: 'Words.' }));
+    expect(card.sources).toEqual(['p. 12']);
+    expect(nameOf(card)).toEqual(['Words.']);
+  });
+});
+
+describe('a table’s rows', () => {
+  const entry = (rows: unknown[]): Entry => ({ kind: 'table', packEntryId: 'tide', name: 'What the tide left', data: { name: 'What the tide left', die: 'd6', rows } });
+  const [named] = rowsOf({ tableRef: 'tide' });
+
+  // Purpose (hand-off of #1657): the database finds a table's row by its number in the pack's own list, so a row the
+  // app leaves out still counts; without it an eye would show the row after the one the GM tapped.
+  it('keeps the pack’s own row numbers, a row the app can’t read counted too', () => {
+    const drawn = bookCardTable(named!.block, () => entry([{ min: 1, max: 2, result: 'Rope' }, { note: 'no result' }, { min: 3, max: 6, result: 'A bell' }]));
+    expect(drawn?.rows.map(({ at, cells }) => [at, ...cells])).toEqual([[0, '1–2', 'Rope'], [2, '3–6', 'A bell']]);
+    expect(drawn).toMatchObject({ title: 'What the tide left', die: 'd6', byRoll: true });
+  });
+
+  // Purpose: a table no attached pack has draws nothing.
+  it('is nothing where no pack has the table', () => {
+    expect(bookCardTable(named!.block, () => null)).toBeNull();
+  });
+
+  // Purpose: a table written in the text itself is drawn as written, its marked names as plain words.
+  it('draws the text’s own table', () => {
+    const [row] = rowsOf({ table: { title: 'Drift', columns: ['d6', 'Found'], rows: [['1', '[[item:rope|Rope]]'], ['2', 'Tar']] } });
+    expect(bookCardTable(row!.block, () => null)).toMatchObject({ title: 'Drift', byRoll: true, rows: [{ at: 0, cells: ['1', 'Rope'] }, { at: 1, cells: ['2', 'Tar'] }] });
+  });
+});
+
+describe('the name of a row’s eye', () => {
+  // Purpose: the eye is named by what the GM reads first in the row, never by the pack's id or its marks.
+  it('is the term, the title or the first words', () => {
+    const rows = rowsOf({ lead: 'The [[npc:sedge|warden]]', text: 'Words.' }, box('Aside'), { box: [{ p: 'A box with no title at all here.' }] }, { p: 'One two three four five six seven.' }, { p: 'Short words.' }, { list: ['A net'] });
+    expect(rows.map(bookRowName)).toEqual(['The warden', 'Aside', 'A box with no title at…', 'One two three four five six…', 'Short words.', 'A net']);
+  });
+});

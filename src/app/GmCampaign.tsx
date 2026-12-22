@@ -79,7 +79,6 @@ import { hasSpells } from './MagicTab.tsx';
 import type { PlayerTab } from './navTabs.ts';
 import { PlayerScreen } from './PlayerScreen.tsx';
 import { PlayerViewContext, type WaitingTarget } from './playerView.ts';
-import { LogView } from './LogView.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
@@ -668,7 +667,6 @@ export function GmCampaign({
                 </SceneLightProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
-            <LogView db={db} user={user} campaignId={campaign.id} recent={5} />
           </>
         ) : section === 'rules' ? (
           <>
