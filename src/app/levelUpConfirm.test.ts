@@ -97,6 +97,13 @@ describe('the garb a level sends (lu-27; #1329)', () => {
     expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle']);
   });
 
+  // Purpose (#1646): an item an Update renamed (its new entry `replaces` the id the patron names) is sent by its own
+  // library entry, since the database follows the rename (#1356); an item this device can't find is still left out.
+  it.fails('sends the entry of an item an Update renamed, and leaves out one this device can’t find', () => {
+    const items = [item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
+    expect(levelGarbOf(garbPreview, items)).toEqual(['e-cord']);
+  });
+
   // Purpose (hard rule 5; delta 2, Important 1; #1378): the gain's words name the garb by its patron and tier, not its
   // items: "The Heron Mother’s tier 2 garb".
   it('names a garb gain by its patron and tier, “The Heron Mother’s tier 2 garb”', () => {
