@@ -1,0 +1,5 @@
+- 2026-12-22 — [sheet] A pinned section of Reference stands at the right of the Player tab, a half tile with its name (Francis, 21:03 UTC; spec `player-tab.md`, question 1) — It is read, not spent, as a pinned ability is.
+- 2026-12-22 — [sheet] An act with its own button and no count of uses stands at the left of the Player tab when pinned, with its button (Francis, 21:06 UTC; same spec, question 2) — The left holds what a character does.
+- 2026-12-22 — [items] The setting "One-off items need approval" goes (Francis, 21:07 UTC; same spec, question 3) — An item a player adds counts at once, and the GM gets a note with Undo.
+- 2026-12-22 — [sheet] The sheet shows a save, a title or a skill that is typed in Edit, with the setting's own figure beside it (#1057; Francis, 21:15 UTC; same spec, question 4; 99-P35) — Today Edit keeps the typed value and the sheet ignores it.
+- 2026-12-22 — [process] The Player tab's tests use the new Scene's two seams (Claude's reading, not Francis's ruling; same spec, question 5) — One way to test both pages; Francis can change it at the tickets.
