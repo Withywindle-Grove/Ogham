@@ -13,6 +13,9 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 **Traps** (`specs/scene-build.md`, SB3; scn-14)
 - ⚑ The trap design session: how the GM springs a trap by hand on the new Scene, what the app then records, and what replaces the trap card (82-8). Process flow before screens.
 
+**Rumours and hooks from a setting pack** (`11` G-313; `specs/fae-woodland-complete.md`, FW7)
+- ⚑ May the GM give a rumour or a hook to players from a setting pack, as from an adventure pack? The app allows only an adventure pack today. It needs a design ruling and a migration; the pack is built without it.
+
 **The Scene, point to point** (`design/rulings/scene-point-to-point-2026-11-18.md`)
 - ⚑ **A words sweep for "piece"** (scope check; Francis, 2026-11-26, sf-24: "I don't like the term 'pieces', minimize its use"). DT1 is done in its build. Every other place the app shows the word "piece" to a person (a place's pieces, "+ Piece", "Add a piece", "Edit piece", "Remove this piece", the log's lines, the pop-ups) is listed by the builder of the sweep, with a better word each, and comes to him before any screen changes. Nothing else is changed now. `design/rulings/scene-feedback-2026-11-25.md`, sf-24 and sf-27.
 
