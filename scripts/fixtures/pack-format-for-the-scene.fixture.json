@@ -7,7 +7,7 @@
     "version": "1.0",
     "kind": "adventure",
     "code": "sl",
-    "notes": "Invented test pack for spec pack-format-for-the-scene (pfs-1). One region, one area, two places. The arrival holds every new field written right; the loft holds each one written wrong."
+    "notes": "Invented test pack for spec pack-format-for-the-scene (pfs-1). One region, one area, two places. The arrival holds every new field written right; the loft holds each one written wrong, except what the checker refuses (a hazard's wrong row, a magic item in an open table), which its own test writes."
   },
   "statBlocks": [
     { "id": "sl-bog-lurker", "name": "Bog lurker", "text": "A grey thing of reeds and mud that waits under wet straw." },
@@ -88,12 +88,7 @@
           { "id": "sl-flute-heron", "lead": "Heron call", "text": "Calls herons to the player's hand." } ] } } ],
       "hazards": [
         { "name": "Damp boards", "trigger": "Run across", "effect": "A fall" },
-        { "name": "Cracked beam", "trigger": "Climbed", "effect": "It drops", "row": "sl-beam" },
-        { "name": "Wasp nest", "trigger": "Shaken", "effect": "Stings", "row": "sl-beam" },
-        { "name": "Loose plank", "trigger": "Stepped on", "effect": "It tips", "row": "sl-no-such-row" },
-        { "name": "Straw pit", "trigger": "Stepped on", "effect": "A fall", "row": "sl-straw" },
-        { "name": "Eaves drop", "trigger": "Leaned on", "effect": "Slates slide", "row": "sl-loft-danger" },
-        { "name": "Odd snare", "trigger": "Pulled", "effect": "It tightens", "row": 3 } ],
+        { "name": "Cracked beam", "trigger": "Climbed", "effect": "It drops", "row": "sl-beam" } ],
       "gm": {
         "sections": [ { "heading": "Loft lore", "text": { "blocks": [ { "id": "sl-lore", "aloud": true, "p": "The loft was a heron keeper's." } ] } } ],
         "text": { "blocks": [
