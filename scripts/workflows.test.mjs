@@ -99,14 +99,16 @@ describe('the pipeline holds its secrets tightly (#1598)', () => {
     expect(checkoutsKeepingToken(read(f))).toEqual(f === 'changelog-draft.yml' ? ['draft'] : [])
   })
 
-  // Purpose: the live deploy, and nothing else, runs in the `production` environment, so a token kept there reaches
-  // only that job, and only from main once the environment is limited to main.
-  it('only deploy-production runs in the production environment', () => {
-    const check = read('check.yml')
-    const deploy = check.slice(check.indexOf('\n  deploy-production:\n'))
-    expect(deploy).toMatch(/\n {4}environment: production\n/)
-    const named = files.flatMap((f) => read(f).match(/^ +environment:.*$/gm) ?? [])
-    expect(named).toEqual(['    environment: production'])
+  // Purpose: the live deploy alone runs in the `production` environment (its token reaches only that job, and only from
+  // main once the environment is limited to main), and the preview's deploy alone runs in `preview` (its token waits for
+  // Francis's approval of each build once he is that environment's reviewer).
+  it('only deploy-production runs in the production environment, and only deploy-preview in the preview one', () => {
+    const jobFrom = (f, name) => read(f).split(`\n  ${name}:\n`)[1].split(/\n {2}[\w-]+:\n/)[0]
+    expect(jobFrom('check.yml', 'deploy-production')).toMatch(/\n {4}environment: production\n/)
+    expect(jobFrom('preview.yml', 'deploy-preview')).toMatch(/\n {4}environment: preview\n/)
+    const named = files.flatMap((f) => (read(f).match(/^ +environment:.*$/gm) ?? []).map((line) => `${f}: ${line.trim()}`))
+    expect(named).toEqual(expect.arrayContaining(['check.yml: environment: production', 'preview.yml: environment: preview']))
+    expect(named).toHaveLength(2)
   })
 })
 

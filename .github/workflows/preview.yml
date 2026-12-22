@@ -52,6 +52,9 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'preview') &&
       (github.event.action != 'labeled' || github.event.label.name == 'preview')
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    # The GitHub environment that holds a Vercel token for previews: with Francis as its reviewer, each build waits
+    # for his approval before it can read it (docs/testing.md, Deploying).
+    environment: preview
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
