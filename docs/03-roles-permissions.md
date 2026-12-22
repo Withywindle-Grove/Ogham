@@ -134,7 +134,7 @@ No command exists for these yet.
 | Call a vote | ✅ | ✅ | ✅ | ✅ |
 | Cast a vote | ❌ | ✅ | ✅ | ✅ |
 | Sanction / overrule a vote | ✅ | — | — | — |
-| Switch the active character during an adventure (#1737; today the switch is at once) | ✅ approves | ✅ asks, own approved characters | — | — |
+| Switch the active character during an adventure (#1737; the approval has no command: `member.setActiveCharacter` switches at once) | ✅ approves | ✅ asks, own approved characters | — | — |
 | Refresh an ability's uses by hand | ✅ | — | — | — |
 | Restore a character from a file (arrives waiting for approval) | ✅ approves | ✅ | — | — |
 | Combat: enter initiative | ✅ | ✅ own (individual mode) | — | — |
