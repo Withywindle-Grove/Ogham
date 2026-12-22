@@ -407,7 +407,7 @@ export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChang
  * Realtime applies the same rules as reading). For what reaches players without a log line of theirs (M5 step 11: a
  * place the GM shows or hides, a message that burns after reading). Returns a function that stops listening.
  */
-export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void): () => void {
+export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void, onReady?: () => void): () => void {
   let channel = db.channel(`rows-${campaignId}-${crypto.randomUUID()}`);
   for (const table of tables) {
     channel = channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => {
@@ -415,7 +415,9 @@ export function watchRows(db: Db, campaignId: string, tables: readonly string[],
       onChange(table);
     });
   }
-  channel.subscribe();
+  channel.subscribe((status) => {
+    if (status === 'SUBSCRIBED') onReady?.();
+  });
   return () => {
     void db.removeChannel(channel);
   };

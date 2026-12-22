@@ -1,21 +1,33 @@
 // @vitest-environment jsdom
-// One return to the app counts once (#1602), on a set clock.
+// One return to the app counts once (#1602), on a set clock. The stand-in's channels are numbered in the order they
+// are opened: `open` holds those not yet closed, `join(n)` says channel n is in.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onReturn, REJOIN_SPREAD, RETURN_WINDOW } from './comingBack.ts';
+import { listenAcrossReturns, REJOIN_SPREAD, RETURN_WINDOW } from './comingBack.ts';
 
-let calls: string[] = [];
+let reads = 0;
+let opened: (() => void)[] = [];
+let open = new Set<number>();
 let stop: () => void = () => undefined;
+const join = (n: number) => opened[n - 1]!();
 const visible = () => document.dispatchEvent(new Event('visibilitychange'));
 const focus = () => window.dispatchEvent(new Event('focus'));
 const online = () => window.dispatchEvent(new Event('online'));
+const offline = () => window.dispatchEvent(new Event('offline'));
 
 beforeEach(() => {
   vi.useFakeTimers();
-  calls = [];
-  stop = onReturn(
-    () => calls.push('read'),
-    () => calls.push('rejoin'),
+  reads = 0;
+  opened = [];
+  open = new Set();
+  stop = listenAcrossReturns(
+    (joined) => {
+      const n = opened.push(joined);
+      open.add(n);
+      return () => open.delete(n);
+    },
+    () => (reads += 1),
   );
+  join(1);
 });
 afterEach(() => {
   stop();
@@ -27,21 +39,26 @@ describe('a return to the app', () => {
   // Purpose: the three events of one return make one read, at once (pa-2), and one rejoin.
   it('reads at once and rejoins once for three events in a row', () => {
     visible();
-    expect(calls).toEqual(['read']);
+    expect(reads).toBe(1);
+    expect(opened).toHaveLength(1);
     focus();
     vi.advanceTimersByTime(RETURN_WINDOW - 1);
     online();
     vi.advanceTimersByTime(60_000);
-    expect(calls).toEqual(['read', 'rejoin']);
+    expect(reads).toBe(1);
+    expect(opened).toHaveLength(2);
   });
 
   // Purpose: the window belongs to one return only: a return a minute later reads and rejoins again (A12).
   it('reads and rejoins again for a return a minute later', () => {
     visible();
     vi.advanceTimersByTime(60_000);
+    join(2);
     visible();
     vi.advanceTimersByTime(REJOIN_SPREAD);
-    expect(calls).toEqual(['read', 'rejoin', 'read', 'rejoin']);
+    join(3);
+    expect(reads).toBe(2);
+    expect([...open]).toEqual([3]);
   });
 
   // Purpose: devices that come back together do not all join at the same instant: the wait follows the random number.
@@ -49,23 +66,58 @@ describe('a return to the app', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     visible();
     vi.advanceTimersByTime(REJOIN_SPREAD / 2 - 1);
-    expect(calls).toEqual(['read']);
+    expect(opened).toHaveLength(1);
     vi.advanceTimersByTime(1);
-    expect(calls).toEqual(['read', 'rejoin']);
+    expect(opened).toHaveLength(2);
+  });
+
+  // Purpose: a connection that never slept misses no change (review of PR 1622, Important 1): the old channel stays open
+  // through the wait and the join, and closes once the new one is in.
+  it('keeps the old channel open until the new one is in', () => {
+    visible();
+    vi.advanceTimersByTime(60_000);
+    expect([...open]).toEqual([1, 2]);
+    join(2);
+    expect([...open]).toEqual([2]);
+    // The client can say it is in again after a reconnect of its own: nothing closes.
+    join(2);
+    join(1);
+    expect([...open]).toEqual([2]);
+  });
+
+  // Purpose: returns whose channels never get in do not pile up: the one still joining gives way to the next.
+  it('keeps one channel joining at most', () => {
+    visible();
+    vi.advanceTimersByTime(60_000);
+    visible();
+    vi.advanceTimersByTime(60_000);
+    expect([...open]).toEqual([1, 3]);
+    // A late word from the one that gave way changes nothing.
+    join(2);
+    expect([...open]).toEqual([1, 3]);
+    join(3);
+    expect([...open]).toEqual([3]);
   });
 
   // Purpose: a read sent while offline fails, so the network's own return inside the window is never taken for the same one.
   it('counts the network coming back as a new return when the first event came while offline', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0);
     const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     focus();
     vi.advanceTimersByTime(50);
-    expect(calls).toEqual(['read', 'rejoin']);
     network.mockReturnValue(true);
     online();
     visible();
-    vi.advanceTimersByTime(RETURN_WINDOW);
-    expect(calls).toEqual(['read', 'rejoin', 'read', 'rejoin']);
+    expect(reads).toBe(2);
+  });
+
+  // Purpose: the same when the network drops and returns just after the first event (review of PR 1622, Important 2).
+  it('counts the network coming back as a new return when it was lost inside the window', () => {
+    visible();
+    vi.advanceTimersByTime(100);
+    offline();
+    vi.advanceTimersByTime(100);
+    online();
+    expect(reads).toBe(2);
   });
 
   // Purpose: a tablet that slept with the rejoin still waiting reads at once when it wakes, and rejoins once, not twice.
@@ -75,9 +127,9 @@ describe('a return to the app', () => {
     // Asleep: the clock moves on, and no timer runs.
     vi.setSystemTime(Date.now() + 3_600_000);
     visible();
-    expect(calls).toEqual(['read', 'read']);
+    expect(reads).toBe(2);
     vi.advanceTimersByTime(60_000);
-    expect(calls).toEqual(['read', 'read', 'rejoin']);
+    expect(opened).toHaveLength(2);
   });
 
   // Purpose: going away (the page hidden) is not a return.
@@ -86,15 +138,20 @@ describe('a return to the app', () => {
     visible();
     online();
     vi.advanceTimersByTime(60_000);
-    expect(calls).toEqual([]);
+    expect(reads).toBe(0);
+    expect(opened).toHaveLength(1);
   });
 
-  // Purpose: a screen that closes just after a return leaves no connection behind.
-  it('drops a waiting rejoin when it is stopped, and hears nothing more', () => {
+  // Purpose: a screen that closes just after a return leaves no channel behind, whether the rejoin waits or is joining.
+  it.each([0, 60_000])('closes every channel when it is stopped %i ms after a return, and hears nothing more', (after) => {
     visible();
+    vi.advanceTimersByTime(after);
     stop();
+    expect(open.size).toBe(0);
+    vi.advanceTimersByTime(60_000);
     focus();
     vi.advanceTimersByTime(60_000);
-    expect(calls).toEqual(['read']);
+    expect(open.size).toBe(0);
+    expect(reads).toBe(1);
   });
 });

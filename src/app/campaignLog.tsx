@@ -9,7 +9,7 @@
 // kept copy of them.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
-import { onReturn } from '../core/comingBack.ts';
+import { listenAcrossReturns } from '../core/comingBack.ts';
 import { watchLog, watchRows, type LoggedChange } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
@@ -99,7 +99,12 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       if (xpTimer) clearTimeout(xpTimer);
       xpTimer = setTimeout(() => setXpVersion((v) => v + 1), SETTLE);
     };
-    const listen = () => {
+    const listen = (joined: () => void) => {
+      // Both channels are in: the log's and the rows'.
+      const waitFor = new Set(['log', 'rows']);
+      const ready = (channel: string) => {
+        if (waitFor.delete(channel) && waitFor.size === 0) joined();
+      };
       const stopLog = watchLog(db, campaignId, (event) => {
         const rules = Boolean(event?.targetTable && RULES_TABLES.has(event.targetTable));
         if (rules) forgetCampaignSetting(campaignId);
@@ -107,20 +112,20 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         if (event?.targetTable && PARTY_XP_TABLES.has(event.targetTable)) bumpXp();
         if (event?.targetTable && LEVEL_TABLES.has(event.targetTable)) bumpLevel();
         const share = heardShareOf(event);
-        if (share) setHeardShares((heard) => [...heard.slice(-19), share]);
+        // Heard on both channels while they change over on a return: kept once.
+        if (share) setHeardShares((heard) => (heard.some((h) => h.id === share.id) ? heard : [...heard.slice(-19), share]));
         // A line of this device's own command: the screens reload for the command's answer (below), so not for it.
         // A change to the setting rules still reloads: the kept copy was forgotten only now.
         if (!rules && isOwnRequest(event?.requestId)) return;
         bump();
-      });
+      }, () => ready('log'));
       // What reaches players without a log line of theirs (M5 step 11): a place shown or hidden, a burnt message.
-      const stopRows = watchRows(db, campaignId, LIVE_ROWS, bump);
+      const stopRows = watchRows(db, campaignId, LIVE_ROWS, bump, () => ready('rows'));
       return () => {
         stopLog();
         stopRows();
       };
     };
-    let stop = listen();
     // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
     // and not after the short wait of a log line: the reload then shares its requests with the tapped part's own
     // reload (readFetch.ts). Measured 2026-12-06, Next turn: 244 requests at once, 413 after the wait; 488 before.
@@ -136,12 +141,8 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       setXpVersion((v) => v + 1);
       setLevelVersion((v) => v + 1);
     };
-    const stopReturns = onReturn(back, () => {
-      stop();
-      stop = listen();
-    });
+    const stop = listenAcrossReturns(listen, back);
     return () => {
-      stopReturns();
       stop();
       stopOwn();
       if (timer) clearTimeout(timer);

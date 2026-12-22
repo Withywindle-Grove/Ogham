@@ -2,12 +2,12 @@
 // the campaign's ticks, and the device coming back. A row of public.campaign_ticks carries no values (pa-1): it says
 // something of the campaign changed (the campaign's row, with its tick number) or the person's own membership or role
 // did (their own row, `user_id` set: any tick).
-import { onReturn } from './comingBack.ts';
+import { listenAcrossReturns } from './comingBack.ts';
 import { readsChanged } from './readFetch.ts';
 import type { Db } from './supabase.ts';
 
-/** Listens on the campaign's ticks (both its own row and the person's, which share its campaign id). */
-function watchTicks(db: Db, campaignId: string, ticked: (upTo: number) => void): () => void {
+/** Listens on the campaign's ticks (both its own row and the person's, which share its campaign id); `joined`: it hears them now. */
+function watchTicks(db: Db, campaignId: string, ticked: (upTo: number) => void, joined: () => void): () => void {
   const channel = db
     .channel(`ticks-${campaignId}-${crypto.randomUUID()}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'campaign_ticks', filter: `campaign_id=eq.${campaignId}` }, (payload?: { new?: Record<string, unknown> }) => {
@@ -18,7 +18,9 @@ function watchTicks(db: Db, campaignId: string, ticked: (upTo: number) => void):
       const tick = typeof row?.tick === 'number' ? row.tick : Number.NaN;
       ticked(personal || !Number.isFinite(tick) ? Infinity : tick);
     })
-    .subscribe();
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') joined();
+    });
   return () => {
     void db.removeChannel(channel);
   };
@@ -30,13 +32,5 @@ function watchTicks(db: Db, campaignId: string, ticked: (upTo: number) => void):
  * Gives back the function that stops both.
  */
 export function listenToCampaign(db: Db, campaignId: string, ticked: (upTo: number) => void, back: () => void): () => void {
-  let stopNow = watchTicks(db, campaignId, ticked);
-  const stopReturns = onReturn(back, () => {
-    stopNow();
-    stopNow = watchTicks(db, campaignId, ticked);
-  });
-  return () => {
-    stopReturns();
-    stopNow();
-  };
+  return listenAcrossReturns((joined) => watchTicks(db, campaignId, ticked, joined), back);
 }
