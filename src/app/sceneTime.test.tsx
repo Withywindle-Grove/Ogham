@@ -7,7 +7,8 @@
 //   End expedition has no confirm: its summary shows with Undo and Full rest; the full rest gives back the rest and
 //   day uses of those who went and shows the setting's healing rule with Heal for each.
 //   A player sees the strip read only, and it follows the GM's change without reloading.
-//   An advance made from an old copy of the clock is refused and the latest shows.
+//   What a step of the clock does, a refused one included, is tested without a screen in src/modules/expedition/
+//   (stepAdvance.test.ts, stepBrings.test.ts); what the GM sees of it, in order, in sceneAdvance*.test.tsx.
 //   The calendar start (ruled 2026-10-29): "Day N" with a quiet Set date › (GM only) until it's set; a pack's
 //   defaultStart (months from 1) prefills it; the first step that needs the season asks "Which season?", and a chip
 //   makes the day the advance lands on that season's first day, worked back from the clock (2026-10-30); Not now holds on every GM device
@@ -194,8 +195,11 @@ describe('the time strip (M5 step 5)', () => {
     expect(screen.queryByRole('button', { name: 'Resume session' })).toBeNull();
   });
 
-  it('Start expedition is one tap plus a mode; Next turn moves the clock on a turn, and Undo puts it back', async () => {
-    const { gm, wren, clock } = table();
+  // Purpose: Start expedition is one tap plus a mode, with who went kept; the band then follows Next turn and its
+  // Undo, which stands in the step's toast alone, and no "nothing due" line stands on the Scene. (The clock and the log:
+  // src/modules/expedition/stepAdvance.test.ts.)
+  it('Start expedition is one tap plus a mode; the band follows Next turn and the Undo in its toast', async () => {
+    const { gm, wren } = table();
     const user = await openGmScene(gm);
     // Next turn and its count need a running session (st-1, st-2), and so does Depart (p2p-4).
     await user.click(screen.getByRole('button', { name: 'Start session' }));
@@ -210,15 +214,12 @@ describe('the time strip (M5 step 5)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
-    expect(clock().seconds).toBe(600);
     // Nothing falls due in a fallback mode: the step's toast says so; no line stands on the Scene (sf-3, ⚑ 4).
     expect(screen.queryByText('Next turn, nothing due')).toBeNull();
-    expect(loggedTypes()).toEqual(['time.advance']);
 
     // The strip has no Undo of its own (st-1): the toast of the step reached carries it.
     await user.click(await toastUndo('The Mustering Field, turn 2, nothing due.'));
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
-    expect(clock().seconds).toBe(0);
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
@@ -536,23 +537,6 @@ describe('the time strip (M5 step 5)', () => {
     expect(screen.queryByRole('button', { name: 'Next turn' })).toBeNull();
   });
 
-  it('an advance from an old copy of the clock is refused, and the latest shows', async () => {
-    const { gm, clock } = table();
-    const user = await openGmScene(gm);
-    await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await startExpedition(user);
-    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-    // Start's reads land first (the GM's Scene's slice and its clock's, ST3a #1200): under load, one landing after the
-    // quiet move below would already show it, and nothing would be refused.
-    await act(async () => new Promise((done) => setTimeout(done, 500)));
-    // Another device moved it on meanwhile (quietly, as far as this screen knows).
-    Object.assign(clock(), { seconds: 1200, version: 5 });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    expect(await screen.findByText("That's changed since. Here's the latest.")).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Dungeon, turn 3' })).toBeTruthy());
-    expect(clock().seconds).toBe(1200);
-  });
-
   /** Holds the stand-in database's answer to `rpc` until the returned function is called (a slow server). */
   function holdRpc(rpc: string): () => void {
     let release = () => {};
@@ -612,10 +596,9 @@ describe('the time strip (M5 step 5)', () => {
 
   // Purpose (dc-3, DC4 #887; review S4; 80-C1, C2): in a mode that steps by the day, with a camp up and its night
   // check answered, Next day shows the new day at the tap (the heading, the date line, and the toast in the heading's
-  // words) after one read of the night checks and before the database answers; the travel day it starts is sent with
-  // the move, so when the database answers the clock is a day on, the camp applied, and the group's new travel day
-  // started.
-  it("shows Next day's new day at the tap, and the travel day and the camp follow with the answer", async () => {
+  // words) after one read of the night checks and before the database answers, and the new day stays once it has. (The
+  // camp closed and the travel day started with the clock: src/modules/expedition/stepBrings.test.ts.)
+  it("shows Next day's new day at the tap, before the database answers, and keeps it", async () => {
     const { gm, campaign, clock } = table();
     const pack = JSON.parse(fenTrek) as Record<string, Record<string, unknown>[]>;
     world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen sample', version: '0.1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-11-03T12:00:00Z', extra_meta: { shortName: 'Fen sample' } });
@@ -649,11 +632,8 @@ describe('the time strip (M5 step 5)', () => {
     expect(screen.queryByText('The night check first, then Next day again')).toBeNull();
     expect(reads.filter((t) => t === 'check_results')).toHaveLength(1);
     expect(clock().seconds).toBe(0);
-    expect(live(world.tables.camps)[0]!.applied_at).toBeNull();
     release();
     await waitFor(() => expect(clock().seconds).toBe(24 * 3600));
-    await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).not.toBeNull());
-    await waitFor(() => expect(live(world.tables.travel_groups).map((r) => r.day)).toEqual([1]));
     expect(screen.getByRole('heading', { name: /^Fen trek, day 2/ })).toBeTruthy();
     vi.restoreAllMocks();
   });

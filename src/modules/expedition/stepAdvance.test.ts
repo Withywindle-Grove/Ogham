@@ -79,6 +79,7 @@ describe('a step within a day', () => {
     expect(step.did).toEqual(['say Creeping, turn 2.', 'send time.advance', 'saved time.advance']);
     expect(step.got).toMatchObject({ result: 'moved', lines: [], notes: '', townOff: false, rested: false, toasts: [{ text: 'Creeping, turn 2, nothing due.', undo: true }], undo: { thenSeason: false } });
     expect(t.clock()).toBe(TURN);
+    expect(world.tables.events.filter((e) => e.target_table === 'campaign_clocks').map((e) => e.type)).toEqual(['time.advance']);
     expect(await s.undo(movedBy(step).undo)).toMatchObject({ result: 'undone', stays: null });
     expect(t.clock()).toBe(0);
   });
