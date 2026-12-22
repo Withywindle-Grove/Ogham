@@ -16,7 +16,8 @@
 --      the pack; and a patch is judged again once the entries that came with it are written (#1232). Same signature,
 --      same security settings and grants; nothing else differs. private.log_pack_update is unchanged.
 --   5. Lines already stored that name a masked item, a secret condition or a patch players may not read (#1635, #1719)
---      become the GM's: public.events.audience only, no value removed.
+--      become the GM's, and so do the lines of a homebrew condition with a secret part (#1722): public.events.audience
+--      only, no value removed.
 -- "For sale" is read as before, on the row as it is now: an item put on sale is still announced.
 -- Drops, renames and deletes no data; no table, column, read rule or existing grant changes.
 
@@ -325,6 +326,28 @@ with lines as (
 update public.events e set audience = 'gm'
 from masked m
 where e.target_table = 'library_entries' and e.audience <> 'gm' and e.campaign_id = m.campaign_id and e.target_id = m.target_id;
+
+-- A homebrew condition's lines, stored before #968 made a secret condition the GM's (#1722): they hold its true name and
+-- its id. All of them become the GM's when it has a secret part today, or had one in any line of its entry or of its hidden
+-- part, as for an item above: an unsure line is closed. Covers a condition since deleted.
+-- realtime-ok: as above, and only the lines of homebrew conditions with a secret part change, once each.
+with conditions as (
+  select e.campaign_id, e.target_id from public.events e where e.target_table = 'library_entries'
+  group by 1, 2
+  having bool_or(coalesce(e.after ->> 'kind', e.before ->> 'kind') = 'condition')
+    or exists (select 1 from public.library_entries x where x.id = e.target_id and x.kind = 'condition')
+), secret as materialized (
+  select c.campaign_id, c.target_id from conditions c
+  where exists (
+      select 1 from public.library_entries x where x.id = c.target_id and private.secret_condition('condition', private.entry_whole(x.id)))
+    or exists (
+      select 1 from public.events h
+      where h.campaign_id = c.campaign_id and h.target_id = c.target_id and h.target_table in ('library_entries', 'library_entry_secrets')
+        and (private.secret_condition('condition', h.before -> 'data') or private.secret_condition('condition', h.after -> 'data')))
+)
+update public.events e set audience = 'gm'
+from secret s
+where e.target_table = 'library_entries' and e.audience <> 'gm' and e.campaign_id = s.campaign_id and e.target_id = s.target_id;
 
 -- A pack Update's players' line becomes the GM's, whole, when it names an item of its pack that is masked. The pack is
 -- the one the line's link still points to, or one of the same name and the same owner (a pack taken off a campaign and put

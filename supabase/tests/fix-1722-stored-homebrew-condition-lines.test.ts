@@ -102,19 +102,19 @@ describe('stored lines about a homebrew condition with a secret part become the 
     expect(Object.values(before.player).every((count) => count > 0)).toBe(true);
   });
 
-  it.fails('#1722:a player reads no line of a condition whose name is secret', () => {
+  it('#1722:a player reads no line of a condition whose name is secret', () => {
     expect(after.player['Bog dread']).toBe(0);
   });
 
-  it.fails('#1722:a player reads no line of a condition whose notes alone are secret', () => {
+  it('#1722:a player reads no line of a condition whose notes alone are secret', () => {
     expect(after.player['Mire chill']).toBe(0);
   });
 
-  it.fails('#1722:a player reads no line of a secret condition since deleted', () => {
+  it('#1722:a player reads no line of a secret condition since deleted', () => {
     expect(after.player['Eel sleep']).toBe(0);
   });
 
-  it.fails('#1722:a player reads no line of a secret condition opened since', () => {
+  it('#1722:a player reads no line of a secret condition opened since', () => {
     expect(after.player['Reed fever']).toBe(0);
   });
 
