@@ -1,11 +1,11 @@
 // The stand-in's copy of votes and secret ballots (M8 of the Scene build, #1660; …_m8v_1660_votes.sql). Held to the
 // database by src/testing/scenarios/sceneVotes.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.scene_voters from 20261223040000_m8v_1660_votes.sql
-// mirrors: private.finish_scene_vote from 20261223040000_m8v_1660_votes.sql
-// mirrors: public.call_scene_vote from 20261223040000_m8v_1660_votes.sql
-// mirrors: public.cast_scene_ballot from 20261223040000_m8v_1660_votes.sql
-// mirrors: public.end_scene_vote from 20261223040000_m8v_1660_votes.sql
-// mirrors: public.scene_votes_now from 20261223040000_m8v_1660_votes.sql
+// mirrors: private.scene_voters from 20261223041000_m8v_1660_votes.sql
+// mirrors: private.finish_scene_vote from 20261223041000_m8v_1660_votes.sql
+// mirrors: public.call_scene_vote from 20261223041000_m8v_1660_votes.sql
+// mirrors: public.cast_scene_ballot from 20261223041000_m8v_1660_votes.sql
+// mirrors: public.end_scene_vote from 20261223041000_m8v_1660_votes.sql
+// mirrors: public.scene_votes_now from 20261223041000_m8v_1660_votes.sql
 type Row = Record<string, unknown>;
 
 export interface SceneVoteTables {

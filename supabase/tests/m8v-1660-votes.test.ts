@@ -1,4 +1,4 @@
-// M8 of the Scene build, part 1 (#1660; migration 20261223040000_m8v_1660_votes.sql): votes and secret ballots. The rules
+// M8 of the Scene build, part 1 (#1660; migration 20261223041000_m8v_1660_votes.sql): votes and secret ballots. The rules
 // a player and a GM meet through the app are the shared scenarios' (src/testing/scenarios/sceneVotes.scenario.ts, run on
 // this database by scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST project;
 // invented names. No test waits: a vote whose time is over is written so.
