@@ -16,7 +16,7 @@
 // apart (A-3 A, no migration of its own); the whole list goes, as one field, so a file exported from the library
 // writes it back as written.
 import { ID } from './entryId.ts';
-import { namedImageIds } from './packArt.ts';
+import { readNamedArt } from './packArt.ts';
 import type { PackEntry } from './packFile.ts';
 import { sourceWords } from './sourceTitles.ts';
 
@@ -99,7 +99,7 @@ export function readPackMaps(file: unknown): PackMapsRead {
   if (!isObject(file) || file.images === undefined) return { maps, notes };
   if (!Array.isArray(file.images)) return { maps, notes: ['images: should be a list of pictures, each { id, file, type, title, alt, locationIds }; none was read.'] };
   const places = placeIds(file);
-  const named = namedImageIds(file);
+  const keptArt = new Set(readNamedArt(file).art.map((a) => a.id));
   const seen = new Set<string>();
   const notMaps: Record<string, number> = {};
   file.images.forEach((raw: unknown, index: number) => {
@@ -117,8 +117,8 @@ export function readPackMaps(file: unknown): PackMapsRead {
     const alt = words(raw.alt);
     if (!alt) notes.push(`${where} has no alt (words for someone who can't see the picture); alt is required, so it was skipped.`);
     if (type !== 'map') {
-      // Art a stat block or a person names is kept with the pack (PF6, packArt.ts, which notes what is off in it).
-      if (type === 'art' && named.has(id)) return;
+      // Art a stat block or a person names is kept with the pack (PF6, packArt.ts); named art it can't keep is left out.
+      if (type === 'art' && keptArt.has(id)) return;
       notMaps[type] = (notMaps[type] ?? 0) + 1;
       return;
     }

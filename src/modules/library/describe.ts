@@ -69,8 +69,9 @@ const LABELS: Record<string, string> = {
  * which hides these and the block-only keys it draws elsewhere. `truthPiece` is an item line's pointer to the piece
  * that tells its truth (B15, p2p-29): the item shows the truth, never the pointer. An entry's `part` (the article it came
  * from) and `replaces` (the ids it had before) are ids too, never a row (fxl-5, 2026-12-05; lb-10: no screen shows an id).
+ * `imageAlt` and `imageTitle` are a named picture's words, which the import keeps for `pictureOf` (PF6, packArt.ts).
  */
-export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces'];
+export const BOOKKEEPING_KEYS: readonly string[] = ['pinnedFrom', 'convertedFrom', 'sameAs', 'imageId', 'imageAlt', 'imageTitle', 'turnAs', 'tags', 'baseId', 'truthPiece', 'part', 'replaces'];
 
 /** The app's own words for an item's slot (fxl-5): a stored word outside these four reads with a capital first letter. */
 const SLOT_WORDS: Record<string, string> = { armour: 'Armour', shield: 'Shield', hand: 'Hand', worn: 'Worn' };

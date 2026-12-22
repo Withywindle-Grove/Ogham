@@ -9,7 +9,7 @@
 // Used by scripts/check-pack.mjs through scripts/pack-scene-format.mjs; tested in scripts/pack-book-marks.test.mjs with the invented test pack
 // scripts/fixtures/pack-format-for-the-scene.fixture.json.
 import { isRuleTextBlocks } from '../src/modules/library/ruleText.ts';
-import { ALOUD_ON, MARK_KEYS, ROW_ID, TAP_ON, TAP_KINDS, fightIds, readTap } from '../src/modules/expedition/bookRows.ts';
+import { ALOUD_ON, MARK_KEYS, ROW_ID, TAP_ON, TAP_KINDS, fightIds, isDangerTap, readTap } from '../src/modules/expedition/bookRows.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -69,7 +69,7 @@ function blockNotes(block, at, top, place, seen) {
   if (top && 'id' in block) {
     const id = isText(block.id) ? block.id.trim() : '';
     if (kind === 'source' || kind === 'statLine') notes.push(`${at}: a ${kind} block is never a row; its id is not read.`);
-    else if (tap?.ok && tap.kind === 'fight') notes.push(`${at}: a danger box (tap fight) is never shown to the players; its id is not read.`);
+    else if (isDangerTap(block.tap)) notes.push(`${at}: a danger box (tap fight) is never shown to the players; its id is not read.`);
     else if (!ROW_ID.test(id)) notes.push(`${at}: id ${JSON.stringify(block.id)} should be lower-case letters, digits and dashes; the block is not a row.`);
     else if (seen.has(id)) notes.push(`${at}: id "${id}" is also an earlier block's in this place; each row's id is once in its place, and this block is not a row.`);
     if (isText(block.id)) seen.add(block.id.trim());
@@ -119,7 +119,7 @@ export function bookMarkNotes(file, { stacked = false, previous = null } = {}) {
   if (!stacked) notes.push(...namesNothing(namesIn(file), packNames(file), true, listOf(file.meta?.requires).length > 0));
   for (const [path, blocks] of otherTexts(file, '')) {
     blocks.forEach((block, i) => {
-      if (hasMark(block)) notes.push(`${path}.blocks[${i}]: a mark (id, aloud, tap, statLine) is read in a place's book text (gm.text) only; here it means nothing.`);
+      if (hasMark(block)) notes.push(`${path}.blocks[${i}]: a mark (id, aloud, tap, statLine) is read in a place's book text (gm.text) only; here an id, aloud or tap means nothing, and a statLine reads as its words.`);
     });
   }
   if (isObject(previous)) notes.push(...lostRowNotes(file, previous));

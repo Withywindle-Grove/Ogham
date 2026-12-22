@@ -28,12 +28,6 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const words = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-/** The ids a stat block's or a person's `imageId` names, whatever they name. */
-export function namedImageIds(file: unknown): Set<string> {
-  if (!isObject(file)) return new Set();
-  return new Set(Object.keys(NAMING_PARTS).flatMap((part) => listOf(file[part]).flatMap((raw) => (isObject(raw) && words(raw.imageId) ? [words(raw.imageId)] : []))));
-}
-
 /**
  * The pictures the pack's stat blocks and people name, each once, in the images' order; and what was off, one line each
  * in the checker's words (`statBlocks: "<id>": imageId …`). Only an image of type art, revealable, with a file and an
@@ -86,11 +80,12 @@ export function withArtWords(entries: PackEntry[], art: readonly PackArt[]): Pac
   });
 }
 
-/** A stat block's or a person's picture: where it is kept, its alt and its title (the entry's name when it has none). */
+/** A stat block's or a person's picture: where it is kept, its alt and its title. */
 export interface EntryPicture {
   /** In the bucket `pack-files`: <pack id>/<image id>. */
   path: string;
   alt: string;
+  /** Empty when the image has none: the entry's name may be the GM's, so a reader that shows the picture chooses its words. */
   title: string;
 }
 
@@ -98,10 +93,10 @@ export interface EntryPicture {
  * The picture of a stat block or a person in a pack (PF6's one reader): its path, alt and title, or null when the entry
  * names none the import kept (no `imageId`, or no `imageAlt` because the image was not art the players may see).
  */
-export function pictureOf(entry: Pick<PackEntry, 'kind' | 'name' | 'data'>, packId: string): EntryPicture | null {
+export function pictureOf(entry: Pick<PackEntry, 'kind' | 'data'>, packId: string): EntryPicture | null {
   if (!NAMING_KINDS.includes(entry.kind) || !isObject(entry.data)) return null;
   const id = words(entry.data.imageId);
   const alt = words(entry.data.imageAlt);
   if (!id || !alt) return null;
-  return { path: packPicturePath(packId, id), alt, title: words(entry.data.imageTitle) || words(entry.name) };
+  return { path: packPicturePath(packId, id), alt, title: words(entry.data.imageTitle) };
 }

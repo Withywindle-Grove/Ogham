@@ -48,6 +48,24 @@ describe('the checker on the magic items of the test pack', () => {
       { level: 'warning', text: `${FLUTE}: magicItem's property "sl-flute-heron" lead shares "fen" with its name; the GM may show a property before the name, so the lead names only the property.` },
     ]);
   });
+
+  // Purpose: a property's id that shares a word with the item's name is a warning too (a shown row's id reaches the
+  // players' devices before the name does); a word the face shows ("dagger") is passed over, and so is the pack's own
+  // code before the id, even where the name holds the same word.
+  it("warns on a property's id that names the item", () => {
+    const idsOf = (file) => hiddenScanFindings(file).filter((f) => /property ".*" id/.test(f.text));
+    expect(idsOf(pack())).toEqual([]);
+    const named = pack();
+    const dagger = named.locations[2].treasure.findIndex((t) => t.text === 'Green glass dagger');
+    named.locations[2].treasure[dagger].magicItem.properties[0].id = 'sl-sliver-keen';
+    expect(idsOf(named)).toEqual([
+      { level: 'warning', text: `locations: "sl-arrival": treasure ${dagger + 1}: magicItem's property "sl-sliver-keen" id shares "sliver" with its name; the GM may show a property before the name, so the id names only the property.` },
+    ]);
+    const coded = pack();
+    coded.meta.code = 'mere';
+    coded.locations[2].treasure[dagger].magicItem.properties[0].id = 'mere-dagger-keen';
+    expect(idsOf(coded)).toEqual([]);
+  });
 });
 
 describe('a magic item in a table open to players (hard rule 5)', () => {

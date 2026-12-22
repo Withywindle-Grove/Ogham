@@ -28,8 +28,8 @@ describe('the rows of a magic item written right', () => {
       face: 'Green glass dagger',
       rows: [
         { kind: 'name', id: '', text: 'Sliver of the Slate Mere', lead: '' },
-        { kind: 'property', id: 'sl-sliver-keen', text: 'Its edge never dulls.', lead: 'Keen' },
-        { kind: 'property', id: 'sl-sliver-glow', text: 'Held under water, it glows green.', lead: '' },
+        { kind: 'property', id: 'sl-dagger-keen', text: 'Its edge never dulls.', lead: 'Keen' },
+        { kind: 'property', id: 'sl-dagger-glow', text: 'Held under water, it glows green.', lead: '' },
       ],
     });
   });

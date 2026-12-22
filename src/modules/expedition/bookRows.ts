@@ -42,6 +42,12 @@ export function readTap(tap: unknown): TapRead {
   return { ok: true, kind: key as TapKind, value: (tap as Record<string, unknown>)[key] };
 }
 
+/**
+ * Whether a `tap` as written marks a danger box: it has the key `fight`, whatever the fight holds and whatever stands
+ * beside it. Such a block is never a row (hard rule 5), even when the tap can't be read or starts no fight.
+ */
+export const isDangerTap = (tap: unknown): boolean => isObject(tap) && 'fight' in tap;
+
 /** The stat block ids a `fight` names, in order: a list of ids (one id alone is read as a list of one). */
 export const fightIds = (value: unknown): string[] => (typeof value === 'string' ? [value] : list(value)).filter(isWords).map((id) => id.trim());
 
@@ -108,7 +114,7 @@ function resolveTap<E extends Entry>(read: TapRead, place: Record<string, unknow
  * A place's book text as rows (PF1): its `gm.text` blocks in order, each with its id (or none), whether it is read
  * aloud, and its tap resolved against `entries` (the pack's library entries: stat blocks, people, items) and the
  * place's own rules and hoards. A block the rule text reader leaves out is left out here too. A mark where it is not
- * read gives nothing: an id on a source, a stat line or a danger box, an id that is not lower case or that an earlier
+ * read gives nothing: an id on a source, a stat line or a danger box (a `tap` with the key `fight`, as written), an id that is not lower case or that an earlier
  * block has, `aloud` off a `p` or a `box`, a `tap` off a `box`, `lead` or `p`. Marks are read on the text's own blocks,
  * never inside a box. A plain-string `gm.text` is one paragraph with no row. When the text has no `source` block and
  * the place has a `source`, its source line comes last (srp-11). No book text: no rows.
@@ -126,7 +132,7 @@ export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entr
       if (!block || !isObject(raw)) continue;
       const tap = TAP_ON.includes(block.kind) && raw.tap !== undefined ? resolveTap(readTap(raw.tap), place, entries) : null;
       const rawId = isWords(raw.id) ? raw.id.trim() : null;
-      const id = rawId !== null && ROW_ID.test(rawId) && !seen.has(rawId) && !NO_ROW.includes(block.kind) && tap?.kind !== 'fight' ? rawId : null;
+      const id = rawId !== null && ROW_ID.test(rawId) && !seen.has(rawId) && !NO_ROW.includes(block.kind) && !isDangerTap(raw.tap) ? rawId : null;
       if (rawId !== null) seen.add(rawId);
       rows.push({ block, id, aloud: raw.aloud === true && ALOUD_ON.includes(block.kind), tap });
     }

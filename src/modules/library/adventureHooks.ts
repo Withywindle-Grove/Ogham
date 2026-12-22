@@ -186,7 +186,9 @@ export function hookEntries(file: unknown): { entries: PackEntry[]; notes: strin
   const { hooks, notes } = readAdventureHooks(file);
   const record = isObject(file) ? file : {};
   // Blocks are kept as the pack writes them, so an export gives them back; the readers read them again (readStoredHook).
-  const written = new Map((Array.isArray(record.adventureHooks) ? record.adventureHooks : []).filter(isObject).map((h) => [words(h.id), h]));
+  // The first of a repeated id is the one the reader keeps, so it is the one read here.
+  const written = new Map<string, Record<string, unknown>>();
+  for (const h of Array.isArray(record.adventureHooks) ? record.adventureHooks : []) if (isObject(h) && !written.has(words(h.id))) written.set(words(h.id), h);
   const entries: PackEntry[] = hooks.map((hook, order) => ({
     kind: 'adventureHook',
     packEntryId: hook.id,

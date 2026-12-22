@@ -31,12 +31,13 @@ export function idFromName(name: string, fallback = 'pack'): string {
 }
 
 /**
- * An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's or a level's `order`).
+ * An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's or a level's `order`; a
+ * stat block's or a person's `imageAlt` and `imageTitle`, which are the image's own, PF6).
  * A hook's giver the pack named in words (PF7, no `giverNpcId`) goes back as the pack wrote it: `{ name, role?, placeId? }`.
  */
 function withoutImported(kind: string, data: Record<string, unknown>): Record<string, unknown> {
   const level = kind === 'location' && isLevel(data);
-  if (kind !== 'adventureHook' && kind !== 'npc' && !level) return data;
+  if (kind !== 'adventureHook' && kind !== 'npc' && kind !== 'statBlock' && !level) return data;
   const rest = { ...data };
   if (kind === 'adventureHook') {
     const giver = rest.giver;
@@ -47,7 +48,11 @@ function withoutImported(kind: string, data: Record<string, unknown>): Record<st
       if (text(name)) rest.giver = { name: text(name), ...(text(role) ? { role: text(role) } : {}), ...(text(placeId) ? { placeId: text(placeId) } : {}) };
     }
   }
-  delete rest.order;
+  if (kind === 'npc' || kind === 'statBlock') {
+    delete rest.imageAlt;
+    delete rest.imageTitle;
+  }
+  if (kind !== 'statBlock') delete rest.order;
   return rest;
 }
 

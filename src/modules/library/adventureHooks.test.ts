@@ -291,6 +291,18 @@ describe("a hook's book words, its may-suit line and its giver in words (PF7, #1
     expect(readStoredHook(hookEntry('sl-odd-suits')).suits).toBeUndefined();
   });
 
+  // Purpose: where two hooks have one id, the first is kept whole: its blocks of text and its may-suit line, never the
+  // skipped copy's.
+  it("keeps the first hook's text and suits when an id is repeated", () => {
+    const file = JSON.parse(sceneFixture) as { adventureHooks: Record<string, unknown>[] };
+    const first = { id: 'sl-twice', name: 'Twice told', text: { blocks: [{ p: 'The first telling.' }] }, suits: { blocks: [{ p: 'The first party.' }] }, pays: 'Thanks' };
+    file.adventureHooks = [first, { ...first, text: { blocks: [{ p: 'The second telling.' }] }, suits: 'The second party.' }];
+    const read = readPackJson(JSON.stringify(file));
+    if (!read.ok) throw new Error('the test pack should import');
+    const kept = read.pack.entries.filter((e) => e.kind === 'adventureHook');
+    expect(kept.map((e) => [e.data.text, e.data.suits])).toEqual([[first.text, first.suits]]);
+  });
+
   // Purpose: a hook's send carries its text and pays alone, never its may-suit line (hard rule 5), from the entry
   // as stored and from the hook as the GM reads it.
   it("never sends a hook's suits", () => {
