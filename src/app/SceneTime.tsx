@@ -78,6 +78,7 @@ import {
   type CheckReveal,
   type Reminder,
 } from '../modules/expedition/reminderPlay.ts';
+import { undoClockMove } from '../modules/expedition/clockUndo.ts';
 import { campaignDay, expeditionDay, minuteOfDay, sceneReading, stepsLeft } from '../modules/expedition/sceneReading.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
@@ -107,9 +108,7 @@ import {
   stepOfLine,
   fullRest,
   leaveBySafePaths,
-  latestClockMove,
   clockKey,
-  dayStartsAfter,
   loadScene,
   loadWhoWent,
   noteLine,
@@ -1460,9 +1459,10 @@ export function SceneTime({
   }
 
   /**
-   * Puts back the clock's newest move (the toast's Undo). `shown`: the advance's Undo shown at once (DC4, #887; DC1's
-   * `showUndo`), run as its `event.undo` once the queue is empty; its tap went back, nothing is undone. Gives back
-   * whether the clock went back, so the season's Undo after it reaches no earlier change (review B9).
+   * Puts back the clock's newest move (the toast's Undo) by the module's rules (`undoClockMove`). `shown`: the advance's
+   * Undo shown at once (DC4, #887; DC1's `showUndo`), run as its `event.undo` once the queue is empty; its tap went
+   * back, nothing is undone. Gives back whether the clock went back, so the season's Undo after it reaches no earlier
+   * change (review B9).
    */
   async function undoClock(shown: StoreChange | null = null): Promise<boolean> {
     if (shown) {
@@ -1472,44 +1472,40 @@ export function SceneTime({
         return false;
       }
     }
-    const eventId = await latestClockMove(db, campaign.id, user.id);
-    if (!eventId) {
-      const nothing = "Nothing to undo: the clock hasn't moved since it was last put back.";
-      dropUndo(shown, nothing);
-      show({ text: nothing });
-      return false;
-    }
-    // The travel days the move itself started go back with it (the same request, fix F86/F87). Those the card started
-    // after this move (its fallback, each in its own request) go back with it too, newest first, so
-    // the day before comes back as it was (its forced march too; gate walk, finding 1a). The clock goes back first, so
-    // the card never sees its day behind the clock and starts it again.
-    // Only the days the groups were moved on to; a first day (a new expedition, a group split off since) stays.
-    const starts = expedition ? await dayStartsAfter(db, campaign.id, expedition.id, eventId) : [];
-    // Shown at once, the Undo is answered like `actOn`'s commands: the Scene reloads in the answer's draw (#1194).
-    const { value: undone, answered } = await runAnswered(
-      (requestId) => runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId, authorUserId: user.id, ...(shown ? { shown } : {}) }, { requestId }),
-      () => setVersion((v) => v + 1),
-    );
-    dropUndo(shown, undone.ok ? null : undone.message);
-    const whose = (group: number) => (groupsInPlay.length > 1 ? `Group ${group}'s` : "the party's");
-    let travelRefused: string | null = starts === null ? "the day's travel stays: the travel days couldn't be read" : null;
-    // The travel days' Undos show nothing at once: no draw comes between their answers and the counts raised below.
-    const travelBack = undone.ok && (starts?.length ?? 0) > 0;
-    if (undone.ok) {
-      for (const start of starts ?? []) {
-        const back = await runCommand(registry, db, user, undoChange, { campaignId: campaign.id, eventId: start.eventId, authorUserId: null });
-        if (!back.ok) {
-          travelRefused = `${whose(start.group)} travel stays: ${back.message}`;
-          break;
+    // Shown at once, the Undo is answered like `actOn`'s commands: the Scene reloads in the answer's draw (#1194). The
+    // travel days' Undos show nothing at once: no draw comes between their answers and the counts raised below.
+    let raise = false;
+    const back = await undoClockMove({
+      db,
+      campaignId: campaign.id,
+      userId: user.id,
+      expeditionId: expedition?.id ?? null,
+      split: groupsInPlay.length > 1,
+      run: async ({ part, input }) => {
+        if (part === 'day') {
+          raise = true;
+          return runCommand(registry, db, user, undoChange, input);
         }
-      }
-    }
-    if (!answered || travelBack) {
+        const { value: undone, answered } = await runAnswered(
+          (requestId) => runCommand(registry, db, user, undoChange, { ...input, ...(shown ? { shown } : {}) }, { requestId }),
+          () => setVersion((v) => v + 1),
+        );
+        dropUndo(shown, undone.ok ? null : undone.message);
+        raise = !answered;
+        return undone;
+      },
+    });
+    if (raise) {
       setVersion((v) => v + 1);
       logChanged();
     }
-    if (!undone.ok) {
-      show({ text: undone.message, error: true });
+    if (back.result === 'nothing') {
+      dropUndo(shown, back.words);
+      show({ text: back.words });
+      return false;
+    }
+    if (back.result === 'refused') {
+      show({ text: back.words, error: true });
       return false;
     }
     // What that move brought comes off the card again (read now: the card's update runs after the ref is cleared).
@@ -1525,7 +1521,7 @@ export function SceneTime({
     setEndedLines((e) => (e ? { ...e, lines: [] } : e));
     setNotes('');
     // The clock going back says itself on the band (92-T); only a travel day that stays is said.
-    if (travelRefused) show({ text: `Put the clock back, but ${travelRefused}`, error: true });
+    if (back.words) show({ text: back.words, error: true });
     return true;
   }
 
