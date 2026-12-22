@@ -128,7 +128,9 @@ PR #1724, merged to `main` 2026-12-22 as 812989b7. No migration, and nothing a p
 |---|---|---|
 | SA1: "One test file runs the whole Scene" | Four test files, split by kind of step, with shared helpers | `src/app/sceneAdvance*.test.tsx`; `src/testing/stepRecorder.ts`, `stepScene.tsx`, `stepWorlds.ts` |
 | SA2: the callback gives the first toast's words | It gives the Undo beside them, and runs with no words for a step that shows nothing at the tap: the early Undo needs the chain before the step ends | `src/modules/expedition/stepAdvance.ts:173`, `a.sending(shownHeading === null ? null : firstWords(a.season, shownHeading), undo)` |
-| SA2: "the list of refusal words" is handed in | One text is handed in, for a clock or a step that is not read. A command's own refusal comes back with no words: the Scene's command runner says why | `src/modules/expedition/stepAdvance.ts:69`, `stepUnread: string`; `:174`, `return { result: 'refused', words: null }` |
+| SA2: "the list of refusal words" is handed in | One text is handed in, for a clock, an expedition or a step that is not read. A command's own refusal comes back with no words: the Scene's command runner says why | `src/modules/expedition/stepAdvance.ts:69`, `stepUnread: string`; `:174`, `return { result: 'refused', words: null }` |
 | SA2: three things are handed in | The screen also hands in `checkEngine` and `heading`. The night rule for a Move on's own check stays in the screen, inside `checkEngine`, so a new caller of the step brings both | `src/modules/expedition/stepAdvance.ts:106`, `:114` |
+| SA5: "Cases that test what is drawn stay" | The case "An advance from an old copy of the clock…" tested a rule and a drawing. Its drawing part is not kept: the map of effects checks the same words and the same band | `src/app/sceneAdvance*.test.tsx` |
+| Order: SA2, then SA3 | SA3 (#1639) was built before SA2 (#1640) | |
 
 **Open after this loop:** #1736, one check and not two after the party changes its way of exploring (Francis, 2026-12-22); it needs a picture first and is built with the new Scene. Two older faults, unchanged here: #1706 and #1707.
