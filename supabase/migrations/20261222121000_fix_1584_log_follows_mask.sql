@@ -17,7 +17,10 @@
 --      same security settings and grants; nothing else differs. private.log_pack_update is unchanged.
 --   5. Lines already stored that name a masked item, a secret condition or a patch players may not read (#1635, #1719)
 --      become the GM's, and so do the lines of a homebrew condition with a secret part (#1722) and of a homebrew patch
---      players may not read (#1723): public.events.audience only, no value removed.
+--      players may not read (#1723): public.events.audience only, no value removed. So do an Update's lines that name
+--      something its pack no longer holds under that name, harmless ones too (review of PR 1629, F1).
+--   6. private.patch_names_unknown_condition (new): a patch that outlives the condition it names is the GM's to read about,
+--      as nothing is left to tell whether that condition was secret (#1725; review of PR 1629, F3).
 -- "For sale" is read as before, on the row as it is now: an item put on sale is still announced.
 -- Drops, renames and deletes no data; no table, column, read rule or existing grant changes.
 
@@ -118,7 +121,35 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function private.item_line_masked(jsonb, jsonb) from public, anon, authenticated;
 
--- As in 20261111110000_fix_hidden_data_cache_and_patches.sql, plus: an item masked before the change or now is the GM's.
+-- Whether a patch names, by id, a condition that is in neither its own pack nor any pack used beside it, old ids
+-- (`replaces`) included. Such a condition may have been secret, and only its entry could say so. Not asked of a patch an
+-- Update adds.
+create function private.patch_names_unknown_condition(patch_pack uuid, patch jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(patch -> 'match' ->> 'kind' = 'condition' and exists (
+    select 1 from unnest(private.patch_ids(patch)) i(id)
+    where not exists (
+      select 1
+      from (
+        select patch_pack as pack_id
+        union
+        select other.pack_id
+        from public.campaign_packs mine
+        join public.campaign_packs other on other.campaign_id = mine.campaign_id
+        where mine.pack_id = patch_pack
+      ) alongside
+      join public.library_entries c on c.pack_id = alongside.pack_id and c.kind = 'condition'
+      left join public.library_entry_secrets s on s.id = c.id
+      where c.pack_entry_id = i.id or i.id = any (private.replaces_of(c.data || coalesce(s.data, '{}'::jsonb)))
+    )
+  ), false);
+$$;
+-- import_pack runs as the person updating and calls it, as private.unidentified_where_used above.
+revoke execute on function private.patch_names_unknown_condition(uuid, jsonb) from public, anon;
+grant execute on function private.patch_names_unknown_condition(uuid, jsonb) to authenticated, service_role;
+
+-- As in 20261111110000_fix_hidden_data_cache_and_patches.sql, plus: an item masked before the change or now is the GM's,
+-- and so is a patch that names a condition no longer there (#1725).
 -- An item's sale stays read on the row as it is now (an item put on sale is announced).
 create or replace function private.log_audience_library_entries(old_row jsonb, new_row jsonb, out who_sees text, out owner uuid)
 language sql stable set search_path = '' as $$
@@ -127,7 +158,8 @@ language sql stable set search_path = '' as $$
       select 1 from (values (old_row), (new_row)) v(r)
       where v.r is not null
         and (not private.player_facing_entry(v.r ->> 'kind', v.r -> 'data')
-          or (v.r ->> 'kind' = 'patch' and not private.patch_open_to_all((v.r ->> 'pack_id')::uuid, v.r -> 'data'))))
+          or (v.r ->> 'kind' = 'patch' and (not private.patch_open_to_all((v.r ->> 'pack_id')::uuid, v.r -> 'data')
+            or private.patch_names_unknown_condition((v.r ->> 'pack_id')::uuid, v.r -> 'data')))))
       then 'gm'
     when r ->> 'kind' = 'item' and not private.for_sale(r -> 'data') then 'gm'
     when r ->> 'kind' = 'item' and private.item_line_masked(old_row, new_row) then 'gm'
@@ -139,7 +171,9 @@ $$;
 -- 4. The Update --------------------------------------------------------------------------------------------------------
 
 -- As in 20261203220000_update_at_scale_382_refresh_places.sql, plus: whether players may be told of an item or a patch
--- is asked before anything is written and again after, and must be yes both times.
+-- is asked before anything is written and again after, and must be yes both times. A patch whose condition an earlier
+-- Update removed is the GM's when this one removes it (asked before the write, so a condition that goes with its patch
+-- still answers for itself) or changes it (asked after, so one that comes with the change does).
 create or replace function public.import_pack(meta jsonb, entries jsonb, replace_pack_id uuid default null) returns uuid
 language plpgsql security invoker set search_path = '' as $$
 declare
@@ -203,6 +237,7 @@ begin
           when not private.player_facing_entry(c.kind, c.visible) then false
           when c.kind = 'item' then private.for_sale(c.visible) and not private.is_masked(c.whole, unidentified)
           when c.kind = 'patch' then private.patch_open_to_all(replace_pack_id, c.whole)
+            and not private.patch_names_unknown_condition(replace_pack_id, c.whole)
           else true
         end,
         'removed', null::jsonb, c.whole
@@ -267,7 +302,8 @@ begin
       select x.name, x.at, x.what, x.for_players and case x.kind
           when 'item' then not private.is_masked(x.now_data, unidentified) and not private.is_masked(x.was_data, unidentified)
           when 'patch' then case when x.what = 'removed' then not private.patch_hides_target_field(pack, x.was_data)
-            else private.patch_open_to_all(pack, x.now_data) end
+            else private.patch_open_to_all(pack, x.now_data)
+              and not (x.what = 'changed' and private.patch_names_unknown_condition(pack, x.now_data)) end
           else true
         end as for_players
       from jsonb_to_recordset(seen) as x(kind text, name text, at bigint, what text, for_players boolean, now_data jsonb, was_data jsonb)
@@ -388,7 +424,7 @@ where e.target_table = 'library_entries' and e.audience <> 'gm' and e.campaign_i
 
 -- A pack Update's players' line becomes the GM's, whole, when it names an item of its pack that is masked. The pack is
 -- the one the line's link still points to, or one of the same name and the same owner (a pack taken off a campaign and put
--- back has a new link). An item no longer in the pack under that name can't be recognised: its line stays as it is.
+-- back has a new link). A line that names something no longer in the pack is the next statement's.
 -- realtime-ok: as above, and only the Update lines that name a masked item change, at most one per Update and campaign.
 with named as (
   select e.id, e.campaign_id, e.after, cp.pack_id
@@ -412,13 +448,39 @@ where e.id in (
   where private.is_masked(private.entry_whole(x.id), c.ids)
 );
 
+-- A pack Update's players' line becomes the GM's, whole, when it names something its pack no longer holds under that name:
+-- removed or renamed since, or the pack itself gone (review of PR 1629, F1). A line holds names only, so nothing is left
+-- to tell whether that thing was hidden: an unsure line is closed, as for a homebrew item above. This also hides harmless
+-- old lines from players; the GM still reads them. The pack is found as above.
+-- realtime-ok: as above, and only the Update lines that name something no longer in their pack change, once each.
+with told as (
+  select e.id, e.after, e.actor_user_id, e.target_id from public.events e
+  where e.target_table = 'campaign_packs' and e.type = 'library.update' and e.audience <> 'gm'
+), found as (
+  select t.id, cp.pack_id from told t join public.campaign_packs cp on cp.id = t.target_id
+  union
+  select t.id, p.id from told t join public.packs p on p.name = t.after ->> 'pack_name' and p.owner_user_id = t.actor_user_id
+)
+update public.events e set audience = 'gm'
+where e.id in (
+  select t.id
+  from told t
+  cross join lateral jsonb_array_elements_text(
+    case when jsonb_typeof(t.after -> 'added') = 'array' then t.after -> 'added' else '[]'::jsonb end
+    || case when jsonb_typeof(t.after -> 'changed') = 'array' then t.after -> 'changed' else '[]'::jsonb end
+    || case when jsonb_typeof(t.after -> 'removed') = 'array' then t.after -> 'removed' else '[]'::jsonb end) n(name)
+  where not exists (
+    select 1 from found f join public.library_entries x on x.pack_id = f.pack_id and x.name = n.name where f.id = t.id)
+);
+
 -- The same for a pack Update's players' line that names a secret condition (stored before #968), or a patch players may
 -- not read, as a patch's name holds the ids it reaches: one on a secret condition (#1635), on a masked item's untold part
--- or on a field its entry keeps hidden (#1719). The pack is found as above. Each entry is judged by the questions a new
--- Update asks (private.player_facing_entry, private.patch_hides_target_field), old ids of the target included. The
--- second finds a masked item only through a campaign's link to its pack, so for a pack no campaign uses any more the
--- masked items of that pack are asked about here, under the categories of the campaign whose line it is. An entry no longer
--- in the pack under that name can't be recognised: its line stays as it is.
+-- or on a field its entry keeps hidden (#1719), or on an item not for sale (review of PR 1629, F2). The pack is found as
+-- above. Each entry is judged by the questions a new Update asks (private.player_facing_entry,
+-- private.patch_open_to_all), old ids of the target included. For a pack no campaign uses any more, the second closes
+-- every patch that names an item by id, as nothing says it is for sale; but it finds a masked item only through a
+-- campaign's link to its pack, so for a patch by category the masked items of that pack are asked about here, under the
+-- categories of the campaign whose line it is. A name its pack no longer holds is the statement above's.
 -- realtime-ok: as above, and only the Update lines that name such a condition or patch change, at most one per Update and campaign.
 with named as (
   select e.id, e.campaign_id, e.after, cp.pack_id
@@ -447,12 +509,12 @@ with named as (
   select x.pack_id, x.name from entries x
   where case
     when not private.player_facing_entry(x.kind, x.whole) then true
-    when x.kind = 'patch' then private.patch_hides_target_field(x.pack_id, x.whole)
+    when x.kind = 'patch' then not private.patch_open_to_all(x.pack_id, x.whole)
       or (x.whole -> 'match' ->> 'kind' = 'item' and exists (
         select 1 from unlinked u
         where u.pack_id = x.pack_id
           and (u.pack_entry_id = any (private.patch_ids(x.whole))
-            or (cardinality(private.patch_ids(x.whole)) = 0 and u.whole ->> 'category' = btrim(x.whole -> 'match' ->> 'category')))
+            or (cardinality(private.patch_ids(x.whole)) = 0 and u.whole ->> 'category' = private.stock_trim(x.whole -> 'match' ->> 'category')))
           and private.patch_touches_face(x.whole, u.whole)))
     else false
   end

@@ -14,6 +14,8 @@
 //   - With no note of the state before, or one that can't be read, the line is the GM's.
 //   - As a player, allowed: a plain item's save, change and delete are announced, and so is an item put on sale, and an
 //     item its own `startsUnidentified: false` opens in a category marked unidentified.
+//   - As a player, not allowed: the log line of a patch deleted after the secret condition it names (#1725); a patch
+//     deleted while its open condition is still there is announced.
 //   Pack Updates
 //   - As a player, not allowed: the players' line names no masked item an Update adds, changes or removes; the GM's line
 //     names them all.
@@ -21,7 +23,9 @@
 //   - A pack two campaigns use: an item masked in one of them is named in neither campaign's players' line.
 //   - As a player, allowed: plain items an Update adds, changes and removes are announced.
 //   - #1232: a patch arriving with the secret condition it names is the GM's; one on an open condition is announced, and
-//     so is a patch removed together with the plain item it names.
+//     so is a patch removed together with the plain item it names, or with the open condition it names.
+//   - As a player, not allowed: the players' line of an Update that removes, or changes, a patch whose secret condition an
+//     earlier Update removed.
 //   Deletions
 //   - A campaign with masked and plain homebrew is still deleted whole, its homebrew pack with it (the only way that
 //     pack goes); so is a pack in use.
@@ -216,6 +220,28 @@ describe('homebrew: a masked item’s log lines are the GM’s', () => {
     await drop('openpin');
     expect((await linesHolding(world.playerA, 'Openpin')).map((line) => line.type)).toEqual(['homebrew.save', 'homebrew.save', 'homebrew.delete']);
   });
+
+  /** Saves a homebrew condition, and a patch that names it by its id. */
+  async function saveConditionAndPatch(id: string, more: Fields = {}) {
+    const entry = (kind: 'condition' | 'patch', data: Fields) => ok(as(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind, data }));
+    await entry('condition', { id, name: `The ${id}`, ...more });
+    await entry('patch', { id: `mark-of-${id}`, name: 'A mark', match: { kind: 'condition', ids: [id] }, change: { icon: '☽' } });
+  }
+  const dropEntry = (kind: 'condition' | 'patch', packEntryId: string) => ok(as(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind, packEntryId }));
+
+  it('#1725:a patch deleted after the secret condition it names', async () => {
+    await saveConditionAndPatch('fen-mourning', { appearsAs: 'Restless', gmOnly: ['name'] });
+    await dropEntry('condition', 'fen-mourning');
+    await dropEntry('patch', 'mark-of-fen-mourning');
+    expect((await linesHolding(world.gm, 'fen-mourning')).map((line) => line.type)).toEqual(['homebrew.save', 'homebrew.save', 'homebrew.delete', 'homebrew.delete']);
+    expect(await playerReads('fen-mourning')).toEqual([]);
+  });
+
+  it('a patch deleted while the open condition it names is still there is announced', async () => {
+    await saveConditionAndPatch('reed-damp');
+    await dropEntry('patch', 'mark-of-reed-damp');
+    expect((await linesHolding(world.playerA, 'mark-of-reed-damp')).map((line) => line.type)).toEqual(['homebrew.save', 'homebrew.delete']);
+  });
 });
 
 // ---- Pack Updates ----------------------------------------------------------------------------------------------------
@@ -341,6 +367,37 @@ describe('a pack Update: the players’ line names no masked item', () => {
     const patch = { id: 'hook-weight', match: { kind: 'item', ids: ['reed-hook'] }, change: { weightCoin: 3 } };
     await updated('Pack unhooked', { items: [rope, hook], patches: [patch] }, { items: [rope] });
     expect(JSON.stringify((await updateNames('Pack unhooked', 'all')).removed)).toContain('item reed-hook');
+  });
+
+  it('a patch removed together with the open condition it names is announced to players', async () => {
+    const rope = { id: 'rope', name: 'Reed rope', category: 'trinket' };
+    const patch = { id: 'chill-mark', match: { kind: 'condition', ids: ['reed-chill'] }, change: { icon: '☂' } };
+    await updated('Pack thawed', { items: [rope], conditions: [{ id: 'reed-chill', name: 'Reed chill' }], patches: [patch] }, { items: [rope] });
+    expect(JSON.stringify((await updateNames('Pack thawed', 'all')).removed)).toContain('condition reed-chill');
+  });
+
+  /** A pack whose patch names a secret condition; its second version drops the condition, its third is `last`. */
+  async function patchOutlives(name: string, id: string, last: (patch: Fields) => Fields) {
+    const rope = { id: 'rope', name: 'Reed rope', category: 'trinket' };
+    const patch = { id: 'outliving-mark', match: { kind: 'condition', ids: [id] }, change: { icon: '☽' } };
+    const packId = await updated(
+      name,
+      { items: [rope], conditions: [{ id, name: `The ${id}`, appearsAs: 'Restless', gmOnly: ['name'] }], patches: [patch] },
+      { items: [rope], patches: [patch] },
+    );
+    await ok(as(world.gm, updatePack, { packId, ownerUserId: world.gm.id, pack: packOf(name, '3', { items: [rope], ...last(patch) }) }));
+  }
+
+  it('#1629-F3:a patch an Update removes after an earlier Update removed the secret condition it names', async () => {
+    await patchOutlives('Pack outlived', 'mire-weeping', () => ({}));
+    expect(await playerReads('mire-weeping')).toEqual([]);
+    expect(JSON.stringify((await updateNames('Pack outlived', 'gm')).removed)).toContain('condition mire-weeping');
+  });
+
+  it('#1629-F3:a patch an Update changes after an earlier Update removed the secret condition it names', async () => {
+    await patchOutlives('Pack altered', 'peat-weeping', (patch) => ({ patches: [{ ...patch, change: { icon: '☂' } }] }));
+    expect(await playerReads('peat-weeping')).toEqual([]);
+    expect(JSON.stringify((await updateNames('Pack altered', 'gm')).changed)).toContain('condition peat-weeping');
   });
 });
 
