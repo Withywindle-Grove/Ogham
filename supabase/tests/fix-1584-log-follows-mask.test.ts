@@ -108,27 +108,27 @@ async function saveChangeDelete(word: string, masked: Fields) {
 }
 
 describe('homebrew: a masked item’s log lines are the GM’s', () => {
-  it.fails('#1584:a cursed item in a plain category', async () => {
+  it('#1584:a cursed item in a plain category', async () => {
     await saveChangeDelete('mirecurse', { cursed: true });
   });
 
-  it.fails('#1584:a cursed item whose pack hides the curse', async () => {
+  it('#1584:a cursed item whose pack hides the curse', async () => {
     await saveChangeDelete('hiddencurse', { cursed: true, gmOnly: ['cursed'] });
   });
 
-  it.fails('#1584:an item with a negative magic bonus', async () => {
+  it('#1584:an item with a negative magic bonus', async () => {
     await saveChangeDelete('dullbonus', { weapon: { damage: '1d4', magicBonus: -1 } });
   });
 
-  it.fails('#1584:an item masked only by startsUnidentified', async () => {
+  it('#1584:an item masked only by startsUnidentified', async () => {
     await saveChangeDelete('ashflag', { startsUnidentified: true });
   });
 
-  it.fails('#1584:an item masked only by its category', async () => {
+  it('#1584:an item masked only by its category', async () => {
     await saveChangeDelete('oddkind', { category: 'oddment' });
   });
 
-  it.fails('#1584:the save that opens an item masked only by startsUnidentified', async () => {
+  it('#1584:the save that opens an item masked only by startsUnidentified', async () => {
     await save({ id: 'opened-orb', name: 'Orb of fenlight', category: 'trinket', description: 'Its fenlight shows the drowned.', startsUnidentified: true });
     await save({ id: 'opened-orb', name: 'Glass orb', category: 'trinket', description: 'Plain glass.' });
     expect(await playerReads('fenlight')).toEqual([]);
@@ -138,14 +138,14 @@ describe('homebrew: a masked item’s log lines are the GM’s', () => {
     expect(await playerReads('Plain clear glass')).not.toEqual([]);
   });
 
-  it.fails('#1584:the save that masks a plain item', async () => {
+  it('#1584:the save that masks a plain item', async () => {
     await save({ id: 'closed-bell', name: 'Tin bell', category: 'trinket', description: 'A tin bell.' });
     await save({ id: 'closed-bell', name: 'Bell of gravecall', category: 'trinket', description: 'Its gravecall wakes the barrow.', startsUnidentified: true });
     expect(await playerReads('gravecall')).toEqual([]);
     expect(await linesHolding(world.gm, 'gravecall')).toHaveLength(1);
   });
 
-  it.fails('#1584:the Undo of a save that opened an item', async () => {
+  it('#1584:the Undo of a save that opened an item', async () => {
     await save({ id: 'undone-comb', name: 'Comb of eelsong', category: 'trinket', description: 'Its eelsong drowns the vain.', startsUnidentified: true });
     await save({ id: 'undone-comb', name: 'Bone comb', category: 'trinket', description: 'A bone comb.', startsUnidentified: false });
     const opening = (await linesHolding(world.gm, 'eelsong')).at(-1)!;
@@ -154,7 +154,7 @@ describe('homebrew: a masked item’s log lines are the GM’s', () => {
     expect(await linesHolding(world.gm, 'eelsong')).toHaveLength(3);
   });
 
-  it.fails('#1584:several entries deleted in one statement, each line by its own entry', async () => {
+  it('#1584:several entries deleted in one statement, each line by its own entry', async () => {
     await save({ id: 'heap-1', name: 'Ring of heapdusk', category: 'trinket', startsUnidentified: true });
     await save({ id: 'heap-2', name: 'Heapdawn hook', category: 'trinket' });
     await save({ id: 'heap-3', name: 'Mask of heapdusk', category: 'trinket', startsUnidentified: true });
@@ -166,7 +166,7 @@ describe('homebrew: a masked item’s log lines are the GM’s', () => {
     expect(await linesHolding(world.playerA, 'Heapdawn')).toHaveLength(2);
   });
 
-  it.fails('#1584:an entry opened, then changed again, in one transaction', async () => {
+  it('#1584:an entry opened, then changed again, in one transaction', async () => {
     await save({ id: 'twice-key', name: 'Key of twicelock', category: 'trinket', description: 'Its twicelock opens graves.', startsUnidentified: true });
     const id = await entryId('twice-key');
     runSql(
@@ -180,7 +180,7 @@ describe('homebrew: a masked item’s log lines are the GM’s', () => {
     expect((await linesHolding(world.gm, id)).map((line) => line.audience)).toEqual(['gm', 'gm', 'gm']);
   });
 
-  it.fails('#1584:no note of the state before, or one that cannot be read, makes the line the GM’s', async () => {
+  it('#1584:no note of the state before, or one that cannot be read, makes the line the GM’s', async () => {
     await save({ id: 'noteless-cup', name: 'Clay cup', category: 'trinket' });
     const id = await entryId('noteless-cup');
     for (const note of ['', 'not a note']) {
@@ -251,30 +251,30 @@ async function updateMasked(word: string, masked: Fields) {
 }
 
 describe('a pack Update: the players’ line names no masked item', () => {
-  it.fails('#1584:cursed items added, changed and removed', async () => {
+  it('#1584:cursed items added, changed and removed', async () => {
     await updateMasked('updcurse', { cursed: true });
   });
 
-  it.fails('#1584:items with a negative magic bonus added, changed and removed', async () => {
+  it('#1584:items with a negative magic bonus added, changed and removed', async () => {
     await updateMasked('updbonus', { weapon: { damage: '1d4', magicBonus: -1 } });
   });
 
-  it.fails('#1584:items masked only by startsUnidentified added, changed and removed', async () => {
+  it('#1584:items masked only by startsUnidentified added, changed and removed', async () => {
     await updateMasked('updflag', { startsUnidentified: true });
   });
 
-  it.fails('#1584:items masked only by their category added, changed and removed', async () => {
+  it('#1584:items masked only by their category added, changed and removed', async () => {
     await updateMasked('updkind', { category: 'oddment' });
   });
 
-  it.fails('#1584:an Update that opens an item masked only by startsUnidentified', async () => {
+  it('#1584:an Update that opens an item masked only by startsUnidentified', async () => {
     const orb = { id: 'orb', name: 'Orb of updopen', category: 'trinket' };
     await updated('Pack opened', { items: [{ ...orb, startsUnidentified: true }] }, { items: [{ ...orb, weightCoin: 2 }] });
     expect(await playerReads('updopen')).toEqual([]);
     expect(await updateNames('Pack opened', 'gm')).toEqual({ added: [], changed: ['Orb of updopen'], removed: [] });
   });
 
-  it.fails('#1584:a category the Update itself marks unidentified', async () => {
+  it('#1584:a category the Update itself marks unidentified', async () => {
     const charm = { id: 'charm', name: 'Charm of newmark', category: 'newmark-charm' };
     await updated(
       'Pack marking',
@@ -285,7 +285,7 @@ describe('a pack Update: the players’ line names no masked item', () => {
     expect(await updateNames('Pack marking', 'gm')).toMatchObject({ added: ['Second charm of newmark'], changed: ['Charm of newmark'] });
   });
 
-  it.fails('#1584:a category the Update itself stops marking unidentified', async () => {
+  it('#1584:a category the Update itself stops marking unidentified', async () => {
     const charm = { id: 'charm', name: 'Charm of oldmark', category: 'oldmark-charm' };
     await updated(
       'Pack unmarking',
@@ -296,7 +296,7 @@ describe('a pack Update: the players’ line names no masked item', () => {
     expect(await updateNames('Pack unmarking', 'gm')).toMatchObject({ changed: ['Charm of oldmark'], removed: ['Second charm of oldmark'] });
   });
 
-  it.fails('#1584:an item masked in another campaign that uses the pack', async () => {
+  it('#1584:an item masked in another campaign that uses the pack', async () => {
     const marks = await ok(as(world.gm, importPack, { pack: packOf('Barrow rules', '1', { rulesSets: [rulesMarking('barrow-rules', { 'barrow-charm': true })] }) }));
     await ok(as(world.gm, attachPack, { campaignId: world.otherCampaignId, packId: marks }));
     const charm = { id: 'charm', name: 'Charm of twocamps', category: 'barrow-charm' };
@@ -316,7 +316,7 @@ describe('a pack Update: the players’ line names no masked item', () => {
     expect(await playerReads('Added plainpack')).toHaveLength(2);
   });
 
-  it.fails('#1232:a patch arriving with the secret condition it names is the GM’s, and so is its removal', async () => {
+  it('#1232:a patch arriving with the secret condition it names is the GM’s, and so is its removal', async () => {
     const rope = { id: 'rope', name: 'Reed rope', category: 'trinket' };
     const dread = { id: 'bog-dread', name: 'Bog dread', appearsAs: 'Restless', gmOnly: ['name'] };
     const patch = { id: 'dread-mark', match: { kind: 'condition', ids: ['bog-dread'] }, change: { icon: '☽' } };
