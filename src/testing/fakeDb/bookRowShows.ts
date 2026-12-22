@@ -4,6 +4,7 @@
 // table, src/testing/bookRowCases.ts. The copies, checked by the function-lineage check:
 // mirrors: private.book_block from 20261223010000_m1_1657_place_rows_shown.sql
 // mirrors: private.place_row_words from 20261223010000_m1_1657_place_rows_shown.sql
+// mirrors: private.put_place_rows_aside from 20261223010000_m1_1657_place_rows_shown.sql
 // mirrors: private.carry_place_rows from 20261223010000_m1_1657_place_rows_shown.sql
 // mirrors: public.show_place_row from 20261223010000_m1_1657_place_rows_shown.sql
 // mirrors: public.scene_place_rows from 20261223010000_m1_1657_place_rows_shown.sql
@@ -148,11 +149,26 @@ const live = (s: Row) => !s.undone && !s.replaced;
 export const liveShow = (tables: BookRowTables, place: Row, group: number, rowId: string, tapped: number | null): Row | undefined =>
   tables.place_row_shows.find((s) => s.place_id === place.id && Number(s.group_number) === group && s.row_id === rowId && (s.table_row ?? null) === tapped && live(s));
 
-/** private.carry_place_rows: the first character into an empty group brings their old group's record along. */
-export function carryBookRows(tables: BookRowTables, campaign: unknown, from: number, to: number, newId: () => string): void {
-  const mine = (group: number) => tables.place_row_shows.filter((s) => s.campaign_id === campaign && Number(s.group_number) === group && live(s));
-  for (const s of mine(to)) s.replaced = true;
-  tables.place_row_shows.push(...mine(from).map((s) => ({ ...structuredClone(s), id: newId(), group_number: to, carried: true })));
+/** A moment as the stand-in tells it for these rows: the log's newest line number, so a row and a line can be set side by side. */
+export const rowMoment = (seq: number): string => new Date(seq).toISOString();
+
+/** private.put_place_rows_aside: whoever has the group number next may be others. */
+export function putBookRowsAside(tables: BookRowTables, campaign: unknown, group: number, now: number): void {
+  for (const s of tables.place_row_shows) if (s.campaign_id === campaign && Number(s.group_number) === group && live(s)) Object.assign(s, { replaced: true, replaced_at: rowMoment(now) });
+}
+
+/**
+ * private.carry_place_rows: the first character into an empty group brings their old group's record along; on an Undo
+ * of a move (`backTo`, the line's number) the group gets its own record as it stood then.
+ */
+export function carryBookRows(tables: BookRowTables, campaign: unknown, from: number, to: number, now: number, backTo: number | null, newId: () => string): void {
+  putBookRowsAside(tables, campaign, to, now);
+  const start = tables.place_row_shows.filter((s) => {
+    if (s.campaign_id !== campaign || s.undone) return false;
+    if (backTo === null) return Number(s.group_number) === from && live(s);
+    return Number(s.group_number) === to && String(s.created_at) < rowMoment(backTo) && s.replaced === true && String(s.replaced_at) >= rowMoment(backTo);
+  });
+  tables.place_row_shows.push(...start.map((s) => ({ ...structuredClone(s), id: newId(), group_number: to, carried: true, created_at: rowMoment(now), replaced: false, replaced_at: null })));
 }
 
 /** public.scene_place_rows, for the groups the reader is in. */

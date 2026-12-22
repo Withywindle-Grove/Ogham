@@ -2,8 +2,8 @@
 // rule 5). The first scenario is the leak: a player reads the Scene, the store and the log, and finds no unshown word
 // and no sign that other rows exist, and a player of the other group finds nothing of this group's. The rest: what each
 // kind of row gives (the case table, src/testing/bookRowCases.ts), words kept past a pack update, the record a hide
-// leaves and an Undo takes back, a place in a town, and a group made from another. The pack is imported by the GM through
-// the app; every name is invented.
+// leaves and an Undo takes back, a place in a town, a group made from another, and an Undo of a move. The pack is
+// imported by the GM through the app; every name is invented.
 import { expect } from 'vitest';
 import { chooseGroup, joinUp } from '../../modules/expedition/groupPlay.ts';
 import { hideBookRow, loadBookRowEyes, loadShownBookRows, showBookRow, type BookRowInput, type ShownBookPlace } from '../../modules/expedition/bookRowShows.ts';
@@ -241,6 +241,44 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', hideBookRow, m.row('wheel'));
       expect(await ctx.as('playerA', chooseGroup, { character: whoOf(m.wren), group: null }), `the number is used again (${ctx.side})`).toBe(two);
       expect(await own('playerA'), `nothing of the earlier group's (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    says: "an Undo of a move gives each group its own record back as it stood, never what others were shown under that number since; and a newcomer to a number everyone has left reads nothing of it",
+    mirrors: mirrors('private.carry_place_rows, private.clear_place_rows'),
+    async run(ctx) {
+      const m = await atTheMill(ctx);
+      const WHEEL = 'The wheel turns against the stream.';
+      const CELLAR = 'A drowned bell rings below.';
+      const both = async () => [words(await reads(ctx, 'playerA', m)), words(await reads(ctx, 'playerB', m))];
+      const undoMove = async (of: CharacterHandle, type: string) => {
+        const [member] = await ctx.stored('party_group_members', { actor_id: of.id });
+        await ctx.undo('gm', { campaignId: m.campaign.id, eventId: await newestLine(ctx, { campaignId: m.campaign.id, table: 'party_group_members', id: String(member!.id) }, type) });
+      };
+      await ctx.as('gm', showBookRow, m.row('wheel'));
+      const two = await ctx.as('playerB', chooseGroup, { character: whoOf(m.ash), group: null });
+      await ctx.build.visit(m.mill, { group_number: two });
+      await ctx.as('gm', showBookRow, m.row('cellar', { group: two }));
+
+      // Ash's group joins the party, and the Join up is undone.
+      await ctx.as('gm', joinUp, { campaignId: m.campaign.id, together: true, from: two, into: 1 });
+      expect(await both(), `joined up (${ctx.side})`).toEqual([[WHEEL], [WHEEL]]);
+      await undoMove(m.ash, 'party.joinUp');
+      expect(await both(), `the Join up undone (${ctx.side})`).toEqual([[WHEEL], [WHEEL, CELLAR]]);
+
+      // Joined up again. Wren takes the number for a while and is shown the arrival; both moves are undone.
+      await ctx.as('gm', joinUp, { campaignId: m.campaign.id, together: true, from: two, into: 1 });
+      expect(await ctx.as('playerA', chooseGroup, { character: whoOf(m.wren), group: null }), `the number is used again (${ctx.side})`).toBe(two);
+      await ctx.as('gm', showBookRow, m.row('arrive', { group: two }));
+      await undoMove(m.wren, 'party.chooseGroup');
+      await undoMove(m.ash, 'party.joinUp');
+      expect(await both(), `Ash never reads what Wren was shown there (${ctx.side})`).toEqual([[WHEEL], [WHEEL, CELLAR]]);
+
+      // Wren leaves the party's number empty; Player B's new character starts in it.
+      await ctx.as('gm', showBookRow, m.row('arrive'));
+      await ctx.as('playerA', chooseGroup, { character: whoOf(m.wren), group: null });
+      await ctx.build.character(m.campaign, { owner: 'playerB', name: 'Moss of the Eel Weir' });
+      expect(words(await reads(ctx, 'playerB', m)), `a newcomer to an emptied number (${ctx.side})`).toEqual([WHEEL, CELLAR]);
     },
   },
 ];

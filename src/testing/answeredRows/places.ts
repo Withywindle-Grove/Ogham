@@ -89,7 +89,7 @@ const bookRowShown = (w: RowWorld, shown: boolean) => {
   const input = atTheLockHouse(w);
   w.fake.tables.place_row_shows.push({
     id: 'row-show-gauge', campaign_id: w.campaignId, place_id: 'place-lock', group_number: 1, row_id: 'gauge', table_row: null, words: { blocks: [{ p: 'The gauge is painted over.' }] },
-    book_order: 1, shown, shown_at: AT, undone: false, replaced: false, carried: false, created_by: w.gm.id,
+    book_order: 1, shown, shown_at: AT, undone: false, replaced: false, replaced_at: null, carried: false, created_by: w.gm.id,
   });
   return input;
 };

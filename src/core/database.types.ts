@@ -4495,6 +4495,7 @@ export type Database = {
           id: string
           place_id: string
           replaced: boolean
+          replaced_at: string | null
           row_id: string
           shown: boolean
           shown_at: string
@@ -4513,6 +4514,7 @@ export type Database = {
           id?: string
           place_id: string
           replaced?: boolean
+          replaced_at?: string | null
           row_id: string
           shown?: boolean
           shown_at?: string
@@ -4531,6 +4533,7 @@ export type Database = {
           id?: string
           place_id?: string
           replaced?: boolean
+          replaced_at?: string | null
           row_id?: string
           shown?: boolean
           shown_at?: string

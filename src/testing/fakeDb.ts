@@ -19,7 +19,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
-import { beenThere, carryBookRows, liveShow, rowWords, shownBookRows } from './fakeDb/bookRowShows.ts';
+import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWords, shownBookRows } from './fakeDb/bookRowShows.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, inGroupThen, revealedEvent } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
@@ -618,7 +618,7 @@ export function createFakeDb(): FakeWorld {
       created_at: new Date().toISOString(),
     };
     tables.events.push(event);
-    if (table === 'party_group_members' && before && after) carryIntoGroup(after, Number(before.group_number));
+    if (table === 'party_group_members' && before && after) carryIntoGroup(after, Number(before.group_number), reverting ? Number(reverting.seq) : null);
     for (const watcher of watchers) {
       // Like the database's private.tick_place_rule_switch (dec-7 piece 3): a switch on a place's rule ticks every
       // group's signal, so players' screens read again though the line itself is the GM's. So does a piece of a place in
@@ -940,12 +940,12 @@ export function createFakeDb(): FakeWorld {
       if (!row || Number(row.version ?? 1) !== 1 || later || tables.inventory_lines.some((l) => l.container_line_id === change.target_id)) return refused('The garb has been used since. Put it back first.');
     }
     changes = changes.filter((e) => !(['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && garbIds.has(e.target_id)));
+    // Like private.place_row_show_rules (M1 of the Scene build): what an earlier group of that number was shown is kept as it is.
+    if (changes.some((e) => e.target_table === 'place_row_shows' && rowOf(e)?.replaced === true)) return refused('That group has changed since.');
     const splitParts = changes.filter((e) => e.target_table === 'inventory_lines' && splits.has(e.target_id) && !e.before);
     // Like the database (M5 step 5): a session or an expedition the action started is marked undone, never removed,
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
-    // Like private.place_row_show_rules (M1 of the Scene build): what an earlier group of that number was shown is kept as it is.
-    if (changes.some((e) => e.target_table === 'place_row_shows' && rowOf(e)?.replaced === true)) return refused('That group has changed since.');
     const madeRows = lists.makings.includes(String(picked.type))
       ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
       : [];
@@ -1651,11 +1651,14 @@ export function createFakeDb(): FakeWorld {
       }
     }
   };
-  // Like private.carry_place_rows (M1 of the Scene build), on every change of a character's group, an Undo's too.
-  const carryIntoGroup = (member: Row, from: number) => {
+  // Like private.carry_place_rows (M1 of the Scene build), on every change of a character's group; `backTo` is the number
+  // of the log line an Undo is putting back.
+  const carryIntoGroup = (member: Row, from: number, backTo: number | null) => {
     const to = Number(member.group_number);
-    if (to === from || activeIn(member.campaign_id).some((a) => a.id !== member.actor_id && groupNumberOf(a.id) === to)) return;
-    carryBookRows(tables, member.campaign_id, from, to, () => newId('place-row-show'));
+    if (to === from) return;
+    const playedIn = (group: number) => activeIn(member.campaign_id).some((a) => a.id !== member.actor_id && groupNumberOf(a.id) === group);
+    if (!playedIn(to)) carryBookRows(tables, member.campaign_id, from, to, seq, backTo, () => newId('place-row-show'));
+    if (!playedIn(from)) putBookRowsAside(tables, member.campaign_id, from, seq);
   };
   const groupNumberOf = (actor: unknown) => Number(tables.party_group_members.find((m) => m.actor_id === actor)?.group_number ?? 1);
   // Like the access rules (M5 step 12): a request is the GM's, its requester's, or everyone's when it's the party's.
@@ -2278,7 +2281,7 @@ export function createFakeDb(): FakeWorld {
         changeRow('place_row_shows', row, { shown: true, shown_at: at, words: said.words, book_order: said.at }, tag);
         return copy(row);
       }
-      const shown: Row = { id: newId('place-row-show'), campaign_id: place.campaign_id, place_id: place.id, group_number: group, row_id: book_row, table_row: tapped, words: said.words, book_order: said.at, shown: true, shown_at: at, undone: false, replaced: false, carried: false, created_by: me() };
+      const shown: Row = { id: newId('place-row-show'), campaign_id: place.campaign_id, place_id: place.id, group_number: group, row_id: book_row, table_row: tapped, words: said.words, book_order: said.at, shown: true, shown_at: at, undone: false, replaced: false, replaced_at: null, carried: false, created_by: me(), created_at: rowMoment(seq) };
       tables.place_row_shows.push(shown);
       log('place_row_shows', null, structuredClone(shown), tag);
       return copy(shown);

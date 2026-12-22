@@ -229,13 +229,17 @@ create table public.place_row_shows (
   shown boolean not null default true,
   shown_at timestamptz not null default clock_timestamp(),
   undone boolean not null default false,
-  -- What an earlier group of this number was shown: kept, and read by nobody's players (private.carry_place_rows).
+  -- What an earlier group of this number was shown, and since when: kept, and read by nobody's players
+  -- (private.carry_place_rows).
   replaced boolean not null default false,
+  replaced_at timestamptz,
   -- Brought along when the group was made from another; its making isn't a command's, so it has no log line.
   carried boolean not null default false,
   created_by uuid references public.profiles (id) on delete set null,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  -- The moment itself, as a log line's time: private.carry_place_rows sets the two side by side.
+  created_at timestamptz not null default clock_timestamp(),
+  updated_at timestamptz not null default now(),
+  check (replaced = (replaced_at is not null))
 );
 create unique index place_row_shows_one on public.place_row_shows (place_id, group_number, row_id, coalesce(table_row, -1)) where not undone and not replaced;
 create index place_row_shows_campaign on public.place_row_shows (campaign_id, group_number);
@@ -264,8 +268,8 @@ begin
   if reverting and old.replaced then
     raise exception 'That group has changed since.';
   end if;
-  if (to_jsonb(new) - array['words', 'book_order', 'shown', 'shown_at', 'undone', 'replaced', 'updated_at'])
-    is distinct from (to_jsonb(old) - array['words', 'book_order', 'shown', 'shown_at', 'undone', 'replaced', 'updated_at']) then
+  if (to_jsonb(new) - array['words', 'book_order', 'shown', 'shown_at', 'undone', 'replaced', 'replaced_at', 'updated_at'])
+    is distinct from (to_jsonb(old) - array['words', 'book_order', 'shown', 'shown_at', 'undone', 'replaced', 'replaced_at', 'updated_at']) then
     raise exception 'That can''t be changed.';
   end if;
   new.updated_at := now();
@@ -296,25 +300,51 @@ revoke execute on function private.tick_place_row_show() from public, anon, auth
 create trigger tick_place_row_show after insert or update of shown, words, undone, replaced on public.place_row_shows
   for each row execute function private.tick_place_row_show();
 
+-- The signal to every screen of the campaign, as on every stored table (P1, #723).
+create constraint trigger tick_campaign after insert or update or delete on public.place_row_shows
+  deferrable initially deferred for each row execute function private.tick_campaign_row();
+
 insert into public.undoable_tables (name) values ('place_row_shows');
 insert into public.undoable_makings (name) values ('place.showRow');
 insert into public.logged_commands (name, level, gm_only) values
   ('place.showRow', 'verbose', true),
   ('place.hideRow', 'verbose', true);
 
--- 4. A group made from another ------------------------------------------------------------------------------------------
+-- 4. A group made from another, a group left ----------------------------------------------------------------------------
 
--- As private.follow_into_group does for the old pieces, and with its own emptiness test: characters who move into a
--- group number nobody else is in. Their old group's record comes along whole, hidden rows too (so what was once shown
--- stays on record), and whatever an earlier group of that number was shown is put aside: its players may be others. The
--- same on an Undo of the move, so it needs no Undo of its own. A character who joins a group that has someone reads
+-- Whether anyone plays in that group number, as private.follow_into_group asks it.
+create function private.group_in_play(campaign uuid, group_no integer) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.party_group_members m
+    join public.actors a on a.id = m.actor_id and a.approval = 'approved' and a.status = 'active'
+    where m.campaign_id = campaign and m.group_number = group_no
+  );
+$$;
+revoke execute on function private.group_in_play(uuid, integer) from public, anon, authenticated;
+
+-- A group number's record is put aside: whoever has the number next may be others. Kept, with the moment.
+create function private.put_place_rows_aside(campaign uuid, group_no integer) returns void
+language sql security definer set search_path = '' as $$
+  update public.place_row_shows s set replaced = true, replaced_at = clock_timestamp()
+  where s.campaign_id = campaign and s.group_number = group_no and not s.undone and not s.replaced;
+$$;
+revoke execute on function private.put_place_rows_aside(uuid, integer) from public, anon, authenticated;
+
+-- Characters who move into a group number nobody is in start it with their old group's record, whole, hidden rows too
+-- (so what was once shown stays on record). On an Undo of a move they are going back instead: the number gets its own
+-- record as it stood when they left it (the log line's moment), and nothing shown to others under that number since.
+-- A number left with nobody in it has its record put aside at once. A character who joins a group that has someone reads
 -- that group's rows, as today. Once a statement, not once a row: a Join up moves several characters in one statement,
 -- and each would see the others there already.
 create function private.carry_place_rows() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   moved record;
+  back_to timestamptz;
 begin
+  select e.created_at into back_to from public.events e
+  where e.id = nullif(current_setting('grimoire.reverting', true), '')::uuid;
   for moved in
     -- One old group for each new one: that of a character in play first.
     select distinct on (n.campaign_id, n.group_number) n.campaign_id, n.group_number as into_group, o.group_number as from_group
@@ -329,12 +359,21 @@ begin
     )
     order by n.campaign_id, n.group_number, coalesce(a.approval = 'approved' and a.status = 'active', false) desc, o.group_number
   loop
-    update public.place_row_shows s set replaced = true
-    where s.campaign_id = moved.campaign_id and s.group_number = moved.into_group and not s.undone and not s.replaced;
+    perform private.put_place_rows_aside(moved.campaign_id, moved.into_group);
     insert into public.place_row_shows (campaign_id, place_id, group_number, row_id, table_row, words, book_order, shown, shown_at, carried, created_by)
     select s.campaign_id, s.place_id, moved.into_group, s.row_id, s.table_row, s.words, s.book_order, s.shown, s.shown_at, true, s.created_by
     from public.place_row_shows s
-    where s.campaign_id = moved.campaign_id and s.group_number = moved.from_group and not s.undone and not s.replaced;
+    where s.campaign_id = moved.campaign_id and not s.undone
+      and case when back_to is null then s.group_number = moved.from_group and not s.replaced
+        else s.group_number = moved.into_group and s.created_at < back_to and s.replaced_at >= back_to end;
+  end loop;
+  for moved in
+    select distinct o.campaign_id, o.group_number as left_group
+    from came n join gone o on o.id = n.id and o.group_number <> n.group_number
+  loop
+    if not private.group_in_play(moved.campaign_id, moved.left_group) then
+      perform private.put_place_rows_aside(moved.campaign_id, moved.left_group);
+    end if;
   end loop;
   return null;
 end;
@@ -343,6 +382,28 @@ revoke execute on function private.carry_place_rows() from public, anon, authent
 create trigger carry_place_rows after update on public.party_group_members
   referencing old table as gone new table as came
   for each statement execute function private.carry_place_rows();
+
+-- A character added to a number nobody else plays in, or the last one taken out of it: the same (as town_piece_reset).
+-- While the campaign itself is being deleted, its rows going with it, nothing.
+create function private.clear_place_rows() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  member public.party_group_members := case when tg_op = 'DELETE' then old else new end;
+begin
+  if exists (select 1 from public.campaigns c where c.id = member.campaign_id)
+    and not exists (
+      select 1 from public.party_group_members m
+      join public.actors a on a.id = m.actor_id and a.approval = 'approved' and a.status = 'active'
+      where m.campaign_id = member.campaign_id and m.group_number = member.group_number and m.id <> member.id
+    ) then
+    perform private.put_place_rows_aside(member.campaign_id, member.group_number);
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function private.clear_place_rows() from public, anon, authenticated;
+create trigger clear_place_rows after insert or delete on public.party_group_members
+  for each row execute function private.clear_place_rows();
 
 -- 5. The GM's eye (place.showRow, place.hideRow) --------------------------------------------------------------------------
 

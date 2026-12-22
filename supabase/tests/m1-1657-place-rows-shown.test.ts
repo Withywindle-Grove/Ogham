@@ -15,6 +15,8 @@
 //   6. Two shows at once make one record.
 //   7. Undo from the log takes back a hide (the players read the row again, the same record) and then its show (the
 //      record is marked undone, not hidden).
+//   8. A group number with nobody in play keeps no live record: not when its last character is taken out, and not for
+//      the character added to it next.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../src/core/commands.ts';
@@ -92,7 +94,7 @@ describe("what the GM has shown of a place's book text, in the database", () => 
     for (const person of [world.playerA, world.outsider]) {
       expect((await person.db.rpc('show_place_row', { the_place: place, party_group: 1, book_row: 'arrive', show_it: true })).error?.code).toBe('42501');
     }
-    for (const inner of ['place_row_words', 'book_block', 'book_words', 'carry_place_rows']) {
+    for (const inner of ['place_row_words', 'book_block', 'book_words', 'carry_place_rows', 'put_place_rows_aside', 'group_in_play', 'clear_place_rows']) {
       expect((await world.gm.db.rpc(inner, {})).error, inner).not.toBeNull();
     }
     expect(await records()).toMatchObject([{ id: show, row_id: 'wheel', shown: true, words: { blocks: [{ p: 'The wheel turns against the stream.' }] } }]);
@@ -126,6 +128,8 @@ describe("what the GM has shown of a place's book text, in the database", () => 
     expect(members).toEqual([{ group_number: 1 }, { group_number: 1 }]);
     expect((await records({ group_number: 1, replaced: false })).map((r) => [r.row_id, r.shown]).sort()).toEqual([['arrive', true], ['wheel', false]]);
     for (const person of [world.playerA, world.playerB]) expect(await reads(person)).toEqual(['Rain drums on a slate roof.']);
+    // The number they all left has nothing live, for whoever has it next.
+    expect(await records({ group_number: two, replaced: false })).toEqual([]);
   });
 
   it('puts a split back with Undo, the rows as they were, and logs no line for the rows a new group started with', async () => {
@@ -170,5 +174,19 @@ describe("what the GM has shown of a place's book text, in the database", () => 
     expect(await undoLatest('place.showRow')).toMatchObject({ ok: true });
     expect(await reads(world.playerA)).toEqual([]);
     expect(await records()).toMatchObject([{ id: show, undone: true }]);
+  });
+
+  it('puts the record aside when the last character is taken out of a number, or one is added to a number nobody plays in', async () => {
+    await afresh();
+    const two = await ok(world.playerB, chooseGroup, { character: ash(), group: null });
+    await ok(world.gm, showBookRow, eye('arrive', two));
+    must(await world.admin.from('party_group_members').delete().eq('actor_id', world.ashId).select('id'));
+    expect(await records({ group_number: two })).toMatchObject([{ row_id: 'arrive', replaced: true }]);
+    // A row left under the empty number all the same: whoever is added to it doesn't read it.
+    const left = { campaign_id: world.campaignId, place_id: place, group_number: two, row_id: 'wheel', words: { blocks: [{ p: 'The wheel turns against the stream.' }] }, book_order: 2, created_by: world.gm.id };
+    must(await world.admin.from('place_row_shows').insert(left).select('id'));
+    must(await world.admin.from('party_group_members').insert({ id: world.ashId, actor_id: world.ashId, campaign_id: world.campaignId, group_number: two }).select('id'));
+    expect(await records({ group_number: two, replaced: false })).toEqual([]);
+    expect(await reads(world.playerB)).toEqual([]);
   });
 });
