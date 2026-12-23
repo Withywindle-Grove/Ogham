@@ -189,6 +189,17 @@ describe('Destroy', () => {
     expect([...(await sheet('5 herons')).querySelectorAll('.dialog__actions button')].map((b) => b.textContent)).toEqual(['Give']);
   });
 
+  // Purpose: a box that names the item by the id it had before the pack renamed it still opens the treasure's sheet, not
+  // the entry's words alone.
+  it('opens from a box that names the item by its old id', async () => {
+    const entry = (id: string) => world.tables.library_entries.find((e) => e.pack_entry_id === id)!;
+    const [dagger, ...others] = SHED.gm.text.blocks;
+    entry(SHED.id).data = { ...SHED, gm: { text: { blocks: [{ ...dagger, tap: { item: 'reed-blade' } }, ...others] } } };
+    entry(DAGGER.id).data = { ...DAGGER, replaces: ['reed-blade'] };
+    await page();
+    expect(button(await daggerSheet(), 'Destroy')).toBeTruthy();
+  });
+
   // Purpose: a thing that another of the GM's devices took first is refused in the database's words, and nothing is
   // written a second time.
   it('says why when the thing went first', async () => {

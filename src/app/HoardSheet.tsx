@@ -24,6 +24,7 @@ import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.
 import { loadCampaignEntries, loadCampaignPacks, type CampaignEntry } from '../modules/library/campaignPacks.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { magicRowsOf } from '../modules/library/magicRows.ts';
+import { entryByRef } from '../modules/library/stack.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
 import { settingKeysOf, type SettingPack } from '../modules/expedition/settingEntries.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -476,7 +477,9 @@ export function useHoards({
     },
     /** What an item's box opens when it is treasure still here (#1674): its own sheet; null when it isn't. */
     itemNamed: (itemId: string): (() => void) | null => {
-      const stack = stacks.find((s) => s.kind === 'thing' && s.row.itemId !== null && (s.row.itemId === itemId || entryOf(s)?.packEntryId === itemId));
+      // Through the lookup, so a box that names the item by an old id still finds it (arch2-7).
+      const named = entryByRef([...(setting?.entries.values() ?? [])], 'item', itemId);
+      const stack = stacks.find((s) => s.kind === 'thing' && s.row.itemId !== null && (s.row.itemId === itemId || (named && entryOf(s)?.packEntryId === named.packEntryId)));
       return stack ? () => setOpen({ piece: null, item: stack.id, at: placeId }) : null;
     },
     noteOf,

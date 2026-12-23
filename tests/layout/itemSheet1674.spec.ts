@@ -108,6 +108,18 @@ for (const size of SIZES) {
         await drawn(page, '97-G30', size.width, scheme);
       });
 
+      // Purpose: one tap on Destroy closes the sheet with no question, and the toast says what is gone, with Undo.
+      test('Destroy: the toast with Undo', async ({ page }) => {
+        const sheet = await openItem(page, scheme, '1', 'Drowned lantern', 'Drowned lantern');
+        await sheet.getByRole('button', { name: 'Destroy' }).click();
+        const toast = page.locator('.toast').filter({ hasText: 'lantern' });
+        await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await settled(page);
+        expect(await layoutProblems(page)).toEqual([]);
+        await page.screenshot({ path: `test-results/layout-screens/item1674-destroyed-${size.width}-${scheme}.png` });
+      });
+
       // Purpose: 97-G31, four rows with their eyes; none open and no spark at first; with two shown, as the frame, the
       // spark stands at the head and the rows keep their places.
       test('97-G31: a magic item’s rows, each with its eye', async ({ page }) => {
