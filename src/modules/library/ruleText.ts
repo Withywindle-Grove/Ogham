@@ -138,6 +138,9 @@ export function readRuleText(raw: unknown): RuleTextRead {
   return { value: blocks.length > 0 ? { blocks } : null, leftOut };
 }
 
+/** Whether a block, a list's item or the whole text could not be read, so that its words are nowhere on the screen. */
+export const hasLostWords = (raw: unknown): boolean => readRuleText(raw).leftOut.some((line) => line.endsWith('; left out.'));
+
 /** "Term. text": the term ends with a full stop unless it already ends with a mark of its own. */
 const leadWords = (lead: string, text: string) => `${/[.!?:;,]$/.test(lead) ? lead : `${lead}.`} ${text}`;
 

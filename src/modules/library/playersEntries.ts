@@ -5,6 +5,7 @@
 // src/testing/scenarios/printedSheet.scenario.ts compares the two on the stand-in and on the real database. From a
 // player's own entries it takes nothing away.
 import { forSale } from './forSale.ts';
+import { isRumoursTable } from './rumours.ts';
 import { type EntryKind, playerFacingEntry } from './packFile.ts';
 import type { CampaignEntry } from './campaignPacks.ts';
 import { readablePart } from './entryRead.ts';
@@ -12,8 +13,11 @@ import { startsUnidentified } from '../characters/play.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The kinds that a printed sheet is worked out from. Any other kind is left out, whoever may read it. */
+/** The kinds that a printed sheet is worked out from. Any other kind is left out, whoever may read it, but for an open table. */
 const PRINTED_FROM: readonly EntryKind[] = ['class', 'race', 'item', 'spell', 'spellList', 'option', 'rulesSet', 'xpTable', 'hook', 'traitList', 'fieldTemplate', 'patch'];
+
+/** A table that its pack opens to players: the GM's in any other case (private.library_read; fs-1, rm-3). */
+const isOpenTable = ({ kind, data }: Pick<CampaignEntry, 'kind' | 'data'>) => kind === 'table' && data.gmOnly === false && !isRumoursTable(data);
 
 /** A rules set's sections that are always the GM's (private.hidden_keys). */
 const GM_SECTIONS = ['monsters', 'magicItems', 'procedures', 'gmReference'];
@@ -75,6 +79,6 @@ export function entriesAsPlayersRead(entries: readonly CampaignEntry[], known: R
   };
   const rulesSets = entries.filter((e) => e.kind === 'rulesSet').map((e) => e.data);
   return entries
-    .filter((e) => PRINTED_FROM.includes(e.kind) && (e.kind === 'item' ? itemReadable(e.packEntryId) : playerFacingEntry(e.kind, e.data, targets)))
+    .filter((e) => isOpenTable(e) || (PRINTED_FROM.includes(e.kind) && (e.kind === 'item' ? itemReadable(e.packEntryId) : playerFacingEntry(e.kind, e.data, targets))))
     .map((e) => (isMasked(e, rulesSets) ? faceOf(e) : openPart(e)));
 }

@@ -252,16 +252,46 @@ describe('text in a run of boxes', () => {
   });
 
   // Purpose: traits run on from the first box to the second; what is left goes to the extra page under the first box's
-  // title, and the last box says where.
+  // title, and the last box says where. Each name is written once, and that of the trait broken there (6) once more.
   it('goes from box to box and then to the extra page', () => {
     const pages = filledPages(sheetOf(...two), { ...nobody, name: 'Brannoch', traits: traits(12) }, measure);
     expect(pages).toHaveLength(2);
     const words = said(pages).join('\n');
-    for (let n = 1; n <= 12; n += 1) expect(words.match(new RegExp(`Trait ${n}\\.`, 'g'))).toHaveLength(1);
+    for (let n = 1; n <= 12; n += 1) expect(words.match(new RegExp(`Trait ${n}\\.`, 'g')), `Trait ${n}`).toHaveLength(n === 6 ? 2 : 1);
     expect(pages[0]!.words.at(-1)!.text).toBe('More on page 2');
     expect(linesOf(pages[1]!)[1]).toBe('Traits');
     expect(pages[0]!.words.some((w) => w.left > 260)).toBe(true);
     expect(new Set(pages[0]!.words.map((w) => w.size))).toEqual(new Set([SMALLEST]));
+  });
+
+  // Purpose: a table's rows stand under the trait, a line each; what the boxes cannot hold goes on the extra pages,
+  // each with the trait's name over it, and no row is lost or said twice.
+  it.each([
+    ['fits', 6, 1],
+    ['does not fit', 40, 2],
+    ['fills more than one extra page', 100, 4],
+  ])('writes the rows of a table that %s', (_, count, pageCount) => {
+    const rows = Array.from({ length: count }, (_, i) => `Row${i + 1}: sign${i + 1}`);
+    const box = sheetOf(line(500, { box: [500, 500, 2000, 1200], show: 'traits', lines: 'many', title: 'Traits' }));
+    const pages = filledPages(box, { ...nobody, name: 'Brannoch', traits: [{ name: 'Reads the fen', text: 'Once a day.', lines: rows }, long('Wick', 5)] }, measure);
+    expect(pages).toHaveLength(pageCount);
+    const lines = pages.flatMap(linesOf);
+    for (const row of rows) expect(lines.filter((line) => line === row), row).toHaveLength(1);
+    expect(linesOf(pages[0]!).slice(0, 3)).toEqual(['Reads the fen. Once a day.', 'Row1: sign1', 'Row2: sign2']);
+    if (pageCount === 1) return;
+    expect(linesOf(pages[0]!).at(-1)).toBe('More on page 2');
+    expect(linesOf(pages[1]!).slice(1, 4)).toEqual(['Traits', 'Reads the fen.', expect.stringMatching(/^Row\d+: sign\d+$/)]);
+    for (const page of pages.slice(2)) expect(linesOf(page).slice(1, 3)).toEqual(['Reads the fen.', expect.stringMatching(/^Row\d+: sign\d+$/)]);
+    expect(outside(box, pages)).toEqual([]);
+  });
+
+  // Purpose: the rest of a trait's own text has its name over it on the extra page; a trait that starts there says its
+  // name once.
+  it('says the name again over the rest of a trait, and only there', () => {
+    const cut = filledPages(sheetOf(...two), { ...nobody, name: 'Brannoch', traits: [long('Fen', 300)] }, measure);
+    expect(linesOf(cut[1]!).slice(1, 4)).toEqual(['Traits', 'Fen.', expect.stringMatching(/^fen\d+ /)]);
+    const whole = filledPages(sheetOf(line(500, { show: 'traits', title: 'Traits' })), { ...nobody, name: 'Brannoch', traits: [long('Fen', 30), long('Wick', 5)] }, measure);
+    expect(whole.map(wordsOf).join(' ').match(/Fen\./g)).toHaveLength(1);
   });
 
   // Purpose: a trait's name is bold and its text is not.

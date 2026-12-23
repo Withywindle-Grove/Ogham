@@ -39,8 +39,8 @@ export interface PrintedCharacter {
   /** Words and figures by what a box shows: "name", "scores.MUS", a field's key. Nothing for one the app doesn't know. */
   figures: Readonly<Record<string, string>>;
   skills: readonly PrintedSkill[];
-  /** Each trait's name and its text. */
-  traits: readonly { name: string; text: string }[];
+  /** Each trait's name and its text; `lines`: what stands under the text, each on a line of its own (a table's rows). */
+  traits: readonly { name: string; text: string; lines?: readonly string[] }[];
   languages: readonly string[];
   spells: readonly string[];
   spellsReady: readonly string[];
@@ -197,7 +197,11 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
     const names = run.filter((box) => box.part !== 'weight');
     const weights = run.filter((box) => box.part === 'weight');
     const [first] = run;
-    const ranOver = (paragraphs: Paragraph[], say: RanOver['say']) => over.push({ title: run.find((box) => box.title)?.title || titleOf(first!.things[0]!.show), paragraphs, say });
+    const ranOver = (rest: Paragraph[], say: RanOver['say']) => {
+      // What starts inside a trait has the trait's name over it.
+      const paragraphs = rest[0] && isInside(rest[0].of, rest[0].pieces) ? [paragraph(rest[0].of), ...rest] : rest;
+      over.push({ title: run.find((box) => box.title)?.title || titleOf(first!.things[0]!.show), paragraphs, say });
+    };
     const counted = first!.things.every((thing) => contents.isThings(thing.show));
     const paragraphs = contents.paragraphs(first!);
     const lineSize = (box: PrintedBox) => box.size ?? Math.min(12.5, box.height * 0.074);
@@ -305,7 +309,11 @@ function contentsOf(boxes: readonly PrintedBox[], character: PrintedCharacter) {
   const listed = (thing: ShownThing): Paragraph[] => {
     const { show, join } = thing;
     if (isThings(show)) return (homes.get(show) ?? []).map(({ name, weight }) => paragraph(splitWords(name), { right: weight, whole: true }));
-    if (show === 'traits') return character.traits.map(({ name, text }) => paragraph([...lead(name), ...splitWords(text)]));
+    if (show === 'traits')
+      return character.traits.flatMap(({ name, text, lines = [] }) => {
+        const of = lead(name);
+        return [[...of, ...splitWords(text)], ...lines.map((line) => splitWords(line))].map((pieces) => paragraph(pieces, { of }));
+      });
     if (show === 'notes') return character.notes.flatMap((note) => note.split('\n')).filter((line) => line.trim()).map((line) => paragraph(splitWords(line), { breaks: true }));
     if (show === 'skills') {
       const skills = character.skills.filter(({ code }) => !thing.except.includes(code));
@@ -333,6 +341,9 @@ function contentsOf(boxes: readonly PrintedBox[], character: PrintedCharacter) {
     });
   return { figure, paragraphs, isThings };
 }
+
+/** Words from inside a trait: its name is not in them. */
+const isInside = (of: Paragraph['of'], pieces: readonly Piece[]): of is Piece[] => !!of?.length && !pieces.includes(of.at(-1)!);
 
 /** The plain pages after the sheet: the name, the page's number, and a heading for each box that ran over. */
 function extraPages(name: string, over: readonly RanOver[], before: readonly FilledPage[], measure: Measure): FilledPage[] {
@@ -365,10 +376,13 @@ function extraPages(name: string, over: readonly RanOver[], before: readonly Fil
     top += 8;
     for (const { paragraphs, say } of parts) {
       let said = false;
-      for (const { pieces, right } of paragraphs) {
+      for (const { pieces, right, of } of paragraphs) {
         const rightWidth = right ? measure(right, EXTRA.size, false) : 0;
         for (const line of linesOf(pieces, right ? EXTRA.things - rightWidth - 8 : width, EXTRA.size, measure)) {
-          if (top + height > foot) newPage();
+          if (top + height > foot) {
+            newPage();
+            if (isInside(of, line.pieces)) pages.at(-1)!.words.push(...linesOf(of, width, EXTRA.size, measure)[0]!.words.map((w) => ({ text: w.text, bold: true, size: EXTRA.size, left: EXTRA.edge + w.left, baseline: (top += height) })));
+          }
           top += height;
           if (!said) say(number());
           said = true;

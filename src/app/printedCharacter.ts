@@ -31,6 +31,7 @@ import { classAsCast } from '../modules/characters/spellListPick.ts';
 import { traitGroups } from '../modules/characters/traitChips.ts';
 import { layoutHints, pickedTraitAbilities, traitListsOf, traitLookup, traitSteps } from '../modules/characters/traitLists.ts';
 import { type CharacterLight, lightState, loadClockNow, loadLight } from '../modules/expedition/lightPlay.ts';
+import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { isTreasure, loadSpeed } from '../modules/inventory/encumbrance.ts';
 import { isWeaponCategory } from '../modules/inventory/equipWarnings.ts';
 import { type InventoryLine, loadInventory, loadInventorySettings } from '../modules/inventory/inventory.ts';
@@ -39,6 +40,7 @@ import { asPlayerSees } from '../modules/inventory/playerFace.ts';
 import { type Coins, loadPurse } from '../modules/inventory/purse.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadKnownItems } from '../modules/library/campaignPacks.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { entriesInPlay, fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import { entriesAsPlayersRead } from '../modules/library/playersEntries.ts';
 import { type PrintedSheet, readPrintedSheet } from '../modules/library/printedSheet.ts';
@@ -46,6 +48,7 @@ import { type CampaignSetting, settingInPlay } from '../modules/library/settingI
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { loadCampaignPacksAndEntries, type PacksAndEntries } from './campaignSetting.ts';
 import { acStyleOf, attackStyleOption, characterFigures, scoresOf } from './fromSetting.ts';
+import { traitWords } from './traitWords.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { wornGearOf } from './wornGear.ts';
 
@@ -260,10 +263,14 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   for (const { code, shown } of everySkill(skills)) say(`skills.${code}`, /\d+%?/.exec(shown)?.[0] ?? shown);
 
   const steps = traitSteps(fieldDefs, traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });
+  // A table that a trait names by its id: the pack's own first, then another pack's.
+  const tablesIn = (kind: 'race' | 'class', ref: string | null) => tableEntriesOf(setting.all, entryByRef(setting.all, kind, ref)?.packId ?? null);
+  const isOff = (id: string) => !!entryByRef(setting.all, 'table', id)?.optionOff;
+  const [kindredTables, classTables] = [tablesIn('race', character.raceRef), tablesIn('class', character.classRef)];
   const traits = [
     // The traits that the character has at its level, in the full sheet's order.
-    ...traitGroups(traitsOf(race, klass), { level, race, klass, raceTitle: '', classTitle: '' }).flatMap(({ chips }) => chips.filter((chip) => chip.laterLevel === null).map(({ trait }) => ({ name: trait.name, text: trait.note }))),
-    ...pickedTraitAbilities(steps, fields).map(({ name, note }) => ({ name, text: note })),
+    ...traitGroups(traitsOf(race, klass), { level, race, klass, raceTitle: '', classTitle: '' }).flatMap(({ chips }) => chips.filter((chip) => chip.laterLevel === null).map(({ trait }) => traitWords(trait, trait.from === 'kindred' ? kindredTables : classTables, isOff))),
+    ...pickedTraitAbilities(steps, fields).map(({ name, note }) => ({ name, text: plainLinks(note) })),
   ];
 
   const languagesField = fieldDefs.find((field) => field.key.toLowerCase() === 'languages');

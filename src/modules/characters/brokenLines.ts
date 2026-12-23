@@ -21,6 +21,8 @@ export interface Paragraph {
   heading: boolean;
   /** A thing carried: never broken between two boxes or pages, also where a text runs on. */
   whole: boolean;
+  /** The name of the trait whose words these are: an extra page that starts inside a trait says it again. */
+  of: Piece[] | null;
 }
 
 export interface Line {
@@ -34,7 +36,7 @@ export interface Line {
 export const splitWords = (text: string, bold = false): Piece[] => text.split(/\s+/).filter(Boolean).map((word) => ({ text: word, bold }));
 /** A name before its text: "Damp skin." */
 export const lead = (name: string): Piece[] => splitWords(/[.:!?]$/.test(name.trim()) || !name.trim() ? name : `${name.trim()}.`, true);
-export const paragraph = (pieces: Piece[], more: Partial<Paragraph> = {}): Paragraph => ({ pieces, right: '', breaks: false, heading: false, whole: false, ...more });
+export const paragraph = (pieces: Piece[], more: Partial<Paragraph> = {}): Paragraph => ({ pieces, right: '', breaks: false, heading: false, whole: false, of: null, ...more });
 /** Names after each other, each kept whole: "Common, Marsh, Old Reed". */
 export const joined = (names: readonly string[]): Piece[] => names.map((name, i) => ({ text: i < names.length - 1 ? `${name},` : name, bold: false }));
 
