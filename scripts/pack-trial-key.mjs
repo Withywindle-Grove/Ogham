@@ -1,7 +1,9 @@
-// The key of the pack creator's trial (spec pack-creator-test-book, TB2): where it lies, and its printed units.
-//   node scripts/pack-trial-key.mjs      reads the test book's PDF again and keeps its printed units with the key
-// Run it by hand after the book changes: it needs PyMuPDF, which the app and its tests never do. The units carry the
-// book's stamp, so a test finds units that were read from an older book.
+// The key of the pack creator's trial (spec pack-creator-test-book, TB2): where it lies, its printed units, and the
+// squares of its levels.
+//   node scripts/pack-trial-key.mjs          reads the test book's PDF again and keeps its printed units with the key
+//   node scripts/pack-trial-key.mjs levels   writes the squares of the book's maps into the adventure's levels
+// Run them by hand after the book changes: the first needs PyMuPDF, which the app and its tests never do. The units
+// carry the book's stamp, so a test finds units that were read from an older book.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,6 +25,33 @@ export function skillTool(name, ...args) {
   return run.stdout;
 }
 
+const without = (key) => (entry) => Object.fromEntries(Object.entries(entry).filter(([name]) => name !== key));
+
+/**
+ * The `vtt` block (07, The squares the app draws a level from) of each level the book draws, by the level's place id.
+ * The book's maps are drawn from the same list, so nobody reads a square by eye. What the format has no field for stays
+ * out: a room's label, and which door is secret (its way says so).
+ */
+export function levelSquares() {
+  const levels = JSON.parse(readFileSync(join(BOOK_DIR, 'source', 'levels.json'), 'utf8'));
+  return new Map(
+    levels.map(({ id, columns, rows, squareFeet, rooms, corridors, doors, stairs, features }) => [
+      `mill-${id}`,
+      { columns, rows, squareFeet, draw: true, rooms: rooms.map(without('label')), corridors, doors: doors.map(without('secret')), stairs, features },
+    ]),
+  );
+}
+
+/** Writes each level's squares into the adventure's pack. */
+function keepLevels() {
+  const path = join(KEY_DIR, 'sunken-mill.json');
+  const pack = JSON.parse(readFileSync(path, 'utf8'));
+  const squares = levelSquares();
+  for (const place of pack.locations) if (squares.has(place.id)) place.vtt = squares.get(place.id);
+  writeFileSync(path, `${JSON.stringify(pack, null, 1)}\n`);
+  console.log(`Kept the squares of the levels: ${path}`);
+}
+
 /** Reads the PDF's units again. The cover and the contents page (PDF pages 1 and 2) have no printed number. */
 function keepUnits() {
   const stamp = bookStamp();
@@ -41,4 +70,4 @@ function keepUnits() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) keepUnits();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) (process.argv[2] === 'levels' ? keepLevels : keepUnits)();

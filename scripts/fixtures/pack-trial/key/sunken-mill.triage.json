@@ -1,0 +1,333 @@
+{
+ "pages": [
+  {
+   "book": "M",
+   "from": 1,
+   "to": 5,
+   "omit": "out-of-scope",
+   "reason": "The rules (pages 1 to 5) have a pack of their own, mire-rules."
+  }
+ ],
+ "units": {
+  "M006.010": {
+   "omit": "structure",
+   "reason": "The label stands for the field \"suits\", which holds its words."
+  },
+  "M006.017": {
+   "omit": "structure",
+   "reason": "The tool reads the table's row of column headings as one heading. The pack holds the columns as fields: the roll, the words, and the rumour's truth."
+  },
+  "M006.020": {
+   "omit": "structure",
+   "reason": "The row's truth is in its field \"truth\", in one of the format's three words."
+  },
+  "M006.023": {
+   "omit": "structure",
+   "reason": "The row's truth is in its field \"truth\", in one of the format's three words."
+  },
+  "M006.026": {
+   "omit": "structure",
+   "reason": "The row's truth is in its field \"truth\", in one of the format's three words."
+  },
+  "M006.029": {
+   "omit": "structure",
+   "reason": "The row's truth is in its field \"truth\", in one of the format's three words."
+  },
+  "M006.032": {
+   "omit": "structure",
+   "reason": "The row's truth is in its field \"truth\", in one of the format's three words."
+  },
+  "M006.035": {
+   "omit": "structure",
+   "reason": "The row's truth is in its field \"truth\", in one of the format's three words."
+  },
+  "M006.038": {
+   "omit": "structure",
+   "reason": "The row's truth is in its field \"truth\", in one of the format's three words."
+  },
+  "M006.041": {
+   "omit": "structure",
+   "reason": "The row's truth is in its field \"truth\", in one of the format's three words."
+  },
+  "M006.042": {
+   "omit": "structure",
+   "reason": "The tool reads the wrapped last row (\"8 or more\") as two rows. The pack holds the row whole: min 8, max 9."
+  },
+  "M007.002": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M007.003": {
+   "omit": "legend",
+   "reason": "The tool joins words of the map or its legend to the paragraph under it. The paragraph is whole in the pack."
+  },
+  "M007.014": {
+   "omit": "structure",
+   "reason": "The tool reads the table's row of column headings as one heading. The pack holds the columns as fields: the roll, the words, and the rumour's truth."
+  },
+  "M008.003": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M008.004": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M008.006": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M008.008": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M008.011": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M008.012": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M008.013": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M008.014": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M008.015": {
+   "omit": "legend",
+   "reason": "The tool joins words of the map or its legend to the paragraph under it. The paragraph is whole in the pack."
+  },
+  "M009.001": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M009.009": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M009.018": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M010.001": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M010.010": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M010.020": {
+   "omit": "structure",
+   "reason": "A figure of the printed stat line. The pack holds the line whole, as a statLine in the danger box."
+  },
+  "M010.029": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M011.001": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M011.012": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M012.003": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M012.005": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M012.008": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M012.009": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M012.010": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M012.011": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M012.012": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M012.013": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  },
+  "M012.016": {
+   "omit": "legend",
+   "reason": "The tool joins words of the map or its legend to the paragraph under it. The paragraph is whole in the pack."
+  },
+  "M013.001": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M013.008": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M013.018": {
+   "omit": "structure",
+   "reason": "A figure of the printed stat line. The pack holds the line whole, as a statLine in the danger box."
+  },
+  "M013.020": {
+   "omit": "structure",
+   "reason": "A figure of the printed stat line. The pack holds the line whole, as a statLine in the danger box."
+  },
+  "M013.026": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M014.001": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M014.010": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M014.019": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M015.001": {
+   "omit": "structure",
+   "reason": "The room's number and its name: the pack holds them as \"key\" and \"name\"."
+  },
+  "M015.009": {
+   "omit": "structure",
+   "reason": "A figure of the printed stat line. The pack holds the line whole, as a statLine in the danger box."
+  },
+  "M015.011": {
+   "omit": "structure",
+   "reason": "A figure of the printed stat line. The pack holds the line whole, as a statLine in the danger box."
+  },
+  "M015.013": {
+   "omit": "structure",
+   "reason": "A figure of the printed stat line. The pack holds the line whole, as a statLine in the danger box."
+  },
+  "M015.018": {
+   "omit": "structure",
+   "reason": "The heading stands for the pack's list of people."
+  },
+  "M015.024": {
+   "omit": "structure",
+   "reason": "Each of these things is a line in the person's \"holds\"."
+  },
+  "M015.027": {
+   "omit": "structure",
+   "reason": "The label stands for the field that holds its words (the person's secrets; the bell's \"noticed\")."
+  },
+  "M015.031": {
+   "omit": "structure",
+   "reason": "Each of these things is a line in the person's \"holds\"."
+  },
+  "M015.033": {
+   "omit": "structure",
+   "reason": "The label stands for the field that holds its words (the person's secrets; the bell's \"noticed\")."
+  },
+  "M016.003": {
+   "omit": "structure",
+   "reason": "The heading stands for the portrait, a picture of type \"art\"."
+  },
+  "M016.004": {
+   "omit": "legend",
+   "reason": "A word or a mark on the map or in its legend. The map's picture shows it, and the level's squares hold what it stands for."
+  }
+ },
+ "pack": {
+  "locations[7].playerView.exits[3].text": {
+   "keep": "The printed way out without the room it leads to: \"East, one door leads to room 4, and another door, nearer the corner, leads to room 5.\""
+  },
+  "locations[17].gm.notes": {
+   "keep": "The pack's own line on a misprint, or on a passage that can be read in two ways."
+  },
+  "locations[20].gm.notes": {
+   "keep": "The pack's own line on a misprint, or on a passage that can be read in two ways."
+  },
+  "images[0].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[2].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[3].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[3].notes": {
+   "keep": "The book's words, then the pack's own line: why the picture is kept from the players."
+  },
+  "images[4].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[5].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[6].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[7].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[8].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[9].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[10].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[11].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[12].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[13].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[14].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[15].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[16].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[17].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[18].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  }
+ },
+ "duplicates": [
+  {
+   "path": "locations\\[\\d+\\]\\.gm\\.text\\.blocks\\[0\\]\\.p",
+   "other": "locations\\[\\d+\\]\\.playerView\\.text",
+   "reason": "The read-aloud words are in two places on purpose: marked in the book text, and in the short player view (07, Whose words each field holds)."
+  },
+  {
+   "path": "locations\\[\\d+\\]\\.(clues\\[\\d+\\]\\.text|hoards\\[\\d+\\]\\.text|encounterCheck\\.note)",
+   "other": "locations\\[\\d+\\]\\.(gm|rules).*",
+   "reason": "The words are in two places on purpose: whole in the book text or the rule, and in the field that a screen of the app reads."
+  }
+ ]
+}
