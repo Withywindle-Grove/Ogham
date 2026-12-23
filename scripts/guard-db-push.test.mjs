@@ -1,8 +1,8 @@
 // Tests for the Claude Code hook that stops a database push (scripts/guard-db-push.mjs). The push to main goes through
 // only in manual mode (Claude Code's `default` permission mode, where Francis approves each command), typed on its own as
-// `npm run db:push`, after a full backup of main in the last 30 minutes (Francis, 4 Dec 2026).
+// `npm run db:push:main` with its files, after a full backup of main in the last 30 minutes (Francis, 4 Dec 2026; #1617).
 import { describe, expect, it } from 'vitest';
-import { decide, freshBackup, MESSAGE, NO_BACKUP, NOT_ALONE, wrongMode } from './guard-db-push.mjs';
+import { CLOUD, decide, freshBackup, MESSAGE, NO_BACKUP, NOT_ALONE, wrongMode } from './guard-db-push.mjs';
 
 const NOW = new Date('2026-12-04T01:30:00Z');
 /** The two files `npm run db:backup` writes for one backup, named by its UTC start time. */
@@ -10,8 +10,73 @@ const backupAt = (stamp) => [`main-${stamp}-structure.sql`, `main-${stamp}-data.
 const FRESH = backupAt('20261204-0110');
 
 const run = (command, permission_mode, files = FRESH) =>
-  decide({ tool_name: 'Bash', tool_input: { command }, permission_mode, cwd: '/repo' }, { listBackups: () => files, now: NOW });
-const typed = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, { listBackups: () => FRESH, now: NOW });
+  decide({ tool_name: 'Bash', tool_input: { command }, permission_mode, cwd: '/repo' }, { listBackups: () => files, now: NOW, cloud: false });
+const typed = (command) => decide({ tool_name: 'Bash', tool_input: { command } }, { listBackups: () => FRESH, now: NOW, cloud: false });
+const inCloud = (command, permission_mode = 'auto') =>
+  decide({ tool_name: 'Bash', tool_input: { command }, permission_mode }, { listBackups: () => FRESH, now: NOW, cloud: true });
+
+describe('the database commands of a cloud thread', () => {
+  // Purpose: everything that could reach the TEST or MAIN database, or sign in to Supabase, is blocked in a cloud thread.
+  it.each([
+    'npm run db:push:test',
+    'npm run db:push:test -- --yes',
+    'npm run db:push',
+    'npm run db:backup',
+    'npm run db:dry-run',
+    'npm run db:types',
+    'npm run seed:test',
+    'npm run bench:run',
+    'npm run perf:feel -- --local',
+    'npx supabase login',
+    'npx supabase link --project-ref abc',
+    'npx --yes supabase@latest db query --linked x',
+    'supabase db advisors --linked',
+    'npm exec supabase -- link',
+    'node node_modules/supabase/dist/supabase.js link',
+    'node scripts/db-push-test.mjs --yes',
+    'node scripts/daily-backup.mjs run',
+    'cd Ogham && npx supabase link',
+    'SUPABASE_ACCESS_TOKEN=x npx supabase projects list',
+    "bash -c 'npx supabase link'",
+    'if true; then npx supabase login; fi',
+    'psql postgres://x',
+    'timeout 60 pg_dump postgres://x',
+    'npm run perf:count',
+    'node scripts/perf-run.mjs',
+    'node scripts/sandbox-copy.mjs --main',
+    'scripts/check-slot.sh npm run db:push:test -- --yes',
+    'bash scripts/check-slot.sh npm run seed:test',
+    'pnpm supabase link',
+    'yarn supabase login',
+    'bunx supabase link',
+  ])('blocks %s', (command) => {
+    expect(inCloud(command)).toBe(CLOUD);
+  });
+
+  // Purpose: manual mode and a fresh backup open the push to main on the PC only.
+  it('blocks the push to main in manual mode too', () => {
+    expect(inCloud('npm run db:push:main -- 20261212100000_bog_lurker.sql', 'default')).toBe(CLOUD);
+  });
+
+  // Purpose: the throwaway database, its tests, and commands that only name Supabase go through.
+  it.each([
+    'npm run db:local -- start --slot 1',
+    'npm run db:local -- reset --slot 1',
+    'npm run test:db -- supabase/tests/bog.test.ts',
+    'npm run migrations:pending',
+    'scripts/check-slot.sh npm run test:db',
+    'scripts/check-slot.sh git commit -m "supabase notes"',
+    'ls supabase',
+    'git add supabase/config.toml',
+    'cat scripts/db-backup.mjs',
+    'npx vitest run scripts/db-push-test-lib.test.mjs',
+    'node scripts/check-names.mjs supabase',
+    'grep -rn "npx supabase link" docs',
+    'git commit -m "say when npm run db:backup runs"',
+  ])('lets %s through', (command) => {
+    expect(inCloud(command)).toBeNull();
+  });
+});
 
 describe('the database push guard', () => {
   // Purpose: every spelling of a push is still caught when the call carries no permission mode (as before this change).
@@ -68,13 +133,18 @@ describe('the database push guard', () => {
 });
 
 describe('the push to main in manual mode', () => {
-  // Purpose: in manual mode, with a full backup from the last 30 minutes, Francis gets to approve the push himself.
+  // Purpose (#1617): the bare script skips the overlap check, the dry-run match and the report, so it is blocked even in
+  // manual mode after a fresh backup, and the message names only the one command to type.
   it.each(['npm run db:push', 'npm.cmd run db:push', 'npm run db:push -- --include-all'])(
-    'lets %s through in default mode after a fresh backup',
+    'blocks the bare %s in default mode after a fresh backup',
     (command) => {
-      expect(run(command, 'default')).toBeNull();
+      expect(run(command, 'default')).toBe(NOT_ALONE);
     },
   );
+  it('names db:push:main, and no bare form, in its message', () => {
+    expect(NOT_ALONE).toContain('`npm run db:push:main -- <migration file> ...');
+    expect(NOT_ALONE).not.toMatch(/npm run db:push(?!:main)/);
+  });
 
   // Purpose: no other mode can push to main, even with a fresh backup, and the message names the mode.
   it.each(['auto', 'acceptEdits', 'bypassPermissions', 'plan', 'dontAsk', 'someNewMode'])('blocks it in %s mode', (mode) => {
@@ -94,11 +164,11 @@ describe('the push to main in manual mode', () => {
     ['half a backup (structure only)', [`main-20261204-0110-structure.sql`]],
     ['half a backup (data only)', [`main-20261204-0110-data.sql`]],
   ])('blocks it with %s', (_label, files) => {
-    expect(run('npm run db:push', 'default', files)).toBe(NO_BACKUP);
+    expect(run('npm run db:push:main -- 20261204010000_bog_lurker.sql', 'default', files)).toBe(NO_BACKUP);
     expect(NO_BACKUP).toContain('npm run db:backup');
   });
 
-  // Purpose: in manual mode only the npm script, typed on its own, may push: never the raw CLI or a push inside a longer line.
+  // Purpose: in manual mode only db:push:main, typed on its own, may push: never the raw CLI or a push inside a longer line.
   it.each([
     'npx supabase db push --linked',
     'npx --yes supabase db push',

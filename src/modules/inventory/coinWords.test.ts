@@ -156,6 +156,19 @@ describe('the setting’s coins as listed', () => {
     expect(coinLine(coins, { cr: 30 })).toBe('30 crowns');
   });
 
+  // Purpose (PKT3, G-320): a coin has a metal only when the pack names one the app knows; it is never worked out from the worth.
+  it('reads a coin’s metal, and none for a word it doesn’t know', () => {
+    const rules = {
+      currency: [
+        { key: 'cr', label: 'crowns', valueInBase: 100, metal: 'gold' },
+        { key: 'he', label: 'herons', valueInBase: 50, metal: 'pale' },
+        { key: 'el', label: 'eels', valueInBase: 10, metal: 'Silver' },
+        { key: 'bi', label: 'bits', valueInBase: 1 },
+      ],
+    };
+    expect(denominationsOf([rules])).toEqual([{ key: 'cr', label: 'crowns', metal: 'gold' }, { key: 'he', label: 'herons', metal: 'pale' }, { key: 'el', label: 'eels' }, { key: 'bi', label: 'bits' }]);
+  });
+
   // Purpose: a coin is valid only with a whole valueInBase, as coinsOf counts it, so the two agree.
   it('skips a coin whose valueInBase isn’t a whole number, as coinsOf does', () => {
     const rules = { currency: [{ key: 'cr', label: 'crowns', valueInBase: 10 }, { key: 'he', label: 'herons', valueInBase: 0.5 }, { key: 'bi', label: 'bits' }] };

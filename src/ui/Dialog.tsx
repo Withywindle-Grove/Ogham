@@ -258,6 +258,7 @@ export function Dialog({
   onEscape,
   drawer = false,
   table = false,
+  menu = false,
   headAction,
   titleIcon,
   titleMark,
@@ -269,9 +270,12 @@ export function Dialog({
   reading = false,
   readingAction,
   plainTitle = false,
+  untitled = false,
   largeTitle = false,
+  firstRow,
   backTo,
   onLeave,
+  headRow,
 }: {
   label: string;
   onClose: () => void;
@@ -305,6 +309,12 @@ export function Dialog({
    * on a tablet, up to the page's; on a phone it is the sheet from the bottom.
    */
   table?: boolean;
+  /**
+   * Variant "Menu" (scene-build SB14, #1689; page 97, 97-P23): a short list that drops from the top row's left end,
+   * under the row, its title a small muted line. On a phone the screen's width less its margins. With `noClose`: a row,
+   * a tap outside or Escape closes it.
+   */
+  menu?: boolean;
   /** A button beside ✕ in the head (the drawer's gear, for the GM). */
   headAction?: ReactNode;
   /**
@@ -356,11 +366,23 @@ export function Dialog({
    */
   plainTitle?: boolean;
   /**
+   * Variant "Untitled" (Francis's mark on PR 1809, 2026-12-22): a short note with no title drawn; its words begin on the
+   * ✕'s line. `label` is still its spoken name. For a card with one short block of words and no foot: the words stand in
+   * the head, so long words would take the ✕ with them as they scroll. Not with `full` or `onLeave`.
+   */
+  untitled?: boolean;
+  /**
    * Variant "Large title" (page 84, frames 84-G1 and 84-H1, approved 2026-12-10; delta review 1 of PR 1009, Important 2):
    * the title in ink and sentence case at 24 px (`--text-24`), never the book's red heading. A sheet of the Magic tab
    * you read across (Magic rules, Spell lists).
    */
   largeTitle?: boolean;
+  /**
+   * Variant "First row" (Francis, 2026-12-22: no header says again what was tapped; page 97, frames 97-G68 and 97-G69;
+   * #1742): what the sheet begins with (its tabs, a rule's own heading) stands in the title's place, on the ✕'s line,
+   * and no title is drawn. `label` stays the pop-up's spoken name. `null` leaves the ✕ alone.
+   */
+  firstRow?: ReactNode;
   /**
    * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
    * a run carries a quiet Back (the back icon, then the word; #1133 R3-52) at its head's left, spoken "Back to <step>": it goes back a step inside the run
@@ -373,19 +395,24 @@ export function Dialog({
    * swipe down does nothing here.
    */
   onLeave?: () => void;
+  /**
+   * Variant "Head row" (page 97, 97-G77 and 97-G80; SB25): these controls stand in the head in the title's place, on
+   * one line with the ✕. No title is drawn; `label` still names the pop-up for a screen reader.
+   */
+  headRow?: ReactNode;
 }) {
   const head = figure !== undefined && figure !== null && figure !== '' ? <span className="dialog__figure">{figure}</span> : null;
   const card = useRef<HTMLDivElement>(null);
   useStackedFeet(card);
   const long = useFit(card);
   // The sheet from the bottom on a phone (under 700 px, Dialog.css); from 700 px it is a card like any other.
-  const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture;
+  const sheet = useContext(SheetScope) && !full && !preview && !drawer && !picture && !menu;
   // One rule off the phone (pw-1 to pw-4, loop 6): every card on every screen opens in the middle (the dimmed page
   // centres it; nothing places it beside its button) and fits its content, 440 to 720 px (`.dialog--centred`, from
   // 700 px). Wide keeps its own 720 px (and the phone's whole screen), centred but never fitted to its content; Full,
   // Table, Picture and the drawer keep their own forms, and Hit points its keypad's width (PlayerScreen.css). The Side
   // panel at the right is retired (fx3-7, #813): what opened there opens here.
-  const centred = !full && !preview && !drawer && !picture && !table && !wide;
+  const centred = !full && !preview && !drawer && !picture && !table && !wide && !menu;
   const faces = useContext(BookFacesScope);
   const book = useContext(BookTypeScope) ? ' book-type' : faces ? ' book-faces' : '';
   // The book's pop-ups (tfb-1): the red heading on a card (never the navigation drawer or a full screen's bar), and
@@ -458,13 +485,13 @@ export function Dialog({
   if (preview) {
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
-        <div className={`dialog__head${head ? ' dialog__head--figure' : ''}`}>
-          <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
+        <div className={`dialog__head${head ? ' dialog__head--figure' : ''}${untitled ? ' dialog__head--untitled' : ''}`}>
+          {untitled ? <div className="dialog__lead">{children}</div> : firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
         </div>
-        {children}
+        {!untitled && children}
         {gotIt}
       </div>
     );
@@ -498,7 +525,7 @@ export function Dialog({
     // there to take that click and the tap never also lands on what lies under it; a mouse closes it on the press, as
     // before (its click doesn't fall through).
     <div
-      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${book}`}
+      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${menu ? ' dialog__backdrop--menu' : ''}${book}`}
       onPointerDown={(event) => {
         const outside = event.target === event.currentTarget;
         const finger = event.pointerType === 'touch' || event.pointerType === 'pen';
@@ -521,14 +548,14 @@ export function Dialog({
     >
       <div
         ref={card}
-        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
+        className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${menu ? ' dialog--menu' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={over ? `${over}: ${label}` : label}
         tabIndex={-1}
       >
         <div
-          className={`dialog__head${head ? ' dialog__head--figure' : ''}${onLeave ? ' dialog__head--swipe' : ''}`}
+          className={`dialog__head${head ? ' dialog__head--figure' : ''}${headRow !== undefined ? ' dialog__head--row' : ''}${onLeave ? ' dialog__head--swipe' : ''}${untitled ? ' dialog__head--untitled' : ''}`}
           {...(onLeave
             ? {
                 onPointerDown: (event: ReactPointerEvent) => {
@@ -551,24 +578,30 @@ export function Dialog({
               }
             : {})}
         >
-          {onBack && backTo !== undefined ? (
-            <button type="button" className="dialog__back dialog__back--step" aria-label={`Back to ${backTo}`} onClick={onBack}>
-              <Icon name="back" size={20} />
-              Back
-            </button>
+          {headRow !== undefined ? (
+            headRow
           ) : (
-            onBack && (
-              <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
-                <Icon name="back" size={20} />
-              </button>
-            )
+            <>
+              {onBack && backTo !== undefined ? (
+                <button type="button" className="dialog__back dialog__back--step" aria-label={`Back to ${backTo}`} onClick={onBack}>
+                  <Icon name="back" size={20} />
+                  Back
+                </button>
+              ) : (
+                onBack && (
+                  <button type="button" className="dialog__back" aria-label="Back" onClick={onBack}>
+                    <Icon name="back" size={20} />
+                  </button>
+                )
+              )}
+              {untitled ? <div className="dialog__lead">{children}</div> : firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
+              {head}
+              {headAction}
+            </>
           )}
-          <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />
-          {head}
-          {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}
         </div>
-        {children}
+        {!untitled && children}
         {gotIt}
       </div>
     </div>,

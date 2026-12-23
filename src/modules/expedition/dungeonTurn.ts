@@ -6,10 +6,11 @@
 //     (Next turn) closes every live line in the same request, in the database.
 //   * turn.setFamiliar: the GM's Familiar ground switch for a group's turn.
 //   * way.reveal: the GM shows a `hidden` route to the players for the campaign, or hides it again.
-//   * door.setState: the GM sets a door's state (stuck, locked, open, spiked).
+//   * door.setState: the GM sets a door's state (open, stuck, locked, blocked, broken; `spiked` from the old pop-up).
 // Each is logged (Simple) with Undo; nothing is erased (hard rule 4).
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { isOwner, type CharacterRef } from '../characters/commands.ts';
+import { asJson, type GroupDoors } from './dungeonMaps.ts';
 import { clearTurnActionSentence, familiarSentence, turnActionSentence } from './clockLog.ts';
 import { doorSentence, revealWaySentence } from './placeLog.ts';
 
@@ -104,6 +105,8 @@ export interface RevealWayInput {
   label: string;
   /** True shows it; false hides it again. */
   shown: boolean;
+  /** What each group has in sight now that the way is shown (`doorsInSight`; M11, #1791): its door may be there. */
+  sights?: readonly GroupDoors[];
 }
 
 /** way.reveal: the GM's alone. The players' ways on gain the route while it is shown, never before (hard rule 5). */
@@ -118,24 +121,35 @@ export const revealWay = defineCommand({
   wrote: (_input, row: { id: string }) => ({ table: 'way_reveals', id: row.id }),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
     const label = input.label.trim();
-    const { data, error } = await db.rpc('reveal_way', { campaign: input.campaignId, pack: input.packId, route: input.route, shown: input.shown, ...(label ? { label } : {}) });
+    const { data, error } = await db.rpc('reveal_way', { campaign: input.campaignId, pack: input.packId, route: input.route, shown: input.shown, ...(label ? { label } : {}), ...sightsOf(input) });
     return error ? fromError(error) : rowId(data);
   },
 });
 
-/** A door's state for the campaign (DT4). With none recorded, it is as the pack has it: locked with `locked`, else stuck. */
-export const DOOR_STATES = ['stuck', 'locked', 'open', 'spiked'] as const;
+/** A door's state for the campaign (DT4; `blocked` and `broken` from M11, #1791; `spiked` is an old spiked open). With none
+ *  recorded, today's pop-up has it as the pack does: locked with `locked`, else stuck. */
+export const DOOR_STATES = ['stuck', 'locked', 'open', 'spiked', 'blocked', 'broken'] as const;
 export type DoorState = (typeof DOOR_STATES)[number];
 
 export interface DoorStateInput {
   campaignId: string;
   packId: string;
-  /** The route's own id in the pack: a route of `type` "door" or "secret". */
+  /** The route's own id in the pack: a route of `type` "door" or "secret". Empty for a door of the map file that no way
+   *  of the pack names (`wayOfDoor`), which `at` names. */
   route: string;
+  /** Such a door, by its number in its grid's doors. */
+  at?: { gridId: string; door: number };
   state: DoorState;
+  /** The state the pop-up showed (`doorIs`): the database refuses the change when the door has another by now, or when
+   *  its state does not offer it (`doorChanges`). The old pop-up (82-8) sends none. */
+  seen?: DoorState;
+  /** What each group has in sight once the door has changed (`doorsInSight`): each sees the change only where it looks. */
+  sights?: readonly GroupDoors[];
   /** The door's name for the line ("The strongroom door"). */
   label: string;
 }
+
+const sightsOf = ({ sights }: { sights?: readonly GroupDoors[] }) => (sights ? { sights: asJson(sights) } : {});
 
 /** door.setState: the GM's alone (Opens / Stays shut, Spike). */
 export const setDoorState = defineCommand({
@@ -149,7 +163,16 @@ export const setDoorState = defineCommand({
   wrote: (_input, row: { id: string }) => ({ table: 'door_states', id: row.id }),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
     const label = input.label.trim();
-    const { data, error } = await db.rpc('set_door_state', { campaign: input.campaignId, pack: input.packId, route: input.route, state: input.state, ...(label ? { label } : {}) });
+    const { data, error } = await db.rpc('set_door_state', {
+      campaign: input.campaignId,
+      pack: input.packId,
+      route: input.route,
+      state: input.state,
+      ...(label ? { label } : {}),
+      ...(input.seen ? { seen: input.seen } : {}),
+      ...(input.at ? { grid: input.at.gridId, door: input.at.door } : {}),
+      ...sightsOf(input),
+    });
     return error ? fromError(error) : rowId(data);
   },
 });

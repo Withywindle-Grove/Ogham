@@ -7,7 +7,7 @@
 // asset row (and so a hidden file's name), where the real rule hands it only to those who may see it. The function copies,
 // checked by the function-lineage check (#1546):
 // mirrors: private.can_read_file from 20261218110000_ho2_dm_copy_per_group.sql
-// mirrors: private.group_copy_mine from 20261218110000_ho2_dm_copy_per_group.sql
+// mirrors: private.group_copy_mine from 20261223200000_m11_1791_dungeon_doors.sql
 // mirrors: private.place_picture_shown_to_me from 20261115130000_dec_3_w4b_w4c_place_in_town.sql
 type Row = Record<string, unknown>;
 

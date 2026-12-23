@@ -152,22 +152,23 @@ describe("the players' Scene on the party's page (SB14)", () => {
     expect(onOpen.mock.calls).toEqual([['light'], ['weather']]);
     // The fact with no tile of its own is on the time tile, under the card, and the two are not said twice there.
     const time = within(area(container, 'card')).getByRole('group', { name: 'The time' });
-    // ("What do you do?" stands with them in a dungeon: no fact, so left out here.)
-    const lines = within(time).getAllByRole('button').filter((b) => b.classList.contains('players-facts__line'));
-    expect(lines.map((b) => b.getAttribute('aria-label'))).toEqual(['Encounter check: Every 2 turns.']);
+    expect(within(time).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Encounter check: Every 2 turns.']);
   });
 
-  // Purpose (hard rule 10; 97-P1): a player's tap on the Caller changes nothing and says who chooses; the caller's whole
-  // name is on the tile.
-  it('names the caller, and a player’s tap says who chooses', async () => {
+  // Purpose (97-P1, 97-P5): the caller's whole name is on the tile; a player's tap opens Notes under the row, never the
+  // choice of a caller, which is the GM's, and a second tap folds it away.
+  it('names the caller, and a player’s tap opens Notes, never the choice of a caller', async () => {
     const t = await table();
     const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
     const campaign = world.tables.campaigns.find((c) => c.id === t.campaign)!;
     campaign.settings = { ...(campaign.settings as object | null), caller: wren };
     open(t, 'sam');
-    await userEvent.click(await screen.findByRole('button', { name: 'Caller: Wren' }));
-    expect((await screen.findByRole('dialog', { name: "Can't change the caller" })).textContent).toContain('The GM chooses the caller in this campaign.');
+    const caller = await screen.findByRole('button', { name: 'Caller: Wren', expanded: false });
+    await userEvent.click(caller);
+    expect(within(screen.getByRole('group', { name: 'Caller' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Notes']);
     expect(screen.queryByRole('group', { name: 'Choose the caller' })).toBeNull();
+    await userEvent.click(caller);
+    expect(screen.queryByRole('button', { name: 'Notes' })).toBeNull();
   });
 
   // Purpose ("⋯ holds 'Edit marching order' only"; 97-P3): in the place the top row gives it, the ⋯ has the one item,

@@ -1,0 +1,108 @@
+// A character's figure for a rule's action (G-315; scene-build SB8, SB17; pts-4, pts-5; #1744), worked out from the sheet
+// and the pack, read only: nothing is rolled and nothing is kept. The one place it is worked out: the GM's table of the
+// party's figures (app/PartyFigures.tsx) reads it, and a player's own figures beside a rule (#1691) are to.
+//   - An action that names a skill has the figure of the character's Skills list (skillsOf), never a second one.
+//   - One with a chance of its own is read as a rules set's skill is (`skillFigure`), then with its score's column: a
+//     modifier column is added; a value column or a chance in words ("2-in-6") counts where it is the better.
+//   - With the score's row not known there is no figure, rather than a guess.
+import { skillFigure, type BestFill, type Filled } from '../library/fills.ts';
+import { abilityColumnOf, actionScale, type RuleAction } from '../library/ruleActions.ts';
+import { lowFaces, onScale, successChance, type SkillChance } from '../library/skillChance.ts';
+import { columnKinds } from './modifierColumns.ts';
+import { everySkill, skillOdds, skillsOf } from './play.ts';
+
+/** What the figures are read from: a character as `characterFigures` (app/fromSetting.ts) works them out. */
+export interface ActionCharacter {
+  level: number;
+  classRef: string | null;
+  /** The race whose chances count: null when the class replaces its traits (`chanceRaceRef`, cs-4). */
+  raceRef: string | null;
+  klass: Record<string, unknown> | null;
+  race: Record<string, unknown> | null;
+  filled: Filled;
+  bests: Readonly<Record<string, BestFill>>;
+}
+
+export interface ActionFigure {
+  /** The faces that succeed ("1–2"), a target ("5+"), a percentage ("35%"), or the pack's own words. */
+  shown: string;
+  /** What a screen reader hears: "1 to 2", "5 or more". */
+  said: string;
+  /** The die it is read on, as its sides; null for a chance in words. */
+  sides: number | null;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A chance as the table writes it; `packed` is the same figure in the pack's style (skillOdds). Null for no chance at all. */
+function figureOf(chance: SkillChance | null, packed: string): ActionFigure | null {
+  if (!chance) return packed === '—' ? null : { shown: packed, said: packed, sides: null };
+  const { hits, sides } = chance;
+  if (hits === 0) return null;
+  if (sides === 100) return { shown: packed, said: packed, sides };
+  const target = /^(\d+)\+$/.exec(packed);
+  if (target) return { shown: packed, said: `${target[1]} or more`, sides };
+  return { shown: lowFaces(hits), said: hits === 1 ? '1' : `1 to ${hits}`, sides };
+}
+
+/** An action's own chance for a character, on its own scale; null where nothing can be read. */
+function ownValue(own: Record<string, unknown>, character: ActionCharacter, rulesSets: readonly Record<string, unknown>[]): number | null {
+  const { value } = skillFigure(own, character, character.filled);
+  const ability = abilityColumnOf(own);
+  if (!ability) return value;
+  const row = character.filled[`abilityModifiers.${ability.from}`];
+  if (!isRecord(row)) return null;
+  const cell = row[ability.column];
+  const lowerIsBetter = own.rollMode === 'equal-or-over';
+  if (typeof cell === 'number' && columnKinds(rulesSets)[ability.column] !== 'value') return value === null ? null : lowerIsBetter ? value - cell : value + cell;
+  const chance = typeof cell === 'string' ? successChance(cell, actionScale(own)) : null;
+  const byScore = typeof cell === 'number' ? cell : chance && onScale(chance, actionScale(own));
+  if (byScore === null || value === null) return byScore ?? value;
+  return lowerIsBetter ? Math.min(value, byScore) : Math.max(value, byScore);
+}
+
+/** A character's figure for an action; null for none (they can't, or the pack doesn't say). */
+export function actionFigure(action: RuleAction, character: ActionCharacter, rulesSets: readonly Record<string, unknown>[]): ActionFigure | null {
+  if (action.own) {
+    const scale = actionScale(action.own);
+    const value = ownValue(action.own, character, rulesSets);
+    const chance = value === null ? null : successChance(Math.max(0, value), scale);
+    // Written again from the chance, so a bonus never takes a figure past its die.
+    const kept = chance && onScale(chance, scale);
+    return kept === null ? null : figureOf(chance, skillOdds(kept, scale.die, scale.rollMode).shown);
+  }
+  const skills = skillsOf(character.filled, character.klass, {}, rulesSets, { race: character.race, raceRef: character.raceRef, bests: character.bests });
+  const skill = everySkill(skills).find((s) => s.code === action.skill);
+  return skill ? figureOf(skill.chance, skill.shown) : null;
+}
+
+/** One action's row: its figures in the characters' order. */
+export interface FigureRow {
+  action: RuleAction;
+  figures: (ActionFigure | null)[];
+}
+
+/** The rows rolled on one die, in the pack's order. */
+export interface FigureGroup {
+  sides: number | null;
+  rows: FigureRow[];
+}
+
+/**
+ * The party's figures for a rule's actions, the rows of one die together, the first action's die first. Empty when no
+ * character has a figure for any of them: the rule then shows its words alone. Nothing says whose figure is the best.
+ */
+export function figureTable(actions: readonly RuleAction[], characters: readonly ActionCharacter[], rulesSets: readonly Record<string, unknown>[]): FigureGroup[] {
+  const groups: FigureGroup[] = [];
+  let any = false;
+  for (const action of actions) {
+    const figures = characters.map((c) => actionFigure(action, c, rulesSets));
+    any ||= figures.some((f) => f !== null);
+    const own = action.own ? successChance(1, { die: action.own.die })?.sides : undefined;
+    const sides = own ?? figures.find((f) => f !== null && f.sides !== null)?.sides ?? null;
+    const group = groups.find((g) => g.sides === sides);
+    if (group) group.rows.push({ action, figures });
+    else groups.push({ sides, rows: [{ action, figures }] });
+  }
+  return any ? groups : [];
+}

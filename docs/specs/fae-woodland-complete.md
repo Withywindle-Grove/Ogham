@@ -1,5 +1,5 @@
 ---
-status: draft for sitting B (written 2026-12-22 by /to-spec)
+status: tickets filed (#1749 to #1776, sub-issues of #1735), none built (written 2026-12-22 by /to-spec)
 loop: one private setting pack from three books; it comes after the new Scene in priority
 list: the settled list with its pages is private (grimoire-notes scratch/setting-packs/LIST.md; Francis, 2026-12-22); this spec names no page
 rulings: fwc-1 one pack for all three books; fwc-2 what is left out; fwc-3 which player tables open; fwc-4 the new id, no `replaces`; fwc-5 the same checks as the last packs (Implementation Decisions); bk-1 (book text word for word, for every place); docs/design/rulings/scene-redesign-pack-2026-12-21.md (srp-1 to srp-11)

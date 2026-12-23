@@ -72,7 +72,8 @@ for (const size of [
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`GM's overview: the burden opens its levels in a pop-up of its own form, over the overview (${size.name}, ${scheme})`, async ({ page }) => {
-      await setUp(page, size.width, size.height, scheme, '/layout.html?as=gm');
+      // A hireling's: a character's circle opens their Player tab (SB25; #1797).
+      await setUp(page, size.width, size.height, scheme, '/layout.html?as=gm&hireling=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
       const overview = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' });

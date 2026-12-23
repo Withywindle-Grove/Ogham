@@ -27,6 +27,15 @@ async function iconFirst(button: Locator) {
   expect(await button.evaluate((el) => el.firstElementChild?.tagName.toLowerCase()), 'its icon comes first').toBe('svg');
 }
 
+/** The GM's list of statuses for Brannoch, from the + at the end of his Player tab's rings (SB25, gms-2). */
+async function gmAdds(page: Page, head: 'wards' | 'timed') {
+  await page.goto(`/layout.html?as=gm&p1=${head}`);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await page.getByRole('button', { name: /^Brannoch Fenward, .*Open their character$/ }).first().click();
+  await page.getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
+  return page.getByRole('dialog', { name: 'Add a status to Brannoch Fenward' });
+}
+
 /** A foot's button group (la-4; #1133 rule 3): its buttons one height and one width, side by side or as the list, one
  * under another (the `even` rows). */
 async function oneGroup(group: Locator) {
@@ -111,11 +120,7 @@ for (const size of SIZES) {
 
     // C-69: "Whose?" keeps its fact; that it counts toward the caster's limit is behind an ⓘ.
     test('"Whose?": the fact with its ⓘ', async ({ page }) => {
-      await page.goto('/layout.html?as=gm&p1=wards');
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await page.getByRole('button', { name: /^Brannoch Fenward, .*Details$/ }).first().click();
-      await page.getByRole('dialog', { name: 'Brannoch Fenward' }).getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
-      const add = page.getByRole('dialog', { name: 'Add a status to Brannoch Fenward' });
+      const add = await gmAdds(page, 'wards');
       await add.getByRole('button', { name: 'Add Lamp ward' }).click();
       await expect(add.getByRole('heading', { name: 'Whose?' })).toBeVisible();
       await expect(add.getByText(/counts toward its caster's limit/)).toHaveCount(0);
@@ -154,7 +159,7 @@ for (const size of SIZES) {
     });
 
     // C-23 (the charges roll), C-30 (the wear warning: the item sheet opens this same card, and no layout state reaches
-    // one), C-65 (Send to with no character), C-29 (the notices' Next): sheets no other scene opens, drawn alone
+    // one), C-65 (the Give sheet with no character), C-29 (the notices' Next): sheets no other scene opens, drawn alone
     // (`?la1133c=`). The roll prompt's pair and the wear warning's ways out are one button group with
     // Even rows (#1133 rule 3).
     test('the charges roll: Save and Cancel, one group with their icons', async ({ page }) => {
@@ -180,11 +185,11 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    test('Send to with no character: one sentence', async ({ page }) => {
+    test('the Give sheet with no character: one sentence', async ({ page }) => {
       await page.goto('/layout.html?la1133c=sendto');
-      const dialog = page.getByRole('dialog', { name: 'Send to' });
+      const dialog = page.getByRole('dialog', { name: 'Give the silver ring' });
       await expect(dialog.getByText('No character can take it yet.')).toBeVisible();
-      await expect(dialog.getByText(/party stash/)).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: 'Send to party stash' })).toBeVisible();
       await settled(page, 'send to');
       await page.screenshot({ path: shot('send-to-empty', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
@@ -215,7 +220,7 @@ for (const size of SIZES) {
       await openTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: /^Fen-sight/ }).click();
-      const gm = page.getByRole('dialog', { name: 'Fen-sight' });
+      const gm= page.getByRole('dialog', { name: 'Fen-sight' });
       await iconFirst(gm.getByRole('button', { name: 'End it now' }));
       await settled(page, 'status end');
       await page.screenshot({ path: shot('status-end', size.width) });
@@ -223,25 +228,23 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     });
 
-    // C-25 and C-68: + Status's list (the Custom status row with no line under it), the custom status's Add to {who} and
-    // Cancel, one group with their icons.
-    test('+ Status: the custom row with no line; Add to and Cancel, one group', async ({ page }) => {
+    // C-25 and C-68, as gms-3 and gms-5 changed them (SB25): the list has Custom with its icon first and no Cancel; the
+    // custom form's one button is Add. The frames' own checks: gm-status-list.spec.ts.
+    test('+ Status: Custom with its icon and no Cancel; the custom form ends with Add alone', async ({ page }) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
       await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
-      const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
-      await expect(add.getByText('A name, what it does, how long.')).toHaveCount(0);
-      // The list's Cancel carries the cross, as the custom step's does.
-      await iconFirst(add.getByRole('button', { name: 'Cancel' }));
+      const add = page.getByRole('dialog', { name: /^(Add a status to|A custom status for) Ash$/ });
+      await iconFirst(add.getByRole('button', { name: 'Custom' }));
+      await expect(add.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
       await settled(page, 'status list');
       await page.screenshot({ path: shot('status-list', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
-      await add.getByRole('button', { name: /Custom status/ }).click();
-      await iconFirst(add.getByRole('button', { name: 'Add to Ash' }));
-      await iconFirst(add.getByRole('button', { name: 'Cancel' }));
-      await oneGroup(add.locator('.dialog__actions .button-group'));
+      await add.getByRole('button', { name: 'Custom' }).click();
+      await expect(add.locator('.button-primary')).toHaveText('Add');
+      await expect(add.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
       await settled(page, 'status custom');
       await page.screenshot({ path: shot('status-custom', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
@@ -250,11 +253,7 @@ for (const size of SIZES) {
 
     // C-25: a condition whose length is rolled: Back and Add {condition}, one group with their icons.
     test('+ Status, a rolled length: Back and Add, one group', async ({ page }) => {
-      await page.goto('/layout.html?as=gm&p1=timed');
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await page.getByRole('button', { name: /^Brannoch Fenward, .*Details$/ }).first().click();
-      await page.getByRole('dialog', { name: 'Brannoch Fenward' }).getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
-      const add = page.getByRole('dialog', { name: 'Add a status to Brannoch Fenward' });
+      const add = await gmAdds(page, 'timed');
       await add.getByRole('button', { name: 'Add Mire-sleep' }).click();
       await expect(add.getByRole('heading', { name: 'Mire-sleep on Brannoch Fenward' })).toBeVisible();
       await iconFirst(add.getByRole('button', { name: 'Back', exact: true }));
@@ -287,11 +286,7 @@ for (const size of SIZES) {
 
     // C-69: the cap's ask: what closing does, behind an ⓘ after the count line.
     test("the cap's ask: what closing does behind an ⓘ", async ({ page }) => {
-      await page.goto('/layout.html?as=gm&p1=wards');
-      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-      await page.getByRole('button', { name: /^Brannoch Fenward, .*Details$/ }).first().click();
-      await page.getByRole('dialog', { name: 'Brannoch Fenward' }).getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
-      const add = page.getByRole('dialog', { name: 'Add a status to Brannoch Fenward' });
+      const add = await gmAdds(page, 'wards');
       await add.getByRole('button', { name: 'Add Lamp ward' }).click();
       await add.getByRole('button', { name: /^Brannoch Fenward, Lantern wards: 2 of 2 running/ }).click();
       const ask = page.getByRole('dialog', { name: 'Which ward ends?' });

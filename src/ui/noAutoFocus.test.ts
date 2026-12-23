@@ -71,9 +71,14 @@ const FOCUS_CALLS: Record<string, number> = {
   // Back to the Scene's Light fact once a light is lit (P10 audit 1): the fact, a button, never a field. And after
   // "Got it" puts a players' revealed card away (sf-7b): the next revealed card's "Got it", a button, never a field.
   '/src/app/SceneTime.tsx': 2,
-  // After a send that leaves things (Francis picked A, 24 Nov), the hoard's first row not sent, a button, never a field.
-  // (Back to the hoard's piece as its sheet closes is the Dialog's own rule now.)
-  '/src/app/HoardSheet.tsx': 1,
+  // Back to the players' Light tile as "Light which?" shuts (#1692, #1228): the tile, a button, only when focus has fallen
+  // to the page; never on open and never a field.
+  '/src/app/PlayersSceneTiles.tsx': 1,
+  // After a notice is put away (#1689): the next tile's "Got it" or ✕, else the bar's Notices; buttons, never a field.
+  '/src/app/PlayersNotices.tsx': 1,
+  // After a give that leaves things (Francis picked A, 24 Nov; #1672), the hand that took the given row's place, a
+  // button, never a field. (Back to the hoard's box as its sheet closes is the Dialog's own rule now.)
+  '/src/app/TreasureHere.tsx': 1,
   // After a person's coin leaves her list (EB4, #801; page 74, finding 11): the row after it, else "Edit the piece's
   // words"; both buttons, never a field.
   '/src/app/PersonSheetView.tsx': 1,
@@ -94,6 +99,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // The marching order's list (97-P4, #1656): the arrow just tapped keeps the focus as its row moves, a button, only
   // after the tap, never on open and never a field.
   '/src/app/MarchingOrderList.tsx': 1,
+  // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
+  // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
+  '/src/app/RuleReader.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

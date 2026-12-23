@@ -52,9 +52,6 @@ const holdsLocations = (type, version) => {
 /** A route's `type` (07 Adventure packs §3). */
 export const ROUTE_TYPES = ['path', 'road', 'track', 'river', 'door', 'stairs', 'secret', 'other'];
 
-/** What a material does on a natural 1 (G-51). */
-export const ON_NATURAL_1 = ['bend', 'break'];
-
 /** Where a condition may sit (G-52): a character by default, or an item. */
 export const CONDITION_APPLIES_TO = ['character', 'item'];
 
@@ -775,7 +772,7 @@ function topPanelNotes(file) {
   return notes;
 }
 
-/** `levelZero` (G-50), `materials` (G-51) and `encumbrance.mode: "items"` (G-67) on a rules set. */
+/** An exploration mode's id and `levelZero` (G-50) on a rules set. */
 function rulesSetNotes(file) {
   const notes = [];
   for (const rules of entriesOf(file, 'rulesSets')) {
@@ -793,38 +790,6 @@ function rulesSetNotes(file) {
         if (zero.attack === undefined) notes.push(`${where}: levelZero has no attack (a THAC0 or attack bonus for the classless).`);
         if (zero.note !== undefined && !isText(zero.note)) notes.push(`${where}: levelZero.note should be words.`);
       }
-    }
-    const materials = rules.materials;
-    if (materials !== undefined) {
-      if (!Array.isArray(materials)) notes.push(`${where}: materials should be a list of { id, name, costFactor, ac?, attack?, damage?, weightFactor?, onNatural1? }.`);
-      else {
-        const seen = new Set();
-        for (const [i, m] of materials.entries()) {
-          const at = `${where}: materials, ${isObject(m) && isText(m.id) ? `"${m.id}"` : `entry ${i + 1}`}`;
-          if (!isObject(m) || !isText(m.id) || !isText(m.name)) {
-            notes.push(`${at} needs an id and a name.`);
-            continue;
-          }
-          if (seen.has(m.id)) notes.push(`${at} appears twice.`);
-          seen.add(m.id);
-          if (!(typeof m.costFactor === 'number' && m.costFactor > 0)) notes.push(`${at}: costFactor should be a number above 0 (1 is the usual price).`);
-          for (const key of ['ac', 'attack', 'damage'].filter((k) => m[k] !== undefined && !isWhole(m[k]))) notes.push(`${at}: ${key} should be a whole number (+1, −1).`);
-          if (m.weightFactor !== undefined && !(typeof m.weightFactor === 'number' && m.weightFactor > 0)) notes.push(`${at}: weightFactor should be a number above 0.`);
-          if (m.onNatural1 !== undefined && !ON_NATURAL_1.includes(m.onNatural1)) notes.push(`${at}: onNatural1 "${m.onNatural1}" isn't one of ${list(ON_NATURAL_1)}.`);
-        }
-      }
-    }
-    const enc = rules.encumbrance;
-    if (isObject(enc) && enc.mode === 'items') {
-      const at = `${where}: encumbrance`;
-      const bands = enc.bands;
-      if (!isObject(bands) || !Array.isArray(bands.equipped) || !Array.isArray(bands.packed)) notes.push(`${at}.bands should be { equipped: [{ max, effect }], packed: [{ max, effect }] } when mode is "items".`);
-      else for (const side of ['equipped', 'packed']) {
-        const rows = bands[side];
-        if (!rows.every((b) => isObject(b) && isWhole(b.max) && isText(b.effect))) notes.push(`${at}.bands.${side} should be a list like [{ "max": 3, "effect": "110' (35')" }].`);
-        else if (rows.some((b, i) => i > 0 && b.max <= rows[i - 1].max)) notes.push(`${at}.bands.${side} should go up: each max above the one before.`);
-      }
-      if (enc.strengthAdjust !== undefined && !isObject(enc.strengthAdjust)) notes.push(`${at}.strengthAdjust should be an object (an option and a note, or the adjustment).`);
     }
   }
   return notes;
@@ -859,8 +824,6 @@ export function additionCounts(file) {
   add('stat blocks with variants', entriesOf(file, 'statBlocks').filter((b) => Array.isArray(b.variants)).length);
   add('stat blocks with parts', entriesOf(file, 'statBlocks').filter((b) => Array.isArray(b.parts)).length);
   add('rules sets with level zero', entriesOf(file, 'rulesSets').filter((r) => r.levelZero !== undefined).length);
-  add('rules sets with materials', entriesOf(file, 'rulesSets').filter((r) => Array.isArray(r.materials)).length);
-  add('rules sets with item-count encumbrance', entriesOf(file, 'rulesSets').filter((r) => isObject(r.encumbrance) && r.encumbrance.mode === 'items').length);
   return counts;
 }
 

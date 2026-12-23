@@ -195,6 +195,6 @@ PR #1062 (tickets #964 to #971, #535; review rounds `kpg-review-fixes`, `kpg-rev
 | A secret name with no name for players | Refused when put on (kpgc-4); `pack:check` warns | `supabase/migrations/20261211080000_kg2_968_secret_statuses.sql` |
 | A capped secret status | Source reads "The GM" even when a caster's cap would name the caster (kpgc-6) | `src/app/Statuses.tsx:774` |
 
-**Not built, owed.** Tickets #1273 and #1274 (kpgc-2, kpgc-3). The `pack:check` note for `units` with `qty` (row above). A status already running from a now-secret condition: not counted on the main project (review nit 3). Follow-ups open: #1232, #1233, #1234, #1267.
+**Not built, owed.** Tickets #1273 and #1274 (kpgc-2, kpgc-3). The `pack:check` note for `units` with `qty` (row above). A status already running from a now-secret condition: not counted on the main project (review nit 3). Follow-ups open: #1233, #1234, #1267.
 
 Decisions: `docs/09-decisions-log.md`, tags `[perm]`, `[data]`, `[status]`, `[design]` (kpgc-1 to kpgc-6).

@@ -7,6 +7,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { DeviceMenuSection, MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { AppVersionSection, BuildContext, READY_WORDS, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { AboutThisApp } from '../app/AboutThisApp.tsx';
+import { BookRowsSpecimens } from './BookRowsSpecimens.tsx';
 import { PhoneNavSpecimens } from './PhoneNavSpecimens.tsx';
 import { PlayersStandardSpecimens } from './PlayersStandardSpecimens.tsx';
 import { PlayerStatesSpecimens } from './PlayerStatesSpecimens.tsx';
@@ -18,6 +19,7 @@ import { PatronFirstDialog } from '../app/GuidedCreation.tsx';
 import { StockRowSpecimens } from './StockRowSpecimens.tsx';
 import { TappedTableSpecimens } from './TappedTableSpecimens.tsx';
 import { StandardPartsSpecimens } from './StandardPartsSpecimens.tsx';
+import { CrosshatchSpecimens } from './CrosshatchSpecimens.tsx';
 import { MapPartsSpecimens } from './MapPartsSpecimens.tsx';
 import { MoveOnSpecimens } from './MoveOnSpecimens.tsx';
 import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
@@ -90,6 +92,7 @@ import { WildernessSpecimens } from './WildernessSpecimens.tsx';
 import { PlacesSpecimens } from './PlacesSpecimens.tsx';
 import { SourceListSpecimens, StatBlockSpecimens } from './StatBlockSpecimens.tsx';
 import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
+import { NoticeTileSpecimens } from './NoticeTileSpecimens.tsx';
 import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
@@ -1055,6 +1058,21 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (scene-build, #1654; 97-G1, 97-G5, 97-G9, 97-H1); new pictures. */}
       <Section id="raised-tiles" title="The raised tile and the time diagram">
         <RaisedTileSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build, #1671; 97-G1, 97-H2); new pictures. */}
+      <Section id="book-rows" title="Book rows: a place's own words, with an eye on each row">
+        <BookRowsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB14, #1689; 97-P1); new pictures. */}
+      <Section id="notice-tiles" title="The player's notices: a call, a rumour, a level, each its own tile">
+        <NoticeTileSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (crosshatch-maps CM2, #1861; page 98); new pictures. */}
+      <Section id="crosshatch-map" title="A level the app draws: the crosshatch map">
+        <CrosshatchSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

@@ -173,7 +173,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await tapsFromNow(page, 'hold');
         await page.getByRole('button', { name: /^Chalk/ }).click();
         await page.getByRole('dialog').getByRole('button', { name: 'Give to' }).click();
-        await page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: /^Give to / }).first().click();
+        await page.getByRole('dialog', { name: 'Give the Chalk' }).getByRole('button', { name: 'Send to party stash' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await spend(page, coin, 4);
         // Under a second nothing shows; then the dashed tag after the stash's count and after the coin.

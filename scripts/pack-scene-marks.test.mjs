@@ -2,7 +2,8 @@
 // scripts/pack-adventure-marks.mjs), a trap's `kind` (SB24, in pack-dungeon-turn.mjs), a sleep step's
 // `newSpellsOnBadRest` (SB26, G-317, in pack-exploration.mjs) and a class's `spellcasting.recoverMinutes` (SB26, G-318,
 // in pack-format.mjs). The invented test pack scripts/fixtures/pack-format-for-the-scene.fixture.json (the test seam,
-// pfs-1) holds each one once, written right; the wrong ones are written here. Every name is invented.
+// pfs-1) holds each one once, written right; the wrong ones are written here (a stuck door written wrong, in
+// pack-adventure-marks.test.mjs). Every name is invented.
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -29,26 +30,6 @@ describe('the checker on the test pack', () => {
 });
 
 describe('a mark written wrong', () => {
-  // Purpose: a stuck that isn't true, one on a route that is no door, and one beside a lock are each named; a stuck door
-  // and a stuck secret door are not.
-  it('names a stuck door written wrong', () => {
-    const route = (id, fields) => ({ id, from: 'a', to: 'b', travel: { value: 1, unit: 'turn' }, ...fields });
-    const routes = [
-      route('sm-door', { type: 'door', stuck: true }),
-      route('sm-panel', { type: 'secret', stuck: true }),
-      route('sm-word', { type: 'door', stuck: 'yes' }),
-      route('sm-not', { type: 'door', stuck: false }),
-      route('sm-road', { type: 'road', stuck: true }),
-      route('sm-both', { type: 'door', stuck: true, locked: { note: 'Barred.' } }),
-    ];
-    expect(marksOf({ routes })).toEqual([
-      'routes: "sm-word": stuck should be true (a door the book calls stuck) or left out; "yes" is read as not stuck.',
-      'routes: "sm-not": stuck should be true (a door the book calls stuck) or left out; false is read as not stuck.',
-      'routes: "sm-road": stuck is for a route of type "door" or "secret"; on any other it does nothing.',
-      'routes: "sm-both": has both locked and stuck; keep one (the app reads the lock).',
-    ]);
-  });
-
   // Purpose: a trap's kind outside the two words is named, and that the trap then shows none; the two words, and a
   // hazard with no kind, earn no note.
   it('names an unknown kind of trap', () => {

@@ -28,7 +28,7 @@ import { addP1Character, P1_CAMPAIGN } from '../../testing/layoutP1Character.ts'
 import { Root } from '../App.tsx';
 import { forgetCampaignSetting } from '../campaignSetting.ts';
 import { finishSteps } from '../FinishCreation.tsx';
-import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
+import { LEVEL_NOTICE_KEY, NoticesSheet, type Notice } from './NoticesSheet.tsx';
 import { lightQuickWords } from '../../modules/expedition/darkness.ts';
 import { noLightNotice, NoticeStrip, noticesBoxOf, noticesWords, orderNotices, PlayerNotices, quickNotices, type NoticesHeld } from './PlayerNotices.tsx';
 
@@ -328,10 +328,20 @@ describe('the Menu bar’s Notices on a tablet (mpd-3)', () => {
     const { unmount } = render(
       <PlayerNotices db={world.db} user={user} notices={[note('a')]} sheetNotices={[note('b')]} characterId="actor-1" campaignId="campaign-1" bar={{ strip: null, onCount }} />,
     );
-    expect(onCount).toHaveBeenLastCalledWith(2);
+    expect(onCount).toHaveBeenLastCalledWith(2, 2);
     unmount();
-    expect(onCount).toHaveBeenLastCalledWith(2);
-    expect(onCount).not.toHaveBeenCalledWith(0);
+    expect(onCount).toHaveBeenLastCalledWith(2, 2);
+    expect(onCount).not.toHaveBeenCalledWith(0, 0);
+  });
+
+  // Purpose (#1689): the count for the Scene leaves the level's notice out, because the Scene has it as a tile; every
+  // other notice stays in both counts.
+  it('counts the notices besides the level’s apart, for the Scene', () => {
+    const onCount = vi.fn();
+    render(
+      <PlayerNotices db={world.db} user={{ id: 'person-1', roles: {} }} notices={[note('a'), note(LEVEL_NOTICE_KEY)]} sheetNotices={[note('b')]} characterId="actor-1" campaignId="campaign-1" bar={{ strip: null, onCount }} />,
+    );
+    expect(onCount).toHaveBeenLastCalledWith(3, 2);
   });
 });
 

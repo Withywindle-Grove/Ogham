@@ -1,0 +1,114 @@
+// The players' notices on the new Scene (scene-build SB14, "Notifications"; #1689; page 97, 97-P1, 97-P23, 97-Q4,
+// approved 2026-12-21): what can wait for the player, a hook, a rumour, a level. Each is a tile above the place's card
+// until it is put away, for this player on all their devices (`notice.putAway`, M7, #1658); then a row of the
+// Notifications menu, which counts it. The hook is usePlayersNotices.tsx;
+// PlayersNotices.tsx draws them.
+//
+// A hook or a rumour given "Got it" before the marks came (`calls_seen`) counts as put away too. A hook the player
+// archived has left both: it is in the Quest sheet's archive (#1691).
+import { createContext, type ReactNode } from 'react';
+import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
+import { noticeKey, type NoticeRef, type PlayerMarks, type SendPlace } from '../modules/expedition/playerMarks.ts';
+import { callHeading, type CallSend } from '../modules/library/callCards.ts';
+import type { SendGiver } from '../modules/library/sentHooks.ts';
+
+/**
+ * What was told to the player: the words, what it pays (empty for none), and its origin, a line each: who gave it, then
+ * where and when.
+ */
+export interface ToldWords {
+  words: string;
+  pays: string;
+  origin: readonly string[];
+}
+
+/** One notice: a hook or a rumour with its words, or a level with the pop-up its tap opens. */
+export type PlayersNotice = { ref: NoticeRef; title: string } & ({ kind: 'hook' | 'rumour'; told: ToldWords } | { kind: 'level'; open: () => void });
+
+/** The level's notice as the Scene's tile (`useLevelNotice`): its own key, its words, and what its tap opens. */
+export interface LevelTile {
+  about: string;
+  title: string;
+  open: () => void;
+}
+
+export interface PlayersNoticesView {
+  /** The tiles, in the order drawn: the newest hook or rumour first, the level last. */
+  open: readonly PlayersNotice[];
+  /** Put away: the menu's rows, in the same order. */
+  closed: readonly PlayersNotice[];
+  putAway: (notice: PlayersNotice) => void;
+  /** The pop-up of a blocked tap (the GM's view of a player's Scene); drawn once by the screen. */
+  sheet: ReactNode;
+}
+
+/** The player's notices round the Scene; null where the Scene shows none (the GM's own, the GM's own character's). */
+export const PlayersNoticesContext = createContext<PlayersNoticesView | null>(null);
+
+/**
+ * "Mother Tallow, harbour clerk" (#1906; none for a rumour, an older send, or a giver the pack keeps for the GM), then
+ * "The harbour office, Day 1": the place where the reader may know it, and the day. Two lines, where the frame has one
+ * with middle dots: with commas alone the name, the role and the place run together (docs/06, words rule 11).
+ */
+function originOf(giver: SendGiver | undefined, place: SendPlace | undefined, units: TimeUnits): string[] {
+  const lines: string[] = [];
+  if (giver) lines.push(giver.role ? `${giver.name}, ${giver.role}` : giver.name);
+  if (place) {
+    const day = `Day ${readClock(place.clockSeconds, units).day}`;
+    lines.push(place.placeName ? `${place.placeName}, ${day}` : day);
+  }
+  return lines;
+}
+
+/** The sends a player may read, and those they gave "Got it" before the marks came. */
+export interface PlayersCalls {
+  sends: readonly CallSend[];
+  seen: ReadonlyMap<string, string>;
+}
+
+/**
+ * The player's notices, open and put away, each list the newest hook or rumour first and the level last. `marks` null:
+ * they couldn't be read, and nothing is taken for put away. `tapped`: this device's own taps not yet read back, by
+ * notice, over the marks.
+ */
+export function noticesOf({
+  calls,
+  playerId,
+  marks,
+  places,
+  givers,
+  level,
+  units,
+  tapped,
+}: {
+  calls: PlayersCalls | null;
+  playerId: string;
+  marks: PlayerMarks | null;
+  places: ReadonlyMap<string, SendPlace> | null;
+  givers: ReadonlyMap<string, SendGiver> | null;
+  level: LevelTile | null;
+  units: TimeUnits;
+  tapped: ReadonlyMap<string, boolean>;
+}): { open: PlayersNotice[]; closed: PlayersNotice[] } {
+  const told = theirs(calls, playerId)
+    .filter((s) => !marks?.archived.has(s.id))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+    .map(
+      (s): PlayersNotice => ({
+        ref: { kind: s.kind, about: s.id },
+        kind: s.kind,
+        title: callHeading(s),
+        // A rumour never pays (p7-5).
+        told: { words: s.body, pays: s.kind === 'hook' ? s.pays.trim() : '', origin: originOf(givers?.get(s.id), places?.get(s.id), units) },
+      }),
+    );
+  const all: PlayersNotice[] = level ? [...told, { ref: { kind: 'level', about: level.about }, kind: 'level', title: level.title, open: level.open }] : told;
+  const isAway = ({ ref }: PlayersNotice): boolean => {
+    const key = noticeKey(ref);
+    return tapped.get(key) ?? (marks?.putAway.has(key) || (ref.kind !== 'level' && calls?.seen.has(ref.about)) || false);
+  };
+  return { open: all.filter((n) => !isAway(n)), closed: all.filter(isAway) };
+}
+
+/** The sends that are this player's: the GM reads every one, so in his view another player's are left out here. */
+export const theirs = (calls: PlayersCalls | null, playerId: string): CallSend[] => (calls?.sends ?? []).filter((s) => s.actorId === null || s.playerUserId === playerId);

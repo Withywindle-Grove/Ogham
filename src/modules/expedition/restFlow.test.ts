@@ -49,6 +49,21 @@ describe("a forced march's rest in camp (SC-4-3 A)", () => {
   });
 });
 
+describe('resting switched off where the party is (#1663; SB8)', () => {
+  const at = (rests: CharacterRest[], restingOff: boolean) => restFlows({ groups, rests, startedAt: 0, now: 3600, every: 3600, step: 600, forcedGroups: new Set([2]), restingOff });
+  const called: CharacterRest = { id: 'rest-reed', actorId: 'reed', campaignId: 'c', chosenAt: null, restedAt: null, pushingAt: null, pushedOnAt: null, periodFrom: null, calledAt: 3600, calledBy: 'gm', version: 1 };
+
+  // Purpose: neither the clock nor a forced march brings a rest due while resting is off, nor does Next day apply one; a
+  // rest a person calls from the menu still opens.
+  it('brings no rest due, by the clock or a forced march; a called one still opens', () => {
+    expect(at([], false).map((f) => [f.due, f.forced, f.open])).toEqual([[true, false, true], [true, true, true]]);
+    const flows = at([], true);
+    expect(flows.map((f) => [f.due, f.forced, f.open])).toEqual([[false, false, false], [false, false, false]]);
+    expect(withForcedOpen(flows, new Set([1, 2]))).toEqual(flows);
+    expect(at([called], true).map((f) => [f.group, f.due, f.open])).toEqual([[1, false, true], [2, false, false]]);
+  });
+});
+
 describe('a forced march with no camp that evening (ruled B 2026-11-03)', () => {
   const rows = [
     { group: 1, day: 1, forced: 1 },

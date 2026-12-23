@@ -46,12 +46,12 @@ export const NO_LOG_UNDO_TEST_YET = {
   'invite.redeem': WAITING,
   'invite.revoke': WAITING,
   'member.setActiveCharacter': WAITING,
-  'note.edit': WAITING,
   'rest.taken': WAITING,
   'rules.setOptions': WAITING,
   'time.downtime': WAITING,
 };
 
 // Lines the database writes itself, with no command on any device: the tier line (M5 step 4), a light burning out as
-// the clock moves (M5 step 7), and a status timer ending and a rest taken with the clock's move (M5 step 9).
-export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied'];
+// the clock moves (M5 step 7), a status timer ending and a rest taken with the clock's move (M5 step 9), and in a night's
+// end (#1804) everyone's rest and what one character got, and what a rule's hit did to people (#1911).
+export const WRITTEN_BY_THE_DATABASE = ['load.tier', 'light.burnOut', 'status.timerEnd', 'rest.taken', 'rest.applied', 'night.rested', 'night.slept', 'character.harmed'];

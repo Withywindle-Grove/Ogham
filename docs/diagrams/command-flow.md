@@ -23,4 +23,4 @@ flowchart TD
   reverse --> trigger
 ```
 
-Tests on the same path: `npm test` checks `can()` against every permission case; `npm run test:db` runs the same cases against the test project and checks the events written.
+Tests on the same path: `npm test` checks `can()` against every permission case; `npm run test:db` runs the same cases against a local test database and checks the events written.

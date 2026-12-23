@@ -17,8 +17,9 @@ import { createClient } from '@supabase/supabase-js';
 import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
 import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
-import { delayed, menu, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
+import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
+import { readyToGive } from './perf-give.mjs';
 
 export { envFromStatus };
 import { timeRead } from './perf-read-time.mjs';
@@ -269,7 +270,7 @@ async function drive({ devices, quiet }, home, world) {
     await gm.getByRole('button', { name: 'Set place' }).click();
   }
   await sheet.getByRole('button', { name: 'Start' }).click();
-  await gm.getByRole('button', { name: 'Next turn' }).waitFor({ timeout: 30_000 });
+  const nextTurn = await openStep(gm); // Move on's own tap is not counted
   await quiet('the expedition starting');
 
   // Next turn, timed (spd-2): on the GM's Scene from his tap, and on each players' Scene, which shows the turn.
@@ -277,16 +278,14 @@ async function drive({ devices, quiet }, home, world) {
   const turnWatched = devices
     .filter(({ screen }) => screen === 'gm-scene' || screen === 'players-scene')
     .map(({ id, screen, page }) => ({ mark: turnTwo(page), step: { step: 'next-turn', words: 'Next turn', kind: id === 'gm' ? 'tap' : 'change', device: id, screen } }));
-  const shown = await timeTap(gm, () => gm.getByRole('button', { name: 'Next turn' }).click(), turnWatched);
+  const shown = await timeTap(gm, () => nextTurn.click(), turnWatched);
   await turnTwo(gm).waitFor({ timeout: 30_000 });
   await quiet('Next turn');
 
   const moveAt = Date.now();
-  await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-  await packer.getByRole('button', { name: 'Give to', exact: true }).click();
   const gave = packer.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`));
-  const give = () => packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` }).getByRole('button', { name: /^Give to / }).first().click();
-  shown.push(...(await timeTap(packer, give, [{ mark: gave, step: { step: 'give', words: 'Give an item', kind: 'tap', device: 'pack-1', screen: 'pack-tab' } }])));
+  const give = await readyToGive(packer, GIVEN_ITEM);
+  shown.push(...(await timeTap(packer, () => give.click(), [{ mark: gave, step: { step: 'give', words: 'Give an item', kind: 'tap', device: 'pack-1', screen: 'pack-tab' } }])));
   await gave.first().waitFor({ timeout: 30_000 });
   await quiet('the move');
   // Each screen opened again (spd-2), timed only: its requests are counted in no phase.

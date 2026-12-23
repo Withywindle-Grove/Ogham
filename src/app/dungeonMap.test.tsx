@@ -32,6 +32,7 @@ import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DungeonMap, useBigMapHere } from './DungeonMap.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
 import { registry } from './services.ts';
+import { DOORS_FAILED_WORDS } from './useLevelDoors.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -140,7 +141,7 @@ const key = (s: readonly number[]) => `${s[0]},${s[1]}`;
 describe('what opens the big map (DM4, stories 8 and 9)', () => {
   /** Whether the big map opens at a place, as the place page asks. */
   function Here({ entryId }: { entryId: string }) {
-    const here = useBigMapHere(db(), campaign, { pack: { packId: 'pack-gull', entryId } }, true);
+    const { opens: here } = useBigMapHere(db(), gm(), campaign, { pack: { packId: 'pack-gull', entryId } }, true);
     return <p>{here ? 'big map' : 'as built'}</p>;
   }
 
@@ -156,6 +157,32 @@ describe('what opens the big map (DM4, stories 8 and 9)', () => {
     render(<Here entryId="gt-cellar" />);
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.getByText('as built')).toBeTruthy();
+  });
+
+  // Purpose (#1791, #1802): the GM standing on a level, with its map closed, is enough for the database to know which
+  // door is which way; until it does, players are sent no door there.
+  it('sends the level’s doors by themselves while the GM stands on the level', async () => {
+    render(<Here entryId="gt-1" />);
+    await waitFor(() => expect(world.tables.level_door_ties).toHaveLength(1));
+    expect(world.tables.level_door_ties[0]).toMatchObject({ grid_id: 'grid-ground', ties: [{ door: 0, route: 'gt-store-door' }] });
+  });
+
+  // Purpose (#1791): opening the big map sends the doors too; when they don't go, the GM is told on the map that players
+  // may not see them, and the next open that sends them says nothing.
+  it('sends the doors when the map opens, and says on the map when they did not go', async () => {
+    const rpc = world.db.rpc.bind(world.db);
+    const refuse = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) =>
+      name === 'send_door_ties' ? Promise.resolve({ data: null, error: { message: 'No connection.' } }) : rpc(name as never, args)) as never);
+    open();
+    await loaded();
+    expect(await screen.findByText(DOORS_FAILED_WORDS)).toBeTruthy();
+    expect(world.tables.level_door_ties).toHaveLength(0);
+    refuse.mockRestore();
+    cleanup();
+    open();
+    await loaded();
+    await waitFor(() => expect(world.tables.level_door_ties).toHaveLength(1));
+    expect(screen.queryByText(DOORS_FAILED_WORDS)).toBeNull();
   });
 
   // Purpose (story 9): the small map only opens the big one; a tap on it moves nothing.

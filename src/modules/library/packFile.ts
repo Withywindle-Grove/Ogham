@@ -10,7 +10,7 @@ import { raceOptionNotes } from './raceOptions.ts';
 import { hookEntries } from './adventureHooks.ts';
 import { mapEntries } from './packMaps.ts';
 import { readNamedArt, withArtWords, type PackArt } from './packArt.ts';
-import { ID } from './entryId.ts';
+import { ID, NAME_MAX, nameLength } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
 import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
@@ -132,6 +132,8 @@ export interface PatchTargets {
    * custom field is its dotted path ("fields.Where", G-70).
    */
   hiddenKeys: (match: { kind: string; category: string; ids: string[] }) => string[];
+  /** Whether an id names no entry of the kind in any pack the patch may reach, old ids included (private.patch_names_unknown_target). */
+  namesUnknownTarget: (match: { kind: string; ids: string[] }) => boolean;
 }
 
 const isRecordValue = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -151,8 +153,8 @@ export function patchHeads(change: unknown): string[] {
  * Whether players read this whole entry (private.player_facing_entry and, given `targets`, private.patch_open_to_me
  * in the database; hard rule 5): a player-facing kind, never a condition with secret parts (KG-2), and for a patch (fresh-session review of 2026-11-04;
  * look-back review of #437, 2026-11-10) one whose match names such a kind, that changes no entry's gmOnly list and no
- * GM-only section of a rules set; with its targets known, one naming only items the reader may read, and changing no
- * field an entry it may match keeps GM-only. A patch with no match kind is the GM's.
+ * GM-only section of a rules set; with its targets known, one naming only items the reader may read and nothing that is
+ * gone, an item included (review of PR 1629, E1 and E2), and changing no field an entry it may match keeps GM-only. A patch with no match kind is the GM's.
  */
 export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTargets): boolean {
   if (!PLAYER_FACING.includes(kind as EntryKind)) return false;
@@ -169,6 +171,8 @@ export function playerFacingEntry(kind: string, data: unknown, targets?: PatchTa
   if (!targets) return true;
   const ids = patchIds(match);
   if (matchKind === 'item' && ids.some((id) => !targets.itemReadable(id))) return false;
+  // An item too: one the reader knows still counts as readable once its entry is gone (review of PR 1629, E2).
+  if (ids.length > 0 && targets.namesUnknownTarget({ kind: matchKind, ids })) return false;
   const category = typeof match.category === 'string' ? match.category.trim() : '';
   // A path touches a hidden field when it changes a hidden key or something under it ("curse.words" under "curse"),
   // or a block holding one ("fields" holds "fields.Where", G-70); private.patch_hides_target_field in the database.
@@ -189,7 +193,7 @@ const startsWithSteps = (path: string[], start: string[]) => start.length <= pat
 
 const VERSION_2_PARTS: PackPart[] = ['options', 'races', 'spells', 'spellLists', 'treasureTypes', 'startingKits', 'hooks', 'traitLists'];
 /** A valid entry id: lowercase letters, digits and dashes (its own file, entryId.ts, shared with adventureHooks.ts). */
-export { ID } from './entryId.ts';
+export { ID, NAME_MAX } from './entryId.ts';
 
 export interface PackEntry {
   kind: EntryKind;
@@ -261,13 +265,6 @@ function valueOfNotes(at: string, treasure: unknown[]): string[] {
  * checker's note (scripts/pack-additions.mjs, rowTreasureNotes) names the same field; change both together (cs-23).
  */
 const OPEN_TABLE_HIDDEN = 'treasure';
-
-/**
- * The longest name the library stores, for a pack and for each entry (library_entries.name and packs.name, 1 to 200, in
- * 20261022120000_m3_library.sql). Counted as the database counts: by character, not by UTF-16 unit.
- */
-export const NAME_MAX = 200;
-const nameLength = (name: string) => [...name].length;
 
 /** The entry-level problem for a name the library can't store; the entry is left out. */
 const tooLongName = (key: string, id: string, name: string) =>

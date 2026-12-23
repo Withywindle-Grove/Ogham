@@ -4,8 +4,8 @@
 // commit; this script turns that into one plan per job and prints it as key=value lines for $GITHUB_OUTPUT.
 //
 //   check:    run | reuse | deferred
-//   database: run | skip | reuse
-//   layout:   run | skip | wait | reuse | deferred | night | unchecked
+//   database: run | skip | reuse | left-out
+//   layout:   run | skip | wait | reuse | deferred | night | unchecked | left-out
 //
 // run   do the work
 // skip  nothing this job tests changed: report success without doing the work
@@ -20,13 +20,16 @@
 //       by the night run (schedule, 07:00 UTC). A pull request's layout is unchanged (the ready label).
 // unchecked  layout only, on a run by hand with PICTURES=skip (#1419): the shards don't run and the job fails with a
 //       message, as wait does, so its check never counts as passed pictures.
+// left-out  database and layout, on a run by hand with CHECK_ONLY=true (#1899: the full check of a ticket branch in the
+//       GitHub check trial): neither runs. The database job then has another name, and layout fails with a message, so
+//       neither counts as passed.
 //
 // Inputs (environment): EVENT (github.event_name), ACTION (the pull request's action, e.g. labeled), LABELS (the
 // pull request's labels, a JSON list or one per line), KIND (docs | code), SCREENS (true | false), DATABASE (true | false), PASSED
 // (names of the checks that already succeeded for this commit, one per line; looked up only on a "labeled" event).
 // Anything unexpected falls on the safe side: the work runs.
 // A run started by hand (workflow_dispatch: the full regression run, ruled 2026-11-09) is not a pull request and its
-// changes job reports everything as changed, so all three plans come out as run. The night run (schedule, cq-3) is
+// changes job reports everything as changed, so all three plans come out as run (but for PICTURES and CHECK_ONLY, above). The night run (schedule, cq-3) is
 // read the same way: no pull request, no action, no labels, everything changed, so it runs everything too.
 import { pathToFileURL } from 'node:url';
 
@@ -66,10 +69,10 @@ function labelList(text) {
 /**
  * The plan for this run.
  * @param {{event?: string, action?: string, labels?: string[], kind?: string, screens?: boolean,
- *   database?: boolean, pictures?: string, passed?: string[], defer?: boolean}} input
+ *   database?: boolean, pictures?: string, checkOnly?: boolean, passed?: string[], defer?: boolean}} input
  *   defer is the cq-3 switch; it defaults to DEFER_BY_DAY (tests pass true to see the deferred behaviour).
  */
-export function planJobs({ event, action, labels = [], kind, screens, database, pictures, passed = [], defer = DEFER_BY_DAY }) {
+export function planJobs({ event, action, labels = [], kind, screens, database, pictures, checkOnly = false, passed = [], defer = DEFER_BY_DAY }) {
   const pullRequest = event === 'pull_request';
   // Only a label being added may reuse an earlier pass: the commit is the same, so the answer is too.
   const labelAdded = pullRequest && action === 'labeled';
@@ -83,13 +86,18 @@ export function planJobs({ event, action, labels = [], kind, screens, database, 
   else if (already('check')) check = 'reuse';
   else check = 'run';
 
+  // #1899: only a run by hand reads it.
+  const leftOut = event === 'workflow_dispatch' && checkOnly;
+
   let databasePlan;
-  if (!(code && database !== false)) databasePlan = 'skip';
+  if (leftOut) databasePlan = 'left-out';
+  else if (!(code && database !== false)) databasePlan = 'skip';
   else if (already('database')) databasePlan = 'reuse';
   else databasePlan = 'run';
 
   let layout;
-  if (!(code && screens !== false)) layout = 'skip';
+  if (leftOut) layout = 'left-out';
+  else if (!(code && screens !== false)) layout = 'skip';
   else if (deferred) layout = 'deferred'; // no wait for the ready label while deferral is on
   else if (event === 'push') layout = 'night'; // main after a merge: the night run checks its pictures
   else if (event === 'workflow_dispatch' && pictures === 'skip') layout = 'unchecked'; // #1419: pictures left out by hand
@@ -113,6 +121,8 @@ export function inputFromEnv(env) {
     database: env.DATABASE !== 'false',
     // Only a run by hand reads it (#1419); anything but "skip" runs the pictures.
     pictures: env.PICTURES,
+    // Only an explicit "true" leaves the database tests and the pictures out (#1899).
+    checkOnly: env.CHECK_ONLY === 'true',
     passed: lines(env.PASSED),
   };
 }

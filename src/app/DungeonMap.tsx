@@ -27,8 +27,7 @@ import {
   markersOf,
   roomAt,
   roomMiddle,
-  unfoundSecrets,
-  type Revealed,
+  type BigMapLevels,
 } from '../modules/expedition/bigMap.ts';
 import { groupArrived } from '../modules/expedition/arrival.ts';
 import { stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
@@ -46,10 +45,13 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { COPY_FAILED_WORDS, PlayersViewSwitch, RevealTool, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
+import { usePlayersPicture } from './usePlayersPicture.tsx';
+import { COPY_FAILED_WORDS, PlayersViewSwitch, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
+import { RevealTool } from './RevealTool.tsx';
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
 import { useLevelWays } from './DungeonMapWays.tsx';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
+import { DOORS_FAILED_WORDS, useSentDoors } from './useLevelDoors.ts';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 
 const sameSquare = (a: Square, b: Square) => a[0] === b[0] && a[1] === b[1];
@@ -121,7 +123,7 @@ export function DungeonMap({
   const grid = level?.grid ?? null;
 
   // The level's reveals and its picture's link.
-  const [revealed, setRevealed] = useState<{ gridId: string; value: Revealed | null } | null>(null);
+  const [revealed, setRevealed] = useState<{ gridId: string; value: Square[] | null } | null>(null);
   useEffect(() => {
     if (!grid) return;
     let live = true;
@@ -148,10 +150,14 @@ export function DungeonMap({
   const reveals = useLiveReveals(db, campaignId, reads);
   const [playersView, setPlayersView] = useState(false);
   const seen = usePlayersView(db, grid?.id ?? null, group, playersView, reads);
+  const picture = usePlayersPicture({ db, campaignId, level: seen?.found ? level : null, moves: loaded?.moves ?? null, reveals, group, make: makeCopy });
   const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, views: loaded?.views ?? null, groups: loaded?.groups ?? null, make: makeCopy, onTied: again });
 
+  // #1791: which door is which way, sent before anything players see of the levels.
+  const doors = useSentDoors(db, user, campaignId, loaded?.levels ?? null);
+
   // The grid read once a level: the path's walls (an unfound secret door is one too) and the sight's (closed doors too).
-  const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, unfoundSecrets(grid.doors, level.found)), sight: sightGrid(grid) } : null), [grid, level]);
+  const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, level.unfound), sight: sightGrid(grid) } : null), [grid, level]);
   const busy = useRef(false);
   const [keyOpen, setKeyOpen] = useState(false);
   // The squares of this device's last walk, start first: drawn as the path walked (82-2), until another move.
@@ -196,10 +202,10 @@ export function DungeonMap({
   const radius = grid ? sightRadius(loaded.radii, grid.feet) : null;
   const reveal = revealed?.gridId === grid?.id ? revealed?.value : null;
   const explored = grid ? exploredOn(moves, grid.id) : [];
-  const unfound = grid ? unfoundSecrets(grid.doors, level.found) : new Set<number>();
+  const { unfound } = level;
   const own = markers.find((m) => m.group === group) ?? null;
   // The last live step of a marker on this level, drawn as its path.
-  const notes = [...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []), ...(grid && radius === null ? [BIG_MAP_WORDS.noLight] : []), ...(copies.failed ? [COPY_FAILED_WORDS] : [])];
+  const notes = [...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []), ...(grid && radius === null ? [BIG_MAP_WORDS.noLight] : []), ...(copies.failed ? [COPY_FAILED_WORDS] : []), ...(doors.failed ? [DOORS_FAILED_WORDS] : [])];
 
   const pathTo = (g: number, to: Square): Square[] | null => {
     const from = markers.find((m) => m.group === g)?.at;
@@ -287,12 +293,12 @@ export function DungeonMap({
               {keyRows.length > 0 && <KeyButton onOpen={() => setKeyOpen(true)} />}
               {tools}
               {grid && reveals && (
-                <RevealTool db={db} user={user} campaignId={campaignId} levels={loaded.levels.levels} index={index} reveals={reveals} keyOf={keyOf} onChanged={() => (again(), logChanged())} />
+                <RevealTool db={db} user={user} campaignId={campaignId} dungeon={loaded.levels} index={index} reveals={reveals} moves={loaded.moves} keyOf={keyOf} onChanged={() => (again(), logChanged())} />
               )}
             </>
           ) : undefined
         }
-        source={{ src: linked?.src ?? null, alt: `${level.name}, the map`, failed: !!linked && !linked.src }}
+        source={picture?.src ? { src: picture.src, alt: `${level.name}, the map` } : { src: linked?.src ?? null, alt: `${level.name}, the map`, failed: !!linked && !linked.src }}
         emptyWords={grid ? undefined : BIG_MAP_WORDS.noGrid}
         grid={
           grid && seen
@@ -302,9 +308,9 @@ export function DungeonMap({
                 pixels: grid.pixels,
                 doors: seen.doors,
                 unfound: new Set<number>(),
-                painted: { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
+                painted: picture?.src ? undefined : { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
                 rooms: [],
-                dim: dimRuns(grid.width, grid.height, seen.squares, { whole: seen.whole, squares: [] }),
+                dim: picture?.src ? [] : dimRuns(grid.width, grid.height, picture?.cleared ?? seen.squares),
                 fog: 'dark',
               }
             : grid
@@ -315,7 +321,7 @@ export function DungeonMap({
                 doors: grid.doors,
                 unfound,
                 rooms: level.rooms.map((r) => ({ key: r.key, at: roomMiddle(r) })),
-                dim: dimRuns(grid.width, grid.height, explored, reveal ?? { whole: false, squares: [] }),
+                dim: dimRuns(grid.width, grid.height, [...explored, ...(reveal ?? [])]),
               }
             : null
         }
@@ -351,24 +357,36 @@ export function DungeonMap({
   );
 }
 
+/** What the GM's place page knows of the map where the party stands (`useBigMapHere`). */
+export interface BigMapHere {
+  /** The big map opens here (DM4): the place is on a dungeon level that keeps a grid. */
+  opens: boolean;
+  /** The dungeon, once its doors are with the database: only then are its held pictures made (`HeldPictures`). `readAt`:
+   *  when its read began (`performance.now()`). */
+  doorsSent: { dungeon: BigMapLevels; readAt: number } | null;
+}
+
 /**
  * Whether the big map opens here (DM4): the place is on a dungeon level that keeps a grid. Read only while `on` (a
- * dungeon mode, the party's own place), again with the log. False until read, and when it can't be read: the map tile
- * and Move on then stay as built.
+ * dungeon mode, the party's own place), again with the log. Not until read, and not when it can't be read: the map tile
+ * and Move on then stay as built. The dungeon's doors are sent from here too (`useSentDoors`): the GM stands in it.
  */
-export function useBigMapHere(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null } | null, on: boolean): boolean {
+export function useBigMapHere(db: Db, user: CurrentUser, campaignId: string, place: { pack?: { packId: string; entryId: string } | null } | null, on: boolean): BigMapHere {
   const logVersion = useLogVersion();
   const packKey = place?.pack ? `${place.pack.packId}:${place.pack.entryId}` : '';
-  const [here, setHere] = useState<{ key: string; grid: boolean } | null>(null);
+  const [here, setHere] = useState<{ key: string; dungeon: BigMapLevels | null; readAt: number } | null>(null);
   useEffect(() => {
     if (!on || !place?.pack) return;
     let live = true;
-    void loadBigMapLevels(db, campaignId, place).then((found) => live && setHere({ key: packKey, grid: !!found && found !== 'none' && !!found.levels[found.at]?.grid }));
+    const readAt = performance.now();
+    void loadBigMapLevels(db, campaignId, place).then((found) => live && setHere({ key: packKey, dungeon: found && found !== 'none' ? found : null, readAt }));
     return () => {
       live = false;
     };
     // The key names the place.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [db, campaignId, packKey, on, logVersion]);
-  return on && here?.key === packKey && here.grid;
+  const dungeon = on && here?.key === packKey ? here.dungeon : null;
+  const { sent } = useSentDoors(db, user, campaignId, dungeon);
+  return { opens: !!dungeon?.levels[dungeon.at]?.grid, doorsSent: sent && dungeon && here ? { dungeon, readAt: here.readAt } : null };
 }

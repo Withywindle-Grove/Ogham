@@ -63,6 +63,7 @@ const SHARED_PARTS = [
   'character_statuses',
   'requests',
   'party',
+  'group_exploration',
 ] as const;
 /** The GM's own parts. */
 const GM_PARTS = [

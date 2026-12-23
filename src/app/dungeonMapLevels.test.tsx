@@ -22,6 +22,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange } from '../core/undo.ts';
+import { loadBigMapLevels } from '../modules/expedition/bigMap.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { HOLD_MS } from '../ui/DungeonMapParts.tsx';
@@ -97,14 +98,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(onWays?: () => void) {
+function open(onWays?: () => void, entryId = 'gt-ground') {
   return render(
     <ToastHost>
       <DungeonMap
         db={db()}
         user={gm()}
         campaignId={campaign}
-        place={{ pack: { packId: 'pack-gull', entryId: 'gt-ground' } }}
+        place={{ pack: { packId: 'pack-gull', entryId } }}
         group={1}
         perStep={{ formula: 'speed', familiarFormula: null, unit: 'ft' }}
         members={[{ id: 'wenna', name: 'Wenna', speed: 100 }]}
@@ -271,6 +272,105 @@ describe('the GM puts the party anywhere (82-9, stories 19, 21)', () => {
     // A level itself, not a room on it: nothing to set down.
     expect(await markAtRoom(db(), gm(), campaign, 1, { packId: 'pack-gull', entryId: 'gt-ground' })).toBeNull();
     expect(placeOf('gt-ground')).toBeTruthy();
+  });
+});
+
+describe('a level with no map file (crosshatch-maps CM1)', () => {
+  // Purpose: a level that names no file but writes its grid's size and a room is a level of the dungeon like the others:
+  // opened from a room on it, it stands in the pack's order with its room, and the ladder leads to it. One that writes
+  // no squares either is no level.
+  it('is one of the dungeon’s levels when the pack writes its squares', async () => {
+    const roof = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-roof')!;
+    const data = roof.data as Record<string, unknown>;
+    data.vtt = { columns: 8, rows: 6, rooms: [{ key: '9', squares: [[0, 0, 3, 3]] }] };
+    world.tables.library_entries.push({ ...roof, id: 'entry-gt-9', pack_entry_id: 'gt-9', name: '9. Lamp room', data: { id: 'gt-9', name: '9. Lamp room', type: 'room', parentId: 'gt-roof', key: '9' } });
+    const read = await loadBigMapLevels(db(), campaign, { pack: { packId: 'pack-gull', entryId: 'gt-9' } });
+    if (!read || read === 'none') throw new Error('not read');
+    expect(read.levels.map((l) => l.entryId)).toEqual(['gt-cellar', 'gt-ground', 'gt-roof']);
+    expect(read.at).toBe(2);
+    expect(read.levels[2]).toMatchObject({ grid: null, rooms: [{ key: '9', entryId: 'gt-9' }] });
+    expect(read.ways.map((w) => [w.routeId, w.to.level])).toContainEqual(['gt-ladder', 2]);
+    data.vtt = { columns: 8, rows: 6 };
+    expect(await loadBigMapLevels(db(), campaign, { pack: { packId: 'pack-gull', entryId: 'gt-9' } })).toBe('none');
+  });
+});
+
+describe('a level a pack update renamed (#1811)', () => {
+  /** The pack gives `entryId` in place of `oldId`; the campaign's place keeps the id it was made with. */
+  const renamed = (entryId: string, oldId: string) => {
+    const entry = world.tables.library_entries.find((e) => e.pack_entry_id === entryId)!;
+    Object.assign(entry.data as Record<string, unknown>, { replaces: [oldId] });
+    for (const p of world.tables.places) if (p.pack_entry_id === entryId) p.pack_entry_id = oldId;
+  };
+  const levelsFrom = async (entryId: string) => {
+    const read = await loadBigMapLevels(db(), campaign, { pack: { packId: 'pack-gull', entryId } });
+    if (!read || read === 'none') throw new Error('not read');
+    return read;
+  };
+
+  // Purpose: opened from the renamed level itself, the big map draws its picture, the party's marker, and as clear the
+  // explored square and the revealed one; the stored id stays as it was.
+  it('opens its map with its grid, its moves and its reveals', async () => {
+    renamed('gt-ground', 'gt-old-ground');
+    world.tables.grid_reveals.push({ id: 'reveal-1', campaign_id: campaign, grid_id: 'grid-ground', label: 'Gate hall', squares: [[0, 0]], hidden: false, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
+    open(undefined, 'gt-old-ground');
+    await loaded();
+    expect(await screen.findByRole('img', { name: 'The party’s marker: drag it to move' })).toBeTruthy();
+    await waitFor(() => {
+      const dim = document.querySelector('.big-map__dim')?.getAttribute('d') ?? '';
+      expect(dim).toContain('M100 0h900');
+      expect(dim).toContain('M0 100h700');
+      expect(dim).toContain('M800 100h200');
+    });
+    expect(placeOf('gt-old-ground')?.id).toBe('p-ground');
+    expect(placeOf('gt-ground')).toBeUndefined();
+  });
+
+  // Purpose: from a sibling level, the renamed level's button shows its map, not "no map file yet".
+  it('shows its map from another level', async () => {
+    const user = userEvent.setup();
+    renamed('gt-cellar', 'gt-old-cellar');
+    open();
+    await loaded();
+    await user.click(screen.getByRole('button', { name: 'Cellar' }));
+    await loaded('Cellar');
+    expect(screen.queryByText('This level has no map file yet. Add it on the level’s place page.')).toBeNull();
+  });
+
+  // Purpose: a place made under the id now comes before one made under an old id, and of two old ones the first made
+  // comes first, as the database picks them; an undone place is never picked.
+  it('picks the place the database would pick', async () => {
+    renamed('gt-cellar', 'gt-old-cellar');
+    const cellar = world.tables.places.find((p) => p.id === 'p-cellar')!;
+    cellar.created_at = '2026-12-02T10:00:00.000Z';
+    const add = (id: string, entryId: string, created: string, undone = false) => world.tables.places.push({ ...cellar, id, pack_entry_id: entryId, created_at: created, undone });
+    const picked = async () => (await levelsFrom('gt-ground')).levels.find((l) => l.entryId === 'gt-cellar')?.placeId;
+    const cellarEntry = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-cellar')!;
+    (cellarEntry.data as Record<string, unknown>).replaces = ['gt-old-cellar', 'gt-older-cellar'];
+    add('p-undone', 'gt-cellar', '2026-11-30T10:00:00.000Z', true);
+    expect(await picked()).toBe('p-cellar');
+    add('p-older', 'gt-older-cellar', '2026-12-01T10:00:00.000Z');
+    expect(await picked()).toBe('p-older');
+    add('p-now', 'gt-cellar', '2026-12-03T10:00:00.000Z');
+    expect(await picked()).toBe('p-now');
+  });
+
+  // Purpose: an old id two levels both claim opens neither, so one level never shows another's map.
+  it('gives a contested old id to no level', async () => {
+    renamed('gt-cellar', 'gt-old-cellar');
+    const roof = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-roof')!;
+    (roof.data as Record<string, unknown>).replaces = ['gt-old-cellar'];
+    const read = await levelsFrom('gt-ground');
+    expect(read.levels.map((l) => [l.entryId, l.placeId])).toEqual([['gt-cellar', null], ['gt-ground', 'p-ground'], ['gt-roof', null]]);
+    expect(await loadBigMapLevels(db(), campaign, { pack: { packId: 'pack-gull', entryId: 'gt-old-cellar' } })).toBe('none');
+  });
+
+  // Purpose: Somewhere else to a renamed room still sets the marker on the room's number square.
+  it('sets the marker down in a renamed room', async () => {
+    renamed('gt-1', 'gt-old-1');
+    const made = await markAtRoom(db(), gm(), campaign, 1, { packId: 'pack-gull', entryId: 'gt-old-1' });
+    expect(made?.name).toBe('party.place');
+    expect(live().map((m) => [m.grid_id, m.at_col, m.at_row])).toEqual([['grid-ground', 2, 2]]);
   });
 });
 

@@ -1706,17 +1706,25 @@ export function PickGroup({ title, meta, info, children }: { title: string; meta
  * table's name as the filled title bar (left out when the pack names none; nothing invented), then a head row naming the
  * die, with its glyph, and the column over a strong rule. Read aloud by the rows' group, so hidden from a screen reader.
  */
-export function BookTapHead({ title, die, column, aside }: { title?: string; die: string; column: string; aside?: ReactNode }) {
+export function BookTapHead({ title, die, column, aside, effect, rangeWidth }: { title?: string; die: string; column: string; aside?: ReactNode; effect?: string; rangeWidth?: number }) {
   const glyph = dieOf(die);
   return (
     <div className="book-tap-head" aria-hidden="true">
       {title && <p className="book-tap-head__bar">{title}</p>}
       <p className="book-tap-head__row">
-        <span className="book-tap-head__die">
-          {glyph && <DieGlyph die={glyph} />}
-          {die}
-        </span>
+        {effect ? (
+          // As wide as the rows' ranges, so the columns stand under their names; the die's glyph is on the roll's line.
+          <span className="book-tap-head__die" style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
+            <span className="book-tap-head__die-name">{die}</span>
+          </span>
+        ) : (
+          <span className="book-tap-head__die">
+            {glyph && <DieGlyph die={glyph} />}
+            {die}
+          </span>
+        )}
         <span>{column}</span>
+        {effect && <span>{effect}</span>}
         {/* A last column's head at the row's end (the rumour table's crossed eye and "Truth", dec-12 E). */}
         {aside && <span className="book-tap-head__aside">{aside}</span>}
       </p>
@@ -1769,13 +1777,15 @@ export function rangeWidthOf(ranges: readonly string[], dash = false): number | 
  * or checkboxes with `multiple` (a list where more than one is taken), in a named group (a plain group, since a row's ⓘ
  * sits beside it and a radio group holds only radios); every row is a 44 px tap and says its state. The banding, the rules and the picked row's wash come from creation's book rows (`.table-sheet__rows`).
  * `dash` (the encounter tables' pages, ET1; sitting C of loop 4, C4): each row writes its range as the toast does,
- * "57–58", not "57 to 58".
+ * "57–58", not "57 to 58". `head` false: the caller draws the head (a place's table, 97-G34: it is the pop-up's first row).
+ * Variant **Effect column** (`effect`, the column's name; #1677, page 97, frame 97-G10, the weather table): each row's
+ * `line` stands in a column of its own beside the name, not under it, and the head names it.
  */
-export function BookTapTable({ title, die, column, label, rows, multiple = false, dash = false }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; dash?: boolean }) {
+export function BookTapTable({ title, die, column, label, rows, multiple = false, dash = false, head = true, effect }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; dash?: boolean; head?: boolean; effect?: string }) {
   const rangeWidth = rangeWidthOf(rows.map((row) => row.range), dash);
   return (
-    <div className="book-tap-table">
-      <BookTapHead title={title} die={die} column={column} />
+    <div className={effect ? 'book-tap-table book-tap-table--effect' : 'book-tap-table'}>
+      {head && <BookTapHead title={title} die={die} column={column} effect={effect} rangeWidth={rangeWidth} />}
       <div className="table-sheet__rows" role="group" aria-label={label}>
         {rows.map((row) => (
           <BookTapCell key={row.key} row={row} rangeWidth={rangeWidth} multiple={multiple} dash={dash} />

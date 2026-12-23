@@ -8,14 +8,16 @@
 //      pop-up runs past the screen and nothing is under 14 px (tfs-1).
 //   2. The Level pop-up shows no number in bold under its title and none in its head: its first line is its sentence,
 //      "Level 3 Lantern Warden." (tfb-3).
+//   3. A skill written "2-in-6" (Forage) has the same line on its low faces, "Succeeds on 1–2,"; an activity rolled on
+//      such a skill counts a bonus in the chance, never in the roll (#1891; its form is M2c's, its words new).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
 
-async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark') {
+async function openPlayer(page: Page, width: number, height: number, scheme: 'light' | 'dark', p1 = '1') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width, height });
-  await page.goto('/layout.html?as=player&p1=1');
+  await page.goto(`/layout.html?as=player&p1=${p1}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -27,6 +29,39 @@ for (const size of [
   { name: 'tablet held sideways', width: 1180, height: 820 },
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
+    test(`a "2-in-6" skill's pop-up names the low faces, in the same line (${size.name}, ${scheme})`, async ({ page }) => {
+      await openPlayer(page, size.width, size.height, scheme, 'skills');
+      const forage = page.getByRole('region', { name: 'Skills' }).locator('.list-row').filter({ hasText: /^Forage/ });
+      await expect(forage).toContainText('2-in-6');
+      await forage.scrollIntoViewIfNeeded();
+      await forage.click();
+      const dialog = page.getByRole('dialog', { name: 'Forage' });
+      const top = dialog.locator('.breakdown-sheet__figure');
+      await expect(top).toHaveText('Succeeds on 1–2, roll 1d6');
+      await expect(top.locator('strong')).toHaveText('Succeeds on 1–2,');
+      await expect(top.locator('.skill-roll__lead .die-glyph')).toHaveAttribute('data-die', '6');
+      expect(await layoutProblems(page)).toEqual([]);
+      await dialog.screenshot({ path: `test-results/layout-screens/low-faces-skill-${size.width}-${scheme}.png` });
+    });
+
+    // The scene's activity (src/testing/stepperLimitScenes.tsx, `roll`): Hear noise at 2-in-6, a Lantern Warden's +1
+    // that always holds and a whole day's that holds only at times.
+    test(`an activity's roll line counts a bonus in the chance (${size.name}, ${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto('/layout.html?stepperLimit=roll');
+      await page.getByRole('button', { name: 'Listen at the sluice' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Listen at the sluice' });
+      await expect(dialog.getByText('Roll Hear noise (2-in-6), Succeeds on 1–3, 3 in 6')).toBeVisible();
+      await expect(dialog.getByRole('list', { name: 'Modifiers' }).getByRole('listitem')).toHaveText([
+        '+1 to the chance, a whole day at it, the rules, then succeeds on 1–4',
+        '+1 to the chance, a Lantern Warden in the party',
+      ]);
+      await page.evaluate(() => document.fonts.ready);
+      expect(await layoutProblems(page)).toEqual([]);
+      await dialog.screenshot({ path: `test-results/layout-screens/low-faces-activity-${size.width}-${scheme}.png` });
+    });
+
     test(`a skill's pop-up starts with its one line, bold lead and the glyph with "roll 1d6" (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
       const hark = page.getByRole('region', { name: 'Skills' }).locator('.list-row').filter({ hasText: /^Hark/ });

@@ -75,7 +75,7 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 - ⚑ Scope check: room features with states (a chandelier, a brazier, a bridge) that players see once revealed: M8b (adventure rooms) or R2.
 - ⚑ Scope check: multi-part monsters with HP per part: R2 (M6 shows parts as notes).
 - ◈ **Recovering ammunition after an encounter** (GM side): parked for M6's fight engine; a "Recover arrows" prompt returning a share of the stack (At hand session, 2026-11-08).
-- ⚑ **Tablet panels, activity left / reference right** (2026-11-09): the exact split (where saves, scores and skills live when both panels show; what the left keeps when the sheet is open) waits for a mockup and a play test after the M5b gate.
+- ⚑ **Tablet panels, activity left / reference right** (2026-11-09): the exact split (where saves, scores and skills live when both panels show; what the left keeps when the sheet is open) waits for a mockup and a play test. The Player tab's part is ruled (ptb-22, ptb-24: `design/rulings/player-tab-2026-12-22.md`, Left and right).
 
 **The test feedback of 19 November, sittings 2 to 7** (2026-11-19; each ruling's "Not settled" has the rest; pages M1 and M2 were approved on 2026-11-19 and settled theirs, the rest ride with page M3)
 - ⚑ For a skill rolled low or by percentage, what does the pop-up's top line read? After the Pack Creator's answer (E6). (`design/rulings/dec-test-feedback-skills-2026-11-19.md`, ⚑ 1)
@@ -113,7 +113,7 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 - ⚑ Date for the charter + votes + Treasurer design session (ha-5): before M7b.
 - The pursuit and evasion rules aren't in the private setting pack yet: add them from the book in our own words, with page references (pack work, Francis), before M6-7's Evaded and M6-11's We run are tested.
 - M6-11 (ending a fight) is a first version: confirmed after the paper dry runs (M6-12). M6-10 (GM tables) was revised by the tables dry run (09, 2026-10-29).
-- ⚑ **Design session: monster ingredients, parts, potions and alchemy** (the zine's optional rule; harvesting after a fight, a GM's prompt, the alchemist's downtime) — Francis, 2026-11-09; after the M5b gate, alongside the demonology options session.
+- ⚑ **Design session: monster ingredients, parts, potions and alchemy** (the zine's optional rule; harvesting after a fight, a GM's prompt, the alchemist's downtime) — Francis, 2026-11-09; alongside the demonology options session.
 - ⚑ **Homebrew tables on fae-woodland's shape** (post-gate): two shape gaps matter: tables hang on a race (`races[].tables`) vs `tables[].forRaces`, and backgrounds as a trait list vs a d20 detail table; the app must honour both and give one Details ledger (Pack Creator's list, 2026-11-09).
 - A status that changes saves (a blessing's +1 for some turns), a save set by hand, and creation's review: each stays as built until it has its own frame. The fight's save prompt is ◈ CS-3, above.
 - The shapes of the two pack-format flags (G-220, G-221): designed with the Pack Creator (`11`); row 8 of `plans/dec-15-save-bonus.md` is held until then.

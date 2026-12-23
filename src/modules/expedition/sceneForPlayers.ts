@@ -39,6 +39,7 @@ import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from 
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
 import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
+import { readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
 import { readScene, wentCharacterOf, type SceneState, type WentCharacter } from './play.ts';
 import { readTownsHere } from './playersTown.ts';
@@ -66,6 +67,8 @@ export interface PlayersScene {
   townPieces: SceneTownPiece[];
   /** loadShownPlaces: What we know's places, from known_places_campaign (perf P3c). */
   shown: ShownPlaces;
+  /** loadVisitedPlaces: the names of the places each of the reader's groups has visited (SB14, Browsing). */
+  visited: VisitedPlace[];
   /** place_rules_for_players. */
   rules: PlayersRule[];
   /** place_card_for_players. */
@@ -157,6 +160,8 @@ export interface PlayersTime {
   statuses: CharacterStatus[];
   /** loadPlayersCheck. */
   checks: PlayersCheck[];
+  /** loadGroupWays: each of the reader's groups' way of exploring (the GM's Scene: every group's); absent where a reader made none. */
+  exploring?: GroupWays;
   /** loadLastShownPlaces: the last place shown to each group, from known_places_campaign. */
   lastShown: Map<number, string>;
   /** loadRevealedWords. */
@@ -198,6 +203,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
     loads: new Map(rows('carrier_loads').map((l) => [String(l.actor_id), String(l.tier)])),
     statuses: rows('character_statuses').map(toCharacterStatus),
     checks: readPlayersCheck(rows('encounter_check_for_players')),
+    exploring: readGroupWays(rows('group_exploration')),
     lastShown: readLastShownPlaces(rows('known_places_campaign')),
     revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
     calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),
@@ -217,7 +223,7 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string): Pl
     play: new Map(rows('character_play').map((row) => [String(row.actor_id), readPlay(row)])),
     inventory: inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]),
     lights: rows('character_lights').map(toCharacterLight),
-    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[], rows('stashes') as { id: string; name: string }[]),
+    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[], rows('stashes') as { id: string; name: string }[]),
     finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
     requests: rows('requests').map(toRequest),
     marchingOrders: rows('marching_orders').map(toMarchingOrder).sort((a, b) => a.group - b.group),
@@ -247,6 +253,7 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     townsHere: readTownsHere(rows('scene_town_here') as { group_number: unknown }[]),
     townPieces: readSceneTownPieces(rows('scene_town_pieces')),
     shown: readShownPlaces(rows('known_places_campaign')),
+    visited: readVisitedPlaces(rows('visited_place_names')),
     rules: readPlayersRules(rows('place_rules_for_players')),
     cards: readPlaceCards(rows('place_card_for_players')),
     knowledge: readSharedKnowledge(rows('knowledge_for_players')),

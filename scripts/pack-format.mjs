@@ -62,9 +62,11 @@ import { saveShortNotes } from './pack-save-short.mjs';
 import { expertiseNotes } from './pack-expertise.mjs';
 import { weaponBarAndArmourNotes } from './pack-weapon-bars.mjs';
 import { burdenWordNotes } from './pack-burden-words.mjs';
+import { thingNotes, thingReferenceNotes } from './pack-things.mjs';
 import { itemQualityNotes } from './pack-item-qualities.mjs';
 import { spreadNotes } from './pack-spread.mjs';
 import { levelUpNotes } from './pack-level-up.mjs';
+import { ruleActionNotes } from './pack-rule-actions.mjs';
 
 /** Parts of a pack file that 07 defines and the app's importer doesn't read yet (trait lists import since M5b step 0b). */
 // `locations` and top-level `gmReference` import since 2026-11-03 (G-58, G-55; ruled A); `patches` (of-13) since
@@ -104,7 +106,7 @@ export const ARMOUR_TYPES = ['light', 'medium', 'heavy'];
 export const BLURB_MAX_WORDS = 14;
 
 /** Fields named in meta.proposedExtensions that the format now has. */
-const NOW_IN_FORMAT = /\b(terrainChance|chanceDie|baseArmour|blurb|creationGuide|creation\.require|spellcasting\.recover|uses\.per|traitLists|retainerShare|hpGain|scrollCopy|firstSpells|learnByLevel|dungeonExit|turnsPerHour|onlyWithOption|costPer|tableChoices|encounterColumn|onlyOnTerrain|wildEncounters|pursuit|grantsTempHp|abilityLoss|leaderDown|employerDown|damageScore|meta\.replaces|meta\.sources|meta\.sourceTitles|entries\[\]\.abilities|rows\[\]\.tableId|entries\[\]\.items|entries\[\]\.spells|spellcasting\.known|applies|appliesTo|variants|parts|armourClass|extra|tier|levelZero|materials|skills\.mode|encumbrance\.mode|locations|gmReference|scores|abilityAdjustment|extraLanguages|alignmentVisibility|languages\.list)\b/;
+const NOW_IN_FORMAT = /\b(terrainChance|chanceDie|baseArmour|blurb|creationGuide|creation\.require|spellcasting\.recover|uses\.per|traitLists|retainerShare|hpGain|scrollCopy|firstSpells|learnByLevel|dungeonExit|turnsPerHour|onlyWithOption|costPer|tableChoices|encounterColumn|onlyOnTerrain|wildEncounters|pursuit|grantsTempHp|abilityLoss|leaderDown|employerDown|damageScore|meta\.replaces|meta\.sources|meta\.sourceTitles|entries\[\]\.abilities|rows\[\]\.tableId|entries\[\]\.items|entries\[\]\.spells|spellcasting\.known|applies|appliesTo|variants|parts|armourClass|extra|tier|levelZero|skills\.mode|metal|coinsPerSlot|scoreLimit|endsWith|stopsWorking|locations|gmReference|scores|abilityAdjustment|extraLanguages|alignmentVisibility|languages\.list)\b/;
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -870,12 +872,14 @@ export function formatNotes(file) {
   // Today's shapes (after-m5b-gate.md) and the overlay and modification shapes (fi-5); in their own modules.
   notes.push(...todayShapeNotes(file, USES_PER), ...monsterOverlayNotes(file));
   // A place's rule kept for the GM (pf-12d), an encounter check's name (rp-6), a coin's unitName and pluralName (pf-17).
-  notes.push(...ruledFieldNotes(file));
+  notes.push(...ruledFieldNotes(file), ...thingNotes(file), ...thingReferenceNotes([file]));
   // The dungeon turn's pack fields (DT1, DT2, DT5; #945): chances, a hazard's on, perStep, a weather tag's icon.
   notes.push(...dungeonTurnNotes(file));
   notes.push(...dungeonMapNotes(file));
   // An item's powers with uses (RC-10, #988).
   notes.push(...itemAbilityNotes(file));
+  // A rule's actions: the figures the app shows beside a rule (G-315, #1744).
+  notes.push(...ruleActionNotes(file));
   const proposed = isObject(file.meta) && Array.isArray(file.meta.proposedExtensions) ? file.meta.proposedExtensions : [];
   for (const line of proposed.filter((p) => typeof p === 'string' && NOW_IN_FORMAT.test(p))) {
     notes.push(`meta.proposedExtensions lists "${line}", which is now part of the format (07); it can come off the list.`);

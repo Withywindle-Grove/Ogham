@@ -3,10 +3,12 @@
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '../../brand.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
+import { MODES_READ, MODES_WRITTEN } from '../../testing/wayModeCases.ts';
 import { packFile } from './exportPack.ts';
 import { comparePacks, PLAYER_FACING, readPackJson } from './packFile.ts';
 import sceneFixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
 import { obstacleOf, readBarrier, readRoute, ROUTE_UNITS, routeOpen, routeWays } from './routes.ts';
+import { readWaysOn } from './waysOn.ts';
 
 const jettyIslet = {
   id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', type: 'river', hidden: false, oneWay: false,
@@ -196,18 +198,6 @@ describe('a route that opens after a visit, and ways only some can use (F5, F6; 
     for (const locked of [undefined, true, 'iron-key', ['iron-key']]) expect(readRoute('mt-a', { ...at, ...(locked === undefined ? {} : { locked }) })).not.toHaveProperty('locked');
   });
 
-  // Purpose (#1795; SB21 of spec scene-build): a door marked `stuck: true` reads as stuck, a secret door too; any other
-  // value is no mark, a route without one reads exactly as before, and beside a lock the lock alone is read.
-  it('reads stuck: true, and nothing else, and lets a lock win over it', () => {
-    const at = { from: 'mt-jetty', to: 'mt-store', type: 'door', travel: { value: 1, unit: 'turn' } };
-    expect(readRoute('mt-a', { ...at, stuck: true })?.stuck).toBe(true);
-    expect(readRoute('mt-a', { ...at, type: 'secret', stuck: true })?.stuck).toBe(true);
-    for (const stuck of [undefined, false, 'yes', 1, 'true']) expect(readRoute('mt-a', { ...at, ...(stuck === undefined ? {} : { stuck }) })).not.toHaveProperty('stuck');
-    const both = readRoute('mt-a', { ...at, stuck: true, locked: { keyItemId: 'iron-key' } })!;
-    expect(both).not.toHaveProperty('stuck');
-    expect(both.locked).toEqual({ keyItemId: 'iron-key', note: '' });
-  });
-
   // Purpose (#1795): the import keeps the test pack's stuck door as the pack wrote it, and says nothing about it.
   it('keeps the test pack’s stuck door through the import', () => {
     const pack = read(sceneFixture);
@@ -215,6 +205,14 @@ describe('a route that opens after a visit, and ways only some can use (F5, F6; 
     expect(door.data.stuck).toBe(true);
     expect(readRoute('sl-swollen-door', door.data)?.stuck).toBe(true);
     expect(pack.warnings.filter((w) => /stuck|swollen/i.test(w))).toEqual([]);
+  });
+
+  // Purpose (G-314, pts-18; #1791): only a plain `stuck: true` on a door or a secret way reads as stuck; another word, or
+  // the mark on another type of route, reads as none, so the door is open.
+  it('reads a door the book calls stuck', () => {
+    const at = { from: 'mt-jetty', to: 'mt-strongroom', travel: { value: 1, unit: 'turn' } };
+    for (const type of ['door', 'secret']) expect(readRoute('mt-a', { ...at, type, stuck: true })?.stuck).toBe(true);
+    for (const raw of [{ type: 'door' }, { type: 'door', stuck: 'true' }, { type: 'door', stuck: false }, { type: 'stairs', stuck: true }]) expect(readRoute('mt-a', { ...at, ...raw })).not.toHaveProperty('stuck');
   });
 
   // Purpose (EB1): a route with both an obstacle and a lock reads as one the GM decides, whatever the obstacle's own
@@ -253,6 +251,16 @@ describe('a route that opens after a visit, and ways only some can use (F5, F6; 
       { by: 'fly', name: 'Flying', value: 1, unit: 'turn', requires: 'wings' },
       { by: 'climb', name: 'Climbing', value: 3, unit: 'turn' },
     ]);
+  });
+});
+
+describe('the mode a way’s time is for (pf G-308; #1661)', () => {
+  // Purpose: one of the three words, written exactly so, is kept, and anything else is left out: by the GM's read of the
+  // pack's route, and by the players' read of what the database sends (src/testing/wayModeCases.ts; the scenario of the
+  // suggestions holds the database to the same cases).
+  it('is kept by both readers for the three words alone', () => {
+    expect(routeWays(MODES_WRITTEN)).toEqual(MODES_READ);
+    expect(readWaysOn([{ group_number: 1, route_id: 'route-mill', to_place_id: null, to_name: null, ways: MODES_WRITTEN }])[0]?.ways).toEqual(MODES_READ);
   });
 });
 

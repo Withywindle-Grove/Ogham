@@ -111,6 +111,9 @@ beforeAll(async () => {
   // A vote with both players' ballots (#1660): not copied, for the copy's one player would read them all.
   const vote = one<{ id: string }>(await admin.from('scene_votes').insert({ campaign_id: c, called_by: world.playerA.id, ends_at: new Date(Date.now() + 180_000).toISOString() }).select('id').single()).id;
   must(await admin.from('scene_ballots').insert([world.playerA, world.playerB].map((p) => ({ vote_id: vote, campaign_id: c, player_user_id: p.id, choice: 'nay' }))).select('id'));
+  // Player A's suggestion, put away by the GM (#1661): not copied.
+  const suggestion = one<{ id: string }>(await admin.from('scene_suggestions').insert({ campaign_id: c, player_user_id: world.playerA.id, actor_id: ids.wren, kind: 'wait', wait_for: 'dusk' }).select('id').single()).id;
+  must(await admin.from('scene_suggestions_put_away').insert({ campaign_id: c, suggestion_id: suggestion, by_user_id: world.gm.id, by_gm: true }).select('id'));
   // Where it was given (#1658): sent before any expedition, so its place is put in as a send at the mill would keep it.
   must(await admin.from('hook_send_places').insert({ send_id: send, campaign_id: c, place_id: ids.place }).select('send_id'));
   // The GM ended it (#1728).
@@ -120,6 +123,25 @@ beforeAll(async () => {
   must(await admin.from('place_units_gone').insert({ campaign_id: c, place_id: ids.place, row_key: '0:thing', qty: 2, name: 'Damp letter' }).select('id'));
   // Coin given there to someone outside the party (#1732) stays given in the copy.
   must(await admin.from('place_units_gone').insert({ campaign_id: c, place_id: ids.place, row_key: '1:coin', coin: 'penny', qty: 5, name: '9 pennies', given_to: 'Old Marrow' }).select('id'));
+  // The sack is a magic item from there, one property shown (#1665): the copy's own sack stays known the same way.
+  const magic = one<{ id: string }>(
+    await admin
+      .from('magic_items')
+      .insert({ campaign_id: c, source: 'place', place_id: ids.place, pack_id: sharedPack, spot: 2, face: 'Oilcloth sack', name: 'Sack of the Long Rain', property_ids: ['dry'], line_ids: [sack] })
+      .select('id')
+      .single(),
+  ).id;
+  must(await admin.from('magic_row_shows').insert({ campaign_id: c, magic_item_id: magic, row_id: 'dry', words: 'It keeps its load dry.', face: 'Oilcloth sack', book_order: 1 }).select('id'));
+  // A creature's picture shown to the party, its copy a file of the campaign's (#1664), and put away by Player A.
+  const picture = one<{ id: string }>(await admin.from('assets').insert({ campaign_id: c, kind: 'mapView', visibility: 'gm' }).select('id').single()).id;
+  const art = await admin.storage.from(BUCKET).upload(`${c}/${picture}`, new Blob(['the bog lurker'], { type: 'image/png' }));
+  if (art.error) throw art.error;
+  must(await admin.from('picture_shows').insert({ campaign_id: c, group_number: 1, pack_id: sharedPack, entry_kind: 'statBlock', entry_id: 'bog-lurker', entry_name: 'Bog lurker', asset_id: picture, alt: 'A pale eye.' }).select('id'));
+  const closed = await world.playerA.db.rpc('put_picture_away', { campaign: c, players_copy: picture });
+  if (closed.error) throw closed.error;
+
+  // How the GM has the mill explored (#1663) comes along.
+  must(await admin.from('exploration_choices').insert({ campaign_id: c, place_id: ids.place, way: 'waterborne' }).select('id'));
 
   // State: the clock, the purse, the marching order.
   must(await admin.from('campaign_clocks').update({ seconds: 3600 }).eq('campaign_id', c).select('id'));
@@ -137,6 +159,17 @@ beforeAll(async () => {
   const line = one<{ id: string }>(await admin.from('events').select('id').eq('campaign_id', c).eq('target_id', ids.wren).order('seq').limit(1).single()).id;
   must(await gm.from('notes').insert({ campaign_id: c, text: 'The mill wheel still turns.', annotates_event_id: line }).select('id'));
   must(await gm.from('requests').insert({ campaign_id: c, kind: 'askGm', direction: 'gmAsks', actor_id: ids.wren, requester_id: world.playerA.id }).select('id'));
+
+  // The party at the mill, its marker on the mill's grid, and the GM's plan for it (#1790).
+  const visit = one<{ id: string }>(await gm.from('group_places').insert({ campaign_id: c, expedition_id: ids.expedition, group_number: 1, place_id: ids.place }).select('id').single()).id;
+  const grid = one<{ id: string }>(await admin.from('level_grids').insert({ campaign_id: c, place_id: ids.place, asset_id: mapAsset, width: 9, height: 7, feet: 5, pixels: 70, walls: [], doors: [] }).select('id').single()).id;
+  const marker = { campaign_id: c, group_number: 1, grid_id: grid, kind: 'place', path: [[1, 1]], at_col: 1, at_row: 1, feet: 0, clock_seconds: 3600, explored: [[1, 1]] };
+  must(await admin.from('grid_moves').insert(marker).select('id'));
+  const drawn = await gm.rpc('set_group_plan', { campaign: c, party_group: 1, grid, path: [[2, 1], [3, 2]] });
+  if (drawn.error) throw drawn.error;
+  expect(visit).toBe((drawn.data as { visit_id: string }).visit_id);
+  // The party's open night (#1804), broken, from the clock's time now.
+  must(await admin.from('group_nights').insert({ campaign_id: c, expedition_id: ids.expedition, group_number: 1, began_at: 3600, ends_at: 36000, broken: true }).select('id'));
 
   // Retired last (Q3 = a: the copy starts active).
   must(await admin.from('campaigns').update({ retired_at: new Date().toISOString() }).eq('id', c).select('id'));
@@ -242,10 +275,12 @@ describe('the sandbox copy (#771)', () => {
 
   // Purpose: the clock and the call carry over; the call seen by two players is seen once, by the sandbox player. Where
   // the call was given names the copy's own call and place; no player's own marks or Notes come along (#1658), nor a vote
-  // and its secret ballots (#1660). Who gave it and that the GM ended it are the copy's own call's too, once each (#1728).
-  // What was destroyed at the mill is destroyed at the copy's mill (#1659), and what was given there to someone outside the
-  // party is given at the copy's, with who has it (#1732).
-  it('carries the clock, the call and what was destroyed or given away over', async () => {
+  // and its secret ballots (#1660), nor a suggestion (#1661). Who gave it and that the GM ended it are the copy's own
+  // call's too, once each (#1728). What was destroyed at the mill is destroyed at the copy's mill (#1659), and what was
+  // given there to someone outside the party is given at the copy's, with who has it (#1732). The copy's mill is explored
+  // the way the GM chose (#1663). A creature's picture shown stays shown, on the copy's own file, and who put it away
+  // doesn't come along (#1664).
+  it('carries the clock, the call, the picture shown and what was destroyed or given away over', async () => {
     const send = one<{ id: string }>(await world.admin.from('hook_sends').select('id').eq('campaign_id', copy).single()).id;
     const mill = await byName('places', copy, 'The Sunken Mill', 'id');
     expect(must(await world.admin.from('hook_send_places').select('send_id, place_id').eq('campaign_id', copy))).toEqual([{ send_id: send, place_id: mill.id }]);
@@ -255,10 +290,37 @@ describe('the sandbox copy (#771)', () => {
       { place_id: mill.id, row_key: '0:thing', coin: null, qty: 2, name: 'Damp letter', given_to: null, undone: false },
       { place_id: mill.id, row_key: '1:coin', coin: 'penny', qty: 5, name: '9 pennies', given_to: 'Old Marrow', undone: false },
     ]);
-    for (const table of ['player_marks', 'player_notes', 'scene_votes', 'scene_ballots']) expect([table, must(await world.admin.from(table).select('id').eq('campaign_id', copy))]).toEqual([table, []]);
+    expect(must(await world.admin.from('exploration_choices').select('place_id, way, over_mark, undone').eq('campaign_id', copy))).toEqual([{ place_id: mill.id, way: 'waterborne', over_mark: false, undone: false }]);
+    // The magic item names the copy's own place and sack, with what is shown of it (#1665).
+    const sack = await byName('inventory_lines', copy, 'Oilcloth sack', 'id');
+    const magic = one<{ id: string; place_id: string; line_ids: string[] }>(await world.admin.from('magic_items').select('id, place_id, line_ids').eq('campaign_id', copy).single());
+    expect(magic).toMatchObject({ place_id: mill.id, line_ids: [sack.id] });
+    expect(must(await world.admin.from('magic_row_shows').select('magic_item_id, row_id, words, shown').eq('campaign_id', copy))).toEqual([{ magic_item_id: magic.id, row_id: 'dry', words: 'It keeps its load dry.', shown: true }]);
+    // The picture shown is the copy's own file, still shown there (#1664).
+    const shown = one<{ asset_id: string }>(await world.admin.from('picture_shows').select('asset_id, group_number, alt, shown').eq('campaign_id', copy).single());
+    expect(shown).toMatchObject({ group_number: 1, alt: 'A pale eye.', shown: true });
+    expect(await (await world.admin.storage.from(BUCKET).download(`${copy}/${shown.asset_id}`)).data?.text()).toBe('the bog lurker');
+    for (const table of ['player_marks', 'player_notes', 'scene_votes', 'scene_ballots', 'scene_suggestions', 'scene_suggestions_put_away', 'picture_put_aways']) expect([table, must(await world.admin.from(table).select('id').eq('campaign_id', copy))]).toEqual([table, []]);
     expect(must(await world.admin.from('campaign_clocks').select('seconds').eq('campaign_id', copy))).toEqual([{ seconds: 3600 }]);
     expect(must(await world.admin.from('hook_sends').select('hook_key').eq('campaign_id', copy))).toEqual([{ hook_key: 'ferry-toll' }]);
     expect(must(await world.admin.from('calls_seen').select('player_user_id').eq('campaign_id', copy))).toEqual([{ player_user_id: world.outsider.id }]);
+  });
+
+  // Purpose: the GM's plan for the party comes along (#1790) and still stands in the copy, on the copy's own grid; the
+  // sandbox player reads none of it.
+  it("carries the party's plan on the map over, for the GM alone", async () => {
+    const grid = one<{ id: string }>(await world.admin.from('level_grids').select('id').eq('campaign_id', copy).single()).id;
+    const read = (db: typeof world.gm.db) => db.rpc('group_plans_now', { campaign: copy });
+    expect(must(await read(world.gm.db))).toEqual([{ group_number: 1, grid_id: grid, path: [[2, 1], [3, 2]], way: null }]);
+    expect(must(await read(world.outsider.db))).toEqual([]);
+  });
+
+  // Purpose: the party's open night comes along (#1804) and still stands in the copy, broken as it was; the sandbox
+  // player reads none of it.
+  it("carries the party's open night over, for the GM alone", async () => {
+    const read = (db: typeof world.gm.db) => db.rpc('group_nights_now', { campaign: copy });
+    expect(must(await read(world.gm.db))).toMatchObject([{ group_number: 1, began_at: 3600, ends_at: 36000, broken: true }]);
+    expect(must(await read(world.outsider.db))).toEqual([]);
   });
 
   // Purpose: the history is left out, and what pointed at it no longer does: no past session (the expedition's link is

@@ -8,12 +8,13 @@
 // state said once, the words under "Got it" on a phone, and the lighter edge in dark (CallCard.css). Then Home Two's
 // re-audit findings 1 (b) to 4 (24 Nov): the card reads heading, "Got it", words; on a phone the heading has the full
 // width; the slot keeps one live region whose text changes with each new card; aria-controls only while open.
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
 import type { RevealedWords } from '../modules/expedition/reminderPlay.ts';
 import { StackedButton } from '../ui/parts.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
+import { PlayersNoticesContext } from './playersNotices.ts';
 import { withRevealGlow } from './revealGlow.ts';
 import { callHeading, type CallSend, type CallsInSlot } from '../modules/library/callCards.ts';
 import '../ui/bookFaces.css';
@@ -115,7 +116,9 @@ export function CallsInPromptSlot({
    */
   find?: ReactNode;
 }) {
-  const calls = read ?? NO_CALLS;
+  // Where the Scene shows the calls as tiles over the place's card (#1689), the slot holds the find card alone.
+  const asTiles = useContext(PlayersNoticesContext) !== null;
+  const calls = asTiles ? NO_CALLS : (read ?? NO_CALLS);
   const slot = useRef<HTMLDivElement>(null);
   // The call whose "Got it" was pressed, until it folds (a refused one never does, and focus stays where it is).
   const given = useRef<string | null>(null);
@@ -131,7 +134,8 @@ export function CallsInPromptSlot({
     const next = root.querySelector<HTMLElement>('.call-card__got-it') ?? [...root.querySelectorAll<HTMLElement>('.call-fold')].find((row) => row.dataset.sendId === id);
     next?.focus();
   }, [calls]);
-  // After the find card's "Got it" its button goes: focus, if it fell to the page, moves to the waiting call's "Got it".
+  // After the find card's "Got it" its button goes: focus, if it fell to the page, moves to the waiting call's "Got it",
+  // or to the first notice tile's button where the calls are tiles (#1689).
   const hadFind = useRef(false);
   useEffect(() => {
     const had = hadFind.current;
@@ -139,7 +143,7 @@ export function CallsInPromptSlot({
     if (!had || find) return;
     const active = document.activeElement;
     if (active && active !== document.body) return;
-    slot.current?.querySelector<HTMLElement>('.call-card__got-it')?.focus();
+    (slot.current?.querySelector<HTMLElement>('.call-card__got-it') ?? document.querySelector<HTMLElement>('.notice-tile__away'))?.focus();
   }, [find]);
   const card = find ? null : calls.card;
   const empty = !find && !card && calls.folded.length === 0;

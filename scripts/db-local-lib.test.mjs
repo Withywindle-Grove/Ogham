@@ -13,8 +13,9 @@
 //   8. The tests and the CLI's own state are not copied into a slot's folder; the config and migrations are.
 //   9. Stop removes .env.test.local only when it names this slot's database, and status says which one it names.
 //  10. Only the stack's own ports move; a port outside its range (an outside mail server's) stays.
+//  11. On a cloud machine a stopped Docker is started once and waited for; a running one is left alone.
 import { describe, expect, it } from 'vitest';
-import { EXCLUDED, cliArgs, copied, dbPort, envLocal, envPort, readSlot, slotConfig, slotDir } from './db-local-lib.mjs';
+import { EXCLUDED, cliArgs, copied, dbPort, ensureDocker, envLocal, envPort, readSlot, slotConfig, slotDir } from './db-local-lib.mjs';
 
 const CONFIG = [
   'project_id = "grove"',
@@ -34,6 +35,29 @@ const CONFIG = [
   'inspector_port = 8083',
   '# smtp_port = 54325',
 ].join('\n');
+
+describe('ensureDocker', () => {
+  /** A Docker that answers from the `after`-th question on, and what was done to it. */
+  const docker = (after) => {
+    const done = { asked: 0, launched: 0 };
+    return { done, up: () => ++done.asked >= after, launch: () => (done.launched += 1), wait: () => {} };
+  };
+
+  it('leaves a running Docker alone (purpose 11)', () => {
+    const one = docker(1);
+    expect(ensureDocker(one)).toBe(true);
+    expect(one.done.launched).toBe(0);
+  });
+
+  it('starts it once and waits until it answers, or gives up (purpose 11)', () => {
+    const slow = docker(4);
+    expect(ensureDocker(slow)).toBe(true);
+    expect(slow.done.launched).toBe(1);
+    const never = docker(Infinity);
+    expect(ensureDocker(never, 3)).toBe(false);
+    expect(never.done).toEqual({ asked: 4, launched: 1 });
+  });
+});
 
 describe('slotConfig', () => {
   it('keeps slot 0 as it is (purpose 1)', () => {

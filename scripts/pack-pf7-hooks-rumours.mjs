@@ -2,7 +2,7 @@
 // rumours table's roll line. A hook with both `giverNpcId` and `giver` (the person is the giver; `giver` is not read);
 // a `giver.placeId` naming no place of the pack; a rumours table with no `description`, its roll line in the book's
 // words. The shape of `suits` and `giver` is the importer's to say (src/modules/library/adventureHooks.ts; its notes
-// are the import's warnings, which the checker prints), and a `rulesFor` outside "gear" and "adventuring" is said by
+// are the import's warnings, which the checker prints), and a `rulesFor` the app doesn't know is said by
 // the reader of the mark (src/modules/library/rulesFor.ts), so neither is said twice here. Notes only: the exit code
 // stays.
 //

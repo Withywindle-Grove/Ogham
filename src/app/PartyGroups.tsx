@@ -62,6 +62,7 @@ import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { useLogVersion } from './campaignLog.tsx';
+import type { CharacterLightView } from './LightSection.tsx';
 import { MarchingOrder } from './MarchingOrder.tsx';
 import { registry } from './services.ts';
 import { usePhone } from './useWide.ts';
@@ -77,7 +78,6 @@ import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './Pl
 import { usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
-import { wayOfMethod } from '../modules/expedition/wayOfExploring.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import './PartyGroups.css';
@@ -256,6 +256,7 @@ export function PartyGroups({
   errorLine = false,
   openTab,
   menuPlace = null,
+  light = null,
 }: {
   db: Db;
   user: CurrentUser;
@@ -283,10 +284,12 @@ export function PartyGroups({
    * rows (the ways, the map) are left out and the line stands alone (P8 #731 ⚑2).
    */
   errorLine?: boolean;
-  /** What a tap on a marcher's circle opens in place of the overview (SB12): a player's own, their Player tab; null for anyone else's. */
+  /** What a tap on a marcher's circle opens in place of the overview (SB12): the GM's, that character's Player tab; a player's own, theirs; null keeps the overview. */
   openTab?: (marcher: Marcher) => (() => void) | null;
   /** The players' Scene: where the page's ⋯ stands in the top row (97-P3); null where the row has a ⋯ of its own. */
   menuPlace?: HTMLElement | null;
+  /** The players' Scene: the character's own light, which the page's Light tile lights and puts out (SB17). */
+  light?: CharacterLightView | null;
 }) {
   // Refusals and errors back while the tapped button stands: the pop-up from that button (92-8; #1342).
   const refusal = usePartRefusal();
@@ -678,7 +681,6 @@ export function PartyGroups({
         recent={recent}
         regionalTables={regionalTables}
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
-        phone={phone}
         marching={marchingOf(n, { callerApart: true })}
         turns={turns}
         townRules={townRules}
@@ -699,8 +701,8 @@ export function PartyGroups({
     return (
       <BookFaces>
         <GmScenePage
-          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
-          bottom={<GmBottomTiles onKnowledge={notNow} onRules={() => undefined} onRegionBlocked={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
+          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
+          bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
           marching={marchingOf(n, { callerApart: true })}
           card={
             <>
@@ -734,10 +736,9 @@ export function PartyGroups({
     const read = areaCards.cards.get(n);
     return here && placeLineShows(here) && read && read.here.placeId === here.placeId ? read.activities : [];
   };
-  // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a Dungeon only (a player's
-  // device knows the expedition's method alone, `wayOfMethod`), for each of the player's characters in play; then the
-  // place's own activities and its Area's (as the Activities tile lists them).
-  const turnParty = !gm && tripMode && wayOfMethod(tripMode) === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
+  // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a dungeon mode only, for each of
+  // the player's characters in play; then the place's own activities and its Area's (as the Activities tile lists them).
+  const turnParty = !gm && tripMode?.forArea === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
   const turnActions =
     turnParty && turnParty.actors.length > 0 ? (
       <PlayerTurnActions
@@ -823,6 +824,9 @@ export function PartyGroups({
             caller={callerId}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
+            ownLight={light}
+            // Only a player has Notes (scn-3): theirs, or in the GM's view of them that player's, to read.
+            notesOf={readAs !== undefined ? { player: readAs } : isGm(user, campaign.id) ? null : 'own'}
             onChanged={() => setVersion((v) => v + 1)}
           />
         }

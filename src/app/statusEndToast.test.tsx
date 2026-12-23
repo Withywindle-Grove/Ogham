@@ -214,18 +214,19 @@ describe('the toast when a status ends on its own (pp-16, 64-C3)', () => {
     await waitFor(() => expect(rings()).toHaveLength(2));
   });
 
-  // KG-5 (#971; pg32-3): the GM's view as the player shows the player's statuses exactly, so the same end names a
-  // secret condition's status as players see it there too, though the GM's own device holds the truth.
-  it("in the GM's view, a secret condition's status ending names it as players see it", async () => {
+  // SB25 (gms-2, the exception to pg32-3): the GM reads the truth on the rings of his view, so the toast of a secret
+  // condition's end says the name its ring had, not the players' word for it.
+  it("in the GM's view, a secret condition's status ending names it as its ring did, by its true name", async () => {
     await setUp(() => {
       Object.assign(statusRow('status-p1-sneeze'), { name: 'Restless', condition_id: null, tone: 'harm', secret: true, ends_at: null, total_seconds: null, unit: null, length_figures: null });
       world.tables.status_secrets.push({ id: 'status-p1-sneeze', campaign_id: campaignId(), ends_at: 3 * TURN, total_seconds: 5 * TURN, unit: 'turn', length_figures: null });
       world.tables.status_hidden_parts.push({ id: 'status-p1-sneeze', campaign_id: campaignId(), condition_id: 'fen-lure', name: 'Fen lure', note: null, levels: null, players_name: 'Restless', parts: ['name', 'duration'], shown: [], version: 1 });
     });
     await inGmView();
+    expect(await screen.findByRole('button', { name: /^Fen lure, 1 turn left/ })).toBeTruthy();
     await clockMoves(1, gm);
-    expect(await screen.findByText('Restless ended for Brannoch Fenward.', {}, { timeout: 3000 })).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/Fen lure/);
+    expect(await screen.findByText('Fen lure ended for Brannoch Fenward.', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(/Restless ended/)).toBeNull();
   });
 
   it('a read caught mid-move (its time up, not yet ended) drops the ring at once, and the end still toasts after', async () => {

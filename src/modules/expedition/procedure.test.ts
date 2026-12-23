@@ -102,6 +102,17 @@ describe('the fallback Dungeon', () => {
 describe('a turn mode from a pack', () => {
   const creep: Expedition = { rules: fen, mode: modeById(fen.modes, 'creep')!, units, startedAt: 0, now: 0 };
 
+  // Purpose (#1663; SB8): with resting off where the party is, no rest falls due by the clock and none is drawn on the
+  // hour track; the checks still come.
+  it('with resting off, no rest falls due nor shows on the track; the checks still come', () => {
+    const turns = (restingOff: boolean) => pressNext({ ...creep, situation: { restingOff } }, 6);
+    const kinds = (all: Advance[]) => all.flatMap((t) => [...(t.rest ? ['rest'] : []), ...t.prompts.map((p) => p.kind)]);
+    expect(kinds(turns(false))).toContain('rest');
+    expect(kinds(turns(true)), 'only the rest is gone').toEqual(kinds(turns(false)).filter((k) => k !== 'rest'));
+    const onTrack = (all: Advance[]) => all.some((t) => t.trackEvents.some((e) => e.symbol === 'rest'));
+    expect([onTrack(turns(false)), onTrack(turns(true))]).toEqual([true, false]);
+  });
+
   it('an every-2-turns check prompts on turns 2, 4, 6, with the GM picking the table by depth; rest every 5 turns', () => {
     const turns = pressNext(creep, 6);
     expect(turns.map((t) => said(t))).toEqual([[], ['check creep-wander'], [], ['check creep-wander'], ['rest'], ['check creep-wander']]);

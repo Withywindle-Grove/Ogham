@@ -1,6 +1,6 @@
 // Database access-rule tests (`npm run test:db`): locally against the shared TEST project, with settings from
 // .env.test; on GitHub against a throwaway local Supabase, with settings from environment variables (which
-// win over .env.test). On the PC, `npm run db:local` writes .env.test.local, which wins over .env.test, to use a
+// win over .env.test). On the PC and in a cloud thread, `npm run db:local` writes .env.test.local, which wins over .env.test, to use a
 // local Supabase instead (docs/testing.md, "A local test database"). Never the main project. See docs/testing.md.
 /// <reference types="vitest/config" />
 import { defineConfig, loadEnv } from 'vite';
@@ -10,11 +10,14 @@ import { defineConfig, loadEnv } from 'vite';
 // they use the local Supabase.
 // HIDDEN_CANARY_FULL: "1" runs the hidden-values canary's full set (hidden-canary.test.ts); CI sets it at night and in a
 // run by hand.
-const KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY', 'SUPABASE_TEST_DB_URL', 'HIDDEN_CANARY_FULL'] as const;
+// CLAUDE_CODE_REMOTE: "true" in a cloud thread, where the tests refuse a hosted database (testProject.ts).
+const KEYS = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_SECRET_KEY', 'SUPABASE_TEST_DB_URL', 'HIDDEN_CANARY_FULL', 'CLAUDE_CODE_REMOTE'] as const;
 
 export default defineConfig(() => {
   const all = loadEnv('test', '.', '');
   const env = Object.fromEntries(KEYS.map((key) => [key, all[key] ?? '']));
+  // As `inCloud` in scripts/github-check.mjs: a session on Francis's PC is no cloud thread.
+  if (all.OS === 'Windows_NT') env.CLAUDE_CODE_REMOTE = '';
   return {
     test: {
       include: ['supabase/tests/**/*.test.ts'],

@@ -36,6 +36,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `events` | read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `expeditions` | members read | the GM starts one | the GM changes one | — |
+| `exploration_choices` | the GM reads | — | an undo by the GM | — |
 | `field_definitions` | members read | GM adds | GM edits | GM deletes unused |
 | `finds_seen` | the character's player and the GM read | — | — | — |
 | `given_levels` | the GM and the character's owner read | — | an undo by the GM | — |
@@ -43,8 +44,11 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `grid_moves` | the GM reads | — | an undo by the GM | — |
 | `grid_reveals` | the GM reads | — | an undo by the GM | — |
 | `group_lost` | the GM, and players for their own group while Getting lost is Open | the GM marks it | the GM resolves it | — |
+| `group_nights` | the GM reads | — | an undo by the GM | — |
 | `group_place_signals` | the GM, and the group's players | — | — | — |
 | `group_places` | the GM, and players their group's shown place | the GM keeps them | the GM keeps them, again | — |
+| `group_plans` | the GM reads | — | an undo by the GM | — |
+| `group_sights` | the GM reads | — | an undo by the GM | — |
 | `hook_send_ends` | the GM, and whoever reads the send | — | — | — |
 | `hook_send_givers` | whoever reads the send | — | — | — |
 | `hook_send_places` | the GM reads | — | — | — |
@@ -54,6 +58,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `invites` | GM reads | GM creates | GM updates | — |
 | `knowledge_shares` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `known_items` | campaign members read | — | — | — |
+| `level_door_ties` | the GM reads | — | — | — |
 | `level_grid_views` | the GM, and a group's players | — | an undo by the GM | — |
 | `level_grids` | the GM reads | — | an undo by the GM | — |
 | `level_ups` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
@@ -61,6 +66,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `library_entry_secrets` | owner or the campaign's GM read | — | the homebrew's GM changes | — |
 | `locations` | members read | — | — | — |
 | `logged_commands` | everyone signed in reads | — | — | — |
+| `magic_items` | the GM reads | — | — | — |
+| `magic_row_shows` | the GM reads | — | an undo by the GM | — |
 | `marching_orders` | members read | — | members change it, as the rules allow | — |
 | `members` | members read | — | update own row | — |
 | `mentors` | the GM reads | — | an undo by the GM | — |
@@ -73,6 +80,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `party_xp_counts` | members read | — | — | — |
 | `party_xp_lines` | members read | — | an undo by the GM | — |
 | `patron_standings` | the GM and the character's player read | the GM sets them | the GM sets them, again | — |
+| `picture_put_aways` | the player and the GM read | — | an undo by the player | — |
+| `picture_shows` | the GM reads | — | an undo by the GM | — |
 | `piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_moves` | the GM reads | — | only the GM's Undo marks one | — |
 | `place_notes` | the GM reads | the GM keeps them | the GM keeps them, again | — |
@@ -88,7 +97,10 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `reminders` | the GM reads, members the public ones | the GM makes one | the GM changes one | — |
 | `requests` | the GM, the requester, and everyone for the party's | a player sends their own, the GM asks | the GM answers, the requester withdraws or enters | — |
 | `rolls` | read, GM-only ones by the GM | members enter their own; GM-only ones the GM | — | — |
+| `rule_hits` | the GM reads | — | an undo by the GM | — |
 | `scene_ballots` | their own player reads | — | — | — |
+| `scene_suggestions` | their writer, the caller and the GM read | — | an undo by their writer or the caller | — |
+| `scene_suggestions_put_away` | who did and the GM read | — | an undo by who did | — |
 | `scene_votes` | who votes in it and the GM read | — | an undo by the caller | — |
 | `sessions` | members read | the GM starts one | the GM changes one | — |
 | `sheet_changes` | the GM and the character's player | — | an undo by the GM or the change's player | — |

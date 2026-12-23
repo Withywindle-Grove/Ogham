@@ -8,14 +8,18 @@
 // Used by scripts/check-pack.mjs through scripts/pack-scene-format.mjs; tested in scripts/pack-levels.test.mjs with the
 // invented test pack scripts/fixtures/pack-format-for-the-scene.fixture.json.
 
+import { placeTypeOf } from '../src/modules/expedition/placeTree.ts';
+
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const label = (entry) => (isText(entry.id) ? entry.id.trim() : isText(entry.name) ? entry.name.trim() : '(no id)');
 const ruleLabel = (rule, j) => (isText(rule.id) ? `"${rule.id.trim()}"` : `${j + 1}`);
 
-/** A region or an area (a `site` in versions 1 to 3): the levels whose Knowledge the Region sheets list. */
-const WIDE = ['region', 'area', 'site'];
+/** The levels whose Knowledge the Region sheets list, in version 4's words (versions 1 to 3 write an area as `site`). */
+const WIDE = ['region', 'area'];
+/** The format version a file's place words are read by: as pack-additions.mjs reads it (E-D10), 1 when none or unknown. */
+const placeVersion = (file) => ([1, 2, 3, 4].includes(file?.formatVersion) ? file.formatVersion : 1);
 const hasSections = (place) => isObject(place.gm) && listOf(place.gm.sections).some(isObject);
 
 /** One file's notes on the encounter mark and the levels' Knowledge (PF2). */
@@ -33,8 +37,11 @@ export function levelNotes(file) {
     if (marked.length > 0 && !isObject(place.encounterCheck)) notes.push(`${where}: a rule is marked encounter but the place has no encounterCheck; its words have nothing to count, and the wider levels' encounter rules show as superseded.`);
   }
   if (places.some(hasSections)) {
-    for (const place of places.filter((p) => WIDE.includes(p.type) && !hasSections(p))) {
-      notes.push(`locations: "${label(place)}": this ${place.type === 'region' ? 'region' : 'area'} has no gm.sections, while other places have some; its Knowledge (the book's words for it) may be missing.`);
+    const version = placeVersion(file);
+    for (const place of places.filter((p) => !hasSections(p))) {
+      const level = placeTypeOf(place.type, version);
+      if (!WIDE.includes(level)) continue;
+      notes.push(`locations: "${label(place)}": this ${level} has no gm.sections, while other places have some; its Knowledge (the book's words for it) may be missing.`);
     }
   }
   return notes;

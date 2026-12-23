@@ -7,7 +7,7 @@ supersedes: mp-5's list of casters after a night on an expedition, for the new S
 
 # A night's rest on the new Scene (2026-12-22)
 
-Francis ruled this 03:25 to 03:52, 17:04 to 17:09 and 18:02 UTC, on pictures and cards. The rules read before it, the flow and the drawing script: the private notes repository, `scratch/night-rest/`. The frames: page 97, 97-G95 to G98, 97-P45 and P46, and on the phone 97-H45 to H47 and 97-Q25. How each thing works: `docs/specs/scene-build.md`, SB26.
+Francis ruled this 03:25 to 03:52, 17:04 to 17:09, 18:02 and 19:56 UTC, on pictures and cards. The rules read before it, the flow and the drawing script: the private notes repository, `scratch/night-rest/`. The frames: page 97, 97-G95 to G99, 97-P45 and P46, and on the phone 97-H45 to H48 and 97-Q25. How each thing works: `docs/specs/scene-build.md`, SB26.
 
 ## Rulings
 
@@ -22,6 +22,7 @@ Francis ruled this 03:25 to 03:52, 17:04 to 17:09 and 18:02 UTC, on pictures and
 - **nrs-9** (17:08, "approve both") The tile for a broken night, in both kinds of setting (97-G96, 97-G97).
 - **nrs-10** (17:09, "approve. we may add an until X later, but not now") The player's Rest sheet with no title (97-P45, 97-P46). "Until X" is not built.
 - **nrs-11** (18:02, "Yes", on the picture) The GM's own Rest sheet, from the ⋯ menu: the player's sheet with "Rest" on the button, so that the GM can start a rest without the players (97-G98).
+- **nrs-12** (19:56, card, "Approve") Where the setting asks for a sleep roll, Quiet night opens the tile "A quiet night" with every circle on. The GM taps off anyone who failed the roll, then Morning (97-G99). It narrows nrs-5 for such a setting only.
 
 ## Not ruled
 

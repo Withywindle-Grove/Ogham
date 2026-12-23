@@ -13,19 +13,17 @@
 import { useId, useMemo, useState } from 'react';
 import { countOf, packChoices } from '../modules/inventory/addItemTable.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
-import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
-import { equipmentChapter, equipmentLists, type GearRuleSection, type GearRulesPack, type ListRow } from '../modules/library/gearRules.ts';
+import { equipmentChapter, equipmentLists, type ChapterPack, type ListRow } from '../modules/library/gearRules.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
-import { plainRuleBlocks } from '../modules/library/plainRuleText.ts';
-import { ownEntriesOf, ruleSourcesOf, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { BookTable } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { GmMark } from '../ui/GmLine.tsx';
-import { RuleText } from '../ui/RuleText.tsx';
 import { forSale } from './AddItem.tsx';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { ItemEntry } from './ItemEntry.tsx';
+import { chapterFor, RuleEntries, sourceWords } from './RuleChapter.tsx';
 import { searchDone } from '../ui/searchDone.ts';
 import './EquipmentSheets.css';
 
@@ -35,18 +33,7 @@ type Setting = Pick<CampaignSetting, 'packs' | 'all' | 'ownEntries' | 'ruleSourc
  * The gear's rules this reader may read: the GM every section, "Only you" on one the pack keeps for the GM; anyone
  * else none of those (the database never sends them, B7; left out here too). A pack left with nothing is left out.
  */
-export function gearRulesFor(setting: Setting, gm: boolean): GearRulesPack[] {
-  const sources = setting.ruleSources ?? ruleSourcesOf(setting.packs, (packId) => setting.all.filter((e) => e.packId === packId), (packId) => ownEntriesOf(setting, packId));
-  return equipmentChapter(sources, (packId) => ownEntriesOf(setting, packId))
-    .map((pack) => ({ ...pack, sections: pack.sections.filter((s) => gm || !s.gmOnly) }))
-    .filter((pack) => pack.sections.length > 0);
-}
-
-/** The source line under a page (85-G1, "Setting pack, Equipment"): the pack, the heading, then its pages as written. */
-function sourceWords(pack: GearRulesPack, section: GearRuleSection): string {
-  const pages = [...new Set(section.entries.map((e) => e.source).filter(Boolean))];
-  return [pack.name, section.title, ...pages].join(', ');
-}
+export const gearRulesFor = (setting: Setting, gm: boolean): ChapterPack[] => chapterFor(equipmentChapter, setting, gm);
 
 /** Equipment rules (85-G1). */
 export function EquipmentRules({ setting, gm, onClose }: { setting: Setting; gm: boolean; onClose: () => void }) {
@@ -55,8 +42,6 @@ export function EquipmentRules({ setting, gm, onClose }: { setting: Setting; gm:
   const headingId = useId();
   const all = packs.flatMap((pack) => pack.sections.map((section) => ({ pack, section })));
   const shown = all.find((s) => s.section.key === at) ?? all[0] ?? null;
-  // A table the words name by id draws where it stands, the page's own pack's first (pp-9).
-  const tableOf = shown ? tablesOf(setting.all, shown.pack.packId) : undefined;
   return (
     <Dialog label="Equipment rules" wide onClose={onClose}>
       {!shown ? (
@@ -87,14 +72,8 @@ export function EquipmentRules({ setting, gm, onClose }: { setting: Setting; gm:
               {shown.section.title}
               {shown.section.gmOnly && <GmMark />}
             </h3>
-            {shown.section.entries.map((entry) => (
-              <div key={entry.key} className="equipment-rules__entry">
-                {entry.heading && <h4 className="book-subhead">{entry.heading}</h4>}
-                {/* Plain words a line each, heading lines and a "|" table set out as the book does (F-072, #1367). */}
-                <RuleText blocks={typeof entry.text === 'string' ? plainRuleBlocks(entry.text) : blocksOfRead(entry.text, tableOf)} className="rule-text--book" />
-              </div>
-            ))}
-            <p className="auth__meta equipment-rules__source">{sourceWords(shown.pack, shown.section)}</p>
+            <RuleEntries setting={setting} packId={shown.pack.packId} section={shown.section} />
+            <p className="auth__meta equipment-rules__source">{sourceWords(shown.section, shown.pack.name, shown.section.title)}</p>
           </article>
         </div>
       )}

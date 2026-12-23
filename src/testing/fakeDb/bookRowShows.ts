@@ -7,7 +7,7 @@
 // mirrors: private.put_place_rows_aside from 20261223010000_m1_1657_place_rows_shown.sql
 // mirrors: private.carry_place_rows from 20261223010000_m1_1657_place_rows_shown.sql
 // mirrors: public.show_place_row from 20261223010000_m1_1657_place_rows_shown.sql
-// mirrors: public.scene_place_rows from 20261223010000_m1_1657_place_rows_shown.sql
+// mirrors: public.scene_place_rows from 20261223120000_m2_1665_magic_rows_shown.sql
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
 
 type Row = Record<string, unknown>;
@@ -26,7 +26,7 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const isWords = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
 /** private.location_now: the entry by its own id, else the one entry that replaced it. */
-function locationNow(tables: BookRowTables, pack: unknown, entryId: unknown): Row | undefined {
+export function locationNow(tables: BookRowTables, pack: unknown, entryId: unknown): Row | undefined {
   const locations = tables.library_entries.filter((e) => e.pack_id === pack && e.kind === 'location');
   const own = locations.find((e) => e.pack_entry_id === entryId);
   if (own) return own;

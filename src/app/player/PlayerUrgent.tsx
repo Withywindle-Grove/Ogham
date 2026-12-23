@@ -10,7 +10,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { isCastLight, lightable, lightBlock, lightState, pluralName, refillsWords, secondsLeft, type CharacterLight, type LightOption } from '../../modules/expedition/lightPlay.ts';
-import { FALLBACK_MODES, modeById, readExploration } from '../../modules/expedition/modes.ts';
 import type { SceneState } from '../../modules/expedition/play.ts';
 import { stepSeconds } from '../../modules/expedition/procedure.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
@@ -20,6 +19,7 @@ import { StackedButton } from '../../ui/parts.tsx';
 import type { NoLightView } from '../Darkness.tsx';
 import type { CharacterLightView } from '../LightSection.tsx';
 import { UrgentButton } from '../UrgentButton.tsx';
+import { modeUnderWay } from './underWay.ts';
 import '../WaitingPopUps.css';
 import './PlayerUrgent.css';
 
@@ -34,6 +34,9 @@ export const PLAYER_URGENT_WORDS = {
   lightAnother: 'Light another',
   stillLit: (name: string) => `${yourName(name)} is still lit.`,
   stillLitWhy: 'Light another once it goes out: it burns from the same stack.',
+  rest: 'Rest',
+  restDue: 'Rest due now',
+  answerRest: 'Answer',
 } as const;
 
 /** One urgent item: its source line, its words, an optional line under them, and its action. */
@@ -55,10 +58,7 @@ function yourName(name: string): string {
 
 /** The length of one step of the expedition under way (a turn, a watch, a day), or null when none is under way or it can't be read. */
 export function stepOf(scene: SceneState | null, setting: CampaignSetting | null, units: TimeUnits): number | null {
-  const expedition = scene?.expedition;
-  if (!expedition || expedition.endedAt !== null || !setting) return null;
-  const modes = readExploration(setting.rulesSets).modes;
-  const mode = modeById(modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode);
+  const mode = modeUnderWay(scene, setting);
   return mode ? stepSeconds(mode, units) : null;
 }
 
@@ -112,7 +112,7 @@ function LightAgainButton({ view, close }: { view: CharacterLightView; close: ()
       wide
       onClick={() => {
         close();
-        if (view.ring) view.ring.show(true);
+        if (view.ring) view.ring.show('urgent');
         else void view.lightAnother();
       }}
     />
@@ -175,10 +175,10 @@ export type AskedRoll = { title: ReactNode; action?: ReactNode } | null;
 
 /**
  * The player's urgent items, in order: the light going out, No light, the roll asked for, the checks the GM sends
- * (`asks`). `light` is the screen's own light (read for the whole screen); `noLight` the dark's (null while the group
- * has light); `step` the expedition's.
+ * (`asks`), a rest that waits for the player's answer (`rest`, which goes to its prompt; #1689). `light` is the screen's
+ * own light (read for the whole screen); `noLight` the dark's (null while the group has light); `step` the expedition's.
  */
-export function playerUrgentItems({ view, noLight, roll, asks = [], step }: { view: CharacterLightView; noLight: NoLightView | null; roll: AskedRoll; asks?: readonly (NonNullable<AskedRoll> & { key: string })[]; step: number | null }): PlayerUrgentItem[] {
+export function playerUrgentItems({ view, noLight, roll, asks = [], rest = null, step }: { view: CharacterLightView; noLight: NoLightView | null; roll: AskedRoll; asks?: readonly (NonNullable<AskedRoll> & { key: string })[]; rest?: { goTo: () => void } | null; step: number | null }): PlayerUrgentItem[] {
   const items: PlayerUrgentItem[] = [];
   const light = view.light && view.light !== 'error' ? view.light : null;
   const when = goingOut(light, view.now, step);
@@ -214,6 +214,25 @@ export function playerUrgentItems({ view, noLight, roll, asks = [], step }: { vi
   if (roll) items.push({ key: 'roll', source: PLAYER_URGENT_WORDS.gmAsks, title: roll.title, action: roll.action });
   // A check the GM sends (review Important 2; 92-11), each under "The GM asks", with its own Enter roll.
   for (const ask of asks) items.push({ key: `ask:${ask.key}`, source: PLAYER_URGENT_WORDS.gmAsks, title: ask.title, action: ask.action });
+  if (rest) {
+    items.push({
+      key: 'rest',
+      source: PLAYER_URGENT_WORDS.rest,
+      title: PLAYER_URGENT_WORDS.restDue,
+      action: (close: () => void) => (
+        <button
+          type="button"
+          className="button-secondary"
+          onClick={() => {
+            close();
+            rest.goTo();
+          }}
+        >
+          {PLAYER_URGENT_WORDS.answerRest}
+        </button>
+      ),
+    });
+  }
   return items;
 }
 

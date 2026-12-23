@@ -1,0 +1,325 @@
+// The stand-in's copy of a magic item's rows (M2 of the Scene build, #1665; …_m2_1665_magic_rows_shown.sql): which item
+// is which across a pack update, the lines that are it, the GM's eyes, the players' read, and a magic item's name in a
+// place's book text. Held to the database by magicRows.scenario.ts and magicRowsWhere.scenario.ts (src/testing/scenarios).
+// The copies, checked by the function-lineage check:
+// mirrors: private.magic_key from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.magic_spot from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.keep_magic_item from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.tie_magic_line from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.tie_sent_magic from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: public.show_magic_row from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: public.magic_item_rows from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: public.magic_rows_shown from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.keep_names_in_place_row from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.place_words_read from 20261223120000_m2_1665_magic_rows_shown.sql
+import { magicRowsOf, type MagicRow } from '../../modules/library/magicRows.ts';
+import { plainLinks } from '../../modules/library/linkMarks.ts';
+import { locationNow, type BookRowTables } from './bookRowShows.ts';
+
+type Row = Record<string, unknown>;
+
+export interface MagicTables extends BookRowTables {
+  inventory_lines: Row[];
+  place_pieces: Row[];
+  piece_shows: Row[];
+  events: Row[];
+  magic_items: Row[];
+  magic_row_shows: Row[];
+}
+
+/** The GM's alone to read; written by the functions only. */
+export const MAGIC_TABLES: readonly string[] = ['magic_items', 'magic_row_shows'];
+
+const isObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const words = (value: unknown): string => (typeof value === 'string' ? plainLinks(value).trim() : '');
+const ids = (item: Row): string[] => item.line_ids as string[];
+const nameOf = (line: unknown): string => (isObject(line) && isObject(line.magicItem) ? words(line.magicItem.name) : '');
+/** The bare item id a line of a pack names: its `itemId`, or an `itemRef` with its pack dropped. */
+const itemIdOf = (line: unknown): string => (isObject(line) ? words(line.itemId) || words(line.itemRef).replace(/^[^:]*:/, '') : '');
+
+/** Where a magic item is in the pack as it is now. */
+export interface MagicPlace {
+  source: string;
+  pack: unknown;
+  placeId: unknown;
+  list: unknown[];
+  at: number;
+}
+
+/** private.magic_rows: the rows of the magic item a pack's line carries. */
+const rowsOf = (line: unknown): MagicRow[] => (isObject(line) ? (magicRowsOf(line)?.rows ?? []) : []);
+
+/** private.magic_face: the line's own words, else the plain item's name. */
+function faceOf(tables: MagicTables, line: unknown, pack: unknown): string {
+  if (!isObject(line)) return 'an item';
+  const item = tables.library_entries.find((e) => e.pack_id === pack && e.kind === 'item' && e.pack_entry_id === words(line.itemId));
+  return words(line.text) || words(item?.name) || 'an item';
+}
+
+/** private.magic_list: the list a magic item sits in, from the pack as it is now. */
+function listOf(tables: MagicTables, source: string, pack: unknown, placeId: unknown): unknown[] {
+  if (source === 'place') {
+    const place = tables.places.find((p) => p.id === placeId);
+    const data = place && locationNow(tables, place.pack_id, place.pack_entry_id)?.data;
+    return isObject(data) ? list(data.treasure) : [];
+  }
+  const kind = source.startsWith('npc:') ? 'npc' : 'table';
+  const data = tables.library_entries.find((e) => e.pack_id === pack && e.kind === kind && e.pack_entry_id === source.slice(kind.length + 1))?.data;
+  if (!isObject(data)) return [];
+  return kind === 'npc' ? list(data.holds) : list(data.rows).flatMap((r) => (isObject(r) ? list(r.treasure) : []));
+}
+
+/** private.magic_key: where a key points now; null when nothing is there. */
+export function magicPlaceOf(tables: MagicTables, campaign: unknown, placeId: unknown, key: string): MagicPlace | null {
+  const place = tables.places.find((p) => p.id === placeId && p.campaign_id === campaign);
+  const thing = /^(\d{1,4}):thing$/.exec(key);
+  if (thing) return place?.pack_id == null ? null : { source: 'place', pack: place.pack_id, placeId, list: listOf(tables, 'place', place.pack_id, placeId), at: Number(thing[1]) };
+  const part = /^(held|table):([a-z0-9][a-z0-9_.-]{0,79}):([a-z0-9][a-z0-9_.-]{0,79})(?::(\d{1,4}))?$/.exec(key);
+  if (!part || (part[1] === 'table') !== (part[4] !== undefined) || (part[1] === 'table' && !/^\d{1,4}$/.test(part[3]!))) return null;
+  const kind = part[1] === 'held' ? 'npc' : 'table';
+  const attached = new Map(tables.campaign_packs.filter((c) => c.campaign_id === campaign).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
+  const [entry] = tables.library_entries
+    .filter((e) => e.kind === kind && attached.has(e.pack_id) && (e.pack_entry_id === part[2] || (isObject(e.data) && list(e.data.replaces).includes(part[2]))))
+    .sort(
+      (a, b) =>
+        Number(b.pack_id === place?.pack_id) - Number(a.pack_id === place?.pack_id) ||
+        Number(b.pack_entry_id === part[2]) - Number(a.pack_entry_id === part[2]) ||
+        attached.get(b.pack_id)! - attached.get(a.pack_id)! ||
+        String(a.pack_id).localeCompare(String(b.pack_id)),
+    );
+  if (!entry || !isObject(entry.data)) return null;
+  const source = `${kind}:${String(entry.pack_entry_id)}`;
+  const all = listOf(tables, source, entry.pack_id, placeId);
+  if (kind === 'table') {
+    const counts = list(entry.data.rows).map((r) => (isObject(r) ? list(r.treasure).length : 0));
+    const row = Number(part[3]);
+    if (Number(part[4]) >= (counts[row] ?? 0)) return null;
+    return { source, pack: entry.pack_id, placeId, list: all, at: counts.slice(0, row).reduce((n, c) => n + c, 0) + Number(part[4]) };
+  }
+  const nth = /^holds-(\d{1,4})$/.exec(part[3]!);
+  const at = nth ? (Number(nth[1]) <= all.length ? Number(nth[1]) - 1 : -1) : all.findIndex((h) => itemIdOf(h) === part[3]);
+  return at < 0 ? null : { source, pack: entry.pack_id, placeId, list: all, at };
+}
+
+/** private.magic_spot: where an item on record is in its list now, whatever the pack's next version did to the order. */
+function spotOf(tables: MagicTables, item: Row, all: readonly unknown[]): number {
+  const [best] = all
+    .flatMap((line, at) => {
+      if (!nameOf(line)) return [];
+      const sameName = nameOf(line) === item.name;
+      const sameFace = faceOf(tables, line, item.pack_id) === item.face;
+      const shared = rowsOf(line).filter((r) => r.id !== '' && (item.property_ids as string[]).includes(r.id)).length;
+      return sameName || (shared > 0 && (sameFace || at === item.spot)) ? [{ at, sameName, sameFace, shared }] : [];
+    })
+    .sort(
+      (a, b) =>
+        Number(b.sameName) - Number(a.sameName) || b.shared - a.shared || Number(b.sameFace) - Number(a.sameFace) || Number(b.at === item.spot) - Number(a.at === item.spot) || a.at - b.at,
+    );
+  return best?.at ?? -1;
+}
+
+/** private.magic_item_for: the item on record at that spot. */
+const itemAt = (tables: MagicTables, campaign: unknown, where: MagicPlace): Row | undefined =>
+  tables.magic_items
+    .filter((m) => m.campaign_id === campaign && m.source === where.source && m.pack_id === where.pack && (m.place_id ?? null) === (where.source === 'place' ? where.placeId : null))
+    .filter((m) => spotOf(tables, m, where.list) === where.at)
+    .sort((a, b) => Number(b.spot === where.at) - Number(a.spot === where.at))[0];
+
+/** private.keep_magic_item: the same, made when there is none, brought up to the pack's version of it. */
+function keepItem(tables: MagicTables, campaign: unknown, where: MagicPlace, newId: () => string): Row {
+  const line = where.list[where.at];
+  const now = { spot: where.at, face: faceOf(tables, line, where.pack), name: nameOf(line), property_ids: rowsOf(line).flatMap((r) => (r.id ? [r.id] : [])) };
+  const known = itemAt(tables, campaign, where);
+  if (known) return Object.assign(known, now);
+  const made: Row = { id: newId(), campaign_id: campaign, source: where.source, place_id: where.source === 'place' ? where.placeId : null, pack_id: where.pack, ...now, line_ids: [] };
+  tables.magic_items.push(made);
+  return made;
+}
+
+/** private.magic_in_full: the whole item was shown at once (public.show_item_truth). */
+const inFull = (tables: MagicTables, placeId: unknown, name: string): boolean =>
+  tables.place_pieces.some(
+    (p) => placeId != null && p.place_id === placeId && p.kind === 'other' && !p.undone && String(p.lead ?? '').trim() === name.slice(0, 200).trim() && tables.piece_shows.some((s) => s.piece_id === p.id && !s.undone),
+  );
+
+/** private.tie_magic_line: a line and every part split off it so far, unless it is another item's. */
+function tieLine(tables: MagicTables, item: Row, lineId: string): void {
+  if (tables.magic_items.some((m) => m !== item && ids(m).includes(lineId))) return;
+  const parts = [lineId];
+  for (const id of parts) {
+    // The source as it is named now, or as it was when made (it may be gone).
+    const as = [tables.inventory_lines.find((l) => l.id === id), tables.events.find((e) => e.target_table === 'inventory_lines' && e.target_id === id && !e.before)?.after].filter(isObject);
+    const cuts = tables.events.filter((e) => e.target_table === 'inventory_lines' && e.target_id === id && e.request_id && isObject(e.before) && isObject(e.after) && Number(e.before.qty) > Number(e.after.qty) && !e.reverts_event_id);
+    for (const made of tables.events) {
+      const after = made.after;
+      if (made.target_table !== 'inventory_lines' || made.before || !isObject(after) || made.reverts_event_id) continue;
+      if (as.some((l) => after.name === l.name && (after.source_entry_id ?? null) === (l.source_entry_id ?? null)) && cuts.some((c) => c.request_id === made.request_id && c.actor_user_id === made.actor_user_id) && !parts.includes(String(made.target_id))) parts.push(String(made.target_id));
+    }
+  }
+  item.line_ids = [...new Set([...ids(item), ...parts.filter((id) => !tables.magic_items.some((m) => m !== item && ids(m).includes(id)))])];
+}
+
+/** private.tie_sent_magic: the lines one send of the GM's made, tied to the magic items on record. */
+export function tieSentMagic(tables: MagicTables, sent: Row): void {
+  if (tables.magic_items.every((m) => m.campaign_id !== sent.campaign_id)) return;
+  const said = isObject(sent.after) && Array.isArray(sent.after.rows) ? sent.after.rows : list((JSON.parse(String(sent.reason ?? '{}')) as { find?: Row }).find?.rows);
+  const made = tables.events
+    .filter((e) => e.campaign_id === sent.campaign_id && e.request_id === sent.request_id && e.type === 'find.give' && e.target_table === 'inventory_lines' && !e.before && !e.reverts_event_id)
+    .flatMap((e) => (isObject(e.after) ? [{ id: String(e.target_id), name: e.after.name, entry: e.after.source_entry_id ?? null }] : []));
+  const wanted = [...new Set(said.map(String).filter((k) => !k.endsWith(':coin')))].flatMap((key) => {
+    const where = magicPlaceOf(tables, sent.campaign_id, sent.target_id, key);
+    const line = where?.list[where.at];
+    if (!where || !isObject(line)) return [];
+    const itemId = itemIdOf(line);
+    const text = words(line.text).slice(0, 200);
+    return [{ where, line, itemId, text, thing: itemId || text }];
+  });
+  // Several of one thing go by their order, and only when the send made as many lines of it as it names rows.
+  for (const w of wanted) {
+    const same = wanted.filter((o) => o.thing === w.thing);
+    const got = made.filter((l) => (w.itemId !== '' && l.entry === w.itemId) || (l.entry === null && l.name === w.text));
+    const item = nameOf(w.line) ? itemAt(tables, sent.campaign_id, w.where) : undefined;
+    if (item && got.length === same.length) tieLine(tables, item, got[same.indexOf(w)]!.id);
+  }
+}
+
+/** private.tie_magic_split: a part split off a line is the same item. */
+export function tieMagicSplit(tables: MagicTables, from: unknown, part: unknown): void {
+  for (const m of tables.magic_items) if (ids(m).includes(String(from))) m.line_ids = [...ids(m), String(part)];
+}
+
+const live = (tables: MagicTables, item: Row | undefined): Row[] => tables.magic_row_shows.filter((s) => item !== undefined && s.magic_item_id === item.id && !s.undone);
+
+export interface MagicAsk {
+  campaign: unknown;
+  the_place?: unknown;
+  item_key?: unknown;
+  the_line?: unknown;
+}
+
+/** What public.show_magic_row settles before it writes: the item, its record of the row, and the row's words; or the refusal; or nothing. */
+export function magicRowAsked(tables: MagicTables, ask: MagicAsk, rowId: string, show: boolean, newId: () => string): string | null | { item: Row; now: Row | undefined; copied: Row | undefined } {
+  let item: Row | undefined;
+  if (typeof ask.item_key === 'string') {
+    const where = magicPlaceOf(tables, ask.campaign, ask.the_place, ask.item_key);
+    if (!where || !nameOf(where.list[where.at])) return "That magic item isn't in the book any more.";
+    item = itemAt(tables, ask.campaign, where);
+    if (show) {
+      item = keepItem(tables, ask.campaign, where, newId);
+      for (const e of tables.events) {
+        if (e.campaign_id === ask.campaign && e.type === 'find.give' && e.target_table === 'places' && !e.reverts_event_id && (e.target_id === ask.the_place || where.source !== 'place')) tieSentMagic(tables, e);
+      }
+      if (typeof ask.the_line === 'string') {
+        tieLine(tables, item, ask.the_line);
+        if (!ids(item).includes(ask.the_line)) return 'That thing is another magic item.';
+      }
+    }
+  } else if (typeof ask.the_line === 'string') {
+    item = tables.magic_items.find((m) => m.campaign_id === ask.campaign && ids(m).includes(String(ask.the_line)));
+    if (!item && show) return "The book doesn't say what that thing is. Show it from the place it was found.";
+  } else return 'Say which magic item.';
+  if (!item) return null;
+  if (inFull(tables, item.place_id, String(item.name))) return 'Players already know all of this item.';
+  const now = live(tables, item).find((s) => s.row_id === rowId);
+  if (!show || now?.shown === true) return { item, now, copied: undefined };
+  const all = listOf(tables, String(item.source), item.pack_id, item.place_id);
+  const rows = rowsOf(all[spotOf(tables, item, all)]);
+  const at = rows.findIndex((r) => r.id === rowId);
+  if (at < 0) return "That row isn't in the book any more.";
+  return { item, now, copied: { lead: rows[at]!.lead, words: rows[at]!.text, face: item.face, book_order: at } };
+}
+
+/** public.magic_item_rows: the GM's eyes on one item's rows. */
+export function magicItemRows(tables: MagicTables, ask: MagicAsk): Row | null {
+  let line: unknown;
+  let item: Row | undefined;
+  let placeId: unknown;
+  let face: unknown;
+  if (typeof ask.item_key === 'string') {
+    const where = magicPlaceOf(tables, ask.campaign, ask.the_place, ask.item_key);
+    if (!where) return null;
+    line = where.list[where.at];
+    item = itemAt(tables, ask.campaign, where);
+    placeId = where.source === 'place' ? where.placeId : null;
+    face = item?.face ?? faceOf(tables, line, where.pack);
+  } else {
+    item = tables.magic_items.find((m) => m.campaign_id === ask.campaign && ids(m).includes(String(ask.the_line)));
+    if (!item) return null;
+    const all = listOf(tables, String(item.source), item.pack_id, item.place_id);
+    line = all[spotOf(tables, item, all)];
+    placeId = item.place_id;
+    face = item.face;
+  }
+  const shown = live(tables, item).filter((s) => s.shown === true);
+  const book = rowsOf(line);
+  const say = (id: string, lead: unknown, text: unknown, on: boolean) => ({ id, lead, text, shown: on });
+  const rows = [
+    ...book.map((r) => {
+      const s = shown.find((x) => x.row_id === r.id);
+      return s ? say(r.id, s.lead, s.words, true) : say(r.id, r.lead, r.text, false);
+    }),
+    ...shown
+      .filter((s) => !book.some((r) => r.id === s.row_id))
+      .sort((a, b) => Number(a.book_order) - Number(b.book_order))
+      .map((s) => say(String(s.row_id), s.lead, s.words, true)),
+  ];
+  return rows.length === 0 ? null : { face, inFull: inFull(tables, placeId, String(item?.name ?? nameOf(line))), rows };
+}
+
+/** public.magic_rows_shown, for the lines `mayRead` says the reader may read. */
+export function magicRowsShown(tables: MagicTables, campaign: unknown, mayRead: (line: Row) => boolean): Row[] {
+  return tables.magic_items.flatMap((item) => {
+    const shown = live(tables, item)
+      .filter((s) => s.shown === true && s.campaign_id === campaign)
+      .sort((a, b) => Number(a.book_order) - Number(b.book_order) || String(a.shown_at).localeCompare(String(b.shown_at)));
+    if (shown.length === 0) return [];
+    const name = shown.find((s) => s.row_id === '')?.words ?? null;
+    const properties = shown.filter((s) => s.row_id !== '').map((s) => ({ lead: s.lead, text: s.words }));
+    return tables.inventory_lines.filter((l) => l.campaign_id === campaign && ids(item).includes(String(l.id)) && mayRead(l)).map((l) => ({ line_id: l.id, name, properties }));
+  });
+}
+
+/** private.name_pattern: a name in any case, any spaces, either apostrophe, never inside a longer word. */
+const patternOf = (name: string): RegExp =>
+  new RegExp(`(?<![\\p{L}\\p{N}_])${name.trim().replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/['’]/g, "['’]").replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}_])`, 'giu');
+
+/** private.words_masked: every string of `value` with the name's finds replaced. */
+function masked(value: unknown, pattern: RegExp, face: string): unknown {
+  if (typeof value === 'string') return value.replace(pattern, () => face);
+  if (Array.isArray(value)) return value.map((v) => masked(v, pattern, face));
+  return isObject(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, masked(v, pattern, face)])) : value;
+}
+
+/** private.keep_names_in_place_row: a copied row's words, with the magic items whose real names are in them. */
+export function withMagicNames(tables: MagicTables, place: Row, said: Row, newId: () => string): Row {
+  const sources = [
+    'place',
+    ...tables.library_entries.filter((e) => e.pack_id === place.pack_id && e.kind === 'npc' && isObject(e.data) && e.data.locationId === place.pack_entry_id).map((e) => `npc:${String(e.pack_entry_id)}`),
+  ];
+  const magic = sources.flatMap((source) => {
+    const all = listOf(tables, source, place.pack_id, place.id);
+    return all.flatMap((line, at) => {
+      const name = nameOf(line);
+      const face = faceOf(tables, line, place.pack_id);
+      if (!name || patternOf(name).test(face) || JSON.stringify(masked(said, patternOf(name), '')) === JSON.stringify(said)) return [];
+      return [{ name, face, item: keepItem(tables, place.campaign_id, { source, pack: place.pack_id, placeId: place.id, list: all, at }, newId).id }];
+    });
+  });
+  return magic.length > 0 ? { ...said, magic } : said;
+}
+
+/** private.place_words_read: a row's words as players read them now. */
+export function placeWordsRead(tables: MagicTables, kept: Row): Row {
+  if (!Array.isArray(kept.magic)) return kept;
+  const { magic, ...rest } = kept as Row & { magic: { name: string; face: string; item: string }[] };
+  let said: Row = rest;
+  let spark = false;
+  for (const one of [...magic].sort((a, b) => b.name.length - a.name.length)) {
+    const item = tables.magic_items.find((m) => m.id === one.item);
+    const shown = live(tables, item).filter((s) => s.shown === true);
+    if (!(item && inFull(tables, item.place_id, String(item.name))) && !shown.some((s) => s.row_id === '')) said = masked(said, patternOf(one.name), one.face) as Row;
+    spark ||= shown.length > 0;
+  }
+  return spark ? { ...said, spark: true } : said;
+}

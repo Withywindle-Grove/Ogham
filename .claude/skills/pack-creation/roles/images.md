@@ -6,7 +6,7 @@ You render the pictures the GM needs and write the manifest that names them. The
 
 ## The pictures
 
-1. **Maps:** every map. A GM map with secrets stays the GM's; where the book prints a separate player map, make it its own picture and link the GM map to it. Never paint out secrets yourself: with no player version, say so.
+1. **Maps:** every map. A GM map with secrets stays the GM's; where the book prints a separate player map, make it its own picture and link the GM map to it. **Read the book's own player map against the GM map before you use it:** a secret door, room or passage drawn on it gives the secret away, and then it is no player map: keep it the GM's, say so in the hand-back, and write `"draw": true` on a dungeon level it shows (A level the app draws, below). Never paint out secrets yourself: with no player version, say so. For a dungeon level the drawn level is the safe map. For any other map, ask the owner whether they want a safe picture made (a shape doubt, [`SKILL.md`](../SKILL.md), §5), and make none until they say so and say what to cover.
 2. **Handouts:** anything the book means to be shown to players.
 3. **Art:** only art showing something players could see (a creature, a place, a person). Decorative art is skipped and listed, with "decorative", for the coverage report's pages. A picture of a creature or a person hangs on its sheet, and the GM can show it to the players: make one image of `type: "art"`, `visibility: "revealable"`, with its `file`, `title` and `alt`, for each creature or person the book pictures, and its stat block or person entry names it by `imageId` (07 §9, A creature's or a person's picture). The `title` and `alt` are shown with it, so neither gives away a secret. Art that shows something players must not see stays `gm`, and no `imageId` names it.
 4. **Crops, always** ([`SKILL.md`](../SKILL.md), §6): one per box from the box list, and one per room description from its heading to the next in the same column, a part per column or page.
@@ -29,6 +29,8 @@ A dungeon map drawn on a square grid also gets a VTT map file (`.uvtt`: the pict
 8. The first map of a book goes to the owner as its check picture before the others are made.
 
 Hand back, per file: its squares, walls, doors, secret doors, windows, stairs, the side file's "could not read" lines, and what the sealed check said.
+
+**A level the app draws.** Fill the squares (`corridors`, `doors`, `stairs`, `features`, and a room's `shape`) when the level has no map file, when its picture is blurry or doesn't fit its squares, or when the picture gives a secret away; then also write `"draw": true` in that last case. A level with a sharp map file that fits needs none of them. Read them from the book's map by the grid, as [07](../../../../docs/07-content-packs.md) says (The squares the app draws a level from): every room with a door or an opening into it, the secret doors in the list too, and `seen` only on what a player standing there would see. A pit, water or a well the book keeps from the players stays without `seen`. The checker names what a level still lacks.
 
 ## The manifest
 

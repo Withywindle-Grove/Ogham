@@ -32,9 +32,11 @@
 //   ?gmTurn=tile|sheet|ready|setfor|messy  the GM's Player Actions tile and sheet (DT2, #948; frames 82-1, 82-11), placed by #952 (src/gallery/GmTurnSpecimens.tsx)
 //   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
 //   ?playerTurn=tile|ready|sheet|messy|icons  the players' Player Actions as parts (DT2, #947; frames 82-3, 82-13 C) (src/gallery/PlayerTurnSpecimens.tsx)
-//   ?playersMap=plain|long  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
-//   ?bigMap=plain|past|split|long|large|nogrid  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
+//   ?playersMap=plain|long|rock  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
+//   ?bigMap=plain|past|split|long|large|nogrid|rock  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
 //               82-2 D, 82-2 K, 82-12), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
+//               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?stepperLimit=camp|activity  a player's camp card or activity buttons alone, for their steppers' limits (#1474; src/testing/stepperLimitScenes.tsx)
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
@@ -50,8 +52,7 @@
 //               tests/layout/gmHiddenFacts.spec.ts
 //   &presets=lost  River Rules' presets on a rules set Fen Rules wins (#842); &titled=1 River Rules' book named by its
 //               title (#842); tests/layout/ruleSourcesPictures.spec.ts
-//   &lights=several    two reed lamps beside Wren's rushlights (the pick "Which light?")
-//   &lights=rule       Wren's rushlight lit, its type with the rule in its `notes` (pp-15, frames 64-B2 and 64-B4)
+//   &lights=several    two reed lamps beside Wren's rushlights (the Light tile's "Light which?")
 //   &lights=party|out|ten  the GM's Light tile's lights (GP5 #1389; frames 93-21 to 93-22b): see the block that builds them
 //   &finds=1    new until Got it (K20b): the GM has just sent a Bronze ring to Wren (his send, K16b); `two` two pearls
 //               onto her six as well (his Add item, which joins the stack); `many` six things (the card's "and N
@@ -78,6 +79,7 @@ import '../ui/buttons.css';
 import { Root } from '../app/App.tsx';
 import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
+import { BOOK_PLACES, markPlace } from './bookPlaces.ts';
 import { createFakeDb } from './fakeDb.ts';
 import { addSetting } from './layoutSetting.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -1042,10 +1044,13 @@ if (divideFlag) {
 }
 void ash;
 // A long Give list (#1535; page 96, 96-1B and 96-P1), only with ?give=crowd: six more people in Wren's party, as at the
-// table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its stacked foot.
+// table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its foot; Hob a hireling and Mutt an
+// animal companion (97-G27, #1672).
 if (new URLSearchParams(window.location.search).get('give') === 'crowd') {
-  for (const name of ['Bram', 'Odile', 'Marisol Thistlewick-Fenhallow of the Lower Saltmarsh', 'Pell', 'Tamsin', 'Hob']) {
-    world.addCharacter(campaign, name, { ownerId: gm, approval: 'approved' });
+  for (const name of ['Bram', 'Odile', 'Marisol Thistlewick-Fenhallow of the Lower Saltmarsh', 'Pell', 'Tamsin', 'Hob', 'Mutt']) {
+    const id = world.addCharacter(campaign, name, { ownerId: gm, approval: 'approved' });
+    const kind = name === 'Hob' ? 'hireling' : name === 'Mutt' ? 'animal' : null;
+    if (kind) Object.assign(world.tables.actors.find((a) => a.id === id)!, { kind });
   }
 }
 // New until Got it (K20b), only with ?finds=…: what the GM sends to Wren from an invented place (K16b's send, a road
@@ -1137,9 +1142,6 @@ if (findsFlag) {
     return undone === null ? 'nothing to undo' : undone.ok ? 'ok' : undone.message;
   };
 }
-/** The rushlight's rule with &lights=rule (pp-15; invented). */
-const LIGHT_RULE_NOTES =
-  'Lights a 30-foot circle. Put down, it keeps burning; dropped in a fight, it goes out on 1–2 on a d6. Hung over the water from an [[item:eel-trap|eel trap]], it draws eels. A [[item:tinder-box|tinder box]] lights it.';
 // A light (M5 step 7, invented): River Rules' rushlight, used up when it burns out, and four of them in Wren's pack,
 // so Light lights one in one tap (key journey 5).
 world.tables.library_entries.push({
@@ -1156,14 +1158,10 @@ world.tables.library_entries.push({
     radius: '30 ft',
     warnAt: 1,
     consumed: true,
-    // &lights=rule (pp-15, 64-B2, 64-B4): the light type's rule, long enough to wrap on a phone, with one link mark to a
-    // thing the setting holds (it opens) and one to a thing it doesn't (its label in plain words).
-    ...(new URLSearchParams(window.location.search).get('lights') === 'rule' ? { notes: LIGHT_RULE_NOTES } : {}),
   },
 });
 line('line-rushlights', wren, 'Rushlights', { category: 'light', qty: 4, stack: 10, item_data: { lightTypeId: 'rushlight' } });
-// &lights=several (PL8's Light button, the local review): two reed lamps too, so the Light pop-up's Light opens
-// "Which light?".
+// &lights=several: two reed lamps too, so "Light which?" (97-P9) has two rows.
 if (new URLSearchParams(window.location.search).get('lights') === 'several') {
   world.tables.library_entries.push({
     id: 'entry-reed-lamp',
@@ -2377,6 +2375,12 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
+  // &notices=1|many (#1689; layoutPlayersNotices.ts).
+  const noticesFlag = new URLSearchParams(window.location.search).get('notices');
+  if (noticesFlag === '1' || noticesFlag === 'many') {
+    const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
+    await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag });
+  }
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
@@ -2535,6 +2539,13 @@ if (p1Page && p1Head) {
     line(9003, 'event.undo', gm, 'level_ups', record.id, record, { ...record, undone: true }, 'request-level-4-undo', 'event-9002', 5);
     line(9004, 'event.undo', gm, 'actors', p1Id, { id: p1Id, level: 4, hp_max: 25 }, { id: p1Id, level: 3, hp_max: 22 }, 'request-level-4-undo', 'event-9001', 5);
   }
+  // &nocast=1 with ?p1=spells (SB25; #1797): the coat Brannoch wears stops his casting, so the head leads with the
+  // casting ring.
+  if (new URLSearchParams(window.location.search).get('nocast') === '1') {
+    const warden = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-class-lantern-warden')!;
+    const data = warden.data as { spellcasting: Record<string, unknown> };
+    warden.data = { ...data, spellcasting: { ...data.spellcasting, blockedBy: { armour: 'any' }, statusName: "Can't kindle" } };
+  }
   // &training=plan|short|running|gm|gm-short (LU10, #832; page 75, 75-D1 to D5, P3, P4), with &levelUp=downtime: the training is
   // rolled (1d4 weeks), costs 50 herons a week times the level, and may be done alone (twice the weeks); three mentors
   // shown, one with a long name and one who trains another class; 840 herons in the purse. `short`: 210 herons, so the
@@ -2628,6 +2639,7 @@ if (p1Page && p1Head) {
 //               keeps the book's words (fx3-10; page 77, 77-H: a place with pieces drops them).
 //   &mapTitle=long  with &map: the map's title long (the card's title on its own line above the tools).
 //   &session=running|paused  the band's session states (S9; see below).
+//   &check=table  the harbour's own check, 1 in 6 on every move, on its own table (#1678)
 //   &check=none  the harbour without its own encounter check (the facts row's one fact, Light; see the harbour).
 //   &strip=long  the harbour's own procedure of seven long-named steps (S7; see the harbour).
 //   &strip=words  the harbour's own procedure of seven steps, one named in two words and one in a single 14-letter word
@@ -2640,7 +2652,8 @@ if (p1Page && p1Head) {
 //              (Not `&unread=1`: that is #844's, the hidden part never kept; gmHiddenFacts.spec.ts uses it on this page.)
 //   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
 //               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
-//   &aheadBook=1  with &kinds=p2p: the breakwater has book text of its own (reading it ahead shows the book button).
+//   Each spot's book text for the GM's card (#1671) is its own (`gm.text`), or its pieces' words, then a box for each
+//               creature, person, hoard and item it holds, whose tap opens that one (`markPlace`, bookPlaces.ts).
 //   ?placePage=wreck  the party at the wreck (B15, page 30, HM1 to HM5; approved 2026-11-20): a hoard with its own words
 //                (the Strongbox, as page 30 draws it: 240 herons, moon opals ×2, swords ×4, daggers ×5 and a hooded
 //                lantern) and the lantern's truth as a piece of its own (Lantern of the Drowned); the description shown,
@@ -2728,6 +2741,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     // The pack's own sentence for its check (p2p-14; B3), shown on the place page's check card. &check=none: the harbour
     // has no check of its own, so the Scene's facts row draws Light alone (Q4's one fact; the review of #110). &check=roll:
     // its check is a roll on its table, "On the water" (p2p-19), so a due check is EN1 A's card (sf-4; #126's review, 3).
+    // &check=table (#1678; 97-G11): its check has a chance and a table of its own, "Harbour encounters", with a long row and
+    // one that leads to "On the water".
     // &check=quiet (G-27; page 48): the harbour says "none", so the spot inside it has no encounters ("None here").
     ...(new URLSearchParams(window.location.search).get('check') === 'none'
       ? {}
@@ -2735,6 +2750,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ? { encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } }
         : new URLSearchParams(window.location.search).get('check') === 'roll'
           ? { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, onHit: { tableId: 'on-the-water' }, note: 'Roll d8 for an encounter each time the party rows to a new Location.' } }
+          : new URLSearchParams(window.location.search).get('check') === 'table'
+            ? { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'harbour-encounters' } } }
           : { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, note: 'Roll d6 for an encounter each time the party rows to a new Location.' } }),
     rules: [{ id: 'falling-in', name: 'Falling into the harbour', button: { icon: 'water-splash', words: 'Someone fell in' }, text: 'A character in the harbour’s water is cold at once.' }],
     tableIds: ['tide-left', 'on-the-water'],
@@ -2782,11 +2799,6 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       identity: 'A drowned wall with a gap a boat can thread.',
       // Read ahead with &kinds=p2p (B2, LA3): its own pieces.
       ...(p2pKinds ? { playerView: { text: 'A drowned wall of fitted stone, awash at high water; a boat can thread the gap at its middle.', aspects: [{ lead: 'Gap', text: 'Two oars wide. The tide runs hard through it on the ebb.' }, { lead: 'Iron rings', text: 'Six of them; the fourth is new iron.' }] } } : {}),
-      // &aheadBook=1 with &kinds=p2p (review of PR 1405, finding 2): the breakwater has book text of its own, so reading it
-      // ahead draws the book button (on a phone, in the fixed bar beside Back to the party).
-      ...(p2pKinds && new URLSearchParams(window.location.search).get('aheadBook') === '1'
-        ? { gm: { text: { blocks: [{ p: 'The gap silts a little more each winter; by spring only a skiff gets through, and only at the top of the tide.' }] } } }
-        : {}),
     },
     { id: 'customs-shed', key: '4', name: 'The customs shed', identity: 'Stilted, shuttered, a light some nights.' },
     { id: 'sea-cave', key: '5', name: 'The sea cave', identity: 'Only at low water, and only through the gap.' },
@@ -3056,16 +3068,95 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       // The pack's mark (SB1): a room whose Area goes by another method is a Dungeon's only when marked.
       exploration: 'dungeon',
       playerView: { text: 'The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.' },
+      gm: { text: { blocks: [{ id: 'corridor', aloud: true, p: 'The corridor runs east from the gate hall. Water drips from the vault; somewhere ahead, iron scrapes on stone.' }] } },
       contents: [{ statBlockId: 'reed-bog-lurker', count: 3, appearance: 'Three grey humps in the water, breathing.' }],
       treasure: [],
     });
   }
-  for (const data of [island, harbour, ...spots]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+  // &bookRows=1|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `long` its messy one.
+  const bookRowsFlag = new URLSearchParams(window.location.search).get('bookRows');
+  if (bookRowsFlag === '1' || bookRowsFlag === 'long') {
+    const { place, entries } = BOOK_PLACES[bookRowsFlag];
+    Object.assign(spots[0]!, place);
+    for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  }
+  const nameOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.kind === kind && e.pack_entry_id === id)?.name as string | undefined;
+  for (const spot of spots) if (!(bookRowsFlag && spot === spots[0])) markPlace(spot, nameOf);
+  // &areas=1 with &kinds=p2p (#1676; page 97, 97-G35, 97-G36): four more Areas beside the harbour, lettered as its map is,
+  // the first with two Locations; in the harbour the numbers 10 and 999 and a Location with none. Invented.
+  const more =
+    new URLSearchParams(window.location.search).get('areas') === '1'
+      ? [
+          { id: 'saltmarsh', key: 'E', name: 'Saltmarsh', type: 'area', parentId: 'saltwick-island' },
+          { id: 'old-lighthouse', key: 'D', name: 'The Old Lighthouse', type: 'area', parentId: 'saltwick-island' },
+          { id: 'smugglers-caves', key: 'C', name: 'Smugglers’ Caves', type: 'area', parentId: 'saltwick-island' },
+          { id: 'gull-cliffs', key: 'B', name: 'Gull Cliffs', type: 'area', parentId: 'saltwick-island' },
+          { id: 'cliff-ledge', key: '2', name: 'The ledge', type: 'location', parentId: 'gull-cliffs' },
+          { id: 'cliff-foot', key: '1', name: 'The cliff foot', type: 'location', parentId: 'gull-cliffs' },
+          { id: 'far-buoy', key: '999', name: 'The far buoy', type: 'location', parentId: 'drowned-harbour' },
+          { id: 'sunken-bell', key: '10', name: 'Sunken bell', type: 'location', parentId: 'drowned-harbour' },
+          { id: 'eel-pool', name: 'Eel pool', type: 'location', parentId: 'drowned-harbour' },
+        ]
+      : [];
+  if (more.length > 0) Object.assign(harbour, { key: 'A' });
+  for (const data of [island, harbour, ...spots, ...more]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   for (const t of [
     { id: 'tide-left', name: 'What the tide left', die: 'd6', rows: [{ min: 1, max: 6, result: 'A drowned lantern' }] },
+    ...(new URLSearchParams(window.location.search).get('check') === 'table'
+      ? [
+          {
+            id: 'harbour-encounters',
+            name: 'Harbour encounters',
+            die: 'd6',
+            rows: [
+              { min: 1, max: 1, result: 'Two tide crabs, hungry' },
+              { min: 2, max: 2, result: '1d4 smugglers with a hooded lantern, who say they are looking for a lost boat and are not' },
+              { min: 3, max: 3, result: 'A harbour watch patrol of 1d6' },
+              { min: 4, max: 4, result: 'A flock of shrieking gulls' },
+              { min: 5, max: 5, result: 'Bog lurkers' },
+              { min: 6, max: 6, result: 'Something on the water', tableId: 'on-the-water' },
+            ],
+          },
+        ]
+      : []),
     { id: 'on-the-water', name: 'On the water', die: 'd8', description: 'The harbour’s encounters.', rows: [{ min: 1, max: 8, result: 'Bog lurkers' }] },
   ])
     world.tables.library_entries.push({ id: `entry-reed-${t.id}`, pack_id: 'pack-reed', kind: 'table', pack_entry_id: t.id, name: t.name, data: t });
+  // &check=table (#1678; 97-G14 to 97-G18): the setting's words for each step of an encounter too, its reaction table and
+  // the modifier its rows take, with Charm scores for the caller (Wren) and Ash.
+  if (new URLSearchParams(window.location.search).get('check') === 'table') {
+    const fen = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    fen('table', 'fen-reaction', 'Reaction', {
+      die: '2d8',
+      rows: [
+        { min: 2, max: 4, result: 'Hostile', meaning: 'Attacks, or drives the party off' },
+        { min: 5, max: 7, result: 'Wary', meaning: 'Keeps its distance; may talk' },
+        { min: 8, max: 10, result: 'Neutral', meaning: 'Waits to see what the party does' },
+        { min: 11, max: 13, result: 'Curious', meaning: 'Comes closer; will trade words' },
+        { min: 14, max: 16, result: 'Friendly', meaning: 'Offers help or company' },
+      ],
+    });
+    fen('hook', 'fen-fill-charm', 'Charm modifiers', { kind: 'fill', when: 'abilityScoreChanged', from: 'abilityModifiers', target: 'abilityModifiers' });
+    fen('rulesSet', 'fen-meetings', 'Fen meetings', {
+      abilities: [{ key: 'CHARM', name: 'Charm' }],
+      abilityModifiers: { CHARM: [{ range: '3-8', parley: -1 }, { range: '9-12', parley: 0 }, { range: '13-18', parley: 1 }] },
+      exploration: { modes: [{ id: 'dungeon', name: 'Dungeon', step: { value: 1, unit: 'turn' }, distanceRoll: '1d6 * 10', distanceRollSurprised: '1d4 * 10' }] },
+      encounterSequence: [
+        { id: 'surprise', kind: 'surprise', name: 'Surprise', source: 'Fen Rules, p. 41', text: { blocks: [{ p: 'Roll 1d10 for each side.' }, { p: 'On 1 to 3 that side is surprised, and may not act for one round.' }] } }, // words: names
+        { id: 'distance', kind: 'distance', name: 'Encounter distance', source: 'Fen Rules, p. 41', text: 'In a dungeon 1d6 × 10 feet, outdoors 4d6 × 10 yards.' }, // words: names
+        { id: 'initiative', kind: 'initiative', name: 'Initiative', source: 'Fen Rules, p. 42', text: { blocks: [{ p: 'Roll 1d8 for each side.' }, { lead: 'Higher.', text: 'That side acts first.' }, { lead: 'Tie.', text: 'Both sides act at once.' }] } }, // words: names
+        { id: 'reaction', kind: 'actions', name: 'Reaction', source: 'Fen Rules, p. 42', tableId: 'fen-reaction', modifier: { column: 'parley' }, text: { blocks: [{ p: 'Roll 2d8 for how they take to you.' }, { p: 'The one with the most Charm speaks for the party. Add their modifier to the roll.' }, { lead: 'Other.', text: 'A gift offered: +1. Weapons drawn: −1.' }] } }, // words: names
+      ],
+    });
+    for (const [id, charm] of [[wren, 11], [ash, 15]] as const) {
+      const actor = world.tables.actors.find((a) => a.id === id)!;
+      actor.fields = { ...((actor.fields as Record<string, unknown> | null) ?? {}), CHARM: charm };
+      actor.classes = [{ classRef: 'lantern-warden', level: 1, xp: 0 }];
+    }
+    const own = world.tables.campaigns.find((c) => c.id === campaign)!;
+    own.settings = { ...((own.settings as Record<string, unknown> | null) ?? {}), caller: wren };
+  }
   const { runCommand } = await import('../core/commands.ts');
   const { createAppRegistry } = await import('../app/commandRegistry.ts');
   const { loadGroupPlaces, setPlace, showPiece } = await import('../modules/expedition/placePlay.ts');
@@ -3117,10 +3208,6 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // item "Rushlight: Wren’s goes out next turn".
   if (new URLSearchParams(window.location.search).get('lights') === 'low') {
     await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 1200, warn_seconds: 600, consumed: true, fuel_item: null } as never);
-  }
-  // &lights=rule (pp-15): Wren's rushlight lit, so the Light pop-up names its type and says its rule.
-  if (new URLSearchParams(window.location.search).get('lights') === 'rule') {
-    await world.db.rpc('light_light' as never, { actor: wren, line: 'line-rushlights', light_type: 'rushlight', light_name: 'Rushlight', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
   // &caller=1 (sl-1, #914): Wren, Sam's, is the caller, so a player's Move on sends the ask; &caller=other: Ash is, so
   // Sam's tap names the caller (81-3 B; review of PR 1056, finding 4).
@@ -3332,6 +3419,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     const { messyScene } = await import('./messyScene.ts');
     messyScene(world, campaign, started.data.id, wren, outdoors && daylightRules ? (daylightRules.data as Record<string, unknown>) : null);
   }
+  // &sky=due|in|session|messy with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
+  const sky = new URLSearchParams(window.location.search).get('sky');
+  if (started.data && outdoors && daylightRules && sky) (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
+  if (new URLSearchParams(window.location.search).get('gmNotes') === '1') (await import('./gmTopScene.ts')).harbourNotes(world, campaign);
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {
     // B15's pictures (page 30): the party at the wreck; &b15=sent or shown, the hoard sent to Wren, then the lantern named.
@@ -3715,6 +3806,24 @@ if (new URLSearchParams(window.location.search).get('importFails') === '1') {
     name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
+// &notes=fail|elsewhere (#1692): each save of a player's Notes gets no answer; or the first one finds the page written on
+// another device since.
+const notesFlag = new URLSearchParams(window.location.search).get('notes');
+if (notesFlag === 'fail' || notesFlag === 'elsewhere') {
+  const real = world.db.rpc.bind(world.db) as unknown as (name: string, args: Record<string, unknown>) => PromiseLike<unknown>;
+  let written = false;
+  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: Record<string, unknown>) => {
+    if (name !== 'write_player_notes') return real(name, args);
+    if (notesFlag === 'elsewhere') {
+      if (!written) void real(name, { ...args, body: 'The reeve keeps two ledgers.' }).then(() => undefined);
+      written = true;
+      return real(name, args);
+    }
+    const failed = Object.assign(Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }), { setHeader: () => failed });
+    return failed;
+  };
+}
+
 // &dropped=1 with ?placePage=spots|spot (#969): the place page's reads of the pack's lines (their `identity`), tables and
 // stat blocks fail as a dropped link does; every other read of the entries answers.
 if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchParams(window.location.search).get('dropped') === '1') {
@@ -3826,6 +3935,9 @@ if (giveXpFlag === '1' || giveXpFlag === 'messy') {
   const pip = world.addCharacter(campaign, giveXpFlag === 'messy' ? 'Pipistrelle Underbough-Fenwick, lamp-carrier' : 'Pip', { approval: 'approved' });
   Object.assign(world.tables.actors.find((a) => a.id === pip)!, { kind: 'hireling', classes: [{ classRef: null, level: 1, xp: 0 }] });
 }
+// &hireling=1 (SB25; #1797): Wren is a hireling, who has no Player tab: the GM's tap on her circle keeps the details,
+// with + Status.
+if (new URLSearchParams(window.location.search).get('hireling') === '1') Object.assign(world.tables.actors.find((a) => a.id === wren)!, { kind: 'hireling' });
 // Give to a player (page 13 of the December mockups), only with ?give=…: a character the GM made, waiting to be given
 // (its row says "Yours"); ?give=long names it at length and adds a player with a long name.
 const giveFlag = new URLSearchParams(window.location.search).get('give');
@@ -4125,6 +4237,10 @@ if (lr8 === 'messy') {
     { id: 'entry-iron-lantern', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'iron-lantern', name: 'Iron lighthouse lantern', data: { id: 'iron-lantern', name: 'Iron lighthouse lantern', category: 'gear', weightCoin: 999, value: { heron: 999 } } },
   );
 }
+
+// The GM's Rules tile, Region and Adventure with something to read (#1742), only with &region=1 or &region=messy.
+const regionFlag = new URLSearchParams(window.location.search).get('region');
+if (regionFlag === '1' || regionFlag === 'messy') (await import('./layoutRegion.ts')).addRegion(world, regionFlag === 'messy');
 
 // Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
 // both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both
@@ -4474,6 +4590,7 @@ const trap = new URLSearchParams(window.location.search).get('trap');
 // #1133 C, group f: five sheets no other scene opens, drawn alone (src/testing/la1133cScenes.tsx).
 const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
+const crosshatch = new URLSearchParams(window.location.search).get('crosshatch');
 const playersMap = new URLSearchParams(window.location.search).get('playersMap');
 if (playersMap) {
   // The players' map in a dungeon (#959; frame 82-6): its card on an empty page, the party's copy of the ground floor
@@ -4629,6 +4746,15 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <MapPartsLayoutPage state={mapParts} open={new URLSearchParams(window.location.search).get('open') === '1'} />
+    </StrictMode>,
+  );
+} else if (crosshatch) {
+  // A level that the app draws, alone (crosshatch-maps CM2, #1861): no screen draws one until #1864.
+  const { CrosshatchLayoutPage } = await import('../gallery/CrosshatchSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <CrosshatchLayoutPage scene={crosshatch} phone={new URLSearchParams(window.location.search).get('phone') === '1'} />
     </StrictMode>,
   );
 } else if (knowledge) {

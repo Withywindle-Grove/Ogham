@@ -92,6 +92,30 @@ describe('a link the Pack Creator added', () => {
     expect(adventureMarkNotes(pack({ items, routes: routes.slice(0, 2) }))).toEqual([]);
   });
 
+  // Purpose (G-314, #1791): a `stuck` that isn't true, one on a route that is no door, and one beside `locked` are each
+  // named; a stuck door, a stuck secret door and a door without the mark earn no note. Beside a `locked` the app can't
+  // read the door is stuck, so the lock's own note is the only one (#1795).
+  it('notes a stuck mark written wrong', () => {
+    const way = { from: 'sm-wheel', to: 'sm-sluice', travel: turn };
+    const routes = [
+      { id: 'sm-ok', ...way, type: 'door', stuck: true },
+      { id: 'sm-panel', ...way, type: 'secret', stuck: true },
+      { id: 'sm-plain', ...way, type: 'door' },
+      { id: 'sm-word', ...way, type: 'door', stuck: 'yes' },
+      { id: 'sm-stairs', ...way, type: 'stairs', stuck: true },
+      { id: 'sm-both', ...way, type: 'door', stuck: true, locked: {} },
+      { id: 'sm-false', ...way, type: 'door', stuck: false },
+      { id: 'sm-badlock', ...way, type: 'door', stuck: true, locked: 'barred' },
+    ];
+    expect(adventureMarkNotes(pack({ routes }))).toEqual([
+      'routes: "sm-word": stuck should be true (a door the book calls stuck) or left out; "yes" is read as not stuck.',
+      'routes: "sm-stairs": stuck is only for a route of type "door" or "secret"; it is not read here.',
+      'routes: "sm-both": has both locked and stuck; the door is read as locked.',
+      'routes: "sm-false": stuck should be true (a door the book calls stuck) or left out; false is read as not stuck.',
+      'routes: "sm-badlock": locked should be { "keyItemId", "note" } (either may be left out); it is read as not locked.',
+    ]);
+  });
+
   // Purpose: the added links are counted and listed under the Area of each route's `from` (by areaOf, a room two
   // levels down included), each named from and to, in the pack's order, one word for one link; a link from a place in
   // no Area is counted last, under "Outside any Area"; the book's own links are not listed, and a pack with none

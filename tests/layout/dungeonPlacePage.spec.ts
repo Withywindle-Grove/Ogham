@@ -1,9 +1,9 @@
 // The GM's place page in a dungeon (DT6, #952; frame 82-1 of december/82, approved 2026-12-10), in a real browser on
 // the layout page's invented harbour (`?as=gm&placePage=spot&session=running&check=none&dungeon=1`, `&dungeon=long` for a room
 // named in 45 letters; src/testing/layoutHarness.tsx). What it checks, in plain words:
-//   1. The card: Hidden here, then "From the book" with "Read aloud." and the words, then the pieces, then Start
-//      encounter naming the room's creature ("Start encounter: Bog lurker ×3"); no encounter check tile (pp93-1, gpp-2:
-//      the check is in Rules), and Knowledge and Rules are the Region tile's (#1669).
+//   1. The card: Hidden here, then the book's words, the read-aloud text first (#1671), the creature's box under it;
+//      no Start encounter (the Encounter tile's, #1678) and no encounter check tile (pp93-1,
+//      gpp-2: its switch comes back with #1680), and Knowledge and Rules are the Region sheet's (#1742).
 //   2. Under the card (#1669): the turn ("Dungeon, turn 1", the feet left this turn, "120 of 120 ft left" (#957), Familiar
 //      ground) across its whole width (gpp-9; picture gpp-9-dungeon-turn-across-*), then Player Actions across, with no
 //      Waiting for you beside it (92-1, notices-for-the-gm, #1334); one marching order (one file since #1656).
@@ -32,9 +32,9 @@ async function openPage(page: Page, flag: '1' | 'long') {
   await page.goto(`/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
-  // The tiles and the creature's button come with the page's reads: wait for them, so the pictures show it whole.
+  // The tiles and the creature's box come with the page's reads: wait for them, so the pictures show it whole.
   await expect(page.locator('.gm-turn')).toContainText('120 of 120 ft left');
-  await expect(page.getByRole('button', { name: 'Start encounter: Bog lurker ×3' })).toBeVisible();
+  await expect(page.locator('.book-rows__box--danger')).toBeVisible();
   await expect(page.getByText('Player Actions').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
@@ -46,7 +46,7 @@ for (const size of SIZES) {
 
       // Purposes 1, 2 and 4 (82-1; 92-1; pp93-1; #1669): the card's parts in order with no encounter check tile, the turn
       // and Player Actions under it, the marching order.
-      test('82-1: Hidden here, From the book, Start encounter; the turn and Player Actions under the card', async ({ page }) => {
+      test('82-1: Hidden here, the read-aloud text, no Start encounter; the turn and Player Actions under the card', async ({ page }) => {
         await openPage(page, '1');
         const card = page.locator('.place-page__card');
         await expect(card.getByText('Encounter check')).toHaveCount(0);
@@ -62,19 +62,17 @@ for (const size of SIZES) {
         const turnRow = page.getByRole('group', { name: 'The turn' });
         expect(Math.abs((await box(turn)).width - (await box(turnRow)).width)).toBeLessThan(2);
         await turnRow.screenshot({ path: `test-results/layout-screens/gpp-9-dungeon-turn-across-${size.name}-${scheme}.png` });
-        const book = card.locator('.dungeon-book');
-        await expect(book).toContainText('Read aloud.');
-        await expect(book).toContainText('The corridor runs east from the gate hall.');
-        // Start encounter after the pieces, whole and a 44 px tap; Knowledge and Rules are behind Region (#1669).
-        const meet = card.getByRole('button', { name: 'Start encounter: Bog lurker ×3' });
+        const aloud = card.locator('.book-rows').getByText('The corridor runs east from the gate hall.');
+        const danger = card.locator('.book-rows__box--danger');
+        await expect(danger).toContainText('Three grey humps in the water, breathing.');
+        // Start encounter is the Encounter tile's (#1678); Knowledge and Rules are behind Region (#1669).
+        await expect(card.getByRole('button', { name: /^Start encounter/ })).toHaveCount(0);
         for (const name of ['Knowledge', 'Rules', 'Area Rules']) await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0); // words: names
         const row = page.getByRole('group', { name: 'This turn' });
-        const order = [card.getByRole('button', { name: 'Hidden here' }), book, card.locator('.place-page__pieces'), meet, turn, row];
+        const order = [card.getByRole('button', { name: 'Hidden here' }), aloud, danger, turn, row];
         for (let i = 1; i < order.length; i++) expect((await box(order[i]!)).y).toBeGreaterThan((await box(order[i - 1]!)).y - 1);
         const cardBox = await box(card);
         expect((await box(turn)).y).toBeGreaterThanOrEqual(cardBox.y + cardBox.height);
-        expect((await box(meet)).height).toBeGreaterThanOrEqual(44);
-        expect(await meet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
         const actions = row.locator('.gm-turn-actions');
         await expect(actions).toBeVisible();
         // No "Waiting for you" at any width (92-1): Player Actions takes the row across.

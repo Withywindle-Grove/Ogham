@@ -201,6 +201,19 @@ export const bookRowSentence =
   };
 
 /**
+ * A row of a magic item shown or hidden (M2 of the Scene build, SB4): the GM's lines alone. It calls the item what
+ * players call it, never its real name, and never quotes the row; a change of the record may not say which item.
+ */
+export const magicRowSentence =
+  (show: boolean): LogSentence =>
+  (entry, { by }) => {
+    const after = entry.events.find((e) => e.targetTable === 'magic_row_shows')?.after ?? {};
+    const item = typeof after.face === 'string' && after.face ? `“${after.face}”` : 'a magic item';
+    const row = after.row_id === '' ? 'the real name' : typeof after.row_id === 'string' ? 'a property' : 'a row';
+    return by(show ? `showed players ${row} of ${item}` : `hid ${row} of ${item} from players`);
+  };
+
+/**
  * A place's rules (December dec-7 piece 3; mc-51, rg-5): the GM's lines alone; the rule and the place by the names the
  * pack gives them (kept on the switch's row). `eye`: placeRule.eye; else placeRule.inForce.
  */
@@ -214,6 +227,20 @@ export const placeRuleSentence =
     if (eye) return by(on ? `opened ${rule} of ${place} to players` : `closed ${rule} of ${place} to players`);
     return by(on ? `put ${possessive(place)} ${rule} back in force` : `switched off ${possessive(place)} ${rule}: the setting's check applies there`);
   };
+
+/** The Region's two switches (SB8, M4 of the Scene build): the GM's line alone. */
+export const regionSwitchSentence: LogSentence = (entry, { by }) => {
+  const row = entry.events.find((e) => e.targetTable === 'place_rule_switches')?.after ?? changeOf(entry).after;
+  const place = typeof row.place_name === 'string' && row.place_name ? row.place_name : 'a place';
+  return by(`turned ${row.which === 'resting' ? 'resting' : 'encounters'} ${row.value === true ? 'on' : 'off'} for ${place}`);
+};
+
+/** The GM's way of exploring for a place (scn-12, M4 of the Scene build): the GM's line alone. */
+export const chooseWaySentence: LogSentence = (entry, { by, names, named }) => {
+  const row = entry.events.find((e) => e.targetTable === 'exploration_choices')?.after ?? changeOf(entry).after;
+  const place = named(names.placeNames ?? new Map(), row.place_id, 'a place');
+  return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${row.way.charAt(0).toUpperCase()}${row.way.slice(1)}` : `set the way of exploring ${place} back to the book's`);
+};
 
 // A section of a place's Knowledge shared with a group, or taken back (P4, p4s-2): the GM's line alone; the section's
 // heading and the place by the pack's words (kept on the share's row).

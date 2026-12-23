@@ -18,6 +18,7 @@ import type { StoredHook } from '../modules/library/adventureHooks.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
 import { CallsLine, callsLineShows, type CallsAt } from './CallsToAdventure.tsx';
 import { GmPlacePage } from './GmPlacePage.tsx';
+import { NO_BOOK_TEXT } from './PlaceBook.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
 
 let world: FakeWorld;
@@ -354,19 +355,20 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
     }
 
     // Purpose: at the Location where the ferryman gives his call, the page draws the line; it stands in the place's card,
-    // under the head and before the Notes.
-    it('shows the line at the Location where a person there gives a call, before the Notes', async () => {
+    // under the head and the book's words (#1671).
+    it('shows the line at the Location where a person there gives a call, under the book’s words', async () => {
       await pageAt(JETTY);
       const line = await screen.findByRole('button', { name: 'Calls to adventure, 0 of 2 sent' });
-      const notes = within(screen.getByRole('region', { name: 'Where the party is' })).getByRole('button', { name: 'Notes' });
-      expect(line.closest('.place-page__card')).toBe(notes.closest('.place-page__card'));
-      expect(line.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The jetty's pack entry has no book text.
+      const words = await within(screen.getByRole('region', { name: 'Where the party is' })).findByText(NO_BOOK_TEXT);
+      expect(line.closest('.place-page__card')).toBe(words.closest('.place-page__card'));
+      expect(words.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     // Purpose: at another Location of the same adventure there is no line.
     it('draws no line at a Location with no giver there', async () => {
       await pageAt(WRECK);
-      expect(await regionTile('Knowledge')).toBeTruthy();
+      expect(await regionTile()).toBeTruthy();
       await new Promise((r) => setTimeout(r, 20));
       expect(screen.queryByRole('button', { name: /Calls to adventure/ })).toBeNull();
     });

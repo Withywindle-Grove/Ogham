@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // sf-16 (plan dec-scene-feedback; page 44, EP1 and TR1, approved 2026-11-26; ⚑ 7, "Behind the arrow"): Edit piece on
-// the GM's place page, on the stand-in database. Invented places and words only. In plain words:
+// the GM's old rows of a place (`OldPieces`; the Scene's card draws the book's words since #1671), on the stand-in
+// database. Invented places and words only. In plain words:
 //   * a tap on any piece's words never opens the form (a Treasure piece's words open its find sheet instead);
 //   * on a piece with nothing to send, the arrow opens Edit piece at once: the words first, then Kind, then "Remove
 //     this piece", and "Save" alone in the foot, the one accent; a Treasure piece's sheet opens it from its edit row;
@@ -15,11 +16,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetPackPlaces, loadGroupPlaces, PIECE_KIND_WORDS, PIECE_KINDS, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { noCaller } from '../testing/noCaller.ts';
+import { OldPieces } from '../testing/oldPieces.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
-import { GmPlacePage } from './GmPlacePage.tsx';
-import { SceneWaitingProvider } from './sceneWaiting.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -55,19 +54,17 @@ async function atShed(): Promise<{ trip: string; row: GroupPlace }> {
   return { trip, row: (await loadGroupPlaces(world.db, campaign, trip))!.get(1)! };
 }
 
-/** The page, read again after each change (as the Scene does), so an edit or a removal shows on the card. */
+/** The rows, read again after each change (as the Scene does), so an edit or a removal shows in them. */
 async function page() {
   const { trip, row } = await atShed();
   function Page() {
     const [now, setNow] = useState(row);
     const changed = () => void loadGroupPlaces(world.db, campaign, trip).then((rows) => setNow(rows!.get(1)!));
-    return <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} callerNow={noCaller} onChanged={changed} />;
+    return <OldPieces db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} row={now} onChanged={changed} />;
   }
   render(
     <ToastHost>
-      <SceneWaitingProvider>
-        <Page />
-      </SceneWaitingProvider>
+      <Page />
     </ToastHost>,
   );
   // The Treasure piece opens once the setting is read: Give… stands where its arrow stood (fxl-1).
@@ -90,7 +87,7 @@ afterEach(cleanup);
 
 describe('Edit piece behind the arrow (sf-16)', () => {
   // Purpose: a tap on any piece's words never opens the form: the description's words do nothing, and a Treasure
-  // piece's words do nothing either (fxl-1); its Give… opens its find sheet.
+  // piece's words do nothing either (fxl-1); its Give opens Treasure here.
   it("a tap on a piece's words never opens the form", async () => {
     await page();
     await userEvent.click(piece(SAYS).querySelector<HTMLElement>('.place-page__piece-words')!);
@@ -100,7 +97,7 @@ describe('Edit piece behind the arrow (sf-16)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'To the party stash' })).toBeTruthy();
+    expect(within(screen.getByRole('dialog', { name: 'Treasure here' })).getByRole('button', { name: 'Give bronze ring' })).toBeTruthy();
   });
 
   // Purpose: on a piece with nothing to send, the arrow opens Edit piece at once: the words first, Kind, Remove this
@@ -211,23 +208,6 @@ describe('Edit piece behind the arrow (sf-16)', () => {
     expect(screen.queryByRole('button', { name: 'Undo', hidden: true })).toBeNull();
     expect(field().value).toBe('A green bronze ring');
     expect(within(form()).getByRole('button', { name: 'Kind Treasure' })).toBeTruthy();
-  });
-
-  // Purpose: while Edit piece or a find sheet is open, its own button is the accent and Move on is plain; closed, Move on
-  // is the accent again (page 44, TR1's note; the local review of #120, finding 3).
-  it('Move on is plain while Edit piece or a find sheet is open', async () => {
-    await page();
-    const moveOn = () => screen.getByRole('button', { name: 'Move on', hidden: true });
-    expect(moveOn().className).toContain('raised-tile--accent');
-    await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
-    expect(moveOn().className).not.toContain('raised-tile--accent');
-    expect(document.querySelectorAll('.button-primary, .stacked-button--primary')).toHaveLength(1);
-    await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
-    expect(moveOn().className).toContain('raised-tile--accent');
-    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
-    expect(moveOn().className).not.toContain('raised-tile--accent');
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Close/ }));
-    expect(moveOn().className).toContain('raised-tile--accent');
   });
 
   // Purpose: the X with nothing changed only closes: no toast.

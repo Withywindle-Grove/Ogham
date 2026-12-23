@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// The Give and Move to sheets' main button when nothing can be chosen yet (#1133, review finding 2 of PR 1261): no
-// "…" in a button's words (Francis, 11 Dec 2026), so it reads "Give" or "Put in" alone until a place is chosen. And
-// their stacked foot (#1535; page 96): Not now above the main button, in one foot that ends the sheet.
+// The Move to sheet's main button when nothing can be chosen yet (#1133, review finding 2 of PR 1261): no "…" in a
+// button's words (Francis, 11 Dec 2026), so it reads "Put in" alone until a place is chosen. And its stacked foot
+// (#1535; page 96): Not now above the main button, in one foot that ends the sheet. The Give sheet: GiveSheet.test.tsx.
 // Invented items only (hard rule 2).
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -43,10 +43,10 @@ const line = (name: string, extra: Partial<InventoryLine> = {}): InventoryLine =
   ...extra,
 });
 
-function sheet(action: 'give' | 'put', item: InventoryLine, lines: InventoryLine[]) {
+function sheet(action: 'put' | 'drop', item: InventoryLine, lines: InventoryLine[]) {
   render(
     <ToastHost>
-      <MoveSheet action={action} line={item} lines={lines} recipients={[]} mode="slot" busy={false} onClose={() => undefined} onConfirm={() => undefined} />
+      <MoveSheet action={action} line={item} lines={lines} mode="slot" busy={false} onClose={() => undefined} onConfirm={() => undefined} />
     </ToastHost>,
   );
 }
@@ -73,38 +73,22 @@ describe('the move sheets with nothing chosen (#1133)', () => {
     expect(screen.getAllByRole('button', { name: 'Put in Reed sack' }).length).toBeGreaterThan(0);
   });
 
-  // Purpose: with no one to give to yet, the main button reads "Give" with no "…".
-  it('Give: no one chosen, the main button reads "Give"', () => {
-    const item = line('Lantern Warden badge');
-    sheet('give', item, [item]);
-    expect(screen.getAllByRole('button', { name: 'Give' }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /…/ })).toBeNull();
-  });
 });
 
 describe('the stacked foot (page 96, #1535)', () => {
-  // Purpose: the Give sheet has one main button, in one foot at the sheet's end, with Not now above it: no top button
-  // and no phone bar of its own (96-1B, 96-P1).
-  it('Give: Not now, then the main button, in one foot that ends the sheet', () => {
-    const item = line('Lantern Warden badge');
-    sheet('give', item, [item]);
-    expect(screen.getAllByRole('button', { name: 'Give' })).toHaveLength(1);
-    const dialog = screen.getByRole('dialog', { name: 'Give Lantern Warden badge' });
-    const foot = dialog.lastElementChild!;
-    expect(foot.classList.contains('action-bar--stacked')).toBe(true);
-    expect([...foot.children].map((b) => b.textContent)).toEqual(['Not now', 'Give']);
-    expect(foot.children[0]!.classList.contains('button-secondary')).toBe(true);
-    expect(foot.children[1]!.classList.contains('button-primary')).toBe(true);
-    expect(dialog.querySelector('.top-action, .bottom-action, .action-bar')).toBeNull();
-  });
-
-  // Purpose: Move to takes the same foot, its main button naming the container.
-  it('Move to: the same foot, the main button names the container', () => {
+  // Purpose: Move to has one main button, naming the container, in one foot at the sheet's end, with Not now above it:
+  // no top button and no phone bar of its own (96-1B, 96-P1). The Give sheet's foot is 97-G27's (GiveSheet.test.tsx).
+  it('Move to: Not now, then the main button that names the container, in one foot that ends the sheet', () => {
     const sack = line('Reed sack', { details: { container: { capacitySlots: 2 } } });
     const item = line('Lantern Warden badge');
     sheet('put', item, [sack, item]);
-    const foot = screen.getByRole('dialog').lastElementChild!;
+    const dialog = screen.getByRole('dialog');
+    const foot = dialog.lastElementChild!;
+    expect(foot.classList.contains('action-bar--stacked')).toBe(true);
     expect([...foot.children].map((b) => b.textContent)).toEqual(['Not now', 'Put in Reed sack']);
+    expect(foot.children[0]!.classList.contains('button-secondary')).toBe(true);
+    expect(foot.children[1]!.classList.contains('button-primary')).toBe(true);
+    expect(dialog.querySelector('.top-action, .bottom-action, .action-bar')).toBeNull();
   });
 
   // Purpose: a blocked tap still explains why (the reasons are unchanged): every container full, the main button in

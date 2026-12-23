@@ -4,18 +4,18 @@
 //   * the answers to the cards waiting, read again after each change (the GM's alone);
 //   * per card, where its Detail rows name someone (`encounterPiecesOf`): the results from the newest run with an
 //     answer standing, one a line (es-2), and Start encounter or Again, each opening the next run (a complete do-over, SB-1);
-//   * the run's steps (the sequence reader, EN1), the other side's name, and the party for the Actions sheet's Modifier
-//     lines (SB-6): the encounter's group's characters with their filled values, and the caller;
+//   * the run's steps (the sequence reader, EN1), the other side's name, and the party for the Reaction sheet's modifiers
+//     (SB-6): the characters in the encounter (`whoIsInEncounter`) with their filled values, and the caller;
 //   * the place the party stands at, read again after each change, so the Distance sheet's unit and roll follow the way
-//     it explores that place (SB1, `wayOfExploring`; EB3, `distanceModeOf`; 69-7);
-//   * the setting's encounter rules, which the counter's "Encounter" opens (encounter steps, ET3; es-3).
+//     it explores that place (SB1, `wayOfExploring`; EB3, `distanceModeOf`; 69-7).
 // Start encounter writes nothing by itself (EN2): it opens the first sheet.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { abilityNames } from '../modules/characters/creation.ts';
 import { loadRestActors } from '../modules/characters/restLoad.ts';
 import type { MetCard, WaitingCard } from '../modules/expedition/encounterPlay.ts';
-import type { ReactionCharacter } from '../modules/expedition/encounterModifiers.ts';
+import { modifierTablesOf } from '../modules/expedition/encounterModifiers.ts';
 import { loadEncounterAnswers, nextRun, resultsList } from '../modules/expedition/encounterResults.ts';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
 import { distanceModeOf, encounterSequence, otherSideName, type EncounterPiece, type EncounterStep, type EncounterTable } from '../modules/expedition/encounterSequence.ts';
@@ -23,11 +23,12 @@ import type { EncounterAnswer, EncounterStepKind } from '../modules/expedition/e
 import { readExploration, type Mode } from '../modules/expedition/modes.ts';
 import { chainAfterRead, readPlaceRulesNow, type ChainEntry } from '../modules/expedition/placeRules.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
-import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { firstWay, loadGroupWays } from '../modules/expedition/exploration.ts';
+import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { encounterRulesOf } from './encounterRulesOf.ts';
+import type { ReactionParty } from './EncounterReaction.tsx';
 import { EncounterRun } from './EncounterRun.tsx';
 import { foesXpAskOf } from './FoesXp.tsx';
 import { encounterPiecesOf, type EncounterCardLoop, type StatBlockRef } from './EncounterWaiting.tsx';
@@ -49,8 +50,8 @@ export function encounterTablesOf(setting: CampaignSetting | null): EncounterTab
 const answerOrder = (steps: readonly EncounterStep[]): EncounterStepKind[] =>
   steps.flatMap((s): EncounterStepKind[] => (s.kind === 'actions' ? ['reaction'] : s.kind === 'other' ? [] : [s.kind]));
 
-/** The characters of an encounter's group with their filled values, and the caller (SB-6); null when they can't be read. */
-async function loadReactionParty(db: Db, setting: CampaignSetting | null, ids: readonly string[], settings: unknown): Promise<{ characters: ReactionCharacter[]; caller: string | null } | null> {
+/** The characters in an encounter with their filled values, and the caller (SB-6); null when they can't be read. */
+async function loadReactionParty(db: Db, setting: CampaignSetting | null, ids: readonly string[], settings: unknown): Promise<Pick<ReactionParty, 'characters' | 'caller'> | null> {
   const actors = await loadRestActors(db, ids);
   if (!actors) return null;
   const characters = actors.map((a) => ({
@@ -99,7 +100,7 @@ export function EncounterLoop({
   mode: Mode | null;
   /** The campaign's settings (the caller). */
   settings: unknown;
-  /** The characters' ids of the card's encounter's group (the whole party while it is one group). */
+  /** The ids of the characters in the card's encounter (`whoIsInEncounter`). */
   partyOf: (card: WaitingCard) => readonly string[];
   /** Who the party meets on a card made at a place (EN5): its pieces as the other side's name reads them. */
   metPieces?: (card: MetCard) => EncounterPiece[];
@@ -110,7 +111,7 @@ export function EncounterLoop({
   const [answers, setAnswers] = useState<EncounterAnswer[]>([]);
   const [read, setRead] = useState(0);
   const [open, setOpen] = useState<Open | null>(null);
-  const [party, setParty] = useState<{ characters: ReactionCharacter[]; caller: string | null } | null>(null);
+  const [party, setParty] = useState<ReactionParty | null>(null);
   const ids = useMemo(() => (cards ?? []).map((c) => c.encounter.id), [cards]);
   const idsKey = ids.join(',');
   useEffect(() => {
@@ -128,34 +129,39 @@ export function EncounterLoop({
   // opens with the last place's unit; a failed read keeps the last one read.
   const expeditionId = (cards ?? []).find((c) => c.encounter.expeditionId)?.encounter.expeditionId ?? null;
   const placeKey = `${expeditionId ?? ''}:${String(refresh)}`;
-  const [placeRead, setPlaceRead] = useState<{ key: string; chain: readonly ChainEntry[] }>({ key: '', chain: [] });
+  const [placeRead, setPlaceRead] = useState<{ key: string; chain: readonly ChainEntry[]; way: WayOfExploring | null }>({ key: '', chain: [], way: null });
   useEffect(() => {
     if (!expeditionId) return;
     let current = true;
-    void readPlaceRulesNow(db, campaignId, expeditionId).then((read) => {
-      if (current) setPlaceRead((last) => ({ key: placeKey, chain: chainAfterRead(last.chain, read) }));
+    // The way, the GM's choice included, as the database works it out for the first group, whose place the chain is.
+    void Promise.all([readPlaceRulesNow(db, campaignId, expeditionId), loadGroupWays(db, campaignId)]).then(([read, ways]) => {
+      if (current) setPlaceRead((last) => ({ key: placeKey, chain: chainAfterRead(last.chain, read), way: ways ? firstWay(ways) : last.way }));
     });
     return () => {
       current = false;
     };
   }, [db, campaignId, expeditionId, placeKey]);
   const placeHeld = expeditionId !== null && placeRead.key !== placeKey;
-  const { chain } = placeRead;
+  const { chain, way: known } = placeRead;
   const steps = useMemo(() => {
     if (!mode) return [];
     const rulesSets = setting?.rulesSets ?? [];
-    const way = wayOfExploring({ chain, method: mode });
+    const way = wayOfExploring({ chain, known, method: mode });
     const distanceMode = distanceModeOf(mode, way, chainAreaOf(chain), readExploration(rulesSets).modes);
     return encounterSequence({ rulesSets, mode: distanceMode, way, tables: encounterTablesOf(setting) });
-  }, [setting, mode, chain]);
+  }, [setting, mode, chain, known]);
   const order = useMemo(() => answerOrder(steps), [steps]);
-  const rules = useMemo(() => encounterRulesOf(setting), [setting]);
 
   const openRun = (card: WaitingCard, otherName: string) => {
     const mine = answers.filter((a) => a.encounterId === card.encounter.id);
     setParty(null);
     setOpen({ card, run: nextRun(mine), otherName, steps });
-    void loadReactionParty(db, setting, partyOf(card), settings).then((found) => setParty(found));
+    void loadReactionParty(db, setting, partyOf(card), settings).then((found) => {
+      const rulesSets = setting?.rulesSets ?? [];
+      const column = steps.flatMap((s) => (s.kind === 'actions' && s.modifierColumn ? [s.modifierColumn] : []))[0];
+      const nameOf = abilityNames(rulesSets);
+      setParty(found && { ...found, tables: column ? modifierTablesOf(rulesSets, column) : [], abilityName: (key) => nameOf(key).long });
+    });
   };
 
   const piecesOf = (card: WaitingCard): EncounterPiece[] => (card.hit === null ? (metPieces?.(card) ?? []) : encounterPiecesOf(card, tables, statBlock));
@@ -198,7 +204,6 @@ export function EncounterLoop({
       steps={open.steps}
       otherName={open.otherName}
       party={party}
-      rules={rules}
       onEnd={ended}
       onChanged={changed}
     />

@@ -1505,7 +1505,7 @@ describe('invites', () => {
     const skills = within(screen.getByRole('region', { name: 'Skills' }));
     await user.click(skills.getByRole('button', { name: 'Hide in reeds 2-in-6: where it comes from' }));
     const skill = within(await screen.findByRole('dialog', { name: 'Hide in reeds' }));
-    expect(skill.getByText('Succeeds on a 5+,')).toBeTruthy();
+    expect(skill.getByText('Succeeds on 1–2,')).toBeTruthy();
     expect(skill.getByText(/^From your setting: /)).toBeTruthy();
     await user.click(skill.getByRole('button', { name: 'Close' }));
     await user.click(skills.getByRole('button', { name: 'Listen at water 2-in-6: where it comes from' }));
@@ -5359,14 +5359,15 @@ describe('the Pack tab (M4 step 4)', () => {
   }
 
   /**
-   * Give through the item's Give sheet (B24): choose who, then the main button ("Give to …"). The item's sheet says
-   * "Give to" (LR-7, #1028), and so does the At hand pop-up (#1133 rule 2: no "…" on a button).
+   * Give through the one Give sheet (#1672, 97-G27): choose who, then Give; the Party Stash has its own button. The item's
+   * sheet says "Give to" (LR-7, #1028), and so does the At hand pop-up (#1133 rule 2: no "…" on a button).
    */
   async function giveTo(user: ReturnType<typeof openApp>, item: string, who: string) {
     await user.click(screen.getByRole('button', { name: 'Give to' }));
-    const give = within(await screen.findByRole('dialog', { name: `Give ${item}` }));
+    const give = within(await screen.findByRole('dialog', { name: `Give the ${item}` }));
+    if (who === 'Party Stash') return user.click(give.getByRole('button', { name: 'Send to party stash' }));
     await user.click(give.getByRole('radio', { name: new RegExp(`^${who}`) }));
-    await user.click(give.getAllByRole('button', { name: new RegExp(`^Give( \\d+)? to ${who}`) })[0]!);
+    await user.click(give.getByRole('button', { name: 'Give' }));
   }
 
   /** Move to on the item's sheet (pt-8; LR-7, #1028; ff-7 radio rows): one tap on the place moves it at once. */
@@ -5759,10 +5760,10 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Torch/ }));
     await user.click(screen.getByRole('button', { name: 'Give to' }));
-    const give = within(await screen.findByRole('dialog', { name: 'Give Torch' }));
-    await user.click(give.getByRole('button', { name: 'Less how many' }));
+    const give = within(await screen.findByRole('dialog', { name: /^Give .*Torch/ }));
+    await user.click(give.getByRole('button', { name: 'Lower How many' }));
     await user.click(give.getByRole('radio', { name: /^Ash/ }));
-    await user.click(give.getAllByRole('button', { name: /^Give 5 to Ash/ })[0]!);
+    await user.click(give.getByRole('button', { name: 'Give' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.name === 'Torch').map((l) => [l.actor_id, l.qty])).toEqual([[wren, 1], [ash, 5]]));
     const toast = (await screen.findByText(/^Gave Torch ×5 to Ash/)).closest('[role="status"]') as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
@@ -5776,10 +5777,10 @@ describe('the Pack tab (M4 step 4)', () => {
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Torch/ }));
     await user.click(screen.getByRole('button', { name: 'Give to' }));
-    const give = within(await screen.findByRole('dialog', { name: 'Give Torch' }));
-    await user.click(give.getByRole('button', { name: 'Less how many' }));
+    const give = within(await screen.findByRole('dialog', { name: /^Give .*Torch/ }));
+    await user.click(give.getByRole('button', { name: 'Lower How many' }));
     await user.click(give.getByRole('radio', { name: /^Ash/ }));
-    await user.click(give.getAllByRole('button', { name: /^Give 5 to Ash/ })[0]!);
+    await user.click(give.getByRole('button', { name: 'Give' }));
     await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.name === 'Torch').map((l) => [l.actor_id, l.qty])).toEqual([[wren, 1], [ash, 5]]));
     // Ash's player burns two of the five.
     world.tables.inventory_lines.find((l) => l.name === 'Torch' && l.actor_id === ash)!.qty = 3;
@@ -5799,7 +5800,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await user.click(screen.getByRole('button', { name: 'One fewer Torch' }));
     if (!screen.queryByRole('button', { name: 'Give to' })) await user.click(await screen.findByRole('button', { name: /^Torch/ }));
     await user.click(await screen.findByRole('button', { name: 'Give to' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Give Torch' })).getByText('all Torch ×4')).toBeTruthy();
+    expect((within(await screen.findByRole('dialog', { name: 'Give Torch ×4' })).getByLabelText('How many') as HTMLInputElement).value).toBe('4');
   });
 
   it('a change made from an old copy is refused in plain words, the latest shows, and trying again works (M5 step 4)', async () => {
@@ -5819,7 +5820,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Torch')).toMatchObject({ qty: 8, version: 3 }));
   });
 
-  it('Give opens one sheet: the Party Stash first and chosen, then the other characters; the toast says who got it', async () => {
+  it('Give opens one sheet: the other characters, and the Party Stash as its own button; the toast says who got it', async () => {
     const { wren, ash, campaign, line } = packWorld('coin');
     line(wren, 'Lucky pebble');
     line(wren, 'Reed flute');
@@ -5835,24 +5836,39 @@ describe('the Pack tab (M4 step 4)', () => {
     await giveTo(user, 'Reed flute', 'Ash');
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Reed flute')).toMatchObject({ actor_id: ash }));
     expect(world.tables.events.filter((e) => e.type === 'inventory.move')).toHaveLength(2);
-    // B19: the next time, the list starts on the last place used for that kind of item.
+    // B19: the next time, the list starts on the last person who got that kind of item.
     await user.click(await screen.findByRole('button', { name: /^Bone whistle/ }));
     await user.click(screen.getByRole('button', { name: 'Give to' }));
-    const next = within(await screen.findByRole('dialog', { name: 'Give Bone whistle' }));
+    const next = within(await screen.findByRole('dialog', { name: 'Give the Bone whistle' }));
     expect(next.getByRole('radio', { name: /^Ash/ }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('"Someone outside the party" gives an item away: it leaves, the toast and the log say to whom', async () => {
+  // Purpose (#1672): someone past their limit can still be given to: the thing goes, and the toast says so with the sign.
+  it('Give past the receiver’s limit still gives, and warns in the toast', async () => {
+    const { wren, ash, line } = packWorld('coin');
+    line(ash, 'Small anvil', { weight_coin: 900 });
+    line(wren, 'Reed chest', { weight_coin: 200 });
+    const user = openApp();
+    await openPack(user);
+    await user.click(screen.getByRole('button', { name: /^Reed chest/ }));
+    await giveTo(user, 'Reed chest', 'Ash');
+    await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.name === 'Reed chest')).toMatchObject({ actor_id: ash }));
+    const toast = await waitFor(() => document.querySelector('.toast')!);
+    expect(toast.querySelector('.toast__text')!.firstChild!.textContent).toMatch(/^Gave Reed chest to Ash/);
+    expect(toast.querySelector('.toast__warning')!.textContent).toBe('Over the limit: 1,100 of 1,000.');
+  });
+
+  it('"Someone else" gives an item away: it leaves, the toast and the log say to whom', async () => {
     const { wren, line } = packWorld('coin');
     line(wren, 'Silver tooth');
     const user = openApp();
     await openPack(user);
     await user.click(screen.getByRole('button', { name: /^Silver tooth/ }));
     await user.click(screen.getByRole('button', { name: 'Give to' }));
-    const give = within(await screen.findByRole('dialog', { name: 'Give Silver tooth' }));
-    await user.click(give.getByRole('radio', { name: /Someone outside the party/ }));
+    const give = within(await screen.findByRole('dialog', { name: 'Give the Silver tooth' }));
+    await user.click(give.getByRole('radio', { name: 'Someone else' }));
     await user.type(give.getByLabelText('Who or what gets it'), 'Old Marsh');
-    await user.click(give.getAllByRole('button', { name: 'Give it away' })[0]!);
+    await user.click(give.getByRole('button', { name: 'Give' }));
     expect(await screen.findByText('Gave Silver tooth away to Old Marsh')).toBeTruthy();
     await waitFor(() => expect(world.tables.inventory_lines).toEqual([]));
     expect(world.tables.events.find((e) => e.type === 'inventory.giveAway' && e.after === null)?.before).toMatchObject({ given_to: 'Old Marsh' });
@@ -6744,9 +6760,9 @@ describe('the Pack tab (M4 step 4)', () => {
     await openTab(user, 'Pack');
     await user.click(await screen.findByRole('button', { name: /^Short sword/ }));
     await user.click(screen.getByRole('button', { name: 'Give to' }));
-    const giving = within(await screen.findByRole('dialog', { name: 'Give Short sword' }));
+    const giving = within(await screen.findByRole('dialog', { name: 'Give the Short sword' }));
     await user.click(giving.getByRole('radio', { name: /^Ash/ }));
-    await user.click(giving.getAllByRole('button', { name: 'Give to Ash' })[0]!);
+    await user.click(giving.getByRole('button', { name: 'Give' }));
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ pinned: false }));
     await openTab(user, 'Player');
     await waitFor(() => expect(screen.queryByRole('region', { name: 'At hand' })).toBeNull());

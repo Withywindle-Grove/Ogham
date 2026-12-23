@@ -25,12 +25,6 @@
   align-items: stretch;
 }
 
-/* The Player screen's Statuses row (plan m5b-creation-retest-3 F): the heading, the rings, then + Status (the GM's). */
-.char-statuses--rings {
-  flex-direction: column;
-  align-items: flex-start;
-}
-
 /* The sheet's count ("4 of 6 turns left"), under whose it is. */
 .status-sheet__count {
   font-weight: var(--weight-heading);
@@ -163,14 +157,50 @@
   min-width: 0;
 }
 
-/* The whole pop-up scrolls (a wide card on a tablet, the whole screen on a phone): the list keeps no height of its own. */
+/* The list's card is wider than the other wide cards (97-G77), so the number, the five units and the eye fit one line. */
+.dialog--wide:has(> .add-status) {
+  inline-size: min(var(--popup-width-list), 100%);
+}
+
+/* The head (97-G77, 97-G80): the search field or the name takes what Custom, the arrow and the ✕ leave. */
+.add-status__field {
+  flex: 1 1 0;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+.add-status__custom {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* A phone (97-H32 to H35, 97-H62): the sheet is always as tall as a sheet may be, so the first rows stay in view over
+   the keyboard and nothing moves as the GM types. */
+@media (max-width: 699px) {
+  .dialog--sheet.dialog--wide:has(> .add-status) {
+    block-size: 90dvh;
+    /* The rows scroll clear of the keyboard (`useKeyboardCover`). */
+    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom) + var(--keyboard-cover, 0px));
+  }
+
+  .dialog__head--row:has(> .add-status__custom) {
+    gap: var(--space-2);
+  }
+}
+
+/* The rows, a hair rule between them. The whole pop-up scrolls: the list keeps no height of its own. */
 .add-status__list {
   margin: 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+}
+
+.add-status__list > li + li {
+  border-block-start: var(--line-hair) solid var(--rule);
 }
 
 /* B6: the brief effect under a status's name (cards, the overview, the pop-up). */
@@ -192,80 +222,83 @@
   flex: none;
 }
 
-.add-status__how-long {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-/* The durations on one row: never wrapping, scrolling sideways when the screen is narrow. */
-.add-status__durations {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: var(--space-2);
-  overflow-x: auto;
-  padding-block-end: var(--space-1);
-  scrollbar-width: thin;
-}
-
-.add-status__durations .chip {
-  flex: none;
-  white-space: nowrap;
-}
-
-.add-status__row,
-.add-status__family {
+.add-status__row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--tap);
-  padding: var(--space-2) var(--space-3);
-  border: var(--line-hair) solid var(--control);
-  border-radius: var(--radius);
-  background: var(--sheet);
-}
-
-.add-status__family {
   inline-size: 100%;
+  min-block-size: var(--space-8);
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  background: none;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
 }
 
+.add-status__row:active {
+  background: var(--tint);
+}
+
 .add-status__symbol {
   display: inline-flex;
   flex: none;
-}
-
-.add-status__symbol--plus {
   align-items: center;
   justify-content: center;
   inline-size: var(--tap);
+}
+
+.add-status__symbol :is(.status-ring__mark, svg) {
+  inline-size: 28px;
+  block-size: 28px;
+}
+
+.add-status__symbol .status-ring__letter {
   font-size: var(--text-20);
 }
 
+/* The name over its lines at the left, the status's own time at the right, on their middle line. */
 .add-status__words {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   flex: 1;
-  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: center;
+  min-inline-size: 0;
   overflow-wrap: anywhere;
 }
 
+.add-status__words > * {
+  grid-column: 1;
+}
+
+.add-status__words > .add-status__time {
+  grid-row: 1 / span 4;
+  grid-column: 2;
+  max-inline-size: 12ch;
+  color: var(--muted);
+  text-align: end;
+  overflow-wrap: normal;
+}
+
 .add-status__row-name {
-  font-weight: var(--weight-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
 }
 
-.add-status__add {
-  flex: none;
+.add-status__row .add-status__effect {
+  font-size: var(--text-16);
 }
 
-.add-status__back {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+/* The custom status's form (97-G80). */
+.add-status__does {
+  resize: vertical;
+}
+
+.add-status__save {
+  inline-size: 100%;
+  overflow-wrap: anywhere;
 }
 
 .add-status__title {
