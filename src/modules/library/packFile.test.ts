@@ -195,7 +195,7 @@ describe('reading a pack file', () => {
     expect(read.pack.entries.find((e: PackEntry) => e.packEntryId === 'first-whispers')?.data.gmOnly).toBe(false);
   });
 
-  it.fails('says what a person marked with a gmOnly that is no list hides, and what it does not (#2012)', () => {
+  it('says what a person marked with a gmOnly that is no list hides, and what it does not (#2012)', () => {
     // Purpose: a person's mark that is neither a list, `true` nor `false` (`null`, a word) hides them as the giver of a
     // call to adventure (#1906, #1951), so the warning says so, and what still reaches players; `true` and a list are
     // right marks and earn no warning; `false` hides nothing, and any other kind keeps the warning that nothing is hidden.
