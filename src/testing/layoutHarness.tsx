@@ -2122,7 +2122,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   // first place a picture (the layout spec serves the file); `&placePicture=fail`, one whose file never comes.
   const placesCount = query.has('townPlaces') ? Math.max(0, Math.min(40, Number(query.get('townPlaces')) || 0)) : null;
   // The Reed Market's stock (piece J, TC10; TW8, TW8j, TW8k), only with `&stock=3|60`: its own lines, as invented things
-  // of the setting. Three: a chance, a thing with no chance, the very long name at 999 crowns. Sixty: seven to decide
+  // of the setting. Three: a chance, a thing with no chance, the very long name at 12,500 crowns. Sixty: seven to decide
   // (one flipped in, one out), fifty always to be had, three sold only in a city. Without it the market lists nothing.
   const stockCount = query.get('stock') === '60' ? 60 : query.get('stock') === '3' ? 3 : 0;
   function townStock() {
@@ -2130,7 +2130,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     const three = [
       { id: 'stock-rope', name: 'A coil of rope', value: { heron: 1 }, availability: { chance: '3-in-6' } },
       { id: 'stock-lantern', name: 'Brass lantern', value: { heron: 12 }, availability: { rarity: 'Uncommon' } },
-      { id: 'stock-long', name: LONG, value: { crown: 999 }, availability: { chance: '1-in-6' } },
+      { id: 'stock-long', name: LONG, value: { crown: 12500 }, availability: { chance: '1-in-6' } },
     ];
     const decide = ['Eel traps', 'Lamp oil', 'Spyglass', 'Tarred twine'].map((name, i) => ({ id: `stock-decide-${i}`, name, value: { heron: i + 2 }, availability: i === 0 ? 'Waterside towns only.' : { chance: `${i}-in-6` } }));
     const always = Array.from({ length: 50 }, (_, i) => ({ id: `stock-always-${i}`, name: `${['Bandages', 'Candles', 'Chalk', 'Dry rations'][i] ?? `Market thing ${i + 1}`}`, value: { bit: 2 }, availability: { chance: 'Always' } }));
@@ -4241,6 +4241,7 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
+//   &lost=<ids>    the pack pictures with these ids fail to upload while `window.harnessLost` names them (#2015).
 //   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
 //                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
 // With none of them, the database itself, untouched.
@@ -4325,6 +4326,27 @@ function actorsFail(db: typeof world.db) {
   };
 }
 
+/**
+ * `&lost=<id>,<id>` (above): a pack's pictures with these ids don't reach Storage (#2015), answered at once with no
+ * second try, while `window.harnessLost` names them; `hold` there leaves every one on its way.
+ */
+function picturesLost(db: typeof world.db, first: string) {
+  const w = window as unknown as { harnessLost: string };
+  w.harnessLost = first;
+  const from = db.storage.from.bind(db.storage);
+  db.storage.from = (bucket) => {
+    const files = from(bucket);
+    const upload = files.upload.bind(files);
+    return Object.assign(files, {
+      upload: (...sent: Parameters<typeof upload>) => {
+        if (w.harnessLost === 'hold') return new Promise<never>(() => undefined);
+        const lost = w.harnessLost.split(',').includes(sent[0].split('/').pop()!);
+        return lost ? Promise.resolve({ data: null, error: { message: 'Bad Request', status: 400 } }) : upload(...sent);
+      },
+    });
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
@@ -4353,6 +4375,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (params.get('actors') === 'live') actorsFail(db);
+  if (params.get('lost')) picturesLost(db, params.get('lost')!);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);

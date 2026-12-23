@@ -164,11 +164,12 @@ export function placesRefreshed(places: readonly StoredPackPlace[], before: read
   const fresh = locationsOf(after);
   const summary: PlacesRefreshed = { refreshed: 0, kept: [], refreshes: [] };
   for (const place of places) {
-    if (!place.pack) continue;
-    const was = old(place.pack.entryId);
-    const now = fresh(place.pack.entryId);
+    const pack = place.pack;
+    if (!pack) continue;
+    const was = old(pack.entryId);
+    const now = fresh(pack.entryId);
     if (!was || !now) continue;
-    const entry = (e: PackEntry): PackPlaceEntry => ({ packId: place.pack!.packId, packEntryId: e.packEntryId, name: e.name, data: madeFromData(e.data) });
+    const entry = (e: PackEntry): PackPlaceEntry => ({ packId: pack.packId, packEntryId: e.packEntryId, name: e.name, data: madeFromData(e.data) });
     const book = entry(now);
     const result = placeRefresh(place, entry(was), book);
     if (result.outcome === 'kept-edited') summary.kept.push({ placeId: place.id, name: place.name, shownKept: 0, entry: book });

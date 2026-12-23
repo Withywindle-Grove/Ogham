@@ -19,6 +19,7 @@ Francis ruled this on pictures, cards and one list of questions, 15:17 to 17:06 
 - **prs-6** (16:00) "Yes to print pop up", on the pictures of the two states: the pages are being made (101-6), and the sheet did not load (101-7).
 - **prs-7** (17:06) Asked: "may a player's device load the empty sheet pages from your private pack? This is an exception to your rule that players never read a pack's pictures. Without it, only the GM can print." Answer: "Yes to all 1-6". The exception holds for the sheet's empty pages only; every other picture of a pack stays closed to players (2026-11-22).
 - **prs-8** (17:06) Asked: "the ⋯ menu holds only Print. OK?", with the picture of 101-4. Answer: "Yes to all 1-6".
+- **prs-9** (20:41, card "Yes to all four") The four last pictures. The GM's pop-up says "The sheet shows what Sam knows." (101-8). The words when the sheet's pages are missing (101-9), when the pages could not be made (101-10), and on the import card when a .zip lacks a page of the sheet (101-11).
 
 ## Readings (Claude's, Francis can overrule each)
 
@@ -32,7 +33,7 @@ Francis ruled this on pictures, cards and one list of questions, 15:17 to 17:06 
 
 | # | Finding | Claude's advice |
 |---|---|---|
-| 1 | The GM's pop-up does not say that the paper shows only what the player knows. A GM can take it for the full truth | Add one line in the GM's pop-up: "The sheet shows what Sam knows." |
+| 1 | The GM's pop-up does not say that the paper shows only what the player knows. A GM can take it for the full truth | Add one line in the GM's pop-up: "The sheet shows what Sam knows." Approved: prs-9 |
 | 2 | The words on the small pages cannot be read in the pop-up. A mistake shows only after "Print or save" | Leave it. The device's own preview shows the page large |
 
 Fixed at once, on Claude's phone frames: the words of the phone's wide button stood at its left edge. They stand in the middle now.
@@ -42,5 +43,4 @@ Fixed at once, on Claude's phone frames: the words of the phone's wide button st
 - **Printing from the installed app on an iPad is not proven.** The first ticket proves it before anything else is built on it.
 - Not drawn: 1024 px, an upright tablet, the PC, the GM's menu on a phone, a pop-up with three pages.
 - 101-4 was first drawn with an Edit row, which nothing decides. It was redrawn on 2026-12-23 with Print alone, and Francis approved it (prs-8). What else ⋯ holds in the GM's view is the Player tab's to say.
-- Two more states have the form of 101-7 and words that Francis has not seen: a pack without its pages, and pages that cannot be made.
 - The real sheets were filled in Chromium only.
