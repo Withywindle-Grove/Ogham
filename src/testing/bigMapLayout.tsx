@@ -10,6 +10,8 @@
 //   long   a long dungeon name, a long level name and six levels, so the head's buttons wrap
 //   large  a 40 by 30 grid
 //   nogrid a level with no map file yet
+//   rock   #1816: every room walled, a door from room 1 out onto the open rock, and the players' copy really painted
+//          (the spec serves a drawn picture): the whole level is shown with the map's rock over the hidden room 5
 //   ways   82-5, 82-9 (#960): stairs in room 4 (square 21, 8) up to the upper hall and down to the cellar, both of
 //          which keep a grid here; the party in the corridor (the spec drags it onto the stairs, or holds it to put it
 //          anywhere, or taps the cellar where it has no marker). `long` has the stairs too, up to a long-named level.
@@ -21,7 +23,7 @@ import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
-export const BIG_MAP_STATES = ['plain', 'past', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets'] as const;
+export const BIG_MAP_STATES = ['plain', 'past', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets', 'rock'] as const;
 export type BigMapState = (typeof BIG_MAP_STATES)[number];
 
 /** Squares a picture's side, in pixels (the spec draws the picture at this size). */
@@ -31,6 +33,28 @@ export const BIG_MAP_PIXELS = 50;
 export const bigMapSize = (state: string) => (state === 'large' ? { width: 40, height: 30 } : { width: 24, height: 16 });
 
 const wall = (x1: number, y1: number, x2: number, y2: number, inside: [number, number], outside: [number, number]) => ({ line: [[x1, y1], [x2, y2]], squares: [inside, outside] });
+
+/** `rock`: the tower's rooms and its corridor walled all round, but for its doors: the secret one, and one onto the rock. */
+function walledTower(rooms: readonly { squares: number[][] }[], width: number, height: number) {
+  const parts = [...rooms.map((r) => r.squares[0]!), [8, 8, 17, 10]];
+  const part = (x: number, y: number) => parts.findIndex(([x0, y0, x1, y1]) => x >= x0! && x < x1! && y >= y0! && y < y1!);
+  const doors = [
+    { line: [[4, 6], [5, 6]], squares: [[4, 6], [4, 5]], closed: true, secret: true },
+    { line: [[8, 8], [8, 9]], squares: [[7, 8], [8, 8]], closed: false },
+    { line: [[15, 8], [16, 8]], squares: [[15, 8], [15, 7]], closed: true },
+    { line: [[16, 10], [17, 10]], squares: [[16, 10], [16, 9]], closed: true },
+    { line: [[20, 7], [20, 8]], squares: [[19, 7], [20, 7]], closed: true },
+    { line: [[2, 9], [2, 10]], squares: [[1, 9], [2, 9]], closed: true },
+  ];
+  const shut = new Set(doors.map((d) => JSON.stringify(d.line)));
+  const walls: ReturnType<typeof wall>[] = [];
+  for (let y = 0; y < height; y += 1)
+    for (let x = 0; x < width; x += 1) {
+      if (x > 0 && part(x, y) !== part(x - 1, y)) walls.push(wall(x, y, x, y + 1, [x - 1, y], [x, y]));
+      if (y > 0 && part(x, y) !== part(x, y - 1)) walls.push(wall(x, y, x + 1, y, [x, y - 1], [x, y]));
+    }
+  return { walls: walls.filter((w) => !shut.has(JSON.stringify(w.line))), doors };
+}
 
 /** Seeds the Gull Tower into the layout page's world; gives back the key's rows of a level. */
 async function seedGullTower(world: FakeWorld, gm: string, campaign: string, state: string) {
@@ -89,7 +113,7 @@ async function seedGullTower(world: FakeWorld, gm: string, campaign: string, sta
     { line: [[15, 8], [16, 8]], squares: [[15, 8], [15, 7]], closed: true },
     { line: [[16, 10], [17, 10]], squares: [[16, 10], [16, 9]], closed: true },
   ];
-  world.tables.level_grids.push({ id: 'grid-gull-ground', campaign_id: campaign, place_id: 'p-gull-ground', asset_id: 'asset-gull-ground', width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls, doors, replaced: false, undone: false, version: 1 });
+  world.tables.level_grids.push({ id: 'grid-gull-ground', campaign_id: campaign, place_id: 'p-gull-ground', asset_id: 'asset-gull-ground', width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls, doors, ...(state === 'rock' ? walledTower(rooms, width, height) : {}), replaced: false, undone: false, version: 1 });
   world.tables.expeditions.push({ id: 'expedition-gull', campaign_id: campaign, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
   world.signInAs(gm);
   await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-ground`, new Blob(['the ground floor']));
@@ -135,7 +159,8 @@ export async function openBigMap(world: FakeWorld, gm: string, campaign: string,
       // Move on's ways list (#960): the place page opens it; here the button only stands in the head.
       onWays: () => undefined,
       // The layout page sends no players' copy (its canvas would need the served picture's file).
-      makeCopy: async () => null,
+      // `rock` paints it: that spec serves a real picture.
+      makeCopy: state === 'rock' ? undefined : async () => null,
     }),
   );
 }
@@ -154,6 +179,11 @@ export async function openPlayersMap(world: FakeWorld, gm: string, campaign: str
   world.tables.assets.push({ id: 'asset-gull-cellar', campaign_id: campaign, kind: 'map', name: 'Cellar', visibility: 'gm' });
   world.tables.level_grids.push({ id: 'grid-gull-cellar', campaign_id: campaign, place_id: 'p-gull-cellar', asset_id: 'asset-gull-cellar', width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls: [], doors: [], replaced: false, undone: false, version: 1, created_at: '2026-12-17T09:00:00.000Z' });
   world.tables.grid_reveals.push({ id: 'gull-cellar-shown', campaign_id: campaign, grid_id: 'grid-gull-cellar', label: null, squares: Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)]), hidden: false, undone: false, version: 1 });
+  // `rock` (#1816): the ground floor shown whole too, all but the cistern behind its secret door.
+  if (state === 'rock') {
+    const open = Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)]).filter(([x, y]) => !(x! >= 2 && x! < 7 && y! >= 2 && y! < 6));
+    world.tables.grid_reveals.push({ id: 'gull-ground-whole', campaign_id: campaign, grid_id: 'grid-gull-ground', label: `The whole ${ground}`, squares: open, whole: true, hidden: false, undone: false, version: 1 });
+  }
   for (const [level, name] of [['cellar', 'Cellar'], ['ground', ground]] as const) {
     // One copy a group (HO-2): the party's, tied to the level for group 1.
     world.tables.assets.push({ id: `asset-gull-${level}-view`, campaign_id: campaign, kind: 'mapView', name, visibility: 'users' });

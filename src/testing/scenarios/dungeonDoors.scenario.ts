@@ -27,11 +27,11 @@ async function showWhole(ctx: ScenarioContext, t: Tower, gridId: string) {
   await ctx.as('gm', revealGrid, { campaignId: t.campaign.id, gridId, label: 'The whole Ground floor', squares });
 }
 
-/** Everything the database sends Player A of the level, as it comes, without the two ids that are each campaign's own. */
+/** Everything the database sends Player A of the level, as it comes, without what is each campaign's own: two ids and a time. */
 async function sent(ctx: ScenarioContext, gridId: string): Promise<Record<string, unknown>> {
   const { data, error } = await ctx.read('playerA', async (db) => await db.rpc('level_for_players', { grid: gridId }));
   if (error || !data) throw new Error(`Player A reads no level: ${error?.message ?? 'nothing sent'}`);
-  return { ...(data as Record<string, unknown>), grid: null, place: null };
+  return { ...(data as Record<string, unknown>), grid: null, place: null, fresh: typeof (data as Record<string, unknown>).fresh };
 }
 const level = async (ctx: ScenarioContext, gridId: string) => (await ctx.read('playerA', (db) => loadLevelForPlayers(db, gridId)))!;
 const linesOf = (pieces: readonly { line: unknown }[]) => pieces.map((p) => JSON.stringify(p.line));

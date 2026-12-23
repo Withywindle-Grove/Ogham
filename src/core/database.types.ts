@@ -106,6 +106,7 @@ export type Database = {
           undone: boolean
           updated_at: string
           version: number
+          whole: boolean
         }
         Insert: {
           campaign_id: string
@@ -119,6 +120,7 @@ export type Database = {
           undone?: boolean
           updated_at?: string
           version?: number
+          whole?: boolean
         }
         Update: {
           campaign_id?: string
@@ -132,6 +134,7 @@ export type Database = {
           undone?: boolean
           updated_at?: string
           version?: number
+          whole?: boolean
         }
         Relationships: [
           {
@@ -5942,6 +5945,82 @@ export type Database = {
           },
         ]
       }
+      rule_hits: {
+        Row: {
+          campaign_id: string
+          condition: Json | null
+          created_at: string
+          created_by: string | null
+          entry_id: string
+          group_number: number
+          hits: Json
+          id: string
+          pack_id: string
+          place_id: string
+          place_name: string
+          rule_id: string
+          rule_name: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          condition?: Json | null
+          created_at?: string
+          created_by?: string | null
+          entry_id: string
+          group_number: number
+          hits: Json
+          id?: string
+          pack_id: string
+          place_id: string
+          place_name: string
+          rule_id: string
+          rule_name: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          condition?: Json | null
+          created_at?: string
+          created_by?: string | null
+          entry_id?: string
+          group_number?: number
+          hits?: Json
+          id?: string
+          pack_id?: string
+          place_id?: string
+          place_name?: string
+          rule_id?: string
+          rule_name?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rule_hits_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rule_hits_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rule_hits_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       scene_ballots: {
         Row: {
           campaign_id: string
@@ -7602,10 +7681,45 @@ export type Database = {
           undone: boolean
           updated_at: string
           version: number
+          whole: boolean
         }
         SetofOptions: {
           from: "*"
           to: "grid_reveals"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      hit_by_rule: {
+        Args: {
+          campaign: string
+          condition?: Json
+          entry_id: string
+          party_group: number
+          people: Json
+          place: string
+          rule_id: string
+        }
+        Returns: {
+          campaign_id: string
+          condition: Json | null
+          created_at: string
+          created_by: string | null
+          entry_id: string
+          group_number: number
+          hits: Json
+          id: string
+          pack_id: string
+          place_id: string
+          place_name: string
+          rule_id: string
+          rule_name: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "rule_hits"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -7659,7 +7773,7 @@ export type Database = {
         }
       }
       reveal_grid: {
-        Args: { grid: string; label?: string; squares?: Json }
+        Args: { grid: string; label?: string; squares?: Json; whole?: boolean }
         Returns: {
           campaign_id: string
           created_at: string
@@ -7672,6 +7786,7 @@ export type Database = {
           undone: boolean
           updated_at: string
           version: number
+          whole: boolean
         }
         SetofOptions: {
           from: "*"

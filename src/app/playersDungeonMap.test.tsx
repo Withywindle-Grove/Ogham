@@ -62,6 +62,14 @@ async function world() {
   return { w, db, campaign, dungeon, copyOf };
 }
 
+/** The card's picture. The card stands with its frame waiting before the copy's link has come (#1692), so it is waited for. */
+const pictureOf = (card: HTMLElement) =>
+  waitFor(() => {
+    const img = card.querySelector('img');
+    if (!img) throw new Error('The card has no picture yet.');
+    return img;
+  });
+
 describe("the players' map (82-6, stories 28-32)", () => {
   it('shows the copy on the card and, opened, only what players see, the levels by no name they were not given', async () => {
     // Purpose: the card and the map load the players' copy, never the original; the levels are those the party knows,
@@ -71,12 +79,7 @@ describe("the players' map (82-6, stories 28-32)", () => {
     const { db, campaign, dungeon, copyOf } = await world();
     render(<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} label="The map" who="The party" where="Corridor east of the gate hall" />);
     const card = await screen.findByRole('button', { name: 'Level 1, the map: show the map whole' });
-    // The card stands with its frame waiting before the copy's link has come, so the picture is waited for on its own.
-    const cardImg = await waitFor(() => {
-      const img = card.querySelector('img');
-      if (!img) throw new Error('The card has no picture yet.');
-      return img;
-    });
+    const cardImg = await pictureOf(card);
     expect(cardImg.getAttribute('src')).toContain(copyOf('ground'));
     expect(cardImg.getAttribute('src')).not.toContain('asset-ground');
     act(() => {
@@ -99,6 +102,29 @@ describe("the players' map (82-6, stories 28-32)", () => {
     expect(map.querySelector('.big-map__legend')).toBeNull();
     expect(within(map).getByText('The party: Corridor east of the gate hall')).toBeTruthy();
     expect(within(map).getByRole('img', { name: 'The party’s marker' })).toBeTruthy();
+  });
+
+  it('draws nothing dark over a level shown whole, and nothing dark tells of a room left out', async () => {
+    // Purpose (#1816; hard rule 5): the player's device is sent no squares of a found map, and must not take that for
+    // "all of it dark": the copy holds all that is shown. The card and the map open that copy, never the original.
+    const { w, db, campaign, copyOf } = await world();
+    w.tables.grid_reveals.push({ id: 'whole', campaign_id: campaign, grid_id: 'grid-ground', label: null, squares: [[0, 0]], whole: true, hidden: false, undone: false, version: 1, created_at: '2026-12-23T10:00:00.000Z' });
+    const dungeon = (await loadPlayersDungeons(db, campaign))!.get(1)!;
+    expect(dungeon.levels[dungeon.at]!.level).toMatchObject({ found: true, squares: [], walls: [] });
+    render(<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} label="The map" who="The party" where={null} />);
+    const card = await screen.findByRole('button', { name: /show the map whole/ });
+    const cardSrc = (await pictureOf(card)).getAttribute('src');
+    await userEvent.click(card);
+    const map = await screen.findByRole('dialog', { name: /Level 1/ });
+    const img = await within(map).findByAltText('Level 1, the map');
+    for (const src of [cardSrc, img.getAttribute('src')]) {
+      expect(src).toContain(copyOf('ground'));
+      expect(src).not.toContain('asset-ground');
+    }
+    act(() => {
+      fireEvent.load(img);
+    });
+    expect(map.querySelector('.big-map__dim--dark')?.getAttribute('d')).toBe('');
   });
 
   it('keeps the card with its frame waiting while the copy is held back after a take-back', async () => {
