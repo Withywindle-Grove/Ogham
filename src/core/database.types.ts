@@ -3590,7 +3590,6 @@ export type Database = {
           id: string
           pack_id: string
           place_name: string
-          replaced_at: string | null
           section_at: number
           shared: boolean
           shared_clock: number
@@ -3608,7 +3607,6 @@ export type Database = {
           id?: string
           pack_id: string
           place_name?: string
-          replaced_at?: string | null
           section_at: number
           shared: boolean
           shared_clock?: number
@@ -3626,7 +3624,6 @@ export type Database = {
           id?: string
           pack_id?: string
           place_name?: string
-          replaced_at?: string | null
           section_at?: number
           shared?: boolean
           shared_clock?: number

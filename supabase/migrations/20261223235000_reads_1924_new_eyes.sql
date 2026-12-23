@@ -2,12 +2,12 @@
 -- reads of a place follow the GM's new eyes.
 --
 -- What it changes, plainly:
---   * a group number has a record: the places its group visited and the Knowledge shared with it. When the number is
---     left empty, or taken up by a new group, that record is put aside, as M1 does for the rows shown (#1657); an Undo of
---     the move gives it back. Number 1 is the party: gathered again, it keeps its record (private.group_visits,
---     private.regroup_record);
---   * a place counts as shown to a group when an old piece of it was shown on a visit of its own, or a row of its book
---     text is shown to it now (private.place_shown); before, only an old piece counted, on any visit of the number;
+--   * every read here goes by the group's number, which a later group may have again: it then reads the places visited,
+--     the old pieces shown and the Knowledge shared under that number. That is Francis's ruling (gk-1, 2026-11-15; "Keep
+--     all five", 2026-12-22, #1663); a share reaches the group it was shared for (ppf-3, 2026-11-20). The rows of the
+--     book's text alone are put aside for a new group (#1657), unchanged here;
+--   * a place counts as shown to a group when an old piece of it was shown on a visit of that number, or a row of its
+--     book text is shown to it now (private.place_shown); before, only an old piece counted;
 --   * public.place_card_for_players gives the name and number of the place the group is at from the moment it arrives;
 --     the trail, the Area, the known places beside it and its activities wait until something of it is shown. A number
 --     the pack keeps for the GM is not sent (private.place_number);
@@ -19,215 +19,21 @@
 --   * public.visited_place_names gives each place's number, its kind and the places above it whose names the group may
 --     know, tied together by the answer's own numbers;
 --   * public.scene_for_players carries public.scene_place_rows as one more part.
--- Adds one private table (private.group_visits_aside), one column (public.knowledge_shares.replaced_at), seven private
--- functions and two triggers; replaces nine bodies, each from its newest definition, with the same signatures, settings
--- and grants; makes the log trigger of public.knowledge_shares again as two, so a record put aside writes no log line;
--- drops public.visited_place_names and makes it again, with the same grants, because it answers more columns.
--- Writes existing rows once: a share made with an earlier group of a number is marked `undone` with the moment. Deletes
--- no data.
+-- Adds five private functions; replaces eight bodies, each from its newest definition, with the same signatures, settings
+-- and grants; drops public.visited_place_names and makes it again, with the same grants, because it answers more columns.
+-- No table, column, trigger or policy changes; writes no row and deletes no data.
 
--- 1. The record of a group number -----------------------------------------------------------------------------------------
+-- 1. What counts as shown, and what a place may say of itself ---------------------------------------------------------------
 
--- The visits that are an earlier group's of the same number. The visit itself is not touched: it happened, and the GM
--- reads it as before. `aside` false: given back by an Undo, or the visit a new group stands on. Derived state, as
--- public.town_piece_resets: no log line, no Undo of its own. Nobody signed in reads or writes it.
-create table private.group_visits_aside (
-  visit_id uuid primary key references public.group_places (id) on delete cascade,
-  aside boolean not null default true,
-  -- When it was last put aside: the moment itself, as a log line's time.
-  aside_at timestamptz not null default clock_timestamp()
-);
-alter table private.group_visits_aside enable row level security;
-revoke all on private.group_visits_aside from public, anon, authenticated;
-grant select, insert, update, delete on private.group_visits_aside to service_role;
-
--- A share put aside is `undone`, so every reader and the GM's eye take it as not there, and the next share makes a new
--- one; `replaced_at` says since when, and tells it from one the GM undid.
-alter table public.knowledge_shares add column replaced_at timestamptz check (replaced_at is null or undone);
-
--- builds on: private.knowledge_share_rules from 20261121230000_p4_players_place_card.sql
--- As there, and one put aside is put aside for the GM's Undo too; only private.regroup_record gives it back, as it was.
-create or replace function private.knowledge_share_rules() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  if tg_op = 'INSERT' then
-    if not exists (select 1 from public.campaign_packs cp where cp.campaign_id = new.campaign_id and cp.pack_id = new.pack_id)
-      or not exists (select 1 from public.library_entries e where e.pack_id = new.pack_id and e.kind = 'location' and e.pack_entry_id = new.entry_id) then
-      raise exception 'That place isn''t in an attached pack.';
-    end if;
-    if not exists (select 1 from public.party_groups g where g.campaign_id = new.campaign_id and g.number = new.group_number) then
-      raise exception 'There is no such group.';
-    end if;
-    new.undone := false;
-    new.replaced_at := null;
-    new.created_by := (select auth.uid());
-    return new;
-  end if;
-  -- The mark is set and taken by a move between groups alone, inside its trigger: never by a person's own update.
-  if new.replaced_at is distinct from old.replaced_at and pg_trigger_depth() < 2 then
-    raise exception 'That can''t be changed.';
-  end if;
-  if old.replaced_at is not null and (new.undone or new.replaced_at is not null) then
-    raise exception 'That group has changed since.';
-  end if;
-  if old.undone and old.replaced_at is null then
-    raise exception 'That was undone.';
-  end if;
-  if (to_jsonb(new) - 'shared' - 'shared_clock' - 'undone' - 'replaced_at' - 'updated_at') is distinct from (to_jsonb(old) - 'shared' - 'shared_clock' - 'undone' - 'replaced_at' - 'updated_at') then
-    raise exception 'That can''t be changed.';
-  end if;
-  -- Put aside or given back, it keeps its time: of two shares of one section the newest decides.
-  if new.replaced_at is not distinct from old.replaced_at then
-    new.updated_at := now();
-  end if;
-  return new;
-end;
-$$;
-revoke execute on function private.knowledge_share_rules() from public, anon, authenticated;
-
--- The GM's lines alone; a record put aside or given back is no one's change (as public.place_row_shows).
-drop trigger log_change on public.knowledge_shares;
-create trigger log_change_made after insert on public.knowledge_shares
-  for each row execute function private.log_change();
-create trigger log_change after update on public.knowledge_shares
-  for each row when (old.replaced_at is not distinct from new.replaced_at) execute function private.log_change();
-
--- The visits of the group that has this number now: they stand, of an expedition that stands, and are not an earlier
--- group's. With a place, its visits there. Every read of what a group has seen starts here.
+-- The visits of a group's number that stand, of an expedition that stands; with a place, its visits there.
 create function private.group_visits(campaign uuid, group_no integer, place uuid default null) returns setof public.group_places
 language sql stable security definer set search_path = '' as $$
   select v.* from public.group_places v
   join public.expeditions x on x.id = v.expedition_id and not x.undone
   where v.campaign_id = group_visits.campaign and v.group_number = group_visits.group_no and not v.undone
-    and (group_visits.place is null or v.place_id = group_visits.place)
-    and not exists (select 1 from private.group_visits_aside k where k.visit_id = v.id and k.aside);
+    and (group_visits.place is null or v.place_id = group_visits.place);
 $$;
 revoke execute on function private.group_visits(uuid, integer, uuid) from public, anon, authenticated;
-
--- A number's record is put aside: whoever has the number next may be others.
-create function private.put_group_record_aside(campaign uuid, group_no integer) returns void
-language sql security definer set search_path = '' as $$
-  insert into private.group_visits_aside as k (visit_id)
-  select v.id from public.group_places v
-  where v.campaign_id = put_group_record_aside.campaign and v.group_number = put_group_record_aside.group_no
-  on conflict (visit_id) do update set aside = true, aside_at = clock_timestamp() where not k.aside;
-  update public.knowledge_shares s set undone = true, replaced_at = clock_timestamp()
-  where s.campaign_id = put_group_record_aside.campaign and s.group_number = put_group_record_aside.group_no and not s.undone;
-$$;
-revoke execute on function private.put_group_record_aside(uuid, integer) from public, anon, authenticated;
-
--- On a move between groups, once a statement (a Join up moves several characters in one: private.carry_place_rows):
---   * a number nobody was in starts with an empty record, but for the visit it stands on now, which
---     private.follow_into_group (a row trigger, so before this) has made or found right. On an Undo of a move they are
---     going back instead: the number gets its own record as it stood when they left it (the log line's moment), and
---     nothing of others who had the number since;
---   * a number left with nobody in it has its record put aside at once.
--- Number 1 is the party. Left empty, its record waits: nobody reads an empty group. When everyone in play is in it again
--- (a player joins up into the group that split off, and private.tidy_party_groups makes that group the party), it is the
--- same party, and its record its own. Taken up while others are still apart, it starts empty as any other.
-create function private.regroup_record() returns trigger
-language plpgsql security definer set search_path = '' as $$
-declare
-  moved record;
-  back_to timestamptz;
-begin
-  select e.created_at into back_to from public.events e
-  where e.id = nullif(current_setting('grimoire.reverting', true), '')::uuid;
-  for moved in
-    select distinct n.campaign_id, n.group_number
-    from came n
-    join gone o on o.id = n.id and o.group_number <> n.group_number
-    where not exists (
-      select 1 from public.party_group_members m
-      join public.actors x on x.id = m.actor_id and x.approval = 'approved' and x.status = 'active'
-      where m.campaign_id = n.campaign_id and m.group_number = n.group_number
-        and not exists (select 1 from came c join gone g on g.id = c.id and g.group_number <> c.group_number where c.id = m.id)
-    )
-  loop
-    continue when moved.group_number = 1 and back_to is null and not exists (
-      select 1 from public.party_group_members m
-      join public.actors x on x.id = m.actor_id and x.approval = 'approved' and x.status = 'active'
-      where m.campaign_id = moved.campaign_id and m.group_number <> 1
-    );
-    perform private.put_group_record_aside(moved.campaign_id, moved.group_number);
-    if back_to is not null then
-      update private.group_visits_aside k set aside = false from public.group_places v
-      where v.id = k.visit_id and v.campaign_id = moved.campaign_id and v.group_number = moved.group_number
-        and k.aside_at >= back_to and v.created_at < back_to;
-      update public.knowledge_shares s set undone = false, replaced_at = null
-      where s.campaign_id = moved.campaign_id and s.group_number = moved.group_number
-        and s.replaced_at >= back_to and s.created_at < back_to;
-    end if;
-    update private.group_visits_aside k set aside = false
-    where k.visit_id = (private.current_group_place(moved.campaign_id, moved.group_number)).id;
-  end loop;
-  for moved in
-    select distinct o.campaign_id, o.group_number
-    from came n join gone o on o.id = n.id and o.group_number <> n.group_number
-    where o.group_number <> 1
-  loop
-    if not private.group_in_play(moved.campaign_id, moved.group_number) then
-      perform private.put_group_record_aside(moved.campaign_id, moved.group_number);
-    end if;
-  end loop;
-  return null;
-end;
-$$;
-revoke execute on function private.regroup_record() from public, anon, authenticated;
-create trigger regroup_record after update on public.party_group_members
-  referencing old table as gone new table as came
-  for each statement execute function private.regroup_record();
-
--- A character added to a number nobody else plays in, or the last one taken out of it: the same (as
--- private.clear_place_rows). The party's number left empty waits, as above.
-create function private.clear_group_record() returns trigger
-language plpgsql security definer set search_path = '' as $$
-declare
-  member public.party_group_members := case when tg_op = 'DELETE' then old else new end;
-begin
-  if (tg_op = 'INSERT' or member.group_number <> 1)
-    and exists (select 1 from public.campaigns c where c.id = member.campaign_id)
-    and not exists (
-      select 1 from public.party_group_members m
-      join public.actors a on a.id = m.actor_id and a.approval = 'approved' and a.status = 'active'
-      where m.campaign_id = member.campaign_id and m.group_number = member.group_number and m.id <> member.id
-    ) then
-    perform private.put_group_record_aside(member.campaign_id, member.group_number);
-    -- A new character stands where the number stands, as above.
-    if tg_op = 'INSERT' then
-      update private.group_visits_aside k set aside = false
-      where k.visit_id = (private.current_group_place(member.campaign_id, member.group_number)).id;
-    end if;
-  end if;
-  return null;
-end;
-$$;
-revoke execute on function private.clear_group_record() from public, anon, authenticated;
-create trigger clear_group_record after insert or delete on public.party_group_members
-  for each row execute function private.clear_group_record();
-
--- What the campaigns hold already, for every number but the party's: the record of a number nobody plays in is an earlier
--- group's; of one in play, what is older than the last time the number changed hands (public.town_piece_resets, kept
--- since 2026-11-15), but for the visit it stands on now. No line, no signal: the triggers are off for it.
-with numbers as (
-  select g.campaign_id, g.number, private.group_in_play(g.campaign_id, g.number) as in_play,
-    (select max(r.reset_at) from public.town_piece_resets r where r.campaign_id = g.campaign_id and r.group_number = g.number) as since,
-    (private.current_group_place(g.campaign_id, g.number)).id as stands_on
-  from public.party_groups g where g.number > 1
-)
-insert into private.group_visits_aside (visit_id)
-select v.id from numbers n
-join public.group_places v on v.campaign_id = n.campaign_id and v.group_number = n.number
-where not n.in_play or (v.created_at < n.since and v.id is distinct from n.stands_on);
-
-alter table public.knowledge_shares disable trigger user;
-update public.knowledge_shares s set undone = true, replaced_at = clock_timestamp()
-where s.group_number > 1 and not s.undone
-  and (not private.group_in_play(s.campaign_id, s.group_number)
-    or s.created_at < (select max(r.reset_at) from public.town_piece_resets r where r.campaign_id = s.campaign_id and r.group_number = s.group_number));
-alter table public.knowledge_shares enable trigger user;
-
--- 2. What counts as shown, and what a place may say of itself ---------------------------------------------------------------
 
 -- Whether something of this place is shown to this group: it has been there (private.group_visits), and an old piece was
 -- shown on one of its visits, or a row of the book's text is shown to it now.
@@ -579,7 +385,7 @@ revoke execute on function public.encounter_check_for_players(uuid, uuid) from p
 grant execute on function public.encounter_check_for_players(uuid, uuid) to authenticated, service_role;
 
 -- builds on: public.map_for_players from 20261206234000_perf_723_ticks_and_scene_read.sql
--- As there, by private.place_shown.
+-- As there, by private.place_shown, and with the title told as players read the place.
 create or replace function public.map_for_players(campaign uuid, as_player uuid)
 returns table (group_number integer, asset_id uuid, title text)
 language sql stable security definer set search_path = '' as $$
@@ -610,14 +416,17 @@ language sql stable security definer set search_path = '' as $$
     ) as asset_id
     from last_shown l
   )
-  -- The title as players read the place (pn-1, rp-11): one that is the place's own name gives way to its players' name.
-  select c.group_number, a.id, private.plain_link_text(coalesce(
-    (select p.players_name from public.places p
-     where p.campaign_id = campaign and (p.map_asset_id = a.id or p.id = c.place_id)
-       and private.stock_trim(p.name) = private.stock_trim(a.name) and private.stock_trim(p.players_name) <> ''
-     order by p.created_at, p.id
-     limit 1),
-    a.name))
+  -- The title as players read the place (pn-1, rp-11): one that holds a name they may not read gives way to what they call
+  -- the place they are at. Such a name is this place's own where it has a players' name, and that of any other place with
+  -- this map that has one too, or that was not shown to the group.
+  select c.group_number, a.id, private.plain_link_text(case
+    when exists (
+      select 1 from public.places p
+      where p.campaign_id = campaign and not p.undone and (p.id = c.place_id or p.map_asset_id = a.id)
+        and private.stock_trim(p.name) <> '' and strpos(lower(a.name), lower(private.stock_trim(p.name))) > 0
+        and (private.stock_trim(coalesce(p.players_name, '')) <> '' or (p.id <> c.place_id and not private.place_shown(campaign, c.group_number, p.id)))
+    ) then (select coalesce(nullif(private.stock_trim(o.players_name), ''), o.name) from public.places o where o.id = c.place_id)
+    else a.name end)
   from held c
   join public.assets a on a.id = c.asset_id and a.campaign_id = campaign and a.kind = 'map' and a.visibility = 'all'
   order by c.group_number;

@@ -30,7 +30,8 @@
 // And that place itself, with one row of its book text shown (#1924), so all a shown place sends is sent:
 //   what of it, of the places round it and of the Area above two visited with nothing shown is not told   "Q7V000#"   never
 //   (1 a row not shown, 2 its number kept for the GM, 3 a replaced encounter rule, 4 a rule for the GM, 5 the name of a
-//   place never visited, 6 the name of the Area above the two, 7 the number, kept for the GM, of a known place beside it)
+//   place never visited, 6 the name of the Area above the two, 7 the number, kept for the GM, of a known place beside it,
+//   8 a section of its Knowledge never shared, 9 one shared and taken back)
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -91,6 +92,7 @@ import { useCharge } from '../../src/modules/inventory/charges.ts';
 import { addItem, moveItem, removeItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
 import { addLevelGrid, loadLevelForPlayers, placeParty, type Square } from '../../src/modules/expedition/dungeonMaps.ts';
 import { setGroupPlan } from '../../src/modules/expedition/groupPlans.ts';
+import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
 import { setPlace } from '../../src/modules/expedition/placePlay.ts';
 import { advanceTime, endExpedition, loadScene, startDowntime, startExpedition } from '../../src/modules/expedition/play.ts';
 import { recordCheck } from '../../src/modules/expedition/reminderPlay.ts';
@@ -828,7 +830,10 @@ async function planOnTheMap() {
         { id: 'fen-deep', name: 'The Fen Deep', type: 'area', rules: [{ id: 'deep-walk', name: 'Q7V0003 walkers', text: 'They walk.', encounter: true }, { id: 'deep-keep', name: 'Q7V0004 keeping', text: 'Kept.', gmOnly: true }] },
         {
           id: 'fen-cellar', name: 'The Fen Cellar', type: 'location', parentId: 'fen-deep', key: 'Q7V0002', gmOnly: ['key'],
-          gm: { text: { blocks: [{ id: 'step', p: 'A wet step.' }, { id: 'niche', p: 'Q7V0001 waits in the niche.' }] } },
+          gm: {
+            text: { blocks: [{ id: 'step', p: 'A wet step.' }, { id: 'niche', p: 'Q7V0001 waits in the niche.' }] },
+            sections: [{ heading: 'The old damp', text: 'It has always dripped.' }, { heading: 'A tale kept', text: 'Q7V0008 dug it.' }, { heading: 'A tale taken back', text: 'Q7V0009 sealed it.' }],
+          },
           rules: [{ id: 'cellar-drip', name: 'The drip', text: 'It drips.', encounter: true }],
         },
         { id: 'fen-vault', name: 'The Fen Vault', type: 'location' },
@@ -859,6 +864,8 @@ async function planOnTheMap() {
   const place = await comeTo('The Fen Cellar', { pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7V0002', map_asset_id: map });
   await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
   fen.cellar = place;
+  // Of its Knowledge one section is shared, one never, and one shared and taken back.
+  for (const [sectionAt, share] of [[0, true], [2, true], [2, false]] as const) await did(setKnowledgeShare, { campaignId, group: 1, packId: stairPackId, entryId: 'fen-cellar', sectionAt, share });
   gridId = (await did(addLevelGrid, { campaignId, placeId: place, assetId: map, width: 500, height: 400, feet: 5, pixels: 10, walls: [], doors: [] })).id;
   await did(placeParty, { campaignId, group: 1, gridId, at: [470, 306] });
   await did(setGroupPlan, { campaignId, group: 1, gridId, path: PLAN, way: STAIR });
@@ -1039,10 +1046,11 @@ describe('the hidden-values canary (#1496)', () => {
     // Each word the place doesn't show is there for the GM, and the place was shown while the players were swept: they
     // read its open row, its own encounter rule, the Area above it and the known ledge beside it, and of the two places with
     // nothing shown the name alone (#1924).
-    for (const index of [1, 2, 3, 4, 5, 6, 7]) expect(gm.hits.some((h) => h.kind === 'V' && h.index === index), `the GM reads Q7V000${index}`).toBe(true);
-    const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Record<string, { kind?: string; key?: string; name?: string; place_id?: string; above?: unknown }[]> };
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9]) expect(gm.hits.some((h) => h.kind === 'V' && h.index === index), `the GM reads Q7V000${index}`).toBe(true);
+    const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Record<string, { kind?: string; key?: string; name?: string; heading?: string; place_id?: string; above?: unknown }[]> };
     expect(scene.parts.scene_place_rows!.map((r) => r.place_id).sort()).toEqual([fen.cellar, fen.ledge].sort());
     expect(scene.parts.place_rules_for_players!.map((r) => r.name)).toEqual(['The drip']);
+    expect(scene.parts.knowledge_for_players!.map((r) => r.heading)).toEqual(['The old damp']);
     expect(scene.parts.place_card_for_players!.filter((r) => r.kind === 'known')).toMatchObject([{ place_id: fen.ledge, name: 'The Fen Ledge', key: '' }]);
     const aboveOf = (id: string) => scene.parts.visited_place_names!.find((r) => r.place_id === id)?.above;
     expect(aboveOf(fen.cellar)).toMatchObject([{ name: 'The Fen Deep', kind: 'area' }]);

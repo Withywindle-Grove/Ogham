@@ -26,7 +26,7 @@ export interface PlaceReadTables {
 export interface PlaceReadParts {
   /** private.visit_shown: an old piece is shown on that visit. */
   visitShown(visit: unknown): boolean;
-  /** private.group_visits: the visits of the group that has the number now, all or those to one place. */
+  /** private.group_visits: the visits of the group's number that stand, all or those to one place. */
   visits(campaign: unknown, group: number, place?: unknown): Row[];
   /** private.place_chain: the entry and the places it sits in, nearest first. */
   chain(pack: unknown, entryId: unknown): Row[];

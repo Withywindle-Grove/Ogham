@@ -149,16 +149,21 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a shared map's title is told as players read the place: its players' name where the title is the place's own name, and only the words of a link",
+    says: "a shared map's title is told as players read the place: what they call it where the title holds the name the GM keeps for it, or the name of another place with the same map that they were not shown; and only the words of a link",
     mirrors: mirrors('public.map_for_players'),
     async run(ctx) {
       const h = await atTheHeron(ctx);
       const map = async (name: string) => (await ctx.build.file(h.campaign, { visibility: 'all', kind: 'map', name })).id;
       const hut = await h.place('hut', { name: "The eel thief's den", players_name: 'An old hut', map_asset_id: await map("The eel thief's den") });
       const gate = await h.place('gate', { players_name: 'A gate of reeds', map_asset_id: await map('Below [[location:heron-secret-stair|the reeds]]') });
+      // One map for two places, named after the crypt, which the party never sees.
+      const both = await map("Under the liar's crypt, level 2");
+      await h.place('crypt', { name: "The Liar's Crypt", map_asset_id: both });
+      await h.place('shrine', { name: "the liar's crypt", map_asset_id: both });
+      const cellar = await h.place('cellar', { map_asset_id: both });
       const titles = async () => {
         const reads = await everything(ctx, 'playerA', h);
-        expect(leaksIn(reads.all, ['eel thief', 'heron-secret-stair', '[[']), `neither the GM's name nor a link's code (${ctx.side})`).toEqual([]);
+        expect(leaksIn(reads.all, ['eel thief', 'heron-secret-stair', '[[', 'liar']), `neither the GM's name nor a link's code (${ctx.side})`).toEqual([]);
         return reads.map_for_players.map((r) => r.title);
       };
       await arrive(ctx, hut);
@@ -167,6 +172,9 @@ export const scenarios: Scenario[] = [
       await arrive(ctx, gate);
       await show(ctx, h, gate, 'posts');
       expect(await titles(), `a title of its own (${ctx.side})`).toEqual(['Below the reeds']);
+      await arrive(ctx, cellar);
+      await show(ctx, h, cellar, 'bell');
+      expect(await titles(), `named after a place not shown (${ctx.side})`).toEqual(['The Bell Cellar']);
     },
   },
   {

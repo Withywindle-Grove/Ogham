@@ -8,9 +8,8 @@
 //      one that is shown), nor one an earlier group of the same number was shown, nor one undone, nor another group's.
 //   3. A row shown keeps a place shown after its expedition ended: the next visit starts with its trail.
 //   4. Three hundred places visited in one region, one of them shown, are answered well inside the app's patience.
-//   5. The mark that says a share is an earlier group's is the database's own: the GM can neither set it nor take it off.
-//   6. A character new in an empty number starts with no record of those who had it: no place they visited but the one the
-//      number stands at, no share. (The stand-in has no such insert.)
+//   5. The number of a place whose entry its pack no longer has is not told: nothing says then whether the pack keeps it
+//      for the GM.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
@@ -27,8 +26,6 @@ const trip = () => insert('expeditions', { mode: 'dungeon' });
 const end = async (id: string, values: Row) => must(await world.admin.from('expeditions').update(values).eq('id', id).select('id'));
 const visit = (at: string, expedition: string, group = 1) => insert('group_places', { expedition_id: expedition, group_number: group, place_id: at });
 const shown = (at: string, values: Row = {}) => insert('place_row_shows', { place_id: at, group_number: 1, row_id: 'reeds', words: { blocks: [{ p: 'Reeds stand in rows.' }] }, book_order: 1, ...values });
-/** A character sets off alone, by the GM: the number of their group. */
-const apart = async (actor: string) => (must(await world.gm.db.rpc('choose_party_group', { actor })) as { group_number: number }).group_number;
 const card = async (person: Person = world.playerA) => (must(await person.db.rpc('place_card_for_players', { campaign: world.campaignId })) as Row[]).map((r) => [r.kind, r.name]);
 const ARRIVED = [['here', 'The Low Sluice']];
 const OPEN = [['area', 'The Black Marsh'], ['here', 'The Low Sluice'], ['trail', 'The Black Marsh']];
@@ -56,7 +53,7 @@ describe("the players' reads of a place, in the database", () => {
   });
 
   it('keeps its inner functions to itself, and the list of the places visited to those signed in', async () => {
-    const inner = ['clear_group_record', 'encounter_marks', 'group_visits', 'place_number', 'place_shown', 'put_group_record_aside', 'regroup_record'];
+    const inner = ['encounter_marks', 'group_visits', 'place_number', 'place_shown'];
     const rights = JSON.parse(
       runSql(
         sqlTarget(),
@@ -107,33 +104,14 @@ describe("the players' reads of a place, in the database", () => {
     expect(await card()).toEqual(OPEN);
   });
 
-  it("keeps the mark of an earlier group's share to itself", async () => {
-    const share = await insert('knowledge_shares', { group_number: 2, pack_id: pack, entry_id: 'sluice', section_at: 0, shared: true, heading: 'The sluice gate', body: 'It sticks.' });
-    const write = async (values: Row) => (await world.gm.db.from('knowledge_shares').update(values).eq('id', share).select('id')).error?.message;
-    expect(await write({ undone: true, replaced_at: new Date().toISOString() })).toBe("That can't be changed.");
-    // Ash takes number 2: the share is an earlier group's, put aside, and stays so.
-    expect(await apart(world.ashId)).toBe(2);
-    expect(must(await world.admin.from('knowledge_shares').select('undone, replaced_at').eq('id', share).single())).toMatchObject({ undone: true, replaced_at: expect.any(String) });
-    expect(await write({ undone: false, replaced_at: null })).toBe("That can't be changed.");
-    expect(await write({ shared: false })).toBe('That group has changed since.');
-    must(await world.gm.db.rpc('join_party_groups', { campaign: world.campaignId, from_group: 2, into_group: 1 }));
-  });
-
-  it('gives a character new in an empty number no record of those who had it', async () => {
-    const at = (await insert('places', { name: 'A dry hollow' })) as string;
+  it('tells no number of a place whose entry is gone from its pack', async () => {
     const now = await trip();
     await visit(region, now);
-    await visit(at, now);
-    const party = async () => (must(await world.playerB.db.rpc('visited_place_names', { campaign: world.campaignId })) as Row[]).filter((r) => r.group_number === 1).map((r) => r.place_name).sort();
-    expect(await party()).toEqual(['A dry hollow', 'The Low Sluice']);
-    // Ash and Wren set off, each alone, and leave the party's number empty; Player B's new character starts in it.
-    await apart(world.ashId);
-    await apart(world.wrenId);
-    expect(await party()).toEqual([]);
-    const moss = await insert('actors', { kind: 'pc', owner_type: 'user', owner_user_id: world.playerB.id, name: 'Moss of the Eel Weir', approval: 'approved', hp_current: 4, hp_max: 4 });
-    expect(must(await world.admin.from('party_group_members').select('group_number').eq('actor_id', moss).single())).toEqual({ group_number: 1 });
-    expect(await party()).toEqual(['A dry hollow']);
-    for (const from of [2, 3]) must(await world.gm.db.rpc('join_party_groups', { campaign: world.campaignId, from_group: from, into_group: 1 }));
+    await visit(await place('lost-lock', 'The Lost Lock'), now);
+    const numbers = (must(await world.playerA.db.rpc('visited_place_names', { campaign: world.campaignId })) as Row[]).map((r) => [r.place_name, r.place_number]);
+    expect(numbers).toEqual([['The Low Sluice', '7'], ['The Lost Lock', null]]);
+    const here = (must(await world.playerA.db.rpc('place_card_for_players', { campaign: world.campaignId })) as Row[]).find((r) => r.kind === 'here');
+    expect(here).toMatchObject({ name: 'The Lost Lock', key: '' });
   });
 
   it('answers three hundred places visited in one region in good time', async () => {
