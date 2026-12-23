@@ -163,7 +163,7 @@ One pure module in characters, with one entry: **a character's values and the la
 - **⋯ on the Player tab** gets Print, under Edit and Your characters (101-3, 101-P1).
 - **⋯ on a character's page in the GM's view** gets Print, under Edit (101-4). It is there for every character that the GM can open, a dead one too.
 - The row is left out when no layout of the campaign's packs has `printed` (reading 2).
-- When two packs have one, a supplement's sheet wins over its setting's, as its layout does today.
+- When more than one pack of the campaign has a sheet, the setting's own is used, and a supplement's only when the setting has none (Claude's).
 - It waits for #1833 (the new page) and #1844 (⋯ and Edit). Today's page gets no Print row, because it goes away.
 
 ### PRS7: the private setting packs
