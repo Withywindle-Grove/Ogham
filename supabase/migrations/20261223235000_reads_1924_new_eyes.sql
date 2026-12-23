@@ -452,12 +452,16 @@ language sql stable security definer set search_path = '' as $$
     cross join lateral private.place_chain(v.pack_id, v.pack_entry_id) c
     where v.format_version is not null
   ),
+  -- The visit each group is on now, if any: an old piece counts on that one alone.
+  now_at as materialized (
+    select g.group_number, (private.current_group_place(visited_place_names.campaign, g.group_number)).id as visit
+    from (select distinct v.group_number from visited v) g
+  ),
   -- The places above whose names the group may know: those above a place shown to it, or shown to it themselves. Named
   -- once each, however many places sit in them.
   shown as materialized (
     select v.group_number, v.at from visited v
-    join (select g.group_number, (private.current_group_place(visited_place_names.campaign, g.group_number)).id as visit
-      from (select distinct o.group_number from visited o) g) n on n.group_number = v.group_number
+    join now_at n on n.group_number = v.group_number
     where v.format_version is not null and private.place_shown(visited_place_names.campaign, v.group_number, v.place_id, n.visit)
   ),
   known as materialized (

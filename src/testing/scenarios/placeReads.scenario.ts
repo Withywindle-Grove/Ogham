@@ -227,8 +227,9 @@ export const scenarios: Scenario[] = [
 
       // A new group takes the number, and comes to the gate for the first time. (The encounter check of the last place
       // shown still goes by the number's older visits, as before #1924: not asked here.)
+      // The split itself writes a visit to nowhere, dated now, so this arrival is dated after it.
       expect(await apart(ctx, h), `the same number (${ctx.side})`).toBe(other);
-      await arrive(ctx, gate, { group_number: other });
+      await ctx.build.visit(gate, { group_number: other, created_at: new Date(Date.now() + 60_000).toISOString() });
       const [kinds, rules, , above] = await now();
       expect([kinds, rules, above], `the new group at the gate (${ctx.side})`).toEqual([['here'], 0, []]);
     },
