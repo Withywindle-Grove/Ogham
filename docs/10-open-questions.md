@@ -9,6 +9,10 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 **Rest in a settlement** (`specs/town-settlement.md`, SM12; ts-61)
 - ⚑ What interrupts the waking hours of a full day of rest in a settlement (a visit, a custom action, an encounter). The order is ruled: a day of rest, a full sleep, healed on waking (ts-62). The process flow comes before any screen.
 
+**Print a character** (`specs/print-sheets.md`, PRS3 and PRS6)
+- ⚑ May players read the empty pages of a setting's printed sheet from the private pack? An exception to 2026-11-22 (a player never reads a pack's picture). Without it only the GM can print. Claude's advice: yes, every other picture stays closed (`specs/print-sheets.md`, PRS3; #1977).
+- ⚑ The GM's ⋯ menu with Print alone (101-4, redrawn 2026-12-23): Francis has not approved it.
+
 **Icons** (`06`, Components, Rule book)
 - ⚑ **Another icon for the Log.** The open book now means "opens the rule" in the whole app (Francis, 2026-12-22 16:26 UTC; `06`, Components, Rule book), and the Log has the same icon. Needs a picture with a few icons to pick from.
 

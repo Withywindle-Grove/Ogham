@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 101, print a character on the setting’s own sheet. Francis, 2026-12-23; phone by Claude 2026-12-23.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on pages 90 and 93. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .wide img { width:var(--device-tablet-w); border-radius:0; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  h3 { font-size:var(--text-16); margin:var(--space-5) 0 var(--space-1); color:#fff; }
+  .note a { color:#6B2A20; }
+</style>
+</head>
+<body>
+<h1>Page 101: print a character on the setting’s own sheet</h1>
+<div class="note"><p><b>What this is.</b> A character printed on the setting’s own sheet. The rulings: <code>docs/design/rulings/print-sheets-2026-12-23.md</code>. The spec: <code>docs/specs/print-sheets.md</code>.</p>
+<ul>
+<li><b>The sheet is invented.</b> A real one is its publisher’s work and never comes into this repository. Francis approved the look on two real sheets.</li>
+<li><b>The page behind the menu and the pop-up</b> is page 99’s (99-P1, 99-P27, 99-G1) and does not change.</li>
+<li><b>The paper has no dark form.</b> It is white in both themes.</li>
+<li><b>Letters on the paper:</b> 8 points or more.</li>
+<li><b>The numbers on the paper</b> are not those of the tab behind it: the two drawings are separate. In the app they are the same.</li>
+<li><b>101-4:</b> Print alone. If the menu has other rows when it is built, they stay, and Print is the last.</li>
+<li><b>Not drawn:</b> 1024 px, an upright tablet, the PC, the GM’s menu on a phone, a pop-up with three pages. Not checked: WebKit, a real iPad, a real printer.</li>
+</ul></div>
+<div class="note"><p><b>Critique, 2026-12-23</b> (Impeccable’s ten heuristics, by eye, 0 to 4 each): 33 of 40. Lost: status 1, error prevention 2, efficiency 1, help 2, recognition 1.</p>
+<ol>
+<li>The GM’s pop-up does not say that the paper shows only what the player knows. Claude’s advice: add one line, “The sheet shows what Sam knows.”</li>
+<li>The words on the small pages cannot be read in the pop-up. Claude’s advice: leave it. The device’s own preview shows the page large.</li>
+</ol>
+<p><b>Phone audit, 2026-12-23,</b> by eye on the frames: every button is 44 px or more, no words are cut at 375 px, the pages slide sideways and the next one shows at the edge. Fixed: the words of the wide button stood at its left edge.</p></div>
+<h2>The paper</h2>
+<h3>101-1 · The filled sheet, two pages</h3>
+<p class="cap">The look approved by Francis 2026-12-23 on the real sheets (prs-2); drawn here on an invented one.</p>
+<div class="row" data-frame="101-1"><div class="frame wide"><p class="cap">101-1 · light</p><img loading="lazy" src="png/101-1-1844-light.png" alt="The filled sheet, two pages, light"></div></div>
+<h3>101-2 · Too much for the boxes: smaller letters and an extra page</h3>
+<p class="cap">The rule approved by Francis 2026-12-23 on a real sheet (prs-5); drawn here on an invented one.</p>
+<div class="row" data-frame="101-2"><div class="frame wide"><p class="cap">101-2 · light</p><img loading="lazy" src="png/101-2-2778-light.png" alt="Too much for the boxes: smaller letters and an extra page, light"></div></div>
+<h2>Tablet</h2>
+<h3>101-3 · Print in the player’s ⋯ menu</h3>
+<p class="cap">Approved by Francis 2026-12-23 (prs-3).</p>
+<div class="row" data-frame="101-3"><div class="frame half"><p class="cap">101-3 · light</p><img loading="lazy" src="png/101-3-1180-light.png" alt="Print in the player’s ⋯ menu, light"></div><div class="frame half"><p class="cap">101-3 · dark</p><img loading="lazy" src="png/101-3-1180-dark.png" alt="Print in the player’s ⋯ menu, dark"></div></div>
+<h3>101-4 · Print in the ⋯ menu of the GM’s view</h3>
+<p class="cap">Asked for by Francis (prs-4); redrawn 2026-12-23 with Print alone, waits for his yes.</p>
+<div class="row" data-frame="101-4"><div class="frame half"><p class="cap">101-4 · light</p><img loading="lazy" src="png/101-4-1180-light.png" alt="Print in the ⋯ menu of the GM’s view, light"></div><div class="frame half"><p class="cap">101-4 · dark</p><img loading="lazy" src="png/101-4-1180-dark.png" alt="Print in the ⋯ menu of the GM’s view, dark"></div></div>
+<h3>101-5 · The pop-up with the pages</h3>
+<p class="cap">Approved by Francis 2026-12-23 (prs-3), with the real sheet.</p>
+<div class="row" data-frame="101-5"><div class="frame half"><p class="cap">101-5 · light</p><img loading="lazy" src="png/101-5-1180-light.png" alt="The pop-up with the pages, light"></div><div class="frame half"><p class="cap">101-5 · dark</p><img loading="lazy" src="png/101-5-1180-dark.png" alt="The pop-up with the pages, dark"></div></div>
+<h3>101-6 · The pages are being made</h3>
+<p class="cap">Approved by Francis 2026-12-23, 16:00 UTC (prs-6).</p>
+<div class="row" data-frame="101-6"><div class="frame half"><p class="cap">101-6 · light</p><img loading="lazy" src="png/101-6-1180-light.png" alt="The pages are being made, light"></div><div class="frame half"><p class="cap">101-6 · dark</p><img loading="lazy" src="png/101-6-1180-dark.png" alt="The pages are being made, dark"></div></div>
+<h3>101-7 · The sheet did not load</h3>
+<p class="cap">Approved by Francis 2026-12-23, 16:00 UTC (prs-6).</p>
+<div class="row" data-frame="101-7"><div class="frame half"><p class="cap">101-7 · light</p><img loading="lazy" src="png/101-7-1180-light.png" alt="The sheet did not load, light"></div><div class="frame half"><p class="cap">101-7 · dark</p><img loading="lazy" src="png/101-7-1180-dark.png" alt="The sheet did not load, dark"></div></div>
+<h2>Phone</h2>
+<h3>101-P1 · Print in the ⋯ menu</h3>
+<p class="cap">Phone, approved by Claude 2026-12-23.</p>
+<div class="row" data-frame="101-P1"><div class="frame phone"><p class="cap">101-P1 · light</p><img loading="lazy" src="png/101-P1-375-light.png" alt="Print in the ⋯ menu, light"></div><div class="frame phone"><p class="cap">101-P1 · dark</p><img loading="lazy" src="png/101-P1-375-dark.png" alt="Print in the ⋯ menu, dark"></div></div>
+<h3>101-P2 · The pop-up with the pages</h3>
+<p class="cap">Phone, approved by Claude 2026-12-23.</p>
+<div class="row" data-frame="101-P2"><div class="frame phone"><p class="cap">101-P2 · light</p><img loading="lazy" src="png/101-P2-375-light.png" alt="The pop-up with the pages, light"></div><div class="frame phone"><p class="cap">101-P2 · dark</p><img loading="lazy" src="png/101-P2-375-dark.png" alt="The pop-up with the pages, dark"></div></div>
+<h3>101-P3 · The pages are being made</h3>
+<p class="cap">Phone, approved by Claude 2026-12-23.</p>
+<div class="row" data-frame="101-P3"><div class="frame phone"><p class="cap">101-P3 · light</p><img loading="lazy" src="png/101-P3-375-light.png" alt="The pages are being made, light"></div><div class="frame phone"><p class="cap">101-P3 · dark</p><img loading="lazy" src="png/101-P3-375-dark.png" alt="The pages are being made, dark"></div></div>
+<h3>101-P4 · The sheet did not load</h3>
+<p class="cap">Phone, approved by Claude 2026-12-23.</p>
+<div class="row" data-frame="101-P4"><div class="frame phone"><p class="cap">101-P4 · light</p><img loading="lazy" src="png/101-P4-375-light.png" alt="The sheet did not load, light"></div><div class="frame phone"><p class="cap">101-P4 · dark</p><img loading="lazy" src="png/101-P4-375-dark.png" alt="The sheet did not load, dark"></div></div>
+</body>
+</html>
