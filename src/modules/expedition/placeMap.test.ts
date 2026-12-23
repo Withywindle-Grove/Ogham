@@ -331,6 +331,9 @@ describe('a map or a picture with no title of its own is named as players read t
   // then the plain words. A link's words stay and its code goes, wherever the name came from.
   it.each([
     ['its title, whatever the place is called', 'The harbour chart', vault, 'The harbour chart'],
+    ["the players' name where the title is only the place's own name", "[[location:sunken-vault|Lantern Warden's vault]]", vault, 'An old cellar'],
+    ["that title where players have no other name", 'The bog camp', { name: 'The bog camp', playersName: '' }, 'The bog camp'],
+    ['no part of a mark that is not whole', '', { name: 'The mill [[location:sunken-vault', playersName: '' }, 'The mill'],
     ["the players' name before the place's own", '', vault, 'An old cellar'],
     ["the place's own name where players have no other", ' ', { name: 'The bog camp', playersName: '' }, 'The bog camp'],
     ["a link's words, not its code", '', { name: 'Below [[location:sunken-vault|the mill]]', playersName: '' }, 'Below the mill'],
@@ -385,6 +388,14 @@ describe('a map or a picture with no title of its own is named as players read t
     expect(await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place, title: '', image })).toMatchObject({ ok: false });
     expect(await runCommand(registry, world.db, gm, addPlacePicture, { campaignId: campaign, place, image })).toMatchObject({ ok: false });
     expect(world.tables.assets).toHaveLength(0);
+  });
+
+  // Purpose: someone the database shows no place to (only the GM reads places) is refused as not allowed, not told to
+  // try again (supabase/tests/commands.test.ts asks this of the real database).
+  it('a place that gives no row is a refusal', async () => {
+    const place = { id: 'p-unseen', name: 'Vault' } as Place;
+    expect(await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place, title: 'A chart', image })).toMatchObject({ ok: false, reason: 'not-allowed' });
+    expect(await runCommand(registry, world.db, gm, addPlacePicture, { campaignId: campaign, place, image })).toMatchObject({ ok: false, reason: 'not-allowed' });
   });
 });
 

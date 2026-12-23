@@ -8,6 +8,7 @@
 //   Twin classes of the same name in two attached packs, each pack with an XP table of the same id but of different
 //   lengths: each class reads its own pack's table, whichever pack wins the stack.
 //   Two tracks (the `classes` list holds one entry per class): each class gets its own minimum from its own table.
+//   A table an Update renamed is found by the old id the class still names.
 //   The table is read as the campaign plays it: another pack's patch, its own byOption, and an option switching it off.
 import { describe, expect, it } from 'vitest';
 import { settingInPlay } from '../library/settingInPlay.ts';
@@ -96,6 +97,18 @@ describe('classXpTable', () => {
   // Purpose: a class whose own pack lacks its table reads the pack below it.
   it('a class whose own pack has no table of its id reads the pack’s below it', () => {
     expect(minimum('reed-singer', 2)).toBe(1250);
+  });
+
+  // Purpose (#1985): an Update renamed the table and the class still names it by its old id; the character made at level 3
+  // starts with the table's figure, not 0. A copy in the pack below, under the old id, doesn't come before it.
+  it('a table renamed since the class was written is found by its old id, in the class’s own pack first', () => {
+    const renamed = settingInPlay(packs, [
+      entry('mire-zine', 'class', 'lantern-warden', { name: 'Lantern Warden', xpTableId: 'warden-xp' }),
+      entry('mire-zine', 'xpTable', 'warden-steps', { ...table(0, 1700, 3400), replaces: ['warden-xp'] }),
+      entry('fen-book', 'xpTable', 'warden-xp', table(0, 100, 200)),
+    ], {});
+    const warden = renamed.all.find((e) => e.kind === 'class')!;
+    expect(startingXp(3, classXpTable(warden, renamed.xpTables ?? [], renamed.packs))).toBe(3400);
   });
 
   // Purpose: a pack above the class's own never supplies its table, even when it is the only one that has it.

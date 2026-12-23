@@ -201,7 +201,8 @@ describe("a pack's map tied to its places with no tap", () => {
     world.tables.assets.push({ id: 'asset-old', campaign_id: campaign, kind: 'map', name: harbour.name, visibility: 'gm' });
     world.tables.events.push({ id: 'ev-old', campaign_id: campaign, type: addPlaceMap.name, target_table: 'assets', target_id: 'asset-old', seq: 1 });
     failTies({ n: 2 });
-    const untitled = () => tiePackMap(registry, world.db, gm, campaign, harbour, '', PACKED);
+    // A pack's map with no title comes with its id in the title's place (packMaps.ts).
+    const untitled = () => tiePackMap(registry, world.db, gm, campaign, harbour, chart.id, PACKED);
     expect((await untitled()).ok).toBe(false);
     const made = maps().filter((a) => a.id !== 'asset-old');
     expect(made.map((a) => a.name)).toEqual(['The quiet bay']);

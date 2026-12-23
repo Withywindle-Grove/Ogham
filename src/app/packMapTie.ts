@@ -18,8 +18,9 @@
 // second time from the place as it stands now (its version, or a tie another device made meanwhile). Another device's
 // copy, left untied part-way, is found the same way. Still open: two devices making their copies in the same second.
 import { runCommand, failed, ok, type CommandRegistry, type CommandResult, type CurrentUser } from '../core/commands.ts';
+import { splitPackPicturePath } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { addPlaceMap, loadPackPicture, loadPlaceTie, loadPlaceNames, mapCopyName, NO_NAMES, setPlaceMap, untiedMapCopy } from '../modules/expedition/placeMap.ts';
+import { addPlaceMap, loadPackPicture, loadPlaceTie, loadPlaceNames, mapCopyName, setPlaceMap, untiedMapCopy } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 
 /** The pack's picture couldn't be fetched: nothing is added. */
@@ -35,17 +36,18 @@ export function tiePackMap(
   user: CurrentUser,
   campaignId: string,
   place: Pick<Place, 'id' | 'name' | 'version'>,
-  title: string,
+  packTitle: string,
   packed: string,
 ): Promise<CommandResult<string>> {
   const key = `${campaignId}:${packed}`;
   const already = running.get(key);
   if (already) return already;
   const run = (async (): Promise<CommandResult<string>> => {
-    // A copy left part-way is found by the name copies are given now. One stored under a name players may not read (from
-    // before 23 Dec 2026) is left alone: tied and shared, it would show them that name.
-    const names = title.trim() ? NO_NAMES : await loadPlaceNames(db, place.id);
-    let assetId = names ? await untiedMapCopy(db, campaignId, mapCopyName(title, names)) : null;
+    // A map its pack gives no title comes with its id for one (packMaps.ts): no words for a name players may read.
+    const title = packTitle === splitPackPicturePath(packed).name ? '' : packTitle;
+    // A copy left part-way is found by the name a copy is given now, the one players may read; any other is left alone.
+    const names = await loadPlaceNames(db, place.id);
+    let assetId = names.ok ? await untiedMapCopy(db, campaignId, mapCopyName(title, names.value)) : null;
     if (!assetId) {
       const image = await loadPackPicture(db, packed);
       if (!image) return failed(PACK_PICTURE_UNREAD_WORDS);

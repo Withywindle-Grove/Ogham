@@ -104,4 +104,13 @@ describe("the GM's read of the campaign's characters", () => {
     expect(charactersUsing(['spell/reed-call', 'spell/mud-step'], world!, 'pack-zine')).toEqual(['Wren']);
     expect(charactersUsing(['item/fen-herb-1', 'item/fen-herb-2'], world!, 'pack-zine')).toEqual(['Pell']);
   });
+
+  // Purpose (#1985): the database sends at most 1,000 rows at a time; an item past the first thousand lines counts too.
+  it('counts an item past the first 1,000 lines the campaign holds', async () => {
+    const campaignId = fake.addCampaign('The Ash Barrows', gm);
+    fake.tables.actors.push({ id: 'a-pell', campaign_id: campaignId, kind: 'pc', owner_type: 'user', status: 'active', name: 'Pell', classes: [], race_ref: null, spell_book: [], creation: {}, fields: {}, created_at: '2026-12-01T10:00:00Z' });
+    for (let n = 0; n < 1000; n += 1) fake.tables.inventory_lines.push({ id: `line-${String(n).padStart(4, '0')}`, campaign_id: campaignId, actor_id: null, source_pack_id: null, source_entry_id: null });
+    fake.tables.inventory_lines.push({ id: 'line-9999', campaign_id: campaignId, actor_id: 'a-pell', source_pack_id: 'pack-zine', source_entry_id: 'fen-herb-1' });
+    expect(charactersUsing(['item/fen-herb-1'], (await loadUsesWorld(fake.db, campaignId))!, 'pack-zine')).toEqual(['Pell']);
+  });
 });

@@ -26,9 +26,9 @@ export const addPlacePicture = defineCommand({
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     // Named as players read the place: once shown, the picture's row is theirs to read too (pn-1, rp-11).
     const place = await loadPlaceNames(db, input.place.id);
-    if (!place) return failed("Couldn't save the picture. Try again.");
+    if (!place.ok) return place.reason === 'not-allowed' ? place : failed("Couldn't save the picture. Try again.");
     // A refusal (not the GM) says so; anything else is a plain "try again".
-    const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'place', name: nameForPlayers(place) || 'A place', visibility: 'gm' }).select('id'));
+    const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'place', name: nameForPlayers(place.value) || 'A place', visibility: 'gm' }).select('id'));
     if (!made.ok) return made.reason === 'not-allowed' ? made : failed("Couldn't save the picture. Try again.");
     const assetId = String(made.value.id);
     const upload = await db.storage

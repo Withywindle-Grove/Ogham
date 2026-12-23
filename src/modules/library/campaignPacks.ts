@@ -590,6 +590,7 @@ export const attachPack = defineCommand({
     }
     const [stack, pack] = await Promise.all([loadStack(db, input.campaignId), db.from('packs').select('name, kind, extra_meta, format_version').eq('id', input.packId).maybeSingle()]);
     if (typeof stack === 'string') return failed(stack);
+    if (pack.error) return failed(CHOICES_NOT_KEPT_WORDS);
     if (stack.some((link) => link.packId === input.packId)) return failed(ALREADY_ATTACHED_WORDS);
     // New rules go on top, under any homebrew at the top. Added before the others move, so the log line names them.
     const { priority, shift } = placeNewPack(stack, (pack.data?.kind ?? 'setting') as PackKind);
