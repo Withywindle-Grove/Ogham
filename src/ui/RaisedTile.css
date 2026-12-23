@@ -69,6 +69,10 @@
   color: var(--info);
 }
 
+.raised-tile--accent-icon .raised-tile__icon {
+  color: var(--accent);
+}
+
 /* The whole tile's width, so what the word needs is measured against what it has. A line breaks between words; one word
    wider than the tile at the smallest size breaks, rather than run over the next tile. */
 .raised-tile__word {

@@ -199,7 +199,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.showItemTruth` | simple | GM: the GM can show a magic item's truth | Player A: a player can't show a magic item's truth<br>Outsider: an outsider can't show a magic item's truth |
 | `place.showPiece` | verbose | GM: the GM can show players one piece | Player B: a player can't show a piece |
 | `place.showRow` | verbose | GM: the GM can show players a row of a place's book text | Player A: a player can't show a row of a place's book text |
-| `placeKnowledge.eye` | simple | GM: the GM can share a section of a place's knowledge with a group | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
+| `placeKnowledge.share` | simple | GM: the GM can share a section of a place's knowledge | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
 | `placeRule.eye` | simple | GM: the GM can open or close a place's rule to players | Player A: a player can't open a place's rule<br>Outsider: an outsider can't open a place's rule |
 | `placeRule.inForce` | simple | GM: the GM can switch a place's own check off | Player B: a player can't switch a place's own check |
 | `plan.clear` | verbose | GM: the GM can clear a group's plan | Player A: a player can't clear their group's plan<br>Outsider: an outsider can't clear a group's plan |
@@ -267,6 +267,11 @@ Every change goes through one of these commands, which checks `can(user, command
 | `time.partOfDay` | simple | GM: the GM can move on to the next part of the day | Player A: a player can't move on to the next part of the day |
 | `time.set` | simple | GM: the GM can correct the time | Player A: a player can't correct the time |
 | `time.start` | simple | GM: the GM can set the start time while the clock has not moved | Player A: a player can't set the start time |
+| `timer.goOn` | verbose | GM: the GM can go on with the timer | Player A: a player can't go on with the timer<br>Outsider: an outsider can't go on with the timer |
+| `timer.pause` | verbose | GM: the GM can pause the timer<br>GM: the GM can pause a vote | Player A: a player can't pause the timer<br>Outsider: an outsider can't pause the timer<br>Player A: a player can't pause a vote<br>Outsider: an outsider can't pause a vote |
+| `timer.setVoteLength` | verbose | GM: the GM can set how long a vote lasts | Player A: a player can't set how long a vote lasts<br>Outsider: an outsider can't set how long a vote lasts |
+| `timer.start` | verbose | GM: the GM can start the timer | Player A: a player can't start the timer<br>Outsider: an outsider can't start the timer |
+| `timer.stop` | verbose | GM: the GM can stop the timer | Player A: a player can't stop the timer<br>Outsider: an outsider can't stop the timer |
 | `town.activeNight` | simple | GM: the GM can switch Active tonight on | Player A: a player can't switch Active tonight on |
 | `town.askFor` | simple | Player A: a player can ask for a thing for their own character | Player B: a player can't ask for a thing for another player's character<br>GM: the GM can't ask for a thing as a player's character<br>Outsider: an outsider can't ask for a thing |
 | `town.hidePiece` | verbose | GM: the GM can hide a piece of a place in town | Player B: a player can't hide a piece of a place in town |

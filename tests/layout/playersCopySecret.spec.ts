@@ -163,8 +163,9 @@ test('the Players’ view shows the picture with the secret door painted over', 
   await expect(dialog.locator('.big-map__painted')).toHaveCount(3);
   await page.screenshot({ path: 'test-results/layout-screens/1593-players-view.png' });
   await dialog.getByRole('switch', { name: 'Players’ view' }).click();
-  // The dark, the grid lines, the doors and the marker lie over the picture: taken away, so only the picture shows.
-  await page.addStyleTag({ content: '.big-map__dim, .big-map__over > rect, .big-map__door, .big-map__room, .big-map__marker { display: none !important; }' });
+  // The dark, the grid lines, the doors, the lines, the numbers and the markers lie over the picture: taken away, so only
+  // the picture shows.
+  await page.addStyleTag({ content: '.big-map__dim, .big-map__over > rect, .big-map__door, .gm-map__marks, .gm-map__marker { display: none !important; }' });
   /** How many red pixels the screen shows of the map. */
   const redShown = async () => {
     const shot = (await map.screenshot()).toString('base64' as never);

@@ -297,7 +297,7 @@ beforeAll(async () => {
         type: 'building',
         playerView: { text: 'Smoke and eel stew.' },
         gm: { notes: 'The keeper fences stolen lanterns.', sections: [{ heading: 'The keeper', text: 'Fences stolen lanterns.' }] },
-        // A section of Knowledge, for placeKnowledge.eye (P4, p4s-2). A rule and a check of its own, for placeRule.eye and placeRule.inForce (dec-7 piece 3).
+        // A section of Knowledge, for placeKnowledge.share (P4, p4s-2). A rule and a check of its own, for placeRule.eye and placeRule.inForce (dec-7 piece 3).
         rules: [{ id: 'slick-piles', name: 'Slick piles', text: 'Footing is poor.' }],
         encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
       };
@@ -864,6 +864,13 @@ beforeAll(async () => {
       const ballot = (player: string, choice: string | null) => ({ vote_id: id, campaign_id: caller.campaignId, player_user_id: player, choice });
       must(await world.admin.from('scene_ballots').insert([ballot(world.playerA.id, 'yay'), ballot(world.playerB.id, null)]).select('id'));
       return { id, campaignId: caller.campaignId };
+    },
+    async freshTimer(state) {
+      // #1666: written as the GM's commands leave it.
+      const { caller } = await this.freshCaller();
+      const clock = { none: {}, running: { ends_at: new Date(Date.now() + 300_000).toISOString() }, paused: { paused_seconds: 90 } }[state];
+      must(await world.admin.from('campaign_timers').insert({ campaign_id: caller.campaignId, ...clock }).select('id'));
+      return caller.campaignId;
     },
     async freshSceneSuggestion() {
       // #1661: Player B's own, sent as the app sends it, so it is with the caller.

@@ -96,6 +96,76 @@
   line-height: var(--line-heading);
 }
 
+/* The headings that fold (102-G1): a hair rule over each, and one under the last. */
+.book-rows__section {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.book-rows__section:last-child {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.book-rows__head {
+  align-items: center;
+}
+
+.book-rows__fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: calc(var(--tap) + var(--space-3));
+  padding: var(--space-2) 0;
+}
+
+.book-rows__fold--tap {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.book-rows__fold--tap:active {
+  background: var(--tint);
+}
+
+/* Nothing under it: no tap, its words in line with the other headings' words. */
+.book-rows__fold--none {
+  padding-inline-start: var(--space-5);
+}
+
+/* The heavy chevron of 102-G1, its box drawn out so that the words stand 24 px from the edge. */
+.book-rows__fold > .icon {
+  flex: none;
+  margin-inline-start: calc(-1 * var(--space-1));
+  stroke-width: calc(var(--line-control) * 1.5);
+}
+
+.book-rows__fold-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.book-rows__shown {
+  flex: none;
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+}
+
+.book-rows__under:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding-block-end: var(--space-4);
+}
+
 .book-rows__aloud {
   margin: 0;
   padding-inline-start: var(--space-4);

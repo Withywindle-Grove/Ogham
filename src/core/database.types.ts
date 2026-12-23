@@ -1016,6 +1016,47 @@ export type Database = {
           },
         ]
       }
+      campaign_timers: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          ends_at: string | null
+          id: string
+          minutes: number
+          paused_seconds: number | null
+          updated_at: string
+          vote_minutes: number
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          minutes?: number
+          paused_seconds?: number | null
+          updated_at?: string
+          vote_minutes?: number
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          minutes?: number
+          paused_seconds?: number | null
+          updated_at?: string
+          vote_minutes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_timers_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: true
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_ticks: {
         Row: {
           campaign_id: string
@@ -4947,6 +4988,7 @@ export type Database = {
           id: string
           line_ids: string[]
           name: string
+          names: string[]
           pack_id: string
           place_id: string | null
           property_ids: string[]
@@ -4961,6 +5003,7 @@ export type Database = {
           id?: string
           line_ids?: string[]
           name: string
+          names?: string[]
           pack_id: string
           place_id?: string | null
           property_ids?: string[]
@@ -4975,6 +5018,7 @@ export type Database = {
           id?: string
           line_ids?: string[]
           name?: string
+          names?: string[]
           pack_id?: string
           place_id?: string | null
           property_ids?: string[]
@@ -6238,9 +6282,11 @@ export type Database = {
           called_by: string | null
           campaign_id: string
           created_at: string
-          ends_at: string
+          ends_at: string | null
           group_number: number
           id: string
+          length_seconds: number
+          paused_seconds: number | null
           result: string | null
           state: string
           undone: boolean
@@ -6250,9 +6296,11 @@ export type Database = {
           called_by?: string | null
           campaign_id: string
           created_at?: string
-          ends_at: string
+          ends_at?: string | null
           group_number?: number
           id?: string
+          length_seconds?: number
+          paused_seconds?: number | null
           result?: string | null
           state?: string
           undone?: boolean
@@ -6262,9 +6310,11 @@ export type Database = {
           called_by?: string | null
           campaign_id?: string
           created_at?: string
-          ends_at?: string
+          ends_at?: string | null
           group_number?: number
           id?: string
+          length_seconds?: number
+          paused_seconds?: number | null
           result?: string | null
           state?: string
           undone?: boolean
@@ -6908,6 +6958,42 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trap_answer_rows: {
+        Row: {
+          campaign_id: string
+          check_result_id: string
+          created_at: string
+          row_id: string
+        }
+        Insert: {
+          campaign_id: string
+          check_result_id: string
+          created_at?: string
+          row_id: string
+        }
+        Update: {
+          campaign_id?: string
+          check_result_id?: string
+          created_at?: string
+          row_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trap_answer_rows_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trap_answer_rows_check_result_id_fkey"
+            columns: ["check_result_id"]
+            isOneToOne: true
+            referencedRelation: "check_results"
             referencedColumns: ["id"]
           },
         ]
@@ -7801,9 +7887,11 @@ export type Database = {
           called_by: string | null
           campaign_id: string
           created_at: string
-          ends_at: string
+          ends_at: string | null
           group_number: number
           id: string
+          length_seconds: number
+          paused_seconds: number | null
           result: string | null
           state: string
           undone: boolean
@@ -7822,9 +7910,11 @@ export type Database = {
           called_by: string | null
           campaign_id: string
           created_at: string
-          ends_at: string
+          ends_at: string | null
           group_number: number
           id: string
+          length_seconds: number
+          paused_seconds: number | null
           result: string | null
           state: string
           undone: boolean
@@ -7867,9 +7957,11 @@ export type Database = {
           called_by: string | null
           campaign_id: string
           created_at: string
-          ends_at: string
+          ends_at: string | null
           group_number: number
           id: string
+          length_seconds: number
+          paused_seconds: number | null
           result: string | null
           state: string
           undone: boolean
@@ -8005,6 +8097,7 @@ export type Database = {
           called_by: string
           ends_at: string
           group_number: number
+          length_seconds: number
           my_choice: string
           result: string
           seconds_left: number
@@ -8012,6 +8105,29 @@ export type Database = {
           vote_id: string
         }[]
       }
+      campaign_timer_now: {
+        Args: { campaign: string }
+        Returns: {
+          ends_at: string
+          minutes: number
+          paused: boolean
+          seconds_left: number
+          vote_minutes: number
+        }[]
+      }
+      go_on_scene_vote: { Args: { vote: string }; Returns: undefined }
+      go_on_timer: { Args: { campaign: string }; Returns: undefined }
+      pause_scene_vote: { Args: { vote: string }; Returns: undefined }
+      pause_timer: { Args: { campaign: string }; Returns: undefined }
+      set_vote_minutes: {
+        Args: { campaign: string; minutes: number }
+        Returns: undefined
+      }
+      start_timer: {
+        Args: { campaign: string; minutes: number }
+        Returns: undefined
+      }
+      stop_timer: { Args: { campaign: string }; Returns: undefined }
       choose_exploration: {
         Args: { place: string; way: string }
         Returns: {
@@ -8042,9 +8158,13 @@ export type Database = {
       visited_place_names: {
         Args: { as_player?: string; campaign: string }
         Returns: {
+          above: Json
+          at: number
           group_number: number
+          kind: string
           place_id: string
           place_name: string
+          place_number: string
         }[]
       }
       scene_place_rows: {

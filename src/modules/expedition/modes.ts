@@ -42,6 +42,8 @@ export interface Step {
   checkAbility: string | null;
   onGoodRest: Record<string, unknown>[];
   onBadRest: { condition: string }[];
+  /** A bad night still gives new spells (07 `newSpellsOnBadRest`, G-317; SB26 of spec scene-build). Absent: it gives none. */
+  newSpellsOnBadRest?: true;
   /** Only while this optional rule is on (07 `option`, WA1: any camp step may carry it); missing or null: always. */
   onlyWithOption?: string | null;
   /** The book's page for the step (07 `source`, G-07); absent when the pack gives none. */
@@ -370,6 +372,7 @@ function readStep(data: Record<string, unknown>, i: number): Step | null {
     checkAbility: text(data.checkAbility),
     onGoodRest: records(data.onGoodRest),
     onBadRest: records(data.onBadRest).flatMap((r) => (text(r.condition) ? [{ condition: r.condition as string }] : [])),
+    ...(data.newSpellsOnBadRest === true ? { newSpellsOnBadRest: true as const } : {}),
     onlyWithOption: optionSpecOf(data),
   };
 }

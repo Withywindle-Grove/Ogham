@@ -151,6 +151,7 @@ import { addPictureCopy, hidePicture, putPictureAway, showPicture, type Pictured
 import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
 import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import { callSceneVote, castSceneBallot, endSceneVote, type SceneVoteRef } from '../modules/expedition/sceneVotes.ts';
+import { goOnTimer, pauseTimer, setVoteLength, startTimer, stopTimer } from '../modules/expedition/timers.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
 import { markFindsSeen } from '../modules/characters/findsSeen.ts';
 import { answerRequest, askRequests, enterRequest, sendRequest, withdrawRequest, type Request } from '../modules/requests/requests.ts';
@@ -255,6 +256,8 @@ export interface CaseWorld {
    * voted. `over`: its time has run out.
    */
   freshSceneVote(over: boolean): Promise<SceneVoteRef>;
+  /** A fresh caller's campaign (its id) whose GM's timer is this: none, running or paused (M9 of the Scene build, #1666). */
+  freshTimer(state: 'none' | 'running' | 'paused'): Promise<string>;
   /** Player B's suggestion to wait until dusk, in a fresh caller's campaign (M8 part 2 of the Scene build, #1661): with the caller, Player A. */
   freshSceneSuggestion(): Promise<{ id: string; campaignId: string; caller: CharacterRef }>;
   /** A note this person just wrote. */
@@ -1614,7 +1617,7 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't open a place's rule", 'playerA', setRuleEye, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, ruleId: 'slick-piles', open: true }; }, false),
   rule("an outsider can't open a place's rule", 'outsider', setRuleEye, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, ruleId: 'slick-piles', open: true }; }, false),
   // The players' place card (P4, p4s-2): the GM's eye on a section of a place's Knowledge.
-  rule('the GM can share a section of a place\'s knowledge with a group', 'gm', setKnowledgeShare, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, group: 1, packId: e.packId, entryId: e.packEntryId, sectionAt: 0, share: true }; }, true),
+  rule('the GM can share a section of a place\'s knowledge', 'gm', setKnowledgeShare, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, group: 1, packId: e.packId, entryId: e.packEntryId, sectionAt: 0, share: true }; }, true),
   rule("a player can't share a section of a place's knowledge", 'playerA', setKnowledgeShare, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, group: 1, packId: e.packId, entryId: e.packEntryId, sectionAt: 0, share: true }; }, false),
   rule("an outsider can't share a section of a place's knowledge", 'outsider', setKnowledgeShare, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, group: 1, packId: e.packId, entryId: e.packEntryId, sectionAt: 0, share: true }; }, false),
   rule("the GM can switch a place's own check off", 'gm', setCheckInForce, async (w) => { const e = await w.freshPackPlace(); return { campaignId: w.campaignId, packId: e.packId, entryId: e.packEntryId, on: false }; }, true),
@@ -1753,6 +1756,34 @@ export const permissionCases: PermissionCase[] = [
   rule("a player's device can end a vote whose time is over", 'playerB', endSceneVote, async (w) => ({ vote: await w.freshSceneVote(true) }), true),
   rule("the GM's device can end a vote whose time is over", 'gm', endSceneVote, async (w) => ({ vote: await w.freshSceneVote(true) }), true),
   rule("an outsider can't end a vote", 'outsider', endSceneVote, async (w) => ({ vote: await w.freshSceneVote(true) }), false),
+  // The GM's timer, a vote's pause and a vote's length (M9 of the Scene build, #1666): the GM alone.
+  rule("the GM can start the timer", 'gm', startTimer, async (w) => ({ campaignId: await w.freshTimer('none'), minutes: 5 }), true),
+  rule("a player can't start the timer", 'playerA', startTimer, async (w) => ({ campaignId: await w.freshTimer('none'), minutes: 5 }), false),
+  rule("an outsider can't start the timer", 'outsider', startTimer, async (w) => ({ campaignId: await w.freshTimer('none'), minutes: 5 }), false),
+  rule("the GM can pause the timer", 'gm', pauseTimer, async (w) => ({ campaignId: await w.freshTimer('running'), vote: null }), true),
+  rule("a player can't pause the timer", 'playerA', pauseTimer, async (w) => ({ campaignId: await w.freshTimer('running'), vote: null }), false),
+  rule("an outsider can't pause the timer", 'outsider', pauseTimer, async (w) => ({ campaignId: await w.freshTimer('running'), vote: null }), false),
+  rule("the GM can pause a vote", 'gm', pauseTimer, async (w) => {
+    const vote = await w.freshSceneVote(false);
+    return { campaignId: vote.campaignId, vote };
+  }, true),
+  rule("a player can't pause a vote", 'playerA', pauseTimer, async (w) => {
+    const vote = await w.freshSceneVote(false);
+    return { campaignId: vote.campaignId, vote };
+  }, false),
+  rule("an outsider can't pause a vote", 'outsider', pauseTimer, async (w) => {
+    const vote = await w.freshSceneVote(false);
+    return { campaignId: vote.campaignId, vote };
+  }, false),
+  rule("the GM can go on with the timer", 'gm', goOnTimer, async (w) => ({ campaignId: await w.freshTimer('paused'), vote: null }), true),
+  rule("a player can't go on with the timer", 'playerA', goOnTimer, async (w) => ({ campaignId: await w.freshTimer('paused'), vote: null }), false),
+  rule("an outsider can't go on with the timer", 'outsider', goOnTimer, async (w) => ({ campaignId: await w.freshTimer('paused'), vote: null }), false),
+  rule("the GM can stop the timer", 'gm', stopTimer, async (w) => ({ campaignId: await w.freshTimer('running') }), true),
+  rule("a player can't stop the timer", 'playerA', stopTimer, async (w) => ({ campaignId: await w.freshTimer('running') }), false),
+  rule("an outsider can't stop the timer", 'outsider', stopTimer, async (w) => ({ campaignId: await w.freshTimer('running') }), false),
+  rule("the GM can set how long a vote lasts", 'gm', setVoteLength, async (w) => ({ campaignId: await w.freshTimer('none'), minutes: 4 }), true),
+  rule("a player can't set how long a vote lasts", 'playerA', setVoteLength, async (w) => ({ campaignId: await w.freshTimer('none'), minutes: 4 }), false),
+  rule("an outsider can't set how long a vote lasts", 'outsider', setVoteLength, async (w) => ({ campaignId: await w.freshTimer('none'), minutes: 4 }), false),
   // A shop's stock for the day (W12): the GM sets a thing in or out, or resets the things with a chance; a player can't.
   rule('the GM can set a thing in stock for the day', 'gm', setStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', itemId: `perm-${crypto.randomUUID()}`, day: 1, answer: 'in' as const }), true),
   rule("a player can't set a thing in stock", 'playerA', setStock, (w) => ({ campaignId: w.campaignId, serviceId: 'perm-shop', itemId: `perm-${crypto.randomUUID()}`, day: 1, answer: 'in' as const }), false),

@@ -23,9 +23,12 @@ import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWor
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
+import { timerRpcs } from './fakeDb/timers.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
+import { groupVisits } from './fakeDb/groupRecord.ts';
+import { placeReads } from './fakeDb/placeReads.ts';
 import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupNights.ts';
 import { ruleHitRpcs } from './fakeDb/ruleHits.ts';
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
@@ -33,7 +36,7 @@ import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } 
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { carryPictures, copyReady, entryPicture, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
-import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
+import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
 type Row = Record<string, unknown>;
@@ -153,9 +156,11 @@ export interface FakeWorld {
     | 'player_notes'
     | 'scene_votes'
     | 'scene_ballots'
+    | 'campaign_timers'
     | 'scene_suggestions'
     | 'scene_suggestions_put_away'
     | 'hook_send_givers'
+    | 'trap_answer_rows'
     | 'hook_send_ends'
     | 'magic_items'
     | 'magic_row_shows'
@@ -292,6 +297,8 @@ export function createFakeDb(): FakeWorld {
     // The GM's reminders and check results (M5 step 6).
     reminders: [],
     check_results: [],
+    // The row of the book's text each trap's answer is about (#1668, …_m1b_1668_trap_told.sql).
+    trap_answer_rows: [],
     // The GM's pins for this session and rows read by hand (M5b step g3).
     table_pins: [],
     table_reads: [],
@@ -380,6 +387,8 @@ export function createFakeDb(): FakeWorld {
     // M8 of the Scene build (…_m8v_1660_votes.sql): a group's votes, and each player's ballot (theirs alone to read).
     scene_votes: [],
     scene_ballots: [],
+    // M9 (…_m9_1666_timers.sql): the GM's timer and the length of a vote, one row a campaign; every member reads it.
+    campaign_timers: [],
     // M8 part 2 (…_m8s_1661_suggestions.sql): the players' suggestions, and who put one away from their own view.
     scene_suggestions: [],
     scene_suggestions_put_away: [],
@@ -449,7 +458,9 @@ export function createFakeDb(): FakeWorld {
   // A live channel: the campaign it watches, what it calls, whose it is, and whether it is the tick table's
   // (public.campaign_ticks, perf P1: every change of the campaign ticks it, whoever may read the change).
   // A watcher of the log (table `events`) is handed the new line as Realtime hands it (`payload.new`; ST2, #1199).
-  const watchers = new Set<{ campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean }>();
+  // `onSignal`: what it calls when a group's signal moves (public.group_place_signals), for a change whose line is the GM's.
+  type Watcher = { campaignId: string; onNew: (payload?: { new: Row }) => void; onSignal?: () => void; me: string | null; ticks: boolean; log: boolean };
+  const watchers = new Set<Watcher>();
   let seq = 0;
   // The next log number: past every line already in the log, so lines a page seeded by hand (the layout page's
   // event-1 to event-5) are never numbered or named twice (the duplicate key event-5 on #741's pictures).
@@ -494,9 +505,10 @@ export function createFakeDb(): FakeWorld {
           : table === 'level_grids' && (flipped('undone') || flipped('replaced'))
             ? after.id
             : null;
-    // M11 (private.hide_copies_of_way): a way hidden again may have its door in a painted copy.
+    // M11 (private.hide_copies_of_way): a way hidden again may have its door in a painted copy, also when its
+    // mark is under an id the way had before a rename (#1822, private.hide_copies_of_renamed_way).
     if (table === 'way_reveals' && before.shown === true && before.undone !== true && (after.undone === true || after.shown !== true))
-      for (const t of tables.level_door_ties) if (t.campaign_id === after.campaign_id && t.pack_id === after.pack_id && (t.ties as Row[]).some((tie) => tie.route === after.route_entry_id)) holdLevelCopies(t.grid_id, null);
+      for (const t of tables.level_door_ties) if (t.campaign_id === after.campaign_id && t.pack_id === after.pack_id && (t.ties as Row[]).some((tie) => tie.route === after.route_entry_id || doorsOfLevels.wasOnce(t.pack_id, tie.route, after.route_entry_id))) holdLevelCopies(t.grid_id, null);
     if (gridId === null || gridId === undefined) return;
     // HO-2: each group's copy of the grid; a move's own group's only.
     holdLevelCopies(gridId, table === 'grid_moves' ? Number(after.group_number) : null);
@@ -653,6 +665,8 @@ export function createFakeDb(): FakeWorld {
             table === 'level_grid_views' ||
             // Like the database (M10 of the Scene build): a plan holds squares, so its lines are the GM's alone.
             table === 'group_plans' ||
+            // Like the database (M9 of the Scene build): what the GM did with a timer is the GM's alone; members read the row.
+            table === 'campaign_timers' ||
             // Like the database (M13 of the Scene build): that a night is open, and whether it is broken, is the GM's alone.
             table === 'group_nights' ||
             // Like the database (M14 of the Scene build): which rule caught whom is the GM's alone, an open rule's too.
@@ -723,6 +737,9 @@ export function createFakeDb(): FakeWorld {
       // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
       // mirrors: private.tick_town_piece_show from 20261115130000_dec_3_w4b_w4c_place_in_town.sql
       if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows' || table === 'place_row_shows')) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
+      // A picture shown, hidden or undone (#1673) moves its group's signal, and only that reaches the players.
+      // mirrors: private.tick_picture_show from 20261223145000_m3_1664_shown_picture.sql
+      if (table === 'picture_shows' && watcher.campaignId === campaignId && watcher.onSignal) queueMicrotask(watcher.onSignal);
     }
   };
   // Like the database: an entry's gmOnly fields (and the list) are kept apart, where players can't read them.
@@ -1123,8 +1140,8 @@ export function createFakeDb(): FakeWorld {
       if (!change.before || (!change.after && !(drop && ['inventory_lines', 'inventory_line_secrets'].includes(String(change.target_table))))) {
         return refused("Making or deleting things can't be undone.");
       }
-      // Like the database's undoable tables: a seen mark (K20) is not among them.
-      if (change.target_table === 'finds_seen') return refused("That can't be undone.");
+      // Like the database's undoable tables: a seen mark (K20) and the GM's timer (M9 of the Scene build) are not among them.
+      if (['finds_seen', 'campaign_timers'].includes(String(change.target_table))) return refused("That can't be undone.");
       if (tables.events.some((e) => e.reverts_event_id === change.id)) return refused('That was already undone.');
       const row = rowOf(change);
       if (!change.after) {
@@ -1528,6 +1545,7 @@ export function createFakeDb(): FakeWorld {
       | 'requests'
       | 'sheet_changes'
       | 'scene_suggestions'
+      | 'campaign_timers'
       | 'travel_groups'
       | 'travel_group_secrets'
       | 'group_lost'
@@ -1930,13 +1948,16 @@ export function createFakeDb(): FakeWorld {
       .filter(({ s }) => s.campaign_id === campaign && s.pack_id === pack && (s.entry_id === entry.pack_entry_id || old.includes(String(s.entry_id))) && s.rule_id === ruleId && s.which === which && !s.undone)
       .sort((a, b) => String(b.s.updated_at ?? '').localeCompare(String(a.s.updated_at ?? '')) || b.at - a.at)[0]?.s;
   };
-  const fakeChain = (pack: unknown, entryId: unknown): Row[] => {
+  // private.place_chain; with `whole`, private.place_chain_whole (#1957): each parent read from the whole entry, the part
+  // the pack keeps for the GM too. Never `whole` for what a player is sent of the places themselves. Blanks around a
+  // parent's id are dropped by both (#2018).
+  const fakeChain = (pack: unknown, entryId: unknown, whole = false): Row[] => {
     const chain: Row[] = [];
     let at = fakeLocationNow(pack, entryId);
     while (at && chain.length < 12 && !chain.includes(at)) {
       chain.push(at);
-      const parent = (at.data as Row | undefined)?.parentId;
-      at = typeof parent === 'string' ? fakeLocationNow(pack, parent) : undefined;
+      const parent = (whole ? wholeEntry(at) : (at.data as Row | undefined))?.parentId;
+      at = typeof parent === 'string' ? fakeLocationNow(pack, parent.trim()) : undefined;
     }
     return chain;
   };
@@ -1949,7 +1970,7 @@ export function createFakeDb(): FakeWorld {
         p.pack_id === pack &&
         entryNow(pack, p.pack_entry_id) === entry.pack_entry_id &&
         !p.undone &&
-        tables.group_places.some((g) => g.place_id === p.id && Number(g.group_number) === group && !g.undone && visitShown(g.id)),
+        placeShown(campaign, group, p.id),
     );
     return plainText(shown ? String(shown.players_name || shown.name) : shownName);
   };
@@ -1964,12 +1985,30 @@ export function createFakeDb(): FakeWorld {
         q.pack_id === pack &&
         !q.undone &&
         q.pack_entry_id !== entry.pack_entry_id &&
-        tables.group_places.some((g) => g.place_id === q.id && Number(g.group_number) === group && !g.undone && visitShown(g.id)) &&
+        placeShown(campaign, group, q.id) &&
         fakeChain(pack, q.pack_entry_id).slice(1).includes(entry),
     );
     const view = ((entry.data ?? {}) as Row).playerView as Row | undefined;
     return inside ? plainText(typeof view?.name === 'string' && view.name.trim() ? view.name.trim().slice(0, 200) : String(entry.name ?? '')) : null;
   };
+  // private.group_read_as: the reader (or the player the GM reads as) has an active character of their own in the group.
+  const readsGroup = (campaign: unknown, group: number, asPlayer: unknown): boolean => {
+    withGroupRows();
+    return activeIn(campaign).some((a) => a.owner_user_id === readerAs(campaign, asPlayer) && groupNumberOf(a.id) === group);
+  };
+  // private.current_group_place: where a group is now, on the expedition under way.
+  const currentVisit = (campaign: unknown, group: number): Row | undefined =>
+    tables.group_places
+      .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && !g.moved_on && tables.expeditions.some((x) => x.id === g.expedition_id && !x.undone && (x.ended_at ?? null) === null))
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+  // What decides the players' reads of a place (#1924, …_reads_1924_new_eyes.sql).
+  const visitsOf = groupVisits(tables);
+  const { placeShown, placeNumber, replacedRule, visitedPlaceNames } = placeReads(tables, { visitShown, visits: visitsOf, chain: fakeChain, entryNow: fakeLocationNow, knownName: fakeKnownEntryName, readsGroup, plain: plainText });
+  // The last place shown to a group, on the expedition under way (mc-39b).
+  const lastShownVisit = (campaign: unknown, group: number): Row | undefined =>
+    visitsOf(campaign, group)
+      .filter((g) => placeShown(campaign, group, g.place_id) && tables.expeditions.some((x) => x.id === g.expedition_id && (x.ended_at ?? null) === null))
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   // The campaign's shares of Knowledge, one for each section: the newest, where one was made under an old id of the place
   // and one under its new id (…_renamed_place_reads_465.sql).
   const newestShares = (campaign: unknown): Row[] => {
@@ -2763,16 +2802,16 @@ export function createFakeDb(): FakeWorld {
       withGroupRows();
       const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
       const rows = groups.flatMap((group) => {
-        const visit = tables.group_places
-          .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && !g.moved_on)
-          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+        const visit = currentVisit(campaign, group);
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
-        if (!visit || !place || !place.pack_id || !visitShown(visit.id)) return [];
+        if (!visit || !place || !place.pack_id || !placeShown(campaign, group, place.id)) return [];
         if (!tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
-        return fakeChain(place.pack_id, place.pack_entry_id).flatMap((entry, depth) => {
+        const chain = fakeChain(place.pack_id, place.pack_entry_id);
+        const replaced = replacedRule(chain);
+        return chain.flatMap((entry, depth) => {
           const rules = Array.isArray((entry.data as Row).rules) ? ((entry.data as Row).rules as Row[]) : [];
           return rules.flatMap((r) => {
-            if (!r || typeof r !== 'object' || !r.id || !r.name) return [];
+            if (!r || typeof r !== 'object' || !r.id || !r.name || replaced(depth, r)) return [];
             const eye = switchOf(campaign, place.pack_id, entry, r.id, 'eye');
             // Never a rule the pack keeps for the GM, whatever a switch says; else open unless the GM closed it.
             if (r.gmOnly === true || (eye && eye.value !== true)) return [];
@@ -2788,13 +2827,11 @@ export function createFakeDb(): FakeWorld {
       withGroupRows();
       const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
       const rows = groups.flatMap((group) => {
-        const visit = tables.group_places
-          .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && visitShown(g.id) && tables.expeditions.some((x) => x.id === g.expedition_id && !x.undone && (x.ended_at ?? null) === null))
-          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+        const visit = lastShownVisit(campaign, group);
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         if (!visit || !place || !place.pack_id) return [];
         const chain = fakeChain(place.pack_id, place.pack_entry_id);
-        const owner = chain.find((e) => (e.data as Row).encounterCheck && typeof (e.data as Row).encounterCheck === 'object');
+        const owner = chain.find((e) => isPlainObject((e.data as Row).encounterCheck));
         if (!owner || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
         const check = (owner.data as Row).encounterCheck as Row;
         // G-27 piece B (dg-3; mirrors 20261128141000_dec5_b_none_for_players.sql): a "none" that is `true` stands in,
@@ -2821,8 +2858,12 @@ export function createFakeDb(): FakeWorld {
       const section = sections[Number(section_at)];
       if (!section || typeof section !== 'object') return plain("That section isn't in that place's knowledge.");
       const clock = Number(tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
-      // The section's row by any id the place had, the newest (…_renamed_place_reads_465.sql).
-      const row = newestShares(campaign).find((k) => Number(k.group_number) === Number(group_no) && k.pack_id === pack && entryNow(pack, k.entry_id) === entry.pack_entry_id && Number(k.section_at) === Number(section_at));
+      // The section's rows, of any group and by any id the place had, the newest first; and the open one, if any: one eye
+      // for the campaign (…_reads_1924_new_eyes.sql).
+      const newestFirst = (a: Row, b: Row) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? ''));
+      const mine = tables.knowledge_shares.filter((k) => k.campaign_id === campaign && !k.undone && k.pack_id === pack && entryNow(pack, k.entry_id) === entry.pack_entry_id && Number(k.section_at) === Number(section_at)).sort(newestFirst);
+      const openNow = newestShares(campaign).filter((k) => mine.includes(k) && k.shared === true).sort(newestFirst)[0];
+      const row = openNow ?? mine[0];
       if (!row) {
         if (share !== true) return { data: null, error: null };
         const made: Row = { id: newId('knowledge-share'), campaign_id: campaign, group_number: Number(group_no), pack_id: pack, entry_id: entry.pack_entry_id, section_at: Number(section_at), heading: String(section.heading ?? ''), body: section.text ?? null, shared: true, shared_clock: clock, place_name: String(entry.name ?? ''), undone: false, updated_at: new Date(Date.now() + nextId).toISOString() };
@@ -2830,21 +2871,22 @@ export function createFakeDb(): FakeWorld {
         log('knowledge_shares', null, structuredClone(made), tag);
         return copy(made);
       }
-      if (row.shared !== (share === true)) changeRow('knowledge_shares', row, { ...(share === true ? { shared: true, shared_clock: clock } : { shared: false }), updated_at: new Date(Date.now() + nextId).toISOString() }, tag);
+      const updated_at = new Date(Date.now() + nextId).toISOString();
+      if (share === true && !openNow) changeRow('knowledge_shares', row, { shared: true, shared_clock: clock, updated_at }, tag);
+      if (share !== true) for (const open of mine.filter((k) => k.shared === true)) changeRow('knowledge_shares', open, { shared: false, updated_at }, tag);
       return copy(row);
     },
     place_card_for_players: ({ campaign, as_player }) => {
       withGroupRows();
       const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
       const rows = groups.flatMap((group) => {
-        const visit = tables.group_places
-          .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && !g.moved_on)
-          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+        const visit = currentVisit(campaign, group);
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         // A detached pack's place sends nothing (local review of the P4 fixes, 1).
-        if (!visit || !place || !visitShown(visit.id) || (place.pack_id && !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id))) return [];
-        const out: Row[] = [{ group_number: group, kind: 'here', at: 0, place_id: place.id, key: String(place.pack_key ?? ''), name: plainText(String(place.players_name || place.name)) }];
-        if (!place.pack_id) return out;
+        if (!visit || !place || (place.pack_id && !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id))) return [];
+        const out: Row[] = [{ group_number: group, kind: 'here', at: 0, place_id: place.id, key: placeNumber(place) ?? '', name: plainText(String(place.players_name || place.name)) }];
+        // On arrival the name and number alone (pts-15); the rest once something of the place is shown.
+        if (!place.pack_id || !placeShown(campaign, group, place.id)) return out;
         const above = fakeChain(place.pack_id, place.pack_entry_id).slice(1);
         const names = above.map((entry) => fakeKnownEntryName(campaign, group, place.pack_id, entry));
         const trail = names.filter((n): n is string => !!n).reverse();
@@ -2855,12 +2897,13 @@ export function createFakeDb(): FakeWorld {
           const known = tables.places.filter(
             (q) =>
               q.campaign_id === campaign && !q.undone && q.pack_id === place.pack_id && String(q.pack_parent_id ?? '') === parent && q.id !== place.id && q.pack_entry_id !== place.pack_entry_id &&
-              tables.group_places.some((g) => g.place_id === q.id && Number(g.group_number) === group && !g.undone && !tables.expeditions.some((x) => x.id === g.expedition_id && x.undone) && visitShown(g.id)),
+              placeShown(campaign, group, q.id),
           );
-          known.sort((a, b) => String(a.pack_key ?? '').length - String(b.pack_key ?? '').length || String(a.pack_key ?? '').localeCompare(String(b.pack_key ?? '')));
+          const keyOf = (q: Row) => placeNumber(q) ?? '';
+          known.sort((a, b) => keyOf(a).length - keyOf(b).length || keyOf(a).localeCompare(keyOf(b)));
           // Each with the first piece the group was shown there (ppf-4), never a picture.
           const lineOf = (q: Row) => {
-            const visits = new Set(tables.group_places.filter((g) => g.place_id === q.id && Number(g.group_number) === group && !g.undone && !tables.expeditions.some((x) => x.id === g.expedition_id && x.undone)).map((g) => g.id));
+            const visits = new Set(visitsOf(campaign, group, q.id).map((g) => g.id));
             const first = tables.piece_shows
               .filter((sh) => visits.has(sh.group_place_id) && sh.shown === true && !sh.undone)
               .sort((a, b) => String(a.shown_at).localeCompare(String(b.shown_at)))
@@ -2868,7 +2911,7 @@ export function createFakeDb(): FakeWorld {
               .find(Boolean);
             return first ? plainText(String(first.body)) : '';
           };
-          known.forEach((q, i) => out.push({ group_number: group, kind: 'known', at: i + 1, place_id: q.id, key: String(q.pack_key ?? ''), name: plainText(String(q.players_name || q.name)), line: lineOf(q) }));
+          known.forEach((q, i) => out.push({ group_number: group, kind: 'known', at: i + 1, place_id: q.id, key: keyOf(q), name: plainText(String(q.players_name || q.name)), line: lineOf(q) }));
         }
         // The place's own activities, then its Area's (#915, …_sl7_915_place_activities_for_players.sql): the nearest
         // Area above a place that is neither an Area nor a Region; each side only when it is a list with something in it.
@@ -2889,45 +2932,56 @@ export function createFakeDb(): FakeWorld {
         const holder = !own || typeOf(own) === 'area' || typeOf(own) === 'region';
         const activities = { place: listOf(own), area: holder ? null : listOf(chain.slice(1).find((d) => typeOf(d) === 'area')) };
         if (activities.place || activities.area) out.push({ group_number: group, kind: 'activities', at: 0, place_id: place.id, key: null, name: null, line: JSON.stringify(activities) });
-        return out;
+        // In the database's order: by kind, then by place in it.
+        return out.sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || Number(a.at) - Number(b.at));
       });
       return { data: rows, error: null };
     },
     knowledge_for_players: ({ campaign, as_player }) => {
       withGroupRows();
       const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
-      const rows = groups.flatMap((group) => {
-        const visit = tables.group_places
-          .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && !g.moved_on)
-          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
-        const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
-        if (!visit || !place || !place.pack_id || !visitShown(visit.id)) return [];
-        const chain = fakeChain(place.pack_id, place.pack_entry_id).map((e) => e.pack_entry_id);
+      const placeOf = (group: number): Row | undefined => {
+        const visit = currentVisit(campaign, group);
+        return visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
+      };
+      // Whether a group's place holds a section: its own, one of a place it sits in, or of another place of its Area;
+      // never from a pack no longer attached. By the ids the entries have now (…_renamed_place_reads_465.sql).
+      const holds = (place: Row | undefined, k: Row): boolean => {
+        if (!place?.pack_id || k.pack_id !== place.pack_id || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return false;
+        const entry = fakeLocationNow(k.pack_id, k.entry_id);
+        if (!entry) return false;
+        if (fakeChain(place.pack_id, place.pack_entry_id).some((e) => e.pack_entry_id === entry.pack_entry_id)) return true;
         const parent = String(place.pack_parent_id ?? '');
-        const own = plainText(String(place.players_name || place.name));
-        // The places and the shares by the ids their entries have now (…_renamed_place_reads_465.sql).
-        return newestShares(campaign)
-          .filter((k) => Number(k.group_number) === group && k.pack_id === place.pack_id && k.shared === true)
-          .filter((k) => {
-            const entry = fakeLocationNow(k.pack_id, k.entry_id);
-            if (!entry) return false;
-            if (chain.includes(entry.pack_entry_id)) return true;
-            const sitsIn = ((entry.data ?? {}) as Row).parentId;
-            return !!parent && (sitsIn === parent || sitsIn === entryNow(place.pack_id, parent));
-          })
-          .sort((a, b) => Number(a.shared_clock) - Number(b.shared_clock))
-          .map((k) => {
-            const entry = fakeLocationNow(k.pack_id, k.entry_id);
-            const placeName = !entry || entry.pack_entry_id === entryNow(place.pack_id, place.pack_entry_id) ? own : (fakeKnownEntryName(campaign, group, place.pack_id, entry) ?? own);
-            return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : plainDeep(k.body), shared_clock: Number(k.shared_clock) };
-          });
+        const sitsIn = ((entry.data ?? {}) as Row).parentId;
+        return !!parent && (sitsIn === parent || sitsIn === entryNow(place.pack_id, parent));
+      };
+      // Each open section once, whichever group it was shared with, while a group in play is at a place that holds it
+      // (Francis, 2026-12-23: a shared section is everyone's in the campaign).
+      const inPlayAt = [...new Set(activeIn(campaign).map((a) => groupNumberOf(a.id)))].map(placeOf);
+      const sections = new Map<string, Row>();
+      for (const k of newestShares(campaign).filter((s) => s.shared === true)) {
+        const key = [k.pack_id, entryNow(k.pack_id, k.entry_id), k.section_at].join('|');
+        const other = sections.get(key);
+        if (!other || String(k.updated_at ?? '') >= String(other.updated_at ?? '')) sections.set(key, k);
+      }
+      const open = [...sections.values()].filter((k) => inPlayAt.some((place) => holds(place, k))).sort((a, b) => Number(a.shared_clock) - Number(b.shared_clock));
+      const rows = groups.flatMap((group) => {
+        const place = placeOf(group);
+        const own = place ? plainText(String(place.players_name || place.name)) : '';
+        return open.map((k) => {
+          const entry = fakeLocationNow(k.pack_id, k.entry_id)!;
+          const itself = !!place && k.pack_id === place.pack_id && entry.pack_entry_id === entryNow(place.pack_id, place.pack_entry_id);
+          // The place it belongs to, when the group may know its name; else the group's own place where that holds it.
+          const placeName = itself ? own : (fakeKnownEntryName(campaign, group, k.pack_id, entry) ?? (holds(place, k) ? own : ''));
+          return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : plainDeep(k.body), shared_clock: Number(k.shared_clock) };
+        });
       });
       return { data: rows, error: null };
     },
     // The players' map (P5), like …_p5_players_map.sql: for each of the reader's groups, the copy of the map of the last
     // place shown to it on the expedition under way (its own tie, else the copy another place holds for the same pack
     // map, up the place's trail), only while its eye is open.
-    map_for_players: ({ campaign }) => {
+    map_for_players: ({ campaign, as_player }) => {
       withGroupRows();
       const packMap = (packId: unknown, entryId: unknown) => {
         if (!packId || !entryId) return null;
@@ -2940,11 +2994,9 @@ export function createFakeDb(): FakeWorld {
         }
         return null;
       };
-      const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === me()).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
+      const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
       const rows = groups.flatMap((group) => {
-        const visit = tables.group_places
-          .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && visitShown(g.id) && tables.expeditions.some((x) => x.id === g.expedition_id && !x.undone && (x.ended_at ?? null) === null))
-          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+        const visit = lastShownVisit(campaign, group);
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         if (!visit || !place) return [];
         const own = packMap(place.pack_id, place.pack_entry_id);
@@ -2955,7 +3007,18 @@ export function createFakeDb(): FakeWorld {
           : undefined;
         const assetId = place.map_asset_id ?? held?.map_asset_id ?? null;
         const asset = assetId && tables.assets.find((a) => a.id === assetId && a.campaign_id === campaign && a.kind === 'map' && a.visibility === 'all');
-        return asset ? [{ group_number: group, asset_id: asset.id, title: String(asset.name ?? '') }] : [];
+        if (!asset) return [];
+        // As players read the place (pn-1, rp-11): a title that holds a name they may not read gives way to what they call
+        // the place they are at: its own name where it has a players' name, or that of another place with this map that has
+        // one too or was not shown to the group.
+        const trimmed = (value: unknown) => String(value ?? '').trim();
+        const told = tables.places.some(
+          (p) =>
+            p.campaign_id === campaign && !p.undone && (p.map_asset_id === asset.id || p.id === place.id) &&
+            trimmed(p.name) !== '' && trimmed(asset.name).toLowerCase().includes(trimmed(p.name).toLowerCase()) &&
+            (trimmed(p.players_name) !== '' || (p.id !== place.id && !placeShown(campaign, group, p.id))),
+        );
+        return [{ group_number: group, asset_id: asset.id, title: plainText(told ? trimmed(place.players_name) || String(place.name ?? '') : String(asset.name ?? '')) }];
       });
       return { data: rows, error: null };
     },
@@ -3265,6 +3328,18 @@ export function createFakeDb(): FakeWorld {
         for (const watcher of watchers) if (watcher.campaignId === vote.campaign_id && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
       },
     }),
+    // The GM's timer and a vote's pause (M9 of the Scene build), whose event is on the timer's row, never on the vote.
+    ...timerRpcs<Tag>(tables, {
+      newId: () => newId('campaign-timer'),
+      isGm: isGmOf,
+      isMember: isMemberOf,
+      isRetired: (campaign) => tables.campaigns.some((c) => c.id === campaign && c.retired_at),
+      retired: { data: null, error: { message: RETIRED } },
+      repeated,
+      change: (row, patch, tag) => changeRow('campaign_timers', row, patch, tag),
+      logPause: (vote, timer, paused, tag) =>
+        log('campaign_timers', { id: timer.id, campaign_id: timer.campaign_id, paused_seconds: vote.paused_seconds }, { id: timer.id, campaign_id: timer.campaign_id, vote: vote.id, paused_seconds: paused }, tag),
+    }),
     // A player's suggestions (M8 part 2 of the Scene build): sent, passed on and put away; and the read.
     ...sceneSuggestionRpcs<Tag>(tables, {
       me,
@@ -3281,16 +3356,13 @@ export function createFakeDb(): FakeWorld {
       me,
       newId: () => newId('exploration-choice'),
       isGm: isGmOf,
-      readsGroup: (campaign, group, asPlayer) => {
-        withGroupRows();
-        return activeIn(campaign).some((a) => a.owner_user_id === readerAs(campaign, asPlayer) && groupNumberOf(a.id) === group);
-      },
+      readsGroup,
       chain: fakeChain,
       entryNow: fakeLocationNow,
-      plain: plainText,
       logMade: (row, tag) => log('exploration_choices', null, structuredClone(row), tag),
       change: (row, patch, tag) => changeRow('exploration_choices', row, patch, tag),
     }),
+    visited_place_names: ({ campaign, as_player }) => ({ data: visitedPlaceNames(campaign, as_player), error: null }),
     // Each group's open night and its morning (M13 of the Scene build): one call of the built functions too.
     ...groupNightRpcs<Tag>(tables, {
       me,
@@ -4868,6 +4940,7 @@ export function createFakeDb(): FakeWorld {
         created_at: new Date(Date.now() + nextId).toISOString(),
       };
       tables.check_results.push(row);
+      keepTrapRow(tables, row);
       log('check_results', null, structuredClone(row), tag);
       return copy(row);
     },
@@ -5036,7 +5109,8 @@ export function createFakeDb(): FakeWorld {
       return copy(row);
     },
     // Like public.open_way (EB8, …_eb8_805_way_states.sql): the GM opens a way that waits for an event (`onlyAfter`);
-    // refused for another route, or one open already.
+    // refused for another route, or one open already (through a rename, #1822).
+    // mirrors: public.open_way from 20261224034000_ways_1822_renamed_ways.sql
     open_way: ({ campaign, pack, route, label }, tag) => {
       const made = madeBy('way_states', tag);
       if (made) return copy(tables.way_states.find((w) => w.id === made.target_id));
@@ -5046,7 +5120,7 @@ export function createFakeDb(): FakeWorld {
       const whole = said && said.length <= 200 ? routeWholeOf(String(pack), said) : null;
       if (!whole) return plain("That isn't a way of this adventure.");
       if (!isPlainObject(whole.onlyAfter)) return plain("That way doesn't wait to be opened.");
-      if (tables.way_states.some((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && w.state === 'opened' && !w.undone)) return plain('That way is open already.');
+      if (doorsOfLevels.wayStateKept(campaign, pack, said, 'opened')) return plain('That way is open already.');
       return copy(addWayState(campaign, String(pack), said, 'opened', label, tag));
     },
     // Like the database (DM-C, …_dm_c_955_dungeon_maps.sql): a level's grid beside the place's map copy, the GM's; a
@@ -5270,6 +5344,8 @@ export function createFakeDb(): FakeWorld {
       return copy(row);
     },
     // Like public.reveal_way (DT-A; M11): the GM shows a route the pack hides to the players, or hides it again (`shown`).
+    // Hide again changes the newest mark under an old id when none is under the id now (#1822).
+    // mirrors: public.reveal_way from 20261224034000_ways_1822_renamed_ways.sql
     reveal_way: ({ campaign, pack, route, label, shown, sights }, tag) => {
       const made = madeBy('way_reveals', tag);
       if (made) return copy(tables.way_reveals.find((w) => w.id === made.target_id));
@@ -5281,12 +5357,13 @@ export function createFakeDb(): FakeWorld {
       if (!doorsOfLevels.wayHidden(pack, said)) return raised("That way isn't hidden.");
       const showing = shown !== false;
       const named = typeof label === 'string' && label.trim() ? label.trim().slice(0, 200) : null;
-      const standing = tables.way_reveals.find((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && !w.undone);
-      if ((standing?.shown ?? false) === showing) return standing && repeated(tag, standing.id) ? copy(standing) : raised(showing ? 'That way is shown already.' : 'That way is hidden already.');
+      const own = tables.way_reveals.find((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && !w.undone);
+      const standing = own ?? (showing ? undefined : doorsOfLevels.revealOf(campaign, pack, said));
+      if (doorsOfLevels.wayShown(campaign, pack, said) === showing) return standing && repeated(tag, standing.id) ? copy(standing) : raised(showing ? 'That way is shown already.' : 'That way is hidden already.');
       let row = standing;
-      if (row) changeRow('way_reveals', row, { shown: showing, ...(named ? { label: named } : {}) }, tag);
+      if (row) changeRow('way_reveals', row, { shown: showing, ...(named ? { label: named } : {}), updated_at: new Date(Date.now() + nextId).toISOString() }, tag);
       else {
-        row = { id: newId('way-reveal'), campaign_id: campaign, pack_id: pack, route_entry_id: said, label: named, shown: true, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        row = { id: newId('way-reveal'), campaign_id: campaign, pack_id: pack, route_entry_id: said, label: named, shown: true, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date(Date.now() + nextId).toISOString() };
         tables.way_reveals.push(row);
         log('way_reveals', null, structuredClone(row), tag);
       }
@@ -5754,7 +5831,7 @@ export function createFakeDb(): FakeWorld {
         const whole = routeWholeOf(pack, lockRoute);
         if (!pack || !whole) return plain("That isn't a way of this adventure.");
         if (!isPlainObject(whole.locked)) return plain('That way has no lock.');
-        if (!tables.way_states.some((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === lockRoute && w.state === 'open' && !w.undone)) {
+        if (!doorsOfLevels.wayStateKept(campaign, pack, lockRoute, 'open')) {
           addWayState(campaign, pack, lockRoute, 'open', open_label, tag);
         }
       }
@@ -6386,9 +6463,9 @@ export function createFakeDb(): FakeWorld {
           // EB8 (…_eb8_805_way_states.sql; elb-7 A): a route with `onlyAfter` (an object) waits for the GM to open it in
           // this campaign; once opened it is sent even when `hidden` (#805's ⚑ 1, ruled A, …_elb_805_reveal_on_open.sql).
           const waits = isPlainObject(whole.onlyAfter);
-          const opened = waits && tables.way_states.some((ws) => ws.campaign_id === campaign && ws.pack_id === here.pack_id && ws.route_entry_id === r.pack_entry_id && ws.state === 'opened' && !ws.undone);
+          const opened = waits && doorsOfLevels.wayStateKept(campaign, here.pack_id, r.pack_entry_id, 'opened');
           // DT3 (…_dt_a_944_dungeon_turn.sql, way.reveal): a hidden route the GM has shown in this campaign is sent too.
-          const revealed = tables.way_reveals.some((w) => w.campaign_id === campaign && w.pack_id === here.pack_id && w.route_entry_id === r.pack_entry_id && w.shown === true && !w.undone);
+          const revealed = doorsOfLevels.wayShown(campaign, here.pack_id, r.pack_entry_id);
           if (!plainFalse(whole.hidden) && !opened && !revealed) continue;
           const end = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
           const isHere = (named: unknown) => end(named) === here.pack_entry_id || end(named) === entryNow(here.pack_id, here.pack_entry_id);
@@ -7396,7 +7473,7 @@ export function createFakeDb(): FakeWorld {
     const args: Row = reader === null ? { campaign } : { campaign, as_player: reader };
     const parts: Row = {};
     // Perf P3c (…_perf_733_player_reader_parts.sql): the town's shown pieces beside the town.
-    for (const part of ['groups_meeting', 'scene_pieces', 'known_places_campaign', 'scene_town', 'scene_town_here', 'scene_town_pieces', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on', 'encounter_check_for_players', 'group_exploration', 'visited_place_names', 'revealed_words']) {
+    for (const part of ['groups_meeting', 'scene_pieces', 'known_places_campaign', 'scene_town', 'scene_town_here', 'scene_town_pieces', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on', 'encounter_check_for_players', 'group_exploration', 'visited_place_names', 'scene_place_rows', 'revealed_words']) {
       const { data, error } = (await db.rpc(part, part === 'revealed_words' ? { campaign } : args)) as Result;
       if (error) return { data: null, error };
       parts[part] = data ?? [];
@@ -7913,12 +7990,13 @@ export function createFakeDb(): FakeWorld {
     },
     from: fromTable,
     channel: () => {
-      const watcher: { campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean } = { campaignId: '', onNew: () => {}, me: me(), ticks: false, log: false };
+      const watcher: Watcher = { campaignId: '', onNew: () => {}, me: me(), ticks: false, log: false };
       const channel = {
         on(_kind: string, options: { filter?: string; table?: string }, onNew: (payload?: { new: Row }) => void) {
           watcher.campaignId = options.filter?.replace('campaign_id=eq.', '') ?? '';
           watcher.ticks = options.table === 'campaign_ticks';
           watcher.log = options.table === 'events';
+          if (options.table === 'group_place_signals') watcher.onSignal = () => onNew();
           watcher.onNew = onNew;
           return channel;
         },
@@ -8606,7 +8684,7 @@ class Query implements PromiseLike<Result> {
     // So do who gave a hook, and its end (#1728).
     // And a magic item's record and its rows (M2 of the Scene build).
     // And a picture shown, or put away (M3 of the Scene build).
-    if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || SCENE_SUGGESTION_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
+    if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || this.table === 'trap_answer_rows' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || this.table === 'campaign_timers' || SCENE_SUGGESTION_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -8863,6 +8941,7 @@ class Query implements PromiseLike<Result> {
     if (this.table === 'calls_seen') {
       rows = rows.filter((row) => !this.patch && !this.deleting && (this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.player_user_id === this.me())));
     }
+    if (this.table === 'campaign_timers') rows = rows.filter((row) => this.isMember(row.campaign_id));
     if (SCENE_VOTE_TABLES.includes(this.table)) rows = rows.filter((row) => sceneVoteReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (SCENE_SUGGESTION_TABLES.includes(this.table)) rows = rows.filter((row) => sceneSuggestionReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (OWN_ROW_TABLES.includes(this.table) || this.table === 'picture_put_aways') rows = rows.filter((row) => ownRowReadable(this.table, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
@@ -8940,9 +9019,10 @@ class Query implements PromiseLike<Result> {
     }
     if (this.table === 'events') rows = rows.filter((event) => eventReadable(this.tables, event, this.me()));
     // Like the access rules (M5 step 6): members read the public reminders and the revealed check results only, never a trap's answer whose
-    // trap the GM has not shown (#1193).
+    // trap the GM has not shown them (#1193, #1668), and never which row an answer is about.
+    if (this.table === 'trap_answer_rows') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'reminders') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.is_public === true && !row.undone));
-    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone && !hiddenTrap(this.tables, row)));
+    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone && !hiddenTrap(this.tables, row, this.me())));
     // Like the access rules (sf-7a): the GM alone reads a reveal's row (it names the hit); players' words come from revealed_words.
     if (this.table === 'check_reveals') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b): every member reads today's weather.
@@ -9186,7 +9266,7 @@ const LOGGED = [
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits',
-  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'place_moves', 'purses',
+  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',

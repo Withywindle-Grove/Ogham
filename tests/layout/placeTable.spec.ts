@@ -111,8 +111,8 @@ for (const width of [1180, 375] as const) {
   test.describe(`a row's tap (${width} px)`, () => {
     test.use({ viewport: { width, height: 820 }, reducedMotion: 'reduce' });
 
-    // Purpose: a plain row closes the pop-up and says the row, with Undo; a row that names creatures opens the encounter's
-    // first question, Surprise (SB7, "The run"), and its panel then holds the creature and its number.
+    // Purpose: a plain row closes the pop-up and says the row, with Undo; a row that names creatures starts the encounter,
+    // whose first sheet is Surprise (SB7, "The run"), and its panel then holds the creature and its number.
     test('a plain row says itself with Undo, a creature’s row starts the encounter', async ({ page }) => {
       await openCard(page, '1');
       const card = page.getByRole('dialog', { name: 'What rises' });

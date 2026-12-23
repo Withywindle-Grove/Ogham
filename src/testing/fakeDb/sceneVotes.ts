@@ -2,15 +2,18 @@
 // database by src/testing/scenarios/sceneVotes.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.scene_voters from 20261223041000_m8v_1660_votes.sql
 // mirrors: private.finish_scene_vote from 20261223041000_m8v_1660_votes.sql
-// mirrors: public.call_scene_vote from 20261223041000_m8v_1660_votes.sql
+// mirrors: public.call_scene_vote from 20261224030000_m9_1666_timers.sql
 // mirrors: public.cast_scene_ballot from 20261223041000_m8v_1660_votes.sql
-// mirrors: public.end_scene_vote from 20261223041000_m8v_1660_votes.sql
-// mirrors: public.scene_votes_now from 20261223041000_m8v_1660_votes.sql
+// mirrors: public.end_scene_vote from 20261224030000_m9_1666_timers.sql
+// mirrors: public.scene_votes_now from 20261224030000_m9_1666_timers.sql
+import { sceneVoteSeconds, secondsLeft, timeOver } from './timers.ts';
+
 type Row = Record<string, unknown>;
 
 export interface SceneVoteTables {
   scene_votes: Row[];
   scene_ballots: Row[];
+  campaign_timers: Row[];
   actors: Row[];
   members: Row[];
   campaigns: Row[];
@@ -62,7 +65,7 @@ export interface SceneVoteParts<Tag> {
 /** Undo of a call (private.scene_vote_rules): the caller's alone, while the vote is open. Null when it may go on. */
 export function sceneVoteUndoRefusal(vote: Row | undefined, me: unknown): { message: string; code?: string } | null {
   if (!vote || vote.called_by !== me) return { message: "You don't have permission to do that.", code: '42501' };
-  if (vote.state === 'ended' || Date.now() >= Date.parse(String(vote.ends_at))) return { message: 'That vote has ended.' };
+  if (vote.state === 'ended' || timeOver(vote)) return { message: 'That vote has ended.' };
   return vote.undone === true ? { message: "That can't be changed." } : null;
 }
 
@@ -70,7 +73,6 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
   const denied = (message = "You don't have permission to do that."): Result => ({ data: null, error: { message, code: '42501' } });
   const raised = (message: string): Result => ({ data: null, error: { message, code: 'P0001' } });
   const answer = (vote: Row): Result => ({ data: { ...vote }, error: null });
-  const over = (vote: Row) => Date.now() >= Date.parse(String(vote.ends_at));
   const allVoted = (vote: Row) => ballotsOf(tables, vote.id).every((b) => b.choice !== null || !memberOf(tables, b.campaign_id, b.player_user_id));
   const finish = (vote: Row, tag?: Tag) => {
     const given = (choice: string) => ballotsOf(tables, vote.id).filter((b) => b.choice === choice).length;
@@ -90,11 +92,11 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
       const group = groupOf(tables, caller.id);
       const voters = votersOf(tables, campaign, group);
       const open = tables.scene_votes.filter((v) => v.campaign_id === campaign && v.state === 'open' && !v.undone && ballotsOf(tables, v.id).some((b) => voters.includes(String(b.player_user_id))));
-      if (open.some((v) => !over(v))) return raised('A vote is open already.');
+      if (open.some((v) => !timeOver(v))) return raised('A vote is open already.');
       for (const v of open) finish(v);
-      // private.scene_vote_seconds: 3 minutes.
       const at = new Date().toISOString();
-      const vote: Row = { id: parts.newId(), campaign_id: campaign, group_number: group, called_by: parts.me(), ends_at: new Date(Date.now() + 180_000).toISOString(), state: 'open', result: null, undone: false, created_at: at, updated_at: at };
+      const seconds = sceneVoteSeconds(tables, campaign);
+      const vote: Row = { id: parts.newId(), campaign_id: campaign, group_number: group, called_by: parts.me(), ends_at: new Date(Date.now() + seconds * 1000).toISOString(), length_seconds: seconds, paused_seconds: null, state: 'open', result: null, undone: false, created_at: at, updated_at: at };
       tables.scene_votes.push(vote);
       parts.logCall(vote, tag);
       for (const voter of voters) {
@@ -108,7 +110,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
       const vote = tables.scene_votes.find((v) => v.id === id);
       if (!mine || !vote || !memberOf(tables, mine.campaign_id, parts.me())) return denied();
       if (!['yay', 'nay', 'abstain'].includes(String(choice))) return raised('A vote is Yay, Nay or Abstain.');
-      if (vote.undone || vote.state === 'ended' || over(vote)) return raised('That vote has ended.');
+      if (vote.undone || vote.state === 'ended' || timeOver(vote)) return raised('That vote has ended.');
       Object.assign(mine, { choice, updated_at: new Date().toISOString() });
       if (allVoted(vote)) finish(vote);
       return answer(vote);
@@ -117,7 +119,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
       const vote = tables.scene_votes.find((v) => v.id === id);
       if (!vote || !mayRead(vote)) return denied();
       if (vote.undone || vote.state === 'ended') return answer(vote);
-      if (!over(vote)) return raised("The vote isn't over yet.");
+      if (!timeOver(vote)) return raised("The vote isn't over yet.");
       finish(vote, tag);
       return answer(vote);
     },
@@ -131,8 +133,9 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
         state: v.state,
         result: v.result,
         ends_at: v.ends_at,
-        seconds_left: v.state === 'open' ? Math.max(0, Math.ceil((Date.parse(String(v.ends_at)) - Date.now()) / 1000)) : 0,
+        seconds_left: v.state === 'open' ? secondsLeft(v) : 0,
         my_choice: ballotsOf(tables, v.id).find((b) => b.player_user_id === parts.me())?.choice ?? null,
+        length_seconds: v.length_seconds,
       }));
       return { data, error: null };
     },

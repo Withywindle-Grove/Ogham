@@ -1,8 +1,7 @@
-/* The GM's big map on a dungeon level (dungeon-maps DM9; frames 82-2, 82-2 W, 82-2 D, 82-2 K, 82-12 of december/82,
-   redrawn 17 Dec 2026). The map pop-up's dungeon variant: the head's levels and tools, the grid drawn over the
-   picture, the markers, the legend and the foot. */
+/* A dungeon level's map (dungeon-maps DM9; frame 82-6 of december/82): the picture and what is drawn in its own pixels
+   for the GM's map and the players', and the players' map's own head and foot. The GM's: GmDungeonMap.css. */
 
-/* The head: the levels at the left, the icon buttons at the right in line with the map's right edge. */
+/* The head: the levels. */
 .big-map__head {
   display: flex;
   flex-wrap: wrap;
@@ -29,19 +28,6 @@
 .big-map__level[aria-pressed='true'] {
   border-color: var(--selected-edge);
   background: var(--selected);
-}
-
-.big-map__tools {
-  display: flex;
-  gap: var(--space-2);
-  margin-inline-start: auto;
-}
-
-.big-map__tool {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--tap);
 }
 
 /* The frame: the map pop-up's picture frame; a drag on the map moves it, on a marker moves the marker. */
@@ -81,60 +67,32 @@
 }
 
 .big-map__grid {
-  stroke: var(--rule);
+  stroke: color-mix(in srgb, var(--map-mark) 14%, transparent);
   stroke-width: var(--line-hair);
   vector-effect: non-scaling-stroke;
 }
 
 /* What players don't see: dimmed for the GM (DM5, story 33). */
 .big-map__dim {
-  fill: var(--scrim);
+  fill: var(--map-dim);
 }
 
 .big-map__door path {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--map-mark);
   stroke-width: var(--line-strong);
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 
 .big-map__door--open path {
-  stroke: var(--muted);
+  stroke: var(--map-plan-rest);
 }
 
-/* An unfound secret door: dashed, with "S", in the warning colour (DM9). */
+/* An unfound secret door: dashed, in the warning colour (DM9). */
 .big-map__door--secret path {
-  stroke: var(--warning);
+  stroke: var(--map-guide);
   stroke-dasharray: var(--space-1) var(--space-1);
-}
-
-.big-map__secret {
-  fill: var(--warning);
-  font-family: var(--font-body);
-  font-weight: var(--weight-bold);
-}
-
-.big-map__room circle {
-  fill: var(--sheet);
-  stroke: var(--ink);
-  stroke-width: var(--line-control);
-  vector-effect: non-scaling-stroke;
-}
-
-.big-map__room text {
-  fill: var(--ink);
-  font-family: var(--font-heading);
-}
-
-/* The path walked (or, while a marker is dragged, the path it would walk): dashed, in the accent. */
-.big-map__path {
-  stroke: var(--accent);
-  stroke-width: var(--line-selected);
-  stroke-dasharray: var(--space-2) var(--space-1);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
 }
 
 /* A group's marker: a tap's size at any zoom, the accent's disc with the footprints; the second group's numbered. */
@@ -150,18 +108,6 @@
   background: var(--accent);
   color: var(--on-accent);
   box-shadow: var(--shadow-button);
-  cursor: grab;
-  touch-action: none;
-}
-
-.big-map__marker--held {
-  cursor: grabbing;
-  outline: var(--line-selected) solid var(--outline);
-}
-
-/* Held still, then dragged: put down anywhere, no path (82-9). */
-.big-map__marker--placing {
-  outline-style: dashed;
 }
 
 .big-map__marker-number {
@@ -178,36 +124,7 @@
   font-size: var(--text-14);
 }
 
-/* The legend under the map (DM9): words with their marks, quiet. */
-.big-map__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
-.big-map__legend > li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.big-map__legend-dim {
-  display: inline-block;
-  inline-size: var(--space-4);
-  block-size: var(--space-3);
-  background: var(--scrim);
-}
-
-.big-map__legend-secret {
-  color: var(--warning);
-}
-
-/* The foot: the foot line at the left, the caller's slot, then zoom and Fit. */
+/* The foot: the words at the left, then zoom and Fit. */
 .big-map__foot {
   flex-wrap: wrap;
 }
@@ -219,103 +136,12 @@
   min-inline-size: 0;
 }
 
-.big-map__feet,
-.big-map__note {
-  margin: 0;
-}
-
 .big-map__feet {
-  font-weight: var(--weight-bold);
-}
-
-.big-map__feet--past {
-  color: var(--warning);
-}
-
-/* Past the turn's feet the line keeps the foot's size, the sign with it (82-2 W; finding 9 of the PR 972 review). */
-.big-map__feet .warning-line {
-  font-size: inherit;
-}
-
-.big-map__note {
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
-.big-map__slot {
-  display: flex;
-  align-items: center;
-}
-
-/* Key (82-2 K): the built key's rows in a pop-up of their own; its own heading is the pop-up's title. */
-.big-map__key .map-key {
-  inline-size: auto;
-}
-
-.big-map__key .map-key__heading {
-  display: none;
-}
-
-/* A level that keeps no grid yet: one line in the map's place. */
-.big-map__empty {
-  flex: 1;
   margin: 0;
-  padding: var(--space-5);
-  border: var(--line-control) solid var(--control);
-  background: var(--surface);
-  color: var(--muted);
+  font-weight: var(--weight-bold);
 }
 
 /* What players don't see, as they see it (82-2 P, 82-6; #959): the fog, solid. */
 .big-map__dim--dark {
   fill: var(--fog);
-}
-
-/* Reveal (82-4; #959): one row a choice, a rule between rows, the whole row the checkbox's target. */
-.reveal__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.reveal__row + .reveal__row {
-  border-block-start: var(--line-hair) solid var(--rule);
-}
-
-.reveal__check {
-  display: flex;
-  align-items: center;
-  gap: var(--gap);
-  inline-size: 100%;
-  min-block-size: var(--tap);
-  padding-block: var(--space-1);
-  cursor: pointer;
-}
-
-.reveal__check input {
-  flex: none;
-  inline-size: var(--space-5);
-  block-size: var(--space-5);
-  accent-color: var(--accent);
-}
-
-.reveal__words {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-2);
-  min-inline-size: 0;
-  overflow-wrap: break-word;
-}
-
-/* ⓘ at the right, under the list (82-4). */
-.reveal__info {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.reveal__note,
-.reveal__why {
-  color: var(--muted);
-  font-size: var(--text-meta);
 }

@@ -12,9 +12,8 @@
 //   * Region opens the levels the party is in, on Knowledge, its short facts first, its Rules a tab away (#1742; 97-G68;
 //     rgs-1); the eye at each heading shows that piece to the players or hides it (rgs-2); a rule's box in the book's words
 //     opens it on Rules;
-//   * a place made by hand has no Knowledge, no Rules and no foot line: its Region tile says why; its Move on offers
-//     Somewhere else… alone, which opens the picker; with no place yet the card asks "Where are we?" and Move on opens
-//     the picker;
+//   * a place made by hand has no Knowledge, no Rules and no foot line: its Region tile says why; its Move on opens
+//     the picker; with no place yet the card asks "Where are we?" and Move on opens the picker too;
 //   * a place's own tables stand in a Tables card at a spot too, and a tap there opens a table's rows (#1675);
 //   * while an encounter card waits, the page draws no "Waiting for you" and Move on keeps the accent (it waits behind
 //     the "!"; notices-for-the-gm, "Move on");
@@ -36,6 +35,7 @@ import { GM_ONLY_RULE_WHY } from '../modules/expedition/placeRules.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
 import { openRegion, regionTile } from '../testing/regionTile.ts';
+import { TEST_UNITS, travelRow } from '../testing/travel.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
@@ -213,6 +213,7 @@ function page(trip: string, row: GroupPlace | null, opts: { waiting?: number; pa
           checks={[SETTING_CHECK]}
           recent={[]}
           marching={<section aria-label="Marching order">Marching order</section>}
+          units={TEST_UNITS}
           callerNow={noCaller}
           onChanged={onChanged}
         />
@@ -357,7 +358,7 @@ describe('the GM’s place page', () => {
     const { trip, row } = await at('harbour');
     page(trip, row);
     const sheet = within(await openRegion());
-    const eye = () => sheet.findByRole('switch', { name: 'Shown to the party: What everyone knows' });
+    const eye = () => sheet.findByRole('switch', { name: 'Shown to the players: What everyone knows' });
     expect((await eye()).getAttribute('aria-checked')).toBe('false');
     await user.click(await eye());
     await waitFor(async () => expect((await eye()).getAttribute('aria-checked')).toBe('true'));
@@ -430,7 +431,7 @@ describe('the GM’s place page', () => {
     // Until the pack is read, a tap says so; then the sheet opens.
     const sheet = await openRegion();
     expect(within(sheet).getByText('Nobody crosses at slack water.')).toBeTruthy();
-    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the party: What everyone knows' });
+    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the players: What everyone knows' });
     expect(eye.getAttribute('aria-checked')).toBe('true');
     await user.click(eye);
     await waitFor(() => expect(world.tables.knowledge_shares.map((k) => [k.entry_id, k.shared])).toEqual([[HARBOUR.id, false]]));
@@ -438,8 +439,8 @@ describe('the GM’s place page', () => {
 
   // Purpose (frame 2b; pp93-1; #1669; #1671): a place typed by hand has no Knowledge, no Rules, no book's words and no
   // foot line, and its Region tile says why in a pop-up; it no longer lists the setting's check (Checks here went); no
-  // Notes; Move on offers Somewhere else… alone.
-  it('a place made by hand: no Knowledge, Rules, book’s words, Notes, check line or foot; Move on offers Somewhere else… alone, which opens the picker', async () => {
+  // Notes; Move on opens the picker at once: there is no way on to list (#1681).
+  it('a place made by hand: no Knowledge, Rules, book’s words, Notes, check line or foot; Move on opens the picker', async () => {
     const user = userEvent.setup();
     const { trip, row } = await at('typed');
     page(trip, row);
@@ -460,10 +461,8 @@ describe('the GM’s place page', () => {
     // The next tap anywhere closes it, and does nothing else.
     await user.click(screen.getByRole('heading', { name: 'Fenwick Hole', level: 2 }));
     await user.click(screen.getByRole('button', { name: 'Move on' }));
-    const sheet = await screen.findByRole('dialog', { name: /where to\?/ });
-    expect(within(sheet).getByText(/No ways on from here in your packs/)).toBeTruthy();
-    await user.click(within(sheet).getByRole('button', { name: /Somewhere else/ }));
     expect(await screen.findByRole('dialog', { name: 'Where now?' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
   });
 
   // Purpose (#1669): with no place yet the card asks for one, and Move on, the accent, leads to the picker.
@@ -474,7 +473,6 @@ describe('the GM’s place page', () => {
     const moveOn = screen.getByRole('button', { name: 'Move on' });
     expect(moveOn.className).toContain('raised-tile--accent');
     await userEvent.click(moveOn);
-    await userEvent.click(await screen.findByRole('button', { name: /Somewhere else/ }));
     expect(await screen.findByRole('dialog', { name: 'Where are we?' })).toBeTruthy();
   });
 
@@ -1149,11 +1147,11 @@ describe('the trail and reading ahead (SB5)', () => {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: "The party isn't here" })).toBeNull());
     };
     const sheet = within(await openRegion());
-    await user.click(await sheet.findByRole('switch', { name: 'Shown to the party: The new ring' }));
+    await user.click(await sheet.findByRole('switch', { name: 'Shown to the players: The new ring' }));
     await refused();
     expect(world.tables.knowledge_shares).toEqual([]);
-    await user.click(sheet.getByRole('switch', { name: 'Shown to the party: What the cove knows' }));
-    await waitFor(() => expect(sheet.getByRole('switch', { name: 'Shown to the party: What the cove knows' }).getAttribute('aria-checked')).toBe('true'));
+    await user.click(sheet.getByRole('switch', { name: 'Shown to the players: What the cove knows' }));
+    await waitFor(() => expect(sheet.getByRole('switch', { name: 'Shown to the players: What the cove knows' }).getAttribute('aria-checked')).toBe('true'));
     expect(world.tables.knowledge_shares.map((k) => [k.group_number, k.entry_id, k.section_at, k.shared])).toEqual([[1, 'drowned-cove', 0, true]]);
     await user.click(sheet.getByRole('button', { name: 'Rules' }));
     await user.click(await sheet.findByRole('switch', { name: 'Shown to the players: Cold water' }));
@@ -1175,7 +1173,7 @@ describe('the trail and reading ahead (SB5)', () => {
     page(trip, row);
     const sheet = await openRegion();
     expect(within(sheet).getByText('The bar dries at low water.')).toBeTruthy();
-    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the party: What the cove knows' });
+    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the players: What the cove knows' });
     expect(eye.getAttribute('aria-checked')).toBe('true');
     await user.click(eye);
     await waitFor(() => expect(world.tables.knowledge_shares.map((k) => [k.entry_id, k.shared])).toEqual([[COVE.id, false]]));
@@ -1250,7 +1248,7 @@ describe('the trail and reading ahead (SB5)', () => {
   });
 
   /** The cove's page as the Scene holds it: a move, or the log's Undo, reads the party's place again. */
-  function LivePage({ trip, first, between = false, groupLabel = null }: { trip: string; first: GroupPlace; between?: boolean; groupLabel?: string | null }) {
+  function LivePage({ trip, first, between = false, groupLabel = null, units = TEST_UNITS }: { trip: string; first: GroupPlace; between?: boolean; groupLabel?: string | null; units?: typeof TEST_UNITS | null }) {
     const [row, setRow] = useState(first);
     const again = () => void loadGroupPlaces(world.db, campaign, trip).then((rows) => setRow(rows!.get(1)!));
     return (
@@ -1269,6 +1267,7 @@ describe('the trail and reading ahead (SB5)', () => {
             row={row}
             checks={[SETTING_CHECK]}
             recent={[]}
+            units={units}
             callerNow={noCaller}
             onChanged={again}
           />
@@ -1302,6 +1301,55 @@ describe('the trail and reading ahead (SB5)', () => {
     await user.click(screen.getByRole('button', { name: 'Read again' }));
     expect(await screen.findByRole('heading', { name: 'The Anchorage', level: 2 })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back to the Scene' })).toBeNull();
+  });
+
+  // Purpose (#1681, SB10): a way the pack gives no time for moves the party in one tap on its Travel row, with no time.
+  it('a way with no time given moves the party there in one tap, and no time passes', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    world.tables.library_entries.push({ id: 'entry-causeway', pack_id: 'pack-reed', kind: 'route', pack_entry_id: 'causeway', name: 'causeway', data: { id: 'causeway', name: 'causeway', from: ANCHORAGE.id, to: BREAKWATER.id } });
+    const clock = () => [world.tables.campaign_clocks, world.tables.expeditions].map((t) => JSON.stringify(t));
+    const before = clock();
+    const visits = world.tables.group_places.length;
+    render(<LivePage trip={trip} first={row} />);
+    await user.click(await screen.findByRole('button', { name: 'Move on' }));
+    await user.dblClick(await screen.findByRole('button', { name: travelRow('3. The Breakwater', 'no time given') }));
+    const card = await screen.findByRole('region', { name: 'Where the party is' });
+    expect(await within(card).findByRole('heading', { name: '3. The Breakwater', level: 2 })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
+    expect(world.tables.group_places).toHaveLength(visits + 1);
+    expect(clock()).toEqual(before);
+  });
+
+  // Purpose (#1681, hard rule 10): a way with no time to a place this page's own list of the pack lacks moves nobody, and says why.
+  it('a way with no time to a place the page’s list of the pack lacks says why, and nobody moves', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    const visits = world.tables.group_places.length;
+    render(<LivePage trip={trip} first={row} />);
+    // The page's own list is read (its card names the Area); then the pack gains a place, which only Travel's fresh read sees.
+    await readAheadAt(user, /^3 The Breakwater/);
+    await user.click(await screen.findByRole('button', { name: 'Back to the Scene' }));
+    const weir = { id: 'reed-weir', key: '12', name: 'The Reed Weir', type: 'location', parentId: 'drowned-cove', identity: 'Wattle and mud.' };
+    world.tables.library_entries.push(
+      { id: 'entry-reed-weir', pack_id: 'pack-reed', kind: 'location', pack_entry_id: weir.id, name: weir.name, data: weir },
+      { id: 'entry-weir-path', pack_id: 'pack-reed', kind: 'route', pack_entry_id: 'weir-path', name: 'weir-path', data: { id: 'weir-path', name: 'weir-path', from: ANCHORAGE.id, to: weir.id } },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Move on' }));
+    await user.dblClick(await screen.findByRole('button', { name: travelRow('12. The Reed Weir', 'no time given') }));
+    expect(await screen.findByRole('dialog', { name: "That place isn't in an attached pack any more." })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
+    expect(world.tables.group_places).toHaveLength(visits);
+  });
+
+  // Purpose (hard rule 10): with the campaign's time units unread, a way's time can't be said; Move on says so.
+  it('Move on says why when the time units can’t be read', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    render(<LivePage trip={trip} first={row} units={null} />);
+    await user.click(await screen.findByRole('button', { name: 'Move on' }));
+    expect(await screen.findByText(/The campaign's rules can't be read just now/)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
   });
 
   // Purpose (hard rule 10): with no expedition under way Relocate says why in a pop-up and moves nobody.
@@ -1359,6 +1407,7 @@ describe('the trail and reading ahead (SB5)', () => {
             row={moved.row}
             checks={[SETTING_CHECK]}
             recent={[]}
+            units={TEST_UNITS}
             callerNow={noCaller}
             onChanged={vi.fn()}
           />

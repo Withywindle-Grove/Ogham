@@ -89,6 +89,7 @@ import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import type { SceneTopWords } from './SceneBarWords.tsx';
+import { GmNoticesProvider } from './gmNotices.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -631,6 +632,7 @@ export function GmCampaign({
     {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
     <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
       <HeaderFoldProvider fold={fold}>
+      <GmNoticesProvider>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
@@ -858,6 +860,7 @@ export function GmCampaign({
       </div>
     </section>
           </BelowTopRowProvider>
+      </GmNoticesProvider>
       </HeaderFoldProvider>
     </GmMenu>
     </SceneWaitingProvider>

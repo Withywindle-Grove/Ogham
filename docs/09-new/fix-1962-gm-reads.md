@@ -1,0 +1,1 @@
+- 2026-12-23 — [perm] Hidden here reads a place's ways and the places they lead to whole, so a way whose hidden mark the pack keeps for the GM is listed; the words `way.reveal` stores with a shown way stay the readable ones, so a number kept for the GM is on his sheet and never in a record — technical (Claude, #1962)

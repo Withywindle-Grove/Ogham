@@ -84,6 +84,17 @@ export function chanceInN(value: unknown, die: unknown): SkillChance | null {
 /** The low faces that succeed, in words: "1", "1–2". The one writer, so two screens never name different faces (#1891). */
 export const lowFaces = (hits: number) => (hits === 1 ? '1' : `1–${hits}`);
 
+/**
+ * A run of faces the scale does not count: one that doesn't start at 1 where the low faces succeed ("5-6"), or doesn't
+ * end at the die's top where the target or higher does. Its chance can be compared, but written on that scale it would
+ * name the wrong faces (#1958).
+ */
+export function isOtherFaces(value: unknown, scale: SkillScale): boolean {
+  const run = typeof value === 'string' ? /^(\d+)\s*[-–]\s*(\d+)$/.exec(value.trim()) : null;
+  if (!run) return false;
+  return scale.rollMode === 'equal-or-over' ? Number(run[2]) !== plainSides(scale.die) : run[1] !== '1';
+}
+
 /** Which chance is higher: above 0 when `a` is, below 0 when `b` is, 0 when they're the same. */
 export const compareChance = (a: SkillChance, b: SkillChance) => a.hits * b.sides - b.hits * a.sides;
 

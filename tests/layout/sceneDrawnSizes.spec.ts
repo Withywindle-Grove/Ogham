@@ -146,6 +146,22 @@ for (const { name, width, height } of [
       expect(await spaceIn(page.getByRole('dialog'))).toEqual([12, 12, 12, 12]);
     });
 
+    // Purpose: the sheets that open from the place's own words, a creature's and a person's (#1673), and Travel (#1681) have
+    // the Scene's space too.
+    test('the space inside a creature’s sheet, a person’s and Travel', async ({ page }) => {
+      await open(page, `${GM}&check=none&coin=1&bookRows=1`);
+      const drawn = phone ? [16, 16, 16, 28] : [20, 24, 24, 24];
+      await page.locator('.book-rows__stat--tap').first().click();
+      expect(await spaceIn(sheet(page, 'Tide crab'))).toEqual(drawn);
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Open Odo Marsh', exact: true }).click();
+      expect(await spaceIn(sheet(page, 'Odo Marsh'))).toEqual(drawn);
+      await page.keyboard.press('Escape');
+      await tile(page, 'Move on').click();
+      await tile(page, 'Travel').click();
+      expect(await spaceIn(sheet(page, 'Travel'))).toEqual(drawn);
+    });
+
     // Purpose (97-G11, 97-H6): the Encounter sheet's switch, in its title's place, stands the drawn space under the card's
     // top; and "Light which?", asked from the Scene, is that page's pop-up too (#1678 and #1692 joined to #1952).
     test('the space inside the Encounter sheet and Light which?', async ({ page }) => {
