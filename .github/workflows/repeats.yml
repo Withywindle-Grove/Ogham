@@ -3,7 +3,7 @@
 # here each has a machine of its own. How to start it and read it: docs/testing.md, The five runs on GitHub.
 #
 # Started by hand on a pushed branch. scripts/github-repeats.mjs reads the five jobs on that exact commit, by their
-# names. Nothing else waits for this workflow, and it runs the unit tests only: the full check stays in the commit hook.
+# names. Nothing else waits for this workflow, and it runs the unit tests only: it never stands for the full check.
 # A pull request that changes this file runs it too, so the change is tried; such a run never counts as proof (it tests
 # the commit merged with its base).
 name: Repeats

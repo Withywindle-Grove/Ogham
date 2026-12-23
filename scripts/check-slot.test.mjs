@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { TRIAL_LOOP } from './github-check.mjs';
+import { TRIAL_LOOPS } from './github-check.mjs';
 import { REPEATS_LOOP } from './github-repeats.mjs';
 
 const slot = fileURLToPath(new URL('./check-slot.sh', import.meta.url));
@@ -119,9 +119,9 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
   // ticket's merges may owe their repeat runs. A fast-forward runs no hook, so the slot refuses a merge there without
   // --no-ff, on any machine (this one is not a cloud session). Elsewhere a fast-forward goes through, as before.
   it.each([
-    ['the GitHub check trial', TRIAL_LOOP, `${TRIAL_LOOP}-7-lamp`],
-    ['the Scene', REPEATS_LOOP, 'scene-7-lamp'],
-  ].filter(([, loop]) => loop !== null))('refuses a merge without --no-ff in %s, and not elsewhere', { timeout: 60_000 }, (_, ...branches) => {
+    ['the GitHub check trial', 'player-tab', 'player-tab-7-lamp'],
+    ['the Scene', 'scene-build', 'scene-7-lamp'],
+  ].filter(([, loop]) => Object.hasOwn(TRIAL_LOOPS, loop) || loop === REPEATS_LOOP))('refuses a merge without --no-ff in %s, and not elsewhere', { timeout: 60_000 }, (_, ...branches) => {
     const { git, run, log } = withMergeHook('#!/bin/sh\n', { CLAUDE_CODE_REMOTE: '' });
     const start = git('rev-parse', 'HEAD');
     for (const branch of branches) {
