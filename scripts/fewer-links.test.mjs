@@ -63,9 +63,6 @@ function allowed(path, label, opening) {
   if (path.endsWith('GmMentors.tsx') && label === 'Mark a person as a mentor') return 'opens its pop-up (75-D4)';
   // Opens the table a secret roll used: going somewhere.
   if (path.endsWith('RequestCard.tsx') && label.startsWith('{`Open the table:')) return 'goes somewhere';
-  // The GM's place page's trail (rg-1; page 11, approved pg-1, 2026-11-13): each place up it is drawn as a link and a
-  // tap takes the party there, as the old "Part of …" did (dec-7 piece 5b).
-  if (path.endsWith('GmPlacePage.tsx') && label === '{numberedName(p.key, p.name)}') return 'the trail: a place up it, where the party goes';
   // The waiting encounter's card (S8b; page 16 T2, 06-03; the lead's ruling of 2026-11-15, the View button gone): what
   // was rolled is a link that opens its creature's stat block, or the encounter's details, in the pop-up: going
   // somewhere, nothing started.
@@ -162,6 +159,12 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // p45-16 (2026-11-26; page 45, FD3 and FD3b, approved 2026-11-26): the find card's "and N more" goes somewhere
       // (the Pack at the new rows), underlined as a link is, with the row's chevron (fl-1 allows text that goes somewhere).
       ['.find-card__more-words', "the find card's “and N more”, opening the Pack at the new rows (p45-16, FD3b)"],
+      // srp-1 (2026-12-21; page 97, 97-G1 and 97-H2, approved 2026-12-21; #1671): a name the pack marks in a place's book
+      // text is bold and underlined, as the book prints it. Not a control: a tap on it does nothing.
+      ['.book-rows__name', 'a name marked in the book text of a place, bold and underlined, never a tap (srp-1, 97-G1)'],
+      // SB5 (2026-12-21; page 97, 97-G1 and 97-G35, approved 2026-12-21; #1676): each place up the trail over a place's
+      // name is a link that opens the places inside it: going somewhere.
+      ['.place-trail__link', "a place up the trail, opening the places inside it (SB5, 97-G1)"],
     ]);
     const underlined = css.flatMap(([path, text]) =>
       [...text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)]

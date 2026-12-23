@@ -1,0 +1,4 @@
+- 2026-12-23 — [ui] #1675 builds a table's rows (97-G34) alone; "Who slipped?" (97-G33) waits for a command that logs who a rule hit and for a pack field that says what the hit does — neither exists, and the command needs a migration (#1675; the coordinator's split)
+- 2026-12-23 — [ui] A tap on a table's row at a place does one thing: a row that names creatures starts their encounter, a row that leads on opens its table, any other row is logged as rolled by hand for the GM alone, with Undo — the spec says "apply it", and these are what a row can mean today; treasure on a row waits for #1672 to #1674 (#1675)
+- 2026-12-23 — [ui] The tables under Tables open the same pop-up as those in the book's words, no longer a full screen for reading — one table, one look (#1675)
+- 2026-12-23 — [ui] A table that has columns keeps its chips, and a long one Go to number, though 97-G34 draws neither — without them a column can't be picked and a d100 row is slow to find (#1675)

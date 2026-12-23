@@ -62,7 +62,7 @@ import './PersonSheet.css';
 export { CarriesLine, PersonSheetView };
 
 /** The person a piece names ("NPC: <id>"), or null for any other piece. */
-const personIdOf = (piece: Piece): string | null => (piece.kind === 'person' ? (idsInFacts(piece.gm).find((w) => w.kind === 'npc')?.id ?? null) : null);
+export const personIdOf = (piece: Piece): string | null => (piece.kind === 'person' ? (idsInFacts(piece.gm).find((w) => w.kind === 'npc')?.id ?? null) : null);
 
 /** A note as the one-thing sheet's line (page 50: "A lantern on a pole."). */
 const sentence = (note: string | null): string | null => (note ? `${capitalised(note)}${/[.!?]$/.test(note) ? '' : '.'}` : null);

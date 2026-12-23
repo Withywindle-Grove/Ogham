@@ -3,10 +3,10 @@
 // with Mother Sedge on it (`layout.html?as=gm&placePage=wreck&carries=coin|coin-only|coin-messy`; src/testing/
 // layoutHarness.tsx), in a real browser at 1180 × 820, 1440 and 375 px, light and dark. Test pictures under
 // test-results/layout-screens/coin-*.png, to be set beside the frames. Purposes, in plain words:
-//   69-13 B, 74-C3. Her Carries line names her coin and the lump; her sheet lists the coin as a row with its note and the
-//        lump with "Worth about 160 herons".
+//   69-13 B, 74-C3. Her sheet lists the coin as a row with its note and the lump with "Worth about 160 herons". (Her
+//        Carries line on the card is gone with its old rows, #1671.)
 //   74-C1. Her coin sent to the party stash: the toast "Put in the party stash: 240 herons." with Undo, the row gone, focus
-//        on the row after it, her line no longer naming the coin.
+//        on the row after it.
 //   74-C2, 74-P7. Coin that was all she carried, sent to Wren: "Nothing now." under "Carries", focus on the edit row.
 //   74-C3 messy. 999,999 herons with a long note, 0 herons and a long name wrap in their rows.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
@@ -19,14 +19,15 @@ const SIZES = [
   { name: 'pc', width: 1440, height: 900 },
   { name: 'phone', width: 375, height: 812 },
 ] as const;
-const SEDGE = /^A tall woman in a salt-stiff coat/;
+/** Her box on the place card, the door to her sheet (#1671). */
+const SEDGE = /^Open Mother Sedge/;
 const WREN = 'Wren of the Lantern Wardens';
 
 async function open(page: Page, scheme: 'light' | 'dark', carries: string) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&carries=${carries}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.locator('.person-carries')).toBeVisible();
+  await expect(page.getByRole('button', { name: SEDGE })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -50,11 +51,10 @@ for (const size of SIZES) {
     test.describe(`coin a person carries (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      // Purpose: 69-13 B, 74-C3 before, then 74-C1: her line and her sheet name the coin; sent to the stash, the toast
-      // says where with Undo, the row leaves with focus on the next row, and her line stops naming it.
+      // Purpose: 69-13 B, 74-C3 before, then 74-C1: her sheet names the coin; sent to the stash, the toast says where with
+      // Undo, and the row leaves with focus on the next row.
       test('her coin is a row, and leaves her list once sent', async ({ page }) => {
         await open(page, scheme, 'coin');
-        await expect(page.locator('.person-carries')).toHaveText('Carries: Warden’s lantern, Iron key, 240 herons, a string of rings.');
         await page.getByRole('button', { name: SEDGE }).click();
         const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
         await expect(sheet.getByText('In a purse at her belt')).toBeVisible();
@@ -70,14 +70,13 @@ for (const size of SIZES) {
         const back = page.getByRole('dialog', { name: /Mother Sedge$/ });
         await expect(back.getByText('240 herons', { exact: true })).toHaveCount(0);
         await expect(page.locator(':focus')).toContainText('A string of rings');
-        await expect(page.locator('.person-carries')).toHaveText('Carries: Warden’s lantern, Iron key, a string of rings.');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'sent', size.width, scheme);
       });
 
-      // Purpose: 74-C2 and 74-P7: coin that was all she carried, sent to Wren: the toast names Wren, her sheet says
-      // "Nothing now." with focus on the edit row, and her line "Carries nothing now.".
+      // Purpose: 74-C2 and 74-P7: coin that was all she carried, sent to Wren: the toast names Wren, and her sheet
+      // says "Nothing now." with focus on the edit row.
       test('coin that was all she carried leaves Nothing now', async ({ page }) => {
         await open(page, scheme, 'coin-only');
         await page.getByRole('button', { name: SEDGE }).click();
@@ -88,7 +87,6 @@ for (const size of SIZES) {
         const back = page.getByRole('dialog', { name: /Mother Sedge$/ });
         await expect(back.getByText('Nothing now.')).toBeVisible();
         await expect(page.locator(':focus')).toContainText("Edit the piece's words");
-        await expect(page.locator('.person-carries')).toHaveText('Carries nothing now.');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'nothing', size.width, scheme);

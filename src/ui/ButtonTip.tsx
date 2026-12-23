@@ -38,7 +38,8 @@ export function tipPlace({
   const above = button.top - gap - tip.height >= margin;
   const top = above ? button.top - gap - tip.height : button.bottom + gap;
   const left = Math.max(margin, Math.min(button.left, view.width - margin - tip.width));
-  const point = button.left + button.width / 2 - left;
+  // A button wider than the tip (a place's box of words, #1671) is aimed at under the tip's own middle.
+  const point = button.left + Math.min(button.width, tip.width) / 2 - left;
   return { side: above ? 'above' : 'below', top, left, point };
 }
 

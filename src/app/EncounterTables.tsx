@@ -378,6 +378,10 @@ function GoToNumber({ table, column, onFound }: { table: ReadTable; column: stri
  * more than 20 rows, has "Go to number": the row found comes to the top of the rows, marked by a rule (N2), not picked.
  * `table` null: still loading, nothing for 300 ms, then a line and skeleton rows. Centred on a tablet, fitted to its
  * table up to 720 px; a sheet from the foot on a phone; a tall table keeps its head and roll row while the rows scroll.
+ *
+ * Variant **place's table** (`atPlace`; scene-build SB4, #1675; page 97, 97-G34, approved 2026-12-21): the die and the
+ * table's name are the first row, on the ✕'s line, with no other title, no "Roll…" line and no bar; a table with columns
+ * has their chips; a table that a row opened has Back (`onBack`), and `trail` names the tables before it.
  */
 export function TableRollPopUp({
   title,
@@ -385,6 +389,9 @@ export function TableRollPopUp({
   tables,
   describe,
   picked = null,
+  atPlace = false,
+  trail,
+  onBack,
   onRow,
   onClose,
 }: {
@@ -394,17 +401,23 @@ export function TableRollPopUp({
   describe: (row: TableRow) => string | null;
   /** The row picked before (its index), ticked: opened from "Change…". */
   picked?: number | null;
-  onRow: (tap: TableTap) => void;
+  atPlace?: boolean;
+  /** The tables from the first to this one; this one alone without it. */
+  trail?: readonly string[];
+  onBack?: () => void;
+  onRow: (tap: TableTap, column: string | null) => void;
   onClose: () => void;
 }) {
   const [found, setFound] = useState<number | null>(null);
   const body = useRef<HTMLDivElement>(null);
-  const column = table ? (pickColumns(table)[0] ?? table.columns[0] ?? null) : null;
+  const columns = table ? pickColumns(table) : [];
+  const [pickedColumn, setPickedColumn] = useState<string | null>(null);
+  const column = pickedColumn ?? columns[0] ?? table?.columns[0] ?? null;
   const known = tableLookup(tables.keys());
   const lineOf = (row: TableRow) => {
     const id = table ? rowLeadsTo(table, row, column, known) : null;
     const next = id ? (tables.get(id)?.name ?? id) : null;
-    return [next ? `opens ${next} ›` : null, describe(row)].filter(Boolean).join(' ') || null;
+    return [next ? `opens ${next} ›` : null, describe(row), atPlace && row.missing?.length ? missingWords(row.missing) : null].filter(Boolean).join(' ') || null;
   };
   const die = table?.die ? dieOf(table.die) : null;
   const goes = !!table && findsByNumber(table) && (table.rows.length > 20 || (die ?? 0) > 20);
@@ -438,24 +451,35 @@ export function TableRollPopUp({
   }, [loaded]);
   return (
     <SheetScope.Provider value>
-      <Dialog label={table?.name ?? title} onClose={onClose}>
+      <Dialog label={table?.name ?? title} firstRow={atPlace ? <PlaceTableHead die={table?.die ?? ''} name={table?.name ?? title} /> : undefined} onBack={onBack} onClose={onClose}>
         {table ? (
-          <div ref={body} className="roll-pop">
-            <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
+          <div ref={body} className={atPlace ? 'roll-pop roll-pop--place' : 'roll-pop'}>
+            {!atPlace && <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>}
+            {atPlace && columns.length > 0 && (
+              <div className="table-rows__chips" role="group" aria-label="Column">
+                {columns.map((c) => (
+                  <Chip key={c} pressed={c === column} onClick={() => setPickedColumn(c)}>
+                    {c}
+                  </Chip>
+                ))}
+              </div>
+            )}
             {goes && <GoToNumber table={table} column={column} onFound={bringUp} />}
             <BookType>
               <BookTapTable
+                head={!atPlace}
+                dash={atPlace}
                 die={table.die ?? ''}
                 column={column ?? 'Encounter'}
                 label={table.name}
                 rows={table.rows.map((row, index) => ({
                   key: String(index),
                   range: rowLabel(row),
-                  name: rowText(table, row, column),
+                  name: atPlace ? tapOf(table, [], row, column).words : rowText(table, row, column),
                   ...(lineOf(row) ? { line: lineOf(row)! } : {}),
                   picked: index === picked,
                   found: index === found,
-                  onPick: () => onRow(tapOf(table, [table.name], row, column)),
+                  onPick: () => onRow(tapOf(table, trail ?? [table.name], row, column), column),
                 }))}
               />
             </BookType>
@@ -465,6 +489,16 @@ export function TableRollPopUp({
         )}
       </Dialog>
     </SheetScope.Provider>
+  );
+}
+
+/** The first row of a place's table (97-G34): its die, then its name, over the columns they head. */
+function PlaceTableHead({ die, name }: { die: string; name: string }) {
+  return (
+    <h2 className="place-table-head">
+      <span className="place-table-head__die">{die}</span>
+      <span className="place-table-head__name">{name}</span>
+    </h2>
   );
 }
 

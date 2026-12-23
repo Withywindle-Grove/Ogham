@@ -79,7 +79,7 @@ for (const size of SIZES) {
       // middle on a tablet and the PC, and from the foot on a phone.
       test('Give and its steps', async ({ page }) => {
         await openCampaign(page, size, scheme, 'as=gm&placePage=wreck&session=running&sf8=sent');
-        await page.getByRole('button', { name: 'Strongbox: give its things' }).click();
+        await page.getByRole('button', { name: 'Open the treasure: Strongbox' }).click();
         await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
         await expectCentred(page, page.getByRole('dialog').last(), size, scheme, 'give');
         await page.getByRole('button', { name: 'Send all' }).click();
@@ -92,7 +92,7 @@ for (const size of SIZES) {
       // Purpose (user story 12): a person's sheet (Mother Sedge at the wreck) opens in the middle.
       test("a person's sheet", async ({ page }) => {
         await openCampaign(page, size, scheme, 'as=gm&placePage=wreck&session=running&carries=1');
-        await page.getByRole('button', { name: /^A tall woman in a salt-stiff coat/ }).click();
+        await page.getByRole('button', { name: 'Open Mother Sedge' }).click();
         await expectCentred(page, page.getByRole('dialog', { name: /Mother Sedge$/ }), size, scheme, 'person');
       });
 
