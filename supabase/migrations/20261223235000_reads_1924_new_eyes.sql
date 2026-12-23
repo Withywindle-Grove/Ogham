@@ -4,14 +4,18 @@
 -- What it changes, plainly:
 --   * every read here goes by the group's number, which a later group may have again: it then reads the places visited,
 --     the old pieces shown and the Knowledge shared under that number. That is Francis's ruling (gk-1, 2026-11-15; "Keep
---     all five", 2026-12-22, #1663); a share reaches the group it was shared for (ppf-3, 2026-11-20). The rows of the
---     book's text alone are put aside for a new group (#1657), unchanged here;
+--     all five", 2026-12-22, #1663). The rows of the book's text alone are put aside for a new group (#1657), unchanged
+--     here;
+--   * a section of Knowledge the GM shares is everyone's in the campaign (Francis, 2026-12-23, "Everyone in the campaign";
+--     replaces ppf-3): public.knowledge_for_players gives it to every group while one of the groups is at a place that
+--     holds it, with no name of a place a group does not know; public.set_knowledge_share has one eye for the campaign:
+--     taking a section back shuts every group's share of it;
 --   * a place counts as shown to a group when an old piece of it was shown on a visit of that number, or a row of its
 --     book text is shown to it now (private.place_shown); before, only an old piece counted;
 --   * public.place_card_for_players gives the name and number of the place the group is at from the moment it arrives;
 --     the trail, the Area, the known places beside it and its activities wait until something of it is shown. A number
 --     the pack keeps for the GM is not sent (private.place_number);
---   * public.knowledge_for_players gives a section the GM shared as soon as the group is there;
+--   * public.knowledge_for_players gives a section the GM shared with nothing else of the place shown;
 --   * public.place_rules_for_players leaves out an encounter rule that a narrower place's rule or check replaces
 --     (private.encounter_marks), whoever the narrower one is kept for;
 --   * public.encounter_check_for_players and public.map_for_players count a shown row too, for the last place shown; a
@@ -19,7 +23,7 @@
 --   * public.visited_place_names gives each place's number, its kind and the places above it whose names the group may
 --     know, tied together by the answer's own numbers;
 --   * public.scene_for_players carries public.scene_place_rows as one more part.
--- Adds five private functions; replaces eight bodies, each from its newest definition, with the same signatures, settings
+-- Adds five private functions; replaces nine bodies, each from its newest definition, with the same signatures, settings
 -- and grants; drops public.visited_place_names and makes it again, with the same grants, because it answers more columns.
 -- No table, column, trigger or policy changes; writes no row and deletes no data.
 
@@ -217,8 +221,10 @@ revoke execute on function public.place_card_for_players(uuid, uuid) from public
 grant execute on function public.place_card_for_players(uuid, uuid) to authenticated, service_role;
 
 -- builds on: public.knowledge_for_players from 20261216210000_fix_1302b_more_place_names_plain.sql
--- As there, without waiting for something of the place to be shown: sharing a section is showing it. The place it belongs
--- to is named only when the group may know its name, else the group's own place is.
+-- As there, without waiting for something of the place to be shown: sharing a section is showing it. And for every group
+-- of the campaign, whichever it was shared with and wherever it is, while a group in play is at a place that holds it. The
+-- place it belongs to is named only when the group may know its name; else the group's own place is, for a section its own
+-- place holds, and none for one it does not.
 create or replace function public.knowledge_for_players(campaign uuid, as_player uuid)
 returns table (group_number integer, share_id uuid, place_name text, heading text, body jsonb, shared_clock bigint)
 language sql stable security definer set search_path = '' as $$
@@ -230,10 +236,9 @@ language sql stable security definer set search_path = '' as $$
       private.plain_link_text(coalesce(nullif(p.players_name, ''), p.name)) as name
     from public.party_groups g
     cross join lateral private.current_group_place(g.campaign_id, g.number) gp
-    join public.places p on p.id = gp.place_id and not p.undone and p.pack_id is not null
-    -- A pack no longer attached to the campaign sends nothing, as place_rules_for_players (review of P4).
-    join public.campaign_packs cp on cp.campaign_id = g.campaign_id and cp.pack_id = p.pack_id
-    where g.campaign_id = campaign and private.group_read_as(campaign, g.number, as_player)
+    -- A group that is nowhere yet (a new one) reads what is open too.
+    left join public.places p on p.id = gp.place_id and not p.undone
+    where g.campaign_id = campaign
   ),
   -- The campaign's shares, each with the id its entry has now; where one section has a row under an old id and one under
   -- the new, the newest decides, so a section taken back stays closed (ruling 4: the newest wins).
@@ -245,22 +250,130 @@ language sql stable security definer set search_path = '' as $$
       where s.campaign_id = campaign and not s.undone
     ) k
     order by k.group_number, k.pack_id, k.entry_now, k.section_at, k.updated_at desc, k.id
+  ),
+  -- Each open section once, whichever group it was shared with.
+  sections as (
+    select distinct on (o.pack_id, o.entry_now, o.section_at) o.*
+    from shares o where o.shared
+    order by o.pack_id, o.entry_now, o.section_at, o.updated_at desc, o.id
+  ),
+  -- The sections each group's place holds: its own, those of the places it sits in, and of the other places of its Area.
+  held as (
+    select h.group_number, s.id
+    from here h
+    -- A pack no longer attached to the campaign sends nothing, as place_rules_for_players (review of P4).
+    join public.campaign_packs cp on cp.campaign_id = campaign and cp.pack_id = h.pack_id
+    join sections s on s.pack_id = h.pack_id
+    where private.group_in_play(campaign, h.group_number)
+      and (s.entry_now in (select (c.entry).pack_entry_id from private.place_chain(h.pack_id, h.pack_entry_id) c)
+        or (h.parent <> '' and exists (
+          select 1 from public.library_entries e
+          where e.pack_id = s.pack_id and e.kind = 'location' and e.pack_entry_id = s.entry_now and (e.data ->> 'parentId') in (h.parent, h.parent_now)
+        )))
   )
   select h.group_number, s.id,
-    case when s.entry_now = h.entry_now then h.name
-      else coalesce(private.known_entry_name(campaign, h.group_number, s.pack_id, s.entry_now), h.name) end,
+    case when s.pack_id = h.pack_id and s.entry_now = h.entry_now then h.name
+      else coalesce(private.known_entry_name(campaign, h.group_number, s.pack_id, s.entry_now),
+        case when exists (select 1 from held m where m.id = s.id and m.group_number = h.group_number) then h.name else '' end) end,
     private.plain_link_text(s.heading), private.plain_link_marks(s.body), s.shared_clock
   from here h
-  join shares s on s.group_number = h.group_number and s.pack_id = h.pack_id and s.shared
-  where s.entry_now in (select (c.entry).pack_entry_id from private.place_chain(h.pack_id, h.pack_entry_id) c)
-    or (h.parent <> '' and exists (
-      select 1 from public.library_entries e
-      where e.pack_id = s.pack_id and e.kind = 'location' and e.pack_entry_id = s.entry_now and (e.data ->> 'parentId') in (h.parent, h.parent_now)
-    ))
+  cross join sections s
+  where private.group_read_as(campaign, h.group_number, as_player)
+    and exists (select 1 from held m where m.id = s.id)
   order by h.group_number, s.shared_clock, s.updated_at, s.id;
 $$;
 revoke execute on function public.knowledge_for_players(uuid, uuid) from public, anon;
 grant execute on function public.knowledge_for_players(uuid, uuid) to authenticated, service_role;
+
+-- builds on: public.set_knowledge_share from 20261203235000_renamed_place_reads_465.sql
+-- As there, with one eye for the campaign: a section open in any group's share is open, and taking it back shuts them all.
+-- The group number says whose page the GM was on when a section was first shared; it limits nobody.
+create or replace function public.set_knowledge_share(campaign uuid, group_no integer, pack uuid, entry_id text, section_at integer, share boolean)
+returns public.knowledge_shares
+language plpgsql security invoker set search_path = '' as $$
+declare
+  entry public.library_entries;
+  section jsonb;
+  clock_now bigint;
+  row_now public.knowledge_shares;
+  -- The section's shares, of any group and by any id the place had, newest first; and the one that is open, if any.
+  mine uuid[];
+  open_id uuid;
+begin
+  if not private.is_gm(campaign) then
+    raise exception 'You don''t have permission to do that.' using errcode = '42501';
+  end if;
+  if share is null or group_no is null or section_at is null or section_at < 0 then
+    raise exception 'That isn''t a section to share.';
+  end if;
+  select * into entry from public.library_entries e where e.pack_id = pack and e.kind = 'location' and e.pack_entry_id = set_knowledge_share.entry_id;
+  if entry.id is null then
+    -- Else the one entry whose `replaces` lists it (two claiming it: neither).
+    select * into entry from public.library_entries e
+    where e.pack_id = pack and e.kind = 'location'
+      and jsonb_typeof(e.data -> 'replaces') = 'array' and (e.data -> 'replaces') ? set_knowledge_share.entry_id
+      and not exists (
+        select 1 from public.library_entries y
+        where y.pack_id = pack and y.kind = 'location' and y.id <> e.id
+          and jsonb_typeof(y.data -> 'replaces') = 'array' and (y.data -> 'replaces') ? set_knowledge_share.entry_id
+      );
+  end if;
+  if entry.id is null or not exists (select 1 from public.campaign_packs cp where cp.campaign_id = campaign and cp.pack_id = pack) then
+    raise exception 'That place isn''t in an attached pack.';
+  end if;
+  if not exists (select 1 from public.party_groups g where g.campaign_id = campaign and g.number = group_no) then
+    raise exception 'There is no such group.';
+  end if;
+  section := case when jsonb_typeof(entry.data #> '{gm,sections}') = 'array' then entry.data #> '{gm,sections}' -> section_at end;
+  if section is null or jsonb_typeof(section) <> 'object' then
+    raise exception 'That section isn''t in that place''s knowledge.';
+  end if;
+  select c.seconds into clock_now from public.campaign_clocks c where c.campaign_id = campaign;
+  select array_agg(s.id order by s.updated_at desc, s.id) into mine from public.knowledge_shares s
+  where s.campaign_id = campaign and s.pack_id = pack
+    and (s.entry_id = entry.pack_entry_id
+      or (jsonb_typeof(entry.data -> 'replaces') = 'array' and (entry.data -> 'replaces') ? s.entry_id
+        and not exists (
+          select 1 from public.library_entries x
+          where x.pack_id = pack and x.kind = 'location' and x.pack_entry_id = s.entry_id
+        )
+        and not exists (
+          select 1 from public.library_entries y
+          where y.pack_id = pack and y.kind = 'location' and y.id <> entry.id
+            and jsonb_typeof(y.data -> 'replaces') = 'array' and (y.data -> 'replaces') ? s.entry_id
+        )))
+    and s.section_at = set_knowledge_share.section_at and not s.undone;
+  -- Open as the players' read has it: the newest of a group's rows is shared.
+  select k.id into open_id
+  from (
+    select distinct on (s.group_number) s.* from public.knowledge_shares s
+    where s.id = any (mine)
+    order by s.group_number, s.updated_at desc, s.id
+  ) k
+  where k.shared
+  order by k.updated_at desc, k.id
+  limit 1;
+  if share and mine is null then
+    insert into public.knowledge_shares (campaign_id, group_number, pack_id, entry_id, section_at, heading, body, shared, shared_clock, place_name)
+    values (campaign, group_no, pack, entry.pack_entry_id, section_at, left(coalesce(section ->> 'heading', ''), 1000), section -> 'text', true, coalesce(clock_now, 0), left(coalesce(entry.name, ''), 200))
+    returning * into row_now;
+    return row_now;
+  end if;
+  if share and open_id is null then
+    update public.knowledge_shares s set shared = true, shared_clock = coalesce(clock_now, 0) where s.id = mine[1];
+  elsif not share then
+    -- Taking it back keeps the copies (the GM's alone while unshared).
+    update public.knowledge_shares s set shared = false where s.id = any (mine) and s.shared;
+  end if;
+  select * into row_now from public.knowledge_shares s where s.id = coalesce(open_id, mine[1]);
+  if row_now.id is null then
+    return null;
+  end if;
+  return row_now;
+end;
+$$;
+revoke execute on function public.set_knowledge_share(uuid, integer, uuid, text, integer, boolean) from public, anon;
+grant execute on function public.set_knowledge_share(uuid, integer, uuid, text, integer, boolean) to authenticated, service_role;
 
 -- builds on: public.place_rules_for_players from 20261216210000_fix_1302b_more_place_names_plain.sql
 -- As there, by private.place_shown, and without the replaced encounter rules.

@@ -10,6 +10,8 @@
 //   4. Three hundred places visited in one region, one of them shown, are answered well inside the app's patience.
 //   5. The number of a place whose entry its pack no longer has is not told: nothing says then whether the pack keeps it
 //      for the GM.
+//   6. Shares made before a section was everyone's may stand twice, one with each group: the section is read once, stays
+//      open while either is, and one tap of the GM shuts both.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
@@ -112,6 +114,26 @@ describe("the players' reads of a place, in the database", () => {
     expect(numbers).toEqual([['The Low Sluice', '7'], ['The Lost Lock', null]]);
     const here = (must(await world.playerA.db.rpc('place_card_for_players', { campaign: world.campaignId })) as Row[]).find((r) => r.kind === 'here');
     expect(here).toMatchObject({ name: 'The Lost Lock', key: '' });
+  });
+
+  it('reads a section shared twice, once with each group, as one, and one tap shuts both', async () => {
+    must(await world.admin.from('library_entries').update({ data: { id: 'sluice', name: 'The Low Sluice', type: 'location', parentId: 'marsh', gm: { sections: [{ heading: 'The sluice keeper', text: 'She counts the eels.' }] } } }).eq('pack_id', pack).eq('pack_entry_id', 'sluice').select('id'));
+    await visit(region, await trip());
+    const old = (group_number: number) => insert('knowledge_shares', { group_number, pack_id: pack, entry_id: 'sluice', section_at: 0, heading: 'The sluice keeper', body: 'She counts the eels.', shared: true, shared_clock: 0, place_name: 'The Low Sluice' });
+    const read = async () => (must(await world.playerA.db.rpc('knowledge_for_players', { campaign: world.campaignId })) as Row[]).map((r) => r.heading);
+    const tap = async (share: boolean) => must(await world.gm.db.rpc('set_knowledge_share', { campaign: world.campaignId, group_no: 1, pack, entry_id: 'sluice', section_at: 0, share }));
+    const [first, second] = [await old(1), await old(2)];
+    expect(await read()).toEqual(['The sluice keeper']);
+    // One taken back alone, as the app did before: the other still opens it.
+    must(await world.admin.from('knowledge_shares').update({ shared: false }).eq('id', first).select('id'));
+    expect(await read()).toEqual(['The sluice keeper']);
+    expect(await tap(true)).toMatchObject({ id: second });
+    must(await world.admin.from('knowledge_shares').update({ shared: true }).eq('id', first).select('id'));
+    await tap(false);
+    expect(await read()).toEqual([]);
+    expect((must(await world.admin.from('knowledge_shares').select('shared').eq('campaign_id', world.campaignId)) as Row[]).map((r) => r.shared)).toEqual([false, false]);
+    await tap(true);
+    expect(await read()).toEqual(['The sluice keeper']);
   });
 
   it('answers three hundred places visited in one region in good time', async () => {

@@ -48,6 +48,8 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
 
 // The jetty's words (Wren's group) and the town's (Ash's group): each must stay with its own group.
 const JETTY = ['Black piles and a slick deck.', 'The harbour silted in a single winter.', 'Falling into the harbour', 'eachMove'] as const;
+/** The jetty's Knowledge the GM shared: everyone's in the campaign (Francis, 2026-12-23). */
+const SHARED = JETTY[1];
 const TOWN = ['Stalls under a leaning clock tower.', 'A small chapel', 'Candles in green glass.'] as const;
 
 /** An invented adventure: an island Region, a harbour Area, and a numbered Location with a rule and its own check. */
@@ -183,11 +185,14 @@ describe("the players' Scene reads as a named player (C15f; ruling a2)", () => {
     expect(await readAll(world.gm, campaignId, world.playerB.id)).toEqual(ashs);
   });
 
-  // Purpose: the split party stays apart both ways: as Wren's player, nothing of the town; as Ash's, nothing of the jetty.
-  it("keeps each travel group's place to itself, both ways", async () => {
+  // Purpose: the split party stays apart both ways: as Wren's player, nothing of the town; as Ash's, nothing of the jetty
+  // but the Knowledge shared there, which is everyone's, and that without the jetty's name.
+  it("keeps each travel group's place to itself, both ways, but for the Knowledge shared", async () => {
     const asWren = JSON.stringify(await readAll(world.gm, campaignId, world.playerA.id));
     const asAsh = JSON.stringify(await readAll(world.gm, campaignId, world.playerB.id));
-    for (const words of JETTY) {
+    for (const read of [asWren, asAsh]) expect(read).toContain(SHARED);
+    expect(asAsh).not.toContain('The Jetty');
+    for (const words of JETTY.filter((w) => w !== SHARED)) {
       expect(asWren, words).toContain(words);
       expect(asAsh, words).not.toContain(words);
     }

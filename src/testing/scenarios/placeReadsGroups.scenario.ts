@@ -1,17 +1,16 @@
 // A group's number is used again (#1924). Francis ruled that the number keeps its history: a player who joins a group
 // number reads what it was shown, by design (gk-1, docs/design/rulings/dec-morning-2026-11-15.md), the names of the places
-// it visited too ("Keep all five", 2026-12-22, #1663). A shared section of Knowledge reaches the group it was shared for,
-// not the rest of the party (ppf-3, docs/design/rulings/p4-p2-flags-2026-11-20.md). Only the rows of the book's text are
-// put aside for a new group (#1657). The reads themselves: placeReads.scenario.ts. The world: heron.ts.
+// it visited too ("Keep all five", 2026-12-22, #1663). A shared section of Knowledge is everyone's, whatever the number it
+// was shared under (Francis, 2026-12-23; placeKnowledge.scenario.ts). Only the rows of the book's text are put aside for a
+// new group (#1657). The reads themselves: placeReads.scenario.ts. The world: heron.ts.
 import { expect } from 'vitest';
-import { loadKnowledgeShares } from '../../modules/expedition/placeKnowledge.ts';
 import { addPiece, showPiece } from '../../modules/expedition/placePlay.ts';
-import { apart, arrive, atTheHeron, beenAt, cardKinds, everything, join, KNOWLEDGE, mappedGate, mirrors, moveOn, ruleNames, share, show } from './heron.ts';
+import { apart, arrive, atTheHeron, beenAt, cardKinds, everything, join, mappedGate, mirrors, moveOn, ruleNames, share, show } from './heron.ts';
 import { leaksIn, type Scenario } from './scenario.ts';
 
 export const scenarios: Scenario[] = [
   {
-    says: "a group that takes a number used before reads the Knowledge shared under it, the places it visited and what its old pieces opened, but not a row of the book's text an earlier group was shown; the party reads nothing shared with that number alone",
+    says: "a group that takes a number used before reads the places it visited and what its old pieces opened, but not a row of the book's text an earlier group was shown; the party reads the Knowledge shared under that number, and nothing else of it",
     mirrors: mirrors('private.group_visits, private.place_shown, public.knowledge_for_players, public.place_card_for_players, public.place_rules_for_players, public.encounter_check_for_players, public.map_for_players, public.visited_place_names'),
     async run(ctx) {
       const h = await atTheHeron(ctx);
@@ -35,11 +34,12 @@ export const scenarios: Scenario[] = [
       expect((await everything(ctx, 'playerB', h)).all, `its own row (${ctx.side})`).toContain('cracked bell');
       await join(ctx, h, other, 1);
 
-      // The party at the same gate: nothing the number was shown or told.
+      // The party at the same gate: the Knowledge shared, and nothing the number was shown.
       await arrive(ctx, gate);
       for (const who of ['playerA', 'playerB'] as const) {
         const party = await everything(ctx, who, h);
-        expect(leaksIn(party.all, [...KNOWLEDGE, 'A lamp', 'cracked bell', 'Bell Cellar']), `the party, ${who} (${ctx.side})`).toEqual([]);
+        expect(party.knowledge_for_players.map((r) => r.heading), `the party's Knowledge, ${who} (${ctx.side})`).toEqual(['The gate keeper']);
+        expect(leaksIn(party.all, ['old bell', 'rang for', 'A lamp', 'cracked bell', 'Bell Cellar']), `the party, ${who} (${ctx.side})`).toEqual([]);
       }
       await arrive(ctx, hut);
 
@@ -48,9 +48,7 @@ export const scenarios: Scenario[] = [
       await moveOn(ctx, h, gate, other);
       expect(await opened('playerA'), `the gate, as the number had it (${ctx.side})`).toEqual(whole);
       const at = async () => everything(ctx, 'playerA', h);
-      expect((await at()).knowledge_for_players.map((r) => r.heading), `the Knowledge shared under it (${ctx.side})`).toEqual(['The gate keeper']);
-      const shared = (await ctx.read('gm', (db) => loadKnowledgeShares(db, h.campaign.id)))!.filter((s) => s.shared).map((s) => [s.group, s.entryId]);
-      expect(shared, `and the GM's eye says so (${ctx.side})`).toEqual([[other, 'gate']]);
+      expect((await at()).knowledge_for_players.map((r) => r.heading), `the Knowledge shared, here too (${ctx.side})`).toEqual(['The gate keeper']);
       expect(beenAt(await at()), `the places visited under it (${ctx.side})`).toEqual(expect.arrayContaining(['The Bell Cellar', 'The Reed Gate']));
 
       // The cellar's row was the earlier group's own: the place is open again only when the GM shows it to this one.

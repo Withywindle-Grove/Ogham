@@ -242,14 +242,13 @@ export const chooseWaySentence: LogSentence = (entry, { by, names, named }) => {
   return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${row.way.charAt(0).toUpperCase()}${row.way.slice(1)}` : `set the way of exploring ${place} back to the book's`);
 };
 
-// A section of a place's Knowledge shared with a group, or taken back (P4, p4s-2): the GM's line alone; the section's
-// heading and the place by the pack's words (kept on the share's row).
+// A section of a place's Knowledge shared, or taken back (P4, p4s-2): the GM's line alone. It is everyone's in the campaign
+// (Francis, 2026-12-23), so the line says "the party", split or not; the section's heading and the place by the pack's words (kept on the share's row).
 export const knowledgeSentence: LogSentence = (entry, { by }) => {
   const row = entry.events.find((e) => e.targetTable === 'knowledge_shares')?.after ?? changeOf(entry).after;
   const heading = typeof row.heading === 'string' && row.heading.trim() ? `“${row.heading.trim()}”` : 'a section';
   const place = typeof row.place_name === 'string' && row.place_name ? row.place_name : 'a place';
-  const group = typeof row.group_number === 'number' && row.group_number !== 1 ? groupName(row.group_number) : 'the party';
-  return by(row.shared === true ? `shared ${heading} of ${possessive(place)} knowledge with ${group}` : `took back ${heading} of ${possessive(place)} knowledge from ${group}`);
+  return by(row.shared === true ? `shared ${heading} of ${possessive(place)} knowledge with the party` : `took back ${heading} of ${possessive(place)} knowledge from the party`);
 };
 
 export const editPlaceSentence: LogSentence = (entry, { by, names, named }) => {

@@ -50,18 +50,20 @@ export async function loadKnowledgeShares(db: Db, campaignId: string): Promise<K
 }
 
 /**
- * The share of one section with one group, if it is shared now; null when it isn't (never shared, or taken back). A share
- * made before an Update renamed the place is stored under an id it had (`oldIds`); where there is one under each, the
- * newest decides, as the players' read does (20261203235000_renamed_place_reads_465.sql; hard rule 5). `shares` newest first.
+ * The share of one section, if it is shared now; null when it isn't (never shared, or taken back). Shared on any group's
+ * page, it is everyone's in the campaign (Francis, 2026-12-23). A share made before an Update renamed the place is stored
+ * under an id it had (`oldIds`); where a group has one under each, the newest decides, as the players' read does
+ * (20261223235000_reads_1924_new_eyes.sql; hard rule 5). `shares` newest first.
  */
-export function shareOf(shares: readonly KnowledgeShare[], at: { group: number; packId: string; entryId: string; oldIds?: readonly string[]; sectionAt: number }): KnowledgeShare | null {
-  const newest = shares.find((s) => s.group === at.group && s.packId === at.packId && (s.entryId === at.entryId || !!at.oldIds?.includes(s.entryId)) && s.sectionAt === at.sectionAt);
-  return newest?.shared ? newest : null;
+export function shareOf(shares: readonly KnowledgeShare[], at: { packId: string; entryId: string; oldIds?: readonly string[]; sectionAt: number }): KnowledgeShare | null {
+  const rows = shares.filter((s) => s.packId === at.packId && (s.entryId === at.entryId || !!at.oldIds?.includes(s.entryId)) && s.sectionAt === at.sectionAt);
+  return rows.find((s, i) => s.shared && rows.findIndex((r) => r.group === s.group) === i) ?? null;
 }
 
 /**
- * The GM's eye on a section of a place's Knowledge (p4s-2, mc-35): shared with the group, or taken back. Logged, with
- * Undo. Its answer is the section's share row (its id), what the toast's Undo is on (#711); null when nothing changed.
+ * The GM's eye on a section of a place's Knowledge (p4s-2, mc-35): shared with everyone in the campaign, or taken back
+ * from everyone; `group` is the group whose page the GM is on. Logged, with Undo. Its answer is the section's share row
+ * (its id), what the toast's Undo is on (#711); null when nothing changed.
  */
 export const setKnowledgeShare = defineCommand({
   name: 'placeKnowledge.eye',
@@ -106,18 +108,16 @@ export const sharedLine = (clock: number, turns: TurnClock | null): string => {
 
 /**
  * The GM's line under a shared section (KN1; sf-13, sf-21): "Shared with the party: all of The Drowned Harbour, turn 9."
- * ("Group 2" for a split party); with no reach to name, "Shared with the party, turn 9.". Pure.
+ * With no reach to name, "Shared with the party, turn 9.". A split party is still "the party": a section is everyone's. Pure.
  */
-export const sharedWithLine = (clock: number, turns: TurnClock | null, group: string | null = null, reach: string | null = null): string => {
+export const sharedWithLine = (clock: number, turns: TurnClock | null, reach: string | null = null): string => {
   const step = sharedStep(clock, turns);
-  const whom = group ?? 'the party';
-  const head = reach ? `Shared with ${whom}: all of ${reach}` : `Shared with ${whom}`;
+  const head = reach ? `Shared with the party: all of ${reach}` : 'Shared with the party';
   return step ? `${head}, ${step}.` : `${head}.`;
 };
 
 /** The GM's line under an open section not shared (KN1): how far a share would reach; null with no reach to name. Pure. */
-export const notSharedLine = (reach: string | null, group: string | null = null): string | null =>
-  reach ? `Not shared. A share reaches ${group ?? 'the party'} at every place in ${reach}.` : null;
+export const notSharedLine = (reach: string | null): string | null => (reach ? `Not shared. A share reaches the party at every place in ${reach}.` : null);
 
 /** One part of a place's Knowledge: the pack entry a share of its sections names, its name, its facts. */
 export interface KnowledgePart {

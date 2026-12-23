@@ -475,7 +475,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     user,
     campaignId: campaign.id,
     group,
-    groupLabel,
     chain: placeChain,
     open: regionOpen,
     refused: (owner, what) => (between && what === 'section' ? NOT_SHOWN_YET : reading && !partyIsIn(owner) ? NOT_HERE : null),

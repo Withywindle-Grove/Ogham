@@ -2833,8 +2833,12 @@ export function createFakeDb(): FakeWorld {
       const section = sections[Number(section_at)];
       if (!section || typeof section !== 'object') return plain("That section isn't in that place's knowledge.");
       const clock = Number(tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);
-      // The section's row by any id the place had, the newest (…_renamed_place_reads_465.sql).
-      const row = newestShares(campaign).find((k) => Number(k.group_number) === Number(group_no) && k.pack_id === pack && entryNow(pack, k.entry_id) === entry.pack_entry_id && Number(k.section_at) === Number(section_at));
+      // The section's rows, of any group and by any id the place had, the newest first; and the open one, if any: one eye
+      // for the campaign (…_reads_1924_new_eyes.sql).
+      const newestFirst = (a: Row, b: Row) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? ''));
+      const mine = tables.knowledge_shares.filter((k) => k.campaign_id === campaign && !k.undone && k.pack_id === pack && entryNow(pack, k.entry_id) === entry.pack_entry_id && Number(k.section_at) === Number(section_at)).sort(newestFirst);
+      const openNow = newestShares(campaign).filter((k) => mine.includes(k) && k.shared === true).sort(newestFirst)[0];
+      const row = openNow ?? mine[0];
       if (!row) {
         if (share !== true) return { data: null, error: null };
         const made: Row = { id: newId('knowledge-share'), campaign_id: campaign, group_number: Number(group_no), pack_id: pack, entry_id: entry.pack_entry_id, section_at: Number(section_at), heading: String(section.heading ?? ''), body: section.text ?? null, shared: true, shared_clock: clock, place_name: String(entry.name ?? ''), undone: false, updated_at: new Date(Date.now() + nextId).toISOString() };
@@ -2842,7 +2846,9 @@ export function createFakeDb(): FakeWorld {
         log('knowledge_shares', null, structuredClone(made), tag);
         return copy(made);
       }
-      if (row.shared !== (share === true)) changeRow('knowledge_shares', row, { ...(share === true ? { shared: true, shared_clock: clock } : { shared: false }), updated_at: new Date(Date.now() + nextId).toISOString() }, tag);
+      const updated_at = new Date(Date.now() + nextId).toISOString();
+      if (share === true && !openNow) changeRow('knowledge_shares', row, { shared: true, shared_clock: clock, updated_at }, tag);
+      if (share !== true) for (const open of mine.filter((k) => k.shared === true)) changeRow('knowledge_shares', open, { shared: false, updated_at }, tag);
       return copy(row);
     },
     place_card_for_players: ({ campaign, as_player }) => {
@@ -2909,30 +2915,41 @@ export function createFakeDb(): FakeWorld {
     knowledge_for_players: ({ campaign, as_player }) => {
       withGroupRows();
       const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
-      const rows = groups.flatMap((group) => {
-        // A section the GM shared comes at once, whatever else is shown; never from a pack no longer attached.
+      const placeOf = (group: number): Row | undefined => {
         const visit = currentVisit(campaign, group);
-        const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
-        if (!visit || !place || !place.pack_id || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
-        const chain = fakeChain(place.pack_id, place.pack_entry_id).map((e) => e.pack_entry_id);
+        return visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
+      };
+      // Whether a group's place holds a section: its own, one of a place it sits in, or of another place of its Area;
+      // never from a pack no longer attached. By the ids the entries have now (…_renamed_place_reads_465.sql).
+      const holds = (place: Row | undefined, k: Row): boolean => {
+        if (!place?.pack_id || k.pack_id !== place.pack_id || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return false;
+        const entry = fakeLocationNow(k.pack_id, k.entry_id);
+        if (!entry) return false;
+        if (fakeChain(place.pack_id, place.pack_entry_id).some((e) => e.pack_entry_id === entry.pack_entry_id)) return true;
         const parent = String(place.pack_parent_id ?? '');
-        const own = plainText(String(place.players_name || place.name));
-        // The places and the shares by the ids their entries have now (…_renamed_place_reads_465.sql).
-        return newestShares(campaign)
-          .filter((k) => Number(k.group_number) === group && k.pack_id === place.pack_id && k.shared === true)
-          .filter((k) => {
-            const entry = fakeLocationNow(k.pack_id, k.entry_id);
-            if (!entry) return false;
-            if (chain.includes(entry.pack_entry_id)) return true;
-            const sitsIn = ((entry.data ?? {}) as Row).parentId;
-            return !!parent && (sitsIn === parent || sitsIn === entryNow(place.pack_id, parent));
-          })
-          .sort((a, b) => Number(a.shared_clock) - Number(b.shared_clock))
-          .map((k) => {
-            const entry = fakeLocationNow(k.pack_id, k.entry_id);
-            const placeName = !entry || entry.pack_entry_id === entryNow(place.pack_id, place.pack_entry_id) ? own : (fakeKnownEntryName(campaign, group, place.pack_id, entry) ?? own);
-            return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : plainDeep(k.body), shared_clock: Number(k.shared_clock) };
-          });
+        const sitsIn = ((entry.data ?? {}) as Row).parentId;
+        return !!parent && (sitsIn === parent || sitsIn === entryNow(place.pack_id, parent));
+      };
+      // Each open section once, whichever group it was shared with, while a group in play is at a place that holds it
+      // (Francis, 2026-12-23: a shared section is everyone's in the campaign).
+      const inPlayAt = [...new Set(activeIn(campaign).map((a) => groupNumberOf(a.id)))].map(placeOf);
+      const sections = new Map<string, Row>();
+      for (const k of newestShares(campaign).filter((s) => s.shared === true)) {
+        const key = [k.pack_id, entryNow(k.pack_id, k.entry_id), k.section_at].join('|');
+        const other = sections.get(key);
+        if (!other || String(k.updated_at ?? '') >= String(other.updated_at ?? '')) sections.set(key, k);
+      }
+      const open = [...sections.values()].filter((k) => inPlayAt.some((place) => holds(place, k))).sort((a, b) => Number(a.shared_clock) - Number(b.shared_clock));
+      const rows = groups.flatMap((group) => {
+        const place = placeOf(group);
+        const own = place ? plainText(String(place.players_name || place.name)) : '';
+        return open.map((k) => {
+          const entry = fakeLocationNow(k.pack_id, k.entry_id)!;
+          const itself = !!place && k.pack_id === place.pack_id && entry.pack_entry_id === entryNow(place.pack_id, place.pack_entry_id);
+          // The place it belongs to, when the group may know its name; else the group's own place where that holds it.
+          const placeName = itself ? own : (fakeKnownEntryName(campaign, group, k.pack_id, entry) ?? (holds(place, k) ? own : ''));
+          return { group_number: group, share_id: k.id, place_name: placeName, heading: plainText(String(k.heading ?? '')), body: k.body === null || k.body === undefined ? null : plainDeep(k.body), shared_clock: Number(k.shared_clock) };
+        });
       });
       return { data: rows, error: null };
     },

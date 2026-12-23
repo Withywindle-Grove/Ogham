@@ -49,6 +49,8 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
 // The jetty's words (Wren's group) and the town's (Ash's group): each must stay with its own group. The chapel's own
 // piece is read by scene_town_pieces, a part of this answer since P3c (#733).
 const JETTY = ['Black piles and a slick deck.', 'The harbour silted in a single winter.', 'Falling into the harbour', 'The harbour chart'] as const;
+/** The jetty's Knowledge the GM shared: everyone's in the campaign (Francis, 2026-12-23). */
+const SHARED = JETTY[1];
 const TOWN = ['Stalls under a leaning clock tower.', 'A small chapel'] as const;
 const CHAPEL_PIECE = 'Candles in green glass.';
 
@@ -207,10 +209,12 @@ describe("the players' Scene in one read (P1)", () => {
       expect(asThem.role).toBe('gm');
       expect(asThem.as_player).toBe(player.id);
     }
-    // The split party stays apart both ways.
+    // The split party stays apart both ways, but for the Knowledge shared, which comes without the jetty's name.
     const asWren = JSON.stringify((await sceneOf(world.gm, world.playerA.id)).parts);
     const asAsh = JSON.stringify((await sceneOf(world.gm, world.playerB.id)).parts);
-    for (const words of JETTY) {
+    for (const read of [asWren, asAsh]) expect(read).toContain(SHARED);
+    expect(asAsh).not.toContain('The Jetty');
+    for (const words of JETTY.filter((w) => w !== SHARED)) {
       expect(asWren, words).toContain(words);
       expect(asAsh, words).not.toContain(words);
     }

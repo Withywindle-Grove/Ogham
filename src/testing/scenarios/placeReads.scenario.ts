@@ -130,7 +130,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a section the GM shares comes as soon as the group is there, with no row shown and under the place's own name; taken back it goes, and the other group never reads it",
+    says: "a section the GM shares comes as soon as the group is there, with no row shown and under the place's own name, for another group there as well; taken back it goes",
     mirrors: mirrors('public.knowledge_for_players'),
     async run(ctx) {
       const h = await atTheHeron(ctx);
@@ -143,9 +143,11 @@ export const scenarios: Scenario[] = [
       const a = await everything(ctx, 'playerA', h);
       expect(a.knowledge_for_players.map((r) => [r.place_name, r.heading, r.body]), `on arrival (${ctx.side})`).toEqual([['The Reed Gate', 'The old bell', 'It rang for the drowned.']]);
       expect(leaksIn(a.all, [...SHRINE, ...RULES, ...GATE_ROWS, 'gate keeper']), `and nothing else with it (${ctx.side})`).toEqual([]);
-      expect(leaksIn((await everything(ctx, 'playerB', h)).all, KNOWLEDGE), `the other group (${ctx.side})`).toEqual([]);
+      const b = await everything(ctx, 'playerB', h);
+      expect(b.knowledge_for_players.map((r) => [r.place_name, r.heading, r.body]), `the other group there (${ctx.side})`).toEqual([['The Reed Gate', 'The old bell', 'It rang for the drowned.']]);
+      expect(leaksIn(b.all, [...SHRINE, ...RULES, ...GATE_ROWS, 'gate keeper']), `and nothing else with it for them (${ctx.side})`).toEqual([]);
       await share(ctx, h, 'shrine', false);
-      expect(leaksIn((await everything(ctx, 'playerA', h)).all, KNOWLEDGE), `taken back (${ctx.side})`).toEqual([]);
+      for (const who of ['playerA', 'playerB'] as const) expect(leaksIn((await everything(ctx, who, h)).all, KNOWLEDGE), `taken back, ${who} (${ctx.side})`).toEqual([]);
     },
   },
   {
