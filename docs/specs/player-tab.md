@@ -189,7 +189,7 @@ A player who casts spells must scroll to find them, because the six scores take 
   | Item | Its own button, Give, Drop |
   | Spell, ability | Its own button alone |
 
-- Its own button does the act and closes the pop-up. No weight, value or slot (tfh-1). "Put in" stays in the Pack.
+- Its own button does the act and closes the pop-up. No weight, value or slot (tfh-1). "Put in" is not here (in the Pack tab it becomes Give: `pack-tab.md`).
 - The Attack button of the weapon goes. The whole block taps.
 
 ### PLT4: the right

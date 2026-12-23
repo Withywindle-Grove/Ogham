@@ -1,14 +1,14 @@
 ---
-status: draft for sitting B (written 2026-12-22 by /to-spec, which Francis typed in the design's thread)
+status: tickets filed; CM1 built (#1859, PR 1898), the rest open (written 2026-12-22 by /to-spec, which Francis typed in the design's thread)
 loop: maps the app draws (crosshatch), a loop of its own
 rulings: docs/design/rulings/crosshatch-maps-2026-12-22.md (chm-1 to chm-6). Read with them: pts-7 to pts-35 (the dungeon map of the new Scene), dxa-10 (what a move clears)
 intent: docs/intents/2026-12-22-crosshatch-maps.md
 gaps: G-319 (docs/11-modelling-gaps.md)
 mockups: december/98-crosshatch-maps.html, frames 98-1 to 98-5, approved 2026-12-22 (Francis); 98-P1 and 98-P2, approved 2026-12-22 (Claude, phone). The sheet round the map is page 97's (97-G60, 97-P31, 97-H21, 97-Q14)
-migrations: one, CM3, on Home One
+migrations: two, both CM3 (#1862, #1863), on Home One
 order: after the new Scene's dungeon map (#1790 to #1794) and PR 1809 (#1785). CM1 and CM2 can start before them
 parent: #1820
-tickets: (after sitting B)
+tickets: #1859 to #1867, sub-issues of #1820
 ---
 
 # Spec: maps the app draws (crosshatch)
@@ -141,7 +141,7 @@ One new module in expedition, with two steps. Both are pure. No network, no new 
 - **Words on the map** keep SB20's rule: 14 px or more at any zoom.
 - **Speed.** The ticket measures the largest level that the grid allows in practice (100 by 100 squares) on the layout suite, and writes the numbers in its status. When a drag or a zoom drops frames, the hatch is drawn once to a canvas for each scale and moved as a picture.
 
-### CM3: the database (one migration, Home One)
+### CM3: the database (two migrations, Home One)
 
 It starts from the functions as #1790 and #1791 (M10 and M11) leave them.
 
@@ -184,7 +184,7 @@ It starts from the functions as #1790 and #1791 (M10 and M11) leave them.
 | `draw: true` and squares that are not complete | The GM sees the source map; the players' map waits and shows no picture. The checker has noted it |
 | No picture, complete squares | The drawn map |
 | A picture that does not fit, complete squares | The drawn map |
-| A blurry picture, and complete squares or a map file with walls that close | The drawn map |
+| A blurry picture, and complete squares | The drawn map |
 | Any other picture | The source map, as today |
 
 - The rows are tried in this order.
@@ -192,8 +192,7 @@ It starts from the functions as #1790 and #1791 (M10 and M11) leave them.
 - **Does not fit:** the file's columns or rows are not the pack's, or the grid does not start at the picture's corner.
 - **A file added to a level that stays drawn** (it is blurry or does not fit, and the squares are complete) does not replace the grid, so the party's explored part stays.
 - The choice is made from stored data each time the GM's device reads the level. So it holds for levels that were added before this loop, and a later change of the number 40 needs no migration.
-- **From a map file's walls.** When a blurry level has no complete squares in the pack, the app draws it from the file's own walls. This works only if the walls close: the floor reached from the rooms must hold every room and must not reach the edge of the grid. Slanted and curved walls are drawn as the file has them, and the floor stays inside them. If the walls do not close, the source map stays.
-- **This part is a risk.** It was never tried on a real file. The ticket first runs a measuring script on the private packs' map files, on Francis's PC, and reports for each file: its picture points a square, and whether its walls close. If fewer than half close, the ticket stops and reports.
+- **From a map file's walls: left out** (Francis, 2026-12-22 23:29 UTC, a card; #1866): no map file of today is blurry. It gets a ticket when one is. A blurry level with no complete squares keeps its source map.
 
 ## Testing Decisions
 
@@ -236,7 +235,7 @@ Francis can overrule each. The last column says what he was told.
 | # | Reading | Told |
 |---|---|---|
 | 1 | Light theme: the GM's map is light; the players' map and Players' view are dark. Dark theme: both dark | 2026-12-22 20:24 UTC; no objection |
-| 2 | "Blurry" is under 40 picture points a square. A guess: CM6 measures real files first | 2026-12-22 20:34 UTC |
+| 2 | "Blurry" is under 40 picture points a square. A guess | 2026-12-22 20:34 UTC |
 | 3 | A pack Update does not redraw a level that has a grid, and a usable map file added later starts the level's explored part again, as a newer file does today | With this spec |
 | 4 | The tests sit where the new Scene's tests sit | With this spec |
 
@@ -250,10 +249,9 @@ Francis can overrule each. The last column says what he was told.
 - **CM1 and CM2** can start now; they share no file with the new Scene's tickets but the level reader, which #1811 may touch.
 - **CM3** after #1791 is merged. **CM4** after CM1, CM2, CM3 and #1793. **CM5** after CM4 and #1794. **CM6** after CM5.
 - PR 1809 (the rooms behind secret doors) comes first: "the whole level" uses its rule.
-- **Tickets, estimate:** 5 low, 7 likely, 9 high. One is on the PC for its migration (CM3), and CM6 needs one measuring run there.
+- **Tickets, estimate:** 5 low, 7 likely, 9 high. The two CM3 tickets are on the PC for their migrations.
 
 ### Risks
 
-- **The packs.** Until a pack holds the new fields, only CM6's last part gives a drawn map. A level takes hand work.
+- **The packs.** Until a pack holds the new fields, no level is drawn. A level takes hand work.
 - **A second way to show a level to players.** The picture copy had two leaks after it was built (its take-back and its groups). The drawing goes through the same moments, and the take-back empties it inside the database, so a lost connection cannot leave an old one.
-- **Slanted walls** from a map file (CM6).

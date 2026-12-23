@@ -1,5 +1,5 @@
 ---
-status: draft for sitting B (written 2026-12-21 by /to-spec)
+status: built, merged to `main` 2026-12-22 as 9bb0abc2 (PR #1570; parent #1556). Departures: see "Built, with departures" at the foot. Written 2026-12-21 by /to-spec
 loop: pack format for the Scene (loop 1 of 3 in Francis's order of 2026-12-21: pack format, then the Scene build, then the pack updates)
 rulings: docs/design/rulings/scene-redesign-pack-2026-12-21.md (srp-1 to srp-11); the player sitting's pack additions (grimoire-notes scratch/scene-sitting/DESIGN.md, "What a pack must hold", items P5, P7 to P9, P23)
 intents: docs/intents/2026-12-21-pack-format-for-the-scene.md (accepted 2026-12-21)
@@ -51,6 +51,7 @@ The new Scene shows the book's own words and acts on the rows, boxes and tables 
 | PF7 | Hooks, rumours, the adventuring chapter | A hook may carry `suits` (GM-only) and `giver`; its `text` may be blocks. A rumour table's roll line is its `description`. `rulesFor` takes `"adventuring"`. | none (player sitting) | P5, P7, P8, P9, P23 |
 | PF8 | The GM's notes | The import writes nothing from a pack into a place's notes; switched on by the Scene build. | none | srp-11, pfs-2 |
 | PF9 | The skill, the docs and the gaps | 07, `docs/pack-checker.md`, 11 (G-304 to G-312 closed), the pack-creation skill and its roles. | G-304 to G-312 | srp-1 to srp-11 |
+| PF10 | A hazard's row (#1653, added after sitting B; asked by `scene-build.md`, SB3) | A `hazards` entry may carry `row`, the `id` of the `gm.text` block that describes it to the players. New checker notes. | none | SB3 |
 
 PF8's timing (Francis, 2026-12-21 21:07 UTC, "With the new Scene"): this loop writes the rule and its test; the Scene build switches it on, so it goes live with the new Scene.
 
@@ -244,3 +245,17 @@ No new field.
 - **Estimate:** 5 / 7 / 9 builder tickets, low / likely / high. Likely cut: PF1 (one ticket, the biggest), PF2, PF3 with PF4, PF5, PF6, PF7, PF8 with PF9's docs; the skill's changes as their own ticket.
 - **Field names are the spec's choice** (srp, "The field names are not set here"). Sitting B may rename any of them before the tickets.
 - **Readings for sitting B:** the `tap` on a `lead` or `p` (not only a `box`) serves the "Straw" row of the sitting (item 111); a `list` block is one row with its sub-list, not one row per string.
+
+## Built, with departures
+
+PR #1570 (tickets #1558 to #1565, #1653). Its text lists every departure, ticket by ticket. Those that change what a reader of this spec would write or call:
+
+| Spec line | Built as |
+|---|---|
+| PF1: marks on a book text's blocks | A mark inside a box is not read; put it on the box (the checker says so) |
+| PF2: `levelsAt(place)` | It takes the chain of places and the setting's `{ name, check }` |
+| PF3: the example's dungeon way with no `by` | Every way needs its `by`; the reader leaves out one without it |
+| PF5: a magic item's rows | The name row's id is `''`; the properties are joined by a space when `text` is left out |
+| PF6: `pictureOf(entry)` | `pictureOf(entry, packId)`; the import keeps only art that is `revealable` |
+| PF7: a hook's `text` in blocks | The entry keeps the blocks; a sent hook carries plain words |
+| PF8: "one setting" | A constant and an option in code, not a stored setting |
