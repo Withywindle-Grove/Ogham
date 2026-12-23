@@ -20,7 +20,7 @@ import { classListOf, patronInSetting } from './patronGarb.ts';
 import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
-import { choiceUnderWay, inTurn } from './choiceSaves.ts';
+import { choiceIn, choiceUnderWay, inTurn, savedChoice } from './choiceSaves.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -152,20 +152,22 @@ export function PrepareScreen({
   const blocked = useBlockedSheet();
   const [open, setOpen] = useState<{ spell: string; level: number } | null>(null);
   // What is chosen, kept here while the screen is open so quick taps build on each other; each is saved as made.
-  // Opened while a save is still on its way: from what that one chose, not from the choice before it.
-  const [chosen, setChosen] = useState<PreparedSpell[] | null>(() => (choiceUnderWay(character.id) ?? play).chosen);
+  // Opened while a save is on its way, or before its row is read again: from what that one chose, not the choice before.
+  const [chosen, setChosen] = useState<PreparedSpell[] | null>(() => (choiceUnderWay(character.id) ?? { chosen: savedChoice(character.id, play) }).chosen);
   // The choice last known to be saved, and which save is the newest: a refused save goes back to what is saved, never
   // to what this screen held before the tap (that may be a choice that never saved, or one changed since).
-  const saved = useRef<PreparedSpell[] | null>(play.chosen);
+  const saved = useRef<PreparedSpell[] | null>(savedChoice(character.id, play));
   const newest = useRef(0);
   // That save's end is read here too: refused, the steppers go back to what is saved, unless a tap here came first.
   useEffect(() => {
     let here = true;
-    void choiceUnderWay(character.id)?.ended.then(async () => {
-      const fresh = await loadCharacterPlay(db, character.id);
-      if (!here || !fresh || newest.current > 0) return;
-      saved.current = fresh.chosen;
-      setChosen(fresh.chosen);
+    const underWay = choiceUnderWay(character.id);
+    void underWay?.ended.then(async (kept) => {
+      const fresh = kept ? null : await loadCharacterPlay(db, character.id);
+      if (!here || newest.current > 0) return;
+      if (kept) saved.current = underWay.chosen;
+      else if (fresh) saved.current = choiceIn(fresh);
+      setChosen(saved.current);
     });
     return () => {
       here = false;
@@ -195,19 +197,21 @@ export function PrepareScreen({
    */
   async function backToSaved(mine: number, message: string) {
     const fresh = await loadCharacterPlay(db, character.id);
-    if (fresh) saved.current = fresh.chosen;
+    if (fresh) saved.current = choiceIn(fresh);
     if (mine === newest.current) setChosen(saved.current);
     toast({ text: message, error: true });
+    return false;
   }
 
   async function save(next: PreparedSpell[] | null) {
     const mine = ++newest.current;
     setChosen(next);
-    await inTurn(character.id, next, async () => {
+    await inTurn(character.id, play, next, async () => {
       const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers });
       if (!result.ok) return backToSaved(mine, result.message);
       saved.current = next;
       onChanged();
+      return true;
     });
   }
 
@@ -231,11 +235,12 @@ export function PrepareScreen({
     if (!view.sameAsYesterday.fits) return blocked.explain('Same as yesterday', YESTERDAY_NO_LONGER_FITS);
     const mine = ++newest.current;
     setChosen(play.prepared);
-    await inTurn(character.id, play.prepared, async () => {
+    await inTurn(character.id, play, play.prepared, async () => {
       const result = await runCommand(registry, db, user, sameAsYesterday, { character });
       if (!result.ok) return backToSaved(mine, result.message);
       saved.current = result.value.chosen;
       onChanged();
+      return true;
     });
     // No toast (page 92 part 2, 92-7): the steppers and the foot show the pick; its Undo is in the log.
   }

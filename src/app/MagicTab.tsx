@@ -34,6 +34,7 @@ import { PatronEntrySheet } from './PatronEntrySheet.tsx';
 import { PatronPopUp } from './GmPatronParts.tsx';
 import { useServesStanding } from './patronStandingRead.ts';
 import { MagicHead, MagicTiles, type Running } from './MagicTiles.tsx';
+import { inTurn } from './choiceSaves.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
 import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
@@ -222,9 +223,12 @@ export function MagicTab({
   // Same as today turned on again (84-R1): the choice is dropped, so the next rest brings back today's spells. Logged
   // with Undo in the log, and no toast (an on/off control, 06 Toasts).
   async function sameAsToday() {
-    const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: null, slots });
-    if (!result.ok) return toast({ text: result.message, error: true });
-    onChanged();
+    await inTurn(character.id, play, null, async () => {
+      const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: null, slots });
+      if (result.ok) onChanged();
+      else toast({ text: result.message, error: true });
+      return result.ok;
+    });
   }
 
   const blocked = useBlockedSheet();
