@@ -10,7 +10,7 @@
 //   3. The pop-ups (93-21p, 93-21pb): "Lights in the party" with a row per light, "Last turn" with the warning sign on its last, the burnt
 //      out after; "No light in the party" with the lights out and burnt out, and what the dark means.
 //   4. Ten lights (messy data, a 45-letter carrier): the pop-up holds them all inside the screen.
-//   5. The Caller's circles open across the column under the row; the Light tile stays beside the Caller.
+//   5. The Caller's two small tiles open under the row (#1677); the Light tile stays beside the Caller.
 //   6. A phone (97-H1): the same row, the Light tile still beside the Caller.
 //   Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //   accessibility problem; at 1180 × 820 (light and dark) and 375 px (light and dark).
@@ -176,18 +176,17 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose 5 (GP4's report): the Caller's circles open across the column under the row; the Light tile stays beside
-      // the Caller.
-      test('the circles open under both tiles', async ({ page }) => {
+      // Purpose 5 (97-G5; #1677): the Caller's two small tiles open under the row; the Light tile stays beside the Caller.
+      test("the Caller's small tiles open under both tiles", async ({ page }) => {
         await openPage(page, LIT);
         await callerTile(page).click();
-        const choose = page.getByRole('group', { name: 'Choose the caller' });
+        const choose = page.getByRole('group', { name: 'Caller', exact: true });
         await expect(choose).toBeVisible();
         const [c, l, o] = [await box(callerTile(page)), await box(page.locator('.light-tile')), await box(choose)];
         expect(Math.abs(c.y - l.y)).toBeLessThan(1.5);
         expect(o.y).toBeGreaterThan(l.y + l.height - 1);
         await choose.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-        await page.screenshot({ path: `test-results/layout-screens/gp5-circles-${size.name}-${scheme}.png` });
+        await page.screenshot({ path: `test-results/layout-screens/gp5-caller-tiles-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });
     });

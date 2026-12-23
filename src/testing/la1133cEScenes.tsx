@@ -141,7 +141,7 @@ const wanderingCheck = {
 const fenSky = new Map([
   ['fen-sky', readTable('fen-sky', 'Fen sky', { id: 'fen-sky', name: 'Fen sky', die: 'd8', rows: [{ roll: '1-3', result: 'Clear', tags: [] }, { roll: '4-6', result: 'Drizzle', tags: [] }, { roll: '7+', result: 'Fog', tags: [] }] })!],
 ]);
-const weatherNowWaiting: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: null, tableChoices: ['fen-sky'], season: null, waitingForSeason: true, tags: {} };
+const weatherNowWaiting: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: null, tableChoices: ['fen-sky'], season: null, waitingForSeason: true, daily: true, tags: {} };
 const waitingWeather = {
   kind: 'waiting',
   campaignId: 'c-la1133c-e',

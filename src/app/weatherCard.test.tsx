@@ -205,7 +205,7 @@ describe("the players' weather roll (M5b)", () => {
   });
 
   // Purpose (pp93-1, gpp-5; #1385): during an expedition, running or paused, the GM's band has no facts row, so no
-  // Weather fact stands on the band; the page's Weather tile says it, once, and opens the sheet (#1669; 97-G1). The
+  // Weather fact stands on the band; the page's Weather tile asks for the due roll, once, and opens the sheet (#1669, #1677; 97-G9). The
   // band's ⋯ has the sheet too since gpp-12 (#1416; sceneBandMenu.test.tsx).
   it("during an expedition, running or paused, the GM's band has no Weather fact; the page's tile opens the sheet", async () => {
     const { gm } = await table();
@@ -215,7 +215,7 @@ describe("the players' weather roll (M5b)", () => {
     expect(await nextStep('Next day')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
     expect(band().queryByRole('button', { name: /^Weather/ })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: /^Weather/ }));
+    await user.click(await screen.findByRole('button', { name: 'Roll for weather' }));
     expect(await screen.findByRole('dialog', { name: /Weather$/ })).toBeTruthy();
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Time options' }));
@@ -223,7 +223,26 @@ describe("the players' weather roll (M5b)", () => {
     expect(await screen.findByRole('button', { name: 'Resume session' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
     expect(band().queryByRole('button', { name: /^Weather/ })).toBeNull();
-    expect(screen.getAllByRole('button', { name: /^Weather/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Roll for weather' })).toHaveLength(1);
+  });
+
+  // Purpose (scene-build SB6, #1677: "each day and each session"): the day's weather was rolled before this session began,
+  // so the GM's tile asks for the session's roll; the same row settles it, and the tile shows the weather again.
+  it('a new session asks the GM to roll the weather again; a tap on the row that stands settles it', async () => {
+    const { gm, campaign } = await table({ rolledBy: 'gm' });
+    const expedition = String(world.tables.expeditions.find((e) => e.campaign_id === campaign)!.id);
+    const before = '2020-01-01T09:00:00Z';
+    world.tables.weather_rolls.push({
+      id: 'weather-before', campaign_id: campaign, expedition_id: expedition, period: 0, starts_at: 0, table_id: 'spring-sky', roll: '2', result: 'Drizzle', tags: ['wet'],
+      entered_by: gm, entered_at: before, updated_at: before, corrected_by: null, undone: false, version: 1,
+    });
+    const user = await open(gm, 'Scene');
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Roll for weather' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /Weather$/ })).getByRole('radio', { name: /Drizzle/ }));
+    expect(await screen.findByRole('button', { name: /^Weather: Drizzle/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Roll for weather' })).toBeNull();
+    expect(weatherOf()).toMatchObject([{ id: 'weather-before', result: 'Drizzle', version: 2 }]);
   });
 
   // Purpose (gpp-3, #1385): until the season is known the players wait for the GM; the GM sets the date from the Menu

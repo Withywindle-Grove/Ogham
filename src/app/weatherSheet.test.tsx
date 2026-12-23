@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 // The Weather sheet (S10; st-3, wr-1; page 16, T6), drawn on its own. Invented fixtures only: the "Fen sky" table.
-//   The GM's sheet draws the weather table in the book's table style with "Roll d8, then tap the row."; every row is a
-//   tap, and the sheet has no accent (sa-1: its one action is a row).
-//   Once the weather is in, the sheet says it with each effect in plain words and who entered it, and marks its row.
+//   The GM's sheet while a roll is due (#1677; 97-G10) draws the weather table with "Roll d8, then tap the row." and an
+//   Effect column; every row is a tap, and the sheet has no accent (sa-1: its one action is a row).
+//   Once the weather is in (97-G8), the GM's sheet says each effect in plain words, how long it lasts and what was
+//   rolled; Change weather turns it to the table, the row in now marked, and a tap changes it.
+//   A session's roll (`again`) shows the table at once, no row marked; the same row may be tapped again.
+//   Neither draws a title: "Weather" is the sheet's spoken name.
 //   A player's sheet takes a number: the table is never drawn, even if a table were handed to it, and the sheet asks
 //   the database for nothing until the roll is entered; its Enter is its one accent.
 //   A player who doesn't roll it reads who does; while the season is unknown, a player waits.
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -14,6 +18,7 @@ import type { WeatherNow } from '../modules/expedition/procedure.ts';
 import { readTable, type ReadTable } from '../modules/expedition/tables.ts';
 import type { WeatherRoll } from '../modules/expedition/weatherPlay.ts';
 import type { WeatherView } from './WeatherCard.tsx';
+import { rollLine } from './GmWeatherSheet.tsx';
 import { rolledWords, WeatherSheet } from './WeatherSheet.tsx';
 
 afterEach(cleanup);
@@ -38,7 +43,9 @@ const player: CurrentUser = { id: 'sam', roles: { c: 'player' } };
 /** A database that fails the test if anything asks it for anything. */
 const untouched = new Proxy({}, { get: (_t, key) => (key === 'then' ? undefined : () => { throw new Error(`The sheet read the database (${String(key)})`); }) }) as unknown as Db;
 
-const now: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: 'fen-sky', tableChoices: [], season: 'spring', waitingForSeason: false, tags: {} };
+const tag = (name: string) => ({ name, note: null, budget: null, warn: null, icon: null });
+const known = { wet: tag('Wet'), fog: tag('Fog'), mired: tag('Mired') };
+const now: WeatherNow = { period: 0, startsAt: 0, endsAt: 86400, tableId: 'fen-sky', tableChoices: [], season: 'spring', waitingForSeason: false, daily: true, tags: known };
 const view = (kind: 'due' | 'in' | 'waiting', extra: Partial<Extract<WeatherView, { campaignId: string }>> = {}): WeatherView => ({
   kind,
   campaignId: 'c',
@@ -52,6 +59,7 @@ const view = (kind: 'due' | 'in' | 'waiting', extra: Partial<Extract<WeatherView
   enteredBy: null,
   enteredByGm: false,
   changedBy: null,
+  again: false,
   ...extra,
 });
 
@@ -61,23 +69,41 @@ function sheet(user: CurrentUser, shown: WeatherView, handed = tables()) {
 }
 
 describe('the Weather sheet (S10)', () => {
-  // Purpose (st-3): the GM's roll is entered on the table itself, in the book's style, "Roll d8, then tap the row.";
-  // each row is a tap, and the sheet has no accent of its own (sa-1); who rolls is behind an ⓘ (#1133 C-49).
-  it("the GM gets the table in the book's style, every row a tap, and no accent", () => {
+  // Purpose (SB6; 97-G10; st-3): the GM's roll is entered on the table itself, "Roll d8, then tap the row."; each row is
+  // a tap that names its effects ("None" for none), under the heads Weather and Effect; the foot says when it is rolled;
+  // no title is drawn and the sheet has no accent of its own (sa-1); who rolls is behind an ⓘ (#1133 C-49).
+  it('the GM gets the table while the roll is due: every row a tap with its effect, no title, no accent', () => {
     const s = sheet(gm, view('due'));
     expect(s.getByText('Roll d8, then tap the row.')).toBeTruthy();
     const rows = within(s.getByRole('group', { name: 'Fen sky' })).getAllByRole('radio');
-    expect(rows).toHaveLength(4);
-    FEN_SKY.rows.forEach((row, i) => expect(rows[i]!.textContent).toContain(row.result));
+    expect(rows.map((row) => [row.querySelector('.option-row__name')!.textContent, row.querySelector('.option-row__summary')!.textContent])).toEqual([
+      ['Clear', 'None'],
+      ['Drizzle', 'Wet'],
+      ['Fog', 'Fog'],
+      ['Squall', 'Wet. Mired'],
+    ]);
+    expect([...document.querySelectorAll('.book-tap-head__row > span')].map((head) => head.textContent)).toEqual(['d8', 'Weather', 'Effect']);
+    expect(s.getByText('Rolled at the start of each day and each session.')).toBeTruthy();
+    expect(s.queryByRole('heading')).toBeNull();
     expect(document.querySelectorAll('.button-primary')).toHaveLength(0);
-    // Who rolls is behind the ⓘ beside Today's roll (#1133 C-49), not on the face.
+    // Who rolls is behind the ⓘ beside the roll (#1133 C-49), not on the face.
     expect(s.queryByText('The players roll it; you can enter it instead.')).toBeNull();
     expect(s.getByRole('button', { name: 'The players roll it; you can enter it instead.' })).toBeTruthy();
   });
 
+  // Purpose: a weather table whose rows have no effect has no Effect column, so no row of "None"; and a setting that
+  // rolls on another beat than the day's is not said to roll each session.
+  it('leaves out the Effect column where no row has one, and the foot where the roll is not a day’s', () => {
+    const plain = readTable('fen-sky', 'Fen sky', { ...FEN_SKY, rows: FEN_SKY.rows.map(({ roll, result }) => ({ roll, result })) })!;
+    const s = sheet(gm, view('due', { now: { ...now, daily: false } }), new Map([['fen-sky', plain]]));
+    expect(s.queryByText('Effect')).toBeNull();
+    expect(s.queryByText('None')).toBeNull();
+    expect(s.queryByText(/^Rolled at the start/)).toBeNull();
+  });
+
   // Purpose (#1133 C-50, the review's nit 5): while the season is unknown, "No season yet: …" is off the face; its ⓘ
-  // stands beside Which season?, or, when the calendar names no seasons (no Which season?), beside Today's roll.
-  it("no season yet: the line opens from an ⓘ beside Which season?, or beside Today's roll with none", () => {
+  // stands beside Which season?, or, when the calendar names no seasons (no Which season?), beside the roll.
+  it('no season yet: the line opens from an ⓘ beside Which season?, or beside the roll with none', () => {
     const words = 'No season yet: say which season it is, or pick the weather table for today.';
     const waiting = view('waiting', { now: { ...now, tableId: null, tableChoices: ['fen-sky'], season: null, waitingForSeason: true } });
     render(<WeatherSheet db={untouched} user={gm} view={waiting} tables={tables()} over="14 Reedmonth" onChanged={() => {}} onClose={() => {}} onWhichSeason={() => {}} />);
@@ -88,24 +114,49 @@ describe('the Weather sheet (S10)', () => {
     cleanup();
     s = sheet(gm, waiting);
     expect(s.queryByRole('button', { name: 'Which season?' })).toBeNull();
-    expect(s.getByRole('button', { name: words }).closest('.weather-sheet__label')!.textContent).toContain("Today's roll");
+    expect(s.getByRole('button', { name: words }).closest('.weather-sheet__roll')!.textContent).toContain('Roll d8, then tap the row.');
   });
 
-  // Purpose (T6): once the weather is in, the sheet says it in plain words, as T6's labelled lines (the weather's name,
-  // then each effect: its name and a full stop, then the pack's words), with who rolled it, and its row is marked; a
-  // change is logged as a correction.
-  it('once in, the sheet says the weather and its effects in plain words, who entered it, and marks its row', () => {
-    const weather = { id: 'w', tableId: 'fen-sky', roll: '4', result: 'Drizzle', tags: ['wet'], version: 1 } as unknown as WeatherRoll;
-    const s = sheet(gm, view('in', { weather, lines: ['Wet, A fire needs dry tinder'], parts: [{ label: 'Wet', words: ['A fire needs dry tinder'] }], enteredBy: 'Sam' }));
-    const lines = [...document.querySelectorAll('.weather-sheet__now .book-line')].map((l) => [l.querySelector('.book-label')?.textContent, l.textContent]);
-    expect(lines).toEqual([
-      ['Drizzle.', 'Drizzle.'],
-      ['Wet.', 'Wet. A fire needs dry tinder.'],
-    ]);
-    expect(s.getByText('Rolled by Sam.')).toBeTruthy();
+  const drizzle = { id: 'w', tableId: 'fen-sky', roll: '4', result: 'Drizzle', tags: ['wet'], version: 1 } as unknown as WeatherRoll;
+  const inDrizzle = { weather: drizzle, lines: ['Wet, A fire needs dry tinder'], parts: [{ label: 'Wet', words: ['A fire needs dry tinder'] }], enteredBy: 'Sam' };
+
+  // Purpose (SB6; 97-G8): once the weather is in, the GM's sheet is its rule: each effect as its name, a full stop, then
+  // the pack's words; how long it lasts; who rolled what. The table waits behind Change weather, where the row in now is
+  // marked and the change is said to be a correction.
+  it('once in, the GM reads the rule and what was rolled; Change weather opens the table with its row marked', async () => {
+    const s = sheet(gm, view('in', inDrizzle));
+    expect([...document.querySelectorAll('.book-line')].map((l) => l.textContent)).toEqual(['Wet. A fire needs dry tinder.', 'Lasts until the next weather roll.']);
+    expect(s.getByText('Rolled by Sam: 4.')).toBeTruthy();
+    expect(s.queryByRole('radio')).toBeNull();
+    await userEvent.setup().click(s.getByRole('button', { name: 'Change weather' }));
     expect(s.getByText('Logged as a correction.')).toBeTruthy();
-    expect(s.getByRole('radio', { name: /Drizzle/, checked: true })).toBeTruthy();
-    expect(s.getAllByRole('radio', { checked: true })).toHaveLength(1);
+    expect(s.getAllByRole('radio', { checked: true }).map((row) => row.textContent)).toEqual([expect.stringContaining('Drizzle')]);
+  });
+
+  // Purpose: weather with no effect says so, rather than an empty first line.
+  it('says "No effect." for weather that has none', () => {
+    expect(sheet(gm, view('in', { weather: { ...drizzle, result: 'Clear', tags: [] } })).getByText('No effect.')).toBeTruthy();
+  });
+
+  // Purpose (SB6: "each session"): when the session's roll is due over the day's weather, the table shows at once with no
+  // row marked, and the sheet says what stands until the roll.
+  it('a session’s roll shows the table at once, no row marked, and says what stands until then', () => {
+    const s = sheet(gm, view('in', { ...inDrizzle, again: true }));
+    expect(s.getAllByRole('radio')).toHaveLength(4);
+    expect(s.queryAllByRole('radio', { checked: true })).toHaveLength(0);
+    expect(s.getByText('Rolled at the start of each day and each session. Drizzle stands until then.')).toBeTruthy();
+  });
+
+  // Purpose (97-G8, "Rolled at the start of the day: 4."; T6's names, the lead 2026-11-15): the roll line names a player
+  // who rolled, "Entered by" the GM where the players roll, and whoever changed it since; it claims the start of the day
+  // only where the roll is a day's.
+  it('says what was rolled, and by whom where it was not simply the GM', () => {
+    const line = (over: Partial<Extract<WeatherView, { campaignId: string }>>) => rollLine({ enteredBy: 'Priya', enteredByGm: true, changedBy: null, rolledBy: 'gm', weather: drizzle, now, ...over });
+    expect(line({})).toBe('Rolled at the start of the day: 4.');
+    expect(line({ now: { ...now, daily: false } })).toBe('Rolled: 4.');
+    expect(line({ rolledBy: 'players' })).toBe('Entered by Priya: 4.');
+    expect(line({ enteredBy: 'Sam', enteredByGm: false, rolledBy: 'players' })).toBe('Rolled by Sam: 4.');
+    expect(line({ enteredBy: 'Sam', enteredByGm: false, changedBy: 'Priya' })).toBe('Changed by Priya: 4.');
   });
 
   // Purpose (wr-1, hidden means hidden): a player's sheet takes the roll as a number and never draws the weather table,

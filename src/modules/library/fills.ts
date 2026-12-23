@@ -311,26 +311,33 @@ function skillNumber(value: unknown, scale: { die?: unknown; rollMode?: unknown 
 }
 
 /**
- * Each rules set skill's figure for a character (ruleFills, below): the better of the skill's `default`, the class's
- * value, the race's `skillTargets` and the skill's own `fill.races` / `fill.classes`; with `fill.best`, the better of
- * that and the class's own skill (`best`, ga-4). `filled` is what the hooks gave, before the rules' own fills.
+ * One skill's figure for a character: the better of its `default`, the class's value, the race's `skillTargets` and the
+ * skill's own `fill.races` / `fill.classes`; with `fill.best`, the better of that and the class's own skill (`best`,
+ * ga-4). `filled` is what the hooks gave, before the rules' own fills. A rule's action with a chance of its own is
+ * read here too (characters/actionFigures.ts); it has no id, so nothing filled under a skill's name counts for it.
  */
-function rulesSetSkills(merged: Record<string, unknown>, character: SkillsFor, filled: Filled): { id: string; value: number | null; best: BestFill | null }[] {
+export function skillFigure(skill: Record<string, unknown>, character: SkillsFor, filled: Filled): { value: number | null; best: BestFill | null } {
+  const id = typeof skill.id === 'string' ? skill.id : '';
   const raceTargets = isRecord(character.race?.skillTargets) ? character.race.skillTargets : {};
+  const lowerIsBetter = skill.rollMode === 'equal-or-over';
+  const fill = isRecord(skill.fill) ? skill.fill : {};
+  const scale = { die: skill.die, rollMode: skill.rollMode };
+  const own = (value: unknown) => skillNumber(value, scale, character.level);
+  const byRace = isRecord(fill.races) && character.raceRef ? own(fill.races[character.raceRef]) : null;
+  const byClass = isRecord(fill.classes) && character.classRef ? own(fill.classes[character.classRef]) : null;
+  const byId = id ? [whole(filled[`skills.${id}`]), whole(raceTargets[id])] : [];
+  const candidates = [own(skill.default), ...byId, byRace, byClass].filter((n): n is number => n !== null);
+  const base = candidates.length === 0 ? null : lowerIsBetter ? Math.min(...candidates) : Math.max(...candidates);
+  // A class's own skill standing in (ga-4): the better of the two counts.
+  const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`]);
+  return { value: best ? best.value : base, best };
+}
+
+/** Each rules set skill's figure for a character (`skillFigure`; ruleFills, below). */
+function rulesSetSkills(merged: Record<string, unknown>, character: SkillsFor, filled: Filled): { id: string; value: number | null; best: BestFill | null }[] {
   return (Array.isArray(merged.skills) ? merged.skills : []).filter(isRecord).flatMap((skill) => {
     const id = typeof skill.id === 'string' ? skill.id : '';
-    if (!id) return [];
-    const lowerIsBetter = skill.rollMode === 'equal-or-over';
-    const fill = isRecord(skill.fill) ? skill.fill : {};
-    const scale = { die: skill.die, rollMode: skill.rollMode };
-    const own = (value: unknown) => skillNumber(value, scale, character.level);
-    const byRace = isRecord(fill.races) && character.raceRef ? own(fill.races[character.raceRef]) : null;
-    const byClass = isRecord(fill.classes) && character.classRef ? own(fill.classes[character.classRef]) : null;
-    const candidates = [own(skill.default), whole(filled[`skills.${id}`]), whole(raceTargets[id]), byRace, byClass].filter((n): n is number => n !== null);
-    const base = candidates.length === 0 ? null : lowerIsBetter ? Math.min(...candidates) : Math.max(...candidates);
-    // A class's own skill standing in (ga-4): the better of the two counts.
-    const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`]);
-    return [{ id, value: best ? best.value : base, best }];
+    return id ? [{ id, ...skillFigure(skill, character, filled) }] : [];
   });
 }
 

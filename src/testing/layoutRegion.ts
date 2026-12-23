@@ -49,6 +49,39 @@ const HARBOUR_FACTS = [
 ];
 const LONG = 'The drowned customs house of the lantern wardens';
 
+/** What a character may try at a door (97-G69): a chance a class betters, one a score changes, a class's own skill. */
+const DOOR_ACTIONS = [
+  { name: 'Listen', icon: 'listen', die: 'd8', default: 1, fill: { classes: { 'marsh-listener': 2 } } },
+  { name: 'Force a door', icon: 'door', die: 'd8', default: 2, fill: { ability: { from: 'STR', column: 'doors' } } },
+  { name: 'Pick a lock', icon: 'lock', skill: 'locks' },
+];
+/** Dice of several kinds, a name of 45 letters, a figure past its die, one in the pack's words, one nobody has. */
+const MESSY_ACTIONS = [
+  { name: LONG, icon: 'travel', die: '%', default: 999 },
+  { name: 'Climb the wet rope', die: 'd6', rollMode: 'equal-or-over', default: 5, fill: { classes: { 'marsh-listener': 3 } } },
+  { name: 'Pick a lock', icon: 'lock', skill: 'locks' },
+  { name: 'Read the tide marks', skill: 'tides' },
+  { name: 'Fly', skill: 'nobody-has-it' },
+];
+
+/** The party's sheets behind the figures: a Strength each, and three classes, one that listens well, one with locks. */
+function addFigures(world: FakeWorld, rules: Record<string, unknown>): void {
+  rules.abilityModifiers = { STR: [{ range: '3-6', doors: -1 }, { range: '7-12', doors: 0 }, { range: '13-15', doors: 1 }, { range: '16-18', doors: 2 }] };
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-region-${id}`, pack_id: 'pack-river', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  entry('hook', 'fill-scores', 'fill-scores', { kind: 'fill', when: 'abilityScoreChanged', from: 'abilityModifiers' });
+  entry('hook', 'fill-skills', 'fill-skills', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['skills'] });
+  entry('class', 'marsh-listener', 'Marsh Listener', { skills: { names: { tides: 'Tides' }, die: 'd8', byLevel: [{ level: 1, tides: 'by the moon' }] } });
+  entry('class', 'latch-warden', 'Latch Warden', { skills: { names: { locks: 'Locks' }, die: 'd8', byLevel: [{ level: 1, locks: 5 }] } });
+  entry('class', 'reed-hand', 'Reed Hand', {});
+  const sheets: Record<string, [string, number]> = { Wren: ['marsh-listener', 13], Tam: ['reed-hand', 16], Ash: ['latch-warden', 10], Pell: ['reed-hand', 9], Orrin: ['reed-hand', 14], Briar: ['reed-hand', 5] };
+  for (const actor of world.tables.actors) {
+    const [classRef, strength] = sheets[String(actor.name).split(' ')[0]!] ?? ['latch-warden', 18];
+    if (!actor.classes || (actor.classes as unknown[]).length === 0) actor.classes = [{ classRef, level: 1, xp: 0 }];
+    else actor.classes = [{ ...(actor.classes as Record<string, unknown>[])[0], classRef }];
+    actor.creation = { ...(actor.creation as Record<string, unknown> | null), scores: { STR: strength } };
+  }
+}
+
 /** Adds it all to the places the page has, and to its two setting packs. */
 export function addRegion(world: FakeWorld, messy: boolean): void {
   const place = (id: string) => world.tables.library_entries.find((e) => e.pack_id === 'pack-reed' && e.kind === 'location' && e.pack_entry_id === id);
@@ -66,7 +99,7 @@ export function addRegion(world: FakeWorld, messy: boolean): void {
   put('saltwick-island', ISLAND);
 
   // The setting's own chapter stands on its rules set, in the book's order (07, `gmReference`); the add-on's on their own.
-  const part = (id: string, title: string, text: unknown, source: string, gmOnly = false) => ({ id, title, rulesFor: 'adventuring', ...(gmOnly ? { gmOnly: true } : {}), entries: [{ text, source }] });
+  const part = (id: string, title: string, text: unknown, source: string, gmOnly = false, extra: Record<string, unknown> = {}) => ({ id, title, rulesFor: 'adventuring', ...(gmOnly ? { gmOnly: true } : {}), ...extra, entries: [{ text, source }] });
   const said = (title: string) => `${title}: what the book says of it stands here, whole.`;
   const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
   rules.gmReference = [
@@ -83,6 +116,8 @@ export function addRegion(world: FakeWorld, messy: boolean): void {
         { lead: 'Locked doors.', text: 'Only someone trained with picks can open a lock without its key.' },
       ),
       'p. 12',
+      false,
+      { actions: DOOR_ACTIONS },
     ),
     part('listeners', 'What listens', said('What listens'), 'p. 12', true),
     part('searching', 'Searching', said('Searching'), 'p. 13'),
@@ -92,8 +127,10 @@ export function addRegion(world: FakeWorld, messy: boolean): void {
   const panel = (id: string, title: string, entries: Record<string, unknown>[]) =>
     world.tables.library_entries.push({ id: `entry-region-${id}`, pack_id: 'pack-fen', kind: 'gmReferencePanel', pack_entry_id: id, name: title, data: { id, title, rulesFor: 'adventuring', entries } });
   panel('swimming', 'Swimming and climbing', [{ text: said('Swimming and climbing'), source: 'p. 3' }]);
+  addFigures(world, rules);
   if (messy) {
-    panel('long', LONG, Array.from({ length: 12 }, (_, i) => ({ heading: `Step ${i + 988}`, text: 'Down, in the dark, one hand on the rope. The rope is older than the stair, and wetter.' })));
+    const steps = Array.from({ length: 12 }, (_, i) => ({ heading: `Step ${i + 988}`, text: 'Down, in the dark, one hand on the rope. The rope is older than the stair, and wetter.' }));
+    panel('long', LONG, [{ ...steps[0], actions: MESSY_ACTIONS }, ...steps.slice(1)]);
     for (let i = 1; i <= 14; i += 1) panel(`more-${String(i).padStart(2, '0')}`, `Marsh lore, part ${i}`, [{ text: said(`Part ${i}`), source: 'p. 999' }]);
   }
 }

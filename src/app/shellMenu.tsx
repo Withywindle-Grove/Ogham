@@ -22,7 +22,7 @@ const Person = createContext<string | null>(null);
  * The campaign's items, in the drawer's groups. The ⋯ shows them in one list, in this order: `characters`, `items`,
  * `gm`. `characterRows` are the drawer's alone: one row per character, the current one marked.
  */
-type CampaignMenu = {
+export type CampaignMenu = {
   items?: ReactNode;
   characters?: ReactNode;
   characterRows?: ReactNode;

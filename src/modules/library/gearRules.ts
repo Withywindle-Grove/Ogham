@@ -22,6 +22,7 @@ import { hiddenFields, itemFields, ownFigures, ownPowers, qualitiesOf } from './
 import { panelOpenToPlayers, type PackEntry, type PackKind } from './packFile.ts';
 import type { RuleSource } from './ruleGroups.ts';
 import { readRuleText, type RuleText } from './ruleText.ts';
+import { readRuleActions, type RuleAction } from './ruleActions.ts';
 import { isRuleFor, type RulesFor } from './rulesFor.ts';
 import { settingChapters, type SettingRow } from './settingChapters.ts';
 import { entryByRef } from './stack.ts';
@@ -50,6 +51,8 @@ export interface ChapterSection {
   /** A panel the pack keeps for the GM (`gmOnly: true`); the database keeps it from players too (hard rule 5). */
   gmOnly: boolean;
   entries: ChapterEntry[];
+  /** The rule's actions (ruleActions.ts), the panel's own and then its entries', in the pack's order; left out with none. */
+  actions?: RuleAction[];
 }
 
 /** One pack's rules of one mark; its sections' titles are its contents. */
@@ -100,6 +103,12 @@ function entryOf(key: string, heading: string | null, raw: unknown, source: unkn
   return { key, heading, text: value, source: words(source) };
 }
 
+/** The actions these pieces of a pack carry, as a section holds them. */
+function actionsOf(...pieces: readonly Record<string, unknown>[]): Pick<ChapterSection, 'actions'> {
+  const actions = pieces.flatMap((piece) => readRuleActions(piece.actions).actions);
+  return actions.length > 0 ? { actions } : {};
+}
+
 /** What B1's stand-in reads as marked in a pack with no mark: the names "Equipment" and "Encumbrance". */
 const STAND_IN = new Set(['equipment', 'encumbrance']);
 
@@ -139,7 +148,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     if (used.has(panel.key) || !partOpen(words(panel.data.part))) return;
     used.add(panel.key);
     const list = panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source) ?? []);
-    if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), entries: list });
+    if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), entries: list, ...actionsOf(panel.data, ...panelEntries(panel)) });
   };
 
   // The chapter tree's order first: a chosen chapter or part brings its panels, and its optional rules' notes.
@@ -184,7 +193,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     panelEntries(panel).forEach((e, i) => {
       const heading = words(e.heading);
       const said = chosen(e, heading) ? entryOf(`${panel.key}:${i}`, null, e.text, e.source) : null;
-      if (said && heading) sections.push({ key: said.key, title: heading, chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), entries: [said] });
+      if (said && heading) sections.push({ key: said.key, title: heading, chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), entries: [said], ...actionsOf(e) });
     });
   }
   return sections;
