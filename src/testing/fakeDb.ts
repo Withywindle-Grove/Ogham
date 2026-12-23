@@ -467,7 +467,9 @@ export function createFakeDb(): FakeWorld {
   // A live channel: the campaign it watches, what it calls, whose it is, and whether it is the tick table's
   // (public.campaign_ticks, perf P1: every change of the campaign ticks it, whoever may read the change).
   // A watcher of the log (table `events`) is handed the new line as Realtime hands it (`payload.new`; ST2, #1199).
-  const watchers = new Set<{ campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean }>();
+  // `onSignal`: what it calls when a group's signal moves (public.group_place_signals), for a change whose line is the GM's.
+  type Watcher = { campaignId: string; onNew: (payload?: { new: Row }) => void; onSignal?: () => void; me: string | null; ticks: boolean; log: boolean };
+  const watchers = new Set<Watcher>();
   let seq = 0;
   // The next log number: past every line already in the log, so lines a page seeded by hand (the layout page's
   // event-1 to event-5) are never numbered or named twice (the duplicate key event-5 on #741's pictures).
@@ -747,6 +749,9 @@ export function createFakeDb(): FakeWorld {
       // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
       // mirrors: private.tick_town_piece_show from 20261115130000_dec_3_w4b_w4c_place_in_town.sql
       if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows' || table === 'place_row_shows')) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
+      // A picture shown, hidden or undone (#1673) moves its group's signal, and only that reaches the players.
+      // mirrors: private.tick_picture_show from 20261223145000_m3_1664_shown_picture.sql
+      if (table === 'picture_shows' && watcher.campaignId === campaignId && watcher.onSignal) queueMicrotask(watcher.onSignal);
     }
   };
   // Like the database: an entry's gmOnly fields (and the list) are kept apart, where players can't read them.
@@ -1960,14 +1965,15 @@ export function createFakeDb(): FakeWorld {
       .sort((a, b) => String(b.s.updated_at ?? '').localeCompare(String(a.s.updated_at ?? '')) || b.at - a.at)[0]?.s;
   };
   // private.place_chain; with `whole`, private.place_chain_whole (#1957): each parent read from the whole entry, the part
-  // the pack keeps for the GM too, and trimmed. Never `whole` for what a player is sent of the places themselves.
+  // the pack keeps for the GM too. Never `whole` for what a player is sent of the places themselves. Blanks around a
+  // parent's id are dropped by both (#2018).
   const fakeChain = (pack: unknown, entryId: unknown, whole = false): Row[] => {
     const chain: Row[] = [];
     let at = fakeLocationNow(pack, entryId);
     while (at && chain.length < 12 && !chain.includes(at)) {
       chain.push(at);
       const parent = (whole ? wholeEntry(at) : (at.data as Row | undefined))?.parentId;
-      at = typeof parent === 'string' ? fakeLocationNow(pack, whole ? parent.trim() : parent) : undefined;
+      at = typeof parent === 'string' ? fakeLocationNow(pack, parent.trim()) : undefined;
     }
     return chain;
   };
@@ -2841,9 +2847,12 @@ export function createFakeDb(): FakeWorld {
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         if (!visit || !place || !place.pack_id) return [];
         const chain = fakeChain(place.pack_id, place.pack_entry_id);
-        const owner = chain.find((e) => isPlainObject((e.data as Row).encounterCheck));
+        // The whole entry decides whose check is in force; one the pack keeps for the GM is sent as none at all
+        // (…_reads_1970_players_check.sql).
+        const owner = chain.find((e) => isPlainObject(wholeEntry(e).encounterCheck));
         if (!owner || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
-        const check = (owner.data as Row).encounterCheck as Row;
+        const check = (owner.data as Row).encounterCheck as Row | undefined;
+        if (!check) return [];
         // G-27 piece B (dg-3; mirrors 20261128141000_dec5_b_none_for_players.sql): a "none" that is `true` stands in,
         // marked `none`; a `none` that isn't is no check at all.
         const none = check.none === true;
@@ -3454,14 +3463,15 @@ export function createFakeDb(): FakeWorld {
       allOrNothing,
     }),
     // Like public.send_places, public.put_notice_away, public.archive_hook and public.write_player_notes (M7 of the Scene
-    // build, …_m7_1658_put_away_archive_notes.sql): where a send was given, as the reader may have it; and the player's
+    // build, …_m7_1658_put_away_archive_notes.sql; the first from …_reads_1969_send_places.sql): where a send was given,
+    // and the place directly above it, as the reader may have them; and the player's
     // own marks and Notes, refused for the GM.
     send_places: ({ campaign, as_player }) => {
       const own = as_player == null || as_player === me();
       if (!isMemberOf(campaign) || (!own && readerAs(campaign, as_player) !== as_player)) return { data: [], error: null };
       const player = own && isGmOf(campaign) ? null : readerAs(campaign, own ? null : as_player);
       const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === player).map((a) => groupNumberOf(a.id)))];
-      return { data: sendPlaces(tables, campaign, { player, groups }, visitShown, plainText), error: null };
+      return { data: sendPlaces(tables, campaign, { player, groups }, { placeShown, visits: visitsOf, chain: fakeChain, knownName: fakeKnownEntryName, plain: plainText }), error: null };
     },
     put_notice_away: ({ campaign, notice_kind, notice_about }, tag) => markForMe(campaign, 'putAway', notice_kind, notice_about, tag),
     archive_hook: ({ send }, tag) => markForMe(tables.hook_sends.find((s) => s.id === send)?.campaign_id, 'archived', 'hook', send, tag),
@@ -8023,12 +8033,13 @@ export function createFakeDb(): FakeWorld {
     },
     from: fromTable,
     channel: () => {
-      const watcher: { campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean } = { campaignId: '', onNew: () => {}, me: me(), ticks: false, log: false };
+      const watcher: Watcher = { campaignId: '', onNew: () => {}, me: me(), ticks: false, log: false };
       const channel = {
         on(_kind: string, options: { filter?: string; table?: string }, onNew: (payload?: { new: Row }) => void) {
           watcher.campaignId = options.filter?.replace('campaign_id=eq.', '') ?? '';
           watcher.ticks = options.table === 'campaign_ticks';
           watcher.log = options.table === 'events';
+          if (options.table === 'group_place_signals') watcher.onSignal = () => onNew();
           watcher.onNew = onNew;
           return channel;
         },

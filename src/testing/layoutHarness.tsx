@@ -33,8 +33,8 @@
 //   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
 //   ?playerTurn=tile|ready|sheet|messy|icons  the players' Player Actions as parts (DT2, #947; frames 82-3, 82-13 C) (src/gallery/PlayerTurnSpecimens.tsx)
 //   ?playersMap=plain|long|rock  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
-//   ?bigMap=plain|past|split|long|large|nogrid|rock  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
-//               82-2 D, 82-2 K, 82-12), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock  the GM's dungeon map (#1792; page
+//               97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
@@ -2386,6 +2386,12 @@ if (p1Page && p1Head) {
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');
   if (trapped) await (await import('./layoutTrapAlert.ts')).addTrapAlert(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), caught: p1Id, flag: trapped === 'two' || trapped === 'bare' ? trapped : '1' });
+  // &shownPicture=1|long (#1673; 97-P21; shownPictures.ts): a creature's picture shown to the character's group.
+  const shownPicture = new URLSearchParams(window.location.search).get('shownPicture');
+  if (shownPicture === '1' || shownPicture === 'long') {
+    const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
+    await (await import('./shownPictures.ts')).showPictures(world, { gm, campaign: p1Campaign, flag: shownPicture });
+  }
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
@@ -2675,6 +2681,10 @@ if (p1Page && p1Head) {
 //                bundle (its Give… opens the count sheet, as the row sends ten pieces).
 //   &fx2=messy   with wreck (fixes loop FX2, #656; page 67): also a hoard with a 44-letter name beside its Give…, of
 //                iron nails ×999.
+//   &magicItem=1|messy  with wreck (#1674; page 97, 97-G30, 97-G31): also a dagger the pack marks with four rows, a name
+//                and three properties, and a plain lantern, each in a box of the book's words; `messy`: the dagger with a
+//                name of 60 letters and twelve properties, one of them long. &magicShown=1: Wren has the dagger, and its
+//                name and first two properties are shown (with ?as=player, her player's Pack).
 //   &carries=1|sent|all|before|messy|before-messy  with wreck (dec5-gaps F, #192; page 50): Mother Sedge on the wreck, carrying a
 //                Warden's lantern and an iron key (`1`, 50-1); `sent`: the lantern sent to Wren (50-1's sheet after a
 //                send, 50-2 D); `all`: the lantern to Wren and the key to the party stash (50-4 B, D); `before`: the
@@ -2934,6 +2944,34 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       wreckData.treasure.push({ text: 'A quiver of reed arrows', itemId: 'reed-arrow', qty: 1, hoard: 'Quiver' });
       world.tables.library_entries.push({ id: 'entry-reed-arrow', pack_id: 'pack-reed', kind: 'item', pack_entry_id: 'reed-arrow', name: 'Arrow', data: { id: 'reed-arrow', name: 'Arrow', category: 'gear', bundle: 10 } });
     }
+    // &magicItem (#1674; page 97, 97-G30 and 97-G31): the frame's dagger with its rows, and its lantern. Invented.
+    const magicItem = new URLSearchParams(window.location.search).get('magicItem');
+    if (magicItem) {
+      const messy = magicItem === 'messy';
+      const long = 'Whoever holds it at low water hears the ferrymen of the Outer Bar call the count of the drowned, from 0 to 999, and may ask them one question before the tide turns. ';
+      const runes = Array.from({ length: 9 }, (_, at) => ({ id: `rune-${at}`, lead: `Rune ${at + 1}`, text: at === 0 ? long.repeat(2).trim() : 'It glows at the turn of the tide.' }));
+      (spots[1] as unknown as { treasure: unknown[] }).treasure.push(
+        {
+          text: messy ? 'Green glass dagger in a sharkskin sheath with a cracked bone clasp' : 'Green glass dagger',
+          itemId: 'reed-tideglass',
+          magicItem: {
+            name: messy ? 'Tideglass of the Nine Drowned Wardens and the Long Sedge Bell' : 'Tideglass dagger',
+            properties: [
+              { id: 'keen', lead: 'Keen', text: '+1 to hit and damage.' },
+              { id: 'gill-breath', lead: 'Gill-breath', text: 'Once a day, the holder breathes water for one turn.' },
+              { id: 'curse', lead: 'Curse', text: 'The holder can never swim. In deep water they sink like a stone.' },
+              ...(messy ? runes : []),
+            ],
+          },
+        },
+        { text: 'Drowned lantern', itemId: 'reed-drowned-lantern' },
+      );
+      for (const [id, name, description] of [
+        ['reed-tideglass', 'Glass dagger', 'A blade of cloudy green glass, cold to the touch.'],
+        ['reed-drowned-lantern', 'Drowned lantern', 'Burns under water for one hour a day. While lit, no one within 10 ft can drown.'],
+      ] as const)
+        world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'gear', description } });
+    }
     // &fx2=messy (fixes loop FX2, #656; page 67, 67-11 B's overflow): a hoard whose name is 44 letters long beside its
     // Give…, of iron nails ×999. Invented.
     if (new URLSearchParams(window.location.search).get('fx2') === 'messy') {
@@ -3079,10 +3117,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       treasure: [],
     });
   }
-  // &bookRows=1|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `long` its messy one.
+  // &bookRows=1|folds|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `folds` with headings (#2038; page 102), `long` its messy one.
   const bookRowsFlag = new URLSearchParams(window.location.search).get('bookRows');
-  if (bookRowsFlag === '1' || bookRowsFlag === 'long') {
-    // &traps=1 (#1697; 97-G70 to 97-G75): the jetty's traps too, or the messy one's; with &caught=1, whom they catch.
+  if (bookRowsFlag === '1' || bookRowsFlag === 'folds' || bookRowsFlag === 'long') {
+    // &traps=1 (#1697; 97-G70 to 97-G75): the jetty's traps too, the messy one's, or a heading of the folds; with &caught=1, whom they catch.
     const { place, entries } = new URLSearchParams(window.location.search).has('traps') ? withTraps(bookRowsFlag) : BOOK_PLACES[bookRowsFlag];
     Object.assign(spots[0]!, place);
     // &caught=1|ten with bookRows=1 (#1912; 97-G33): Slick planks asks "Who slipped?" of the party and of a hireling and
@@ -3096,7 +3134,14 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     }
     // The sheet's failed read: from now on who is in which group can't be read, or can again.
     if (caught) (window as unknown as { __partyUnread: (on: boolean) => void }).__partyUnread = (on) => world.failTable('party_group_members', on ? 'Failed to fetch' : null);
-    for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    // `rest` (#1954): as `1`, and the rule's condition lasts until a rest.
+    const untilRest = (kind: string) => (caught === 'rest' && kind === 'condition' ? { duration: { value: 1, unit: 'rest' } } : {});
+    for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data, ...untilRest(kind) } });
+    // The creature's picture, kept with the pack (#1673; 97-G32); `&picture=missing`: its file isn't there.
+    if (new URLSearchParams(window.location.search).get('picture') !== 'missing') {
+      world.signInAs(gm);
+      await world.db.storage.from('pack-files').upload('pack-reed/art-crab', await (await import('./shownPictures.ts')).crabPng());
+    }
   }
   const nameOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.kind === kind && e.pack_entry_id === id)?.name as string | undefined;
   for (const spot of spots) if (!(bookRowsFlag && spot === spots[0])) markPlace(spot, nameOf);
@@ -3488,6 +3533,14 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         const truth = row.pieces.find((p) => p.kind === 'other' && p.lead === 'Lantern of the Drowned')!;
         await runCommand(registry, world.db, asGm, showItemTruth, { campaignId: campaign, row, piece: truth, lines: [String(lantern.id)] });
       }
+    }
+    // &magicItem=1|messy&magicShown=1 (#1674): the dagger given to Wren, its name and its first two properties shown.
+    if (new URLSearchParams(window.location.search).get('magicShown') && row?.place) {
+      const { giveFind } = await import('../modules/expedition/findSend.ts');
+      const { showMagicRow } = await import('../modules/expedition/magicItemRows.ts');
+      const entry = (wreck.treasure as { itemId?: string; text: string }[]).findIndex((t) => t.itemId === 'reed-tideglass');
+      await runCommand(registry, world.db, asGm, giveFind, { campaignId: campaign, to: wren, placeId: row.place.id, things: [{ libraryEntryId: 'entry-reed-tideglass', qty: 1 }], coins: {}, rows: [{ key: `${entry}:thing`, qty: 1, of: 1 }] });
+      for (const rowId of ['', 'keen', 'gill-breath']) await runCommand(registry, world.db, asGm, showMagicRow, { campaignId: campaign, placeId: row.place.id, itemKey: `${entry}:thing`, rowId });
     }
     if ((carries === 'sent' || carries === 'all') && row?.place) await sendHeld(row.place.id, wren, 'reed-wardens-lantern');
     if (carries === 'all' && row?.place) await sendHeld(row.place.id, null, 'reed-iron-key');
@@ -4406,6 +4459,7 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
+//   &lost=<ids>    the pack pictures with these ids fail to upload while `window.harnessLost` names them (#2015).
 //   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
 //                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
 // With none of them, the database itself, untouched.
@@ -4490,6 +4544,27 @@ function actorsFail(db: typeof world.db) {
   };
 }
 
+/**
+ * `&lost=<id>,<id>` (above): a pack's pictures with these ids don't reach Storage (#2015), answered at once with no
+ * second try, while `window.harnessLost` names them; `hold` there leaves every one on its way.
+ */
+function picturesLost(db: typeof world.db, first: string) {
+  const w = window as unknown as { harnessLost: string };
+  w.harnessLost = first;
+  const from = db.storage.from.bind(db.storage);
+  db.storage.from = (bucket) => {
+    const files = from(bucket);
+    const upload = files.upload.bind(files);
+    return Object.assign(files, {
+      upload: (...sent: Parameters<typeof upload>) => {
+        if (w.harnessLost === 'hold') return new Promise<never>(() => undefined);
+        const lost = w.harnessLost.split(',').includes(sent[0].split('/').pop()!);
+        return lost ? Promise.resolve({ data: null, error: { message: 'Bad Request', status: 400 } }) : upload(...sent);
+      },
+    });
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
@@ -4518,6 +4593,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (params.get('actors') === 'live') actorsFail(db);
+  if (params.get('lost')) picturesLost(db, params.get('lost')!);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);

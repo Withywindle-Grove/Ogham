@@ -223,6 +223,17 @@ describe('Knowledge and Area Rules under the place\'s words (sf-10, sb4-5, sl-10
     await user.click(within(list).getByRole('button', { name: 'The silting: Shared.' }));
     expect(screen.getByRole('dialog', { name: /The silting/ }).textContent).toContain('The harbour silted in a single winter.');
   });
+
+  // Purpose (#1924): a shared section of a place the group does not know comes with no place name: it opens under its
+  // heading alone, with its words whole, and nothing stands in the name's place.
+  it('opens a section with no place named under its heading alone', async () => {
+    const user = userEvent.setup();
+    location({ knowledge: readSharedKnowledge([{ group_number: 1, share_id: 's1', place_name: '', heading: 'The silting', body: 'The harbour silted in a single winter.', shared_clock: 0 }]) });
+    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
+    const opened = screen.getByRole('dialog', { name: 'The silting' });
+    expect(opened.textContent).toContain('The harbour silted in a single winter.');
+    expect(opened.textContent).not.toMatch(/undefined|null|The Jetty/);
+  });
 });
 
 describe('the Area Rules button (rp-7, under the place since sf-10, "Area Rules" since sl-10)', () => {

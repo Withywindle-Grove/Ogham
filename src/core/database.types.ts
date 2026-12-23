@@ -4988,6 +4988,7 @@ export type Database = {
           id: string
           line_ids: string[]
           name: string
+          names: string[]
           pack_id: string
           place_id: string | null
           property_ids: string[]
@@ -5002,6 +5003,7 @@ export type Database = {
           id?: string
           line_ids?: string[]
           name: string
+          names?: string[]
           pack_id: string
           place_id?: string | null
           property_ids?: string[]
@@ -5016,6 +5018,7 @@ export type Database = {
           id?: string
           line_ids?: string[]
           name?: string
+          names?: string[]
           pack_id?: string
           place_id?: string | null
           property_ids?: string[]
@@ -8420,6 +8423,7 @@ export type Database = {
       send_places: {
         Args: { as_player?: string; campaign: string }
         Returns: {
+          area_name: string
           clock_seconds: number
           place_name: string
           send_id: string

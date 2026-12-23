@@ -13,7 +13,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openPlace(page: Page, { rows = '1', caught = '1' }: { rows?: '1' | 'long'; caught?: '1' | 'ten' } = {}) {
+async function openPlace(page: Page, { rows = '1', caught = '1' }: { rows?: '1' | 'folds' | 'long'; caught?: '1' | 'ten' } = {}) {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&bookRows=${rows}&caught=${caught}&traps=1`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -85,6 +85,32 @@ for (const width of [1180, 375] as const) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
+      // Purpose (SB24 with 102-G1): a heading that is a trap keeps its place among the folding ones, as high and with its
+      // words in line; the chevron and the name are two taps, each of 44 px, and neither covers the other.
+      test('a heading that is a trap', async ({ page }) => {
+        await openPlace(page, { rows: 'folds' });
+        const chevron = page.getByRole('button', { name: 'What stands under Crack in the Floor' });
+        await chevron.scrollIntoViewIfNeeded();
+        await shot(page, `heading-${width}-${scheme}`);
+        const starts = await page.locator('.book-rows__fold-name').evaluateAll((names) => names.map((name) => Math.round(name.getBoundingClientRect().left - name.closest('.book-rows')!.getBoundingClientRect().left)));
+        expect(starts).toEqual([24, 24, 24, 24, 24]);
+        const highs = await page.locator('.book-rows__fold').evaluateAll((folds) => folds.map((fold) => Math.round(fold.getBoundingClientRect().height)));
+        expect(new Set(highs).size).toBe(1);
+        const tap = await box(chevron);
+        expect(Math.min(tap.width, tap.height)).toBeGreaterThanOrEqual(44);
+        const at = await box(nameOf(page, 'Crack in the Floor'));
+        const hit = (x: number, y: number) => page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.closest('button, [role="link"]')?.getAttribute('aria-label'), [x, y]);
+        // All of its 44 px takes the tap, to both edges.
+        for (const x of [tap.x + 1, tap.x + 22, tap.x + tap.width - 1]) expect(await hit(x, tap.y + 22)).toBe('What stands under Crack in the Floor');
+        expect(await hit(at.x + 3, at.y + at.height / 2)).toBe('Open the trap: Crack in the Floor');
+        await chevron.click();
+        await expect(chevron).toHaveAttribute('aria-expanded', 'true');
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await openTrap(page, 'Crack in the Floor', 'Room trap');
+        await checked(page, `heading-open-${width}-${scheme}`);
+      });
+
       // Purpose (97-G71, 97-H27): the pop-up as the frame draws it, armed: the ring's size, the three tools 8 px apart,
       // three equal states of 44 px or more, the chance, and its place on the screen.
       test('its pop-up, armed', async ({ page }) => {
@@ -114,7 +140,7 @@ for (const width of [1180, 375] as const) {
         expect(row.face).toMatch(/^"?Atkinson Hyperlegible/);
       });
 
-      // Purpose (97-G72, 97-G73; 97-H28, 97-H29): disarmed is green and sprung blue, on the ring and the state alike, and
+      // Purpose (97-G73, 97-G74; 97-H29, 97-H30): disarmed is green and sprung blue, on the ring and the state alike, and
       // neither says a chance.
       test('its pop-up, disarmed and sprung', async ({ page }) => {
         await openPlace(page);
@@ -137,7 +163,7 @@ for (const width of [1180, 375] as const) {
         await inItsColour(sprung, '--spent');
       });
 
-      // Purpose (97-G74, 97-H30): a treasure trap says so, with its own mark, the two words on one line on a phone too.
+      // Purpose (97-G72, 97-H28): a treasure trap says so, with its own mark, the two words on one line on a phone too.
       test('its pop-up, a treasure trap', async ({ page }) => {
         await openPlace(page);
         const popUp = await openTrap(page, 'Iron box', 'Treasure trap');

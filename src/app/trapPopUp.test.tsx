@@ -57,6 +57,8 @@ const HAZARDS = [
   { name: 'Iron box', row: 'box', kind: 'treasure' },
   { name: 'A soft step', row: 'step' },
   { name: 'The wire', row: 'wire', kind: 'room' },
+  { name: 'The gate', row: 'gate', kind: 'room' },
+  { name: 'The rung', row: 'rung' },
   { name: 'Bad air', effect: 'The lamp burns low.' },
 ];
 const BLOCKS = [
@@ -66,6 +68,8 @@ const BLOCKS = [
   { id: 'step', p: 'The lowest step gives under a boot.' },
   { id: 'wire', table: { title: 'What the wire drops', die: 'd2', columns: ['d2', ''], rows: [['1', 'A net'], ['2', 'A bucket of eels']] } },
   { id: 'air', lead: 'Bad air', text: 'The lamp burns low.' },
+  { id: 'gate', h: 'The sluice gate' },
+  { id: 'rung', lead: 'Weak rung', text: 'It turns under a foot.' },
 ];
 const rowOf = (name: string) => world.tables.actors.find((a) => a.id === ids[name])!;
 const statuses = () => world.tables.character_statuses.filter((s) => !s.undone).map((s) => [Object.keys(ids).find((n) => ids[n] === s.actor_id), s.name, s.total_seconds]);
@@ -89,6 +93,8 @@ async function atTheJetty({ between = false, rules = true } = {}) {
   entry('condition', 'on-fire', 'On fire', { notes: 'It hurts.' });
   entry('condition', 'soaked', 'Soaked', { notes: 'Wet through.' });
   entry('condition', 'numb', 'Numb', { duration: { value: 1, unit: 'rest' } });
+  entry('condition', 'dazed', 'Dazed', { duration: { value: 1, unit: 'rest' }, durationHidden: true });
+  entry('condition', 'hexed', 'Hexed', { duration: { value: 1, unit: 'rest' }, gmOnly: ['duration'] });
   entry('gmReferencePanel', 'dark', 'In the dark', { title: 'In the dark', rulesFor: 'adventuring', entries: [{ heading: 'Light', text: 'A torch burns down.' }] });
   if (rules) entry('gmReferencePanel', 'traps', 'Traps', { title: 'Traps', rulesFor: 'adventuring', entries: [{ heading: 'Finding one', text: 'Prod the floor first.' }] });
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
@@ -144,7 +150,7 @@ describe('a trap in the place’s text (97-G70)', () => {
     await atTheJetty();
     await name();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual(['Open the trap: Loose planks', 'Open the trap: Iron box']);
+    expect(screen.getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual(['Open the trap: Loose planks', 'Open the trap: Iron box', 'Open the trap: The sluice gate']);
     expect(screen.getByText(/Bad air/)).toBeTruthy();
     const card = document.querySelector('.book-rows')!.textContent;
     for (const word of ['Room trap', 'Treasure trap', 'Armed']) expect(card).not.toContain(word);
@@ -167,15 +173,39 @@ describe('a trap in the place’s text (97-G70)', () => {
   });
 });
 
+describe('a trap whose row is a heading', () => {
+  // Purpose (SB24 with #2038): a heading folds what stands under it, so a trap's heading has two taps: its name opens the
+  // trap and folds nothing, its chevron folds and opens nothing. A trap inside a fold opens from there.
+  it('is opened by the heading’s name; the chevron folds', async () => {
+    const user = await atTheJetty();
+    const chevron = await screen.findByRole('button', { name: 'What stands under The sluice gate' });
+    await user.click(await name('The sluice gate'));
+    const popUp = await at('Room trap: The gate');
+    // What the heading folds is what describes the trap.
+    expect(popUp.getByText(/It turns under a foot/)).toBeTruthy();
+    await user.click(popUp.getByRole('button', { name: 'Close' }));
+    expect(chevron.getAttribute('aria-expanded')).toBe('false');
+    await user.click(chevron);
+    expect(chevron.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(await name('Weak rung'));
+    expect(await at('Trap: The rung')).toBeTruthy();
+  });
+});
+
 describe('a trap whose row is a table', () => {
-  // Purpose (SB24, "a row with no name is a tap as a whole"): the table is the tap, its eyes stay their own, and the
-  // pop-up shows the table's rows.
+  // Purpose (SB24, "a row with no name is a tap as a whole"): the table is the tap, and the pop-up shows its rows. Players
+  // are shown a table row by row, by the eyes in the text, so the pop-up has no eye: it could only say a wrong thing.
   it('is opened by the table as a whole, and shows its rows', async () => {
     const user = await atTheJetty();
     await user.click(await screen.findByRole('button', { name: 'Open the trap: What the wire drops' }));
     const popUp = await at('Room trap: The wire');
     expect(popUp.getByText('A net')).toBeTruthy();
     expect(popUp.getByText('A bucket of eels')).toBeTruthy();
+    expect(popUp.queryByRole('switch')).toBeNull();
+    await user.click(popUp.getByRole('button', { name: 'Close' }));
+    // The one of a row in words has its eye.
+    expect((await opened(user)).getByRole('switch', { name: 'Show players: Loose planks' })).toBeTruthy();
   });
 });
 
@@ -294,6 +324,23 @@ describe('each tap on a state (SB24’s table)', () => {
     await tap(user, popUp, word);
     await screen.findByText(`${word}: Loose planks`);
     expect(changes().at(-1)).toEqual(['planks', state]);
+  });
+
+  // Purpose: a slow answer closes its own trap's pop-up, never the one opened since.
+  it('a late answer leaves the next trap’s pop-up open', async () => {
+    const user = await atTheJetty();
+    const popUp = await opened(user);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((open) => (release = open));
+    const real = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((fn: string, args: never) => (fn === 'change_trap' ? gate.then(() => real(fn as never, args)) : real(fn as never, args))) as never);
+    await tap(user, popUp, 'Disarmed');
+    await user.click(popUp.getByRole('button', { name: 'Close' }));
+    await user.click(await name('Iron box'));
+    await at('Treasure trap: Iron box');
+    release();
+    await screen.findByText('Disarmed: Loose planks');
+    expect(screen.getByRole('dialog', { name: 'Treasure trap: Iron box' })).toBeTruthy();
   });
 
   // Purpose: a tap on the state it is in, and the ✕, write nothing; only the ✕ closes.
@@ -415,9 +462,38 @@ describe('"Who is caught?" (97-G75)', () => {
     expect(statuses()).toEqual([]);
   });
 
-  // Purpose: a tag's ✕ takes the effect off before Apply; the same condition twice on one person says why instead; a
-  // condition until a rest goes on, and the toast tells the GM that no rest will end it.
-  it('takes a tag off, refuses the same effect twice, and says what a rest won’t end', async () => {
+  // Purpose (#1954): an effect until a rest is put on to end there, with no warning. No rest ends one whose length the
+  // pack keeps from players, nor any on an animal: the toast names those, and those alone.
+  it('puts an effect on until a rest, and says which ones a rest won’t end', async () => {
+    const user = await atTheJetty();
+    const spring = async (names: string[], condition: string) => {
+      const sheet = await asked(user);
+      for (const who of names) {
+        await user.click(sheet.getByRole('button', { name: who }));
+        await user.click(sheet.getByRole('button', { name: `Add an effect to ${who}` }));
+        await user.click((await at(`Add an effect to ${who}`)).getByRole('button', { name: `Add ${condition}` }));
+      }
+      await user.click(sheet.getByRole('button', { name: /^Apply to/ }));
+      await screen.findByText(/caught|was sprung/);
+    };
+    const until = () => world.tables.character_statuses.filter((s) => !s.undone).map((s) => [Object.keys(ids).find((n) => ids[n] === s.actor_id), s.name, s.until_rest]);
+    await spring(['Ash'], 'Numb');
+    expect(until()).toEqual([['Ash', 'Numb', true]]);
+    expect(screen.queryByText(/won’t end/)).toBeNull();
+    await before('rearm');
+    await spring(['Wren', 'Mutt'], 'Numb');
+    expect(await screen.findByText('Numb won’t end on Mutt at a rest. Take it off then.')).toBeTruthy();
+    await before('rearm');
+    await spring(['Wren'], 'Dazed');
+    expect(await screen.findByText('Dazed won’t end at a rest by itself. Take it off then.')).toBeTruthy();
+    expect(until()).toContainEqual(['Wren', 'Dazed', false]);
+    await before('rearm');
+    await spring(['Ash'], 'Hexed');
+    expect(await screen.findByText('Hexed won’t end at a rest by itself. Take it off then.')).toBeTruthy();
+  });
+
+  // Purpose: a tag's ✕ takes the effect off before Apply; the same condition twice on one person says why instead.
+  it('takes a tag off, and refuses the same effect twice', async () => {
     const user = await atTheJetty();
     const sheet = await asked(user);
     await user.click(sheet.getByRole('button', { name: 'Ash' }));
@@ -434,8 +510,7 @@ describe('"Who is caught?" (97-G75)', () => {
     await user.click(list.getByRole('button', { name: 'Close' }));
     await user.click(sheet.getByRole('button', { name: 'Remove Soaked' }));
     await user.click(sheet.getByRole('button', { name: 'Apply to Ash' }));
-    expect(await screen.findByText(/Numb won’t end at a rest by itself/)).toBeTruthy();
-    expect(statuses()).toEqual([['Ash', 'Numb', null]]);
+    await waitFor(() => expect(statuses()).toEqual([['Ash', 'Numb', null]]));
   });
 
   // Purpose (SB25): Custom works here as on the Player tab: the condition is kept in the campaign, and waits as a tag.

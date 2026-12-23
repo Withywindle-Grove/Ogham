@@ -12,10 +12,10 @@ import type { Db } from '../core/supabase.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { loadGroupPeople, type GroupPerson } from '../modules/expedition/marchingPlay.ts';
 import { campaignUnits } from '../modules/expedition/play.ts';
+import { restWarning } from '../modules/expedition/ruleHitField.ts';
 import { conditionsOf, loadLastFigures, offeredConditions, type Condition } from '../modules/expedition/statusPlay.ts';
 import type { TrapRow } from '../modules/expedition/trapRows.ts';
 import { springTrap, type TrapRef } from '../modules/expedition/trapState.ts';
-import { joinNames } from '../modules/library/kindredLines.ts';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { FitWords } from '../ui/FitWords.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
@@ -148,7 +148,7 @@ export function WhoIsCaughtSheet({ db, user, campaignId, group, trap, at, words,
         return {
           characterId: p.id,
           damage,
-          conditions: effects.flatMap((e) => ('id' in e ? [{ id: e.id, timer: e.timer, hidden: e.hidden }] : [])),
+          conditions: effects.flatMap((e) => ('id' in e ? [{ id: e.id, timer: e.timer, untilRest: e.untilRest, hidden: e.hidden }] : [])),
           words: effects.flatMap((e) => ('words' in e ? [e.words] : [])),
         };
       }),
@@ -156,8 +156,20 @@ export function WhoIsCaughtSheet({ db, user, campaignId, group, trap, at, words,
     busy.current = false;
     setSaving(false);
     if (!result.ok) return sayFailed(explain, show, result.message, button);
-    const resting = [...new Set(caught.flatMap((p) => (picked.get(p.id) ?? NOTHING).effects.flatMap((e) => ('id' in e && e.untilRest ? [e.name] : []))))];
-    onSprung(answeredRow(result), sprungWords(trap.name, names), resting.length > 0 ? `${joinNames(resting)} won’t end at a rest by itself. Take it off then.` : undefined);
+    onSprung(answeredRow(result), sprungWords(trap.name, names), restWords() || undefined);
+  }
+
+  /** What no rest will end, for the toast: a length the pack keeps from players goes on with no end (#1954). */
+  function restWords(): string {
+    const resting = new Map(caught.flatMap((p) => (picked.get(p.id) ?? NOTHING).effects.flatMap((e) => ('id' in e && e.untilRest ? [[e.id, e.name] as const] : []))));
+    const has = (p: GroupPerson, id: string) => (picked.get(p.id) ?? NOTHING).effects.some((e) => 'id' in e && e.id === id && e.untilRest);
+    return [...resting]
+      .flatMap(([id, name]) => {
+        const whole = ready?.conditions.find((c) => c.id === id);
+        const secret = whole?.durationHidden === true || whole?.secretParts?.includes('duration') === true;
+        return restWarning(name, !secret, caught.filter((p) => has(p, id))) ?? [];
+      })
+      .join(' ');
   }
 
   const underOf = (p: GroupPerson) => (

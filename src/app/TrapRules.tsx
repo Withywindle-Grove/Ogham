@@ -1,6 +1,6 @@
 // The book icon of a trap's pop-up (scene-build SB24; #1697): the rule reader at the pack's rule on traps, with the
 // party's figures (SB8), the GM's. No icon where the pack has no such rule. The reader's own headings are searched for
-// the word: the pack format has no mark that says which rule is on traps (docs/11, G-322).
+// the word: the pack format has no mark that says which rule is on traps (docs/11, G-323).
 import { useEffect, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { adventuringChapter } from '../modules/library/gearRules.ts';

@@ -2,7 +2,7 @@
 // build, #1658; …_m7_1658_put_away_archive_notes.sql). Held to the database by
 // src/testing/scenarios/playerMarks.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.keep_send_place from 20261223020000_m7_1658_put_away_archive_notes.sql
-// mirrors: public.send_places from 20261223020000_m7_1658_put_away_archive_notes.sql
+// mirrors: public.send_places from 20261226010114_reads_1969_send_places.sql
 // mirrors: private.mark_for_me from 20261226010000_m12_1796_trap_state.sql
 // mirrors: public.write_player_notes from 20261223020000_m7_1658_put_away_archive_notes.sql
 type Row = Record<string, unknown>;
@@ -13,7 +13,7 @@ export interface PlayerMarkTables {
   places: Row[];
   group_places: Row[];
   expeditions: Row[];
-  place_row_shows: Row[];
+  campaign_packs: Row[];
   player_marks: Row[];
   player_notes: Row[];
 }
@@ -48,20 +48,42 @@ export interface SendReader {
   groups: readonly number[];
 }
 
-/** public.send_places. `visitShown`: something of the place was shown on that visit. */
-export function sendPlaces(tables: PlayerMarkTables, campaign: unknown, reader: SendReader, visitShown: (visit: unknown) => boolean, plain: (words: string) => string): Row[] {
-  const mine = (row: Row) => reader.groups.includes(Number(row.group_number));
-  const known = (place: Row) =>
-    tables.group_places.some((v) => v.place_id === place.id && !v.undone && mine(v) && visitShown(v.id) && tables.expeditions.some((x) => x.id === v.expedition_id && !x.undone)) ||
-    tables.place_row_shows.some((w) => w.place_id === place.id && w.shown === true && !w.undone && !w.replaced && mine(w));
+/** What the stand-in gives `sendPlaces`: what a group may know of a place, and the pack's places. */
+export interface SendPlaceParts {
+  /** private.place_shown: something of the place is shown to that group. */
+  placeShown(campaign: unknown, group: number, place: unknown): boolean;
+  /** private.group_visits: the group's visits to the place that stand. */
+  visits(campaign: unknown, group: number, place: unknown): Row[];
+  /** private.place_chain; `whole`, for the GM: private.place_chain_whole. */
+  chain(pack: unknown, entryId: unknown, whole: boolean): Row[];
+  /** private.known_entry_name. */
+  knownName(campaign: unknown, group: number, pack: unknown, entry: Row): string | null;
+  plain(words: string): string;
+}
+
+/** public.send_places. */
+export function sendPlaces(tables: PlayerMarkTables, campaign: unknown, reader: SendReader, parts: SendPlaceParts): Row[] {
+  const gm = reader.player === null;
+  const placeName = (place: Row): unknown => (gm ? place.name : reader.groups.some((g) => parts.placeShown(campaign, g, place.id)) ? parts.plain(String(place.players_name || place.name)) : null);
+  // The place directly above: the GM's own name of it, or the players' where a group that has been there may know it.
+  const areaName = (place: Row): unknown => {
+    if (!place.pack_id || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return null;
+    const area = parts.chain(place.pack_id, place.pack_entry_id, gm)[1];
+    if (!area) return null;
+    if (!gm) return [...reader.groups].sort((a, b) => a - b).filter((g) => parts.visits(campaign, g, place.id).length > 0).map((g) => parts.knownName(campaign, g, place.pack_id, area)).find(Boolean) ?? null;
+    const old = (area.data as Row | undefined)?.replaces;
+    const made = tables.places
+      .filter((q) => q.campaign_id === campaign && q.pack_id === place.pack_id && !q.undone && (q.pack_entry_id === area.pack_entry_id || (Array.isArray(old) && old.includes(q.pack_entry_id))))
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(a.id).localeCompare(String(b.id)))[0];
+    return made?.name ?? area.name;
+  };
   return tables.hook_sends
-    .filter((s) => s.campaign_id === campaign && !s.undone && (reader.player === null || (s.actor_id ?? null) === null || s.player_user_id === reader.player))
+    .filter((s) => s.campaign_id === campaign && !s.undone && (gm || (s.actor_id ?? null) === null || s.player_user_id === reader.player))
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
     .map((s) => {
       const kept = tables.hook_send_places.find((k) => k.send_id === s.id);
       const place = kept && tables.places.find((p) => p.id === kept.place_id && !p.undone);
-      const name = !place ? null : reader.player === null ? place.name : known(place) ? plain(String(place.players_name || place.name)) : null;
-      return { send_id: s.id, place_name: name, clock_seconds: Number(s.clock_seconds ?? 0) };
+      return { send_id: s.id, place_name: place ? placeName(place) : null, area_name: place ? areaName(place) : null, clock_seconds: Number(s.clock_seconds ?? 0) };
     });
 }
 

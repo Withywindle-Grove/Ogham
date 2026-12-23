@@ -8,7 +8,8 @@
 //   3. The record is written through the function alone: every direct write is refused, the GM's too; another campaign's GM
 //      is refused the call, and reads nothing.
 //   4. The inner step refuses a player's call by itself, a key it doesn't know, and one status twice; and it gives the
-//      request's name back for the caller's own lines.
+//      request's name back for the caller's own lines. A status may last until a rest, but not beside a timer (#1954;
+//      migration 20261226010112_m14_1954_until_rest.sql).
 //   5. The functions are nobody's to call signed out, and the two triggers' nobody's at all.
 //   6. A hit and its Undo each tick the campaign.
 import { createClient } from '@supabase/supabase-js';
@@ -219,6 +220,17 @@ describe('the inner step, for the two commands that call it', () => {
     expect(harm(world.gm, t, [{ actor: t.moss, damage: 1, statuses: [{ name: 'Limping', source: 'rest' }] }])).toContain("That harm can't be read.");
     expect(harm(world.gm, t, [{ actor: t.moss, damage: 1, statuses: [{ name: 'Limping' }, { name: 'limping' }] }])).toContain('One condition is there twice for the same person. Put it on once.');
     expect(harm(world.gm, t, cut, `current_setting('grimoire.event_type') || ' ' || (select a.hp_current from public.actors a where a.id = '${t.moss}')`)).toContain('done: trap.sprung 29');
+    expect(await kept(t)).toEqual(before);
+  });
+
+  it("puts a status on until a rest, and refuses one that has a timer as well, or an until rest that isn't true or false", async () => {
+    const t = await freshTable();
+    const before = await kept(t);
+    const lasting = (more: Row) => harm(world.gm, t, [{ actor: t.moss, damage: 0, statuses: [{ name: 'Limping', ...more }] }], `(select concat_ws(' ', s.until_rest, s.total_seconds) from public.character_statuses s where s.actor_id = '${t.moss}')`);
+    expect(lasting({ untilRest: true })).toContain('done: t');
+    expect(lasting({})).toContain('done: f');
+    expect(lasting({ untilRest: false, seconds: 600, unit: 'turn' })).toContain('done: f 600');
+    for (const more of [{ untilRest: true, seconds: 600, unit: 'turn' }, { untilRest: 'yes' }]) expect(lasting(more)).toContain("That harm can't be read.");
     expect(await kept(t)).toEqual(before);
   });
 

@@ -33,6 +33,7 @@ import {
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
+import { leadWords } from '../modules/expedition/magicItemRows.ts';
 import { amountText, isContainer, isWornSlot, heldIn, rowWeight, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
 import { moveToPlaces, placeHolds, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
 import { toLoadLine } from '../modules/inventory/encumbrance.ts';
@@ -63,6 +64,7 @@ import { RollCard } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
+import { MagicRows, useMagicEyes } from './magicEyes.tsx';
 import { registry } from './services.ts';
 import { AtOnce, inRefusalWords, useTapToast } from './tapShown.tsx';
 import { chargeFact, chargeShown, homebrewItem, madeHomebrewItem, runAtOnce, type ChargeShown, type Run } from './packHelpers.ts';
@@ -383,6 +385,17 @@ export function ItemSheet(props: ItemSheetProps) {
       {unidentified && <ListRow icon={<Icon name="quill-ink" size={24} />} title="Edit what players see" onOpen={() => (busy ? undefined : setEditingLook(true))} />}
     </>
   );
+  // A magic item shown row by row (#1674; scene-build SB4): what its reader was shown, each property as a line of its own;
+  // and for the GM the eyes, wherever the item is carried. Not on an item shown whole, whose words are its description.
+  const magicEyes = useMagicEyes({ db, user, campaignId: campaign.id, at: gmTruth && !preview ? { lineId: line.id } : null, explain: blocked.explain }).eyes;
+  // What players see is the name this line is stored under; an item shown whole reads by its real name already.
+  const plain = typeof line.details.truthPiece === 'string' ? null : (line.plainName ?? line.name);
+  const magicRow = magicEyes && <MagicRows face={plain ?? magicEyes.face} rows={magicEyes.rows} eyes={magicEyes} />;
+  const shownRows = (line.magicShown ?? []).map((row, n) => (
+    <p key={n}>
+      {row.lead && <span className="pack__notice">{leadWords(row.lead)}</span>} {row.text}
+    </p>
+  ));
   const oneOff = line.libraryEntryId === null && line.sourcePackId === null;
   /**
    * Runs a change that makes something leave your view, then the toast (B23; words batch 1): Undo is the log's
@@ -601,6 +614,7 @@ export function ItemSheet(props: ItemSheetProps) {
                   <LinkedNote text={note} home={linksHome} links={links} />
                 </p>
               ))}
+              {shownRows}
               {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}
               {source && <p className="auth__meta">{source}</p>}
             </>
@@ -684,6 +698,8 @@ export function ItemSheet(props: ItemSheetProps) {
             <LinkedNote text={note} home={linksHome} links={links} />
           </p>
         ))}
+        {/* The GM's rows with their eyes, below, already say them. */}
+        {!magicRow && shownRows}
         {notice && (
           <p>
             <span className="pack__notice">What you notice.</span> {notice}
@@ -831,6 +847,7 @@ export function ItemSheet(props: ItemSheetProps) {
             <Lines lines={hiddenLines} kv />
           </div>
         )}
+        {magicRow}
         {revealRow && (!may || waiting) && <RowList label="Item actions">{revealRow}</RowList>}
         {editingLook && (
           <WhatPlayersSee line={line} carrier={carrier} singular={categorySingular} db={db} user={user} campaign={campaign} run={run} busy={busy} onClose={() => setEditingLook(false)} />

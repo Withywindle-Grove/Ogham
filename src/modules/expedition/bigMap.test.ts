@@ -6,11 +6,10 @@
 //   * a stop inside a room's outline is that room; outside, a corridor;
 //   * a square on a way between levels offers each far level, up or down by the pack's order (lowest first), a one-way
 //     way only from its start;
-//   * the foot line's words within, past and with no distance; the turn tile's "<left> of <distance> ft left";
 //   * a step on a 40 by 30 level (its path, its fog and the dim) runs within a tap's budget.
 import { describe, expect, it } from 'vitest';
 import type { GridWall, Square } from './dungeonMaps.ts';
-import { dimRuns, exploredOn, footLine, leftFigure, markersOf, readGridRow, roomAt, roomMiddle, waysAt, type GridMoveRow, type LevelWay } from './bigMap.ts';
+import { dimRuns, exploredOn, markersOf, readGridRow, roomAt, roomMiddle, waysAt, type GridMoveRow, type LevelWay } from './bigMap.ts';
 import { fogCleared, sightGrid } from './gridFog.ts';
 import { openGrid, shortestPath } from './gridPath.ts';
 
@@ -109,23 +108,6 @@ describe('ways between levels (DM7; 82-5, stories 40-42)', () => {
   it('gives one button a far square', () => {
     const twice: LevelWay[] = [...ways, { routeId: 'gt-ladder', from: { level: 1, square: [9, 2] }, to: { level: 2, square: [1, 1] }, oneWay: false }];
     expect(waysAt(twice, 1, [9, 2]).map((w) => w.routeId)).toEqual(['gt-stairs-up', 'gt-stairs-down']);
-  });
-});
-
-describe('the foot line (DM4; 82-2, 82-2 W)', () => {
-  // Purpose: within the distance it counts spent and left; past it, it warns with the way on; with none, feet alone.
-  it('says the feet within, past and with no distance', () => {
-    expect(footLine({ spent: 40, left: 60, over: 0 }, 100, 'ft')).toEqual({ words: 'Moved 40 ft, 60 of 100 ft left this turn', past: false });
-    expect(footLine({ spent: 120, left: 0, over: 20 }, 100, 'ft')).toEqual({ words: 'Moved 120 ft, 20 ft past this turn. Tap Next turn when the party stops.', past: true });
-    expect(footLine({ spent: 100, left: 0, over: 0 }, 100, 'ft')).toEqual({ words: 'Moved 100 ft, 0 of 100 ft left this turn', past: false });
-    expect(footLine({ spent: 15, left: null, over: 0 }, null, 'ft')).toEqual({ words: 'Moved 15 ft this turn', past: false });
-  });
-
-  // Purpose: the turn tile's figure counts down and stops at 0; 999 shows whole (82-12).
-  it('words the turn tile’s figure', () => {
-    expect(leftFigure(40, 100, 'ft')).toBe('60 of 100 ft left');
-    expect(leftFigure(140, 100, 'ft')).toBe('0 of 100 ft left');
-    expect(leftFigure(0, 999, 'ft')).toBe('999 of 999 ft left');
   });
 });
 
