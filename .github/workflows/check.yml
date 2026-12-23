@@ -819,6 +819,10 @@ jobs:
             --allowedTools "Read,Grep,Glob"
             --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch"
             --json-schema '{"type":"object","properties":{"body":{"type":"string","description":"The three lines"}},"required":["body"]}'
+      # The action writes the job's token into origin's address (#1620). Take it out before any later step runs.
+      - name: Take the token out of origin's address
+        if: always()
+        run: git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
       - name: Post the triage
         if: steps.triage.outputs.structured_output != ''
         env:

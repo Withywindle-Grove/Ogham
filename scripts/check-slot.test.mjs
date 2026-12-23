@@ -162,6 +162,65 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(refused.stdout).toContain('still being checked');
   });
 
+  // #1713: the words that end or continue a merge skip the tip check only as the bare command, never in a message.
+  it.each(['--abort', '--continue', '--quit'])('refuses a merge onto a red tip whose message holds %s', (word) => {
+    for (const message of [`stop on ${word} here`, word]) {
+      const { git, run, runs, repo } = withTip('failure');
+      const start = git('rev-parse', 'HEAD');
+      const refused = run('git', 'merge', '--no-ff', '-m', message, 'side');
+      rmSync(runs, { force: true });
+      expect(refused.status).toBe(1);
+      expect(refused.stdout).toContain('database: failure');
+      expect(git('rev-parse', 'HEAD')).toBe(start);
+      expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // The other side: the bare command still ends or continues a half-done merge on a red tip.
+  it.each(['--abort', '--continue', '--quit'])('lets the bare git merge %s through on a red tip', (word) => {
+    const { git, run, runs, repo } = withTip('failure');
+    const mergeHead = join(repo, '.git', 'MERGE_HEAD');
+    git('config', 'core.editor', 'true');
+    git('merge', '--no-ff', '--no-commit', '-q', 'side');
+    expect(existsSync(mergeHead)).toBe(true);
+    const result = run('git', 'merge', word);
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('database: failure');
+    expect(existsSync(mergeHead)).toBe(false);
+  });
+
+  // #1713: with git's own options first, neither the hooks check nor the tip check saw the merge; `-c` can also turn
+  // the hooks off, and `-C` points at another repository. Refused, on a green tip too, with an end line.
+  it.each([
+    ['-c', ['-c', 'user.name=Fen', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side']],
+    ['-c with the hooks off', ['-c', 'core.hooksPath=/dev/null', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side']],
+    ['-C', ['-C', '.', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side']],
+    ['two options', ['--no-pager', '-c', 'a.b=c', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side']],
+    ['-c before a commit', ['-c', 'user.name=Fen', 'commit', '--allow-empty', '-qm', 'a']],
+  ])('refuses a commit or merge with git options before it: %s', (_, words) => {
+    for (const tip of ['failure', 'success']) {
+      const { git, run, runs, log } = withTip(tip);
+      const start = git('rev-parse', 'HEAD');
+      const refused = run('git', ...words);
+      rmSync(runs, { force: true });
+      expect(refused.status).toBe(1);
+      expect(refused.stdout).toContain('Type it as scripts/check-slot.sh git ');
+      expect(git('rev-parse', 'HEAD')).toBe(start);
+      expect(log()).toMatch(/ end args rc=1 secs=0 /);
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // A git command that is neither goes through with its options, even when a later word says merge.
+  it('runs other git commands with options before them', () => {
+    const { run, runs } = withTip('failure');
+    const result = run('git', '-c', 'a.b=c', 'log', '--format=%s', '--grep', 'merge');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+  });
+
   // The fix of a red tip, named with --fixes-red, merges onto it; the flag never reaches git.
   it('merges the branch named with --fixes-red onto a red tip', () => {
     const { git, run, runs, repo } = withTip('failure');
