@@ -21,8 +21,20 @@ export interface PictureEyeView {
   retry: () => void;
 }
 
-/** `at` null: no picture, or none that can be shown from here, so nothing is read. */
-export function usePictureEye({ db, user, at, explain }: { db: Db; user: CurrentUser; at: PictureInput | null; explain: (title: string, why: string, button?: Element | null) => void }): PictureEyeView {
+/** `showHeld`: says why the picture can't be shown from here; hiding one that players still see works all the same. */
+export function usePictureEye({
+  db,
+  user,
+  at,
+  showHeld,
+  explain,
+}: {
+  db: Db;
+  user: CurrentUser;
+  at: PictureInput;
+  showHeld: ((button: Element | null) => void) | null;
+  explain: (title: string, why: string, button?: Element | null) => void;
+}): PictureEyeView {
   const toast = useToast();
   const { glow, glowClass } = useTapGlow();
   const version = usePicturesVersion();
@@ -34,10 +46,9 @@ export function usePictureEye({ db, user, at, explain }: { db: Db; user: Current
   const wanted = useRef<boolean | null>(null);
   // An answer read before a tap's own answer would show the eye as it was: only the newest read counts.
   const reads = useRef(0);
-  const key = at ? `${at.campaignId}|${at.group}|${at.entry.packId}|${at.entry.kind}|${at.entry.entryId}` : '';
+  const key = `${at.campaignId}|${at.group}|${at.entry.packId}|${at.entry.kind}|${at.entry.entryId}`;
 
   useEffect(() => {
-    if (!at) return;
     const mine = ++reads.current;
     void loadPictureEye(db, at).then((found) => {
       if (mine !== reads.current) return;
@@ -54,10 +65,11 @@ export function usePictureEye({ db, user, at, explain }: { db: Db; user: Current
   const shown = eye?.picture ? (asked ?? eye.shown) : null;
 
   async function toggle() {
-    if (!at || shown === null) return;
+    if (shown === null) return;
     const button = tappedButton();
     const waiting = wanted.current !== null;
     const want = !(wanted.current ?? shown);
+    if (want && showHeld) return showHeld(button);
     wanted.current = want;
     setAsked(want);
     if (waiting) return;

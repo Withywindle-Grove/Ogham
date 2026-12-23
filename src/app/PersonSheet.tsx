@@ -121,9 +121,8 @@ export function usePersonThings({
   const [busy, setBusy] = useState(false);
   const placeId = row?.place?.id ?? null;
   const opened = open?.who.words.entry ?? null;
-  const openedId = opened?.entryId ?? null;
 
-  const { setting, known, failed: settingFailed, retry } = usePersonSetting({ db, userId, campaignId: campaign.id, here: pieces.flatMap((p) => personIdOf(p) ?? []), opened, placePack, version });
+  const { setting, openedKey, known, failed: settingFailed, retry } = usePersonSetting({ db, userId, campaignId: campaign.id, here: pieces.flatMap((p) => personIdOf(p) ?? []), opened, placePack, version });
 
   const carrying = !!setting && setting.holds.size > 0;
   /** The held keys (`heldKey`) of all these people carry: the sends whose turn is told here. */
@@ -196,7 +195,7 @@ export function usePersonThings({
   /** Back to her sheet after a give; focus goes to the row that followed one that left her list (page 74, finding 11). */
   function given(thing: HeldState, qty: number, outside: boolean) {
     if (!open) return;
-    const rows = statesOf(openedId)?.filter((s) => s.sent === null) ?? [];
+    const rows = statesOf(openedKey)?.filter((s) => s.sent === null) ?? [];
     const gone = qty >= heldCount(thing) && (outside || (thing.treasure === 'coin' && !thing.left));
     setOpen({ who: open.who, focus: gone ? (rows[rows.findIndex((s) => s.key === thing.key) + 1]?.key ?? 'edit') : thing.key });
     refresh();
@@ -262,9 +261,9 @@ export function usePersonThings({
     refresh();
   }
 
-  const states = open ? statesOf(openedId) : null;
+  const states = open ? statesOf(openedKey) : null;
   const piece = open?.who.piece ?? null;
-  const held = openedId && setting ? setting.holds.get(openedId) : undefined;
+  const held = openedKey && setting ? setting.holds.get(openedKey) : undefined;
   const personName = open?.who.words.name ?? '';
   const thing = open && states && open.key ? (states.find((s) => s.key === open.key) ?? null) : null;
   // Read ahead, nothing was sent from here: each line says at which place.
@@ -294,7 +293,7 @@ export function usePersonThings({
                   before: before.map(({ thing: s, went }) => ({ thing: s, line: sentBeforeWords(s, went.to, nameOf, placeNameOf(went.placeId)) })),
                   missing: missingWords(held?.holds.missing ?? 0, personName),
                 }
-              : unreadOf(openedId) || (settingFailed && !known)
+              : unreadOf(openedKey) || (settingFailed && !known)
                 ? 'unread'
                 : known && !held
                   ? null

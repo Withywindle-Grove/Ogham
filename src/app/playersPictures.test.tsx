@@ -206,6 +206,38 @@ describe('put away', () => {
     expect(await tile(LURKER_ALT)).toBeTruthy();
   });
 
+  // Purpose (hard rule 5): the GM hides the picture while a put away is under way, and it is refused for that: the picture
+  // never stands again from this device's own copy, also when the next read fails.
+  it('stays away when it is refused because the GM has hidden it', async () => {
+    await show('lurker');
+    const user = await openScene();
+    const button = await tile(LURKER_ALT);
+    const rpc = world.db.rpc.bind(world.db);
+    let refuse = () => {};
+    const held = new Promise<void>((done) => (refuse = done));
+    let down = false;
+    let found: number | null = null;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => {
+      if (name === 'put_picture_away') return held.then(() => ({ data: null, error: { code: 'P0001', message: "That picture isn't shown to you now." } }));
+      if (name !== 'shown_pictures') return rpc(name as never, args);
+      if (down) return Promise.resolve({ data: null, error: { message: 'down' } });
+      return Promise.resolve(rpc(name as never, args)).then((answer) => {
+        found = ((answer as { data: unknown[] | null }).data ?? []).length;
+        return answer;
+      });
+    }) as never);
+    await user.click(button);
+    const hid = await meanwhile(gm, sam, () => runCommand(registry, world.db, as(gm), hidePicture, picture('lurker')));
+    expect(hid.ok).toBe(true);
+    await waitFor(() => expect(found).toBe(0));
+    await settle();
+    down = true;
+    refuse();
+    expect(await screen.findByText("That picture isn't shown to you now.")).toBeTruthy();
+    await settle();
+    expect(tiles()).toEqual([]);
+  });
+
   // Purpose: put away on another device of this player's, it leaves this one too.
   it('leaves when it is put away on another device', async () => {
     await show('lurker');

@@ -9,8 +9,8 @@
 //      taps end as the last one, a refusal puts it back and says why, a failed read says so; no picture, no eye;
 //   4. a picture that can't be loaded says so, and Try again loads it;
 //   5. a person's box opens their sheet, with a piece or without one, whether they carry anything or not; Fight meets them;
-//   6. between expeditions Fight and the eye say why they do nothing, and the sheet stays; at a place read ahead the eye,
-//      Fight, Give and Send all each say that the party isn't here.
+//   6. between expeditions Fight and the eye say why they do nothing, and the sheet stays; a picture players still see can
+//      be hidden; at a place read ahead the eye, Fight, Give and Send all each say that the party isn't here.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,7 +54,7 @@ const SEDGE = {
   role: 'the weir keeper',
   playerView: { description: 'A tall woman in a salt-stiff coat.' },
   gm: { notes: 'She counts the eels at dawn.', wants: 'her brother’s boat', secrets: ['She waters the ledger ink.', 'The key is false.'] },
-  statBlockId: 'keeper-stats',
+  statBlockId: ' keeper-stats ',
   holds: [{ itemId: 'iron-key', note: 'On a cord' }, { itemId: 'reed-lamp' }],
 };
 const SHED = {
@@ -305,6 +305,25 @@ describe('6. where nothing here may be shown or given', () => {
     expect(world.tables.assets.filter((a) => a.kind === 'mapView')).toEqual([]);
   });
 
+  // Purpose: a picture still shown when the expedition ended has its eye open, as players see it still; a tap hides it,
+  // and the next tap says that nothing new is shown now.
+  it('between expeditions, a picture still shown has its eye open and can be hidden', async () => {
+    const there = await atShed();
+    const during = page(there);
+    await during.click(await eyeIn(await openLurker(during)));
+    await waitFor(() => expect(shown()).toHaveLength(1));
+    cleanup();
+    const user = page(there, true);
+    const eye = await eyeIn(await openLurker(user));
+    expect(isOpen(eye)).toBe(true);
+    await user.click(eye);
+    await waitFor(() => expect(shown()).toEqual([]));
+    expect(isOpen(eye)).toBe(false);
+    await user.click(eye);
+    expect(await screen.findByText(NOT_SHOWN_YET.title)).toBeTruthy();
+    expect(shown()).toEqual([]);
+  });
+
   // Purpose: the party is at the sluice and the GM reads the shed ahead: the creature and the person open to be read,
   // but the eye, Fight, Give and Send all each say that the party isn't here and write nothing; a thing Sedge gave away
   // at the shed before says at which place.
@@ -367,9 +386,9 @@ describe('5. a person’s sheet', () => {
     expect(await screen.findByRole('dialog', { name: 'Give the Iron key' })).toBeTruthy();
   });
 
-  // Purpose: her own stat line in her box is part of the box, so a tap on it opens her and never her numbers without her
-  // name; another creature's line in the same box opens that creature.
-  it('opens from her own stat line, and another creature’s line opens that one', async () => {
+  // Purpose: her own stat line in her box is words of the box and no button of its own, so it never opens her numbers
+  // without her name (its tap is in `tests/layout/entrySheets.spec.ts`); another creature's line opens that creature.
+  it('her own stat line is no button of its own, and another creature’s line opens that one', async () => {
     const user = page(await atShed());
     expect(await screen.findByText('Sedge: armour 7.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sedge: armour 7.' })).toBeNull();

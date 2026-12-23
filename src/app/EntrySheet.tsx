@@ -8,7 +8,6 @@ import type { Db } from '../core/supabase.ts';
 import { loadPackPicture } from '../modules/expedition/placeMap.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { tappedButton } from '../ui/onScreen.ts';
 import { ActionBar, EyeToggle, SourceLine } from '../ui/parts.tsx';
 import { NO_STAT_LINE } from './BookDetail.tsx';
 import type { EntryWords } from './entryWords.ts';
@@ -29,7 +28,10 @@ export interface EntrySheetAt {
   explain: Explain;
   /** Reading ahead: the buttons say that the party isn't here. Null: they work. */
   held: ((button: Element | null) => void) | null;
-  /** The eye's own: as `held`, and between expeditions, when nothing is shown to players (town-rest, story 50). */
+  /**
+   * The closed eye's own: as `held`, and between expeditions, when nothing new is shown to players (town-rest, story 50).
+   * A picture they still see has its eye open, and its tap hides it.
+   */
   eyeHeld: ((button: Element | null) => void) | null;
 }
 
@@ -55,9 +57,8 @@ function EntryPicture({ at, words }: { at: EntrySheetAt; words: EntryWords & { p
       if (src) URL.revokeObjectURL(src);
     };
   }, [db, path, tries]);
-  const eye = usePictureEye({ db, user: at.user, at: eyeHeld ? null : { campaignId: at.campaignId, group: at.group, entry: words.entry }, explain: at.explain });
+  const eye = usePictureEye({ db, user: at.user, at: { campaignId: at.campaignId, group: at.group, entry: words.entry }, showHeld: eyeHeld, explain: at.explain });
   const now = image?.path === path ? image : null;
-  const shown = eyeHeld ? false : eye.shown;
   return (
     <>
       {now && now.src === null ? (
@@ -72,9 +73,9 @@ function EntryPicture({ at, words }: { at: EntrySheetAt; words: EntryWords & { p
       ) : (
         <div className="entry-picture">
           {now?.src && <img src={now.src} alt={alt} onError={() => setImage({ path, src: null })} />}
-          {shown !== null && (
+          {eye.shown !== null && (
             <span className={eye.glowClass('entry-picture__eye')}>
-              <EyeToggle label="Show the picture to the players" shown={shown} onChange={() => (eyeHeld ? eyeHeld(tappedButton()) : eye.toggle())} />
+              <EyeToggle label="Show the picture to the players" shown={eye.shown} onChange={eye.toggle} />
             </span>
           )}
         </div>

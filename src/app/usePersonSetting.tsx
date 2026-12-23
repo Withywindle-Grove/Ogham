@@ -11,7 +11,7 @@ import { itemRowParts } from './placeLinesAtHand.ts';
 import type { HeldInfo } from './PersonSheetView.tsx';
 
 export interface PersonSetting {
-  /** Each person who carries something, by their id. */
+  /** Each person who carries something: by their id, or the one whose sheet is open by `openedKey`. */
   holds: Map<string, { name: string; holds: PersonHolds }>;
   carriers: NamedCarrier[];
   coins: Denomination[];
@@ -33,13 +33,16 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
   const extra = opened && !(here.includes(opened.entryId) && opened.packId === placePack) ? opened : null;
   const openedId = extra?.entryId ?? null;
   const openedPack = extra?.packId ?? null;
-  const people = [...new Set([...here, ...(openedId ? [openedId] : [])])].sort().join(' ');
-  const asked = `${people}|${openedPack ?? ''}`;
+  // Another pack's person may have the id of one named here, so the pack is in their key.
+  const openedKey = extra ? `${extra.packId}|${extra.entryId}` : (opened?.entryId ?? null);
+  const named = [...new Set(here)].sort().join(' ');
+  const wanted = named !== '' || extra !== null;
+  const asked = `${named}|${extra ? openedKey : ''}`;
 
   // Her entry and the items, read on this device as the pieces' names are (the kept copy, so offline too), and who can
   // take a thing. Only where a piece names a person, or her sheet is open.
   useEffect(() => {
-    if (!people) return;
+    if (!wanted) return;
     let live = true;
     // A failed read of her entry keeps what was last read (no Carries line before a first good one); a failed read of
     // who can take a thing keeps the last list.
@@ -50,11 +53,13 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
       const entries = rows.entries;
       const order = rows.packs.map((p) => p.packId);
       const holds = new Map<string, { name: string; holds: PersonHolds }>();
-      for (const id of people.split(' ')) {
-        const person = personOf(entries, id, order, id === openedId ? openedPack : placePack);
+      const those = named.split(' ').filter(Boolean).map((id) => ({ key: id, id, pack: placePack }));
+      if (openedId && openedKey) those.push({ key: openedKey, id: openedId, pack: openedPack });
+      for (const { key, id, pack } of those) {
+        const person = personOf(entries, id, order, pack);
         const found = person ? personHolds(person, entries, order) : null;
         // Her coin and priced lumps count as carried (EB4): a person who carries only coin opens her sheet too.
-        if (person && found && carriesAnything(found)) holds.set(id, { name: person.name.trim() || 'Someone', holds: found });
+        if (person && found && carriesAnything(found)) holds.set(key, { name: person.name.trim() || 'Someone', holds: found });
       }
       // The setting's coins, for coin's words and what a send may hand out (the hoard's own reading, `hoardSettingOf`).
       const coins = denominationsOf(entries.filter((e) => e.kind === 'rulesSet' && !e.removed).map((e) => e.data as Record<string, unknown>));
@@ -70,8 +75,8 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
     return () => {
       live = false;
     };
-  }, [db, userId, campaignId, people, asked, placePack, openedId, openedPack, version, tries]);
+  }, [db, userId, campaignId, wanted, named, asked, placePack, openedId, openedPack, openedKey, version, tries]);
 
   // With no one to read for, what an earlier sheet read is not used, so nothing goes on being read for it.
-  return { setting: people ? setting : null, known: setting?.asked === asked, failed: failed === asked, retry: () => setTries((n) => n + 1) };
+  return { setting: wanted ? setting : null, openedKey, known: setting?.asked === asked, failed: failed === asked, retry: () => setTries((n) => n + 1) };
 }

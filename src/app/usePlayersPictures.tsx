@@ -67,16 +67,15 @@ export function usePlayersPictures({
     const key = picture.copyId;
     if (tapped.get(key) === true) return;
     let row: ChangeTarget | null = null;
-    for (const [group, pictures] of byGroup ?? []) {
-      const at = pictures.findIndex((p) => p.copyId === key);
-      if (at >= 0) setPutBack((was) => new Map(was).set(key, { group, at, picture }));
-    }
+    const stood = [...(byGroup ?? [])].map(([group, pictures]) => ({ group, at: pictures.findIndex((p) => p.copyId === key), picture })).find(({ at }) => at >= 0);
     void tap(key, true, async () => {
       const result = await runCommand(registry, db, user, putPictureAway, { campaignId, copyId: key });
       row = answeredRow(result);
       return result.ok ? null : result.message;
     }).then((done) => {
+      // Only for the Undo: a refused tap may be of a picture the GM has hidden since, so the read alone says if it stands.
       if (!done) return;
+      if (stood) setPutBack((was) => new Map(was).set(key, stood));
       show({
         text: 'Picture put away',
         onUndo: () => void tap(key, false, async () => whyNotUndone(await undoAnswered((on) => undoLatest(registry, db, user, campaignId, putPictureAway.name, on), row))),
