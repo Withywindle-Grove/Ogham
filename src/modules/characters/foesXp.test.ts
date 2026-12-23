@@ -17,6 +17,15 @@ describe("the count's average (dice entry A, lu-34)", () => {
     expect(diceAverage('a few')).toBeNull();
   });
 
+  // Purpose: a multiplied count's average is the dice's, times the multiplier, rounded down last ("1d4 × 10" is 25, not
+  // 20), however the book writes the sign and its spaces.
+  it('multiplies the average, and rounds down last', () => {
+    for (const said of ['1d4 × 10', '1d4×10', '1d4 x 10', '1d4 * 10']) expect(diceAverage(said)).toBe(25);
+    expect(diceAverage('2d6 + 1 × 10')).toBe(80);
+    expect(diceAverage('1d4 − 1')).toBe(1);
+    expect(countOf('1d4 × 10')).toEqual({ count: 25, dice: '1d4 × 10' });
+  });
+
   // Purpose: a fixed count fills How many as written; nothing is one; a dice count keeps its dice for the quiet line.
   it('reads a fixed count, a blank, a number and dice', () => {
     expect(countOf('2')).toEqual({ count: 2, dice: null });

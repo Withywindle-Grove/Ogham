@@ -5127,8 +5127,10 @@ export function createFakeDb(): FakeWorld {
       for (const picked of pieces as unknown[]) {
         const p = (picked && typeof picked === 'object' ? picked : {}) as Record<string, unknown>;
         if (!p.piece && !trimmed(p.statBlockId) && !trimmed(p.npcId)) return raised("That isn't someone at this place.");
-        // A count is a whole number from 1 to 999, or a short dice count as the book writes it (C2 "A").
-        const dice = typeof p.count === 'string' && p.count.length <= 12 && /^[0-9]{0,2}d[0-9]{1,3}([+-][0-9]{1,3})?$/i.test(p.count);
+        // A count is a whole number from 1 to 999, or a dice count as the book writes it (C2 "A"), a multiplied one up to 999.
+        const parts = typeof p.count === 'string' ? /^([0-9]{0,2})d([0-9]{1,3})(?: ?([+−-]) ?([0-9]{1,3}))?(?: ?[×x*] ?([0-9]{1,3}))?$/i.exec(p.count) : null;
+        const most = parts ? (Number(parts[1] || 1) * Number(parts[2]) + (parts[3] === '+' ? 1 : -1) * Number(parts[4] ?? 0)) * Number(parts[5] ?? 1) : 0;
+        const dice = !!parts && (parts[5] === undefined || (most >= 1 && most <= 999));
         if (p.count !== undefined && !dice && (!Number.isInteger(p.count) || Number(p.count) < 1 || Number(p.count) > 999)) return raised("That isn't someone at this place.");
         if (p.piece && !tables.place_pieces.some((pp) => pp.id === p.piece && pp.place_id === met.id && !pp.undone)) return raised("That isn't someone at this place.");
       }

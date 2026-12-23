@@ -23,6 +23,9 @@ export type SentRow = string | RowUnits;
 /** What one count is known by: the row, and for coin which coin. */
 export const unitKey = (units: Pick<RowUnits, 'key' | 'coin'>): string => (units.coin === undefined ? units.key : `${units.key}:${units.coin}`);
 
+/** A thing's words as the database stores a name: 200 characters at most, trimmed, so a long line never stops a send. */
+export const storedName = (words: string): string => [...words.trim()].slice(0, 200).join('').trimEnd();
+
 /** How many of a row's units to send. `leftOf` is one: all that is left. */
 export type Take = (units: RowUnits) => number;
 export const ALL: Take = (units) => units.of;
@@ -57,12 +60,6 @@ export async function loadDestroyed(db: Db, campaignId: string): Promise<Destroy
   return error ? null : data.map((row) => ({ placeId: row.place_id, key: row.row_key, ...(row.coin === null ? {} : { coin: row.coin }), qty: row.qty }));
 }
 
-/** The most letters the database takes for a thing's words. */
-const WORDS_MAX = 200;
-
-/** A thing's words as the database takes them: the book's own can be longer (#2075). */
-export const wordsThatFit = (words: string): string => words.trim().slice(0, WORDS_MAX).trim();
-
 export interface DestroyTreasureInput {
   campaignId: string;
   placeId: string;
@@ -88,7 +85,7 @@ export const destroyTreasure = defineCommand({
       the_key: units.key,
       how_many: units.qty,
       of_all: units.of,
-      thing_name: wordsThatFit(name),
+      thing_name: storedName(name),
     });
     return error ? fromError(error) : ok({ id: data.id });
   },
@@ -120,7 +117,7 @@ export const giveOutside = defineCommand({
       the_place: placeId,
       to_whom: to,
       units: units as unknown as Json,
-      thing_name: wordsThatFit(name),
+      thing_name: storedName(name),
     });
     return error ? fromError(error) : ok({ id: data.id });
   },
