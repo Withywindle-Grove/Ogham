@@ -35,7 +35,7 @@ function atTheSluice() {
 
 describe("the fake's rules of #2018", () => {
   // Purpose: a suggestion taken back once its writer's character is out of play is told to its writer, and not to the caller of a group it was not in.
-  it.fails('keeps the line of a suggestion with no character in play from the caller of another group', async () => {
+  it('keeps the line of a suggestion with no character in play from the caller of another group', async () => {
     const { world, caller, other, db } = atTheSluice();
     world.signInAs(other);
     const { data, error } = await db.rpc('send_scene_suggestion', { actor: 'ash', what: { kind: 'wait', wait: 'dusk' } });
@@ -50,7 +50,7 @@ describe("the fake's rules of #2018", () => {
   });
 
   // Purpose: players read the open rules of the place above through a link with blanks around it.
-  it.fails('sends players the rule of the place above through a link with blanks around it', async () => {
+  it('sends players the rule of the place above through a link with blanks around it', async () => {
     const { world, caller, campaign, db } = atTheSluice();
     world.signInAs(caller);
     expect((await loadPlayersRules(db, campaign))?.map((r) => r.name)).toEqual(['The slick ledge']);

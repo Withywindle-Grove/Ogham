@@ -35,7 +35,7 @@ afterAll(async () => {
 
 describe('a suggestion whose writer has no character in play any more', () => {
   // Purpose: taking it back is told to its writer and the GM, never to the caller of a group it was not in.
-  it.fails('is in the log of its writer and the GM alone', async () => {
+  it('is in the log of its writer and the GM alone', async () => {
     const inPlay = async (status: string) => must(await world.admin.from('actors').update({ status }).eq('id', world.ashId).select('id').single());
     // Ash goes to a group of their own.
     must(await world.playerB.db.rpc('choose_party_group', { actor: world.ashId }));
@@ -53,7 +53,7 @@ describe('a suggestion whose writer has no character in play any more', () => {
 
 describe("the caller's own suggestion that waited behind their passing on of another's", () => {
   // Purpose: the GM reads the caller's last word, which is the one written last.
-  it.fails('is the one the GM reads', async () => {
+  it('is the one the GM reads', async () => {
     must(await world.admin.from('scene_suggestions').delete().eq('campaign_id', c).select('id'));
     const ashs = await send(world.playerB, world.ashId, 'dusk');
     const mark = `fix-2018 hold ${crypto.randomUUID()}`;
@@ -82,7 +82,7 @@ describe("the caller's own suggestion that waited behind their passing on of ano
 
 describe('a place whose link to its parent has blanks around it', () => {
   // Purpose: players read the open rules of the place above it; through a link the pack keeps for the GM, still none.
-  it.fails('gives players the rules of the place above, and none through a hidden link', async () => {
+  it('gives players the rules of the place above, and none through a hidden link', async () => {
     const pack = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'The Eel Weirs', kind: 'adventure', format_version: 4 }).select('id').single()).id as string;
     must(await world.admin.from('campaign_packs').insert({ campaign_id: c, pack_id: pack, option_choices: {}, priority: 50 }).select('id'));
     const entry = (id: string, name: string, data: Row) => ({ pack_id: pack, kind: 'location', pack_entry_id: id, name, data: { id, name, ...data } });
