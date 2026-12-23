@@ -33,6 +33,10 @@
 // And hooks sent to the party, each from a giver the pack keeps for the GM (#1906), read from a pack's own file, and
 // again from hook entries with no mark of their own, as a pack imported before #1906 holds them (#1951):
 //   the giver's name and role      "Q7V0001"                      never
+// And a person of a pack met four ways (#2058): their box shown, a hook they give, a mentor shown, an encounter answered:
+// And a creature met three ways: its box shown, an encounter answered, the party's XP for it:
+//   the printed name, for a person or a creature with a name for players, and every word of the person's box
+//                                  "Q7J0001"                      never
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -89,7 +93,10 @@ import { latestChange, undoChange } from '../../src/core/undo.ts';
 import { breakNight, putNightAway, startNight } from '../../src/modules/expedition/groupNights.ts';
 import { hitByRule } from '../../src/modules/expedition/ruleHits.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
-import { confirmLevel, giveLevel } from '../../src/modules/characters/levelUpData.ts';
+import { confirmLevel, giveLevel, showMentor } from '../../src/modules/characters/levelUpData.ts';
+import { addToPartyXp } from '../../src/modules/characters/partyXp.ts';
+import { meetEncounter } from '../../src/modules/expedition/encounterPlay.ts';
+import { answerSurprise } from '../../src/modules/expedition/encounterSteps.ts';
 import { useCharge } from '../../src/modules/inventory/charges.ts';
 import { addItem, moveItem, removeItem, tellItem, untellItem, type CarrierRef, type InventoryLine } from '../../src/modules/inventory/inventory.ts';
 import { addLevelGrid, loadLevelForPlayers, placeParty, type Square } from '../../src/modules/expedition/dungeonMaps.ts';
@@ -100,6 +107,7 @@ import { recordCheck } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
 import { sendHook } from '../../src/modules/library/callsToAdventure.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
@@ -164,7 +172,8 @@ const CANARIES = {
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
   H: { of: 'rule', what: 'the rule that caught somebody', told: 'never' },
   V: { of: 'hook', what: 'the giver of a sent hook, kept for the GM', told: 'never' },
-} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night' | 'rule' | 'hook'; what: string; told: Told }>;
+  J: { of: 'person', what: "a person's printed name, and the words of their box", told: 'never' },
+} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night' | 'rule' | 'hook' | 'person'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
 const KINDS = Object.keys(CANARIES) as Kind[];
 const toldOf = (kind: Kind): Told => CANARIES[kind].told;
@@ -176,10 +185,12 @@ const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 const NIGHT_END = 480417;
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
-const FIND = new RegExp(`Q7([NPDGSTAHKV])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDGSTAHKVJ])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
+/** The name players read of the person whose printed name is the canary (#2058). */
+const VEILED = 'The veiled traveller';
 /** A rule the book keeps for the GM (#1911): the canary is in its id and its name alike. */
 const LEDGE = { id: 'ledge-q7h0001', name: 'The slick ledge Q7H0001', text: 'Save or slip.', gmOnly: true };
 /**
@@ -895,6 +906,37 @@ async function hooksFromHiddenGivers(): Promise<number> {
   return (await sendAll(ownPack('Canary Dark Ferry', '1.0.0', { npcs: givers, adventureHooks: [...theirs, itself] }))) + (await sendAll({ ...older, entries: unmarked }));
 }
 
+/**
+ * A person whose printed name is a secret (#2058), by each way the app names a person to players: the GM shows their box,
+ * sends a hook they give, shows them as a mentor, and answers an encounter with them. The GM's device sends the printed
+ * name for the last two, as the app does. The same for a creature with a name for players: its box, an encounter with it,
+ * and the XP the party gets for it. The party moves to their place, so it runs before the plan is drawn.
+ */
+async function meetTheVeiledOne(): Promise<void> {
+  const { campaignId } = world;
+  const gm = <I, T, O>(command: Parameters<typeof runCommand<I, T, O>>[3], input: I) => did(world.gm, command, input);
+  const printed = 'The drowned queen Q7J0001';
+  const packId = await attachOwn(
+    ownPack('Canary Sluice', '1.0.0', {
+      statBlocks: [{ id: 'veiled-rider', name: `${printed}, mounted`, shortName: 'The rider Q7J0001', playerView: { name: VEILED }, hp: '9d8', fields: { Armour: '3' } }],
+      npcs: [{ id: 'veiled-one', name: printed, role: 'ferry hand', locationId: 'sluice', playerView: { name: VEILED, description: 'She never lifts her veil.' }, gm: { wants: 'The bell of Q7J0001' } }],
+      adventureHooks: [{ id: 'from-veiled', name: 'The veiled ask', text: 'Bring reeds.', pays: '', giverNpcId: 'veiled-one' }],
+      locations: [{ id: 'sluice', name: 'The Sluice House', type: 'location', gm: { text: { blocks: [{ id: 'veil', title: printed, tap: { npc: 'veiled-one' }, box: [{ p: 'Q7J0001 waits.' }, { lead: 'Wants', text: 'The bell of Q7J0001' }] }, { id: 'rider', title: 'The rider Q7J0001', box: [{ p: 'Reeds hang from the saddle.' }, { statLine: 'Q7J0001: armour 3', statBlockId: 'veiled-rider' }] }] } } }],
+    }),
+  );
+  const sluice = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Sluice House', pack_id: packId, pack_entry_id: 'sluice' }).select('id').single()).id as string;
+  await gm(setPlace, { campaignId, group: 1, name: 'The Sluice House', placeId: sluice });
+  await gm(showBookRow, { campaignId, placeId: sluice, group: 1, rowId: 'veil' });
+  await gm(sendHook, { campaignId, packId, hookId: 'from-veiled', actorId: null, body: 'Bring reeds.', pays: '' });
+  await gm(showMentor, { campaignId, person: { packId, entryId: 'veiled-one' }, words: { name: printed, classes: 'any', level: 5, trainsTo: null, place: '' } });
+  await gm(showBookRow, { campaignId, placeId: sluice, group: 1, rowId: 'rider' });
+  for (const [piece, otherName] of [[{ npcId: 'veiled-one' }, printed], [{ statBlockId: 'veiled-rider' }, 'The rider Q7J0001']] as const) {
+    const card = await gm(meetEncounter, { campaignId, placeId: sluice, pieces: [piece] });
+    await gm(answerSurprise, { campaignId, encounterId: String(card.id), run: 1, otherName, answer: 'others' });
+  }
+  await gm(addToPartyXp, { campaignId, source: 'foes', amount: 5, what: `${printed}, mounted ×2` });
+}
+
 beforeAll(async () => {
   world = await buildWorld();
   packId = await imported(itemPack(ITEM_ORDERS.length));
@@ -926,6 +968,7 @@ beforeAll(async () => {
   // group_plans_now), so the plan is drawn last, on an expedition of its own.
   const planned = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
   if (!planned.ok) throw new Error(planned.message);
+  await meetTheVeiledOne();
   await planOnTheMap();
   hooksSent = await hooksFromHiddenGivers();
 
@@ -1066,12 +1109,19 @@ describe('the hidden-values canary (#1496)', () => {
     for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
       expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);
     }
-    // The players read every hook sent (six, and five from the pack with no marks on its hooks) and three givers: the
-    // open one of each pack, and from the pack with no marks the refused person's name, whose role alone is hidden.
+    // The players read every hook sent (six, five from the pack with no marks on its hooks, and the veiled one's) and four
+    // givers: the open one of each pack, from the pack with no marks the refused person's name, whose role alone is
+    // hidden, and the veiled one by the name for players.
     expect(hooksSent).toBe(11);
-    expect(must(await world.playerA.db.from('hook_sends').select('id').eq('campaign_id', world.campaignId))).toHaveLength(hooksSent);
+    expect(must(await world.playerA.db.from('hook_sends').select('id').eq('campaign_id', world.campaignId))).toHaveLength(hooksSent + 1);
     const tallow = { name: 'Mother Tallow', role: 'harbour clerk' };
-    expect(must(await world.playerA.db.from('hook_send_givers').select('name, role').eq('campaign_id', world.campaignId).order('name'))).toEqual([tallow, tallow, { name: 'The eel seller', role: '' }]);
+    expect(must(await world.playerA.db.from('hook_send_givers').select('name, role').eq('campaign_id', world.campaignId).order('name'))).toEqual([tallow, tallow, { name: 'The eel seller', role: '' }, { name: VEILED, role: 'ferry hand' }]);
+    // The veiled one did reach the players the other ways too, the creature's XP among them, and the GM reads the printed name in the library (#2058).
+    expect(gm.hits.some((h) => h.kind === 'J' && h.where.startsWith('table library_entries')), `the GM reads ${CANARIES.J.what}`).toBe(true);
+    expect(JSON.stringify(must(await world.playerA.db.rpc('scene_place_rows', { campaign: world.campaignId })))).toContain(VEILED);
+    expect((must(await world.playerA.db.rpc('shown_mentors', { campaign: world.campaignId })) as { name: string }[]).map((m) => m.name)).toEqual([VEILED]);
+    expect(JSON.stringify(must(await world.playerA.db.from('events').select('after').eq('campaign_id', world.campaignId).eq('type', 'encounter.surprise')))).toContain(VEILED);
+    expect(must(await world.playerA.db.from('party_xp_lines').select('what').eq('campaign_id', world.campaignId).eq('source', 'foes'))).toEqual([{ what: `${VEILED} ×2` }]);
     // So is the rule that caught Wren, by its name and by its id, in the record, its lines and a note; and a player reads
     // that it happened (the people's own lines).
     for (const where of ['table rule_hits, column rule_name', 'table rule_hits, column rule_id', 'table events, column after', 'table notes, column text']) {

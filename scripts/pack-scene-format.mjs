@@ -13,6 +13,7 @@ import { levelNotes } from './pack-levels.mjs';
 import { magicRowNotes } from './pack-magic-rows.mjs';
 import { packPaths } from './pack-paths.mjs';
 import { pictureNotes } from './pack-pf6-pictures.mjs';
+import { personBoxNotes } from './pack-person-boxes.mjs';
 import { hookRumourNotes } from './pack-pf7-hooks-rumours.mjs';
 import { waysStacksGearNotes } from './pack-ways-stacks-gear.mjs';
 
@@ -23,6 +24,7 @@ export function sceneFormatNotes(file, { stacked = false, previous = null, pictu
     ...bookMarkNotes(file, { stacked, previous }),
     ...levelNotes(file),
     ...waysStacksGearNotes(file), // PF3, PF4 (#1560)
+    ...personBoxNotes(file), // spb-1 (#2058)
     ...magicRowNotes(file), // PF5
     ...pictureNotes(file, { picture }), // PF6: a creature's or a person's picture; `picture`, a bundle's reader
     ...hookRumourNotes(file), // PF7

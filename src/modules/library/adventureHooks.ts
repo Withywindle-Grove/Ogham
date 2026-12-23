@@ -168,13 +168,15 @@ const marksAny = (mark: unknown, fields: readonly string[]): boolean =>
  * Whether the giver is the GM's alone (hard rule 5; #1906): then the hook hides its `giver` field, which the GM still
  * reads and a send doesn't copy (private.keep_send_giver). So for a hook whose own `gmOnly` names its `giver` or
  * `giverNpcId`, for a person the pack marks whole as the GM's, and one whose name it hides. A hidden role alone the database leaves out itself, by the person's entry; but a person the
- * importer refuses (their id, or a name too long) has none, so there the role hides the giver too.
+ * importer refuses (their id, or a name too long) has none, so there the role hides the giver too, and so does a
+ * name for players (07 §5, `playerView.name`; #2058), which the database could read from no entry.
  */
 function giverIsGms(file: Record<string, unknown>, hook: Record<string, unknown>, npcId: string | null): boolean {
   if (marksAny(hook.gmOnly, ['giver', 'giverNpcId'])) return true;
   const npc = npcId ? npcOf(file, npcId) : undefined;
   if (!npc) return false;
   const refused = !ID.test(npcId!) || nameLength(words(npc.name)) > NAME_MAX;
+  if (refused && isObject(npc.playerView) && String(npc.playerView.name ?? '').trim()) return true;
   return marksAny(npc.gmOnly, refused ? ['name', 'role'] : ['name']);
 }
 

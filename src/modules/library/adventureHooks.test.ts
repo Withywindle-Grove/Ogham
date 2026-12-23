@@ -147,6 +147,11 @@ describe("a hook's text reaches no player before it is sent (hard rule 5)", () =
     expect(readWith({ gmOnly: ['role'] })).toEqual({ hides: undefined, person: true });
     expect(readWith({ gmOnly: ['secret'] })).toEqual({ hides: undefined, person: true });
     expect(readWith({})).toEqual({ hides: undefined, person: true });
+    // A name for players (#2058): the database puts it in the send for a person with an entry; with none, no giver goes out.
+    for (const [name, hides] of [['A ferry hand', true], [7, true], [' ', false], [undefined, false]] as const) {
+      expect(readWith({ playerView: { name } }), String(name)).toEqual({ hides: undefined, person: true });
+      expect(readWith({ playerView: { name }, name: LONG }), `${String(name)}, a person the importer refuses`).toEqual({ hides: hides ? ['giver'] : undefined, person: false });
+    }
     // The hook's own mark, for a person and for a giver in the book's own words.
     const inWords = { giverNpcId: undefined, giver: { name: 'A drowned bell-ringer', role: 'ferry hand' } };
     for (const ofHook of [{}, inWords]) {
