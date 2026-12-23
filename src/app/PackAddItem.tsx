@@ -29,7 +29,7 @@ import { Icon } from '../ui/icons.tsx';
 import { Stepper } from '../ui/parts.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
-import { forSale } from './AddItem.tsx';
+import { forSale } from '../modules/library/forSale.ts';
 import { useStuckUnderHead } from './stuckUnderHead.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';

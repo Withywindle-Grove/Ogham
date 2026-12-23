@@ -42,3 +42,18 @@ export function modifierCells(row: unknown, kinds: Readonly<Record<string, Colum
 
 /** A number with its sign: "+1", "−2". */
 export const signedNumber = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
+
+/**
+ * A score's one modifier, as its tile shows it: the first its row gives, or "+0" where it changes nothing (tfr-3; a row of
+ * plain figures and words only, or none for that score, reads "+0" too: Francis, 29 Nov 2026), with the column it is
+ * from (null: no modifier column). Null in a setting with no modifier table at all.
+ */
+export function scoreModifier(rulesSets: readonly Record<string, unknown>[], filledRow: unknown): { shown: string; column: string | null } | null {
+  if (!rulesSets.some((rules) => isRecord(rules.abilityModifiers) && Object.keys(rules.abilityModifiers).length > 0)) return null;
+  const kinds = columnKinds(rulesSets);
+  const row = isRecord(filledRow) ? filledRow : {};
+  const first = modifierCells(row, kinds).find((cell) => cell.kind === 'modifier');
+  if (first) return { shown: signedNumber(first.value as number), column: first.column };
+  const zero = Object.keys(row).find((column) => column !== 'range' && typeof row[column] === 'number' && (kinds[column] ?? 'modifier') === 'modifier');
+  return { shown: signedNumber(0), column: zero ?? null };
+}

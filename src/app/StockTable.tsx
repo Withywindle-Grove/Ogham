@@ -21,7 +21,7 @@ import { SheetScope } from '../ui/Dialog.tsx';
 import { SkeletonRows, StackedButton, StockToggle } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { forSale } from './AddItem.tsx';
+import { forSale } from '../modules/library/forSale.ts';
 import { priceText } from '../modules/inventory/coinWords.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { ItemEntry } from './ItemEntry.tsx';

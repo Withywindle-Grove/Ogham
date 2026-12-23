@@ -33,6 +33,12 @@ export interface Advancement {
   experience: { value: string; parts: { source: string; value: string }[] } | null;
 }
 
+/** The experience that the next level asks for, from the level table; null at its end or without a table. */
+export function nextLevelXp(xpTable: Record<string, unknown> | null, level: number): number | null {
+  const rows = (Array.isArray(xpTable?.levels) ? xpTable.levels : []).filter(isRecord);
+  return num(rows.find((r) => r.level === level + 1)?.xp);
+}
+
 export function advancementOf(input: {
   xp: number | null;
   level: number;
@@ -48,9 +54,7 @@ export function advancementOf(input: {
   xpBonuses?: readonly XpBonusPart[];
 }): Advancement {
   const xp = input.xp ?? 0;
-  const rows = (Array.isArray(input.xpTable?.levels) ? input.xpTable.levels : []).filter(isRecord);
-  const at = (level: number) => num(rows.find((r) => r.level === level)?.xp);
-  const nextXp = at(input.level + 1);
+  const nextXp = nextLevelXp(input.xpTable, input.level);
   let fraction: number | null = null;
   let next = '';
   if (nextXp !== null) {
