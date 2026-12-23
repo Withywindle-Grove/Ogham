@@ -1,7 +1,7 @@
 ---
 status: pending
 milestone: the Scene build (the place card, and the map of a dungeon level)
-absorbed-into: (none yet; docs/specs/scene-build.md SB3, SB4, SB5, SB20, SB21, SB23 and story 95, and docs/specs/crosshatch-maps.md CM5 are to take it)
+absorbed-into: docs/specs/scene-build.md SB3, SB5, SB20, SB21, SB23 and story 95; docs/specs/crosshatch-maps.md CM5 (docs/05-features.md and docs/07-content-packs.md follow with #2044 and #2046)
 supersedes: pts-26 in docs/design/rulings/scene-dungeon-movement-2026-12-22.md (a room's number on the players' map); the last sentence of the 2026-12-22 line on the players' copy (#1593) in docs/09-decisions-log.md
 ---
 

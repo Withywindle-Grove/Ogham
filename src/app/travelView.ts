@@ -17,7 +17,7 @@ import type { TravelMorning } from '../modules/expedition/stepAdvance.ts';
 import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type WeatherTags } from '../modules/expedition/travel.ts';
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
-import { loadClockNow } from '../modules/expedition/lightPlay.ts';
+import { loadClockNow, loadPartyLights, type PartyLight } from '../modules/expedition/lightPlay.ts';
 import { firstWay, loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
 import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
@@ -273,8 +273,28 @@ export function dayStartWords(travel: Pick<Travel, 'name' | 'unit'>, who: string
   return parts.join(', ');
 }
 
-/** The new day's travel as a step of time asks for it (`advanceStep`): the view at the time reached, its days and words. */
+/**
+ * What a step of time asks of the groups' travel (`advanceStep`): in a day-by-day mode the view at the time reached, its
+ * days and words; in a mode whose turn has a distance, each group's speeds and lights (#1792), and no days.
+ */
 export async function loadTravelMorning(...at: Parameters<typeof loadTravelView>): Promise<TravelMorning | null> {
   const view = await loadTravelView(...at);
-  return view && { rows: view.rows, starts: () => travelDayStarts(view), words: (...said) => dayStartWords(view.travel, ...said) };
+  if (view) return { rows: view.rows, starts: () => travelDayStarts(view), words: (...said) => dayStartWords(view.travel, ...said) };
+  const [db, campaignId, scene, setting, settings, members, marchers, viewer] = at;
+  const mode = scene.expedition && modeById(readExploration(setting.rulesSets).modes, scene.expedition.mode);
+  if (mode?.pace !== 'turn') return null;
+  const [travellers, lights] = await Promise.all([loadTurnTravellers(db, campaignId, setting, settings, members, marchers, viewer), loadPartyLights(db, campaignId)]);
+  return lights && { rows: new Map(), starts: () => [], words: () => '', turn: { travellers, radii: lightRadii(setting, lights, members) } };
+}
+
+/** The radius text of each lit light, by the group that carries it. */
+export function lightRadii(setting: Pick<CampaignSetting, 'all'> | null, lights: readonly PartyLight[], members: GroupOf | null): Map<number, (string | null)[]> {
+  const types = new Map((setting?.all ?? []).filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
+  const radii = new Map<number, (string | null)[]>();
+  for (const light of lights) {
+    const group = members?.get(light.id) ?? 1;
+    const radius = light.typeId ? types.get(light.typeId)?.radius : undefined;
+    radii.set(group, [...(radii.get(group) ?? []), typeof radius === 'string' || typeof radius === 'number' ? String(radius) : null]);
+  }
+  return radii;
 }

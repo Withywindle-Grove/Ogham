@@ -3,7 +3,7 @@
 // group they are in. The database's side: supabase/tests/p2p-b15-item-truth.test.ts (8 and 9).
 import { describe, expect, it } from 'vitest';
 import type { LogEvent } from '../../core/events.ts';
-import { heldLinesOf } from './itemTruth.ts';
+import { foundAtOf, heldLinesOf } from './itemTruth.ts';
 
 const event = (id: string, request: string, extra: Partial<LogEvent> = {}): LogEvent => ({
   id, seq: Number(id.replace(/\D/g, '')), type: 'find.give', level: 'simple', actorUserId: 'gm', targetTable: 'inventory_lines', targetId: `line-${id}`, before: null, after: {}, fiat: false,
@@ -34,5 +34,35 @@ describe("a magic item's eye names the item wherever it went", () => {
     ];
     expect(heldLinesOf(more, 'wreck', 2)).toEqual(['line-e1', 'line-e3']);
     expect(heldLinesOf(events, 'wreck', 1)).toEqual([]);
+  });
+
+  // Purpose (#1674): from the line someone carries back to the thing in the book, for its eyes on the item's sheet; a
+  // send undone and a line no send made lead nowhere.
+  it('leads from a line back to the thing it was', () => {
+    const undone = [...events, event('e4', 'r4', { targetId: null, revertsEventId: 'e2', requestId: 'r5' })];
+    expect(foundAtOf(undone, 'line-e1')).toEqual({ placeId: 'wreck', itemKey: '2:thing', name: '', entryId: null });
+    expect(foundAtOf(undone, 'line-e2')).toBeNull();
+    expect(foundAtOf(undone, 'line-e9')).toBeNull();
+  });
+
+  // Purpose (review of #1674, finding 1): coin a person carries makes no line, though its key does not end in ":coin":
+  // the things after it keep their own lines, and say what they were made as.
+  it('steps over a person’s coin', () => {
+    const rows = ['held:sedge:holds-1', 'held:sedge:lantern', 'held:sedge:holds-3'];
+    const sent = [
+      event('e1', 'r1', { after: { name: 'Lantern', source_entry_id: 'lantern' } }),
+      event('e2', 'r1', { after: { name: 'String of rings', source_entry_id: null } }),
+      event('e3', 'r1', { targetTable: 'places', targetId: 'wreck', reason: JSON.stringify({ find: { to: 'wren', placeId: 'wreck', rows } }), after: { rows, units: [{ key: rows[0], coin: 'heron', qty: 5, of: 5 }, { key: rows[1], qty: 1, of: 1 }, { key: rows[2], qty: 1, of: 1 }] } }),
+    ];
+    expect(foundAtOf(sent, 'line-e1')).toEqual({ placeId: 'wreck', itemKey: rows[1], name: 'Lantern', entryId: 'lantern' });
+    expect(foundAtOf(sent, 'line-e2')).toEqual({ placeId: 'wreck', itemKey: rows[2], name: 'String of rings', entryId: null });
+  });
+
+  // Purpose: a send whose lines and things do not count the same says nothing of any of them: no guess.
+  it('says nothing where the lines and the things do not match', () => {
+    const rows = ['0:thing', '1:thing'];
+    const sent = [event('e1', 'r1', { reason: JSON.stringify({ find: { to: 'wren', placeId: 'wreck', rows } }) })];
+    expect(foundAtOf(sent, 'line-e1')).toBeNull();
+    expect(heldLinesOf(sent, 'wreck', 0)).toEqual([]);
   });
 });

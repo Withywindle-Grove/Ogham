@@ -42,10 +42,10 @@ describe("the import keeps a picture's words on its stat block or person", () =>
     }
   });
 
-  // Purpose: the pack lists only the art a stat block or a person names, written right: the fen at dusk, named by
-  // nothing, is not among them, and neither is the GM-only face nor the art with no alt.
-  it('lists only the art something names', () => {
-    expect(readTestPack().art?.map((a) => a.id)).toEqual(['sl-art-wight', 'sl-art-osk']);
+  // Purpose: the pack lists only the pictures a stat block, a person or a place's text names, written right: the fen at
+  // dusk, named by nothing, is not among them, and neither is the GM-only face nor the art with no alt.
+  it('lists only the pictures something names', () => {
+    expect(readTestPack().art?.map((a) => a.id)).toEqual(['sl-art-wight', 'sl-art-osk', 'sl-art-lantern', 'sl-crop-bolt']);
   });
 
   // Purpose: a stat block whose picture the import kept draws the same lines as before it: no "Image alt" or "Image
@@ -98,7 +98,7 @@ describe("the import keeps a picture's words on its stat block or person", () =>
     file.images.find((i) => i.id === 'sl-art-wight')!.id = slashed;
     const read = readPackFile('slate-hut.pack.json', JSON.stringify(file));
     if (!read.ok) throw new Error(read.message);
-    expect(read.pack.art?.map((a) => a.id)).toEqual(['sl-art-osk']);
+    expect(read.pack.art?.map((a) => a.id)).toEqual(['sl-art-osk', 'sl-art-lantern', 'sl-crop-bolt']);
     expect(read.pack.entries.find((e) => e.packEntryId === 'sl-heron-wight')?.data).not.toHaveProperty('imageAlt');
     expect(readNamedArt(file).notes.filter((n) => n.includes(slashed))).toEqual([expect.stringContaining("isn't a valid id")]);
     expect(pictureOf({ kind: 'statBlock', data: { imageId: slashed, imageAlt: 'A grey figure.' } }, 'pack-hut')).toBeNull();
@@ -107,7 +107,7 @@ describe("the import keeps a picture's words on its stat block or person", () =>
   // Purpose: art that is named but not kept (Mott's GM-only face, Fern's with no alt) is counted among the pictures the
   // import leaves out, with the art nothing names (the fen at dusk) and the handout; the kept art is not.
   it('counts named art it does not keep among the pictures left out', () => {
-    expect(readTestPack().warnings.filter((w) => w.includes('left out; the app reads maps'))).toEqual(['images: 1 handout, 3 art left out; the app reads maps, and art a creature or a person names, only so far.']);
+    expect(readTestPack().warnings.filter((w) => w.includes('left out; the app reads maps'))).toEqual(["images: 1 handout, 3 art left out; the app reads maps, and the pictures a creature, a person or a place's text names, only so far."]);
   });
 
   // Purpose: the one reader gives a picture's path in pack-files (<pack id>/<image id>), its alt and its title (empty
@@ -140,11 +140,97 @@ describe("the import keeps a creature's or a person's picture with the pack", ()
     const read = await readChosenPack(chosen(new File([zip as BlobPart], 'slate-hut.zip')));
     if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-hut', ownerUserId: gm }, read.pack, read.bundle, asItCame);
-    expect(pictures.out).toEqual([{ id: 'sl-art-wight', file: 'art/heron-wight.webp', name: 'Heron wight', kind: 'picture', why: 'absent' }]);
+    expect(pictures.out).toEqual([
+      { id: 'sl-map-cellar', file: 'maps/cellar-labelled.webp', name: 'The cellar, with its labels', kind: 'map', why: 'absent' },
+      { id: 'sl-map-cellar-blank', file: 'maps/cellar-blank.webp', name: 'The cellar, blank', kind: 'map', why: 'absent' },
+      { id: 'sl-art-wight', file: 'art/heron-wight.webp', name: 'Heron wight', kind: 'picture', why: 'absent' },
+      { id: 'sl-art-lantern', file: 'art/lantern.webp', name: 'The swinging lantern', kind: 'picture', why: 'absent' },
+      { id: 'sl-crop-bolt', file: 'crops/bolt.webp', name: 'How the bolt works', kind: 'picture', why: 'absent' },
+    ]);
     expect([...world.files.keys()]).toEqual(['pack-files/pack-hut/sl-art-osk']);
     expect(await world.files.get('pack-files/pack-hut/sl-art-osk')?.text()).toBe('osk');
-    // The card's count stays the maps': the test pack has none, so nothing is counted.
+    // The card's count stays the maps': the cellar's two pictures, which this bundle lacks.
     expect(pictures.found).toEqual([]);
+  });
+
+  // Purpose (#2046): a picture that a place's text names is kept with the pack like any other, the GM's diagram too, and
+  // so are both pictures of a level.
+  it("keeps the pictures of a place's text and of a level", async () => {
+    const zip = await makeZip({ 'slate-hut.pack.json': FIXTURE, 'art/lantern.webp': 'lantern', 'crops/bolt.webp': 'bolt', 'maps/cellar-labelled.webp': 'labels', 'maps/cellar-blank.webp': 'blank' });
+    const read = await readChosenPack(chosen(new File([zip as BlobPart], 'slate-hut.zip')));
+    if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
+    await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-hut', ownerUserId: gm }, read.pack, read.bundle, asItCame);
+    expect([...world.files.keys()].sort()).toEqual(['sl-art-lantern', 'sl-crop-bolt', 'sl-map-cellar', 'sl-map-cellar-blank'].map((id) => `pack-files/pack-hut/${id}`));
+  });
+});
+
+describe("the pictures of a place's text (#2046)", () => {
+  type Fields = Record<string, unknown>;
+  const entriesOf = (file: unknown) => {
+    const read = readPackFile('slate-hut.pack.json', JSON.stringify(file));
+    if (!read.ok) throw new Error(read.message);
+    return read.pack.entries;
+  };
+  const place = (entries: ReturnType<typeof entriesOf>, id: string) => entries.find((e) => e.kind === 'location' && e.packEntryId === id)!;
+  const parsed = () => JSON.parse(FIXTURE) as Record<'locations' | 'images' | 'statBlocks', Fields[]>;
+  const LANTERN = { id: 'sl-art-lantern', type: 'art', alt: 'A lantern swings over a bolted door in the rain.', title: 'The swinging lantern' };
+  const BOLT = { id: 'sl-crop-bolt', type: 'crop', alt: 'A diagram of a bolt, its parts lettered A to C.', title: 'How the bolt works' };
+
+  // Purpose: the place's entry holds each picture's id, type, alt and title, in the text's order, and its text stays as
+  // written; a place whose text names none has no such list.
+  it('keeps their words on the place’s entry, in the text’s order', () => {
+    const entries = entriesOf(parsed());
+    const cellar = place(entries, 'sl-cellar').data;
+    expect(cellar.bookPictures).toEqual([LANTERN, BOLT]);
+    expect((cellar.gm as { text: { blocks: Fields[] } }).text.blocks[2]).toEqual({ picture: 'sl-art-lantern' });
+    expect(place(entries, 'sl-arrival').data).not.toHaveProperty('bookPictures');
+  });
+
+  // Purpose (hard rule 5): the list is the import's own. One written in the file, which could name a GM's map as art, is
+  // dropped, on a place with pictures and on one without; and an export writes none.
+  it('drops a list the file wrote itself, and writes none back', () => {
+    const file = parsed();
+    for (const location of file.locations) location.bookPictures = [{ id: 'sl-map-cellar', type: 'art', alt: 'Written by hand.', title: '' }];
+    const entries = entriesOf(file);
+    expect(place(entries, 'sl-cellar').data.bookPictures).toEqual([LANTERN, BOLT]);
+    expect(place(entries, 'sl-loft').data).not.toHaveProperty('bookPictures');
+    const { file: exported } = packFile({ name: 'The Slate Hut', version: '1', kind: 'adventure' }, entries);
+    for (const location of exported.locations as Fields[]) expect(location, String(location.id)).not.toHaveProperty('bookPictures');
+  });
+
+  // Purpose (hard rule 5): a crop is the GM's alone. A creature whose imageId names a crop that a place's text keeps
+  // gets no picture, so nothing can show it to the players.
+  it('never gives a creature the crop that a place’s text keeps', () => {
+    const file = parsed();
+    file.statBlocks.find((e) => e.id === 'sl-heron-wight')!.imageId = 'sl-crop-bolt';
+    const wight = entriesOf(file).find((e) => e.packEntryId === 'sl-heron-wight')!;
+    expect(wight.data).not.toHaveProperty('imageAlt');
+    expect(pictureOf(wight, 'pack-hut')).toBeNull();
+  });
+
+  // Purpose (hard rule 5): the checker doesn't run at import, so the import itself leaves out a players' picture that is
+  // the GM's of another level, and says so; both pictures of a level written right stay as they are.
+  it('leaves out a level’s players’ picture that is the GM’s', () => {
+    const vttOf = (file: unknown, id: string) => place(entriesOf(file), id).data.vtt as Fields;
+    const file = parsed();
+    const written = file.locations.find((l) => l.id === 'sl-cellar')!.vtt as Fields;
+    expect(vttOf(file, 'sl-cellar')).toEqual(written);
+    file.locations.push({ id: 'sl-upstairs', name: 'Upstairs', type: 'floor', vtt: { columns: 4, playersPicture: written.gmPicture } });
+    expect(vttOf(file, 'sl-upstairs')).toEqual({ columns: 4 });
+    expect(vttOf(file, 'sl-cellar')).toEqual(written);
+    const read = readPackFile('slate-hut.pack.json', JSON.stringify(file));
+    expect(read.ok && read.pack.warnings.filter((w) => w.includes('playersPicture'))).toEqual([`locations: "sl-upstairs" vtt: playersPicture names "sl-map-cellar", which is the GM's picture (gmPicture) of a level; left out.`]);
+  });
+
+  // Purpose: only a picture the GM can use is kept: a handout, a map, art that isn't revealable, and an image with no
+  // file or no alt are not, and neither is one that the text names inside a box or beside words in one block.
+  it('keeps no picture of another type, none that is hidden art, and none inside a box', () => {
+    const file = parsed();
+    file.images.push({ id: 'sl-crop-nofile', type: 'crop', alt: 'A crop.' }, { id: 'sl-crop-noalt', type: 'crop', file: 'crops/x.webp' });
+    const ids = ['sl-handout-note', 'sl-map-cellar', 'sl-art-secret', 'sl-crop-nofile', 'sl-crop-noalt', 'sl-nowhere'];
+    const cellar = file.locations.find((l) => l.id === 'sl-cellar')!;
+    cellar.gm = { text: { blocks: [...ids.map((picture) => ({ picture })), { box: [{ p: 'A hatch.' }, { picture: 'sl-art-lantern' }] }, { p: 'A bolt.', picture: 'sl-crop-bolt' }] } };
+    expect(place(entriesOf(file), 'sl-cellar').data).not.toHaveProperty('bookPictures');
   });
 });
 

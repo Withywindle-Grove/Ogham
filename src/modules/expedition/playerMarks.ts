@@ -84,6 +84,8 @@ export async function loadPlayerMarks(db: Db, campaignId: string, playerId: stri
 export interface SendPlace {
   /** The place's name; null for an older send, one given at no one place, or a place not shown to the reader. */
   placeName: string | null;
+  /** The name of the place directly above that place (its area); null when it has none, or the reader may not know it. */
+  areaName: string | null;
   /** The campaign clock at the send (its day is shown). */
   clockSeconds: number;
 }
@@ -95,5 +97,5 @@ export interface SendPlace {
 export async function loadSendPlaces(db: Db, campaignId: string, asPlayer?: string): Promise<Map<string, SendPlace> | null> {
   const { data, error } = await db.rpc('send_places', readsAs(campaignId, asPlayer));
   if (error) return null;
-  return new Map(data.map((row) => [row.send_id, { placeName: row.place_name || null, clockSeconds: Number(row.clock_seconds) }]));
+  return new Map(data.map((row) => [row.send_id, { placeName: row.place_name || null, areaName: row.area_name || null, clockSeconds: Number(row.clock_seconds) }]));
 }

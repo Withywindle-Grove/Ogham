@@ -8,8 +8,8 @@ import { checkHook, hookContext } from './hooks.ts';
 import { classLimitNotes } from './classLimits.ts';
 import { raceOptionNotes } from './raceOptions.ts';
 import { hookEntries } from './adventureHooks.ts';
-import { mapEntries } from './packMaps.ts';
-import { readNamedArt, withArtWords, type PackArt } from './packArt.ts';
+import { mapEntries, notForPlayers, withoutGmPictures } from './packMaps.ts';
+import { keptPictures, readBookPictures, readNamedArt, withArtWords, withBookPictures, type PackArt } from './packArt.ts';
 import { ID, NAME_MAX, nameLength } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
@@ -626,8 +626,13 @@ export function readPackJson(fileText: string): ReadResult {
   }
 
   // A creature's or a person's picture (PF6, packArt.ts): the art an `imageId` names, its alt and title kept on the entry.
-  const { art } = readNamedArt(file);
-  entries.splice(0, entries.length, ...withArtWords(entries, art));
+  // The pictures in a place's book text (#2046): their words on the place's entry.
+  entries.splice(0, entries.length, ...withBookPictures(withArtWords(entries, readNamedArt(file).art), readBookPictures(file)));
+  // A level's picture for the players that players may not get (#2046; hard rule 5) is left out, and said.
+  const levels = withoutGmPictures(entries, notForPlayers(file));
+  entries.splice(0, entries.length, ...levels.entries);
+  warnings.push(...levels.notes);
+  const art = keptPictures(file);
 
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of entries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;

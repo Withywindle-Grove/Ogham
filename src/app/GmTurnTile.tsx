@@ -11,7 +11,8 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { leftFigure, loadGridMoves } from '../modules/expedition/bigMap.ts';
+import { loadGridMoves } from '../modules/expedition/bigMap.ts';
+import { leftFigure } from '../modules/expedition/bigMapWords.ts';
 import { setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { turnFeet } from '../modules/expedition/gridFeet.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';

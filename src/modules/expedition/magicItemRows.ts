@@ -5,9 +5,13 @@
 // shown everyone who may read the item reads it, wherever it is and whoever holds it. Each tap is one Verbose line of
 // the GM's, with Undo. The whole truth at once (itemTruth.ts) stays as it is: an item shown in full stays in full.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { loadTargetEnds } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
+import { loadInventory, type InventoryLine } from '../inventory/inventory.ts';
+import { loadSentPlaces } from './findSend.ts';
+import { foundAtOf, type FoundThing } from './itemTruth.ts';
 import { magicRowSentence } from './placeLog.ts';
-import { showIdOf } from './placePlay.ts';
+import { loadPackPlaceEntry, showIdOf } from './placePlay.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
@@ -89,6 +93,42 @@ export async function loadMagicItemEyes(db: Db, item: MagicItemRef): Promise<Mag
   };
 }
 
+/**
+ * The setting's item a row of a send names, by its id: a held thing says it in its key, a place's treasure in the pack
+ * as it is now. Null for a thing the pack gives by its words alone, or one that can't be read.
+ */
+async function itemIdAt(db: Db, { placeId, itemKey }: FoundThing): Promise<string | null> {
+  const held = /^held:[^:]+:(.+)$/.exec(itemKey)?.[1];
+  if (held) return held;
+  const at = /^(\d+):thing$/.exec(itemKey)?.[1];
+  const place = at ? (await loadSentPlaces(db, [placeId]))?.get(placeId) : undefined;
+  const entry = place?.packId && place.entryId ? await loadPackPlaceEntry(db, place.packId, place.entryId) : null;
+  const thing = Array.isArray(entry?.data.treasure) ? (entry.data.treasure as unknown[])[Number(at)] : null;
+  if (!isObject(thing)) return null;
+  return text(thing.itemId) || text(thing.itemRef).replace(/^[^:]*:/, '') || null;
+}
+
+/**
+ * The eyes of an item someone carries, and what names it to a tap. A line the campaign has no record of yet (nothing of
+ * it was ever shown) is found through the send that handed it out, which only the GM's log names; `none` when no send
+ * does. The row the send named must still be that thing, by the database's own test for a tie (private.tie_sent_magic:
+ * the setting's item, else the words): a pack updated since may have another thing there, and a tap would give its
+ * words to this line's players.
+ */
+export async function loadCarriedMagicEyes(db: Db, campaignId: string, lineId: string): Promise<{ item: MagicItemRef; eyes: MagicItemEyes } | 'none' | null> {
+  const known = { campaignId, lineId };
+  const eyes = await loadMagicItemEyes(db, known);
+  if (eyes !== 'none') return eyes && { item: known, eyes };
+  const history = await loadTargetEnds(db, campaignId, 'inventory_lines', lineId);
+  const found = history && foundAtOf(history.first.events, lineId);
+  if (!found) return 'none';
+  const item = { ...known, placeId: found.placeId, itemKey: found.itemKey };
+  const there = await loadMagicItemEyes(db, item);
+  if (there === null || there === 'none') return there;
+  const same = found.entryId === null ? found.name === there.face.slice(0, 200) : found.entryId === (await itemIdAt(db, found));
+  return same ? { item, eyes: there } : 'none';
+}
+
 /** What a reader knows of one magic item they may read: something of it is shown (the spark stands before its title). */
 export interface ShownMagicItem {
   /** Its real name; null until the name row is shown: the line's own name is what players call it. */
@@ -99,7 +139,8 @@ export interface ShownMagicItem {
 
 /**
  * What is shown of the campaign's magic items, by the line of the reader's that is one; a line with nothing shown isn't
- * in it. Null if it couldn't be loaded. A line shown in full is read by `item_truths` as before, and that wins.
+ * in it. Null if it couldn't be loaded. A line shown in full is read by `item_truths` as before, and that wins
+ * (`asShown`).
  */
 export async function loadShownMagicRows(db: Db, campaignId: string): Promise<Map<string, ShownMagicItem> | null> {
   const { data, error } = await db.rpc('magic_rows_shown', { campaign: campaignId });
@@ -110,4 +151,26 @@ export async function loadShownMagicRows(db: Db, campaignId: string): Promise<Ma
       { name: row.name || null, properties: ((Array.isArray(row.properties) ? row.properties : []) as unknown[]).filter(isObject).map((p) => ({ lead: text(p.lead), text: text(p.text) })) },
     ]),
   );
+}
+
+/** A property's lead as it opens a sentence: "Keen." */
+export const leadWords = (lead: string): string => `${lead}${/[.:!?]$/.test(lead) ? '' : '.'}`;
+
+/**
+ * The lines as the reader knows them: one that is a magic item with something shown carries its shown properties (the
+ * spark follows them) and, once the name row is shown, its real name. Every other line is unchanged, and so is one shown
+ * in full (`withTruths` laid its whole truth over it).
+ */
+export function asShown(lines: readonly InventoryLine[], shown: ReadonlyMap<string, ShownMagicItem>): InventoryLine[] {
+  return lines.map((line) => {
+    const known = shown.get(line.id);
+    if (!known || typeof line.details.truthPiece === 'string') return line;
+    return { ...line, name: known.name ?? line.name, magicShown: known.properties, plainName: line.name };
+  });
+}
+
+/** The inventory as the reader knows it: `loadInventory`, with what is shown of each magic item. Unread, it stays plain. */
+export async function loadInventoryAsShown(db: Db, campaignId: string): ReturnType<typeof loadInventory> {
+  const [inventory, shown] = await Promise.all([loadInventory(db, campaignId), loadShownMagicRows(db, campaignId).catch(() => null)]);
+  return inventory && shown ? { ...inventory, lines: asShown(inventory.lines, shown) } : inventory;
 }

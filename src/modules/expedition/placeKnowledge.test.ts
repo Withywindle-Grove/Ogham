@@ -19,43 +19,44 @@ describe('the "Shared, turn N." words', () => {
     expect(sharedLine(5000, null)).toBe('Shared.');
   });
 
-  // Purpose (sf-13, sf-21; KN1): the GM's line says "the party" (or the group's name when the party is split) and how
-  // far a share reaches, the whole Area, before a share and after it; with no Area to name it says no reach; and the
-  // sheet's foot counts the shared sections, "1 of 3 sections shared.", one section in the singular.
+  // Purpose (sf-13, sf-21; KN1): the GM's line says "the party" and how far a share reaches, the whole Area, before a
+  // share and after it; with no Area to name it says no reach; and the sheet's foot counts the shared sections, "1 of 3
+  // sections shared.", one section in the singular.
   it("gives the GM's lines and the foot's count", () => {
     const step = sharedStep(3600 + 600 * 8, turns);
-    expect(sharedWithLine(3600 + 600 * 8, turns, null, 'The Drowned Harbour')).toBe(`Shared with the party: all of The Drowned Harbour, ${step}.`);
-    expect(sharedWithLine(100, null, null, 'The Drowned Harbour')).toBe('Shared with the party: all of The Drowned Harbour.');
-    expect(sharedWithLine(100, null, 'Group 2', 'The Drowned Harbour')).toBe('Shared with Group 2: all of The Drowned Harbour.');
+    expect(sharedWithLine(3600 + 600 * 8, turns, 'The Drowned Harbour')).toBe(`Shared with the party: all of The Drowned Harbour, ${step}.`);
+    expect(sharedWithLine(100, null, 'The Drowned Harbour')).toBe('Shared with the party: all of The Drowned Harbour.');
     expect(sharedWithLine(100, null)).toBe('Shared with the party.');
     expect(sharedWithLine(3600 + 600 * 8, turns)).toBe(`Shared with the party, ${step}.`);
     expect(notSharedLine('The Drowned Harbour')).toBe('Not shared. A share reaches the party at every place in The Drowned Harbour.');
-    expect(notSharedLine('The Drowned Harbour', 'Group 2')).toBe('Not shared. A share reaches Group 2 at every place in The Drowned Harbour.');
     expect(notSharedLine(null)).toBeNull();
     expect(sharedCount(1, 3)).toBe('1 of 3 sections shared.');
     expect(sharedCount(0, 1)).toBe('0 of 1 section shared.');
   });
 
-  // Purpose: a share counts only while shared, for its own group, place and section: a share taken back, another
-  // group's, or another section's is not this one's.
-  it('finds a share only while it is shared, for its own group, place and section', () => {
+  // Purpose: a share counts only while shared, for its own place and section, and for the whole campaign, whichever group
+  // it was made with (Francis, 2026-12-23): a share taken back, or another section's, is not this one's; and where two
+  // groups each have a row, one still shared keeps the section open, though the other was taken back later.
+  it('finds a share only while it is shared, for its own place and section, of any group', () => {
     const shares: KnowledgeShare[] = [
       { group: 1, packId: 'p', entryId: 'the-jetty', sectionAt: 0, shared: true, sharedClock: 10 },
       { group: 1, packId: 'p', entryId: 'the-jetty', sectionAt: 1, shared: false, sharedClock: 10 },
-      { group: 2, packId: 'p', entryId: 'the-jetty', sectionAt: 2, shared: true, sharedClock: 10 },
+      { group: 1, packId: 'p', entryId: 'the-jetty', sectionAt: 2, shared: false, sharedClock: 30 },
+      { group: 2, packId: 'p', entryId: 'the-jetty', sectionAt: 2, shared: true, sharedClock: 20 },
     ];
-    const at = (group: number, sectionAt: number) => ({ group, packId: 'p', entryId: 'the-jetty', sectionAt });
-    expect(shareOf(shares, at(1, 0))?.sharedClock).toBe(10);
-    expect(shareOf(shares, at(1, 1))).toBeNull();
-    expect(shareOf(shares, at(1, 2))).toBeNull();
-    expect(shareOf(shares, at(2, 2))).not.toBeNull();
+    const at = (sectionAt: number, entryId = 'the-jetty') => ({ packId: 'p', entryId, sectionAt });
+    expect(shareOf(shares, at(0))?.sharedClock).toBe(10);
+    expect(shareOf(shares, at(1))).toBeNull();
+    expect(shareOf(shares, at(2))?.group).toBe(2);
+    expect(shareOf(shares, at(3))).toBeNull();
+    expect(shareOf(shares, at(0, 'the-wreck'))).toBeNull();
   });
 
   // Purpose: a share made before an Update renamed the place counts under the id it had; with one under each id, the
   // newest decides, so a section taken back reads as not shared, as players read it (#465, hard rule 5).
   it('finds a share under an id the place had before, the newest deciding', () => {
     const row = (entryId: string, shared: boolean): KnowledgeShare => ({ group: 1, packId: 'p', entryId, sectionAt: 0, shared, sharedClock: 10 });
-    const at = { group: 1, packId: 'p', entryId: 'the-pier', oldIds: ['the-jetty'], sectionAt: 0 };
+    const at = { packId: 'p', entryId: 'the-pier', oldIds: ['the-jetty'], sectionAt: 0 };
     expect(shareOf([row('the-jetty', true)], at)?.entryId).toBe('the-jetty');
     expect(shareOf([row('the-jetty', true)], { ...at, oldIds: [] })).toBeNull();
     expect(shareOf([row('the-pier', false), row('the-jetty', true)], at)).toBeNull();

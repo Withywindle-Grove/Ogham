@@ -167,10 +167,10 @@ export const scenarios: Scenario[] = [
         expect(leaksIn(read.all, [HOOK, RUMOUR]), `${who} has the sent words (${ctx.side})`).toEqual([HOOK, RUMOUR]);
         expect(leaksIn(read.all, [...GM_ONLY, ...PLACE]), `${who}, everything (${ctx.side})`).toEqual([]);
         expect(leaksIn(read.sent, [w.weir.id]), `${who}, the sends and their lines (${ctx.side})`).toEqual([]);
-        expect(await where(ctx, who, w, call.id)).toEqual({ placeName: null, clockSeconds: 0 });
+        expect(await where(ctx, who, w, call.id)).toEqual({ placeName: null, areaName: null, clockSeconds: 0 });
       }
-      expect(await where(ctx, 'gm', w, call.id), `the GM (${ctx.side})`).toEqual({ placeName: 'The Drowned Weir', clockSeconds: 0 });
-      expect(await where(ctx, 'gm', w, call.id, 'playerA'), `the GM's view as Player A (${ctx.side})`).toEqual({ placeName: null, clockSeconds: 0 });
+      expect(await where(ctx, 'gm', w, call.id), `the GM (${ctx.side})`).toEqual({ placeName: 'The Drowned Weir', areaName: null, clockSeconds: 0 });
+      expect(await where(ctx, 'gm', w, call.id, 'playerA'), `the GM's view as Player A (${ctx.side})`).toEqual({ placeName: null, areaName: null, clockSeconds: 0 });
 
       // Ash leaves for a group of her own; then something of the weir is shown to Wren's: its players' name reads there alone.
       await ctx.as('playerB', chooseGroup, { character: { id: w.ash.id, campaignId: w.campaign.id, ownerUserId: w.ash.ownerId }, group: null });
@@ -197,7 +197,7 @@ export const scenarios: Scenario[] = [
       // Before any expedition: no place, as for a send made before places were kept.
       const older = await send(ctx, w);
       expect(await ctx.stored('hook_send_places', { send_id: older.id }), `no place kept (${ctx.side})`).toEqual([]);
-      for (const who of ['gm', 'playerA'] as const) expect(await where(ctx, who, w, older.id), `${who} (${ctx.side})`).toEqual({ placeName: null, clockSeconds: 0 });
+      for (const who of ['gm', 'playerA'] as const) expect(await where(ctx, who, w, older.id), `${who} (${ctx.side})`).toEqual({ placeName: null, areaName: null, clockSeconds: 0 });
       expect((await ctx.read('playerA', (db, user) => loadPlayerCalls(db, w.campaign.id, user.id)))?.sends.map((s) => [s.id, s.body])).toEqual([[older.id, HOOK]]);
 
       // Two days on, at the weir; then the party walks on.
@@ -207,7 +207,7 @@ export const scenarios: Scenario[] = [
       const call = await send(ctx, w, 'warden');
       const mill = await ctx.build.place(w.campaign, { name: 'The Heron Mill' });
       await ctx.as('gm', setPlace, { campaignId: w.campaign.id, group: 1, name: '', placeId: mill.id });
-      expect(await where(ctx, 'gm', w, call.id), `where and when it was given (${ctx.side})`).toEqual({ placeName: 'The Drowned Weir', clockSeconds: 2 * 86_400 });
+      expect(await where(ctx, 'gm', w, call.id), `where and when it was given (${ctx.side})`).toEqual({ placeName: 'The Drowned Weir', areaName: null, clockSeconds: 2 * 86_400 });
       const rumour = await give(ctx, w);
       expect((await where(ctx, 'gm', w, rumour.id))?.placeName, `a rumour, where the party is now (${ctx.side})`).toBe('The Heron Mill');
 

@@ -27,7 +27,8 @@ import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import type { Activity } from '../modules/expedition/modes.ts';
 import { inTownOrder, shownInPlay, townPlaceName, townPlacesOf, type TownRules } from '../modules/expedition/town.ts';
 import type { SceneTown } from '../modules/expedition/townPlaces.ts';
-import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
+import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { loadRequests, sendRequest, type Request } from '../modules/requests/requests.ts';
 import { askFor, chooseStay, currentStay, type BuyPrompt, loadStatusChanges, morningOf, overnightLines, stayFor, type StatusChange } from '../modules/requests/townRequests.ts';
@@ -355,7 +356,7 @@ function SellItem({ db, campaignId, characterId, buyers, onSend, onClose }: { db
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
-    void loadInventory(db, campaignId).then((found) => current && setLines(found ? found.lines.filter((l) => l.actorId === characterId && l.approval === 'approved') : 'error'));
+    void loadInventoryAsShown(db, campaignId).then((found) => current && setLines(found ? found.lines.filter((l) => l.actorId === characterId && l.approval === 'approved') : 'error'));
     return () => {
       current = false;
     };

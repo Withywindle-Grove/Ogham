@@ -8,7 +8,7 @@
 //
 // Used by scripts/check-pack.mjs through scripts/pack-scene-format.mjs; tested in scripts/pack-book-marks.test.mjs with the invented test pack
 // scripts/fixtures/pack-format-for-the-scene.fixture.json.
-import { isRuleTextBlocks } from '../src/modules/library/ruleText.ts';
+import { isRuleTextBlocks, PICTURE_MARKER } from '../src/modules/library/ruleText.ts';
 import { ALOUD_ON, MARK_KEYS, ROW_ID, TAP_ON, TAP_KINDS, fightIds, isDangerTap, readTap } from '../src/modules/expedition/bookRows.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -23,6 +23,8 @@ const kindOf = (block) => {
   const found = MARKERS.filter((m) => m in block);
   return found.length === 1 ? found[0] : '';
 };
+/** A picture block (#2046): it carries no mark, and scripts/pack-level-pictures.mjs says so. */
+const isPicture = (block) => isObject(block) && PICTURE_MARKER in block && kindOf(block) === '';
 const hasMark = (block) => isObject(block) && (MARK_KEYS.some((k) => k in block) || 'statLine' in block || (Array.isArray(block.box) && block.box.some(hasMark)));
 
 /** What the pack's own parts hold that a tap or a stat line may name. */
@@ -60,7 +62,7 @@ const namesNothing = (names, known, alone, requires) =>
 /** The notes on one block of a place's book text, `top` for the text's own blocks (a box's are inside). */
 function blockNotes(block, at, top, place, seen) {
   const notes = [];
-  if (!isObject(block)) return notes;
+  if (!isObject(block) || isPicture(block)) return notes;
   const kind = kindOf(block);
   if (!top && kind === 'statLine' && 'id' in block) notes.push(`${at}: a statLine block is never a row; its id is not read.`);
   const inner = MARK_KEYS.filter((k) => k in block && !(k === 'id' && kind === 'statLine'));
@@ -119,7 +121,8 @@ export function bookMarkNotes(file, { stacked = false, previous = null } = {}) {
   if (!stacked) notes.push(...namesNothing(namesIn(file), packNames(file), true, listOf(file.meta?.requires).length > 0));
   for (const [path, blocks] of otherTexts(file, '')) {
     blocks.forEach((block, i) => {
-      if (hasMark(block)) notes.push(`${path}.blocks[${i}]: a mark (id, aloud, tap, statLine) is read in a place's book text (gm.text) only; here an id, aloud or tap means nothing, and a statLine reads as its words.`);
+      if (isPicture(block)) notes.push(`${path}.blocks[${i}]: a picture is read in a place's book text (gm.text) only; here it shows nothing.`);
+      else if (hasMark(block)) notes.push(`${path}.blocks[${i}]: a mark (id, aloud, tap, statLine) is read in a place's book text (gm.text) only; here an id, aloud or tap means nothing, and a statLine reads as its words.`);
     });
   }
   if (isObject(previous)) notes.push(...lostRowNotes(file, previous));
