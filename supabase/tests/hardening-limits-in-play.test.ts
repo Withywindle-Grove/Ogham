@@ -7,6 +7,7 @@
 //   - A GM's busy round of a fight (two changes of hit points, a status and a roll for each of 12 fighters, and undos) is never refused.
 //   - Players and the GM on one internet address each have their own 120 writes a minute.
 //   - The longest texts a pack may hold are stored, reach a character's things whole, and leave the character saveable.
+//   - A pack over each limit (#1609) is refused in the app's words for that limit (#2059), so the two sides can't drift apart.
 import { createClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -136,7 +137,24 @@ it('a pack imports, attaches, keeps its pictures and updates in a handful of cou
   await expect(as(world.gm, editCharacter, { character: wren, changes: { notes: words(20_001) } })).rejects.toThrow(TOO_LONG);
 });
 
-it("a GM's busy round for 12 fighters is never refused, and counts one write a tap", {timeout: 60_000 }, async () => {
+it('a pack over each limit is refused in the words the app shows for it, and nothing of it is saved (#2059)', { timeout: 120_000 }, async () => {
+  const { gm } = world;
+  const pack = (count: number, notes: string): ReadPack => ({
+    ...reedPack('0.1'),
+    meta: { ...reedPack('0.1').meta, name: 'Reed Almanac (too large)' },
+    entries: Array.from({ length: count }, (_, n) => ({ kind: 'item' as const, packEntryId: `reed-${n}`, name: `Reed ${n}`, data: { id: `reed-${n}`, name: `Reed ${n}`, notes } })),
+  });
+  const refused = async (tooLarge: ReadPack) => as(gm, importPack, { pack: tooLarge }).then(
+    () => 'saved',
+    (error: Error) => error.message,
+  );
+  expect(await refused(pack(1, words(257 * 1024)))).toContain('"Reed 0" is too large to save. One entry can be at most 256 KB. Nothing was saved.');
+  expect(await refused(pack(110, words(245 * 1024)))).toContain('This pack is too large to save. A pack can be at most 25 MB. Nothing was saved.');
+  expect(await refused(pack(20_001, ''))).toContain('This pack has too many entries to save. A pack can have at most 20,000. Nothing was saved.');
+  expect(must(await world.admin.from('packs').select('id').eq('owner_user_id', gm.id).eq('name', 'Reed Almanac (too large)'))).toEqual([]);
+});
+
+it("a GM's busy round for 12 fighters is never refused, and counts one write a tap", { timeout: 60_000 }, async () => {
   const { gm } = world;
   const side = await fighters();
   newMinute(gm);

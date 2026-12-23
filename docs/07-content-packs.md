@@ -69,6 +69,8 @@ Around the table:
 
 The app does **not** read PDFs. Converting a PDF happens outside the app, using the pack creation skill with Claude. `npm run pack:check -- <file>` checks a pack with the app's own reader before importing: the counts the import preview will show, anything left out and why, and entries the in-app editor would ask to fix, plus format notes on the parts the app reads from M7 (Characters, XP and spells). Empty values may be left out or written as `null`.
 
+**A pack's limits** (#1609): the whole pack at most 25 MB, at most 20,000 entries, one entry at most 256 KB, except a rules set, which may hold the pack's reference panels: only the whole pack's 25 MB holds it (`import_pack`, code `GR413`). The database asks this on an import and on every save over a stored pack, before it writes anything: over a limit, nothing is saved and the screen shows its usual words for a save that failed. Sizes are of the data as the database holds it, before compression, so close to the JSON file's size without its line breaks. Pictures in a .zip are not counted. The app does not check these limits before it sends the pack; `npm run pack:check` checks one entry's (`docs/pack-checker.md`).
+
 ## JSON format (version 1)
 
 The format ID "tabletop-pack" is frozen. It does not change if the product is renamed.
