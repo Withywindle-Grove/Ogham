@@ -4947,6 +4947,7 @@ export type Database = {
           id: string
           line_ids: string[]
           name: string
+          names: string[]
           pack_id: string
           place_id: string | null
           property_ids: string[]
@@ -4961,6 +4962,7 @@ export type Database = {
           id?: string
           line_ids?: string[]
           name: string
+          names?: string[]
           pack_id: string
           place_id?: string | null
           property_ids?: string[]
@@ -4975,6 +4977,7 @@ export type Database = {
           id?: string
           line_ids?: string[]
           name?: string
+          names?: string[]
           pack_id?: string
           place_id?: string | null
           property_ids?: string[]

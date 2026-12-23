@@ -78,7 +78,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe("a magic item's real name stays covered, in the database", () => {
-  it.fails('gives players the plain name in a shown property, wherever the item is written, until the name row is shown', async () => {
+  it('gives players the plain name in a shown property, wherever the item is written, until the name row is shown', async () => {
     const { place } = await placeOf('sedge-hall', [crook(CROOK, [HUM, BEND])]);
     await entry('npc', 'sl-odo', { name: 'Odo', holds: [crook(CROOK, [HUM])] });
     await entry('table', 'sl-heap', { name: 'The heap', rows: [{ treasure: [crook(CROOK, [HUM])] }] });
@@ -94,7 +94,7 @@ describe("a magic item's real name stays covered, in the database", () => {
     }
   });
 
-  it.fails('keeps the old name covered in words copied before a pack update renamed the item', async () => {
+  it('keeps the old name covered in words copied before a pack update renamed the item', async () => {
     const { place, entryId, data } = await placeOf('sedge-loft', [crook(CROOK, [HUM, BEND])]);
     const line = await send(place, '0:thing', { name: 'A bent staff', qty: 1 });
     const item = { campaignId: world.campaignId, placeId: place, itemKey: '0:thing' };
@@ -107,7 +107,7 @@ describe("a magic item's real name stays covered, in the database", () => {
     ]);
   });
 
-  it.fails("covers the name of what a person holds in a place's book text after an update renamed the place", async () => {
+  it("covers the name of what a person holds in a place's book text after an update renamed the place", async () => {
     const { place, entryId, data } = await placeOf('sedge-barn', [], [{ id: 'hook', p: `The ${CROOK} hangs by the door.` }]);
     await entry('npc', 'sl-bea', { name: 'Bea', locationId: ' sedge-byre ', holds: [crook(CROOK, [BEND])] });
     await change(entryId, { pack_entry_id: 'sedge-byre', data: { ...data, id: 'sedge-byre', replaces: ['sedge-barn'] } });
@@ -116,7 +116,7 @@ describe("a magic item's real name stays covered, in the database", () => {
     expect(read.filter((r) => r.place_id === place).map((r) => r.words)).toEqual([{ blocks: [{ p: 'The A bent staff hangs by the door.' }] }]);
   });
 
-  it.fails('ties a line that names its item by itemRef alone to that item', async () => {
+  it('ties a line that names its item by itemRef alone to that item', async () => {
     const horn = await entry('item', 'sl-horn', { name: 'Tin horn', category: 'gear' });
     const { place } = await placeOf('sedge-well', [{ itemRef: 'fen-rules:sl-horn', magicItem: { name: 'Horn of the Ebb', properties: [BEND] } }]);
     await ok(world.gm, showMagicRow, { campaignId: world.campaignId, placeId: place, itemKey: '0:thing', rowId: BEND.id });
@@ -124,7 +124,7 @@ describe("a magic item's real name stays covered, in the database", () => {
     expect(await sentOf(line)).toEqual({ line_id: line, name: null, properties: [{ lead: '', text: BEND.text }] });
   });
 
-  it.fails('keeps the names a shown property was copied under for the GM alone', async () => {
+  it('keeps the names a shown property was copied under for the GM alone', async () => {
     const { place } = await placeOf('sedge-yard', [crook(CROOK, [HUM])]);
     await ok(world.gm, showMagicRow, { campaignId: world.campaignId, placeId: place, itemKey: '0:thing', rowId: HUM.id });
     expect((await keptNames(place)).names).toEqual([CROOK]);
@@ -135,7 +135,7 @@ describe("a magic item's real name stays covered, in the database", () => {
     expect(JSON.parse(runSql(sqlTarget(), "select tablename from pg_publication_tables where schemaname = 'public' and tablename in ('magic_items', 'magic_row_shows')"))).toEqual([]);
   });
 
-  it.fails('undoes a show and a hide beside the names it keeps, and changes no name kept', async () => {
+  it('undoes a show and a hide beside the names it keeps, and changes no name kept', async () => {
     const { place } = await placeOf('sedge-gate', [crook(CROOK, [HUM, BEND])]);
     const line = await send(place, '0:thing', { name: 'A bent staff', qty: 1 });
     const item = { campaignId: world.campaignId, placeId: place, itemKey: '0:thing' };
@@ -160,7 +160,7 @@ describe("a magic item's real name stays covered, in the database", () => {
     expect((await keptNames(place)).names).toEqual(before.names);
   });
 
-  it.fails('covers an item on record from before its names were kept by the name it has', async () => {
+  it('covers an item on record from before its names were kept by the name it has', async () => {
     const { place } = await placeOf('sedge-ford', [crook(CROOK, [HUM])]);
     const line = await send(place, '0:thing', { name: 'A bent staff', qty: 1 });
     await ok(world.gm, showMagicRow, { campaignId: world.campaignId, placeId: place, itemKey: '0:thing', rowId: HUM.id });
