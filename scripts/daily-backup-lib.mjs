@@ -98,6 +98,21 @@ export const startTime = (typed, saved) => typed ?? saved ?? '13:00';
 const quoted = (text) => `'${text.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`;
 
 /**
+ * The words of a Windows PowerShell fault, from its error output. With an encoded command that output is XML that starts
+ * with progress lines ("Preparing modules…"), so the reason comes late in it: only its error lines are taken.
+ */
+export function windowsFault(stderr) {
+  const text = String(stderr ?? '');
+  const lines = [...text.matchAll(/<S S="Error">(.*?)<\/S>/gs)].map((match) => match[1]);
+  const marks = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+  const plain = lines
+    .join('')
+    .replace(/_x([0-9A-F]{4})_/gi, (_, code) => String.fromCharCode(parseInt(code, 16)))
+    .replace(/&(lt|gt|quot|apos|amp);/g, (_, name) => marks[name]);
+  return (text.startsWith('#< CLIXML') ? plain : text).replace(/\s+/g, ' ').trim().slice(0, 500);
+}
+
+/**
  * The PowerShell that registers both tasks (again, if they exist). They run as the signed-in user, only while signed
  * in: the Supabase login, the Google Drive folder and a notice all need that. `StartWhenAvailable` is the missed start.
  */
@@ -113,6 +128,8 @@ export function registerTasksScript({ node, script, at }) {
   return [
     "$ErrorActionPreference = 'Stop'",
     `$trigger = New-ScheduledTaskTrigger -Daily -At ${quoted(at)}`,
+    // Windows PowerShell saves that time in UTC, which moves the run by an hour when the clocks change; this is the PC's own time.
+    `$trigger.StartBoundary = ([datetime]${quoted(at)}).ToString('s')`,
     '$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2)',
     '$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\\$env:USERNAME" -LogonType Interactive -RunLevel Limited',
     ...register(TASKS.run, 'run'),

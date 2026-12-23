@@ -18,12 +18,14 @@
 //      names their folder in a notice; a folder it can't look at stops neither. Taking the tasks away cleans up too.
 //  11. A log that can't be written stops neither the copy nor a notice.
 //  12. A second setup that names no time keeps the saved one.
+//  13. When Windows PowerShell refuses something, its reason is said in plain text, not its progress lines or XML.
+//  14. The tasks' start is set with no UTC mark, before they are registered, so it is the PC's own time.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newKeys, openWithPassword } from './backup-lock.mjs';
-import { copyName, dumpFailure, dumpProblem, filesToDelete, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem, startTime, TASKS } from './daily-backup-lib.mjs';
+import { copyName, dumpFailure, dumpProblem, filesToDelete, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem, startTime, TASKS, windowsFault } from './daily-backup-lib.mjs';
 import { fixedFolderProblem, removeTasks, runCheck, runDaily } from './daily-backup.mjs';
 import { backupFolder, LINKED_REF_FILE, MAIN_PROJECT_REF } from './db-backup-lib.mjs';
 import { freshBackup } from './guard-db-push.mjs';
@@ -436,6 +438,23 @@ describe('the commands and the Windows side', () => {
     expect(script).toContain("''C:\\O''''Dell\\daily-backup.mjs'' run; exit $LASTEXITCODE");
     // With no Node at the path nothing else sets the exit code, so it starts at 1.
     expect(script).toContain("-Command \"$global:LASTEXITCODE = 1; & ''C:\\node\\node.exe''");
+  });
+
+  it('starts the tasks at the PC’s own time, not at a time saved in UTC', () => {
+    const script = registerTasksScript({ node: 'node.exe', script: 'daily-backup.mjs', at: '07:30' });
+    const set = script.indexOf("$trigger.StartBoundary = ([datetime]'07:30').ToString('s')");
+    expect(set).toBeGreaterThan(script.indexOf('$trigger = New-ScheduledTaskTrigger'));
+    expect(set).toBeLessThan(script.indexOf('Register-ScheduledTask'));
+  });
+
+  it('says why Windows PowerShell refused, past its progress lines and without its XML', () => {
+    // The shape Windows PowerShell 5.1 really gives (seen on the PC): the progress lines alone are over 500 letters.
+    const progress = `<Obj S="progress" RefId="0"><MS><PR N="Record"><AV>${'Preparing modules for first use. '.repeat(20)}</AV></PR></MS></Obj>`;
+    const fault = '<S S="Error">Register-ScheduledTask : Access to &lt;Bog &amp; lurker&gt; is _x000D__x000A_</S><S S="Error">denied._x000D__x000A_</S>';
+    expect(windowsFault(`#< CLIXML\r\n<Objs Version="1.1.0.1">${progress}${fault}</Objs>`)).toBe('Register-ScheduledTask : Access to <Bog & lurker> is denied.');
+    expect(windowsFault(`#< CLIXML\r\n<Objs Version="1.1.0.1">${progress}</Objs>`)).toBe('');
+    expect(windowsFault('a plain reason\r\n')).toBe('a plain reason');
+    expect(windowsFault(undefined)).toBe('');
   });
 
   it('puts a notice’s words in as plain text, curly quotes too: PowerShell ends a text at one', () => {

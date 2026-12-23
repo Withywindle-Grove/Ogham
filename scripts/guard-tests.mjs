@@ -802,10 +802,36 @@ export function runGit(args, cwd, input, extraEnv = {}) {
 }
 
 /**
+ * The test files a `git diff --cached -M --name-status -z` listing renames: a map from each new path to its old one. A
+ * file that was no test file before is left out: its tests never ran, so they are new (review of PR 1704, nit 3).
+ */
+export function stagedRenames(listing) {
+  const parts = listing.split('\0');
+  const renames = new Map();
+  for (let i = 0; i < parts.length && parts[i] !== ''; ) {
+    const two = /^[RC]/.test(parts[i]); // A rename or a copy lists two paths, any other change one.
+    if (parts[i].startsWith('R') && isTestFile(parts[i + 1])) renames.set(parts[i + 2], parts[i + 1]);
+    i += two ? 3 : 2;
+  }
+  return renames;
+}
+
+/**
+ * The path HEAD holds the file under when the index holds `path` as renamed (`git mv`, not committed yet), or null
+ * when it is no staged rename (#1579). Matched in any case, as the paths below are.
+ */
+function renamedFrom(path, top, git) {
+  const renames = stagedRenames(git(['diff', '--cached', '-M', '--name-status', '-z', 'HEAD', '--'], top));
+  for (const [to, from] of renames) if (to.toLowerCase() === path.toLowerCase()) return from;
+  return null;
+}
+
+/**
  * Every version of the file its branch has committed: at the merge base with origin/main, and in each commit after it
  * reachable from HEAD or from any earlier tip in HEAD's or the branch's reflog (so a reset, an amend or a deleted and
  * remade branch frees nothing). The path
- * is matched without regard to case, so a path spelled in another case finds the same file. An empty list when no
+ * is matched without regard to case, so a path spelled in another case finds the same file. A file the index holds as
+ * renamed also has the versions of its old path (#1579). An empty list when no
  * such commit holds it; undefined when it can't tell (no repo, no commit, no origin/main, or any git step failing),
  * which keeps the rule for committed tests. `git(args, cwd)` runs git (replaceable in tests).
  */
@@ -827,12 +853,14 @@ export function committedOf(filePath, git = runGit) {
     const commits = new Set([base]);
     // The commits go in on stdin: a long reflog would overflow a command line.
     const revs = ['HEAD', ...new Set(tips), `^${base}`].join('\n') + '\n';
-    const log = git(['log', '--format=%H', '--stdin', '--', `:(icase)${path}`], top, revs);
+    const old = renamedFrom(path, top, git);
+    const paths = old === null ? [path] : [path, old];
+    const log = git(['log', '--format=%H', '--stdin', '--', ...paths.map((one) => `:(icase)${one}`)], top, revs);
     for (const sha of lines(log)) commits.add(sha);
     const versions = [];
     for (const commit of commits) {
       const names = lines(git(['ls-tree', '-r', '--name-only', '--full-tree', commit], top));
-      for (const name of names.filter((one) => one.toLowerCase() === path.toLowerCase())) {
+      for (const name of names.filter((one) => paths.some((wanted) => one.toLowerCase() === wanted.toLowerCase()))) {
         versions.push(git(['show', `${commit}:${name}`], top));
       }
     }
@@ -843,7 +871,8 @@ export function committedOf(filePath, git = runGit) {
 }
 
 /**
- * The file's text in HEAD, the last commit of the repo that holds it, when HEAD is the branch's newest commit; null
+ * The file's text in HEAD, the last commit of the repo that holds it (under its old path when the index holds the file
+ * as renamed, #1579), when HEAD is the branch's newest commit; null
  * when HEAD holds no file of that exact name (another case is another file here: a Write must not make a second
  * copy); undefined when it can't tell: no repo, no commit, a detached HEAD, a merge, cherry-pick or revert under
  * way (HEAD's text would drop the other side), a commit of this file that an earlier tip of the branch holds and HEAD
@@ -859,8 +888,9 @@ export function headOf(filePath, git = runGit) {
   try {
     const sha = git(['rev-parse', '--verify', 'HEAD'], dir).trim();
     const top = git(['rev-parse', '--show-toplevel'], dir).trim();
-    const path = relative(resolve(top), full).replace(/\\/g, '/');
-    if (path === '' || path.startsWith('../')) return undefined;
+    const given = relative(resolve(top), full).replace(/\\/g, '/');
+    if (given === '' || given.startsWith('../')) return undefined;
+    const path = renamedFrom(given, top, git) ?? given;
     const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'], top).trim();
     if (branch === 'HEAD' || branch === '') return undefined;
     for (const state of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {

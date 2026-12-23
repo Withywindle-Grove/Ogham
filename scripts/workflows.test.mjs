@@ -59,6 +59,24 @@ export function checkoutsKeepingToken(text) {
   )
 }
 
+const RESET_ORIGIN = 'git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"'
+
+// The jobs, once for each Claude step whose next step does not always put origin's address back without the token
+// (#1620: anthropics/claude-code-action writes the job's token into it).
+export function claudeStepsKeepingToken(text) {
+  const jobs = text.slice(text.indexOf('\njobs:\n')).split(/\n {2}(?=[\w-]+:\n)/).slice(1)
+  return jobs.flatMap((job) => {
+    const steps = job.split(/\n {6}- /)
+    return steps
+      .filter((step, i) => {
+        if (!/(^|\n)\s*uses: anthropics\/claude-code-action@/.test(step)) return false
+        const next = steps[i + 1] ?? ''
+        return !(next.includes('\n        if: always()\n') && next.includes(`\n        run: ${RESET_ORIGIN}`))
+      })
+      .map(() => job.slice(0, job.indexOf(':')))
+  })
+}
+
 describe('the pipeline holds its secrets tightly (#1598)', () => {
   const read = (f) => readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n')
   const sha = 'a'.repeat(40)
@@ -94,9 +112,39 @@ describe('the pipeline holds its secrets tightly (#1598)', () => {
     expect(checkoutsKeepingToken(`on: push\njobs:\n${job('fen', off + job('x', '').split('steps:\n')[1])}`)).toEqual(['fen'])
   })
 
-  // Purpose: only the one job that pushes with plain `git push` (the CHANGELOG draft's branch) keeps the token.
-  it.each(files)('%s leaves the token in no checkout, except the CHANGELOG draft that pushes its branch', (f) => {
-    expect(checkoutsKeepingToken(read(f))).toEqual(f === 'changelog-draft.yml' ? ['draft'] : [])
+  // Purpose: no checkout keeps the token, with no exception (#1620).
+  it.each(files)('%s leaves the token in no checkout', (f) => {
+    expect(checkoutsKeepingToken(read(f))).toEqual([])
+  })
+
+  // Purpose: the Claude action writes the token into origin's address, so a job whose very next step does not take it
+  // out, whatever the action's result, is caught.
+  it('a Claude step whose next step leaves the token in the address is caught', () => {
+    const claude = `      - name: Read\n        uses: anthropics/claude-code-action@${sha} # v1.2.3\n        with:\n          prompt: x\n`
+    const reset = `      - name: Reset\n        if: always()\n        run: ${RESET_ORIGIN}\n`
+    const job = (steps) => claudeStepsKeepingToken(`on: push\njobs:\n  bog:\n    steps:\n${steps}`)
+    expect(job(claude + reset)).toEqual([])
+    expect(job(claude)).toEqual(['bog'])
+    expect(job(`${claude}      - run: npm ci\n${reset}`)).toEqual(['bog'])
+    expect(job(claude + reset.replace('        if: always()\n', ''))).toEqual(['bog'])
+  })
+
+  // Purpose: after Claude has run, no later step finds the token in .git/config.
+  it.each(files)("%s takes the token out of origin's address right after each Claude step", (f) => {
+    expect(claudeStepsKeepingToken(read(f))).toEqual([])
+  })
+
+  const pushLines = (text) => text.split('\n').filter((line) => !/^\s*#/.test(line) && /\bgit\b.*\spush(?:\s|$)/.test(line))
+  // Purpose: `pushLines` sees every form of a push, a bare one included.
+  it('a git push in any form is found, and a comment that names one is not', () => {
+    expect(pushLines('  git push\n  # git push\n  git -c a=b push origin fen\n  git config push.default simple')).toHaveLength(2)
+  })
+
+  // Purpose: a push carries its token as a header on that one command, so nothing has to keep it.
+  it.each(files)('%s pushes only with a one-off header', (f) => {
+    const pushes = pushLines(read(f))
+    expect(pushes.filter((line) => !line.includes('.extraheader=AUTHORIZATION: basic $auth" push origin '))).toEqual([])
+    expect(pushes).toHaveLength(f === 'check.yml' || f === 'changelog-draft.yml' ? 1 : 0)
   })
 
   // Purpose: the live deploy, and nothing else, runs in the `production` environment, so a token kept there reaches

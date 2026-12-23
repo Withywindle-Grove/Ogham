@@ -15,7 +15,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { keysWhole, lock, newKeys, openWithFileKey, openWithPassword } from './backup-lock.mjs';
-import { copyName, dumpFailure, dumpProblem, filesToDelete, KINDS, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem, startTime } from './daily-backup-lib.mjs';
+import { copyName, dumpFailure, dumpProblem, filesToDelete, KINDS, newestCopy, noticeScript, parseArgs, registerTasksScript, removeTasksScript, staleProblem, startTime, windowsFault } from './daily-backup-lib.mjs';
 import { LINKED_REF_FILE, linkedProjectProblem } from './db-backup-lib.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
@@ -30,7 +30,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 function powershell(script) {
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
   const res = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { encoding: 'utf8', windowsHide: true, timeout: 2 * MINUTE });
-  if (res.status !== 0) throw new Error(`Windows PowerShell failed: ${(res.stderr || res.error?.message || 'no reason given').trim().slice(0, 500)}`);
+  if (res.status !== 0) throw new Error(`Windows PowerShell failed: ${windowsFault(res.stderr) || res.error?.message || 'no reason given'}`);
 }
 
 /** Runs db:backup into a folder. */

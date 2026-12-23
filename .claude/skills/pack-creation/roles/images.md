@@ -30,6 +30,8 @@ A dungeon map drawn on a square grid also gets a VTT map file (`.uvtt`: the pict
 
 Hand back, per file: its squares, walls, doors, secret doors, windows, stairs, the side file's "could not read" lines, and what the sealed check said.
 
+**A level the app draws.** Fill the squares (`corridors`, `doors`, `stairs`, `features`, and a room's `shape`) when the level has no map file, when its picture is blurry or doesn't fit its squares, or when the picture gives a secret away; then also write `"draw": true` in that last case. A level with a sharp map file that fits needs none of them. Read them from the book's map by the grid, as [07](../../../../docs/07-content-packs.md) says (The squares the app draws a level from): every room with a door or an opening into it, the secret doors in the list too, and `seen` only on what a player standing there would see. A pit, water or a well the book keeps from the players stays without `seen`. The checker names what a level still lacks.
+
 ## The manifest
 
 - One line per picture, ids from the ID plan; propose extras to the Pack Creator.

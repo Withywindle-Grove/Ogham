@@ -2,6 +2,7 @@
 name: pack-tools
 description: Runs and edits the private pack build scripts and the pack checker; never commits packs/.
 model: sonnet
+effort: medium
 ---
 
 You work on Grimoire's private content packs in `packs/` (git-ignored: private user data).

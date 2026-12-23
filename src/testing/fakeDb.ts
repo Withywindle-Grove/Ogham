@@ -28,7 +28,7 @@ import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
-import { eventReadable, hiddenTrap, inGroupThen, revealedEvent } from './fakeDb/eventsRead.ts';
+import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
 type Row = Record<string, unknown>;
@@ -8259,24 +8259,11 @@ class Query implements PromiseLike<Result> {
     return Promise.resolve(this.run()).then(onDone, onFail);
   }
 
-  /** Like the events and notes reading rules: the GM all; members what's for everyone, or for them as owner. */
-  private mayReadNoteOrEvent(row: Row): boolean {
-    // Like the database (M5 step 6): a line kept for Downtime, or a note on one, once the campaign has gone into
-    // Downtime after the line.
-    const entry = row.annotates_event_id ? this.tables.events.find((e) => e.id === row.annotates_event_id) : row.seq !== undefined ? row : undefined;
-    const revealed = !entry || revealedEvent(this.tables, entry);
-    return this.tables.members.some(
-      (m) =>
-        m.campaign_id === row.campaign_id &&
-        m.user_id === this.me() &&
-        (m.base_role === 'gm' || (revealed && (row.audience === 'all' || (row.audience === 'owner' && row.owner_user_id === this.me()) || inGroupThen(row, this.me())))),
-    );
-  }
-
-  private mayReadEvent(eventId: unknown): boolean {
-    if (!eventId) return true;
-    const event = this.tables.events.find((e) => e.id === eventId);
-    return !!event && this.mayReadNoteOrEvent(event);
+  /** Like private.prepare_note and the trigger check_note_line (#1585): a note goes only on a line of its campaign that its writer reads. */
+  private mayNoteLine(note: Row): boolean {
+    if (note.annotates_event_id == null) return true;
+    const line = this.tables.events.find((e) => e.id === note.annotates_event_id);
+    return !!line && line.campaign_id === note.campaign_id && eventReadable(this.tables, line, this.me());
   }
 
   /** Like the database's split_alignment trigger: the field "alignment" moves into character_alignments. */
@@ -8465,8 +8452,8 @@ class Query implements PromiseLike<Result> {
       // Like the access rules: only the campaign's GM makes invites and fields; players make their own characters, pending.
       const allowed = (row: Row) =>
         this.isGm(row.campaign_id) ||
-        // Like the access rules: members write notes (on an entry only if they can see it).
-        (this.table === 'notes' && this.isMember(row.campaign_id) && this.mayReadEvent(row.annotates_event_id)) ||
+        // Like the access rules: members write notes (on an entry only if they can see it: mayNoteLine, above).
+        (this.table === 'notes' && this.isMember(row.campaign_id)) ||
         (this.table === 'assets' && row.kind === 'portrait' && this.isMember(row.campaign_id)) ||
         (this.table === 'actors' && row.owner_user_id === this.me() && (row.approval === 'pending' || row.approval === 'draft' || joined.has(row))) ||
         // Entries were already checked against their pack's owner, and lines against their carrier (insert).
@@ -8476,6 +8463,9 @@ class Query implements PromiseLike<Result> {
         this.table === 'rolls' ||
         this.table === 'character_layouts' ||
         this.table === 'character_play';
+      if (this.table === 'notes' && !this.inserted.every((row) => this.mayNoteLine(row))) {
+        return { data: null, error: { message: "That log entry isn't in this campaign.", code: '42501' } };
+      }
       if (!this.inserted.every(allowed)) {
         return { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } };
       }
@@ -8499,8 +8489,8 @@ class Query implements PromiseLike<Result> {
     let rows = this.tables[this.table].filter((row) => this.filters.every((keep) => keep(row)));
     // Like the policy "assets: read by visibility" (src/testing/fakeDb/assets.ts).
     if (this.table === 'assets') rows = rows.filter((asset) => this.mayReadAsset(asset));
-    // Like the access rule: the GM reads every event; members read what's for everyone, or for them as owner.
-    if (this.table === 'notes') rows = rows.filter((note) => this.mayReadNoteOrEvent(note));
+    // Like the access rule: a note is read by its readers who also read the line it is on (noteReadable).
+    if (this.table === 'notes') rows = rows.filter((note) => noteReadable(this.tables, note, this.me()));
     // Like the access rules: packs and their entries are their owner's only.
     const usedIn = (packId: unknown, gmOnly: boolean) =>
       this.tables.campaign_packs.some((cp) => cp.pack_id === packId && (gmOnly ? this.isGm(cp.campaign_id) : this.isMember(cp.campaign_id)));
