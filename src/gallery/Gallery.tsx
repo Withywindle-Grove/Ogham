@@ -19,6 +19,7 @@ import { PatronFirstDialog } from '../app/GuidedCreation.tsx';
 import { StockRowSpecimens } from './StockRowSpecimens.tsx';
 import { TappedTableSpecimens } from './TappedTableSpecimens.tsx';
 import { StandardPartsSpecimens } from './StandardPartsSpecimens.tsx';
+import { CrosshatchSpecimens } from './CrosshatchSpecimens.tsx';
 import { MapPartsSpecimens } from './MapPartsSpecimens.tsx';
 import { MoveOnSpecimens } from './MoveOnSpecimens.tsx';
 import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
@@ -1067,6 +1068,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (scene-build SB14, #1689; 97-P1); new pictures. */}
       <Section id="notice-tiles" title="The player's notices: a call, a rumour, a level, each its own tile">
         <NoticeTileSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (crosshatch-maps CM2, #1861; page 98); new pictures. */}
+      <Section id="crosshatch-map" title="A level the app draws: the crosshatch map">
+        <CrosshatchSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

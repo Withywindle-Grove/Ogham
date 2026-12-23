@@ -45,6 +45,20 @@
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
   --scrim: rgb(0 0 0 / 35%);
   --fog: #3b332b; /* the players' map's fog (82-2 P, 82-6; #959): the same in light and dark, it is painted on the map's picture */
+  /* a level the app draws (crosshatch-maps CM2, #1861; page 98): the GM's ground is light, the players' dark in both themes */
+  --map-ground: #f3ecdf;
+  --map-hatch: #8b8172;
+  --map-wall: #28231d; /* also a pillar, the treads of steps and the edges of a pit, a well and water's frame */
+  --map-floor: #fffdf8;
+  --map-floor-unexplored: #cdc4b3; /* the GM's map: floor that the party has not explored */
+  --map-grid: rgb(0 0 0 / 14%);
+  --map-players-ground: #3c342b;
+  --map-players-hatch: #a89c88;
+  --map-dots: #d9ceba; /* the players' map: where a corridor goes on */
+  --map-water: #c6d6d9;
+  --map-wave: #4c6c77;
+  --map-pit: #5b5348;
+  --map-pit-edge: #e9e1cf;
   /* the patron's masks (loop 9b, MP-5; 84-N1, 84-N1b): the face and its glow, gold favoured, violet disfavoured; the
      features in the mask's own ink. The same in light and dark: they are painted on the mask */
   --glow-favoured: #e6ba66;
@@ -291,6 +305,20 @@
     --book-subhead: var(--muted);
     --book-band: #36312a;
     --scrim: rgb(0 0 0 / 55%);
+    /* a level the app draws (crosshatch-maps CM2, #1861; page 98): one dark ground for the GM and the players */
+    --map-ground: #1f1b16;
+    --map-hatch: #83796a;
+    --map-wall: #e3d9c6;
+    --map-floor: #4d4438;
+    --map-floor-unexplored: #29241e;
+    --map-grid: rgb(255 255 255 / 14%);
+    --map-players-ground: #1f1b16;
+    --map-players-hatch: #83796a;
+    --map-dots: #a39d92;
+    --map-water: #33434a;
+    --map-wave: #8fb0bb;
+    --map-pit: #100d0a;
+    --map-pit-edge: #e3d9c6;
     /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
     --accent-1: #281e16;
     --accent-2: #493424;
@@ -379,6 +407,20 @@
   --book-subhead: var(--muted);
   --book-band: #36312a;
   --scrim: rgb(0 0 0 / 55%);
+  /* a level the app draws (crosshatch-maps CM2, #1861; page 98): one dark ground for the GM and the players */
+  --map-ground: #1f1b16;
+  --map-hatch: #83796a;
+  --map-wall: #e3d9c6;
+  --map-floor: #4d4438;
+  --map-floor-unexplored: #29241e;
+  --map-grid: rgb(255 255 255 / 14%);
+  --map-players-ground: #1f1b16;
+  --map-players-hatch: #83796a;
+  --map-dots: #a39d92;
+  --map-water: #33434a;
+  --map-wave: #8fb0bb;
+  --map-pit: #100d0a;
+  --map-pit-edge: #e3d9c6;
   /* accent ramp: 1–2 quiet fills, 3 the token, 4–5 stronger */
   --accent-1: #281e16;
   --accent-2: #493424;

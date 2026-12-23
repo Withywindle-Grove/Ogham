@@ -1,0 +1,88 @@
+/* A level that the app draws (crosshatch-maps CM2; #1861; page 98). Line widths are the picture's own units, set in
+   CrosshatchMap.tsx: they grow with the map. */
+.crosshatch {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--map-ground);
+}
+
+.crosshatch--players {
+  background: var(--map-players-ground);
+}
+
+/* A layer of its own: the browser moves its picture and doesn't draw the strokes again at each frame. */
+.crosshatch--moving {
+  will-change: transform;
+}
+
+.crosshatch__hatch {
+  fill: none;
+  stroke: var(--map-hatch);
+  stroke-linecap: round;
+}
+
+.crosshatch--players .crosshatch__hatch {
+  stroke: var(--map-players-hatch);
+}
+
+.crosshatch__line {
+  fill: none;
+  stroke: var(--map-wall);
+  stroke-linejoin: round;
+}
+
+.crosshatch__line--capped {
+  stroke-linecap: round;
+}
+
+.crosshatch__floor {
+  fill: var(--map-floor);
+}
+
+.crosshatch__floor--unexplored {
+  fill: var(--map-floor-unexplored);
+}
+
+.crosshatch__grid {
+  fill: none;
+  stroke: var(--map-grid);
+}
+
+.crosshatch__dot {
+  fill: var(--map-dots);
+}
+
+.crosshatch__solid {
+  fill: var(--map-wall);
+}
+
+.crosshatch__water {
+  fill: var(--map-water);
+  stroke: var(--map-wave);
+}
+
+.crosshatch__wave {
+  fill: none;
+  stroke: var(--map-wave);
+  stroke-linecap: round;
+}
+
+.crosshatch__well {
+  fill: var(--map-water);
+  stroke: var(--map-wall);
+}
+
+.crosshatch__well--rim {
+  fill: var(--map-floor);
+}
+
+.crosshatch__pit {
+  fill: var(--map-pit);
+  stroke: var(--map-wall);
+}
+
+.crosshatch__pit-edge {
+  fill: none;
+  stroke: var(--map-pit-edge);
+}
