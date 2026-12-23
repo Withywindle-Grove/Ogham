@@ -7,6 +7,8 @@
 -- So are a player's read of the setting rules and the log's "is it masked?", which ask the same function. A line already
 -- stored stays as it is.
 --
+-- A mark that a patch in play puts in such a list counts too, as in the app; a mark that a patch takes away still hides.
+--
 -- Read narrowly, for speed, as private.down_at is (#1347): each rules set is cut to the four keys read here. A list under
 -- a key that is on takes the place of the set's own list, as a merge would give it.
 --
@@ -33,34 +35,34 @@ revoke execute on function private.option_spec_text(jsonb) from public, anon, au
 
 -- Whether a `byOption` key is on, as the app's byOptionKeyOn reads it: one choice, or several between commas and any of
 -- them the campaign's (of-12); a key with a part that names no choice is never on. Null when the database can't tell
--- (private.option_spec_on), and also when the pack's own choices say on and that function does not.
+-- (private.option_spec_on), and also when the pack's own choices, which the app lays over the campaign's for its rules
+-- sets, give another answer than that function.
 create function private.option_key_on(campaign uuid, key text, choices jsonb) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare
   is_on boolean;
+  own_on boolean;
 begin
   if exists (
     select 1 from unnest(string_to_array(option_key_on.key, ',')) part
-    where private.stock_trim(part) <> '' and private.stock_trim(part) !~ '[=:].'
+    where private.stock_trim(part) not in ('', '=', ':') and private.stock_trim(part) !~ '[=:].'
   ) then
     return false;
   end if;
   is_on := private.option_spec_on(option_key_on.campaign, option_key_on.key);
-  if is_on is false and exists (
-    select 1 from unnest(string_to_array(option_key_on.key, ',')) part
-    cross join lateral regexp_match(part, '^([^=:]*)[=:](.*)$') words
-    where option_key_on.choices ->> private.stock_trim(words[1]) = private.stock_trim(words[2])
-  ) then
-    return null;
-  end if;
-  return is_on;
+  -- The pack's own reading: null when it holds no choice for any option the key names.
+  select bool_or(option_key_on.choices ->> private.stock_trim(words[1]) = private.stock_trim(words[2])) into own_on
+  from unnest(string_to_array(option_key_on.key, ',')) part
+  cross join lateral regexp_match(part, '^([^=:]*)[=:](.*)$') words;
+  return case when own_on is null or own_on = is_on then is_on end;
 end;
 $$;
 revoke execute on function private.option_key_on(uuid, text, jsonb) from public, anon, authenticated;
 
 create or replace function private.unidentified_categories(campaign uuid) returns text[]
 language sql stable security definer set search_path = '' as $$
-  select coalesce(array_agg(distinct c ->> 'id'), '{}')
+  select coalesce(array_agg(distinct marked.id), '{}') from (
+  select c ->> 'id' as id
   from public.campaign_packs cp
   join private.campaign_choices(campaign) ch on ch.pack_id = cp.pack_id
   join public.library_entries r on r.pack_id = cp.pack_id and r.kind = 'rulesSet'
@@ -90,7 +92,42 @@ language sql stable security definer set search_path = '' as $$
   where cp.campaign_id = campaign and jsonb_typeof(c) = 'object' and (c -> 'unidentified') = 'true'::jsonb
     and jsonb_typeof(c -> 'id') = 'string'
     -- Off only when the database is sure (false): when it can't tell (null), the category still hides.
-    and case when gate.spec = '' then true else private.option_spec_on(campaign, gate.spec) is distinct from false end;
+    and case when gate.spec = '' then true else private.option_spec_on(campaign, gate.spec) is distinct from false end
+  union all
+  -- The marks a patch in play puts in a rules set's list: in the value it sets or adds, or on the one category its path
+  -- names, by id or by name.
+  select marks.id
+  from public.campaign_packs cp
+  join private.campaign_choices(campaign) ch on ch.pack_id = cp.pack_id
+  join public.library_entries p on p.pack_id = cp.pack_id and p.kind = 'patch'
+  left join public.library_entry_secrets hidden on hidden.id = p.id
+  cross join lateral (
+    select coalesce(hidden.data -> 'match', p.data -> 'match') ->> 'kind' as kind, coalesce(hidden.data ->> 'byOption', p.data ->> 'byOption') as by_option,
+      coalesce(hidden.data -> 'change', p.data -> 'change') as change
+  ) w
+  cross join lateral jsonb_each(case when jsonb_typeof(w.change) = 'object' then w.change else '{}'::jsonb end) t(path, value)
+  cross join lateral (
+    select m #>> '{}' as id from jsonb_path_query(t.value, '$.** ? (@.unidentified == true).id') m where jsonb_typeof(m) = 'string'
+    union all
+    select named.id
+    from (select regexp_match(t.path, '\[\s*(id|name)\s*=\s*([^\]]*?)\s*\]') as step) s
+    cross join lateral (
+      select s.step[2] as id where s.step[1] = 'id'
+      union all
+      select l ->> 'id'
+      from public.campaign_packs op
+      join public.library_entries o on o.pack_id = op.pack_id and o.kind = 'rulesSet'
+      cross join lateral jsonb_path_query(private.entry_whole(o.id), '$.**.itemCategories[*]') l
+      where s.step[1] = 'name' and op.campaign_id = campaign and private.stock_trim(l ->> 'name') = s.step[2]
+    ) named
+    where t.value = 'true'::jsonb and private.stock_trim(split_part(t.path, '].', 2)) = 'unidentified'
+      or (t.value -> 'unidentified') = 'true'::jsonb
+  ) marks
+  where cp.campaign_id = campaign and private.stock_trim(w.kind) = 'rulesSet'
+    and private.stock_trim(split_part(split_part(t.path, '.', 1), '[', 1)) = 'itemCategories'
+    and private.option_key_on(campaign, w.by_option, ch.choices) is distinct from false
+  ) marked
+  where marked.id is not null;
 $$;
 revoke execute on function private.unidentified_categories(uuid) from public, anon;
 grant execute on function private.unidentified_categories(uuid) to authenticated, service_role;

@@ -12,6 +12,10 @@
 //   As the GM, allowed: the GM's library reads every true name.
 //   As a player, not allowed: a category marked under a key of several choices, while any one of them is in play (the
 //     Fen resin); with none of them, it is not marked.
+//   As a player, not allowed: a category that a patch in play marks, by the category's id, by its name, or by adding it
+//     (the wax, the ink, the moss); with the patch not in play, it is not marked.
+//   As a player, not allowed: a category under a key on another pack's option, while the rules set's own pack holds an
+//     old choice that says otherwise (the Tide shell); with no such old choice, the key decides.
 //   A rules set that needs an option marks its category (the Ferry token's) only while that option is on.
 //   With the option off, the marks are the other way round: the draught is stored identified, the charm as its face.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -27,6 +31,7 @@ import { buildWorld, must, tearDownWorld, type Person, type World } from './worl
 
 let world: World;
 let packId = '';
+let tidePackId = '';
 const entries: Record<string, string> = {};
 const registry = createAppRegistry();
 const asDb = (person: Person) => person.db as unknown as Db;
@@ -45,6 +50,10 @@ const ITEMS = [
   { id: 'heron-charm', name: 'Heron charm', category: 'charm', appearsAs: 'Bent feather', description: 'It warns of deep water.' },
   { id: 'ferry-token', name: 'Ferry token', category: 'token', appearsAs: 'Clay disc', description: 'It pays for one crossing.' },
   { id: 'fen-resin', name: 'Fen resin', category: 'resin', appearsAs: 'Sticky lump', description: 'It burns under water.' },
+  { id: 'tide-shell', name: 'Tide shell', category: 'shell', appearsAs: 'Grey shell', description: 'It hums before a flood.' },
+  { id: 'crane-wax', name: 'Crane wax', category: 'wax', appearsAs: 'Yellow lump', description: 'It keeps feathers dry.' },
+  { id: 'eel-ink', name: 'Eel ink', category: 'ink', appearsAs: 'Black vial', description: 'It fades at dawn.' },
+  { id: 'lamp-moss', name: 'Lamp moss', category: 'moss', appearsAs: 'Damp tuft', description: 'It glows near gold.' },
 ];
 const RESIN_TRUTH = /Fen resin|burns under water/;
 const DRAUGHT_TRUTH = /Mire draught|walks on mud/;
@@ -52,8 +61,8 @@ const SALVE_TRUTH = /Glass salve|closes a cut/;
 const CHARM_TRUTH = /Heron charm|deep water/;
 
 const carrier = (): CarrierRef => ({ campaignId: world.campaignId, actorId: world.wrenId, locationId: null, ownerUserId: world.playerA.id, archived: false });
-const choose = async (sealed: 'on' | 'strict' | 'off') =>
-  must(await world.admin.from('campaign_packs').update({ option_choices: { 'sealed-goods': sealed } }).eq('campaign_id', world.campaignId).eq('pack_id', packId).select('pack_id'));
+const choose = async (sealed: 'on' | 'strict' | 'off', more: Record<string, string> = {}) =>
+  must(await world.admin.from('campaign_packs').update({ option_choices: { 'sealed-goods': sealed, ...more } }).eq('campaign_id', world.campaignId).eq('pack_id', packId).select('pack_id'));
 const handOut = async (key: string) =>
   asGm(addItem, {
     carrier: carrier(),
@@ -102,8 +111,21 @@ beforeAll(async () => {
           itemCategories: [{ id: 'resin', name: 'Resins', singular: 'Resin' }],
           byOption: { 'sealed-goods=strict, sealed-goods=on': { itemCategories: [{ id: 'resin', name: 'Resins', singular: 'Resin', unidentified: true }] } },
         },
+        // Its option is another pack's: this pack holds an old choice for it, which the app reads first for its own rules set.
+        {
+          id: 'shell-rules',
+          name: 'Shell rules',
+          itemCategories: [{ id: 'shell', name: 'Shells', singular: 'Shell', unidentified: true }],
+          byOption: { 'fen-tide=high': { itemCategories: [{ id: 'shell', name: 'Shells', singular: 'Shell' }] } },
+        },
+        { id: 'wax-rules', name: 'Wax rules', itemCategories: [{ id: 'wax', name: 'Waxes', singular: 'Wax' }, { id: 'ink', name: 'Inks', singular: 'Ink' }] },
         { id: 'token-rules', name: 'Token rules', option: 'sealed-goods', itemCategories: [{ id: 'token', name: 'Tokens', singular: 'Token', unidentified: true }] },
         { id: 'kept-rules', name: 'Kept rules', itemCategories: [{ id: 'salve', name: 'Salves', singular: 'Salve', unidentified: true }], gmOnly: ['itemCategories'] },
+      ],
+      patches: [
+        { id: 'wax-shut', name: 'Shut waxes', byOption: 'sealed-goods=on', match: { kind: 'rulesSet' }, change: { 'itemCategories[id=wax].unidentified': true } },
+        { id: 'ink-shut', name: 'Shut inks', byOption: 'sealed-goods=on', match: { kind: 'rulesSet' }, change: { 'itemCategories[name=Inks].unidentified': true } },
+        { id: 'moss-shut', name: 'Shut mosses', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { itemCategories: { append: [{ id: 'moss', name: 'Mosses', singular: 'Moss', unidentified: true }] } } },
       ],
       items: ITEMS,
     }),
@@ -111,13 +133,24 @@ beforeAll(async () => {
   if (!read.ok) throw new Error(read.message);
   packId = await asGm(importPack, { pack: read.pack });
   await asGm(attachPack, { campaignId: world.campaignId, packId });
+  const tide = readPackJson(
+    JSON.stringify({
+      format: 'tabletop-pack',
+      formatVersion: 2,
+      meta: { name: 'Mirefen Tides' },
+      options: [{ id: 'fen-tide', name: 'Fen tide', default: 'high', choices: [{ id: 'high', name: 'High' }, { id: 'low', name: 'Low' }] }],
+    }),
+  );
+  if (!tide.ok) throw new Error(tide.message);
+  tidePackId = await asGm(importPack, { pack: tide.pack });
+  await asGm(attachPack, { campaignId: world.campaignId, packId: tidePackId });
   for (const e of must(await world.gm.db.from('library_entries').select('id, pack_entry_id').eq('pack_id', packId).eq('kind', 'item'))) {
     entries[e.pack_entry_id as string] = e.id as string;
   }
 }, 300_000);
 
 afterAll(async () => {
-  await world.admin.from('packs').delete().eq('id', packId);
+  await world.admin.from('packs').delete().in('id', [packId, tidePackId]);
   await tearDownWorld(world);
 }, 60_000);
 
@@ -153,7 +186,31 @@ describe('the categories that start unidentified, as the campaign plays its rule
   it('the GM reads every true name', async () => {
     await choose('on');
     const library = (await loadCampaignEntries(asDb(world.gm), world.campaignId, [packId])) ?? [];
-    expect(library.filter((e) => e.kind === 'item').map((e) => e.name).sort()).toEqual(['Fen resin', 'Ferry token','Glass salve', 'Heron charm', 'Mire draught']);
+    expect(library.filter((e) => e.kind === 'item').map((e) => e.name).sort()).toEqual([
+      'Crane wax', 'Eel ink', 'Fen resin', 'Ferry token', 'Glass salve', 'Heron charm', 'Lamp moss', 'Mire draught', 'Tide shell',
+    ]);
+  });
+
+  it.each([
+    ['crane-wax', 'Yellow lump', /Crane wax|feathers dry/, 'Crane wax'],
+    ['eel-ink', 'Black vial', /Eel ink|fades at dawn/, 'Eel ink'],
+    ['lamp-moss', 'Damp tuft', /Lamp moss|near gold/, 'Lamp moss'],
+  ])('a category a patch in play marks (%s): a player reads the face only, and the name once the patch is not in play', async (key, face, truth, name) => {
+    await choose('on');
+    const shut = await playerReads(world.playerB, key, (await handOut(key)).id);
+    expect(shut.line).toMatchObject({ name: face, identified: false });
+    expect(shut.all).not.toMatch(truth);
+    await choose('off');
+    expect((await playerReads(world.playerB, key, (await handOut(key)).id)).line).toMatchObject({ name, identified: true });
+  });
+
+  it("a key on another pack's option, where this pack holds an old choice of its own: a player reads the face only", async () => {
+    await choose('on', { 'fen-tide': 'low' });
+    const shut = await playerReads(world.playerB, 'tide-shell', (await handOut('tide-shell')).id);
+    expect(shut.line).toMatchObject({ name: 'Grey shell', identified: false });
+    expect(shut.all).not.toMatch(/Tide shell|before a flood/);
+    await choose('on');
+    expect((await playerReads(world.playerB, 'tide-shell', (await handOut('tide-shell')).id)).line).toMatchObject({ name: 'Tide shell', identified: true });
   });
 
   it.each(['on', 'strict'] as const)('a category marked under a key of several choices, with %s in play: a player reads the face only', async (choice) => {

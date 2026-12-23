@@ -110,7 +110,7 @@ describe('undoing the give of a container with things in it (#2005)', () => {
         .single(),
     ).id as string;
     const before = await where(s);
-    expect(await undoGive(s)).toMatchObject({ ok: false });
+    expect(await undoGive(s)).toMatchObject({ ok: false, message: expect.stringContaining('Undo the later change first') });
     expect(await where(s)).toEqual(before);
     expect(must(await world.admin.from('inventory_lines').select('actor_id').eq('id', own).single()).actor_id).toBe(world.ashId);
   });
@@ -153,7 +153,7 @@ describe('undoing the give of a container with things in it (#2005)', () => {
     await move(world.playerB, s.lamp, ash(), party());
     const before = await where(s);
     expect(before.lamp).toEqual([null, stash, null]);
-    expect(await undoGive(s)).toMatchObject({ ok: false });
+    expect(await undoGive(s)).toMatchObject({ ok: false, message: expect.stringContaining('gave them to Party stash') });
     expect(await where(s)).toEqual(before);
   });
 });

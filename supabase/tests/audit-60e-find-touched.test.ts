@@ -132,7 +132,7 @@ describe('undoing an activity whose find was touched (#2006)', () => {
     const f = await find();
     const carrier = (actorId: string, owner: Person) => ({ campaignId, actorId, locationId: null, ownerUserId: owner.id, archived: false });
     await as(world.playerA, moveItem, { line: { id: f.line, carrier: carrier(reed, world.playerA) }, to: carrier(moss, world.playerB), qty: 1, of: 1 });
-    expect(await undo(f.run)).toMatchObject({ ok: false });
+    expect(await undo(f.run)).toMatchObject({ ok: false, message: expect.stringContaining('was used or moved') });
     const moved = must(await world.admin.from('events').select('id').eq('target_id', f.line).eq('type', 'inventory.move').limit(1))[0]!.id as string;
     await as(world.playerA, undoChange, { campaignId, eventId: moved, authorUserId: world.playerA.id });
     expect((await lineOf(f.line))[0]!.version).toBeGreaterThan(1);

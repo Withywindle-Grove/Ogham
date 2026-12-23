@@ -1,5 +1,5 @@
 -- The log lines of what was sent and taken back (audit row 87; ticket #2032; hard rule 5). A message or a call to
--- adventure whose Undo stands is read by nobody it was sent to, and so are its lines:
+-- adventure whose Undo stands is read by no player it was sent to, and so are its lines (the GM reads every line):
 --   * a message's lines are read by the GM and by the message's sender (as private.message_visible has it for the row);
 --   * a call's (a rumour's too) are read by the GM alone;
 --   * a line on a row that is gone counts as taken back.

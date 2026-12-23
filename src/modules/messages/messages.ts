@@ -77,8 +77,8 @@ export async function loadMessages(db: Db, campaignId: string): Promise<Message[
     const unread = await Promise.all([true, false].map((fromGm) => mine().is('read_at', null).eq('from_gm', fromGm).order('created_at', { ascending: false }).limit(MESSAGES_READ)));
     if (unread.some((read) => read.error)) return null;
     const held = new Set(rows.map((row) => row.id));
-    const older = unread.flatMap((read) => read.data ?? []).filter((row) => !held.has(row.id));
-    rows.push(...older.sort((a, b) => (a.created_at < b.created_at ? 1 : -1)));
+    rows.push(...unread.flatMap((read) => read.data ?? []).filter((row) => !held.has(row.id)));
+    rows.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   }
   return rows.reverse().map((row) => toMessage(row as Record<string, unknown>));
 }

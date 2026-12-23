@@ -312,9 +312,10 @@ describe('a new day, and what a shop has in stock', () => {
     expect(await readIn(21, [CHARM, LANTERN])).toEqual([LANTERN]);
   });
 
-  // Purpose: the caller's list is capped at 2000 ids, as Reset's is.
-  it('refuses more than 2000 offered ids', async () => {
+  // Purpose: the caller's list is capped at 2000 ids, as Reset's is: 2000 are taken, one more is not.
+  it('takes 2000 offered ids and refuses more', async () => {
     const many = Array.from({ length: 2001 }, (_, i) => `w12-many-${i}`);
+    expect(await readIn(1, many.slice(1))).toEqual([]);
     const { error } = await world.admin.rpc('shop_stock_in', { campaign: world.campaignId, service: SHOP, on_day: 1, offered: many });
     expect(error?.message).toBe("That's too many things at once.");
   });
