@@ -63,7 +63,7 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'sheet', size.width, scheme);
         await sheet.getByText('240 herons', { exact: true }).click();
-        await page.getByRole('dialog', { name: /240 herons$/ }).getByText('To the party stash').click();
+        await page.getByRole('dialog', { name: 'Give 240 herons' }).getByRole('button', { name: 'Send to party stash' }).click();
         const toast = page.locator('.toast').filter({ hasText: 'Put in the party stash: 240 herons.' });
         await expect(toast).toBeVisible();
         await expect(toast.getByRole('button', { name: /Undo/ })).toBeVisible();
@@ -81,8 +81,9 @@ for (const size of SIZES) {
         await open(page, scheme, 'coin-only');
         await page.getByRole('button', { name: SEDGE }).click();
         await page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText('240 herons', { exact: true }).click();
-        await page.getByRole('dialog', { name: /240 herons$/ }).getByText('To a character').click();
-        await page.getByRole('dialog', { name: 'Send to' }).getByText(WREN).click();
+        const give = page.getByRole('dialog', { name: 'Give 240 herons' });
+        await give.getByRole('radio', { name: WREN }).click();
+        await give.getByRole('button', { name: 'Give', exact: true }).click();
         await expect(page.locator('.toast').filter({ hasText: `Sent to ${WREN}: 240 herons.` })).toBeVisible();
         const back = page.getByRole('dialog', { name: /Mother Sedge$/ });
         await expect(back.getByText('Nothing now.')).toBeVisible();
@@ -98,13 +99,14 @@ for (const size of SIZES) {
         await open(page, scheme, 'coin-unlisted');
         await page.getByRole('button', { name: SEDGE }).click();
         await page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText('2 herons, 7 zz', { exact: true }).click();
-        await page.getByRole('dialog', { name: /2 herons, 7 zz$/ }).getByText('To a character').click();
-        await page.getByRole('dialog', { name: 'Send to' }).getByText(WREN).click();
+        const give = page.getByRole('dialog', { name: 'Give 2 herons' });
+        await give.getByRole('radio', { name: WREN }).click();
+        await give.getByRole('button', { name: 'Give', exact: true }).click();
         await expect(page.locator('.toast').filter({ hasText: `Sent to ${WREN}: 2 herons.` })).toBeVisible();
         await page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText('7 zz', { exact: true }).click();
         const left = page.getByRole('dialog', { name: /7 zz$/ });
         await expect(left.getByText('The setting has no such coin, so it can’t be sent.')).toBeVisible();
-        await expect(left.getByText(/To a character|To the party stash/)).toHaveCount(0);
+        await expect(left.getByRole('button', { name: /^Give$|party stash/ })).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'unlisted', size.width, scheme);

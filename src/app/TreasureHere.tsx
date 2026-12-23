@@ -1,0 +1,195 @@
+// Treasure here (srp-8; docs/specs/scene-build.md, SB9; page 97, 97-G28, approved 2026-12-21; #1672): every item and coin
+// at the place as one list, each with what is left of it. A row's words open the item; its hand gives it (the one Give
+// sheet, GiveSheet.tsx); "Send all to party stash" sends the lot. And the item's own sheet (97-G30, with no title of its
+// own: Francis, 2026-12-22, #1745). The GM's alone: a worth or a magic item's truth here never reaches a player.
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { Db } from '../core/supabase.ts';
+import type { ItemFields } from '../modules/library/itemFields.ts';
+import { stackWords, type SendHere, type TreasureStack } from '../modules/expedition/treasureHere.ts';
+import { Dialog } from '../ui/Dialog.tsx';
+import { Icon, type IconName } from '../ui/icons.tsx';
+import type { SetIconName } from '../ui/iconSet.ts';
+import { ActionBar, ListRow, RowList } from '../ui/parts.tsx';
+import { ItemFieldLines } from './ItemFields.tsx';
+import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
+import './TreasureHere.css';
+
+/** What a row shows beside the stack's own words. */
+export interface TreasureInfo {
+  icon: IconName | SetIconName;
+  /** What it does, else what it is worth; '' when the pack says neither. */
+  about: string;
+}
+
+const capital = (text: string) => (text ? `${text[0]!.toUpperCase()}${text.slice(1)}` : text);
+
+/** "DROWNED LANTERN – Burns under water …": a treasure's name in the book's capitals, then what it does. */
+function TreasureWords({ name, about }: { name: string; about: ReactNode }) {
+  return (
+    <span className="treasure-row__words">
+      <span className="treasure-row__name">{name}</span>
+      {about && (
+        <>
+          {' – '}
+          <em className="treasure-row__about">{about}</em>
+        </>
+      )}
+    </span>
+  );
+}
+
+export function TreasureHere({
+  stacks,
+  infoOf,
+  sends,
+  sentLine,
+  busy,
+  onOpen,
+  onGive,
+  onSendAll,
+  onSend,
+  onEdit,
+  onClose,
+}: {
+  stacks: readonly TreasureStack[];
+  infoOf: (stack: TreasureStack) => TreasureInfo;
+  /** What was sent from here and still stands, oldest first, each with Take it back behind it. */
+  sends: readonly SendHere[];
+  /** "Sent to Wren, turn 3" under a send's words. */
+  sentLine: (send: SendHere) => ReactNode;
+  busy: boolean;
+  onOpen: (stack: TreasureStack) => void;
+  onGive: (stack: TreasureStack, button: Element) => void;
+  /** Null with nothing left that can be sent. */
+  onSendAll: (() => void) | null;
+  onSend: (send: SendHere) => void;
+  onEdit: () => void;
+  onClose: () => void;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  // The row whose hand or words were tapped last. Once it is given its row goes, and focus that fell to the page comes
+  // to the hand that took its place, never lost behind the sheet.
+  const last = useRef(0);
+  const ids = stacks.map((s) => s.id).join(' ');
+  useEffect(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const hands = list.current?.querySelectorAll<HTMLElement>('.treasure-row__give');
+    hands?.[Math.min(last.current, hands.length - 1)]?.focus();
+  }, [ids]);
+
+  return (
+    <Dialog label="Treasure here" largeTitle onClose={onClose}>
+      <div className="treasure-here" data-toast-above>
+        {stacks.length > 0 && (
+          <ul className="treasure-here__list" aria-label="Treasure" ref={list}>
+            {stacks.map((stack, at) => {
+              const { icon, about } = infoOf(stack);
+              const name = capital(stackWords(stack));
+              return (
+                <li key={stack.id} className="treasure-row">
+                  <button
+                    type="button"
+                    className="treasure-row__body"
+                    onClick={() => {
+                      last.current = at;
+                      onOpen(stack);
+                    }}
+                  >
+                    <Icon name={icon} size={24} />
+                    <TreasureWords name={name} about={about} />
+                  </button>
+                  <button
+                    type="button"
+                    className="treasure-row__give"
+                    aria-label={`Give ${stackWords(stack)}`}
+                    onClick={(event) => {
+                      last.current = at;
+                      onGive(stack, event.currentTarget);
+                    }}
+                  >
+                    <Icon name="open-palm" size={24} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {/* Not on 97-G28 (⚑ in #1672's status): what was sent, so Take it back keeps its place; and the piece's own words. */}
+        <RowList label="Sent, and the piece" dotted>
+          {sends.map((send) => (
+            <ListRow key={send.eventId} title={capital(send.words)} sub={sentLine(send)} onOpen={() => onSend(send)} />
+          ))}
+          <ListRow lead={<Icon name="quill-ink" size={24} />} title="Edit the piece's words" onOpen={onEdit} />
+        </RowList>
+      </div>
+      {onSendAll && (
+        <ActionBar pair>
+          <button type="button" className="button-primary" aria-busy={busy} onClick={() => (busy ? undefined : onSendAll())}>
+            <Icon name="locked-chest" size={24} />
+            Send all to party stash
+          </button>
+        </ActionBar>
+      )}
+    </Dialog>
+  );
+}
+
+/** A treasure's own sheet (97-G30): its name and what it does beside the ✕, then the item's fields, its worth, and Give. */
+export function TreasureItemSheet({
+  db,
+  campaignId,
+  stack,
+  paragraphs,
+  home,
+  fields,
+  worth,
+  onGive,
+  onClose,
+}: {
+  db: Db;
+  campaignId: string;
+  stack: TreasureStack;
+  /** What it does: the magic item's words, else the setting's item in full. */
+  paragraphs: readonly string[];
+  /** The pack a link in the words is looked for in first. */
+  home: string | null;
+  fields: ItemFields | null;
+  worth: string | null;
+  onGive: (button: Element) => void;
+  onClose: () => void;
+}) {
+  const links = useLinkDetails(db, campaignId);
+  const name = capital(stackWords(stack));
+  const [first, ...rest] = paragraphs;
+  return (
+    <Dialog
+      label={name}
+      firstRow={
+        <p className="treasure-item">
+          <TreasureWords name={name} about={first ? <LinkedNote text={first} home={home} links={links} /> : ''} />
+        </p>
+      }
+      onClose={onClose}
+    >
+      <div className="treasure-item__more" data-toast-above>
+        {rest.map((paragraph, n) => (
+          <p key={n}>
+            <LinkedNote text={paragraph} home={home} links={links} />
+          </p>
+        ))}
+        {fields && <ItemFieldLines fields={fields} />}
+        {worth && (
+          <p className="book-line item-fields__line">
+            <span className="book-label">Worth</span> {worth}
+          </p>
+        )}
+      </div>
+      <ActionBar pair>
+        <button type="button" className="button-primary" onClick={(event) => onGive(event.currentTarget)}>
+          <Icon name="open-palm" size={24} />
+          Give
+        </button>
+      </ActionBar>
+    </Dialog>
+  );
+}

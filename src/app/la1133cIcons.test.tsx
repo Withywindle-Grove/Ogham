@@ -11,7 +11,8 @@ import { Icon, type IconName } from '../ui/icons.tsx';
 import { MapWanted } from '../ui/MapParts.tsx';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { EquipWarningCard, type EquipCheck } from './EquipWarning.tsx';
-import { WhichCharacter } from './HoardSheet.tsx';
+import type { Db } from '../core/supabase.ts';
+import { GiveSheet } from './GiveSheet.tsx';
 import { PackFoot } from './PackParts.tsx';
 
 afterEach(cleanup);
@@ -80,12 +81,12 @@ describe("the Pack's foot (#1133 C-32)", () => {
   });
 });
 
-describe('the hoard\'s Send to (#1133 C-65)', () => {
-  // Purpose: with no character to take it, the pop-up says so in one sentence; To the party stash says the rest.
-  it('with no character, one sentence and no "Send it to the party stash"', () => {
-    render(<WhichCharacter characters={[]} onBack={nothing} onPick={nothing} onClose={nothing} />);
-    const dialog = screen.getByRole('dialog', { name: 'Send to' });
+describe('the Give sheet with nobody to give to (#1133 C-65)', () => {
+  // Purpose: with no character to take it, the Give sheet says so in one sentence, and Send to party stash says the rest.
+  it('with no character, one sentence and Send to party stash', () => {
+    render(<GiveSheet db={{} as Db} campaignId="campaign-reedmouth" titleOf={() => 'Give the silver ring'} remember="treasure" people={[]} busy={false} onGive={nothing} onStash={nothing} onSomeoneElse={null} onClose={nothing} />);
+    const dialog = screen.getByRole('dialog', { name: 'Give the silver ring' });
     expect(within(dialog).getByText('No character can take it yet.')).toBeTruthy();
-    expect(within(dialog).queryByText(/party stash/)).toBeNull();
+    expect(within(dialog).getAllByText(/party stash/).map((words) => words.textContent)).toEqual(['Send to party stash']);
   });
 });

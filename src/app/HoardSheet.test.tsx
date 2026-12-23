@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
-// B15 (page 30, HM1 to HM5; the Pack page's PK5 and PK5b): the hoard's sheet and the words around it. Invented things.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+// B15 (page 30, HM1 to HM5): the words around a hoard, and its piece on the GM's card. Its sheet is Treasure here
+// (TreasureHere.test.tsx). Invented things.
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Hoard, HoardRow } from '../modules/expedition/hoard.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { PieceRow } from './PlaceCard.tsx';
-import { hoardRows, oneThing } from '../modules/expedition/hoard.ts';
+import { hoardRows } from '../modules/expedition/hoard.ts';
 import { sendOf } from '../modules/expedition/findSend.ts';
-import { HoardSheetView, hoardLine, hoardSettingOf, sendListWords, SendSheet, sentPieceWords, sheetHoard, takenBackWords, truthToastWords } from './HoardSheet.tsx';
+import { findName, hoardLine, hoardSettingOf, sentPieceWords, truthToastWords } from './HoardSheet.tsx';
 
 afterEach(cleanup);
 
@@ -23,18 +24,22 @@ describe("the line under a hoard's piece (HM1, HM3, HM5)", () => {
   // Purpose: nothing sent says nothing; part sent counts; all to one names them; all to several names each once.
   it('says where the hoard went', () => {
     expect(hoardLine(ROWS, new Map(), nameOf)).toBeNull();
-    expect(hoardLine(ROWS, new Map([['0:coin', { to: 'wren' }]]), nameOf)).toEqual({ text: '1 of 4 sent', tick: false });
-    const toWren = new Map(ROWS.map((r) => [`${r.entry}:${r.kind}`, { to: 'wren' }]));
+    expect(hoardLine(ROWS, new Map([['0:coin', ['wren']]]), nameOf)).toEqual({ text: '1 of 4 sent', tick: false });
+    const toWren = new Map(ROWS.map((r) => [`${r.entry}:${r.kind}`, ['wren']]));
     expect(hoardLine(ROWS, toWren, nameOf)).toEqual({ text: 'Sent to Wren', tick: true });
-    const stash = new Map(ROWS.map((r) => [`${r.entry}:${r.kind}`, { to: null as string | null }]));
+    const stash = new Map(ROWS.map((r) => [`${r.entry}:${r.kind}`, [null]]));
     expect(hoardLine(ROWS, stash, nameOf)).toEqual({ text: 'In the party stash', tick: true });
-    const mixed = new Map<string, { to: string | null }>([['0:coin', { to: 'wren' }], ['1:thing', { to: 'ash' }], ['2:thing', { to: null }], ['3:thing', { to: 'wren' }]]);
+    const mixed = new Map<string, (string | null)[]>([['0:coin', ['wren']], ['1:thing', ['ash']], ['2:thing', [null]], ['3:thing', ['wren']]]);
     expect(hoardLine(ROWS, mixed, nameOf)).toEqual({ text: 'All sent: Wren, Ash, the party stash', tick: true });
   });
 
-  // Purpose: what a send carries is said once, with counts, coin in its words (PK5b's toast).
-  it('says what a send carries', () => {
-    expect(sendListWords(ROWS)).toBe('240 herons, 2 moon opals, 4 swords, hooded lantern');
+  // Purpose (#1672): a thing destroyed or given outside the party has no taker to name: the line counts it as gone, and
+  // says only that nothing is left once every row went.
+  it('says nothing is left when some of it went to no one the app knows', () => {
+    const one = new Map<string, (string | null)[] | 'none'>([['0:coin', 'none']]);
+    expect(hoardLine(ROWS, one, nameOf)).toEqual({ text: '1 of 4 gone', tick: false });
+    const all = new Map<string, (string | null)[] | 'none'>(ROWS.map((r) => [`${r.entry}:${r.kind}`, r.entry === 0 ? 'none' : ['wren']]));
+    expect(hoardLine(ROWS, all, nameOf)).toEqual({ text: 'Nothing left here.', tick: false });
   });
 
   // Purpose: the eye's toast names what was shown and the item where it is held (HM3), the stash its own way, and
@@ -125,93 +130,6 @@ describe("the setting a hoard reads", () => {
   });
 });
 
-describe("the hoard's sheet (HM2, HM5)", () => {
-  // Purpose: the book's line once, one row a thing with its count, "Send all" and "Edit the piece's words"; a tap on a
-  // row and on Send all reach their handlers.
-  it('lists the things with counts and sends', async () => {
-    const onRow = vi.fn();
-    const onSendAll = vi.fn();
-    const onEdit = vi.fn();
-    render(<HoardSheetView hoard={HOARD} over="2. The Wreck" sent={new Map()} nameOf={nameOf} onRow={onRow} onSendAll={onSendAll} onEdit={onEdit} onClose={() => undefined} />);
-    const sheet = screen.getByRole('dialog');
-    expect(within(sheet).getByText(HOARD.words!)).toBeTruthy();
-    for (const words of ['240 herons', 'Moon opals ×2', 'Swords ×4', 'Hooded lantern']) expect(within(sheet).getByText(words)).toBeTruthy();
-    expect(within(sheet).queryByText('Lantern of the Drowned')).toBeNull();
-    await userEvent.click(within(sheet).getByText('Swords ×4'));
-    expect(onRow).toHaveBeenCalledWith(ROWS[2]);
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Send all' }));
-    expect(onSendAll).toHaveBeenCalled();
-    await userEvent.click(within(sheet).getByText("Edit the piece's words"));
-    expect(onEdit).toHaveBeenCalled();
-  });
-
-  // Purpose: once everything is sent "Send all" is gone (never a disabled button) and each row says where it went.
-  it('after everything was sent', () => {
-    const sent = new Map(ROWS.map((r) => [`${r.entry}:${r.kind}`, { to: r.entry === 2 ? null : 'wren' }]));
-    render(<HoardSheetView hoard={HOARD} over="2. The Wreck" sent={sent} nameOf={nameOf} onRow={() => undefined} onSendAll={null} onEdit={() => undefined} onClose={() => undefined} />);
-    expect(screen.queryByRole('button', { name: 'Send all' })).toBeNull();
-    expect(screen.getAllByText('Sent to Wren')).toHaveLength(3);
-    expect(screen.getByText('In the party stash')).toBeTruthy();
-  });
-
-  // Purpose (K21b; page 45's FD5 B, pk-11): a coin the book prints oddly keeps the book's words as its row's name, with
-  // the pack's note as the quiet line under it, word for word; once sent, the row says where it went instead.
-  it('keeps an oddly printed coin as the book prints it, with the pack’s note', () => {
-    const note = 'Printed “hn.” in the book: read as 200 herons.';
-    const chest: Hoard = {
-      name: 'Sea chest',
-      words: '200 hn. and a brass spyglass, under the bunk.',
-      rows: [
-        { kind: 'coin', entry: 0, text: '200 hn.', amounts: [{ key: 'heron', amount: 200, words: '200 herons' }], coins: { heron: 200 }, readAs: { printed: '200 hn.', note }, notCoins: [] },
-        thing(1, 'Brass spyglass'),
-      ],
-    };
-    const view = (sent: Map<string, { to: string | null }>) => (
-      <HoardSheetView hoard={chest} over="5. The Purser's Cabin" sent={sent} nameOf={nameOf} onRow={() => undefined} onSendAll={null} onEdit={() => undefined} onClose={() => undefined} />
-    );
-    const { rerender } = render(view(new Map()));
-    const sheet = screen.getByRole('dialog');
-    expect(within(sheet).getByText('200 hn.')).toBeTruthy();
-    expect(within(sheet).getByText(note)).toBeTruthy();
-    expect(within(sheet).queryByText('200 herons')).toBeNull();
-    rerender(view(new Map([['0:coin', { to: 'wren' }]])));
-    expect(within(screen.getByRole('dialog')).getByText('200 hn.')).toBeTruthy();
-    expect(screen.getByText('Sent to Wren')).toBeTruthy();
-    expect(screen.queryByText(note)).toBeNull();
-  });
-
-  // Purpose (⚑ 5 of #158, B, 28 Nov; FD5, TR2): each thing's and coin's name on the hoard's sheet is in the bold name
-  // part and the edit row's words are not; what a screen reader hears for a row is unchanged (the name, then the
-  // pack's note); and a sent row says "Sent to Wren" with no full stop.
-  it('draws each thing’s name in bold, the edit row plain, and the sent line with no full stop', () => {
-    const note = 'Printed “hn.” in the book: read as 200 herons.';
-    const odd: HoardRow = { kind: 'coin', entry: 0, text: '200 hn.', amounts: [{ key: 'heron', amount: 200, words: '200 herons' }], coins: { heron: 200 }, readAs: { printed: '200 hn.', note }, notCoins: [] };
-    const chest: Hoard = { name: 'Sea chest', words: null, rows: [odd, thing(1, 'Moon opals', 2), thing(2, 'Brass spyglass')] };
-    const view = (sent: Map<string, { to: string | null }>) => (
-      <HoardSheetView hoard={chest} sent={sent} nameOf={nameOf} onRow={() => undefined} onSendAll={() => undefined} onEdit={() => undefined} onClose={() => undefined} />
-    );
-    const { rerender } = render(view(new Map()));
-    const sheet = screen.getByRole('dialog');
-    for (const words of ['200 hn.', 'Moon opals ×2', 'Brass spyglass']) expect(within(sheet).getByText(words).classList.contains('hoard-sheet__name')).toBe(true);
-    expect(within(sheet).getByText("Edit the piece's words").closest('.hoard-sheet__name')).toBeNull();
-    expect(within(sheet).getByRole('button', { name: `200 hn., ${note}` })).toBeTruthy();
-    expect(within(sheet).getByRole('button', { name: 'Moon opals ×2' })).toBeTruthy();
-    rerender(view(new Map([['1:thing', { to: 'wren' }]])));
-    expect(screen.getByText('Sent to Wren')).toBeTruthy();
-    expect(screen.queryByText('Sent to Wren.')).toBeNull();
-  });
-
-  // Purpose: the Send sheet says what is sent once and offers the two equal answers (PK5).
-  it('offers the two answers', async () => {
-    const onStash = vi.fn();
-    render(<SendSheet back="Strongbox" words={sendListWords(ROWS)} onBack={() => undefined} onCharacter={() => undefined} onStash={onStash} onClose={() => undefined} />);
-    expect(screen.getByText('240 herons, 2 moon opals, 4 swords, hooded lantern.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'To a character' })).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'To the party stash' }));
-    expect(onStash).toHaveBeenCalled();
-  });
-});
-
 describe("the hoard's piece on the GM's card (HM1)", () => {
   // Purpose (fxl-1; page 67, 67-2 A): the Strongbox piece's one button is Give…, whose spoken name carries the piece
   // ("Strongbox: give its things"); its words are plain words, no button, and a tap on them opens nothing.
@@ -234,34 +152,24 @@ describe("the hoard's piece on the GM's card (HM1)", () => {
 });
 
 describe("a Treasure piece's find sheet (sf-8; page 44, TR1)", () => {
-  // Purpose: one thing is a single thing row of one; several rows, a count over 1, or coin make a count.
-  it('tells one thing from a count', () => {
-    expect(oneThing({ rows: [thing(4, 'Bronze ring')] })).toEqual(thing(4, 'Bronze ring'));
-    expect(oneThing({ rows: [thing(4, 'Lamp oil', 8)] })).toBeNull();
-    expect(oneThing({ rows: [coin] })).toBeNull();
-    expect(oneThing({ rows: ROWS })).toBeNull();
-    expect(oneThing({ rows: [] })).toBeNull();
+  // Purpose: the piece's button is named by the hoard's name, else the piece's lead word, else its one row's words, else
+  // the piece's own.
+  it("names the piece by the hoard's name, the piece's lead or its one thing", () => {
+    expect(findName(HOARD, { text: HOARD.words!, lead: 'Strongbox' })).toBe('Strongbox');
+    const ring = { name: null, rows: [thing(4, 'Bronze ring')] };
+    expect(findName(ring, { text: 'Bronze ring', lead: '' })).toBe('Bronze ring');
+    expect(findName(ring, { text: 'A plain band of old bronze.', lead: 'Old band' })).toBe('Old band');
+    expect(findName({ name: null, rows: [thing(5, 'Lamp oil', 8)] }, { text: 'Lamp oil' })).toBe('Lamp oil ×8');
+    expect(findName({ name: null, rows: ROWS }, { text: 'A heap of goods.' })).toBe('A heap of goods.');
   });
 
-  // Purpose: the sheet is headed by the hoard's name, else the piece's lead word, else its one row's words; under it
-  // the hoard's words, else the piece's, never the head said twice.
-  it("heads the sheet by the hoard's name, the piece's lead or its one thing", () => {
-    expect(sheetHoard(HOARD, { text: HOARD.words!, lead: 'Strongbox' })).toEqual(HOARD);
-    const ring = { name: null, words: null, rows: [thing(4, 'Bronze ring')] };
-    expect(sheetHoard(ring, { text: 'Bronze ring', lead: '' })).toMatchObject({ name: 'Bronze ring', words: null });
-    expect(sheetHoard(ring, { text: 'A plain band of old bronze.', lead: 'Bronze ring' })).toMatchObject({ name: 'Bronze ring', words: 'A plain band of old bronze.' });
-    expect(sheetHoard({ name: null, words: null, rows: [thing(5, 'Lamp oil', 8)] }, { text: 'Lamp oil' })).toMatchObject({ name: 'Lamp oil ×8', words: 'Lamp oil' });
-  });
-
-  // Purpose: a sent piece's line and "Take it back"'s toast name where it went, a character or the party stash; the
-  // line names the turn of the send when it is known (TR1, "Sent to Wren, turn 3.").
-  it("words a sent piece's line and Take it back's toast", () => {
+  // Purpose: a sent thing's line names where it went, a character or the party stash, and the turn of the send when it is
+  // known (TR1, "Sent to Wren, turn 3.").
+  it("words a sent thing's line", () => {
     expect(sentPieceWords('wren', nameOf)).toBe('Sent to Wren.');
     expect(sentPieceWords(null, nameOf)).toBe('In the party stash.');
     expect(sentPieceWords('wren', nameOf, 'turn 3')).toBe('Sent to Wren, turn 3.');
     expect(sentPieceWords(null, nameOf, 'turn 3')).toBe('In the party stash, turn 3.');
-    expect(takenBackWords('wren', nameOf, [thing(4, 'Bronze ring')])).toBe('Taken back from Wren: bronze ring.');
-    expect(takenBackWords(null, nameOf, [thing(4, 'Lamp oil', 8)])).toBe('Taken back from the party stash: 8 lamp oil.');
   });
 
   // Purpose (fxl-1): with everything sent the piece's arrow is its one button, named for the piece and in the keyboard's

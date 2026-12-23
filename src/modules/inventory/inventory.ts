@@ -1156,13 +1156,16 @@ export function inventoryOf(
   return { lines: withTruths(read, pointsAtTruth(read) ? readTruths(truthRows) : []), stashId: stash ? String(stash.id) : null };
 }
 
-/** A carrier with a name to show ("Ash", "Party Stash"). */
-export type NamedCarrier = CarrierRef & { name: string };
+/**
+ * A carrier with a name to show ("Ash", "Party Stash"). `kind` (what a character, hireling or animal is) and
+ * `portraitAssetId` are the Give sheet's; the campaign store's rows carry no portrait, so there it is left out.
+ */
+export type NamedCarrier = CarrierRef & { name: string; kind?: string; portraitAssetId?: string | null };
 
 /** Who can carry things in a campaign: approved characters still in play, and the Party stash. */
 export async function loadCarriers(db: Db, campaignId: string): Promise<NamedCarrier[] | null> {
   const [actors, places] = await Promise.all([
-    db.from('actors').select('id, name, owner_user_id, status').eq('campaign_id', campaignId).eq('approval', 'approved').neq('status', 'archived').order('name'),
+    db.from('actors').select('id, name, owner_user_id, status, kind, portrait_asset_id').eq('campaign_id', campaignId).eq('approval', 'approved').neq('status', 'archived').order('name'),
     db.from('locations').select('id, name').eq('campaign_id', campaignId).eq('kind', 'stash'),
   ]);
   if (actors.error || places.error) return null;
@@ -1175,12 +1178,12 @@ export async function loadCarriers(db: Db, campaignId: string): Promise<NamedCar
  */
 export function carriersOf(
   campaignId: string,
-  actors: readonly { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[],
+  actors: readonly { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string; portrait_asset_id?: string | null }[],
   places: readonly { id: string; name: string }[],
 ): NamedCarrier[] {
   const carrying = actors.filter((a) => (a.approval === undefined || a.approval === 'approved') && a.status !== 'archived');
   return [
-    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name })),
+    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name, ...(a.kind ? { kind: a.kind } : {}), ...(a.portrait_asset_id ? { portraitAssetId: a.portrait_asset_id } : {}) })),
     ...places.map((l) => ({ campaignId, actorId: null, locationId: l.id, ownerUserId: null, archived: false, name: shownPlaceName(l.name) })),
   ];
 }
