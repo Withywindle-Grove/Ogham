@@ -121,3 +121,17 @@ export function copied(relativePath) {
   const top = relativePath.replace(/\\/g, '/').split('/')[0];
   return !['tests', '.temp', '.branches', 'CLAUDE.md'].includes(top);
 }
+
+/**
+ * Starts Docker when it does not run (a cloud machine has it installed, not running). `up()` says whether it answers,
+ * `launch()` starts it, `wait()` pauses a second. True when Docker answers, within `tries` seconds.
+ */
+export function ensureDocker({ up, launch, wait }, tries = 30) {
+  if (up()) return true;
+  launch();
+  for (let i = 0; i < tries; i++) {
+    wait();
+    if (up()) return true;
+  }
+  return false;
+}

@@ -7,7 +7,7 @@
 // within a time budget (OGHAM_QUICK_TEST_SECS, default 150): a change to a widely used file can pull in hundreds of
 // test files, and those are left to the full check. It runs outside the check slot, so it can run while a full check
 // holds it (docs/testing.md, "The quick check"; docs/09-decisions-log.md, [process], 27 Nov). It is not the full
-// check: commit through the hook. It lists the database tests that import a changed file: the cloud has no Postgres,
+// check: commit through the hook. It lists the database tests that import a changed file: it runs none of them,
 // so a builder reads their assertions by hand (docs/09-decisions-log.md, [process], 1 Dec). The verdict is its last
 // line, so a builder reading the tail sees it (retro of loop 7b, change 1). After the type check, the migration stamp
 // order (scripts/migration-stamp-order.mjs; retro of the magic loop, change 4) and the migration writes to realtime
