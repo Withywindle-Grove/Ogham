@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeDb } from '../fakeDb.ts';
 import type { Who } from '../permissionCases.ts';
 import { INVENTED_PACK, inventedPack } from './inventedPack.ts';
-import { collectScenarios, scenarioContext, type ScenarioContext, type ScenarioFile } from './scenario.ts';
+import { collectScenarios, leaksIn, scenarioContext, type ScenarioContext, type ScenarioFile } from './scenario.ts';
 import { sceneBuilder, standInWriter, type Row } from './sceneBuilder.ts';
 
 const scenarios = collectScenarios(import.meta.glob<ScenarioFile>('./*.scenario.ts', { eager: true }));
@@ -73,6 +73,14 @@ describe("the scenarios' builder and fixture, on the stand-in", () => {
     const vote = await ctx.build.vote(wren, { secondsLeft: -60, ballots: { playerA: 'yay' } });
     expect(await ctx.stored('scene_votes', { id: vote.id })).toMatchObject([{ campaign_id: campaign.id, called_by: wren.ownerId, state: 'open', result: null }]);
     expect(await ctx.stored('scene_ballots', { vote_id: vote.id })).toMatchObject([{ player_user_id: wren.ownerId, choice: 'yay' }]);
+  });
+
+  // Purpose: a secret number is found wherever it stands as a number, and never in a random id or a time that happens to
+  // hold its digits: that turned a green scenario red by chance (#1906).
+  it('finds a secret number as a whole number only', () => {
+    for (const read of ['{"ends_at":32417}', '{"was":[1,32417]}', '{"text":"until 32417."}']) expect(leaksIn(read, ['32417']), read).toEqual(['32417']);
+    for (const read of ['"9f32417a-1b2c-4d3e-8f90-0a1b2c3d4e5f"', '"32417abc-1b2c-4d3e-8f90-0a1b2c3d4e5f"', '"0a1b2c3d-1b2c-4d3e-8f90-0a1b2c332417"', '"2026-12-23T13:05:59.32417+00:00"', '132417'])
+      expect(leaksIn(read, ['32417']), read).toEqual([]);
   });
 
   // Purpose: the shared invented pack is one the app reads, with its secret condition, plain condition, unidentified item and magic category.
