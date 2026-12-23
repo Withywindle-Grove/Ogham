@@ -9,7 +9,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadGridMoves, type BigMapLevels } from '../modules/expedition/bigMap.ts';
 import { unfoundDoors } from '../modules/expedition/doorTies.ts';
 import { copyCleared, copyWanted, loadGroupViews, loadHeldAssets, loadLiveReveals } from '../modules/expedition/playersMap.ts';
-import { loadTakeBacks, takeBacksOf, type TakeBacks } from '../modules/expedition/takeBacks.ts';
+import { loadTakeBacks, tookBackBetween, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { loadRouteIds } from '../modules/expedition/renamedWays.ts';
 import { loadWayReveals } from '../modules/expedition/wayStates.ts';
 import { copiesIdle, copyFor, lastSendsOf, mapSendsSince, onMapSent, sendIsWrong } from './copySends.ts';
@@ -47,7 +47,7 @@ async function readHeld(db: Db, campaignId: string, dungeon: BigMapLevels, asOf:
   // "as of": a newer count would let a take-back between the two through.
   const counted = asOf && (await loadTakeBacks(db, campaignId));
   if (!counted) return null;
-  if (dungeon.levels.some((l) => l.grid && takeBacksOf(counted, l.grid.id) !== takeBacksOf(asOf, l.grid.id))) return 'old';
+  if (tookBackBetween(asOf, counted, dungeon.levels.flatMap((l) => (l.grid ? [l.grid.id] : [])))) return 'old';
   // The ways found are read again too: `dungeon` may be older than a way hidden again.
   const [moves, reveals, shown] = await Promise.all([loadGridMoves(db, campaignId), loadLiveReveals(db, campaignId), loadWayReveals(db, campaignId, dungeon.packId, loadRouteIds(db, dungeon.packId))]);
   if (!moves || !reveals || !shown) return null;

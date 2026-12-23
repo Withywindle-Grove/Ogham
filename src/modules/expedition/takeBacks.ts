@@ -18,5 +18,7 @@ export async function loadTakeBacks(db: Db, campaignId: string): Promise<TakeBac
 
 /** One grid's take-backs in that read: the "as of" of a picture of it. */
 export const takeBacksOf = (read: TakeBacks, gridId: string): number => read.get(gridId) ?? 0;
-/** The same of a read that may have failed: null then. */
+/** Whether something was taken back on one of these grids between two reads. */
+export const tookBackBetween = (was: TakeBacks, now: TakeBacks, gridIds: readonly string[]): boolean => gridIds.some((id) => takeBacksOf(was, id) !== takeBacksOf(now, id));
+/** `takeBacksOf` of a read that may have failed: null then. */
 export const asOfGrid = (read: TakeBacks | null, gridId: string): number | null => (read ? takeBacksOf(read, gridId) : null);

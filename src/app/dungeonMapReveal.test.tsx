@@ -606,6 +606,31 @@ describe("the players' copy (sb-1, story 31)", () => {
     expect(made).toEqual([{ squares: 19, doors: [0] }, { squares: 19, doors: [0] }]);
   }, 15_000);
 
+  it('sends a copy again when the doors, sent just after it, prove one more to be hidden', async () => {
+    // Purpose (review of the Scene's merge of #1925, finding 2): the map file does not mark the door, so the doors the
+    // map sends hold back the copy that went before them. No line in the log tells of it: without a look of its own the
+    // open map left players with no picture until the GM's next change.
+    for (const g of world.tables.level_grids) Object.assign(g, { doors: [{ ...SECRET_DOOR, secret: false }] });
+    world.tables.library_entries.push({ id: 'entry-gt-store-door', pack_id: 'pack-gull', kind: 'route', pack_entry_id: 'gt-store-door', name: 'gt-store-door', removed: false, data: { id: 'gt-store-door', name: 'gt-store-door', type: 'secret', hidden: true, from: 'gt-ground', to: 'gt-ground', door: { x: 5, y: 3.5 } } });
+    const rpc = world.db.rpc.bind(world.db);
+    let send = () => {};
+    const wait = new Promise<void>((done) => (send = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: never) => {
+      if (name === 'send_door_ties') await wait;
+      return rpc(name as never, args);
+    }) as never);
+    const shown = () => world.tables.assets.find((a) => a.id === tiedCopy('grid-ground'))?.visibility;
+    open(async () => new Blob(['a copy'], { type: 'image/png' }));
+    await loaded();
+    await waitFor(() => expect(shown()).toBe('users'), { timeout: 4000 });
+    const first = tiedCopy('grid-ground');
+    // The read that follows a first copy is over.
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    await act(async () => send());
+    await waitFor(() => expect(tiedCopy('grid-ground')).not.toBe(first), { timeout: 4000 });
+    await waitFor(() => expect(shown()).toBe('users'));
+  }, 15_000);
+
   it('takes the place of the copy another device sent since, at the first try, and leaves none behind', async () => {
     // Purpose (review of #1925, finding 3): two devices of the GM. This one sent a copy, then the other did; after the
     // next move this one's read names the other's copy, so its send takes that one's place and is not refused.

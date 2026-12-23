@@ -48,6 +48,7 @@ import { PlayersViewSwitch, usePlayersView } from './DungeonMapReveal.tsx';
 import { COPY_FAILED_WORDS, usePlayersCopies, type CopyMaker } from './usePlayersCopies.ts';
 import { RevealTool } from './RevealTool.tsx';
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
+import { loadTakeBacks, tookBackBetween } from '../modules/expedition/takeBacks.ts';
 import { useLevelWays } from './DungeonMapWays.tsx';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
 import { DOORS_FAILED_WORDS, useSentDoors } from './useLevelDoors.ts';
@@ -155,6 +156,19 @@ export function DungeonMap({
 
   // #1791: which door is which way, sent before anything players see of the levels.
   const doors = useSentDoors(db, user, campaignId, loaded?.levels ?? null);
+  // A door they prove to be hidden holds back a copy that went just before them, with no line in the log: read again.
+  const asOf = loaded?.asOf ?? null;
+  useEffect(() => {
+    if (!doors.sent || !asOf || !loaded) return;
+    let live = true;
+    const grids = loaded.levels.levels.flatMap((l) => (l.grid ? [l.grid.id] : []));
+    void loadTakeBacks(db, campaignId).then((now) => live && now && tookBackBetween(asOf, now, grids) && again());
+    return () => {
+      live = false;
+    };
+    // Once for each time the doors went, against the read they were sent from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+  }, [db, campaignId, doors.sent, again]);
 
   // The grid read once a level: the path's walls (an unfound secret door is one too) and the sight's (closed doors too).
   const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, level.unfound), sight: sightGrid(grid) } : null), [grid, level]);

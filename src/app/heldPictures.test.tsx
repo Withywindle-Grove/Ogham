@@ -24,6 +24,7 @@ import type { Mode } from '../modules/expedition/modes.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
 import type * as PlayersMap from '../modules/expedition/playersMap.ts';
 import { loadPlayersDungeons } from '../modules/expedition/playersMap.ts';
+import { loadTakeBacks } from '../modules/expedition/takeBacks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { travelOn } from '../testing/nextStep.ts';
 import { noCaller } from '../testing/noCaller.ts';
@@ -143,7 +144,8 @@ async function table({ marked = false, shown = true, hides = true } = {}) {
   world.tables.level_grid_views.push({ id: 'view', campaign_id: campaign, grid_id: 'grid', group_number: 1, asset_id: 'copy', undone: false, version: 1 });
   world.tables.grid_moves.push({ id: 'move-start', campaign_id: campaign, group_number: 1, grid_id: 'grid', kind: 'place', path: [[7, 3]], at_col: 7, at_row: 3, feet: 0, clock_seconds: 0, explored: EXPLORED, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
   await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-ground`, new Blob(['the map']));
-  await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/copy`, new Blob(['the old copy']));
+  // Put there straight: storage writes no file of a copy that is tied (#1925).
+  world.files.set(`${campaign}/copy`, new Blob(['the old copy']));
   return { gm, player, campaign, user, db, trip, row };
 }
 type Table = Awaited<ReturnType<typeof table>>;
@@ -204,18 +206,24 @@ const copy = () => world.tables.assets.find((a) => a.id === world.tables.level_g
 const sizeSent = (t: Table) => world.files.get(`${t.campaign}/${String(copy().id)}`)?.size;
 /** The sizes of the pictures sent up since the page opened, in order, shown or not. */
 const uploads = (t: Table) => sentFiles.filter((f) => f.path.startsWith(`${t.campaign}/`)).map((f) => f.size);
-/** Runs `what` in the middle of the page's next send: its file is up, and players are not shown it yet. */
+/** Runs `what` in the middle of the page's next send: its file is up, and players are not shown it yet. Gives back what
+ *  the database answered it, and the copy tied then. */
 function duringSend(what: () => Promise<unknown>) {
   const rpc = world.db.rpc.bind(world.db);
   let first = true;
+  let answer: { code: string | undefined; tied: unknown; shown: unknown } | null = null;
   vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: never) => {
-    if (name === 'send_level_view' && first) {
-      first = false;
-      await what();
-    }
-    return rpc(name as never, args);
+    if (name !== 'send_level_view' || !first) return rpc(name as never, args);
+    first = false;
+    await what();
+    const done = await rpc(name as never, args);
+    answer = { code: (done.error as { code?: string } | null)?.code, tied: copy().id, shown: copy().visibility };
+    return done;
   }) as never);
+  return () => answer;
 }
+/** The database refused it: painted before a take-back (#1925). Players' old copy is held back, still tied. */
+const REFUSED = { code: 'GR409', tied: 'copy', shown: 'gm' };
 const doorsWent = () => waitFor(() => expect(world.tables.level_door_ties).toHaveLength(1));
 const sorted = (squares: readonly Square[]) => [...squares].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 /** Long enough for the page's reads and a picture, were one to come. */
@@ -393,9 +401,10 @@ describe('what it never does', () => {
     // picture (#1925). The page reads again, its dungeon and the count too, and makes another.
     const t = await table();
     const hide = await shownRoom(t);
-    duringSend(hide);
+    const answered = duringSend(hide);
     page(t);
     await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
+    expect(answered()).toEqual(REFUSED);
     expect(made[0]!.cleared).toHaveLength(EXPLORED.length + 1);
     expect(sorted(made[1]!.cleared)).toEqual(EXPLORED);
     await settle();
@@ -409,9 +418,10 @@ describe('what it never does', () => {
     const way = (shown: boolean) => runCommand(registry, t.db, t.user, revealWay, { campaignId: t.campaign, packId: 'pack-gull', route: 'gt-store-door', label: 'The store', shown });
     const found = await way(true);
     if (!found.ok) throw new Error(found.message);
-    duringSend(() => way(false));
+    const answered = duringSend(() => way(false));
     page(t);
     await waitFor(() => expect(made.map((m) => m.unfound)).toEqual([[], [0]]), { timeout: 4000 });
+    expect(answered()).toEqual(REFUSED);
     await settle();
     expect(copy().visibility).toBe('users');
     expect(made).toHaveLength(2);
@@ -436,6 +446,62 @@ describe('what it never does', () => {
     await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
     expect(sorted(made[1]!.cleared)).toEqual(EXPLORED);
     await waitFor(() => expect(copy().visibility).toBe('users'));
+  });
+
+  it('tries the dungeon again after a while when its second read fails', async () => {
+    // Purpose (review of the Scene's merge of #1925, finding 1): the doors the page sends take something back, so it
+    // reads the dungeon again. When that read fails, nothing in the log would ever bring the next one.
+    const t = await table();
+    const from = world.db.from.bind(world.db);
+    let fails = false;
+    let failed = 0;
+    const none: Record<string, unknown> = { then: (done: (answer: unknown) => void) => done({ data: null, error: { message: 'No connection.' } }) };
+    for (const step of ['select', 'in', 'eq']) none[step] = () => none;
+    vi.spyOn(world.db, 'from').mockImplementation(((name: string) => {
+      if (name !== 'level_grids' || !fails) return from(name as never);
+      failed += 1;
+      return none;
+    }) as never);
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: never) => {
+      if (name === 'send_door_ties') fails = true;
+      return rpc(name as never, args);
+    }) as never);
+    const real = globalThis.setTimeout;
+    let wake = () => {};
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => {
+      if (ms === HELD_RETRY_MS) wake = run;
+      return real(run, ms);
+    }) as typeof setTimeout);
+    try {
+      page(t);
+      await waitFor(() => expect(failed).toBeGreaterThan(0), { timeout: 4000 });
+      await settle();
+      expect(made).toEqual([]);
+      expect(copy().visibility).toBe('gm');
+      fails = false;
+      await act(async () => wake());
+      await waitFor(() => expect(copy().visibility).toBe('users'), { timeout: 4000 });
+      expect(made.map((m) => m.unfound)).toEqual([[0]]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('counts a door that proves to be hidden, and a way hidden again whose door only the sent doors know', async () => {
+    // Purpose (#1791, #1925), on the stand-in as the database: both hold pictures back, so both must be counted, or a
+    // picture painted before one of them would be shown after it. The map file marks no secret door here.
+    const t = await table();
+    const count = async () => (await loadTakeBacks(t.db, t.campaign))!.get('grid') ?? 0;
+    expect(await count()).toBe(0);
+    page(t);
+    await doorsWent();
+    expect(await count()).toBe(1);
+    const way = (shown: boolean) => runCommand(registry, t.db, t.user, revealWay, { campaignId: t.campaign, packId: 'pack-gull', route: 'gt-store-door', label: 'The store', shown });
+    await elsewhere(() => way(true));
+    expect(await count()).toBe(1);
+    await elsewhere(() => way(false));
+    expect(await count()).toBe(2);
   });
 
   it('sends nothing while the take-backs can’t be counted, and tries again after a while from a fresh count', async () => {

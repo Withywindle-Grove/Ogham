@@ -6,6 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadBigMapLevels, type BigMapLevels } from '../modules/expedition/bigMap.ts';
 import { loadTakeBacks, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { useLogVersion } from './campaignLog.tsx';
+import { HELD_RETRY_MS } from './HeldPictures.tsx';
 import { useSentDoors } from './useLevelDoors.ts';
 
 /** What the GM's place page knows of the map where the party stands (`useBigMapHere`). */
@@ -21,7 +22,8 @@ export interface BigMapHere {
 /**
  * Whether the big map opens here (DM4): the place is on a dungeon level that keeps a grid. Read only while `on` (a
  * dungeon mode, the party's own place), again with the log. Not until read, and not when it can't be read: the map tile
- * and Move on then stay as built. The dungeon's doors are sent from here too (`useSentDoors`): the GM stands in it.
+ * and Move on then stay as built. A later read that fails keeps the one before and is tried again after a while: a held
+ * picture waits for it (#1925). The dungeon's doors are sent from here too (`useSentDoors`): the GM stands in it.
  */
 export function useBigMapHere(db: Db, user: CurrentUser, campaignId: string, place: { pack?: { packId: string; entryId: string } | null } | null, on: boolean): BigMapHere {
   const logVersion = useLogVersion();
@@ -32,20 +34,24 @@ export function useBigMapHere(db: Db, user: CurrentUser, campaignId: string, pla
   useEffect(() => {
     if (!on || !place?.pack) return;
     let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const readAt = performance.now();
     const load = async () => {
       // Counted first and alone, as the big map does (`loadMapRead`; hard rule 5).
       const asOf = await loadTakeBacks(db, campaignId);
       const found = await loadBigMapLevels(db, campaignId, place);
-      if (live) setHere({ key: packKey, dungeon: found && found !== 'none' ? found : null, asOf, readAt });
+      if (!live) return;
+      if (!found) timer = setTimeout(onReadAgain, HELD_RETRY_MS);
+      setHere((before) => (!found && before?.key === packKey ? before : { key: packKey, dungeon: found && found !== 'none' ? found : null, asOf, readAt }));
     };
     void load();
     return () => {
       live = false;
+      clearTimeout(timer);
     };
     // The key names the place.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
-  }, [db, campaignId, packKey, on, round, logVersion]);
+  }, [db, campaignId, packKey, on, round, onReadAgain, logVersion]);
   const dungeon = on && here?.key === packKey ? here.dungeon : null;
   const { sent } = useSentDoors(db, user, campaignId, dungeon);
   return { opens: !!dungeon?.levels[dungeon.at]?.grid, doorsSent: sent && dungeon && here ? { dungeon, asOf: here.asOf, readAt: here.readAt, onReadAgain } : null };
