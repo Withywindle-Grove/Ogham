@@ -38,8 +38,9 @@ describe('the shared scenarios, on the stand-in', () => {
     expect(scenarios.length).toBeGreaterThan(0);
   });
 
+  // SHOW_UNMET=1 runs an unmet scenario as a plain test, so its real reason to fail can be read.
   for (const [says, scenario] of scenarios)
-    (scenario.unmet ? it.fails : it)(says, async () => {
+    (scenario.unmet && !import.meta.env.SHOW_UNMET ? it.fails : it)(says, async () => {
       await scenario.run(standIn());
     });
 });

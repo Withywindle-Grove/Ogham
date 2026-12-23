@@ -56,8 +56,44 @@ export function doorStateOf(route: { locked?: RouteLock }, recorded: DoorState |
   return route.locked ? 'locked' : 'stuck';
 }
 
-/** Whether the door lets the party through without asking: open, or spiked open. */
-export const doorLetsThrough = (state: DoorState) => state === 'open' || state === 'spiked';
+/** Whether the door lets the party through without asking: open, spiked open, or broken. */
+export const doorLetsThrough = (state: DoorState) => state === 'open' || state === 'spiked' || state === 'broken';
+
+/** A door's state as the new Scene has it (SB21; #1791). Secret is not one: it is a way the pack hides (`doorTies.ts`). */
+export type DoorIs = Exclude<DoorState, 'spiked'>;
+
+/** A door's state now: what is recorded (an old `spiked` was spiked open: it is open), else open when Move on let a party
+ *  through its lock, else as the pack has it: locked, stuck, or open where it says nothing (pts-19). `route`: none for a
+ *  door that no way of the pack names. The database's `private.door_now` says the same. */
+export function doorIs(route: { locked?: RouteLock; stuck?: boolean } | null, recorded: DoorState | null, letThrough: boolean): DoorIs {
+  if (recorded) return recorded === 'spiked' ? 'open' : recorded;
+  if (letThrough) return 'open';
+  return route?.locked ? 'locked' : route?.stuck ? 'stuck' : 'open';
+}
+
+/** Whether the marker and the light pass a door, and what players see of it: open, or shut (pts-24). */
+export const doorStandsOpen = (state: DoorIs) => state === 'open' || state === 'broken';
+
+/** One change the GM may make to a door, and the state it gives. */
+export interface DoorChange {
+  id: 'lock' | 'stick' | 'block' | 'force' | 'unlock' | 'break' | 'unblock';
+  to: DoorIs;
+}
+
+/** What each state may change to (SB21's table), in its order; `public.set_door_state` refuses any other. */
+const CHANGES: Record<Exclude<DoorIs, 'blocked'>, readonly DoorChange[]> = {
+  open: [{ id: 'lock', to: 'locked' }, { id: 'stick', to: 'stuck' }, { id: 'block', to: 'blocked' }],
+  stuck: [{ id: 'force', to: 'broken' }, { id: 'block', to: 'blocked' }],
+  locked: [{ id: 'unlock', to: 'open' }, { id: 'break', to: 'broken' }, { id: 'block', to: 'blocked' }],
+  broken: [{ id: 'block', to: 'blocked' }],
+};
+
+/** The changes a door offers now. `under`: the state under its block, which Unblock gives back. A door with no lock in the
+ *  pack has no Lock; whether someone carries the key is asked at the tap (pts-17). */
+export function doorChanges(state: DoorIs, { hasLock, under }: { hasLock: boolean; under: DoorState | null }): DoorChange[] {
+  if (state === 'blocked') return [{ id: 'unblock', to: doorIs(null, under, false) }];
+  return CHANGES[state].filter((c) => c.id !== 'lock' || hasLock);
+}
 
 const isDoorState = (value: unknown): value is DoorState => typeof value === 'string' && (DOOR_STATES as readonly string[]).includes(value);
 
@@ -73,7 +109,7 @@ export async function loadDoorStates(db: Db, campaignId: string, packId: string)
   return out;
 }
 
-const TITLES: Record<DoorState, string> = { stuck: 'A stuck door', locked: 'A locked door', open: 'An open door', spiked: 'A door spiked open' };
+const TITLES: Record<DoorState, string> = { stuck: 'A stuck door', locked: 'A locked door', open: 'An open door', spiked: 'A door spiked open', blocked: 'A blocked door', broken: 'A broken door' };
 const VERBS: Record<DoorActionId, string> = { listen: 'Hears', force: 'Opens', 'pick-lock': 'Opens', spike: 'Holds' };
 
 /** The door pop-up's words (frame 82-8). The door's and places' names are the pack's; the rest the app's. */

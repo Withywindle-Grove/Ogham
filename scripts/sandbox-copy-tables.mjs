@@ -79,6 +79,9 @@ export const COPY_TABLES = [
   'level_grid_views',
   'way_reveals',
   'door_states',
+  // M11 of the Scene build (#1791): which door of a level is which way, and the doors and rooms each group saw.
+  'level_door_ties',
+  'group_sights',
   'turn_states',
   'knowledge_shares',
   'reminders',

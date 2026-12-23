@@ -13,6 +13,7 @@ import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { COULD_NOT_UNDO, findLatestChange, undoChange, type ChangeTarget } from '../core/undo.ts';
+import { loadBigMapLevels } from '../modules/expedition/bigMap.ts';
 import { addLevelGrid } from '../modules/expedition/dungeonMaps.ts';
 import { levelFileGrid, levelFileLines, loadLevelFile, type LevelFile, type LevelFileGrid } from '../modules/expedition/levelFile.ts';
 import { NOT_A_MAP_FILE, readVtt, tooLargeWords, UNREADABLE_MAP_PICTURE } from '../modules/expedition/vttReader.ts';
@@ -29,6 +30,7 @@ import { MAP_SIZE, MAX_INPUT_BYTES, PhotoError, shrinkMap } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS, tiePackMap } from './packMapTie.ts';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
+import { sendLevelDoors } from './useLevelDoors.ts';
 
 /** How long the place page waits for the pack's map to be tied before it offers "+ Map" (a hung fetch). */
 export const TIE_WAIT_MS = 20_000;
@@ -485,7 +487,7 @@ export async function keepLevelFile(
   db: Db,
   user: CurrentUser,
   campaignId: string,
-  place: Pick<Place, 'id' | 'name' | 'version'>,
+  place: Pick<Place, 'id' | 'name' | 'version' | 'pack'>,
   title: string,
   shownAssetId: string | null,
   picked: Extract<PickedLevelFile, { kind: 'map' | 'picture' }>,
@@ -516,6 +518,9 @@ export async function keepLevelFile(
     const kept = await runCommand(registry, db, user, addLevelGrid, { campaignId, placeId: place.id, assetId: added.value, ...picked.grid });
     if (!kept.ok) return { ok: false, message: kept.message, done };
     done.grid = kept.target ?? null;
+    // Its doors go with it (#1791); one that doesn't go is sent again when the GM stands on the level or opens its map.
+    const dungeon = await loadBigMapLevels(db, campaignId, place);
+    if (dungeon && dungeon !== 'none') await sendLevelDoors(db, user, campaignId, dungeon);
   }
   return { ok: true, done };
 }
