@@ -50,6 +50,24 @@ export async function takeTurn(campaignId: string, byMap: boolean): Promise<() =
   };
 }
 
+/** The grids of the dungeon whose place page or big map is open on this device: its pictures are made from there (#1961). */
+let onScreen: ReadonlySet<string> = new Set();
+const screenHears = new Set<() => void>();
+const setOnScreen = (grids: ReadonlySet<string>) => {
+  onScreen = grids;
+  for (const hear of screenHears) hear();
+};
+/** Says that these grids' dungeon is open on this device; gives back how to say that it has closed. */
+export function openOnScreen(gridIds: readonly string[]): () => void {
+  setOnScreen(new Set([...onScreen, ...gridIds]));
+  return () => setOnScreen(new Set([...onScreen].filter((id) => !gridIds.includes(id))));
+}
+export const gridsOnScreen = () => onScreen;
+export function onScreenChange(then: () => void): () => void {
+  screenHears.add(then);
+  return () => void screenHears.delete(then);
+}
+
 /** What this device last tried to show a group, kept past the screen that sent it (#1910). */
 export interface LastSend {
   cleared: readonly Square[];
@@ -75,6 +93,7 @@ export function lastSendsOf(campaignId: string): Map<string, LastSend> {
 /** Forgets what this device sent and whose turn it is; for tests. */
 export function forgetCopies() {
   turns.clear();
+  onScreen = new Set();
   lastSends.clear();
 }
 

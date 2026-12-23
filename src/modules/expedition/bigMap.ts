@@ -129,13 +129,8 @@ export async function loadDoorShape(db: Db, campaignId: string, packId: string):
   return error ? undefined : (data ?? null);
 }
 
-/**
- * The levels around a pack place: the levels (places with a `vtt` block) that share the place's level's parent, in the
- * pack's order (`inLevelOrder`). Null when it couldn't be read; 'none' when the place is on no level.
- */
-export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }): Promise<BigMapLevels | 'none' | null> {
-  if (!place.pack) return 'none';
-  const { packId } = place.pack;
+/** What `loadBigMapLevels` reads of a pack, the same for every dungeon in it. Null when it couldn't be read. */
+export async function loadDungeonPack(db: Db, campaignId: string, packId: string) {
   // First and alone (hard rule 5): read beside the pack, an update between the two would pass unseen.
   const shape = await loadDoorShape(db, campaignId, packId);
   if (shape === undefined) return null;
@@ -148,6 +143,20 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     loadFormatVersions(db, [packId]),
   ]);
   if (!locations || !wholeRoutes || !openRoutes || !reveals || !versions) return null;
+  return { packId, shape, locations, wholeRoutes, openRoutes, reveals, versions };
+}
+export type DungeonPack = NonNullable<Awaited<ReturnType<typeof loadDungeonPack>>>;
+
+/**
+ * The levels around a pack place: the levels (places with a `vtt` block) that share the place's level's parent, in the
+ * pack's order (`inLevelOrder`). Null when it couldn't be read; 'none' when the place is on no level.
+ * `kept`: its pack, read already for another dungeon of it.
+ */
+export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }, kept?: DungeonPack): Promise<BigMapLevels | 'none' | null> {
+  if (!place.pack) return 'none';
+  const pack = kept ?? (await loadDungeonPack(db, campaignId, place.pack.packId));
+  if (!pack) return null;
+  const { packId, shape, locations, wholeRoutes, openRoutes, reveals, versions } = pack;
   const now = idNow(locations);
   const entryId = now(place.pack.entryId) ?? '';
   const routes = keptAsHidden(wholeRoutes, openRoutes).map((route) => withEndsNow(route, now));

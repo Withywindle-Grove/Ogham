@@ -6,6 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadBigMapLevels, type BigMapLevels } from '../modules/expedition/bigMap.ts';
 import { loadTakeBacks, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { useLogVersion } from './campaignLog.tsx';
+import { openOnScreen } from './copySends.ts';
 import { HELD_RETRY_MS } from './HeldPictures.tsx';
 import { useSentDoors } from './useLevelDoors.ts';
 
@@ -53,6 +54,10 @@ export function useBigMapHere(db: Db, user: CurrentUser, campaignId: string, pla
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [db, campaignId, packKey, on, round, onReadAgain, logVersion]);
   const dungeon = on && here?.key === packKey ? here.dungeon : null;
+  // This dungeon's held pictures are the place page's, not the campaign's (`CampaignDoors`); while the next place of
+  // a pack is read, the one before it still is.
+  const gridIds = (on && place?.pack ? here?.dungeon : null)?.levels.flatMap((l) => (l.grid ? [l.grid.id] : [])).join(' ') ?? '';
+  useEffect(() => (gridIds ? openOnScreen(gridIds.split(' ')) : undefined), [gridIds]);
   const { sent } = useSentDoors(db, user, campaignId, dungeon);
   return { opens: !!dungeon?.levels[dungeon.at]?.grid, doorsSent: sent && dungeon && here ? { dungeon, asOf: here.asOf, readAt: here.readAt, onReadAgain } : null };
 }

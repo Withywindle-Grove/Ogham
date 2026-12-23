@@ -12,7 +12,7 @@
 //   * a take-back while a picture is made, or after it went, never leaves players the old one;
 //   * the big map and the page never make one at once; a page that goes sends nothing more;
 //   * a picture that can't be made waits for the next change, and the GM reads no word of any of it.
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
@@ -33,10 +33,11 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
-import { forgetCopies, TURN_MOST_MS } from './copySends.ts';
+import { forgetCopies, gridsOnScreen, TURN_MOST_MS } from './copySends.ts';
 import { GmPlacePage, type DungeonTurnParts } from './GmPlacePage.tsx';
 import { HELD_RETRY_MS } from './HeldPictures.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
+import { useBigMapHere } from './useBigMapHere.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -333,6 +334,30 @@ describe('a picture players can see is not made again', () => {
     await elsewhere(() => runCommand(registry, t.db, t.user, stepParty, { campaignId: t.campaign, group: 1, gridId: 'grid', path: [[8, 3]], explored: [] }));
     await settle();
     expect(made).toHaveLength(1);
+  });
+});
+
+describe('the page and the rest of the campaign (#1961)', () => {
+  it('says that its dungeon is open on this device, until it goes', async () => {
+    // Purpose: the campaign's own maker (CampaignDoors) leaves this dungeon's pictures to the page: two would each send.
+    const t = await table();
+    const { unmount } = page(t);
+    await waitFor(() => expect([...gridsOnScreen()]).toEqual(['grid']), { timeout: 4000 });
+    unmount();
+    expect([...gridsOnScreen()]).toEqual([]);
+  });
+
+  it('says so no more once the party stands in a place of no pack, on the same page', async () => {
+    // Purpose: nobody would make the pictures of the dungeon the party left. While a place of the pack is read, the
+    // dungeon before it still counts as open: most often it is the same one.
+    const t = await table();
+    const here = (packEntryId: string) => ({ pack: { packId: 'pack-gull', entryId: packEntryId } });
+    const { rerender } = renderHook(({ place }: { place: { pack: { packId: string; entryId: string } | null } }) => useBigMapHere(t.db, t.user, t.campaign, place, true), { initialProps: { place: here('gt-ground') as { pack: { packId: string; entryId: string } | null } } });
+    await waitFor(() => expect([...gridsOnScreen()]).toEqual(['grid']), { timeout: 4000 });
+    rerender({ place: here('gt') });
+    expect([...gridsOnScreen()]).toEqual(['grid']);
+    rerender({ place: { pack: null } });
+    expect([...gridsOnScreen()]).toEqual([]);
   });
 });
 

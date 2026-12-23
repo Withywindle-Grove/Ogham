@@ -49,7 +49,7 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // another group (the group's record is carried or put aside). `magicRow`: a magic item's row shown or hidden, or an Undo
 // of it (#1674); the GM's log alone has these lines. `pictures`: a creature's or a person's picture shown to a
 // group (#1673): the GM's show, hide or Undo; a player's put away; and for players, who get no line of a show, their
-// group's own signal, which Next turn never moves.
+// group's own signal, which Next turn never moves. `doors`: what a dungeon's doors are worked out from (#1961).
 const TABLE_VERSIONS = {
   xp: PARTY_XP_TABLES,
   level: new Set(LEVEL_TABLES),
@@ -59,9 +59,10 @@ const TABLE_VERSIONS = {
   bookRow: new Set(['place_row_shows', 'party_group_members']),
   magicRow: new Set(['magic_row_shows']),
   pictures: new Set(['picture_shows', 'picture_put_aways', 'party_group_members', 'group_place_signals']),
+  doors: new Set(['campaign_packs', 'packs', 'library_entries', 'library_entry_secrets', 'level_grids', 'way_reveals']),
 } as const;
 type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
-const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, votes: 0, bookRow: 0, magicRow: 0, pictures: 0 };
+const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, votes: 0, bookRow: 0, magicRow: 0, pictures: 0, doors: 0 };
 const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];
 
 /** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
@@ -163,7 +164,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
-      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, votes: v.votes + 1, bookRow: v.bookRow + 1, magicRow: v.magicRow + 1, pictures: v.pictures + 1 }));
+      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, votes: v.votes + 1, bookRow: v.bookRow + 1, magicRow: v.magicRow + 1, pictures: v.pictures + 1, doors: v.doors + 1 }));
     };
     const stop = listenAcrossReturns(listen, back);
     return () => {
@@ -206,6 +207,11 @@ export function useMagicRowVersion(): number {
 /** Goes up by one after a picture shown to a group, hidden or put away (from any device), or on coming back to the page. */
 export function usePicturesVersion(): number {
   return useHeldWhileHidden(useContext(Context)?.tableVersions.pictures ?? 0);
+}
+
+/** Goes up by one after a log line about what a dungeon's doors are worked out from (`TABLE_VERSIONS.doors`), or on coming back. */
+export function useDoorsVersion(): number {
+  return useContext(Context)?.tableVersions.doors ?? 0;
 }
 
 /**
