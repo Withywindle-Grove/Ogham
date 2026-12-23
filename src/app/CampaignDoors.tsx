@@ -125,7 +125,8 @@ export function CampaignDoors({ db, user, campaignId }: { db: Db; user: CurrentU
   // Apart: a picture that never goes must not put off the doors, which players wait for (hard rule 5).
   const doors = useRetry(again);
   const pictures = useRetry(again);
-  /** The grids whose picture failed last time: they come after the others, or one that hangs would take every turn. */
+  /** The grids whose picture failed, the longest ago first: they come after the others and in this order, or one that
+   *  hangs would take every turn. */
   const lastFailed = useRef(new Set<string>());
   const begunFor = useRef<number | null>(null);
   const latest = useRef(user);
@@ -153,7 +154,8 @@ export function CampaignDoors({ db, user, campaignId }: { db: Db; user: CurrentU
       // Without its doors a level's picture would be held back again.
       const wait = levels.filter((l) => grids.has(l.gridId) && !failed.has(l.gridId));
       if (wait.length === 0) pictures.afresh();
-      const late = (l: DoorLevel) => Number(lastFailed.current.has(l.gridId));
+      const order = [...lastFailed.current];
+      const late = (l: DoorLevel) => order.indexOf(l.gridId);
       setHeld(wait.sort((a, b) => late(a) - late(b)));
     };
     void run();
@@ -164,9 +166,10 @@ export function CampaignDoors({ db, user, campaignId }: { db: Db; user: CurrentU
   const onEnd = useCallback(
     (gridIds: readonly string[], made: boolean) => {
       setHeld((now) => now.filter((l) => !gridIds.includes(l.gridId)));
-      for (const id of gridIds)
-        if (made) lastFailed.current.delete(id);
-        else lastFailed.current.add(id);
+      for (const id of gridIds) {
+        lastFailed.current.delete(id);
+        if (!made) lastFailed.current.add(id);
+      }
       if (!made) pictures.failed();
     },
     [pictures],

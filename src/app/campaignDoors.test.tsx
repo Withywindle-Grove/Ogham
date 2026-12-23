@@ -316,6 +316,31 @@ describe('the held pictures of every dungeon (#1961)', () => {
     // Half a minute at a time: the screen changes only at the end of each.
     for (let half = 0; half < 20; half += 1) await act(() => vi.advanceTimersByTimeAsync(TURN_MOST_MS / 2));
     expect(shownCopies()).toEqual(['gt-cellar', 'gt-ground']);
+    expect(mills).toBeGreaterThan(1);
+  });
+
+  it('makes one that failed once, beside one that never ends, while the campaign changes', async () => {
+    // Purpose: of two that failed, the one that failed longest ago goes first. In the database's order the mill, which
+    // hangs, would take the turn back at each change, and the tower would never be made.
+    const t = await table();
+    heldCopies(t);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const paint = painter.paint;
+    const asked = { mill: 0, tower: 0 };
+    painter.paint = (unfound, grid) => {
+      if (grid === 'grid-em-floor') return new Promise(() => void (asked.mill += 1));
+      asked.tower += 1;
+      return asked.tower <= 2 ? Promise.resolve(null) : paint(unfound, grid);
+    };
+    open(t);
+    await waitFor(() => expect(asked.mill).toBe(1), { timeout: 5000 });
+    for (let minute = 1; minute <= 20; minute += 1) {
+      await act(() => vi.advanceTimersByTimeAsync(TURN_MOST_MS));
+      // A change the doors come from, or a return to the app, each minute.
+      await act(async () => void (await world.db.from('campaign_packs').update({ priority: minute + 1 }).eq('campaign_id', t.campaign).select('id')));
+    }
+    expect(asked.mill).toBeGreaterThan(1);
+    expect(shownCopies()).toEqual(['gt-cellar', 'gt-ground']);
   });
 
   it('does not read for ever where a send of this device hangs', async () => {
