@@ -74,7 +74,8 @@ for (const size of SIZES) {
       });
 
       // Purpose 5 (#1785, pts-22): the whole level leaves the cistern behind the unfound secret door dark, on the GM's
-      // map and in the Players' view; the row then says shown.
+      // map and in the Players' view; the row then says shown. This page makes no players' copy, so the view falls back
+      // to the dark here; with a copy it shows the map's own rock (#1816, playersCopyRock.spec.ts).
       test('1785: the whole level without the room behind a secret door', async ({ page }) => {
         await open(page, 'bigMap=plain');
         const map = page.getByRole('dialog').first();

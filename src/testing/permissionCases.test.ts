@@ -121,6 +121,7 @@ const world: CaseWorld = {
   freshLevelGrid: async () => ({ campaignId, gridId: 'grid-fresh', viewAssetId: 'asset-view-fresh' }),
   freshMarker: async () => ({ campaignId, gridId: 'grid-fresh' }),
   freshNight: async () => ({ campaignId, nightId: 'night-fresh', group: 1 }),
+  freshPlaceRule: async () => ({ campaignId, group: 1, placeId: 'place-fresh', entryId: 'the-reed-inn', ruleId: 'slick-piles' }),
   freshGridReveal: async () => ({ campaignId, revealId: 'reveal-grid-fresh' }),
   freshCallerGrid: async () => ({ caller: character('actor-caller', 'playerA', 'approved'), other: character('actor-other', 'playerB', 'approved'), gridId: 'grid-caller' }),
   freshHiddenWay: async () => ({ packId: 'pack-fresh', route: 'bolt-hole-way' }),

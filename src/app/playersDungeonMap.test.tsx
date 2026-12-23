@@ -95,6 +95,29 @@ describe("the players' map (82-6, stories 28-32)", () => {
     expect(within(map).getByRole('img', { name: 'The party’s marker' })).toBeTruthy();
   });
 
+  it('draws nothing dark over a level shown whole, and nothing dark tells of a room left out', async () => {
+    // Purpose (#1816; hard rule 5): the player's device is sent no squares of a found map, and must not take that for
+    // "all of it dark": the copy holds all that is shown. The card and the map open that copy, never the original.
+    const { w, db, campaign, copyOf } = await world();
+    w.tables.grid_reveals.push({ id: 'whole', campaign_id: campaign, grid_id: 'grid-ground', label: null, squares: [[0, 0]], whole: true, hidden: false, undone: false, version: 1, created_at: '2026-12-23T10:00:00.000Z' });
+    const dungeon = (await loadPlayersDungeons(db, campaign))!.get(1)!;
+    expect(dungeon.levels[dungeon.at]!.level).toMatchObject({ found: true, squares: [], walls: [] });
+    render(<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} label="The map" who="The party" where={null} />);
+    const card = await screen.findByRole('button', { name: /show the map whole/ });
+    const cardSrc = card.querySelector('img')!.getAttribute('src');
+    await userEvent.click(card);
+    const map = await screen.findByRole('dialog', { name: /Level 1/ });
+    const img = await within(map).findByAltText('Level 1, the map');
+    for (const src of [cardSrc, img.getAttribute('src')]) {
+      expect(src).toContain(copyOf('ground'));
+      expect(src).not.toContain('asset-ground');
+    }
+    act(() => {
+      fireEvent.load(img);
+    });
+    expect(map.querySelector('.big-map__dim--dark')?.getAttribute('d')).toBe('');
+  });
+
   it('keeps the card with its frame waiting while the copy is held back after a take-back', async () => {
     // Purpose: HO-1: while the database holds the level's copy back (a take-back made it `gm`), the players' card
     // stays, with no picture and no link asked for, until the GM's device sends it again.

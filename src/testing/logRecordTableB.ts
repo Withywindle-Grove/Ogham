@@ -149,6 +149,19 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('night.rested', 'character_rests', 'rest-wren', { rested_at: null }, { rested_at: 33000 })),
   row('night.slept', sam, 'The party rested until morning. Wren: Bird friend back.',
     event('night.slept', 'character_play', 'actor-wren', { uses_spent: { 'Bird friend': 1 } }, { uses_spent: {} })),
+  // Who a place's rule caught (M14 of the Scene build, #1911): Priya, the GM, reads the rule and what it did; Sam reads the
+  // people's own lines, which name no rule.
+  row('rule.hit', priya, 'The slick ledge (The Bell Cellar) caught Moss and Wren. Moss has Soaked. Wren lost 5 HP (3 of it bonus HP) and has Soaked.',
+    event('character.harmed', 'actors', 'actor-wren', { hp_current: 6, bonus_hp: 3 }, { hp_current: 4, bonus_hp: null }),
+    event('character.harmed', 'character_statuses', 'status-soaked-wren', null, { actor_id: 'actor-wren', name: 'Soaked', stacks: 1 }),
+    event('character.harmed', 'character_statuses', 'status-soaked-moss', null, { actor_id: 'actor-moss', name: 'Soaked', stacks: 1 }),
+    event('rule.hit', 'rule_hits', 'hit-1', null, {
+      group_number: 1, rule_name: 'The slick ledge', place_name: 'The Bell Cellar', condition: { id: 'soaked', name: 'Soaked' },
+      hits: [{ actor: 'actor-wren', name: 'Wren', damage: 5 }, { actor: 'actor-moss', name: 'Moss', damage: 0 }],
+    })),
+  row('character.harmed', sam, 'Moss has Weary again (×2). Wren lost 2 HP.',
+    event('character.harmed', 'actors', 'actor-wren', { hp_current: 6 }, { hp_current: 4 }),
+    event('character.harmed', 'character_statuses', 'status-1', { stacks: 1 }, { stacks: 2 })),
   row('rest.call', priya, 'Sam called a rest for Moss’ group.',
     event('rest.call', 'character_rests', 'rest-moss', { called_by: null }, { called_by: 'actor-moss' }, bySam)),
   row('rest.answer', priya, 'Sam answered Push on for Wren.',

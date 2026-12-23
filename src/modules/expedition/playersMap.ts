@@ -4,17 +4,20 @@
 //     level with a grid; whether each is shown now (a live reveal of the same squares); the whole
 //     level leaves out what only an unfound secret door leads to (#1785, pts-22; `levelReach.ts`);
 //   * the squares the players' copy of a level's picture keeps clear (sb-1): every square a group explored, and every
-//     square revealed; the rest is painted dark on the GM's device (`paintMask`) and the copy uploaded; a secret door
+//     square revealed; the rest is painted dark on the GM's device (`copyMask.ts`) and the copy uploaded; a secret door
 //     not found yet is painted over with the wall beside it, so a mark the picture prints there never shows (#1593);
+//     on a level shown whole, what is left out is painted with the map's own rock, not dark (#1816, `rockCover.ts`);
 //   * the players' levels (DM6): the levels they know that have a copy, named by the copy, and where their marker is.
 // Every example is invented ("The Gull Tower").
 import type { Db } from '../../core/supabase.ts';
-import { dimRuns, type BigMapLevel, type BigMapLevels, type DimRun, type GridMoveRow } from './bigMap.ts';
+import { dimRuns, type BigMapLevel, type BigMapLevels, type GridMoveRow } from './bigMap.ts';
+import { copyScale, paintMask } from './copyMask.ts';
 import { loadLevelForPlayers, loadLevelsForPlayers, type PlayersLevel, type Square } from './dungeonMaps.ts';
 import type { LevelRoom } from './levelMap.ts';
 import { openSquares, REVEAL_MOST_SQUARES } from './levelReach.ts';
 import type { MapKeyRow } from './mapKey.ts';
 import { loadPlayersPlaceCards } from './placeKnowledge.ts';
+import { paintRock, rockCover, smallPicture } from './rockCover.ts';
 import { paintWalls, type PatchGrid } from './wallPatches.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -81,17 +84,20 @@ export interface RevealRow {
   gridId: string;
   label: string | null;
   squares: Square[];
+  /** The whole level, a found map (#1816): players are told nothing of the squares it leaves out. */
+  whole?: boolean;
 }
 
 /** The campaign's live reveals (the GM's read), oldest first. Null when they couldn't be read. */
 export async function loadLiveReveals(db: Db, campaignId: string): Promise<RevealRow[] | null> {
-  const { data, error } = await db.from('grid_reveals').select('id, grid_id, label, squares, hidden, undone, created_at').eq('campaign_id', campaignId).eq('hidden', false).eq('undone', false).order('created_at');
+  const { data, error } = await db.from('grid_reveals').select('id, grid_id, label, squares, whole, hidden, undone, created_at').eq('campaign_id', campaignId).eq('hidden', false).eq('undone', false).order('created_at');
   if (error) return null;
   return (data ?? []).filter(isRecord).map((r) => ({
     id: String(r.id),
     gridId: String(r.grid_id),
     label: typeof r.label === 'string' && r.label ? r.label : null,
     squares: squaresOf(r.squares),
+    whole: r.whole === true,
   }));
 }
 
@@ -125,7 +131,8 @@ export interface RevealChoice {
  * Reveal's rows for the level shown (82-4): its rooms by number (the key's names), the whole level, then each other
  * level with a grid (another level). A room is shown while a live reveal of the same squares is. A whole level sends
  * the squares `openSquares` gives (#1785); every live reveal of its grid that is no room's outline is the level's, so
- * one made before a secret door was found still says shown (in part) and is still hidden by Hide again.
+ * one made before a secret door was found still says shown (in part) and is still hidden by Hide again. So does one
+ * made before the whole level was a found map (#1816): showing it again tells players nothing of what it leaves out.
  * Pure.
  */
 export function revealChoices(
@@ -143,7 +150,7 @@ export function revealChoices(
   const here = reveals.filter((r) => r.gridId === gridId);
   const rooms: RevealChoice[] = level.rooms.map((room) => {
     const squares = roomSquares(room);
-    const shown = here.filter((r) => sameSquares(r.squares, squares));
+    const shown = here.filter((r) => !r.whole && sameSquares(r.squares, squares));
     return {
       id: `room:${room.key}`,
       kind: 'room',
@@ -160,7 +167,7 @@ export function revealChoices(
   const whole = (l: BigMapLevel, note: string): RevealChoice => {
     const squares = openSquares(dungeon, levels.indexOf(l), moves);
     const outlines = l.rooms.map(roomSquares);
-    const shown = reveals.filter((r) => r.gridId === l.grid!.id && (sameSquares(r.squares, squares) || !outlines.some((o) => sameSquares(r.squares, o))));
+    const shown = reveals.filter((r) => r.gridId === l.grid!.id && (r.whole || sameSquares(r.squares, squares) || !outlines.some((o) => sameSquares(r.squares, o))));
     const seen = new Set(shown.flatMap((r) => r.squares).map(squareKey));
     return {
       id: `level:${l.grid!.id}`,
@@ -171,7 +178,7 @@ export function revealChoices(
       gridId: l.grid!.id,
       squares,
       shown,
-      more: shown.length === 0 || squares.some((s) => !seen.has(squareKey(s))),
+      more: !shown.some((r) => r.whole) || squares.some((s) => !seen.has(squareKey(s))),
       why: squares.length === 0 ? REVEAL_WORDS.noWayIn(l.name) : squares.length > REVEAL_MOST_SQUARES ? REVEAL_WORDS.tooLarge(l.name) : null,
     };
   };
@@ -191,6 +198,14 @@ export function copyCleared(moves: readonly GridMoveRow[], reveals: readonly Rev
   for (const m of moves) if (!m.undone && m.grid_id === gridId && (group === undefined || m.group_number === group)) for (const s of m.explored) seen.set(squareKey(s), s);
   for (const r of reveals) if (r.gridId === gridId) for (const s of r.squares) seen.set(squareKey(s), s);
   return [...seen.values()];
+}
+
+/**
+ * The squares of a level's rooms while it is shown whole (#1816), which its players' copy never takes for rock; null
+ * while it isn't: what players don't see is then dark. Pure.
+ */
+export function wholeRooms(reveals: readonly RevealRow[], gridId: string, rooms: readonly Pick<LevelRoom, 'squares'>[]): Square[] | null {
+  return reveals.some((r) => r.gridId === gridId && r.whole) ? rooms.flatMap(roomSquares) : null;
 }
 
 /**
@@ -239,53 +254,23 @@ export function copyShrank(before: readonly Square[], now: readonly Square[]): b
 }
 
 /**
- * The copy's key: the same squares clear and the same secret doors not found give the same key, so a copy is sent only
- * when it changes. Pure.
+ * The copy's key: the same squares clear, the same secret doors not found and the level shown whole or not give the
+ * same key, so a copy is sent only when it changes. Pure.
  */
-export function copyKey(cleared: readonly Square[], width: number, height: number, unfound: ReadonlySet<number>): string {
+export function copyKey(cleared: readonly Square[], width: number, height: number, unfound: ReadonlySet<number>, whole = false): string {
   const doors = unfound.size > 0 ? `:doors ${[...unfound].sort((a, b) => a - b).join(';')}` : '';
-  return `${width}x${height}:${cleared.map(squareKey).sort().join(';')}${doors}`;
+  return `${width}x${height}:${cleared.map(squareKey).sort().join(';')}${doors}${whole ? ':whole' : ''}`;
 }
 
 /** Whether a secret door that was found is not found any more: sent at once, as a square taken back is. Pure. */
 export const doorsTakenBack = (before: ReadonlySet<number>, now: ReadonlySet<number>): boolean => [...now].some((door) => !before.has(door));
 
-/** The part of a canvas the mask paints on. */
-export interface MaskPainter {
-  fillStyle: string | CanvasGradient | CanvasPattern;
-  fillRect(x: number, y: number, w: number, h: number): void;
-}
-
-/**
- * A square's size in the copy's picture, each way (review of PR 972, finding 4a): the grid keeps a whole number of
- * pixels a square, rounded when the picture was made smaller, so across a wide map the rounding adds up. When the
- * picture spans the grid's squares (to the nearest square) a square is the picture's size over the squares; a picture
- * wider than its grid keeps the grid's own size. Pure.
- */
-export function copyScale(image: { width: number; height: number }, grid: { width: number; height: number; pixels: number }): { x: number; y: number } {
-  const along = (size: number, squares: number) => (Math.round(size / grid.pixels) === squares ? size / squares : grid.pixels);
-  return { x: along(image.width, grid.width), y: along(image.height, grid.height) };
-}
-
-/**
- * Paints every dark run over the picture in the fog's colour, at `scale` pixels a square (a number for both ways),
- * each run rounded outward to whole pixels: a pixel a dark square touches is dark. Pure but for the painter.
- */
-export function paintMask(painter: MaskPainter, runs: readonly DimRun[], scale: number | { x: number; y: number }, fill: string): void {
-  const { x: sx, y: sy } = typeof scale === 'number' ? { x: scale, y: scale } : scale;
-  painter.fillStyle = fill;
-  for (const r of runs) {
-    const x0 = Math.floor(r.x * sx);
-    const y0 = Math.floor(r.y * sy);
-    painter.fillRect(x0, y0, Math.ceil((r.x + r.length) * sx) - x0, Math.ceil((r.y + 1) * sy) - y0);
-  }
-}
-
 /**
  * The players' copy (sb-1): the level's picture with every secret door in `unfound` (indexes of the grid's doors) painted over with wall (#1593) and
- * every square neither explored nor revealed painted dark, as a PNG. Made on the GM's device (a canvas); null when the picture can't be read or painted.
+ * every square neither explored nor revealed painted dark, as a PNG. With `rooms` (the level shown whole, `wholeRooms`)
+ * those squares are painted with the map's own rock (#1816), and dark only where the map has no open rock. Made on the GM's device (a canvas); null when the picture can't be read or painted.
  */
-export async function makePlayersCopy(picture: Blob, grid: PatchGrid & { pixels: number }, cleared: readonly Square[], fill: string, unfound: ReadonlySet<number>): Promise<Blob | null> {
+export async function makePlayersCopy(picture: Blob, grid: PatchGrid & { pixels: number }, cleared: readonly Square[], fill: string, unfound: ReadonlySet<number>, rooms: readonly Square[] | null = null): Promise<Blob | null> {
   if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') return null;
   try {
     const image = await createImageBitmap(picture);
@@ -303,7 +288,10 @@ export async function makePlayersCopy(picture: Blob, grid: PatchGrid & { pixels:
     context.fillStyle = fill;
     if (image.width > gridWidth) context.fillRect(gridWidth, 0, image.width - gridWidth, image.height);
     if (image.height > gridHeight) context.fillRect(0, gridHeight, image.width, image.height - gridHeight);
-    paintMask(context, dimRuns(grid.width, grid.height, cleared), scale, fill);
+    const small = rooms && smallPicture(image, scale, grid);
+    const rock = rooms && small ? rockCover(grid, cleared, rooms, small) : null;
+    if (rock) paintRock(context, image, rock, scale);
+    else paintMask(context, dimRuns(grid.width, grid.height, cleared), scale, fill);
     image.close?.();
     return await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
   } catch {
@@ -380,5 +368,6 @@ export async function readPlayersDungeons(db: Db, campaignId: string, group?: nu
   return { dungeons: out, knows };
 }
 
-/** A level's read as a key: a new key when what players see of it changes (the copy is fetched again). Pure. */
-export const playersReadKey = (level: PlayersLevel) => `${level.viewAssetId ?? ''}|${level.squares.map(squareKey).sort().join(';')}`;
+/** A level's read as a key: a new key when what players see of it changes (the copy is fetched again); a found map sends
+ *  no squares, so the time they last saw new ground is in it (#1816). Pure. */
+export const playersReadKey = (level: PlayersLevel) => `${level.viewAssetId ?? ''}|${level.found ? 'found' : ''}|${level.fresh ?? ''}|${level.squares.map(squareKey).sort().join(';')}`;

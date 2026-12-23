@@ -62,7 +62,7 @@ export function RevealTool({
     const named: string[] = [];
     const runs = choices.flatMap((c) =>
       kind === 'reveal'
-        ? [{ c, run: () => runCommand(registry, db, user, revealGrid, { campaignId, gridId: c.gridId, label: c.label, squares: c.squares }) }]
+        ? [{ c, run: () => runCommand(registry, db, user, revealGrid, { campaignId, gridId: c.gridId, label: c.label, squares: c.squares, whole: c.kind === 'level' }) }]
         : c.shown.map((r) => ({ c, run: () => runCommand(registry, db, user, hideGridReveal, { campaignId, revealId: r.id }) })),
     );
     for (const { c, run } of runs) {
