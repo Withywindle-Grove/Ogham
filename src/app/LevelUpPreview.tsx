@@ -38,7 +38,7 @@ import { Embers } from '../ui/Embers.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useRefusal } from '../ui/refusal.tsx';
 import { loadLevelTaking, NO_TAKING, type LevelTaking } from '../modules/characters/levelTaking.ts';
-import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, traitFields } from './levelUpConfirm.ts';
+import { hpChangeWords, hpGainOf, levelConfirmOf, levelGains, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, traitFields } from './levelUpConfirm.ts';
 import { campaignChoices } from './weaponSetup.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
@@ -333,7 +333,7 @@ export function LevelUpPreview({
   if (!built || to === undefined || !read || moved) return null;
   const earlier = read.undoneFor(to);
   const next = () => (step + 1 < levels.length ? setStep(step + 1) : onClose());
-  // Confirm (lu-26): one request; the sheet closes, so its toast with Undo stays (lu-32; 92-9; #1406), and an Undo
+  // Confirm (lu-26): one writing request (`sendWithGarb`); the sheet closes, so its toast with Undo stays (lu-32; 92-9; #1406), and an Undo
   // refused later keeps its error toast (92-10). Refused, the sheet stays and the reason goes to Confirm's pop-up.
   const take = taking
     ? async (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => {
@@ -341,9 +341,9 @@ export function LevelUpPreview({
         const gains = levelGains(preview, made);
         const steps = traitSteps([...(taking.fieldDefs ?? [])], traitListsOf(setting.all), { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', character.raceRef), choices: campaignChoices(setting) });
         const figures = traitFields(steps, character.fields, picks.traits);
-        const garb = levelGarbOf(preview, setting.items ?? []);
-        const input = levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures, garb, left: { ...foot, needsMet: taking.needsMet } });
-        const done = await runCommand(registry, taking.db, taking.user, confirmLevel, input);
+        const done = await sendWithGarb(preview, setting.items ?? [], (garb) =>
+          runCommand(registry, taking.db, taking.user, confirmLevel, levelConfirmOf({ who: taking.who, preview, picks, gains, trainingId: read.trainingFor(to)?.id ?? null, figures, garb, left: { ...foot, needsMet: taking.needsMet } })),
+        );
         // Refused (lu-25): the sheet stays, and the reason is said from Confirm (92-8; #1406).
         if (!done.ok) return done.message;
         taking.onTaken?.(to);
