@@ -1,0 +1,86 @@
+[
+  {
+    "id": "ground",
+    "name": "The ground floor",
+    "squareFeet": 8,
+    "columns": 24,
+    "rows": 22,
+    "rooms": [
+      { "key": "1", "squares": [[9, 18, 14, 21]] },
+      { "key": "2", "squares": [[7, 10, 16, 18]] },
+      { "key": "3", "squares": [[2, 10, 7, 18]], "label": [5.5, 13] },
+      { "key": "4", "squares": [[16, 11, 21, 15]] },
+      { "key": "5", "squares": [[16, 15, 21, 20]] },
+      { "key": "6", "squares": [[2, 2, 7, 7]], "shape": "round" },
+      { "key": "7", "squares": [[9, 2, 15, 7]] },
+      { "key": "8", "squares": [[17, 2, 22, 7]] }
+    ],
+    "corridors": [[4, 7, 20, 8], [11, 8, 12, 10], [21, 12, 23, 13], [22, 13, 23, 19]],
+    "doors": [
+      { "x": 11.5, "y": 21 },
+      { "x": 11.5, "y": 18 },
+      { "x": 7, "y": 14.5 },
+      { "x": 16, "y": 12.5 },
+      { "x": 16, "y": 16.5 },
+      { "x": 11.5, "y": 10, "opening": true },
+      { "x": 4.5, "y": 7 },
+      { "x": 11.5, "y": 7 },
+      { "x": 18.5, "y": 7 },
+      { "x": 21, "y": 12.5, "secret": true }
+    ],
+    "stairs": [
+      { "squares": [6, 16, 7, 18], "down": "south" },
+      { "squares": [22, 17, 23, 19], "down": "south" }
+    ],
+    "features": [
+      { "kind": "pillar", "at": [9, 12], "seen": true },
+      { "kind": "pillar", "at": [14, 12], "seen": true },
+      { "kind": "pillar", "at": [9, 16], "seen": true },
+      { "kind": "pillar", "at": [14, 16], "seen": true },
+      { "kind": "water", "squares": [2, 10, 4, 18], "seen": true }
+    ]
+  },
+  {
+    "id": "cellar",
+    "name": "The cellar",
+    "squareFeet": 8,
+    "columns": 24,
+    "rows": 22,
+    "rooms": [
+      { "key": "9", "squares": [[5, 16, 11, 20]] },
+      { "key": "10", "squares": [[13, 15, 19, 20]], "label": [16, 17] },
+      { "key": "11", "squares": [[6, 8, 10, 14]], "label": [8, 9] },
+      { "key": "12", "squares": [[1, 5, 4, 12], [4, 7, 6, 11]], "shape": "cave" },
+      { "key": "13", "squares": [[12, 6, 18, 12]] },
+      { "key": "14", "squares": [[19, 14, 23, 20]], "label": [21, 15.5] },
+      { "key": "15", "squares": [[12, 1, 20, 4]] }
+    ],
+    "corridors": [[11, 17, 13, 18], [7, 14, 8, 16], [10, 10, 12, 11], [15, 12, 16, 15], [15, 4, 16, 6]],
+    "doors": [
+      { "x": 11, "y": 17.5 },
+      { "x": 13, "y": 17.5 },
+      { "x": 7.5, "y": 16 },
+      { "x": 7.5, "y": 14, "opening": true },
+      { "x": 6, "y": 9.5, "opening": true },
+      { "x": 10, "y": 10.5 },
+      { "x": 12, "y": 10.5, "opening": true },
+      { "x": 15.5, "y": 12 },
+      { "x": 15.5, "y": 15 },
+      { "x": 15.5, "y": 6, "opening": true },
+      { "x": 15.5, "y": 4 },
+      { "x": 19, "y": 17.5, "secret": true }
+    ],
+    "stairs": [
+      { "squares": [6, 16, 7, 18], "down": "south" },
+      { "squares": [22, 17, 23, 19], "down": "south" }
+    ],
+    "features": [
+      { "kind": "water", "squares": [13.5, 18.5, 15.5, 19.5], "seen": true },
+      { "kind": "water", "squares": [16.5, 18.5, 18.5, 19.5], "seen": true },
+      { "kind": "water", "squares": [1, 10, 3, 12], "seen": true },
+      { "kind": "pit", "squares": [7, 11, 9, 13] },
+      { "kind": "pillar", "at": [14, 8], "seen": true },
+      { "kind": "pillar", "at": [16, 8], "seen": true }
+    ]
+  }
+]

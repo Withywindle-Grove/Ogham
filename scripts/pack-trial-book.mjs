@@ -16,9 +16,13 @@ const SOURCE = join(BOOK_DIR, 'source');
 
 /** The whole book as one HTML page; its links are read from the source's folder. */
 function bookHtml() {
-  const parts = readdirSync(SOURCE).filter((name) => name.endsWith('.html')).sort();
+  const files = readdirSync(SOURCE).sort();
+  const parts = files.filter((name) => name.endsWith('.html'));
+  // A page opened from a file can't fetch another file, so each *.json is put in the page, under its name.
+  const data = files.filter((name) => name.endsWith('.json')).map((name) => `<script type="application/json" id="${name.slice(0, -5)}">${readFileSync(join(SOURCE, name), 'utf8')}</script>`);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mire Rules</title>
 <base href="${pathToFileURL(SOURCE).href}/"><link rel="stylesheet" href="book.css"></head><body>
+${data.join('\n')}
 ${parts.map((name) => readFileSync(join(SOURCE, name), 'utf8')).join('\n')}</body></html>`;
 }
 
