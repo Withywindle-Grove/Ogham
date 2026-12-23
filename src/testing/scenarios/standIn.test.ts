@@ -38,9 +38,10 @@ describe('the shared scenarios, on the stand-in', () => {
     expect(scenarios.length).toBeGreaterThan(0);
   });
 
-  it.each(scenarios)('%s', async (_says, scenario) => {
-    await scenario.run(standIn());
-  });
+  for (const [says, scenario] of scenarios)
+    (scenario.unmet ? it.fails : it)(says, async () => {
+      await scenario.run(standIn());
+    });
 });
 
 describe("the scenarios' builder and fixture, on the stand-in", () => {

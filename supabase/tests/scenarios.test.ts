@@ -52,9 +52,10 @@ describe('the shared scenarios, on the real database', () => {
     expect(scenarios.length).toBeGreaterThan(0);
   });
 
-  it.each(scenarios)('%s', async (_says, scenario) => {
-    await scenario.run(ctx);
-  });
+  for (const [says, scenario] of scenarios)
+    (scenario.unmet ? it.fails : it)(says, async () => {
+      await scenario.run(ctx);
+    });
 });
 
 describe("the scenarios' builder, on the real database", () => {
