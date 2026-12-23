@@ -80,9 +80,8 @@
   gap: var(--space-2);
 }
 
-/* The Depart sheet (S5; page 16, T6) and the band's other sheets (S10: Weather, Set the date): their fields one
+/* The band's other sheets (S10: Weather, Set the date): their fields one
    under another, T6's stacked button at the foot's right. */
-.depart-sheet,
 .top-sheet {
   display: flex;
   flex-direction: column;
@@ -90,51 +89,11 @@
   min-width: 0;
 }
 
-.depart-sheet__field,
 .top-sheet__field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-}
-
-/* Where? (B7, p2p-5; page 24, DP1): one row the field's width, the footprints, the place's name large and bold with a
-   Location's Area quiet under it, the chevron at the right; long names wrap. */
-.depart-sheet__where {
-  align-self: stretch;
-  justify-content: flex-start;
-  gap: var(--space-3);
-  min-height: var(--tap);
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-}
-
-.depart-sheet__where-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.depart-sheet__where-name {
-  font-size: var(--text-20);
-  font-weight: var(--weight-bold);
-  overflow-wrap: anywhere;
-}
-
-.depart-sheet__where-area {
-  font-size: var(--text-14);
-  font-weight: 400;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-/* "Exploration method" (fx2-24; page 72, 72-G1, P5): the Button row's grid variant (parts.css); under it, one quiet
-   line saying where a method a pack's place gave came from (FX2-13). */
-.depart-sheet__source {
-  margin: 0;
-  font-size: var(--text-14);
-  color: var(--muted);
 }
 
 /* Depart's Where? list as one view (sf-2; page 44, DP3, DP3b): the search, Recently visited, each Area a group that
@@ -310,7 +269,6 @@
   overflow-wrap: anywhere;
 }
 
-.depart-sheet__foot,
 .top-sheet__foot {
   display: flex;
   justify-content: flex-end;

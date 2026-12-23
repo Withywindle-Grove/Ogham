@@ -2,19 +2,19 @@
 // 69-9 A to C, 69-16, approved 2026-12-07), in a real browser on the layout page's invented quay with the Sunken Mill
 // adventure (`?places=mill`: the Mill, a `dungeon` Area that names "0. Arrival"; Fenwick Hole, which names none; a
 // 44-letter Area of 999 places that names one). What it checks, in plain words:
-//   1. 69-3 A, 69-9 B: "Where?" has Arrive on the open Mill's heading and on the folded long Area's, none on Fenwick
-//      Hole; Arrive is 44 px tall, 8 px or more from the count and the fold mark, inside the list; the long name wraps
-//      beside them (on a phone its count under it).
+//   1. 69-3 A, 69-9 B: "Where?" has Arrive on the unfolded Mill's heading and on the folded long Area's, none on
+//      Fenwick Hole; Arrive is 44 px tall, 8 px or more from the count and the fold mark, inside the list; the long name
+//      wraps beside them (on a phone its count under it).
 //   2. 69-3 B, 69-9 C: a search for "mill" lists one Area row, "Arrive at 0. Arrival", first and counted.
-//   3. 69-1, 69-16 A, 69-19 A: a tap on Arrive puts "0. Arrival" in Where? with the Mill under it, the turn way chosen
-//      and "Set by The Sunken Mill." under the methods; each method 44 px, 8 px apart; the line goes after a tap by hand.
+//   3. 69-1, and SB2 (#1695; page 97, 97-G55): a tap on Arrive puts "0. Arrival" in Where with the Mill under it, and Way
+//      of exploring starts on Dungeon, how the Mill is played.
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openDepartWhere } from './depart.ts';
+import { openDepartWhere, startSheet } from './depart.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -53,6 +53,9 @@ for (const size of SIZES) {
       test('Arrive on the Areas’ headings', async ({ page }) => {
         const picker = await openDepartWhere(page, 'mill');
         const mill = picker.getByRole('region', { name: 'The Sunken Mill' });
+        // No place was played yet, so the first Area by name, Fenwick Hole, starts open (#1695's one order).
+        await picker.getByRole('button', { name: 'Fold Fenwick Hole' }).click();
+        await picker.getByRole('button', { name: 'Show The Sunken Mill' }).click();
         await expect(mill.getByRole('button', { name: '0. Arrival', exact: true })).toBeVisible();
         await expect(picker.getByRole('region', { name: 'Fenwick Hole' }).getByRole('button', { name: /arrive/i })).toHaveCount(0);
         for (const [area, fold] of [
@@ -92,23 +95,15 @@ for (const size of SIZES) {
         await shoot(page, `${size.name === 'phone' ? '69-9C-search-375' : `69-3B-search-${size.name}`}-${scheme}`);
       });
 
-      // Purpose 3 (69-1, 69-16 A, 69-19 A): Arrive fills Where? and the method, with "Set by The Sunken Mill." under it.
-      test('Depart after Arrive', async ({ page }) => {
+      // Purpose 3 (69-1; SB2, #1695): Arrive fills Where, and the way of exploring starts on how the Mill is played.
+      test('Start expedition after Arrive', async ({ page }) => {
         const picker = await openDepartWhere(page, 'mill');
         await picker.getByRole('button', { name: 'The Sunken Mill: arrive at 0. Arrival' }).click();
-        const sheet = page.getByRole('dialog', { name: /Depart$/ });
-        await expect(sheet.getByRole('button', { name: 'Where?: 0. Arrival, The Sunken Mill' })).toBeVisible();
-        const how = sheet.getByRole('group', { name: 'Exploration method' });
-        await expect(how.getByRole('button', { name: 'Under the quay' })).toHaveAttribute('aria-pressed', 'true');
-        const line = sheet.locator('.depart-sheet__source');
-        await expect(line).toHaveText('Set by The Sunken Mill.');
-        const options = await Promise.all((await how.getByRole('button').all()).map(box));
-        spaced(options);
-        expect((await box(line)).y).toBeGreaterThan((await box(how)).y + (await box(how)).height - 1);
+        const sheet = startSheet(page);
+        await expect(sheet.getByRole('button', { name: 'Where: 0. Arrival, The Sunken Mill' })).toBeVisible();
+        await expect(sheet.getByRole('group', { name: 'Way of exploring' }).getByRole('button', { name: 'Dungeon' })).toHaveAttribute('aria-pressed', 'true');
         await expect(sheet.locator('.button-primary')).toHaveCount(1);
-        await shoot(page, `${size.name === 'phone' ? '69-19A-depart-375' : `69-1-depart-${size.name}`}-${scheme}`);
-        await how.getByRole('button', { name: 'Point to point' }).click();
-        await expect(line).toHaveCount(0);
+        await shoot(page, `69-1-start-${size.name}-${scheme}`);
       });
     });
   }

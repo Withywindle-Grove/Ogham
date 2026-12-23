@@ -113,7 +113,7 @@ async function townReady(gm: string) {
   const user = await openAs(gm);
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
-  await typePlace(user, 'Quay Gate', /^Where\?:/, await openDepart(user));
+  await typePlace(user, 'Quay Gate', /^Where: /, await openDepart(user));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Quay Gate' });
   // A description piece: players read the town only once the place itself is shown (review finding 2, ruled B);

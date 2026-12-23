@@ -90,7 +90,7 @@ async function openAs(person: string) {
 async function setOut(user: User, where: string) {
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
-  await typePlace(user, where, /^Where\?:/, await openDepart(user));
+  await typePlace(user, where, /^Where: /, await openDepart(user));
   await startExpedition(user);
   await screen.findByRole('heading', { name: where });
 }

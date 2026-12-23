@@ -124,7 +124,7 @@ export interface Crossing {
  * encounter-loop-b, "A crossing"). It does when the far end sits in an Area other than the party's, that Area has a
  * `mode`, and the method it is played by (`methodOfArea`, the one shared rule) is not the expedition's `current` one.
  * A move inside the same Area changes nothing, so a method picked by hand holds until the next crossing (elb-13 A); an
- * Area with no `mode`, or no Area, changes nothing (as Depart, `departAreaMethod`: "none, or no Area: as built"). The
+ * Area with no `mode`, or no Area, changes nothing. The
  * expedition's old ids ("dungeon", "wilderness") are read as the modes they stand for (`modeById`). `modes` are the
  * campaign's (`readExploration`). Pure.
  */

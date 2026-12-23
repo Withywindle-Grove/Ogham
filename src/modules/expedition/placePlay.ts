@@ -30,6 +30,7 @@ import { readTownState, type TownState } from './town.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { renamedLocationId } from './renamedPlaces.ts';
+import { explorationMark } from './wayOfExploring.ts';
 import { addPieceSentence, backAtSentence, editPieceSentence, editPlaceSentence, hideAllSentence, pieceShowSentence, removePieceSentence, setPlaceSentence } from './placeLog.ts';
 
 /** The headings the GM's notes on a place sit under (R1 text; structured in R2, DG13), in order. */
@@ -222,7 +223,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
   const versions = await loadFormatVersions(db, packs.map((p) => p.id));
   if (!versions) return null;
   const rows = rowsOf(
-    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId'], order: 'id', hidden: true }),
+    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', 'exploration'], order: 'id', hidden: true }),
   );
   if (!rows) return null;
   const out: PackPlace[] = [];
@@ -245,6 +246,7 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
       terrain: text(r.terrain) || null,
       ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
       ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),
+      exploration: explorationMark(r),
     });
   }
   packPlacesCache.set(key, out);

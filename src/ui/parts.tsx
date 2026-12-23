@@ -201,7 +201,11 @@ export function ButtonRow<T extends string>({
    * vertical list**, one answer under another the row's whole width, a long name wrapping (B19). Measured in the row.
    */
   answers?: boolean;
-  /** Variant **joined answers** (with `answers`; the encounter's sheets, #1678; page 97, 97-G14 and 97-G16): the answers one pill, a line between. */
+  /**
+   * Variant **joined answers** (with `answers`; the encounter's sheets, #1678; page 97, 97-G14 and 97-G16): the answers one
+   * pill, a line between. Without `answers`, **joined choice** (Start expedition's Way of exploring, #1695; 97-G55): the same
+   * pill for a choice, the chosen one the selected wash, a 2 px edge and a bold name; the vertical list where a name does not fit.
+   */
   joined?: boolean;
   /**
    * Variant **reaction rows** (with `answers`; the encounter's Reaction sheet, EN3b; page 97, 97-G17, #1678): always the
@@ -209,7 +213,7 @@ export function ButtonRow<T extends string>({
    */
   reaction?: boolean;
 }) {
-  const [listRef, measuredList] = useAnswerList(answers && !reaction, options.map((o) => o.label).join('\u0000'));
+  const [listRef, measuredList] = useAnswerList((answers || joined) && !reaction, options.map((o) => o.label).join('\u0000'));
   const list = measuredList || reaction;
   if (answers && reaction) {
     return (
@@ -226,11 +230,11 @@ export function ButtonRow<T extends string>({
       </div>
     );
   }
-  if (answers) {
+  if (answers || joined) {
     return (
       <div ref={listRef} className={`button-row button-row--answers${joined ? ' button-row--joined' : ''}${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
         {options.map((o) => (
-          <button key={o.value} type="button" className="button-secondary" onClick={() => onChange(o.value)}>
+          <button key={o.value} type="button" className="button-secondary" aria-pressed={answers ? undefined : value === o.value} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         ))}
