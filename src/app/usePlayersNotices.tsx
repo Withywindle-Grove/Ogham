@@ -9,7 +9,7 @@ import { loadPlayerMarks, loadSendPlaces, noticeKey, putNoticeAway, type PlayerM
 import { loadPlayerCalls } from '../modules/library/callCards.ts';
 import { loadSendGivers, type SendGiver } from '../modules/library/sentHooks.ts';
 import { useToast } from '../ui/ToastHost.tsx';
-import { useNoticesVersion } from './campaignLog.tsx';
+import { useLogVersion, useNoticesVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { noticesOf, theirs, type LevelTile, type PlayersCalls, type PlayersNotice, type PlayersNoticesView } from './playersNotices.ts';
 import { registry } from './services.ts';
@@ -19,7 +19,7 @@ import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
  * The player's notices, read while `active` (the Scene shows). `stored`: the calls from the campaign store on a
  * player's own screen, null until its first answer; undefined in the GM's view, which reads that player's here. The
  * marks, the places and the givers are read again only after a log line about them (`useNoticesVersion`), so a move of the clock
- * reads nothing.
+ * reads nothing; but after a read of the marks that failed, the next log line of any kind reads them again.
  */
 export function usePlayersNotices({
   db,
@@ -68,7 +68,10 @@ export function usePlayersNotices({
   const [again, setAgain] = useState(0);
   const hasHook = useMemo(() => theirs(calls, playerId).some((s) => s.kind === 'hook'), [calls, playerId]);
   const wanted = active && (sendIds !== '' || level !== null);
+  // The newest read of the marks got no answer.
+  const missed = useRef(false);
   useEffect(() => {
+    missed.current = false;
     if (!wanted) return;
     let current = true;
     const begun = taps.current.begun;
@@ -80,6 +83,7 @@ export function usePlayersNotices({
       hasHook ? loadSendGivers(db, campaignId) : null,
     ]).then(([marks, places, givers]) => {
       if (!current) return;
+      missed.current = marks === null;
       // A read that failed keeps the last good one.
       setRead((last) => {
         const kept = last?.whose === whose ? last : null;
@@ -92,10 +96,16 @@ export function usePlayersNotices({
     };
   }, [db, campaignId, playerId, whose, inView, wanted, sendIds, hasHook, version, again]);
 
+  const log = useLogVersion();
+  useEffect(() => {
+    if (missed.current) setAgain((n) => n + 1);
+  }, [log]);
+
   const own = read?.whose === whose ? read : null;
-  // Before the first read is in, nothing is drawn: a notice put away on another device never shows for a moment.
+  // Until the marks were read once, nothing is drawn: a notice put away never shows, for a moment or after a read that
+  // failed (#1958).
   const { open, closed } = useMemo(
-    () => (own ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, givers: own.givers, level, units, tapped }) : { open: [], closed: [] }),
+    () => (own?.marks ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, givers: own.givers, level, units, tapped }) : { open: [], closed: [] }),
     [own, calls, playerId, level, units, tapped],
   );
 

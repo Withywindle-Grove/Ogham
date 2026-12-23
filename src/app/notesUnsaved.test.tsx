@@ -182,7 +182,7 @@ const SHEETS: [string, Sheet][] = [
 
 describe.each(SHEETS)('%s, closed before the save fails', (_name, sheet) => {
   // Purpose 1: the words live in memory only, so the writer hears at once that they are not kept, and one tap keeps them.
-  it.fails('says so in a toast, whose Try again saves the words', async () => {
+  it('says so in a toast, whose Try again saves the words', async () => {
     sheet.show();
     await page();
     const back = sheet.savesFail();
@@ -198,7 +198,7 @@ describe.each(SHEETS)('%s, closed before the save fails', (_name, sheet) => {
   });
 
   // Purpose 2: a Try again that fails too is not silent, and the words are still there to read.
-  it.fails('says it again when Try again fails too, and keeps the words', async () => {
+  it('says it again when Try again fails too, and keeps the words', async () => {
     sheet.show();
     await page();
     sheet.savesFail();
@@ -215,7 +215,7 @@ describe.each(SHEETS)('%s, closed before the save fails', (_name, sheet) => {
 
   // Purpose 3: neither page is thrown away unseen. A second try could only be refused again, so none is offered: the
   // choice is on the sheet.
-  it.fails('says so when the page changed somewhere else, and the sheet asks which stays', async () => {
+  it('says so when the page changed somewhere else, and the sheet asks which stays', async () => {
     sheet.show();
     await page();
     sheet.elsewhere();
@@ -230,7 +230,7 @@ describe.each(SHEETS)('%s, closed before the save fails', (_name, sheet) => {
   });
 
   // Purpose 4: closing the sheet on "Couldn't save" is one more try, and its failure is heard too.
-  it.fails('says so when a sheet closed on a failed save fails once more', async () => {
+  it('says so when a sheet closed on a failed save fails once more', async () => {
     sheet.show();
     await page();
     sheet.savesFail();
@@ -268,7 +268,7 @@ describe.each(SHEETS)('%s, closed before the save fails', (_name, sheet) => {
 
   // Purpose 7 (hard rule 5): words not yet saved are the writer's own. The next person to sign in on the same device
   // opens a page read for them, and nothing of the first one's is sent in their name.
-  it.fails('keeps the words from the next person who signs in on the device', async () => {
+  it('keeps the words from the next person who signs in on the device', async () => {
     const shown = sheet.show();
     await page();
     const back = sheet.savesFail();

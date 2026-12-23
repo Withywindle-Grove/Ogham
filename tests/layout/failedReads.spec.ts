@@ -75,7 +75,7 @@ for (const size of [
       };
 
       // Purpose: the GM who closed the page hears that it is not kept, and can try again from where they are.
-      test.fails('the GM’s Notes on a place, closed before the save fails', async ({ page }) => {
+      test('the GM’s Notes on a place, closed before the save fails', async ({ page }) => {
         await gmNotesClosed(page, 'fail');
         const toast = await toastWith(page, /Notes on .+ weren't saved/);
         const again = (await toast.getByRole('button', { name: 'Try again' }).boundingBox())!;
@@ -84,7 +84,7 @@ for (const size of [
       });
 
       // Purpose: with the notes written somewhere else since, no Try again that could only fail.
-      test.fails('the GM’s Notes, written somewhere else since', async ({ page }) => {
+      test('the GM’s Notes, written somewhere else since', async ({ page }) => {
         await gmNotesClosed(page, 'elsewhere');
         const toast = await toastWith(page, /Notes on .+ weren't saved/);
         await expect(toast.getByRole('button')).toHaveCount(0);
@@ -92,7 +92,7 @@ for (const size of [
       });
 
       // Purpose: the player's Notes had the same fault, and say it the same way.
-      test.fails('a player’s Notes, closed before the save fails', async ({ page }) => {
+      test('a player’s Notes, closed before the save fails', async ({ page }) => {
         await playerNotesClosed(page, 'fail');
         const toast = await toastWith(page, /Your notes weren't saved/);
         const again = (await toast.getByRole('button', { name: 'Try again' }).boundingBox())!;
@@ -102,7 +102,7 @@ for (const size of [
 
       // Purpose: a player on a weak connection sees the place, not every notice they ever put away; no gap says that
       // something is missing over it.
-      test.fails('a player’s notices whose marks can’t be read', async ({ page }) => {
+      test('a player’s notices whose marks can’t be read', async ({ page }) => {
         await open(page, 'as=player&p1=1&levelUp=ready&notices=unread', /The Storm Lantern Road/);
         await openTab(page, 'Scene');
         const first = page.locator('.players-page__area[data-area="card"] .players-page__tile').first();
@@ -115,7 +115,7 @@ for (const size of [
       });
 
       // Purpose: the faces of a run are the pack's own, and fit their column beside the others' figures.
-      test.fails('a chance the pack writes as 5-6, in the party’s figures', async ({ page }) => {
+      test('a chance the pack writes as 5-6, in the party’s figures', async ({ page }) => {
         await open(page, 'as=gm&session=running&placePage=spot&map=added&caller=1&check=none&dungeon=1&party=six&region=run', HARBOUR);
         await expect(page.locator('section.marching .party-circle').first()).toBeVisible();
         await (await rulesTile(page, 'Adventure')).click();

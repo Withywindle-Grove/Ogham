@@ -45,7 +45,7 @@ describe('an action that names a skill', () => {
 
   // Purpose (#1958, B11): a chance the pack writes as a run of faces is those faces, high or low, in the table as in the
   // skill's own pop-up: a "5-6" never reads as "1–2", which would pass the wrong rolls. "2-in-6" stays the low faces.
-  it.fails('keeps the faces of a run the pack writes, as the skill’s pop-up does', () => {
+  it('keeps the faces of a run the pack writes, as the skill’s pop-up does', () => {
     const klass = { id: 'latch-warden', skills: { names: { locks: 'Locks' }, die: 'd6' } };
     const locks = (value: string) => actionFigure(action({ skill: 'locks' }), character({ klass, filled: { 'skills.locks': value } }), RULES);
     expect(locks('2-in-6')).toEqual({ shown: '1–2', said: '1 to 2', sides: 6 });
@@ -107,7 +107,7 @@ describe('an action with a chance of its own', () => {
 
   // Purpose (#1958, B11): a run of faces the action's own scale doesn't count is no figure, from a score's row or from a
   // row by level: written again on that scale it would name the wrong faces ("5-6" as "1–2"). A run it counts is one.
-  it.fails('has none for a run of faces its scale does not count', () => {
+  it('has none for a run of faces its scale does not count', () => {
     const latch = { die: 'd6', fill: force.fill };
     const byLevel = (value: string) => ({ die: 'd6', default: { byLevel: [{ level: 1, value }] } });
     const target = { rollMode: 'equal-or-over' };

@@ -5,7 +5,7 @@
 // the rest show in "From your setting". Creation runs the level-up fills from level 0 to the starting level, plus
 // the ability fills. A hook whose test can't run is skipped, never guessed. Pure.
 import { evaluate, parseExpression, testHolds, type Value } from './expression.ts';
-import { bestSkill, classSkillScale, compareChance, onScale, successChance } from './skillChance.ts';
+import { bestSkill, classSkillScale, compareChance, isOtherFaces, onScale, successChance } from './skillChance.ts';
 import { expertiseFigures, type Expertise } from '../characters/expertise.ts';
 import { rowAtLevel } from './byLevel.ts';
 
@@ -300,14 +300,15 @@ type SkillsFor = {
  * A rules set skill's number as the pack gives it (its `default`, a `fill.races` or `fill.classes` entry): a number on
  * the skill's own scale, or `{ "byLevel": [{ "level", "value" }] }` (A-D3, lb-23 C-F2), whose row for the character's
  * level counts, its value read as a chance ("2 in 6") and written on the skill's scale. Null when nothing can be read:
- * below the first row, no level known, or a value whose chance can't be told (passed over, never guessed).
+ * below the first row, no level known, a value whose chance can't be told, or a run of faces the scale doesn't count
+ * (passed over, never guessed).
  */
 function skillNumber(value: unknown, scale: { die?: unknown; rollMode?: unknown }, level: number | undefined): number | null {
   if (!isRecord(value) || !('byLevel' in value)) return whole(value);
   const row = level === undefined ? null : rowAtLevel(value.byLevel, level);
   if (!row) return null;
   if (typeof row.value === 'number') return whole(row.value);
-  const chance = successChance(row.value, scale);
+  const chance = isOtherFaces(row.value, scale) ? null : successChance(row.value, scale);
   return chance ? onScale(chance, scale) : null;
 }
 

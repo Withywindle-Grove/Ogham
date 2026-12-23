@@ -107,7 +107,7 @@ describe('the marks that could not be read (1, 2)', () => {
 
   // Purpose 1: on a weak connection the player is not shown again all they put away; and they do not have to leave the
   // page to get the notices that wait.
-  it.fails('show no notice until they are read, on the next change in the campaign', async () => {
+  it('show no notice until they are read, on the next change in the campaign', async () => {
     await putAway(await send('bounty', 'The one put away.'));
     await send('lantern', 'The open one.');
     world.failTable('player_marks', 'Failed to fetch');
@@ -125,7 +125,7 @@ describe('the marks that could not be read (1, 2)', () => {
 
   // Purpose 2: a tile put away on another device while a read failed leaves on the next change, not only on the next
   // change to a notice; and until then nothing on the screen moves.
-  it.fails('are read again after a later failure too, with the last good ones on screen until then', async () => {
+  it('are read again after a later failure too, with the last good ones on screen until then', async () => {
     const first = await send('bounty', 'The first one.');
     await send('lantern', 'The second one.');
     await openScene();

@@ -2375,11 +2375,12 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
-  // &notices=1|many (#1689; layoutPlayersNotices.ts).
+  // &notices=1|many (#1689; layoutPlayersNotices.ts); &notices=unread: as 1, and the player's marks can't be read (#1958).
   const noticesFlag = new URLSearchParams(window.location.search).get('notices');
-  if (noticesFlag === '1' || noticesFlag === 'many') {
+  if (noticesFlag === '1' || noticesFlag === 'many' || noticesFlag === 'unread') {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
-    await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag });
+    await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag === 'many' ? 'many' : '1' });
+    if (noticesFlag === 'unread') world.failTable('player_marks', 'Failed to fetch');
   }
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
@@ -3806,8 +3807,8 @@ if (new URLSearchParams(window.location.search).get('importFails') === '1') {
     name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
-// &notes=fail|elsewhere (#1692): each save of a player's Notes gets no answer; or the first one finds the page written on
-// another device since.
+// &notes=fail|elsewhere (#1692; the GM's Notes on a place too, #1958): each save of a player's Notes gets no answer; or
+// the first one finds the page written on another device since.
 const notesFlag = new URLSearchParams(window.location.search).get('notes');
 if (notesFlag === 'fail' || notesFlag === 'elsewhere') {
   const real = world.db.rpc.bind(world.db) as unknown as (name: string, args: Record<string, unknown>) => PromiseLike<unknown>;
@@ -3821,6 +3822,20 @@ if (notesFlag === 'fail' || notesFlag === 'elsewhere') {
     }
     const failed = Object.assign(Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }), { setHeader: () => failed });
     return failed;
+  };
+  type Saves = { update: (patch: Record<string, unknown>) => { failing: (error: { message: string }) => unknown } };
+  const realFrom = world.db.from.bind(world.db) as unknown as (table: string) => Saves;
+  (world.db as unknown as { from: unknown }).from = (table: string) => {
+    const query = realFrom(table);
+    if (table !== 'place_notes') return query;
+    const update = query.update.bind(query);
+    query.update = (patch) => {
+      if (notesFlag === 'fail') return update(patch).failing({ message: 'Failed to fetch' }) as ReturnType<Saves['update']>;
+      if (!written) for (const row of world.tables.place_notes) Object.assign(row, { traps: 'The reeve keeps two ledgers.', version: Number(row.version) + 1 });
+      written = true;
+      return update(patch);
+    };
+    return query;
   };
 }
 
@@ -4240,7 +4255,7 @@ if (lr8 === 'messy') {
 
 // The GM's Rules tile, Region and Adventure with something to read (#1742), only with &region=1 or &region=messy.
 const regionFlag = new URLSearchParams(window.location.search).get('region');
-if (regionFlag === '1' || regionFlag === 'messy') (await import('./layoutRegion.ts')).addRegion(world, regionFlag === 'messy');
+if (regionFlag === '1' || regionFlag === 'messy' || regionFlag === 'run') (await import('./layoutRegion.ts')).addRegion(world, regionFlag);
 
 // Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
 // both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both
