@@ -2375,7 +2375,8 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
-  // &notices=1|many (#1689; layoutPlayersNotices.ts); &notices=unread: as 1, and the player's marks can't be read (#1958).
+  // &notices=1|many, and &friend=timed with ?p1=timed (#1689, #1692; layoutPlayersNotices.ts); &notices=unread: as 1, and
+  // the player's marks can't be read (#1958).
   const noticesFlag = new URLSearchParams(window.location.search).get('notices');
   if (noticesFlag === '1' || noticesFlag === 'many' || noticesFlag === 'unread') {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
@@ -2388,6 +2389,7 @@ if (p1Page && p1Head) {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
     await (await import('./shownPictures.ts')).showPictures(world, { gm, campaign: p1Campaign, flag: shownPicture });
   }
+  if (new URLSearchParams(window.location.search).get('friend') === 'timed') (await import('./layoutPlayersNotices.ts')).addTimedFriend(world, String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id));
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
