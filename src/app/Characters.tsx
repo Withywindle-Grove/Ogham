@@ -443,7 +443,7 @@ function CreateCharacterSteps({
   const [tableRowOpen, setTableRowOpen] = useState<{ key: string; at: number } | null>(null);
   // Going back into the guided steps from "Who are they?" (Back: the adjustments; Change: the class), with what was chosen.
   const [resumeAt, setResumeAt] = useState<GuidedStep | null>(null);
-  // The Undo of a class Pick that moved on to "Who are they?" (ct-1): the class step again with nothing picked.
+  // The Undo of a first class Pick that moved on to "Who are they?" (ct-1): the class step again with nothing picked.
   const [resumeUnpick, setResumeUnpick] = useState(false);
   // What the setting filled into linked fields last, so a value the player changed is kept (and marked edited).
   const [filledInputs, setFilledInputs] = useState<Record<string, string>>({});
@@ -1964,13 +1964,15 @@ function CreateCharacterSteps({
           setResumeAt(null);
           setResumeUnpick(false);
           setChosen(choice);
-          // The class's Pick moved on (ct-1): say so, with Undo back to the class step, nothing picked.
+          // The class's Pick moved on (ct-1): say so, with Undo back to the class step as that Pick found it: the class
+          // held before is picked again (#683; one its method hides has no other way back), else nothing is.
           if (picked)
             toast({
               text: `${choice.klass.name} picked${choice.special?.some((s) => s.step === 'class') ? ': needs the GM’s special approval' : ''}`,
               onUndo: () => {
+                if (picked.before) setChosen(picked.before);
                 setResumeAt('class');
-                setResumeUnpick(true);
+                setResumeUnpick(!picked.before);
                 setPath('guided');
               },
             });
