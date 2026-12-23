@@ -21,7 +21,7 @@ import { languageEntries } from '../modules/characters/listEntries.ts';
 import { magicOf } from '../modules/characters/magic.ts';
 import { readySpells } from '../modules/characters/magicState.ts';
 import { reversedForm } from '../modules/characters/magicTabView.ts';
-import { scoreModifier } from '../modules/characters/modifierColumns.ts';
+import { columnFigure, columnKinds, scoreModifier } from '../modules/characters/modifierColumns.ts';
 import { movementOf } from '../modules/characters/movement.ts';
 import { acShown, combatFields, everySkill, savesOf, skillsOf } from '../modules/characters/play.ts';
 import { type CharacterPlay, loadCharacterPlay, slotsOf } from '../modules/characters/playState.ts';
@@ -194,12 +194,13 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   say('hp', character.hpCurrent);
   say('hpMax', character.hpMax);
 
+  const kinds = columnKinds(rulesSets);
   for (const key of abilityKeys(rulesSets)) {
     say(`scores.${key}`, scores[key]);
     const row = filled[`abilityModifiers.${key}`];
     say(`abilityModifiers.${key}`, scores[key] === undefined ? '' : scoreModifier(rulesSets, row)?.shown);
     for (const [column, value] of Object.entries(isRecord(row) ? row : {})) {
-      if (column !== 'range') say(`abilityModifiers.${key}.${column}`, typeof value === 'number' || typeof value === 'string' ? value : '');
+      if (column !== 'range') say(`abilityModifiers.${key}.${column}`, columnFigure(value, kinds[column]));
     }
   }
   for (const { key, value } of savesOf(filled, rulesSets, figures.notes)) say(`saves.${key}`, value);
@@ -251,7 +252,8 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
     typed: fields,
     edited: character.editedFields ?? [],
   });
-  for (const { key, value } of [...movement.more, ...movement.rows]) say(key, value);
+  // The number alone, as the speed has it: the page has the unit beside the box.
+  for (const { key, value, unit } of [...movement.more, ...movement.rows]) say(key, unit ? value.slice(0, -unit.length) : value);
 
   // The skills: one list, and each skill's number for a box of its own ("2" of "2-in-6").
   const skills = skillsOf(filled, klass, figures.notes, rulesSets, { race, raceRef: character.raceRef, bests: figures.bests });

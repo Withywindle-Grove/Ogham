@@ -32,7 +32,7 @@ const mirrors = {
 /** Every thing that a sheet can show (07, `printed`), with a key of the fen setting where one is needed. */
 const SHOWN = [
   ...['name', 'class', 'race', 'title', 'company', 'level', 'hp', 'hpMax', 'ac', 'acUnarmoured', 'attack', 'xp', 'xpNext', 'xpBonus', 'load', 'coinLoad'],
-  ...['scores.LORE', 'abilityModifiers.LORE', 'abilityModifiers.WIT.literacy', 'saves.mire', 'skills.hark', 'attackAgainst.5', 'movement.combat', 'coin.gp', 'motto'],
+  ...['scores.LORE', 'abilityModifiers.LORE', 'abilityModifiers.LORE.saveBonus', 'abilityModifiers.WIT.extraLanguages', 'abilityModifiers.WIT.literacy', 'saves.mire', 'skills.hark', 'attackAgainst.5', 'movement.combat', 'coin.gp', 'motto'],
 ];
 const LISTED = ['skills', 'traits', 'languages', 'spells', 'spellsReady', 'notes', 'worn', 'stowed', 'small', 'weapons', 'treasure', 'magicItems'];
 
@@ -62,6 +62,7 @@ function printedPack(): ReadPack {
       rulesSets: [
         {
           ...rules!,
+          abilityModifierColumns: { extraLanguages: 'value' },
           attack: { style: 'descending', unarmouredAC: 10 },
           itemCategories: [...rules!.itemCategories, MAGIC_RING, { id: 'magic-coat', name: 'Coats of power', singular: 'Coat of power', unidentified: true }, { id: 'gem', name: 'Gems', order: 9 }],
           encumbrance: { ...rules!.encumbrance, treasureWeights: { gem: 1 } },
@@ -198,6 +199,14 @@ export const scenarios: Scenario[] = [
         languages: ['Fen common', 'Reedspeak'],
         spellsReady: ['Mire grip', 'Mire grip'],
         notes: ['Owes the ferryman two nights of light.', 'Keeps a dry wick in her hat.'],
+      });
+      // A score's column: a modifier with its sign, a value the pack marks without one, a text as written. A way of
+      // moving is a number alone: the page prints the unit ("ft per round") beside its box.
+      expect(character.figures, `the figures as the page needs them (${ctx.side})`).toMatchObject({
+        'abilityModifiers.LORE.saveBonus': '+1',
+        'abilityModifiers.WIT.extraLanguages': '2',
+        'abilityModifiers.WIT.literacy': 'Reads',
+        'movement.combat': expect.stringMatching(/^\d+$/),
       });
       expect(character.spells).toEqual(expect.arrayContaining(['Glimmer', 'Reed whisper', 'Mire grip']));
       expect(character.things.map(({ name, place, small, kinds }) => ({ name, place, small, kinds }))).toEqual([

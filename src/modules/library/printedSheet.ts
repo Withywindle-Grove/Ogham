@@ -41,6 +41,8 @@ export interface ShownThing {
   with: 'race' | 'title' | null;
   /** The skills' codes left out of `skills`. */
   except: string[];
+  /** Only the number of a figure: "3" of "3-in-6", where the page prints the rest. */
+  only: 'number' | null;
 }
 
 export interface PrintedBox {
@@ -125,6 +127,7 @@ function readBox(raw: unknown, pages: number, where: string, notes: string[]): P
     join: oneOf(thing, 'join', ['lines', 'commas'], where, notes),
     with: oneOrNone(thing, 'with', ['race', 'title'], where, notes),
     except: listOf(thing.except).map(words).filter(Boolean),
+    only: oneOrNone(thing, 'only', ['number'], where, notes),
   }));
   const size = typeof raw.size === 'number' && raw.size > 0 ? raw.size : null;
   if (raw.size !== undefined && size === null) notes.push(`${where}: size is ${JSON.stringify(raw.size)}; it should be the largest letters in points, so the app picks.`);

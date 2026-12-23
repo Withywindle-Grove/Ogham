@@ -83,12 +83,13 @@ describe('the import of a printed sheet', () => {
   // Purpose: a word a key can't have is named and read as the usual one, so the box still prints.
   it('reads a wrong word as the usual one, and names it', () => {
     const pack = read((file) => {
-      Object.assign(file.fieldTemplates[0]!.printed.boxes[0]!, { align: 'middle', lines: 'two', size: 'big', part: 'price' });
+      Object.assign(file.fieldTemplates[0]!.printed.boxes[0]!, { align: 'middle', lines: 'two', size: 'big', part: 'price', only: 'digits' });
       file.fieldTemplates[0]!.printed.pages[0]!.paper = 'a5';
     });
     const at = 'fieldTemplates: "lm-sheet": printed box 1';
     expect(pack.warnings).toEqual([
       'fieldTemplates: "lm-sheet": printed page 1: paper is "a5"; it can be "a4" or "letter", so it is read as "a4".',
+      `${at}: only is "digits"; it can be "number", so it is left out.`,
       `${at}: size is "big"; it should be the largest letters in points, so the app picks.`,
       `${at}: part is "price"; it can be "name" or "weight", so it is left out.`,
       `${at}: lines is "two"; it can be "one" or "many", so it is read as "one".`,
@@ -153,7 +154,7 @@ describe('what the app reads of it', () => {
   // Purpose: one box reads whole, with what the pack leaves out filled in, and a box with a list keeps each thing's words.
   it('reads a box, and a box with more than one thing', () => {
     const { boxes } = sheetOf(read());
-    expect(boxes[8]).toEqual({ page: 1, left: 600, top: 7320, width: 330, height: 290, things: [{ show: 'skills.pole-a-boat', label: '', join: 'lines', with: null, except: [] }], part: null, lines: 'one', align: 'left', size: null, usual: '1', title: '', option: undefined });
+    expect(boxes[8]).toEqual({ page: 1, left: 600, top: 7320, width: 330, height: 290, things: [{ show: 'skills.pole-a-boat', label: '', join: 'lines', with: null, except: [], only: null }], part: null, lines: 'one', align: 'left', size: null, usual: '1', title: '', option: undefined });
     expect(boxes[12]).toMatchObject({ size: 10, title: 'Magic', things: [{ show: 'spells', label: 'Spells in the book.', join: 'commas' }, { show: 'spellsReady', label: 'Ready today.', join: 'lines' }, { show: 'notes', label: '' }] });
     expect(boxes[3]!.option).toBe('lm-moons=on');
   });

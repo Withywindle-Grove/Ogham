@@ -364,24 +364,25 @@ A character layout may carry **`printed`** (spec print-sheets, PRS2; prs-1, `des
 | `join` | How a list is written: `lines` (the default) or `commas` |
 | `with` | On `class`: `race` or `title`, written after it with a comma |
 | `except` | On `skills`: the codes that have a box of their own |
+| `only` | `number`: only the number of a figure, where the page prints the rest beside the box: "3-in-6" writes "3", "+10%" writes "+10". The first number counts; a figure with none prints `usual` |
 | `usual` | What prints when the app has no value |
 | `title` | The heading on the extra page when a list runs on. Boxes that share a `show` share the title of the first |
 | `option` | The box counts only while that choice is on, as on a field |
 
-`join`, `with` and `except` may stand on the box or on one thing of its list. Several boxes with the same `show` and `part` are one run: the list goes on from box to box, in the file's order.
+`join`, `with`, `except` and `only` may stand on the box or on one thing of its list. Several boxes with the same `show` and `part` are one run: the list goes on from box to box, in the file's order.
 
 | `show` | Writes |
 |---|---|
 | `name`, `class`, `race`, `title`, `company`, `level` | The word or the number the Player tab shows |
 | `portrait` | The character's portrait, cut to the box |
-| `scores.<KEY>`, `abilityModifiers.<KEY>`, `abilityModifiers.<KEY>.<column>` | A score, its modifier, or one column's figure |
+| `scores.<KEY>`, `abilityModifiers.<KEY>`, `abilityModifiers.<KEY>.<column>` | A score, its modifier, or one column's figure: a modifier with its sign ("+2", "+0"), a column marked as a value (`abilityModifierColumns`) without one, a text as written |
 | `saves.<key>`, `skills.<code>` | The number to roll |
 | `skills`, `traits`, `languages`, `spells`, `spellsReady`, `notes` | A list; the notes are text |
 | `hp`, `hpMax`, `ac`, `acUnarmoured`, `attack`, `attackAgainst.<ac>` | The figures of the fight |
-| `movement.<mode>` | The distance of that way of moving |
+| `movement.<mode>` | The distance of that way of moving, without its unit: the page prints that |
 | `xp`, `xpNext`, `xpBonus` | Experience |
 | `worn`, `stowed`, `small` | What is worn and in hand; what is carried, with each container's contents; things that weigh nothing |
-| `weapons`, `treasure`, `magicItems` | The things of that kind, wherever they are, as the player knows them |
+| `weapons`, `treasure`, `magicItems` | The things of that kind, wherever they are, as the player knows them. A box may list several, `[ { "show": "weapons" }, { "show": "worn" } ]`; its last line then counts them all |
 | `load`, `coinLoad`, `coin.<key>` | The whole load, the coins' part of it, the count of one coin |
 
 *What the app does with it* (printed): the import keeps `printed` on the layout as written and each page's picture with the pack (§9), and an export and an Update keep both. A page that names no `sheet` image with a `file` leaves the whole `printed` out, named; a box it can't read is left out, named; a wrong word is named and read as the default. Nothing here stops an import, and a pack without `printed` reads as before. The rules browser shows nothing of it. The first layout whose option is on is the one used. The one reader is `readPrintedSheet` (`src/modules/library/printedSheet.ts`). Nothing prints it yet (#1978 to #1980). `pack:check` reads it too (`docs/pack-checker.md`).

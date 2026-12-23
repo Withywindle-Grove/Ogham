@@ -43,6 +43,13 @@ export function modifierCells(row: unknown, kinds: Readonly<Record<string, Colum
 /** A number with its sign: "+1", "−2". */
 export const signedNumber = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
 
+/** One column's figure of a score's row, for a place of its own: a modifier with its sign, zero too; a value or a text as it is. */
+export function columnFigure(value: unknown, kind: ColumnKind = 'modifier'): string {
+  if (typeof value !== 'number') return typeof value === 'string' ? value.trim() : '';
+  if (kind === 'modifier') return signedNumber(value);
+  return value < 0 ? `−${-value}` : String(value);
+}
+
 /**
  * A score's one modifier, as its tile shows it: the first its row gives, or "+0" where it changes nothing (tfr-3; a row of
  * plain figures and words only, or none for that score, reads "+0" too: Francis, 29 Nov 2026), with the column it is

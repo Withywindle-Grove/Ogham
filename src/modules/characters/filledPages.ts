@@ -188,14 +188,14 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
     const weights = run.filter((box) => box.part === 'weight');
     const [first] = run;
     const ranOver = (paragraphs: Paragraph[], say: RanOver['say']) => over.push({ title: run.find((box) => box.title)?.title || titleOf(first!.things[0]!.show), paragraphs, say });
-    const counted = first!.things.length === 1 && contents.isThings(first!.things[0]!.show);
+    const counted = first!.things.every((thing) => contents.isThings(thing.show));
     const paragraphs = contents.paragraphs(first!);
     const lineSize = (box: PrintedBox) => box.size ?? Math.min(12.5, box.height * 0.074);
     if (paragraphs.length === 0) {
       if (first!.usual) put(first!, placeLine(splitWords(first!.usual), first!, lineSize(first!), measure));
       continue;
     }
-    const moreWords = (count: number, page: number) => splitWords(counted ? `${count} more on page ${page}` : `More on page ${page}`);
+    const moreWords = (rest: readonly Paragraph[], page: number) => splitWords(counted ? `${rest.filter(({ heading }) => !heading).length} more on page ${page}` : `More on page ${page}`);
 
     if (names.length > 0 && names[0]!.lines === 'many') {
       const showRight = names[0]!.part === null;
@@ -208,7 +208,7 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
         ranOver(left, (page) => {
           const place = placeOf(last);
           if (end + size * LINE > place.top + place.height) return;
-          put(last, linesOf(moreWords(left.length, page), place.width - 2 * LIST_EDGE, size, measure)[0]!.words.map((w) => ({ text: w.text, bold: false, size, left: place.left + LIST_EDGE + w.left, baseline: end + size * BASELINE })));
+          put(last, linesOf(moreWords(left, page), place.width - 2 * LIST_EDGE, size, measure)[0]!.words.map((w) => ({ text: w.text, bold: false, size, left: place.left + LIST_EDGE + w.left, baseline: end + size * BASELINE })));
         });
       }
       for (const { box, placed } of filled.words) put(box, placed);
@@ -223,10 +223,10 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
       const oneLine = (count: number, more: Piece[]) => [...joinedParagraphs(paragraphs.slice(0, count), more.length > 0), ...more];
       const fits = (pieces: Piece[]) => (linesOf(pieces, Infinity, SMALLEST, measure)[0]?.width ?? 0) <= room;
       let count = paragraphs.length;
-      while (count > 0 && !fits(oneLine(count, count < paragraphs.length ? moreWords(paragraphs.length - count, 99) : []))) count -= 1;
+      while (count > 0 && !fits(oneLine(count, count < paragraphs.length ? moreWords(paragraphs.slice(count), 99) : []))) count -= 1;
       if (count === paragraphs.length) put(box, placeLine(oneLine(count, []), box, lineSize(box), measure));
       else if (paragraphs.length === 1) put(box, placeLine(paragraphs[0]!.pieces, box, lineSize(box), measure));
-      else ranOver(paragraphs.slice(count), (page) => put(box, placeLine(oneLine(count, moreWords(paragraphs.length - count, page)), box, lineSize(box), measure)));
+      else ranOver(paragraphs.slice(count), (page) => put(box, placeLine(oneLine(count, moreWords(paragraphs.slice(count), page)), box, lineSize(box), measure)));
       if (weights[0] && paragraphs.length === 1) put(weights[0], placeLine(splitWords(paragraphs[0]!.right), weights[0], lineSize(weights[0]), measure));
       continue;
     }
@@ -242,7 +242,7 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
       if (weight) put(weight, placeLine(splitWords(right), weight, lineSize(weight), measure));
     });
     const last = names[kept];
-    if (kept < paragraphs.length) ranOver(paragraphs.slice(kept), (page) => last && put(last, placeLine(moreWords(paragraphs.length - kept, page), last, lineSize(last), measure)));
+    if (kept < paragraphs.length) ranOver(paragraphs.slice(kept), (page) => last && put(last, placeLine(moreWords(paragraphs.slice(kept), page), last, lineSize(last), measure)));
   }
 
   return [...pages, ...extraPages(character.name, over, pages, measure)];
@@ -279,7 +279,10 @@ function contentsOf(boxes: readonly PrintedBox[], character: PrintedCharacter) {
   }
   const isThings = (show: string) => (KINDS as readonly string[]).includes(show) || ['small', 'worn', 'stowed'].includes(show);
   // A field's figure is under the campaign's key for it, which "Use this sheet layout" may have made (layoutKey).
-  const figure = (thing: ShownThing): string => [thing.show, ...(thing.with ? [thing.with] : [])].flatMap((show) => character.figures[show] || character.figures[layoutKey(show)] || []).join(', ');
+  const figure = (thing: ShownThing): string => {
+    const words = [thing.show, ...(thing.with ? [thing.with] : [])].flatMap((show) => character.figures[show] || character.figures[layoutKey(show)] || []).join(', ');
+    return thing.only === 'number' ? (/[+\-−]?\d+(?:[.,]\d+)*/.exec(words)?.[0] ?? '') : words;
+  };
 
   /** One thing of a box, as paragraphs. */
   const listed = (thing: ShownThing): Paragraph[] => {
@@ -309,7 +312,7 @@ function contentsOf(boxes: readonly PrintedBox[], character: PrintedCharacter) {
       const [first, ...rest] = listed(thing);
       if (!first || !thing.label) return first ? [first, ...rest] : [];
       // The label and one paragraph stand on one line; over a list it has a line of its own.
-      return rest.length === 0 ? [{ ...first, pieces: [...lead(thing.label), ...first.pieces] }] : [paragraph(lead(thing.label)), first, ...rest];
+      return rest.length === 0 ? [{ ...first, pieces: [...lead(thing.label), ...first.pieces] }] : [paragraph(lead(thing.label), { heading: true }), first, ...rest];
     });
   return { figure, paragraphs, isThings };
 }

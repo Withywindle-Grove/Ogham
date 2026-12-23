@@ -77,6 +77,19 @@ describe('the filled pages', () => {
     expect(said(filledPages(sheet, character, measure, () => true))).toEqual(['1', 'Brannoch']);
     expect(said(filledPages(sheet, character, measure, (option) => option !== 'names'))).toEqual(['1']);
   });
+
+  // Purpose: where the page prints the rest of a figure itself ("-in-6"), its box holds the number alone, with its sign;
+  // a figure with no number prints the usual value, and a box that does not ask for the number keeps every word.
+  it.each([
+    ['3-in-6', '3'],
+    ['+10%', '+10'],
+    ['−2 to all', '−2'],
+    ['1,200 paces', '1,200'],
+    ['Cannot', '1'],
+  ])('writes only the number of "%s"', (figure, number) => {
+    const sheet = sheetOf(line(500, { show: 'gates', only: 'number', usual: '1' }), line(700, { show: 'gates' }));
+    expect(said(filledPages(sheet, { ...nobody, figures: { gates: figure } }, measure))).toEqual([number, figure]);
+  });
 });
 
 describe('things in one-line boxes', () => {
@@ -116,6 +129,21 @@ describe('things in one-line boxes', () => {
     const all = ['worn', 'stowed', 'small', 'weapons', 'treasure', 'magicItems'];
     expect(said(filledPages(sheetOf(...all.map((show, i) => box(500 + i * 500, show))), { ...nobody, things: mixed }, measure))).toEqual(['Thing 5 5', 'Thing 6 6', 'Thing 4', 'Thing 2 2', 'Thing 3 3', 'Thing 1 1']);
     expect(said(filledPages(sheetOf(box(500, 'worn'), box(1500, 'stowed')), { ...nobody, things: mixed }, measure))).toEqual(['Thing 1 1', 'Thing 2 2', 'Thing 5 5', 'Thing 3 3', 'Thing 4', 'Thing 6 6']);
+  });
+
+  // Purpose: a box for two kinds of things says how many follow, as a box for one kind does. The labels over the kinds
+  // are no things, so they are not counted.
+  it.each([
+    ['without labels', '', ''],
+    ['with labels', 'Arms.', 'Worn.'],
+  ])('counts what follows a box for two kinds of things, %s', (_, arms, worn) => {
+    const sheet = sheetOf({ box: [500, 500, 2000, 700], lines: 'many', title: 'Arms and armour', show: [{ show: 'weapons', label: arms }, { show: 'worn', label: worn }] });
+    const all = [...things(9, { place: 'worn', kinds: ['weapons'] }), ...things(9, { place: 'worn', name: 'Coat' })];
+    const pages = filledPages(sheet, { ...nobody, name: 'Brannoch', things: all }, measure);
+    const isThing = (words: string) => /^(Thing|Coat) /.test(words);
+    const over = linesOf(pages[1]!).filter(isThing).length;
+    expect(linesOf(pages[0]!).filter(isThing).length + over).toBe(18);
+    expect(linesOf(pages[0]!).at(-1)).toBe(`${over} more on page 2`);
   });
 
   // Purpose: a sheet with one line for all its things still says each one or how many follow.
