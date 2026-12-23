@@ -213,7 +213,7 @@ TB1 is first. TB2 needs TB1. TB3 and TB4 can be built together, beside TB2, on a
 
 A good test here gives the command two packs and reads its report. It does not test how the entries were matched inside. No test starts an AI, opens the network or costs anything. A run (TB5, TB6) is a measurement and never a part of `npm run check` or GitHub's checks.
 
-**The seam: the trial command** (`npm run pack:trial`), on files in a folder. One seam for the whole loop, the same kind as `pack:check` and `pack:diff` have. Francis is asked about it on a card (23 December).
+**The seam: the trial command** (`npm run pack:trial`), on files in a folder. One seam for the whole loop, the same kind as `pack:check` and `pack:diff` have. Francis chose it on a card ("The score command only", 23 December 2026): no check runs the AI.
 
 Each test's purpose, first as a plain sentence:
 
