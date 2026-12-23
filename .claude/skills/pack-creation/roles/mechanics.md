@@ -45,6 +45,14 @@ Build each from the book; the shapes are 07's.
    **The rules on characters** of a setting or a supplement (every section on making or advancing a character): `rulesFor: "character"` with `chapter` and `place` on the same kinds of piece, each section whole in one panel. A supplement names the setting's chapter by its group's `id`. A section the players may read has no `gmOnly` ([`rulesFor`](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
 6. **A creature's picture:** where the book has one, `imageId` on the stat block, from the ID plan.
 
+## The Pack tab's fields
+
+Build each from the book; the shapes are 07's. Where the book does not say, leave the field out.
+
+1. **A coin's metal:** `metal` on each coin of `currency`, by what the book says the coin is made of, never by its worth ([Currency](../../../../docs/07-content-packs.md#rulessets-campaign-settings-presets)).
+2. **The load:** `unit` on `encumbrance.coin` and `encumbrance.slot`, the book's word for one and for many; `slot.coinsPerSlot`; `scoreLimit` only for a rule that holds for every character ([Encumbrance](../../../../docs/07-content-packs.md#rulessets-campaign-settings-presets)).
+3. **Conditions for things:** each way the book says a thing is damaged, and each material a thing can be made of, is a condition with `appliesTo: "item"`, in the book's words; `effects` only where the book gives a figure; `next` where a second time makes it worse; `endsWith` the button's word ("Remove" for a material); `stopsWorking` where the thing no longer works. Write no `materials`, no `breaksOnUse` and no rule that counts things in place of weight ([Damaged items](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
+
 ## Before handing back
 
 - Every entry carries its printed page.

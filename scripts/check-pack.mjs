@@ -28,6 +28,7 @@ import { carriesAsList, carryBonusBandNotes } from './pack-carry-as.mjs';
 import { uncommonReferenceNotes } from './pack-uncommon-spells.mjs';
 import { knownListNotes } from './pack-minor-spells.mjs';
 import { abilityCapNotes } from './pack-ability-caps.mjs';
+import { thingReferenceNotes } from './pack-things.mjs';
 import { saveModifierNotes } from './pack-save-modifiers.mjs';
 import { keyedReversibleFinding } from './pack-reversible.mjs';
 import { raceOptionNotes } from '../src/modules/library/raceOptions.ts';
@@ -118,16 +119,14 @@ async function checkOne(path) {
   }
   const newParts = formatCounts(file);
   if (Object.keys(newParts).length > 0) {
-    console.log(
-      "Format parts the app reads from M5 and M7 (checked here, not imported yet):",
-    );
+    console.log("Format parts the app reads from M5 and M7 (checked here, not imported yet):");
     for (const [part, count] of Object.entries(newParts))
       console.log(`  ${part}: ${count}`);
   }
   // In a run of several files these are checked together below, so the file's own "check it together" lines are left out
   // (as the carry-bonus notes are): an uncommon spell's list and place ids (us-1), a save modifier's raceField (pf-21), a
   // weapon rule's bars and a narrowing armourAllowed (pp-11, pp-12), minor spells known (pp-13), an ability's cap (pp-17).
-  const togetherLater = paths.length > 1 ? new Set([...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...exceptClassNotes([file]), ...weaponBarAndArmourLibraryNotes([file]), ...saveModifierNotes([file]).filter((n) => n.includes('no kindred'))]) : new Set();
+  const togetherLater = paths.length > 1 ? new Set([...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...thingReferenceNotes([file]), ...exceptClassNotes([file]), ...weaponBarAndArmourLibraryNotes([file]), ...saveModifierNotes([file]).filter((n) => n.includes('no kindred'))]) : new Set();
   const notes = formatNotes(file).filter((n) => !togetherLater.has(n));
   // A Markdown pack's conditions need their brief effect too (07, conditions): checked on what the reader made of them.
   if (file === null) {
@@ -355,7 +354,7 @@ if (packs.length > 1) {
   // A manual option a patch in the stack applies (the patch may sit in another pack): only what checking alone didn't say.
   const manualAlone = new Set(packs.flatMap((p) => manualAppliedNotes([p])));
   const manualApplied = manualAppliedNotes(packs).filter((n) => !manualAlone.has(n));
-  const library = accepts.fold([...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...minor, ...caps, ...raceFields, ...exceptClassNotes(packs.map((p) => p.file)), ...weaponBarAndArmourLibraryNotes(packs.map((p) => p.file))]);
+  const library = accepts.fold([...sameNameOptionNotes(packs), ...manualApplied, ...itemClashNotes(packs), ...classReachNotes(all, true).filter((n) => !alone.has(n)), ...unknownOptions, ...gates, ...fieldGates, ...patchLibraryNotes(packs), ...sheet, ...bands, ...uncommon, ...minor, ...caps, ...thingReferenceNotes(packs.map((p) => p.file), true), ...raceFields, ...exceptClassNotes(packs.map((p) => p.file)), ...weaponBarAndArmourLibraryNotes(packs.map((p) => p.file))]);
   console.log(`\n=== The ${packs.length} packs together`);
   console.log(
     library.length > 0
