@@ -7,7 +7,7 @@ supersedes: (none)
 
 # Print a character on the setting's own sheet (2026-12-23)
 
-Francis ruled this on pictures and cards, 15:17 to 16:00 UTC. He saw the pictures with the two real printed sheets. Those sheets are the publishers' work, so the committed page shows an invented sheet of the app's own drawing: `docs/design/mockups/december/101-print-sheets.html`.
+Francis ruled this on pictures, cards and one list of questions, 15:17 to 17:06 UTC. He saw the pictures with the two real printed sheets. Those sheets are the publishers' work, so the committed page shows an invented sheet of the app's own drawing: `docs/design/mockups/december/101-print-sheets.html`.
 
 ## Rulings
 
@@ -17,6 +17,8 @@ Francis ruled this on pictures and cards, 15:17 to 16:00 UTC. He saw the picture
 - **prs-4** (15:28) "gm should be able to print it too can they access that menu". The GM prints any character: the same row stands in ⋯ on the character's page in the GM's view (101-4).
 - **prs-5** (15:30, card "Yes, an extra page") Long text gets smaller, down to 8 points. What still does not fit goes to a plain extra page, and the box says so (101-2).
 - **prs-6** (16:00) "Yes to print pop up", on the pictures of the two states: the pages are being made (101-6), and the sheet did not load (101-7).
+- **prs-7** (17:06) Asked: "may a player's device load the empty sheet pages from your private pack? This is an exception to your rule that players never read a pack's pictures. Without it, only the GM can print." Answer: "Yes to all 1-6". The exception holds for the sheet's empty pages only; every other picture of a pack stays closed to players (2026-11-22).
+- **prs-8** (17:06) Asked: "the ⋯ menu holds only Print. OK?", with the picture of 101-4. Answer: "Yes to all 1-6".
 
 ## Readings (Claude's, Francis can overrule each)
 
@@ -24,7 +26,7 @@ Francis ruled this on pictures and cards, 15:17 to 16:00 UTC. He saw the picture
 2. **No sheet, no row.** A setting whose pack holds no sheet has no Print row in ⋯.
 3. **A box that the app has no value for** prints the number that the pack gives as the sheet's usual one, or stays empty.
 4. **Current hit points print** beside the full number, when the sheet has a box for each.
-5. **Players read the sheet's empty pages** from the private pack. This is an exception to Francis's ruling of 2026-11-22 that a player never reads a pack's picture. **It is not in force until he says yes.** Every other picture stays closed.
+5. **Players read the sheet's empty pages** from the private pack. Now a ruling: prs-7.
 
 ## Findings of the critique (page 101), for Francis to pick
 
@@ -39,6 +41,6 @@ Fixed at once, on Claude's phone frames: the words of the phone's wide button st
 
 - **Printing from the installed app on an iPad is not proven.** The first ticket proves it before anything else is built on it.
 - Not drawn: 1024 px, an upright tablet, the PC, the GM's menu on a phone, a pop-up with three pages.
-- 101-4 was first drawn with an Edit row, which nothing decides. It was redrawn on 2026-12-23 with Print alone, and waits for Francis's yes. What else ⋯ holds in the GM's view is the Player tab's to say.
+- 101-4 was first drawn with an Edit row, which nothing decides. It was redrawn on 2026-12-23 with Print alone, and Francis approved it (prs-8). What else ⋯ holds in the GM's view is the Player tab's to say.
 - Two more states have the form of 101-7 and words that Francis has not seen: a pack without its pages, and pages that cannot be made.
 - The real sheets were filled in Chromium only.
