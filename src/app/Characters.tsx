@@ -2154,8 +2154,9 @@ function CreateCharacterSteps({
         hint={sendFailed ?? check.hint}
         stop={!!sendFailed}
         busy={busy}
-        // Kept as a toast (not the pop-up from Next): in the tests this Next also runs on the class step's Next tap that
-        // opens Who they are, and a pop-up there would take the next tap (the Name field's). Reported for its own ticket.
+        // Still a toast, not the pop-up from Next (page 92 part 2): a class's Pick opens this step at once (ct-1), so a Next
+        // tapped straight after it lands here, and a pop-up would take the tap after that (the Name field's). It is a tap
+        // of its own, not the class step's Next run twice (#1392).
         onNext={() => (check.problem ? toast({ text: check.problem }) : void send())}
       >
         <CharacterFields

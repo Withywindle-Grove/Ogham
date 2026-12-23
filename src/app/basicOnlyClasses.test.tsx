@@ -326,6 +326,21 @@ describe('a draft that already holds a hidden class (fxb-4, FX7 d)', () => {
     expect(screen.getByRole('button', { name: 'Undo the trade WIT −2' })).toBeTruthy();
   });
 
+  // Purpose (#1392): one tap on Next runs one step's Next: the class step's opens Who they are, which says nothing about
+  // the missing name until its own Next is tapped, and then once.
+  it('the Next that opens Who they are does not run the Next of Who they are', async () => {
+    const { me, campaign } = fenWorld();
+    const user = openApp();
+    await continueKept(user, me, campaign, { method: 'point-buy', klass: { id: 'marsh-chaplain', name: 'Marsh Chaplain' } });
+    await screen.findByRole('heading', { name: 'Class' });
+    const said = () => screen.queryAllByText('Give your character a name.', { selector: '.toast *' }).length;
+    await next(user);
+    await screen.findByRole('heading', { name: 'Who they are' });
+    expect(said()).toBe(0);
+    await next(user);
+    expect(said()).toBe(1);
+  });
+
   // Purpose (FX7 d, "Leave as built"): taken off by its Picked ✓, the held class leaves the list with no toast.
   it('taken off by its Picked ✓, it is gone, with no toast', async () => {
     const { me, campaign } = fenWorld();
