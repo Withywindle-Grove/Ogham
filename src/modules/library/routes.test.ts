@@ -197,6 +197,14 @@ describe('a route that opens after a visit, and ways only some can use (F5, F6; 
     for (const locked of [undefined, true, 'iron-key', ['iron-key']]) expect(readRoute('mt-a', { ...at, ...(locked === undefined ? {} : { locked }) })).not.toHaveProperty('locked');
   });
 
+  // Purpose (G-314, pts-18; #1791): only a plain `stuck: true` on a door or a secret way reads as stuck; another word, or
+  // the mark on another type of route, reads as none, so the door is open.
+  it('reads a door the book calls stuck', () => {
+    const at = { from: 'mt-jetty', to: 'mt-strongroom', travel: { value: 1, unit: 'turn' } };
+    for (const type of ['door', 'secret']) expect(readRoute('mt-a', { ...at, type, stuck: true })?.stuck).toBe(true);
+    for (const raw of [{ type: 'door' }, { type: 'door', stuck: 'true' }, { type: 'door', stuck: false }, { type: 'stairs', stuck: true }]) expect(readRoute('mt-a', { ...at, ...raw })).not.toHaveProperty('stuck');
+  });
+
   // Purpose (EB1): a route with both an obstacle and a lock reads as one the GM decides, whatever the obstacle's own
   // needsApproval says; an unlocked route's obstacle is as read, and a lock alone adds no obstacle (its block is EB8's).
   it('makes a locked route’s obstacle one the GM decides', () => {
