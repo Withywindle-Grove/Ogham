@@ -26,7 +26,7 @@ import { loadCheckResults } from './reminderPlay.ts';
 import type { ScheduleInfo } from './reminders.ts';
 import { restArg } from './restFlow.ts';
 import { readsNightResults, stepPlan, type AdvancePlan, type AdvanceStep, type StepScene } from './stepPlan.ts';
-import { firstWords, stepToasts, type StepToast } from './stepSaid.ts';
+import { stepToasts, type StepToast } from './stepSaid.ts';
 import { loadTravelGroups, type TravelGroup } from './travelPlay.ts';
 import { loadTurnParts, type TurnReads } from './turnPlans.ts';
 
@@ -86,9 +86,6 @@ export interface StepUndoChain {
   thenSeason: boolean;
 }
 
-/** Just before the command is sent: the first toast's words (null: this step shows nothing at the tap), and its Undo. */
-export type StepSending = (words: string | null, undo: StepUndoChain) => void;
-
 export interface StepAdvance {
   registry: CommandRegistry;
   db: Db;
@@ -119,12 +116,11 @@ export interface StepAdvance {
   compact: boolean;
   /** Whether the waiting items stand behind the GM's two doors (`nothingDue`). */
   popUps: boolean;
-  /** The band's heading at a time ("Dungeon, turn 2"). */
-  heading: (at: number) => string;
   /** The words of the season saved for this step ("Today is …"), or null. */
   season: string | null;
   handedIn: StepHandedIn;
-  sending: StepSending;
+  /** Just before the command is sent. */
+  sending: () => void;
 }
 
 export type StepAdvanced =
@@ -134,6 +130,8 @@ export type StepAdvanced =
   | { result: 'stopped'; lines: CardLine[]; asked: NightAsked; toast: string }
   | {
       result: 'moved';
+      /** The time reached. */
+      at: number;
       /** The card's fresh lines, already split into groups. */
       lines: CardLine[];
       notes: string;
@@ -173,14 +171,13 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
   const daysRead = morningRead?.then((found) => found?.starts() ?? []);
   const plansRead = carriesOutPlans(a) ? loadTurnParts(db, { campaignId, seconds: clock.seconds, perStep: scene.mode?.perStep ?? null, reads: async () => (await handedIn.travelMorning?.(clock.seconds))?.turn ?? null }) : null;
 
-  // dc-3 (DC4, #887; 80-C1): the main advance shows the new time at the tap; a crossing, Advance by, a part of the day
-  // and the compact strip do not.
-  const shownHeading = a.step === 'advance' && !a.compact && scene.mode ? a.heading(plan.to) : null;
+  // Next turn, the Scene's own (pts-14): it says nothing but what went wrong; the band shows the time at the tap (dc-3).
+  const quiet = a.step === 'advance' && !a.compact;
   const undo: StepUndoChain = {
     clock: (run) => undoClockMove({ db, campaignId, userId: a.user.id, expeditionId: expedition.id, split: scene.groups.length > 1, run }),
     thenSeason: a.season !== null,
   };
-  a.sending(shownHeading === null ? null : firstWords(a.season, shownHeading), undo);
+  a.sending();
   if (!(await send(a, clock, plan, daysRead, plansRead))) return { result: 'refused', words: null };
 
   // The party has arrived: before the step's next read, so one that throws never skips the count (#1417 item 2).
@@ -189,7 +186,7 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
   if (parts?.ok) arriveByPlan(a, parts.value);
   const morning = (await morningRead) ?? null;
   const days = (await daysRead) ?? [];
-  const dayWords = morning && days.length > 0 ? await wordsOfDays(a, expedition, morning, days) : [];
+  const dayWords = morning && days.length > 0 && !quiet ? await wordsOfDays(a, expedition, morning, days) : [];
   // dec-4 piece d: after a move, its encounter check goes on the card as Encounter check (⋯) puts it there, at the time
   // the move lands. The town switches turned off with the move have their line too (sw-3, CS2).
   const lines = [...plan.lines.due, ...plan.lines.rest, ...plan.lines.camps, ...(plan.town ? [plan.town] : []), ...(moving ? moveChecks(a, moving, plan.to, expedition) : [])];
@@ -208,9 +205,9 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
     mode: scene.mode,
     units: scene.units,
     expedition,
-    shownHeading,
+    quiet,
   });
-  return { result: 'moved', lines, notes: noteLine(summary), townOff: plan.town !== null, rested: plan.rest !== null, toasts, undo };
+  return { result: 'moved', at: plan.to, lines, notes: noteLine(summary), townOff: plan.town !== null, rested: plan.rest !== null, toasts, undo };
 }
 
 /** The step as the plan reads it; a crossing (EB7) brings the new method's mode. */

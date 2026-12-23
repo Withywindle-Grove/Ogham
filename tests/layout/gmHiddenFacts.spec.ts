@@ -107,19 +107,21 @@ const screens: Screen[] = [
       await travelOn(page);
     },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog').getByText(/^2\.$/),
-    ready: (page) => page.getByRole('dialog').getByText('The wreck'),
+    fact: (page) => page.getByRole('dialog').getByText(/^2\. The wreck$/),
+    ready: (page) => page.getByRole('dialog').getByText(/The wreck$/).first(),
   },
   {
     picture: 'place-picker',
-    title: "the place picker: Near here, the places that share the jetty's parent",
-    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:key,location:parentId',
+    title: 'the place picker: the places folded under the place that holds them',
+    // From the travel card's Move: Move on at a pack's place lists its ways and no longer opens the picker (#1681).
+    url: '/layout.html?as=gm&placePage=spot&session=running&daylight=1&outdoors=1&travel=1&hidden=location:key,location:parentId',
     open: async (page) => {
-      await travelOn(page);
-      await page.getByRole('button', { name: /Somewhere else/ }).click();
+      await page.getByRole('region', { name: "The party's travel" }).getByRole('button', { name: 'Move', exact: true }).click();
+      await page.getByRole('button', { name: 'Place (optional)' }).click();
+      await page.getByRole('button', { name: 'Show The Reed Marches' }).click();
     },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog').getByText('Near here'),
+    fact: (page) => page.getByRole('dialog').getByRole('button', { name: /^Show the places? in / }),
     ready: (page) => page.getByRole('dialog').getByText('From your packs'),
   },
   {

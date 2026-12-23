@@ -109,7 +109,7 @@ for (const size of SIZES) {
     // C-19: a way's Yes and No with the tick and the cross.
     test('Move on, a way with an obstacle: Yes and No with their icons', async ({ page }) => {
       await page.goto('/layout.html?moveOn=obstacle');
-      const step = page.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
+      const step = page.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
       await iconFirst(step.getByRole('button', { name: 'Yes' }));
       await iconFirst(step.getByRole('button', { name: 'No' }));
       await settled(page, 'move on obstacle');
@@ -159,7 +159,7 @@ for (const size of SIZES) {
     });
 
     // C-23 (the charges roll), C-30 (the wear warning: the item sheet opens this same card, and no layout state reaches
-    // one), C-65 (Send to with no character), C-29 (the notices' Next): sheets no other scene opens, drawn alone
+    // one), C-65 (the Give sheet with no character), C-29 (the notices' Next): sheets no other scene opens, drawn alone
     // (`?la1133c=`). The roll prompt's pair and the wear warning's ways out are one button group with
     // Even rows (#1133 rule 3).
     test('the charges roll: Save and Cancel, one group with their icons', async ({ page }) => {
@@ -185,11 +185,11 @@ for (const size of SIZES) {
       expect(await accessibilityProblems(page)).toEqual([]);
     });
 
-    test('Send to with no character: one sentence', async ({ page }) => {
+    test('the Give sheet with no character: one sentence', async ({ page }) => {
       await page.goto('/layout.html?la1133c=sendto');
-      const dialog = page.getByRole('dialog', { name: 'Send to' });
+      const dialog = page.getByRole('dialog', { name: 'Give the silver ring' });
       await expect(dialog.getByText('No character can take it yet.')).toBeVisible();
-      await expect(dialog.getByText(/party stash/)).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: 'Send to party stash' })).toBeVisible();
       await settled(page, 'send to');
       await page.screenshot({ path: shot('send-to-empty', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
@@ -388,11 +388,11 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
     });
 
-    // C-60: Move on with no ways on from here: one sentence; "Somewhere else" stays its own row.
-    test('Move on with no ways on: one sentence', async ({ page }) => {
+    // C-60: Travel with no ways on from here: one sentence, and no "Somewhere else" (#1681).
+    test('Travel with no ways on: one sentence', async ({ page }) => {
       await page.goto('/layout.html?la1133c=moveon-none');
       await expect(page.getByText('No ways on from here in your packs.')).toBeVisible();
-      await expect(page.getByText(/Somewhere else takes the party anywhere/)).toHaveCount(0);
+      await expect(page.getByText(/Somewhere else/)).toHaveCount(0);
       await settled(page, 'move on none');
       await page.screenshot({ path: shot('move-on-none', size.width) });
       expect(await layoutProblems(page)).toEqual([]);

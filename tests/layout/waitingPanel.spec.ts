@@ -7,7 +7,7 @@
 //     one under another, its head counting them; nothing in it is the accent, and Move on is the page's one accent;
 //   * the encounter's one card in the pop-up (sf-4; page 44, EN1 B, EN4 C): its answers on one row, each at least 88 px
 //     wide (a card too narrow for that stands them one under another); "Change" opens the table's pop-up, centred, with
-//     the picked row ticked and no accent in it; the Encounter tile's check (#1669) waits in Notices, its Hit there;
+//     the picked row ticked and no accent in it; a check that is due waits in Notices, its Hit there;
 //   * the eye beside "An encounter" opens "Reveal to players", its "Show players" the accent; after it the eye stands
 //     open and the answers keep their places;
 //   * nothing waiting: no panel, the "!" quiet, Move on the accent;
@@ -17,9 +17,10 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { moveToWreck } from './gmTiles.ts';
 
-async function openScene(page: Page, waiting: 0 | 2 | 4 | 6) {
-  await page.goto(`/layout.html?as=gm&placePage=spot&session=running${waiting ? `&waiting=${waiting}` : ''}`);
+async function openScene(page: Page, waiting: 0 | 2 | 4 | 6, extra = '') {
+  await page.goto(`/layout.html?as=gm&placePage=spot&session=running${waiting ? `&waiting=${waiting}` : ''}${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -96,19 +97,19 @@ for (const size of [
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       });
 
-      // Purpose (S8b; sf-4, EN1 B and EN4 C; #1334): a mix of kinds: the Encounter tile's check waits in Notices with
+      // Purpose (S8b; sf-4, EN1 B and EN4 C; #1334): a mix of kinds: a check a move made due waits in Notices with
       // its Hit, not on the page; an encounter in the "!" is whole, as its one card ("An encounter" with its eye, the
       // picked line with Change, then Done alone (no Message, es-2; no Reveal button, F-059), at least 88 px wide, no
       // accent in the pop-up with no run to start (review of c6ad5cef, P3); no Start). Change opens the table's pop-up, centred, with the row ticked and
       // no accent of its own.
       test('a mix of kinds (T2)', async ({ page }) => {
-        await openScene(page, 2);
-        await page.getByRole('button', { name: 'Encounter', exact: true }).click();
+        await openScene(page, 2, '&ways=1');
+        await moveToWreck(page);
         await expect(panel(page)).toHaveCount(0);
         await expect(page.locator('.scene-page section[aria-label="Due"]')).toHaveCount(0);
         await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
         const notices = page.getByRole('dialog', { name: 'Notices' });
-        await expect(notices.getByRole('button', { name: /^Hit, Encounter check, now/ })).toBeVisible();
+        await expect(notices.getByRole('button', { name: /^Hit, Encounter check/ })).toBeVisible();
         await notices.getByRole('button', { name: /^Close/ }).click();
         const pop = await openUrgent(page, 2);
         const open = pop.getByRole('region', { name: /^Encounter waiting, / }).first();

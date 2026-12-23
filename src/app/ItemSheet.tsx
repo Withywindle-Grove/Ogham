@@ -3,7 +3,7 @@
 // name with the pin star and ✕, the facts and words, then Move to as radio rows of this character's places, each with
 // what it holds (ff-7; the one it is in first, chosen; one tap moves, with Undo), then Give to, Use a charge and Drop in the leaving fill, and the
 // source line last. A container's sheet adds what it holds and weighs empty, its fill bar, its things, and Empty. Give
-// to and Drop on a stack open the MoveSheet (ItemMoves.tsx) for how many. After an action the item closes and the
+// to opens the one Give sheet (GiveSheet.tsx, #1672), and Drop on a stack the MoveSheet (ItemMoves.tsx) for how many. After an action the item closes and the
 // screen goes back to the top of the Pack (ruled 2026-10-24).
 import { useContext, useId, useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -52,6 +52,7 @@ import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.ts
 import { countWords, shownName, sparkShown, typeHidden } from '../modules/inventory/packView.ts';
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
+import { GiveSheet, OverLimitScope } from './GiveSheet.tsx';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { PackDressScope } from './PackParts.tsx';
@@ -274,8 +275,10 @@ export function ItemSheet(props: ItemSheetProps) {
   // Its count as plain embers beside the label (lsc-6 round 3; 91-F4, 91-FP3), or words where there are none to draw.
   const chargeMarks = !charged ? null : chargeShown(line, gmHere ? secret : null);
   const waiting = line.approval === 'pending';
-  // Give to: the Party stash first (the default), then the other characters.
-  const recipients = [...others.filter((o) => o.locationId !== null), ...others.filter((o) => o.locationId === null)];
+  // Give to: the people, and the Party stash unless the thing is in it.
+  const people = others.filter((o) => o.actorId !== null);
+  const stash = others.find((o) => o.locationId !== null) ?? null;
+  const overLimit = useContext(OverLimitScope);
   // Wear (armour) or Hold (a shield or something for the hand); Move to… only where there's somewhere to move it.
   const slot = typeof line.details.slot === 'string' ? line.details.slot : '';
   const movable = line.equipped || line.containerLineId !== null || lines.some((l) => isContainer(l) && l.id !== line.id && l.id !== line.containerLineId);
@@ -386,11 +389,11 @@ export function ItemSheet(props: ItemSheetProps) {
    * Undo of that change. Giving part of a stack inside the party splits it; Undo merges the part back (ruled
    * 2026-10-26). If the receiver used some, what's left comes back and a toast says how much was used (5b).
    */
-  async function leaving(type: string, write: () => Promise<CommandResult<unknown>>, text: string) {
+  async function leaving(type: string, write: () => Promise<CommandResult<unknown>>, text: string, warning: string | null = null) {
     const left = keepingRow(write);
     const done = await run(left.write, true);
     if (!done) return;
-    toast({ text, onUndo: undoLeaving(type, left.row()) });
+    toast({ text, ...(warning ? { warning } : {}), onUndo: undoLeaving(type, left.row()) });
   }
   /**
    * A leaving toast's Undo: the log's Undo of the newest change of that kind on that line (#711: this thing, not another
@@ -413,26 +416,35 @@ export function ItemSheet(props: ItemSheetProps) {
    * thing leaves the pack and the stash's count moves, with the toast and Undo; refused or unanswered, it comes back and
    * the toast turns into the error toast (pst-1). Saved, the pack is read as after any change.
    */
-  function giveAtOnce(input: Parameters<typeof moveItem.run>[2], text: string) {
+  function giveAtOnce(input: Parameters<typeof moveItem.run>[2], text: string, warning: string | null) {
     const tap = runCommand(registry, db, user, moveItem, input);
     onClose();
     // The toast shows before the answer: its Undo waits for it, then takes back the row the move answered (FX3-15).
-    void tapToast(tap, { text, onUndo: () => void tap.then((done) => undoLeaving(moveItem.name, answeredRow(done))()) }, { db, campaignId: campaign.id, keys: moveItem.change?.(input)?.values ?? [] }).then((done) => {
+    void tapToast(tap, { text, ...(warning ? { warning } : {}), onUndo: () => void tap.then((done) => undoLeaving(moveItem.name, answeredRow(done))()) }, { db, campaignId: campaign.id, keys: moveItem.change?.(input)?.values ?? [] }).then((done) => {
       if (done.ok) void run(async () => done);
     });
   }
+  const many = stackable(line) && line.qty > 1;
+  /** What of this stack leaves, in a toast's words: "all 3 torches", "2 torches", or the thing's name. */
+  const wordsOf = (qty: number) => (many ? `${qty === line.qty ? 'all ' : ''}${countWords(line, qty)}` : line.name);
+  /** Give to a person or the Party stash; past the receiver's limit it still goes, and the toast says so. */
+  function giveTo(qty: number, to: NamedCarrier) {
+    setMoving(null);
+    const given = { line: ref, to, qty, of: line.qty };
+    const text = `Gave ${wordsOf(qty)} to ${to.name}`;
+    const warning = overLimit?.(to, line, qty) ?? null;
+    if (atOnce) return giveAtOnce(given, text, warning);
+    return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, given), text, warning);
+  }
+  function giveOutside(qty: number, to: string) {
+    setMoving(null);
+    return void leaving('inventory.giveAway', () => runCommand(registry, db, user, giveAway, { line: ref, qty, of: line.qty, to }), `Gave ${wordsOf(qty)} away to ${to}`);
+  }
   function onMove(qty: number, place: Placement | null, action = moving) {
-    const all = qty === line.qty;
-    const words = stackable(line) && line.qty > 1 ? (all ? `all ${countWords(line, qty)}` : countWords(line, qty)) : line.name;
+    const words = wordsOf(qty);
     setMoving(null);
     if (action === 'drop') return void leaving('inventory.remove', () => runCommand(registry, db, user, removeItem, { line: ref, qty, of: line.qty }), `Dropped ${words}`);
     if (!place) return;
-    if (place.kind === 'away') return void leaving('inventory.giveAway', () => runCommand(registry, db, user, giveAway, { line: ref, qty, of: line.qty, to: place.to }), `Gave ${words} away to ${place.to}`);
-    if (place.kind === 'give') {
-      const given = { line: ref, to: place.to, qty, of: line.qty };
-      if (atOnce) return giveAtOnce(given, `Gave ${words} to ${place.to.name}`);
-      return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, given), `Gave ${words} to ${place.to.name}`);
-    }
     if (place.kind === 'equip') return void putOnOrOff();
     // Ruling 1's sentences on a refusal, once the answer is in (P7b ⚑ 4); each move with Undo in its toast (LR-7).
     if (place.kind === 'carried') return void leaving(moveItem.name, () => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }).then(inRefusalWords), `Moved ${words} to Carried loose`);
@@ -512,7 +524,21 @@ export function ItemSheet(props: ItemSheetProps) {
     if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.', row);
     return onMove(line.qty, { kind: 'container', containerId: place.line.id, name: place.line.name }, 'put');
   }
-  const moveSheet = moving && <MoveSheet action={moving} line={line} lines={lines} recipients={recipients} mode={mode} busy={busy} onClose={() => setMoving(null)} onConfirm={onMove} />;
+  const moveSheet = moving === 'give' ? (
+    <GiveSheet
+      db={db}
+      campaignId={campaign.id}
+      titleOf={(qty) => (many ? `Give ${countWords(line, qty)}` : `Give ${withThe(title)}`)}
+      of={many ? line.qty : 1}
+      remember={line.category}
+      people={people}
+      busy={busy}
+      onGive={giveTo}
+      onStash={stash && ((qty) => giveTo(qty, stash))}
+      onSomeoneElse={giveOutside}
+      onClose={() => setMoving(null)}
+    />
+  ) : moving && <MoveSheet action={moving} line={line} lines={lines} mode={mode} busy={busy} onClose={() => setMoving(null)} onConfirm={onMove} />;
 
   // The GM's view of a player's pack (#1456): a made thing opens the made-thing sheet, as from Notices (85-D2), so the GM
   // meets one way to judge it. Offline, Approve and Send back say why they wait (review of PR 1060, finding 7).
@@ -898,7 +924,7 @@ export function ItemSheet(props: ItemSheetProps) {
               </div>
             )}
             {/* Empty (pt-19), then what takes it out of the pack in the leaving fill (K1 Rose, pt-17, pt-39; no words
-                explain it): Give to, Use a charge, Drop. A stack's Give and Drop ask how many first (MoveSheet). */}
+                explain it): Give to, Use a charge, Drop. A stack's Give and Drop ask how many first (GiveSheet, MoveSheet). */}
             <div className="pack__leaving" role="group" aria-label="Out of the pack">
               <ButtonGroup rowsOfThree>
                 {inside.length > 0 && (

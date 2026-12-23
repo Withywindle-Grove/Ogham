@@ -109,7 +109,7 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
           const under = countUnder(list, p);
           const folded = !open.has(`${p.packId}:${p.entryId}`);
           const words = wordsFor(list, p);
-          // Arrive on an Area that names an arrival place, folded or open (EB2, elb-1; "Somewhere else…" opens this list).
+          // Arrive on an Area that names an arrival place, folded or open (EB2, elb-1).
           const arrival = holders.has(p) ? arrivalOf(list, p) : null;
           return (
             <div key={`${p.packId}:${p.entryId}`}>

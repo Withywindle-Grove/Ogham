@@ -9,7 +9,7 @@
 //   players see nothing new.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
-import { moveSomewhereElse, typePlace } from '../testing/pickPlace.ts';
+import { moveToTyped, typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -84,7 +84,7 @@ async function setOut(user: User, where: string) {
 }
 
 async function goTo(user: User, where: string) {
-  await moveSomewhereElse(user, where);
+  await moveToTyped(user, where);
   await screen.findByRole('heading', { name: where });
 }
 

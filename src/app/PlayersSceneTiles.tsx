@@ -1,14 +1,13 @@
 // The players' Scene's two rows of tiles (scene-build SB14, "The same frame"; #1683; page 97, 97-P1, 97-P3, 97-Q1, 97-Q2,
 // approved 2026-12-21; phone frames by Claude). Each tile opens what exists today; one with nothing behind it is not drawn:
-//   PlayersTopTiles: Caller, Weather, Light.
+//   PlayersTopTiles: Caller, Weather, Light; under them, Caller open, Notes (97-P5; Vote stands beside it from #1686).
 //   PlayersBottomTiles: Adventure, Move on. Quest has nothing behind it until its own ticket (#1691), so it isn't here.
 // The tiles left in a row share its width: with one missing the last takes its place.
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
-import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Icon, StatusIcon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
@@ -17,6 +16,9 @@ import { CommonActivities, type PlayersSceneFactsView } from './PlayersScenePage
 import { PlayersMoveOn, type PlayersMoveOnProps } from './PlayersWhereTo.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import { factName } from './SceneBand.tsx';
+import type { CharacterLightView } from './LightSection.tsx';
+import { lightState, type CharacterLight } from '../modules/expedition/lightPlay.ts';
+import { PlayerNotesSheet } from './player/PlayerNotesSheet.tsx';
 import { useCampaignRules } from './shellMenu.tsx';
 import './PlayersSceneTiles.css';
 
@@ -31,10 +33,17 @@ function LightRing({ dark }: { dark: boolean }) {
   );
 }
 
+/** The player's own light while it burns, else null: what a tap on Light puts out. The tile's glow is the whole group's. */
+function burning(own: CharacterLightView | null): CharacterLight | null {
+  const light = own?.light && own.light !== 'error' ? own.light : null;
+  return own && ['lit', 'low'].includes(lightState(light, own.now)) ? light : null;
+}
+
 /**
- * Caller, Weather, Light. The caller is the campaign's: a player's tap says who chooses; the GM's, in his view as a
- * player, opens the party's circles under the row, as his own Scene does. Weather and Light come with the Scene's
- * facts (`view`), and a fact the Scene doesn't have has no tile.
+ * Caller, Weather, Light. Caller opens its own small tiles under the row: Notes (97-P5); in the GM's view of a player
+ * the party's circles stand over them, because the GM chooses the caller. Light acts on the player's own light (SB17):
+ * lit, it goes out, with Undo in the toast; not lit, "Light which?". Weather and Light come with the Scene's facts
+ * (`view`), and a fact the Scene doesn't have has no tile.
  */
 export function PlayersTopTiles({
   db,
@@ -44,6 +53,8 @@ export function PlayersTopTiles({
   caller,
   gm,
   view,
+  ownLight = null,
+  notesOf,
   onChanged,
 }: {
   db: Db;
@@ -54,20 +65,40 @@ export function PlayersTopTiles({
   /** The campaign's GM looks (his view as a player): he may choose the caller here. */
   gm: boolean;
   view: PlayersSceneFactsView | null;
+  /** The player's own light; null where the page has none, and Light then opens the group's lights to read. */
+  ownLight?: CharacterLightView | null;
+  /** Whose Notes open: 'own' to write, a player's id for the GM to read; null where there are none to open. */
+  notesOf: 'own' | { player: string } | null;
   /** After the caller changed: the Scene reads again. */
   onChanged: () => void;
 }) {
-  const [choosing, setChoosing] = useState(false);
-  const blocked = useBlockedSheet();
+  const [open, setOpen] = useState(false);
+  const [writing, setWriting] = useState(false);
   const refusal = usePartRefusal();
   const factOf = (id: Fact['id']) => view?.facts.find((f) => f.id === id);
   const weather = factOf('weather');
   const light = factOf('light');
   const name = people.find((p) => p.id === caller)?.name ?? 'No caller';
+  const lit = burning(ownLight);
+  const tiles = useRef<HTMLDivElement>(null);
+  // "Light which?" shut: focus is on Light again (#1228), though its tap focused nothing (Safari focuses no tapped button).
+  const asked = !!ownLight?.ring?.open && ownLight.ring.from === 'scene';
+  const wasAsked = useRef(false);
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (wasAsked.current && !asked && (!at || at === document.body)) tiles.current?.querySelector<HTMLElement>('.scene-fact--light')?.focus({ preventScroll: true });
+    wasAsked.current = asked;
+  }, [asked]);
   const count = 1 + (weather ? 1 : 0) + (light ? 1 : 0);
 
+  function onLight() {
+    if (!ownLight?.ring) return view?.onOpen('light');
+    if (lit) void ownLight.douse(true);
+    else ownLight.ring.show('scene');
+  }
+
   async function choose(id: string | null) {
-    setChoosing(false);
+    setOpen(false);
     if (id === caller) return;
     const failed = await changeCaller(db, user, campaignId, caller, id);
     onChanged();
@@ -75,22 +106,27 @@ export function PlayersTopTiles({
   }
 
   return (
-    <div className="players-tiles" onClickCapture={refusal.heard}>
+    <div ref={tiles} className="players-tiles" onClickCapture={refusal.heard}>
       {/* Named as the band's own row of facts, and Light by its class: the Scene's time part puts the focus back on it by both. */}
       <RaisedTiles columns={count === 3 ? 3 : 2} label={view ? 'Scene facts' : undefined}>
         <RaisedTile
           icon={<Icon name="knight-banner" size={TILE_ICON} />}
           word={name}
           name={`Caller: ${name}`}
-          open={gm ? choosing : undefined}
+          open={open}
           wide={count === 1}
-          onClick={() => (gm ? setChoosing((on) => !on) : blocked.explain("Can't change the caller", 'The GM chooses the caller in this campaign.'))}
+          onClick={() => setOpen((on) => !on)}
         />
         {weather && <RaisedTile icon={weather.icon ? <WeatherSymbol name={weather.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={weather.value} name={factName(weather)} onClick={() => view?.onOpen('weather')} />}
-        {light && <RaisedTile icon={<LightRing dark={light.state === 'dark'} />} word="Light" name={factName(light)} className="scene-fact--light" onClick={() => view?.onOpen('light')} />}
+        {light && <RaisedTile icon={<LightRing dark={light.state === 'dark'} />} word="Light" name={ownLight ? `${factName(light)}. ${lit ? `Put out your ${lit.name.trim() || 'light'}` : 'Light which?'}` : factName(light)} className="scene-fact--light" onClick={onLight} />}
       </RaisedTiles>
-      {choosing && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setChoosing(false)} onChoose={(id) => void choose(id)} />}
-      {blocked.sheet}
+      {open && gm && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setOpen(false)} onChoose={(id) => void choose(id)} />}
+      {open && notesOf && (
+        <RaisedTiles columns={2} label="Caller">
+          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="info" word="Notes" wide onClick={() => setWriting(true)} />
+        </RaisedTiles>
+      )}
+      {writing && notesOf && <PlayerNotesSheet db={db} user={user} campaignId={campaignId} reads={notesOf === 'own' ? null : notesOf.player} onClose={() => setWriting(false)} />}
       {refusal.sheet}
     </div>
   );

@@ -12,7 +12,8 @@
 //     party's place, its plan ends, and the toast says so with Undo;
 //   * on a level where the party has no marker, a tap on a square at any zoom puts it there, and that level becomes the
 //     party's place;
-//   * Somewhere else to a room of a level with a grid sets the marker down on the room's number square.
+//   * the party put in a room picked from the list, on a level with a grid, sets the marker down on the room's number
+//     square.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -274,9 +275,9 @@ describe('the GM puts the party anywhere (82-9, stories 19, 21)', () => {
     expect(partyAt()).toEqual(['gt-cellar']);
   });
 
-  // Purpose (82-9's ⓘ): Somewhere else to a room of a level with a grid sets the marker on the room's number square,
-  // the room cleared whole, no feet.
-  it('sets the marker on the room’s number after Somewhere else', async () => {
+  // Purpose (82-9's ⓘ): a room picked from the list, on a level with a grid, sets the marker on the room's number
+  // square, the room cleared whole, no feet.
+  it('sets the marker on the number of a room picked from the list', async () => {
     const made = await markAtRoom(db(), gm(), campaign, 1, { packId: 'pack-gull', entryId: 'gt-1' });
     expect(made?.name).toBe('party.place');
     const placed = live();
@@ -378,7 +379,7 @@ describe('a level a pack update renamed (#1811)', () => {
     expect(await loadBigMapLevels(db(), campaign, { pack: { packId: 'pack-gull', entryId: 'gt-old-cellar' } })).toBe('none');
   });
 
-  // Purpose: Somewhere else to a renamed room still sets the marker on the room's number square.
+  // Purpose: a renamed room picked from the list still sets the marker on the room's number square.
   it('sets the marker down in a renamed room', async () => {
     renamed('gt-1', 'gt-old-1');
     const made = await markAtRoom(db(), gm(), campaign, 1, { packId: 'pack-gull', entryId: 'gt-old-1' });

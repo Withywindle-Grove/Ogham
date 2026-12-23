@@ -18,6 +18,7 @@ import { Root } from './App.tsx';
 import { StepIcon } from '../ui/icons.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { undoClockInLog } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -370,14 +371,14 @@ describe('The travel card (M5b step 1)', () => {
     expect(world.tables.character_statuses.filter((st) => st.source === 'rest' && !st.undone).map((st) => st.actor_id).sort()).toEqual([ash, wren].sort());
     expect(world.tables.events.filter((e) => e.type === 'rest.applied' && e.target_table === 'character_rests')).toHaveLength(2);
 
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await undoClockInLog(user);
     await waitFor(() => expect(wearyOn(wren)).toEqual([]));
     expect(wearyOn(ash)).toEqual([]);
   });
 
-  // Purpose (#807 review; undoClock's dayStartsAfter): two days into a trek, the second Next day's toast Undo takes back
-  // the clock and the second travel day the card started with it, so the party is on its first day again.
-  it('two days on, the toast’s Undo takes back the second day’s travel day with the clock', async () => {
+  // Purpose (#807 review; pts-14): two days into a trek, the Log's Undo of the second Next day takes back the clock and
+  // the second travel day started with it, so the party is on its first day again.
+  it('two days on, the Log’s Undo takes back the second day’s travel day with the clock', async () => {
     const { gm, campaign } = table();
     withRules(campaign, gm);
     const user = await openScene(gm, true);
@@ -389,16 +390,15 @@ describe('The travel card (M5b step 1)', () => {
     await user.click(await nextStep('Next day'));
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 2 }));
     const secondDay = world.tables.events.filter((e) => e.type === 'travel.dayStart').at(-1)!;
-    await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
+    await undoClockInLog(user);
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1 }));
     expect(clockAt()).toBe(afterOne);
     expect(world.tables.events.some((e) => e.reverts_event_id === secondDay.id)).toBe(true);
   });
 
-  // Purpose (gate walk, finding 1a): Undo of Next day takes back the travel day the card started after it, so a forced
-  // march on the first day comes back with its points and its rest due after Next day and its toast's Undo; and Next
-  // day again then starts the second day afresh. (Rewritten for st-1: the strip's Undo is gone and one toast shows at a
-  // time, so "twice and twice" is no longer reachable from the screen; the one day back and again is kept.)
+  // Purpose (gate walk, finding 1a): the Log's Undo of Next day takes back the travel day started with it, so a forced
+  // march on the first day comes back with its points and its rest due; and Next day again then starts the second day
+  // afresh.
   it('Undo of Next day brings back the first day as it was: the forced march and its rest due', async () => {
     const { gm, sam, campaign, wren, ash } = table();
     withRules(campaign, gm);
@@ -417,12 +417,9 @@ describe('The travel card (M5b step 1)', () => {
 
     let user = await openScene(gm, true, /^Trekking, /);
     await card();
-    // The strip has no Undo of its own now (st-1): the newest toast carries it.
-    const stripUndo = () => screen.getAllByRole('button', { name: 'Undo' }).at(-1)!;
     await user.click(await nextStep('Next day'));
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1, forced: 0 }));
-    // Undo: only the newest toast holds it, so one Next day at a time (a second day's toast replaces the first's).
-    await user.click(stripUndo());
+    await undoClockInLog(user);
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 0, total: 13, spent: 0, forced: 1 }));
     expect(await (await card()).findByRole('button', { name: /^Strides 13 of 13/ })).toBeTruthy();
     cleanup();
@@ -469,8 +466,8 @@ describe('The travel card (M5b step 1)', () => {
 
   // Purpose (review of #617, finding 4; ruled ud-1, 2026-11-12): Next day starts the travel day in its own request, so
   // when that day can't go back (a move was made on it since) the Undo is refused whole: the clock and the day both
-  // stay, and the toast says why. (Before, the clock went back alone and the toast named whose travel stayed.)
-  it("a travel day that can't go back keeps the clock too: the toast says to undo the later change first", async () => {
+  // stay, and the Log says why. (Before, the clock went back alone and the toast named whose travel stayed.)
+  it("a travel day that can't go back keeps the clock too: the Log says to undo the later change first", async () => {
     const { gm, campaign, wren, ash } = table();
     withRules(campaign, gm);
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
@@ -487,15 +484,12 @@ describe('The travel card (M5b step 1)', () => {
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 0, spent: 3 }));
     await user.click(await nextStep('Next day'));
     await waitFor(() => expect(rowOf()).toMatchObject({ day: 1, spent: 0 }));
-    // The strip has no Undo of its own now (st-1) and a move's own toast would replace Next day's, so the move on the
-    // second day is made from another device (a row and an event written as the move writes them) while Next day's
-    // toast, with its Undo, is still up.
+    // The move on the second day is made from another device (a row and an event written as the move writes them).
     const row = rowOf();
     const seq = Math.max(...world.tables.events.map((e) => Number(e.seq))) + 1;
     world.tables.events.push({ id: `event-${seq}`, seq, campaign_id: campaign, type: 'travel.move', level: 'simple', actor_user_id: gm, target_table: 'travel_groups', target_id: row.id, before: { spent: 0 }, after: { spent: 3 }, fiat: false, reason: null, reverts_event_id: null, audience: 'table', owner_user_id: null, reveal_at: 'now', request_id: null, created_at: new Date().toISOString() });
     row.spent = 3;
-    await user.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
-    expect(await screen.findByText("That's changed since. Undo the later change first.")).toBeTruthy();
+    await undoClockInLog(user, "That's changed since. Undo the later change first.");
     expect(rowOf()).toMatchObject({ day: 1, spent: 3 });
     expect(Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds)).toBeGreaterThan(0);
   });

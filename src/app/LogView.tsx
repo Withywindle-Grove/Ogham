@@ -23,6 +23,7 @@ import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
 import { runOfEntry, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { methodsOf, readExploration } from '../modules/expedition/modes.ts';
 import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
+import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { coinAmountIn } from '../modules/inventory/purse.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -47,10 +48,10 @@ const ONLY_YOU: ReadonlySet<string> = new Set(['check.dismiss', 'encounter.react
 const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm']);
 
 /**
- * A player's own marks (M7, #1658; #1689): only that player undoes them, and the database refuses the GM, so the GM's
- * log offers none.
+ * A player's own marks and Notes (M7, #1658; #1689, #1692): only that player undoes them, and the database refuses the
+ * GM, so the GM's log offers none.
  */
-const PLAYER_UNDOES_ONLY: ReadonlySet<string> = new Set([putNoticeAway.name, archiveHook.name]);
+const PLAYER_UNDOES_ONLY: ReadonlySet<string> = new Set([putNoticeAway.name, archiveHook.name, writePlayerNotes.name]);
 
 /**
  * The words under a level's line (75-F2): its hit points and what it brought, as the record kept them; under its

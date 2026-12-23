@@ -14,8 +14,6 @@ import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { encounterKey, hitKey, revealKey, shownWordsKey } from '../modules/expedition/encounterTaps.ts';
 import { undoChange, undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { showUndo, whenQueueEmpty, type StoreChange } from '../core/commandQueue.ts';
-import { dropUndo, undoGone } from '../core/tapUndo.ts';
 import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
 import { addToPartyXp } from '../modules/characters/partyXp.ts';
@@ -27,7 +25,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { lightNow } from '../modules/expedition/light.ts';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
-import { GmSceneNowOffer, useOpenDueCheck, useGmScenePage } from './gmScenePageNow.tsx';
+import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow } from './gmScenePageNow.tsx';
 import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { SceneLightOffer } from './sceneLight.tsx';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
@@ -38,7 +36,7 @@ import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers } from '../modules/expedition/marchingPlay.ts';
 import { checkPrompt, isEncounterCheck, type TableCandidate } from '../modules/expedition/checks.ts';
 import { calendarStartOf, dateAfter, dueStep, elapsedSteps, dateOnClock, isPartOfDay, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, unitName, type CalendarStart, type TimeUnits } from '../modules/expedition/clock.ts';
-import { FALLBACK_MODES, isPointToPoint, methodsOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Icon, type Mode } from '../modules/expedition/modes.ts';
+import { FALLBACK_MODES, isPointToPoint, methodsOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Chance, type Icon, type Mode } from '../modules/expedition/modes.ts';
 import { hookSchedules, rechargeSchedules, reminderSchedules } from '../modules/expedition/reminders.ts';
 import {
   addReminder,
@@ -110,7 +108,7 @@ import {
   type WentCharacter,
 } from '../modules/expedition/play.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
-import { lightDueIn, lightItemTitle, loadPartyLightRows, type CharacterLight, type PartyLight } from '../modules/expedition/lightPlay.ts';
+import { lightDueIn, lightItemTitle, loadClockNow, loadPartyLightRows, type CharacterLight, type PartyLight } from '../modules/expedition/lightPlay.ts';
 import { engineStatuses, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
 import { answerOf, answerRest, callRest, flipped, forcedRestGroups, pushedOn, restAwaitsAnswers, restFlows, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
@@ -156,7 +154,7 @@ import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButt
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
-import { blocksOfRead, chainAfterRead, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
+import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
 import { placeFromPack, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
@@ -174,6 +172,7 @@ import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
+import { whoIsInEncounter } from '../modules/expedition/encounterWho.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
@@ -478,6 +477,8 @@ export function SceneTime({
   // The same lines, read by a toast's Undo: the toast is made during its advance, before this render's lastFresh
   // holds that advance's lines, so it reads them here (fix-toast-undo-stale-lines).
   const lastFreshNow = useRef(lastFresh);
+  // The time the last step came to: a clock put back before it (its Undo in the log, #1681) takes its lines off.
+  const [cameTo, setCameTo] = useSticky<number | null>(sticky('cameTo'), null);
   // The ended expedition and its last advance's lines as End expedition found them, given back when any expedition is
   // in play again (that one's end undone, from the summary or the log, or a new one, from any GM device): the screen
   // then reads as on main, where those lines were still held.
@@ -496,6 +497,21 @@ export function SceneTime({
   const [notes, setNotes] = useSticky(sticky('notes'), '');
   // Since End expedition, until the next advance: the card says nothing about the expedition's last turn (ap-11).
   const [endedQuiet, setEndedQuiet] = useSticky(sticky('endedQuiet'), false);
+  /** What the last step brought comes off the card again: its Undo, from its toast or from the log. */
+  const takeStepOff = useCallback(() => {
+    // Read now: the card's update runs after the ref is cleared.
+    const taking = lastFreshNow.current;
+    setCard((c) => {
+      let left = c;
+      for (const line of taking) for (let i = 0; i < line.count; i += 1) left = takeOne(left, line.key);
+      return left;
+    });
+    setLastFresh([]);
+    lastFreshNow.current = [];
+    // Set-aside lines (an ended expedition) are none now too, as main's last lines are: none come back later.
+    setEndedLines((e) => (e ? { ...e, lines: [] } : e));
+    setNotes('');
+  }, [setCard, setLastFresh, setEndedLines, setNotes]);
   // The session whose "Resumed: …" line this device has moved past (its first advance; DG16).
   const [resumedDone, setResumedDone] = useSticky<string | null>(sticky('resumedDone'), null);
   const [hit, setHit] = useSticky<{ line: CardLine; result: CheckResult } | null>(sticky('hit'), null);
@@ -535,7 +551,8 @@ export function SceneTime({
   // On the store (perf P3a) it reads again with each answer, not with the log.
   // The GM's own Scene (ST3c, #1203): from his Scene's slice, with the secret timers; null until its first answer.
   const statusStored = onStore ? storeTime : gmOnStore ? (gmTime && gmPlace ? { ...gmTime, secrets: gmPlace.statusSecrets } : null) : undefined;
-  // On it, a command of the Scene's own reads the slice again (`version`, below), and the book reads with its answer.
+  // On it, a command of the Scene's own reads the slice again (`version`, below), and the book reads with its answer;
+  // the campaign's settings it reads with the log (#1692).
   const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : gmOnStore ? 0 : logVersion + version, statusStored);
   const [ownMarchers, setMarchers] = useState<Marcher[]>([]);
   const marchers = sliceTime ? sliceTime.marchers : ownMarchers;
@@ -602,6 +619,20 @@ export function SceneTime({
   // Set start time › (B13, ruled 2026-11-01, A): whether the clock has moved, for the GM's quiet Set start time ›. The
   // GM's full strip reads the log's facts from his Scene's slice (ST3a, #1200); null until both are read.
   const sceneClock = scene && scene !== 'error' ? scene.clock : null;
+  const clockWentBack = gm && !compact && cameTo !== null && sceneClock !== null && sceneClock.seconds < cameTo;
+  useEffect(() => {
+    if (!clockWentBack) return;
+    let live = true;
+    // Read as it stands: a slice still answering from before the step never takes the step's lines.
+    void loadClockNow(db, campaign.id).then((at) => {
+      if (!live || at === null || at >= cameTo) return;
+      takeStepOff();
+      setCameTo(null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, campaign.id, clockWentBack, cameTo, setCameTo, takeStepOff, logVersion]);
   const clockMoved = gm && !compact && sceneClock && settings && gmValue ? clockMovedOf(sceneClock.seconds, campaignUnits(settings, setting?.rulesSets ?? []), gmValue.clockMoves) : null;
   // The place's own check standing in (dec-7 piece 3), the GM's: on the Scene and in the compact strip alike, so an
   // advance from either sets the mode's encounter checks aside there (review of a5e54923).
@@ -1272,113 +1303,82 @@ export function SceneTime({
    */
   async function advance(summary: ProcedureSummary | null, title: string, step: StepAsked): Promise<boolean> {
     const season = seasonSaved.current;
-    const tap: { toast: number | null; undone: boolean } = { toast: null, undone: false };
-    let finish = () => {};
-    const finished = new Promise<void>((resolve) => (finish = resolve));
     /** The step's one Undo: the clock, then the season set for it. */
-    const takeBack = (undo: StepUndoChain, shown: StoreChange | null = null) =>
-      undoClock(undo.clock, shown).then((undid) => (undid && undo.thenSeason && season ? undoNewest('campaign.update', season.on) : undefined));
-    // dc-3 (DC4, #887; 80-C1): the Undo of a step shown at the tap shows the time back at once too, and runs once the
-    // step has finished, so it takes back what came.
-    const undoAtOnce = (undo: StepUndoChain) => () => {
-      tap.undone = true;
-      const shown = showUndo(db, user.id, campaign.id, advanceTime.name, { value: clockKey(campaign.id) });
-      void finished.then(() => takeBack(undo, shown));
-    };
-    // However it ends, a read that throws included, an Undo tapped at once then runs (review B3).
-    try {
-      const got = await advanceStep({
-        registry,
-        db,
-        user,
-        campaignId: campaign.id,
-        run: act,
-        clock,
-        expedition,
-        scene: stepScene(),
-        step,
-        title,
-        summary,
-        scheduleInfo,
-        skippedHooks: hooks.skipped,
-        groupNumbers,
-        modes: exploration.modes,
-        checkEngine: (at) => checkEngine(running(), at),
-        card,
-        lights: lights ?? [],
-        compact,
-        popUps: gm && !compact && panelOn,
-        heading: (at) => headingAt(at),
-        season: season?.words ?? null,
-        handedIn: {
-          travelMorning:
-            setting && settings && members && clock
-              ? (at) => loadTravelMorning(db, campaign.id, { clock: { ...clock, seconds: at }, session, expedition, seasonNotNow: seasonDeclined }, setting, settings as Record<string, Json | undefined>, members, marchers, { userId: me, gm })
-              : null,
-          count: countTreasureOnArrival,
-          stepUnread: STEP_UNREAD,
-        },
-        sending: (words, undo) => {
-          seasonSaved.current = null;
-          // Its words are the heading's new time ("Dungeon, turn 2."), as page 80 draws (review ⚑ 3, Francis, 9 Dec).
-          if (words !== null && !busy.current) tap.toast = toasts.show({ text: words, onUndo: undoAtOnce(undo) });
+    const takeBack = (undo: StepUndoChain) =>
+      undoClock(undo.clock).then((undid) => (undid && undo.thenSeason && season ? undoNewest('campaign.update', season.on) : undefined));
+    const got = await advanceStep({
+      registry,
+      db,
+      user,
+      campaignId: campaign.id,
+      run: act,
+      clock,
+      expedition,
+      scene: stepScene(),
+      step,
+      title,
+      summary,
+      scheduleInfo,
+      skippedHooks: hooks.skipped,
+      groupNumbers,
+      modes: exploration.modes,
+      checkEngine: (at) => checkEngine(running(), at),
+      card,
+      lights: lights ?? [],
+      compact,
+      popUps: gm && !compact && panelOn,
+      season: season?.words ?? null,
+      handedIn: {
+        travelMorning:
+          setting && settings && members && clock
+            ? (at) => loadTravelMorning(db, campaign.id, { clock: { ...clock, seconds: at }, session, expedition, seasonNotNow: seasonDeclined }, setting, settings as Record<string, Json | undefined>, members, marchers, { userId: me, gm })
+            : null,
+        count: countTreasureOnArrival,
+        stepUnread: STEP_UNREAD,
+      },
+      sending: () => {
+        seasonSaved.current = null;
+      },
+    });
+    if (got.result === 'refused') {
+      seasonSaved.current = season;
+      if (got.words) refusal.refuse(got.words);
+      return false;
+    }
+    if (got.result === 'stopped') {
+      setNightAsked(got.asked);
+      const { added } = addCheckNow(card, got.lines);
+      setCard((c) => addCheckNow(c, got.lines).card);
+      setHit(null);
+      setCardTitle('The night');
+      show({
+        text: got.toast,
+        onUndo: () => {
+          setCard((c) => withoutLines(c, added));
+          setNightAsked(null);
         },
       });
-      if (got.result === 'refused') {
-        seasonSaved.current = season;
-        if (got.words) refusal.refuse(got.words);
-        return false;
-      }
-      if (got.result === 'stopped') {
-        setNightAsked(got.asked);
-        const { added } = addCheckNow(card, got.lines);
-        setCard((c) => addCheckNow(c, got.lines).card);
-        setHit(null);
-        setCardTitle('The night');
-        show({
-          text: got.toast,
-          onUndo: () => {
-            setCard((c) => withoutLines(c, added));
-            setNightAsked(null);
-          },
-        });
-        return false;
-      }
-      if (got.townOff) setSwitches({ ...SWITCHES_OFF });
-      if (session) setResumedDone(session.id);
-      if (got.rested) setRestMinimised(false);
-      addToCard(got.lines, title, false);
-      setRecorded(new Map());
-      setNotes(settings?.hideProcedureNotes === true ? '' : got.notes);
-      const onUndo = tap.toast !== null ? undoAtOnce(got.undo) : () => void takeBack(got.undo);
-      const requests = got.toasts.map(({ undo, ...toast }): ToastRequest => (undo ? { ...toast, onUndo } : toast));
-      // Shown at the tap (DC4): the last of them takes the tap's toast's place, unless its Undo was tapped already.
-      const last = requests[requests.length - 1];
-      if (tap.toast === null) requests.forEach(show);
-      // `turn`, not `replace`: another toast that took the place does not drop the step's last words and Undo (B8).
-      else if (last && !tap.undone) toasts.turn(tap.toast, last);
-      return true;
-    } finally {
-      finish();
+      return false;
     }
+    if (got.townOff) setSwitches({ ...SWITCHES_OFF });
+    if (session) setResumedDone(session.id);
+    if (got.rested) setRestMinimised(false);
+    addToCard(got.lines, title, false);
+    setRecorded(new Map());
+    setNotes(settings?.hideProcedureNotes === true ? '' : got.notes);
+    setCameTo(got.at);
+    const onUndo = () => void takeBack(got.undo);
+    got.toasts.map(({ undo, ...toast }): ToastRequest => (undo ? { ...toast, onUndo } : toast)).forEach(show);
+    return true;
   }
 
   /**
    * Puts back the clock's newest move (the toast's Undo) by the module's rules: `putBack`, the step's own.
-   * `shown`: the advance's Undo shown at once (DC4, #887; DC1's `showUndo`), run as its `event.undo` once the queue is
-   * empty; its tap went back, nothing is undone. Gives back whether the clock went back, so the season's Undo after it
-   * reaches no earlier change (review B9).
+   * Gives back whether the clock went back, so the season's Undo after it reaches no earlier change (review B9).
    */
-  async function undoClock(putBack: StepUndoChain['clock'], shown: StoreChange | null = null): Promise<boolean> {
-    if (shown) {
-      await whenQueueEmpty(db, campaign.id);
-      if (undoGone(shown)) {
-        dropUndo(shown, null);
-        return false;
-      }
-    }
-    // Shown at once, the Undo is answered like `actOn`'s commands: the Scene reloads in the answer's draw (#1194). The
-    // travel days' Undos show nothing at once: no draw comes between their answers and the counts raised below.
+  async function undoClock(putBack: StepUndoChain['clock']): Promise<boolean> {
+    // The Undo is answered like `actOn`'s commands: the Scene reloads in the answer's draw (#1194). No draw comes
+    // between the travel days' answers and the counts raised below.
     let raise = false;
     const back = await putBack(async ({ part, input }) => {
       if (part === 'day') {
@@ -1386,10 +1386,9 @@ export function SceneTime({
         return runCommand(registry, db, user, undoChange, input);
       }
       const { value: undone, answered } = await runAnswered(
-        (requestId) => runCommand(registry, db, user, undoChange, { ...input, ...(shown ? { shown } : {}) }, { requestId }),
+        (requestId) => runCommand(registry, db, user, undoChange, input, { requestId }),
         () => setVersion((v) => v + 1),
       );
-      dropUndo(shown, undone.ok ? null : undone.message);
       raise = !answered;
       return undone;
     });
@@ -1398,7 +1397,6 @@ export function SceneTime({
       logChanged();
     }
     if (back.result === 'nothing') {
-      dropUndo(shown, back.words);
       show({ text: back.words });
       return false;
     }
@@ -1406,18 +1404,7 @@ export function SceneTime({
       show({ text: back.words, error: true });
       return false;
     }
-    // What that move brought comes off the card again (read now: the card's update runs after the ref is cleared).
-    const taking = lastFreshNow.current;
-    setCard((c) => {
-      let left = c;
-      for (const line of taking) for (let i = 0; i < line.count; i += 1) left = takeOne(left, line.key);
-      return left;
-    });
-    setLastFresh([]);
-    lastFreshNow.current = [];
-    // Set-aside lines (an ended expedition) are none now too, as main's last lines are: none come back later.
-    setEndedLines((e) => (e ? { ...e, lines: [] } : e));
-    setNotes('');
+    takeStepOff();
     // The clock going back says itself on the band (92-T); only a travel day that stays is said.
     if (back.words) show({ text: back.words, error: true });
     return true;
@@ -1508,6 +1495,11 @@ export function SceneTime({
       });
       return;
     }
+    await readByHand(tap, unlight);
+  }
+
+  /** A row "rolled by hand" (tables.readByHand, Simple); Undo on the toast. */
+  async function readByHand(tap: TableTap, unlight: () => void = () => undefined) {
     const read = await actOn(readTableByHand, { campaignId: campaign.id, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
     if (!read) return unlight();
     show({ text: tapToast(tap), onUndo: () => void undoNewest('tables.readByHand', read.on, unlight) });
@@ -1814,14 +1806,43 @@ export function SceneTime({
       advanceNow();
       return true;
     },
-    check: (group, tile) => {
-      refusal.from(tile);
-      if (openDueCheck(checksDue, group)) return;
-      if (sessionNow !== 'running' || !expedition || !mode) refusal.refuse(CHECK_HELD);
-      else if (!bandHeld) checkNowNow();
+    encounterTables: () => ({ tables, describe: describeRow }),
+    openCheckWithNoTable: (group) => encounterNow().tables.length === 0 && openDueCheck(checksDue, group),
+    rollEncounter: (group, tap, from, row) => {
+      refusal.from(row);
+      if (sessionNow !== 'running' || !expedition || !mode) {
+        refusal.refuse(CHECK_HELD);
+        return false;
+      }
+      if (bandHeld || busy.current || rollingRow.current) {
+        refusal.refuse(STILL_SAVING);
+        return false;
+      }
+      const due = dueLine(group);
+      const now = due ?? checkNowOf(group, from);
+      if (now) void rollRow(now, tap, due !== null);
+      else void readByHand(tap);
+      return true;
     },
     weather: () => setWeatherOpen(true),
   };
+
+  /** The encounter check due that the Encounter tile's sheet shows and a tapped row answers: one with a table first. `group` null: whichever group's. */
+  function dueLine(group: number | null): CardLine | null {
+    const lines = cardShown.filter((l) => checksDue.includes(l.key) && (group === null || checkDueFor([l.key], group) !== null));
+    return lines.find((l) => l.check?.hit.candidates.some((c) => tables.has(c.tableId))) ?? lines[0] ?? null;
+  }
+
+  /** With no check due, the wandering check a tapped row answers for the group: the one that rolls the table opened, else the first; null with none. */
+  function checkNowOf(group: number, tableId: string): CardLine | null {
+    const engine = checkEngine(running());
+    if (!engine) return null;
+    const found = checkNowLines(checkNow(engine), { info: scheduleInfo, mode, units, startedAt: expedition?.startedAt }).filter((l) => l.check?.encounter && !l.check.lost);
+    const own = found.find((l) => l.check?.hit.candidates.some((c) => c.tableId === tableId)) ?? found[0];
+    if (!own) return null;
+    const lines = perGroup([own], groupNumbers);
+    return lines.find((l) => l.key.endsWith(`@group${group}`)) ?? lines[0] ?? null;
+  }
 
   /**
    * Encounter check (DG3; "Check now" until the M5 gate, B12): the wandering checks in play now go on the card (one per group after a split), each logged when
@@ -2095,8 +2116,8 @@ export function SceneTime({
     // No toast: the card says "Awake: …" (92-7); the Undo is in the log.
     await actOn(setEncounterWatch, { campaignId: campaign.id, encounter: card.encounter, watch });
   }
-  // The heading at a time, with the place's name: the over-line of the sheets the band opens (T6b), and the main
-  // advance's toast at the tap (review ⚑ 3). The band's own heading names no place (la-15): `bandTitleNow`.
+  // The heading at a time, with the place's name: the over-line of the sheets the band opens (T6b).
+  // The band's own heading names no place (la-15): `bandTitleNow`.
   const headingAt = (at: number, line = titleAt(at), place = startPlace?.name ?? null) => bandHeading({ state: sessionNow, place, modeName: expedition && mode ? mode.name : null, step: expedition && mode ? stepOfLine(line, mode.name) : null, fallback: line });
   const bandHeadingNow = headingAt(headingNow, headingTitle);
   const bandTitleNow = headingAt(headingNow, headingTitle, null);
@@ -2550,9 +2571,10 @@ export function SceneTime({
    * commands, as a hit and its tapped row are recorded from the tables full screen: the check's result (check.record,
    * a hit: with no chance the table is always rolled) and the row read (check.setRoll). No new command. The toast never
    * says "a hit" (p2p-19: there is no hit or miss): "14–15: A seal, curious", as a tapped row says it. Its Undo
-   * takes back both, the row first.
+   * takes back both, the row first. `fromCard` false: the check was not on the card (the Encounter tile's table with none
+   * due, #1678), so its Undo puts none there.
    */
-  async function rollRow(line: CardLine, tap: TableTap) {
+  async function rollRow(line: CardLine, tap: TableTap, fromCard = true) {
     if (!line.check || rollingRow.current) return;
     rollingRow.current = true;
     // The pop-up closes on the tap, before the commands are saved (sf-5: the tap is the answer, at once). So a tap that
@@ -2583,7 +2605,7 @@ export function SceneTime({
       setRecorded((m) => new Map(m).set(line.key, saved ? `Rolled: ${tap.rowText}` : 'Rolled'));
       setHit({ line, result: saved ?? result });
       const restore = () => {
-        setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
+        if (fromCard) setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
         setHit(null);
         setTablesOpen(null);
       };
@@ -2613,8 +2635,51 @@ export function SceneTime({
     onRollRow: (line: CardLine, tap: TableTap) => void rollRow(line, tap),
     onDismissCheck: dismissCheck,
   };
+  /**
+   * What the Encounter tile's Table tab opens on (97-G11): the check that is due, else the one a tapped row would make now
+   * (the hour's; `checkNow`), with its odds, when it is rolled, and its tables by the ground, the likely one first. A
+   * place's own tables stand alone.
+   */
+  function encounterNow(): EncounterNow {
+    const line = dueLine(null);
+    const base = gm ? checkEngine(running()) : null;
+    const prompts = base ? checkNow(base).prompts.flatMap((p) => (p.kind === 'check' ? [p] : [])) : [];
+    const due = line?.check?.hit.candidates.length ? line.check.hit : null;
+    const modeHits = prompts.flatMap((p) => (p.source === 'mode' ? [p.hit] : []));
+    const candidates = due?.candidates ?? [...modeHits.flatMap((h) => h.candidates), ...sceneCandidates];
+    const list = whichTables({ pins: [], candidates, known: knownTable, seasonName });
+    const first = due ?? modeHits[0];
+    // A place's own tables stand alone: the mode's, kept in the list with no tag (d5-13), are not this place's.
+    const rows = list.rows.some((row) => row.why !== null) ? list.rows.filter((row) => row.why !== null) : list.rows;
+    return {
+      tables: rows.map((row) => row.tableId),
+      missing: list.missing,
+      column: first ? (first.column ?? first.columns[0] ?? null) : sceneColumn,
+      ground: groundNow,
+      check: base && !noneHere ? checkWords(base, line?.check ?? prompts[0] ?? null) : null,
+    };
+  }
+
+  /**
+   * "2 in 6, every day." and the die, of the check asked (its odds are the ground's); of the check in force where none is
+   * asked, or where it is a reminder of the GM's own.
+   */
+  function checkWords(base: Running, asked: { checkId: string; source: 'mode' | 'location' | 'gm'; chance: Chance | null } | null): EncounterNow['check'] {
+    const inForce = encounterCheckOf(base);
+    const own = asked?.source === 'mode' ? mode?.checks.find((c) => c.id === asked.checkId) : undefined;
+    const every = own ? own.every : inForce?.check.every;
+    if (every === undefined) return null;
+    const when = checkWhenWords({ eachMove: !own && inForce?.eachMove === true, every }, stepWord);
+    if (!when) return null;
+    const odds = asked && (own || asked.source === 'location') ? asked.chance : (inForce?.check.chance ?? null);
+    const chance = checkChanceWords(odds);
+    return { words: chance ? `${chance}, ${when.charAt(0).toLowerCase()}${when.slice(1)}.` : `${when}.`, die: odds?.die ?? null };
+  }
+
   const cardItemsShown = cardShown;
-  const checksDue = cardShown.filter((l) => l.decision === 'check').map((l) => l.key);
+  // The Encounter tile's glow (SB7, #1678): the encounter checks due. The narrowest rule decides: with encounters off where
+  // the party is, a line that came due before the switch glows no more; it stays on the card.
+  const checksDue = noneHere ? [] : cardShown.filter((l) => l.decision === 'check' && l.check?.encounter && !l.check.lost).map((l) => l.key);
   const stepsByPart = !expedition || isPartOfDay(mode?.step.unit ?? '');
   const cardClearable = cardItemsShown.some((l) => l.decision !== 'check' && l.decision !== 'recharge');
   const accentOn = (id: string) => owner === 'waiting' && waitingAccent === id;
@@ -3095,7 +3160,7 @@ export function SceneTime({
   const gmBand = (
     <BookFaces>
       <SceneLightOffer light={lightOffer} />
-      <GmSceneNowOffer now={{ weather: sessionNow === 'none' ? null : bandWeather(), step: mode && !stepsByPart ? advanceLabel(mode, units) : null, checks: checksDue }} />
+      <GmSceneNowOffer now={{ weather: sessionNow === 'none' ? null : bandWeather(), step: mode && !stepsByPart ? advanceLabel(mode, units) : null, checks: checksDue, encounter: encounterNow() }} />
       {onTopActions ? <SendSceneTop to={onTopActions} session={barSession} date={barDate} /> : <SceneBandTopLine session={barSession} date={barDate} />}
       {/* One row (pp93-1; 93-18C): the turn title and its buttons. During an expedition no facts, no strip and no fold
           mark (gpp-5); in town and downtime the facts stay under it, with the tap that moves the day on (gpp-4). */}
@@ -3354,9 +3419,7 @@ export function SceneTime({
               setting={setting}
               mode={mode}
               settings={settings}
-              // The encounter's group's characters (a split party), else the whole party's (SB-6). A card that names no
-              // group (made before a split, or the party's own check) is group 1's, as the database sends its lines.
-              partyOf={(card) => (groupsInPlay.length > 1 ? (groupsInPlay.find((g) => g.number === (card.encounter.groupNumber ?? (card.hit ? groupOfCheckName(card.hit.name) : null) ?? 1))?.ids ?? []) : groupsInPlay.flatMap((g) => g.ids))}
+              partyOf={(card) => whoIsInEncounter(groupsInPlay, card)}
               metPieces={(card) => metPartsOf(card).others}
               refresh={`${logVersion}:${version}`}
             >

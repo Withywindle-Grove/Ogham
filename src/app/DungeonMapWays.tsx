@@ -1,8 +1,8 @@
 // The GM putting a group anywhere on a dungeon map (dungeon-maps DM4's party.place; frame 82-9 of december/82; #960): a held
 // marker let go on a square, or a tap where the group has no marker on the level shown. At once: no path, no feet, no
 // time. A room it stands in becomes the group's place; on another level the level does, if not a room. One Undo takes
-// back the place first, then the move. Somewhere else to a room of a level with a grid sets the marker down on the
-// room's number square (`markAtRoom`). The database ends the group's plan (#1790).
+// back the place first, then the move. A room picked in the place picker, on a level with a grid, sets the marker down on
+// the room's number square (`markAtRoom`). The database ends the group's plan (#1790).
 import type { RefObject } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -33,7 +33,7 @@ function seenFrom(level: BigMapLevel, now: LevelNow, at: Square, radius: number 
 }
 
 /**
- * Somewhere else to a room of a dungeon level that keeps a grid (82-9's ⓘ: "on a dungeon level the marker stands at the
+ * A place picked in the place picker, a room of a dungeon level that keeps a grid (82-9's ⓘ: "on a dungeon level the marker stands at the
  * place's number"): the group's marker set down on the room's number square (`party.place`, the room cleared whole, no
  * feet, no time). Gives back the placing for the move's Undo; null where there is nothing to set down (not a room on
  * a level with a grid, or the read or the command failed).

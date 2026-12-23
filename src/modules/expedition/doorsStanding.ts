@@ -3,11 +3,12 @@
 // The map file's own `closed` is not read (reading 10). The database's `private.door_open` says the same.
 import type { Db } from '../../core/supabase.ts';
 import type { BigMapLevel, BigMapLevels, LevelGridRow } from './bigMap.ts';
-import { doorIs, doorStandsOpen } from './doors.ts';
+import { doorIs, doorStandsOpen, doorStatesOf } from './doors.ts';
 import { doorsNow, wayOfDoor } from './doorSights.ts';
 import { DOOR_STATES, type DoorState } from './dungeonTurn.ts';
 import { sightGrid } from './gridFog.ts';
 import { walkGrid, type OpenGrid } from './gridPath.ts';
+import { loadRouteIds } from './renamedWays.ts';
 import { loadWayStates } from './wayStates.ts';
 
 /** What the GM recorded of a campaign's doors. */
@@ -22,21 +23,22 @@ export interface DoorsKept {
 
 const plainDoor = (gridId: string, door: number) => `${gridId}:${door}`;
 
-/** The states of a pack's doors in the campaign (the GM's read). Null when they can't be read. */
+/** The states of a pack's doors in the campaign, by the ways' ids now (`marksNow`; the GM's read). Null when they can't be read. */
 export async function loadDoorsKept(db: Db, campaignId: string, packId: string): Promise<DoorsKept | null> {
-  const [states, ways] = await Promise.all([
-    db.from('door_states').select('pack_id, route_entry_id, grid_id, door_number, state').eq('campaign_id', campaignId).eq('undone', false),
-    loadWayStates(db, campaignId, packId),
+  const routes = loadRouteIds(db, packId);
+  const [states, ways, known] = await Promise.all([
+    db.from('door_states').select('pack_id, route_entry_id, grid_id, door_number, state, updated_at').eq('campaign_id', campaignId).eq('undone', false),
+    loadWayStates(db, campaignId, packId, routes),
+    routes,
   ]);
-  if (states.error || !ways) return null;
-  const kept = { ways: new Map<string, DoorState>(), plain: new Map<string, DoorState>(), letThrough: ways.open };
-  for (const row of states.data ?? []) {
+  if (states.error || !ways || !known) return null;
+  const rows = states.data ?? [];
+  const plain = new Map<string, DoorState>();
+  for (const row of rows) {
     const state = DOOR_STATES.find((s) => s === row.state);
-    if (!state) continue;
-    if (row.route_entry_id && row.pack_id === packId) kept.ways.set(row.route_entry_id, state);
-    else if (row.grid_id && row.door_number !== null) kept.plain.set(plainDoor(row.grid_id, row.door_number), state);
+    if (state && row.grid_id && row.door_number !== null) plain.set(plainDoor(row.grid_id, row.door_number), state);
   }
-  return kept;
+  return { ways: doorStatesOf(rows.filter((row) => row.route_entry_id && row.pack_id === packId), known), plain, letThrough: ways.open };
 }
 
 /** The numbers of a level's doors that stand open or broken. */

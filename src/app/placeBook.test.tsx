@@ -8,8 +8,8 @@
 //     names the row by the pack's own count; a failed read says so and can be tried again; a danger box has no eye;
 //   * a box and the stat line in it are two buttons side by side, neither inside the other;
 //   * a box's tap: a danger box starts its encounter, a person's opens her sheet, an item's its entry, a rule's Region
-//     on its Rules tab, a hoard's its find sheet, and Move on is plain while a find sheet is open; what no pack has says so; reading
-//     between expeditions, a danger box says why it starts nothing;
+//     on its Rules tab, a hoard's Treasure here, and Move on is plain while her sheet or Treasure here is open; what no
+//     pack has says so; reading between expeditions, a danger box says why it starts nothing;
 //   * a table's tap opens its rows (#1675; 97-G34), and a row's tap does one thing: starts the encounter it names, opens
 //     the table it leads to, or keeps the row as rolled by hand, with Undo.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -21,6 +21,7 @@ import { showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
+import { TEST_UNITS } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -103,7 +104,7 @@ function page({ trip, group, row }: Awaited<ReturnType<typeof atShed>>, between 
     <ToastHost>
       <CampaignLog db={world.db} user={gm()} campaignId={campaign}>
         <SceneWaitingProvider>
-          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={between ? null : trip} group={group} groupLabel={group === 1 ? null : `Group ${group}`} row={row} checks={[]} recent={[]} callerNow={noCaller} onChanged={() => undefined} />
+          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={between ? null : trip} group={group} groupLabel={group === 1 ? null : `Group ${group}`} row={row} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => undefined} />
         </SceneWaitingProvider>
       </CampaignLog>
     </ToastHost>,
@@ -283,12 +284,19 @@ describe('a box’s tap', () => {
     expect(JSON.stringify(world.tables.waiting_encounters[0])).toContain('bog-lurker');
   });
 
-  // Purpose: a person's box opens her own sheet, with what she carries, not only her entry's words.
-  it('a person’s box opens her sheet', async () => {
+  // Purpose: a person's box opens her own sheet, with what she carries, not only her entry's words; the sheet holds the
+  // accent, so Move on is plain until it closes (page 50, finding 1).
+  it('a person’s box opens her sheet, and Move on is plain while it is open', async () => {
     const user = page(await atShed());
-    await user.click(await screen.findByRole('button', { name: 'Open Mother Sedge' }));
+    const moveOn = () => screen.getByRole('button', { name: 'Move on', hidden: true });
+    const box = await screen.findByRole('button', { name: 'Open Mother Sedge' });
+    expect(moveOn().className).toContain('raised-tile--accent');
+    await user.click(box);
     const sheet = await screen.findByRole('dialog', { name: '4. The Eel Shed: Mother Sedge' });
     expect(within(sheet).getByText('Iron key')).toBeTruthy();
+    expect(moveOn().className).not.toContain('raised-tile--accent');
+    await user.click(within(sheet).getByRole('button', { name: /Close/ }));
+    expect(moveOn().className).toContain('raised-tile--accent');
   });
 
   // Purpose: an item's box opens its entry; a rule's box opens Region on its Rules tab, with the rule's words in it (#1742).
@@ -305,9 +313,9 @@ describe('a box’s tap', () => {
     expect(rules.getByText('A character in the water is cold at once.')).toBeTruthy();
   });
 
-  // Purpose: a hoard's box opens its find sheet, which holds the accent, so Move on is plain until it closes (page 44,
-  // TR1's note; the local review of #120, finding 3).
-  it('a hoard’s box opens its find sheet, and Move on is plain while it is open', async () => {
+  // Purpose: a hoard's box opens Treasure here (#1672), which holds the accent, so Move on is plain until it closes (page
+  // 44, TR1's note; the local review of #120, finding 3).
+  it('a hoard’s box opens Treasure here, and Move on is plain while it is open', async () => {
     const user = page(await atShed());
     const moveOn = () => screen.getByRole('button', { name: 'Move on', hidden: true });
     const barrel = await screen.findByRole('button', { name: 'Open the treasure: Tar barrel' });
@@ -315,10 +323,10 @@ describe('a box’s tap', () => {
     // The find is read after the words.
     await waitFor(async () => {
       await user.click(barrel);
-      expect(screen.getByRole('dialog', { name: /Tar barrel/ })).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: 'Treasure here' })).toBeTruthy();
     });
-    const sheet = screen.getByRole('dialog', { name: /Tar barrel/ });
-    expect(within(sheet).getByText('Moon opal ×2')).toBeTruthy();
+    const sheet = screen.getByRole('dialog', { name: 'Treasure here' });
+    expect(within(sheet).getByRole('button', { name: 'Give 2 moon opal' })).toBeTruthy();
     expect(moveOn().className).not.toContain('raised-tile--accent');
     await user.click(within(sheet).getByRole('button', { name: /Close/ }));
     expect(moveOn().className).toContain('raised-tile--accent');
