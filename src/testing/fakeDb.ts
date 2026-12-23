@@ -20,7 +20,7 @@ import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
-import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
+import { eventReadable, hiddenTrap, inGroupThen, noteReadable, revealedByDowntime } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
 type Row = Record<string, unknown>;
@@ -606,8 +606,9 @@ export function createFakeDb(): FakeWorld {
       // Like the database (fm-1): a group's line keeps its group and who was in it then; a note's copies its entry's.
       group_number: groupLine ? Number(row.group_number) : null,
       group_user_ids: audience !== 'group' ? null : table === 'notes' ? ((row.group_user_ids as string[] | null) ?? []) : groupReaders(campaignId, Number(row.group_number)),
-      // Like the database (M5 step 6): a check result's lines reach players once the campaign goes into Downtime.
-      reveal_at: table === 'check_results' && row.revealed !== true ? 'downtime' : 'now',
+      // Like the database (private.log_reveal_check_results): a secret check result's lines wait for Downtime (or show
+      // while the result is open: ./fakeDb/eventsRead.ts), an open check's show now.
+      reveal_at: table === 'check_results' && row.secret !== false ? 'downtime' : 'now',
       request_id: tag?.requestId ?? null,
       created_at: new Date().toISOString(),
     };
@@ -739,6 +740,21 @@ export function createFakeDb(): FakeWorld {
       }
     }
     return { data: packId, error: null };
+  };
+  // Like private.reveal_check_results: going into Downtime opens the campaign's check results so far, undone ones left out.
+  // mirrors: private.reveal_check_results from 20261126140000_fix_downtime_undone_check.sql
+  const openCheckResults = (campaignId: unknown) => {
+    for (const r of tables.check_results) if (r.campaign_id === campaignId && !r.revealed && !r.undone) r.revealed = true;
+  };
+  // Like private.unreveal_check_results (#1589): an Undo that leaves Downtime closes each secret result which was recorded
+  // closed, not shown by hand, and has no Downtime since that stands; an undone one too.
+  // mirrors: private.unreveal_check_results from 20261225030000_fix_1589_downtime_undo_checks.sql
+  const closeCheckResults = (campaignId: unknown) => {
+    for (const r of tables.check_results) {
+      if (r.campaign_id !== campaignId || !r.revealed || r.secret === false || r.revealed_by_hand) continue;
+      const made = tables.events.find((e) => e.target_table === 'check_results' && e.target_id === r.id && !e.before);
+      if ((made?.after as Row | undefined)?.revealed === false && !revealedByDowntime(tables, made!)) r.revealed = false;
+    }
   };
   const undo = (eventId: string, tag: { type: string; level: string; requestId: string } | null): Result => {
     const picked = tables.events.find((e) => e.id === eventId);
@@ -1035,6 +1051,15 @@ export function createFakeDb(): FakeWorld {
         cameBack = left.back!;
       }
     }
+    // Like private.expedition_rules and private.refuse_downtime_under_way (#1589): no Undo leaves an expedition under way
+    // in Downtime. An expedition this Undo marks undone is not under way.
+    // mirrors: private.expedition_rules from 20261225030000_fix_1589_downtime_undo_checks.sql
+    // mirrors: private.refuse_downtime_under_way from 20261225030000_fix_1589_downtime_undo_checks.sql
+    const modeChange = changes.find((e) => e.target_table === 'campaigns' && 'mode' in ((e.before ?? {}) as Row));
+    const modeThen = modeChange ? (modeChange.before as Row).mode : (tables.campaigns.find((c) => c.id === picked.campaign_id)?.mode ?? 'downtime');
+    const underWay = (x: Row) => x.campaign_id === picked.campaign_id && x.ended_at === null && !x.undone && !madeRows.some((e) => e.target_id === x.id);
+    const reopens = changes.some((e) => e.target_table === 'expeditions' && (e.before as Row | null)?.ended_at === null && (e.after as Row | null)?.ended_at != null);
+    if (modeThen === 'downtime' && (reopens || (modeChange && tables.expeditions.some(underWay)))) return refused("That's changed since. Undo the later change first.");
     // Like the database (…_dec_give_character_reassign.sql, private.reassign_owner_rules, which fires on Undo's
     // put-back too): a character goes back only to a player of the campaign (gp-9: not to one who has left).
     for (const change of changes.filter((e) => e.after && e.target_table === 'actors')) {
@@ -1114,7 +1139,11 @@ export function createFakeDb(): FakeWorld {
       // Like the database (…_m8b_0_safe_place_answer.sql): an expedition under way again forgets In a safe place?.
       if (change.target_table === 'expeditions' && row.ended_at === null && row.ended_safe != null) row.ended_safe = null;
       if (['campaign_clocks', 'sessions', 'expeditions', 'reminders', 'check_results', 'marching_orders', 'party_group_members', 'weather_rolls', 'table_pins', 'waiting_encounters', 'encounter_answers', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'purses'].includes(String(change.target_table))) row.version = Number(row.version ?? 1) + 1;
+      const modeMoved = change.target_table === 'campaigns' && was.mode !== row.mode;
+      if (modeMoved && row.mode === 'downtime') openCheckResults(row.id);
       log(change.target_table as (typeof LOGGED)[number], was, structuredClone(row), tag, change);
+      // After its own log line is there: the Downtime it takes back counts as undone from here.
+      if (modeMoved && was.mode === 'downtime') closeCheckResults(row.id);
     }
     return { data: cameBack, error: null };
   };
@@ -4214,7 +4243,7 @@ export function createFakeDb(): FakeWorld {
       // Like the database (M5b step 6.0, sw-3): going into Downtime turns the town switches off, in the same change.
       changeRow('campaigns', campaign, mode === 'downtime' ? { mode, out_day: false, active_night: false } : { mode }, tag);
       // Like the database (M5 step 6): going into Downtime reveals the check results so far (not logged).
-      if (mode === 'downtime') for (const r of tables.check_results) if (r.campaign_id === campaignId && !r.revealed) r.revealed = true;
+      if (mode === 'downtime') openCheckResults(campaignId);
     }
   };
   const clockNow = (campaignId: unknown) => Number(tables.campaign_clocks.find((c) => c.campaign_id === campaignId)?.seconds ?? 0);

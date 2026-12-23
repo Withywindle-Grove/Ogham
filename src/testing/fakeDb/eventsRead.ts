@@ -6,6 +6,8 @@
 // private.gm_only_event is copied below (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
 // mirrors: private.event_readable from 20261223040000_fix_1726_log_read_cost.sql
+// Its Downtime lines (#1589), caught by src/testing/scenarios/downtimeUndo.scenario.ts:
+// mirrors: private.revealed_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
 // mirrors: private.gm_only_event from 20261223040000_fix_1726_log_read_cost.sql
@@ -59,6 +61,25 @@ export function hiddenTrap(tables: TrapTables, result: Row | undefined): boolean
 export const inGroupThen = (row: Row, userId: string | null) =>
   row.audience === 'group' && Array.isArray(row.group_user_ids) && userId !== null && row.group_user_ids.includes(userId);
 
+/** Whether a logged change stands: the chain of Undos on it (an Undo, the Undo of that, and so on) has an even length. */
+const changeStands = (events: Row[], id: unknown): boolean => {
+  const undo = events.find((e) => e.reverts_event_id === id);
+  return !undo || !changeStands(events, undo.id);
+};
+
+/**
+ * Like private.revealed_by_downtime (#1589): the campaign has gone into Downtime after the line, by a change that stands;
+ * a check result's own line waits while the result itself is closed.
+ */
+export function revealedByDowntime(tables: Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean {
+  if (event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && !r.revealed)) return false;
+  return tables.events.some(
+    (d) =>
+      d.campaign_id === event.campaign_id && Number(d.seq) > Number(event.seq) && d.target_table === 'campaigns' &&
+      (d.after as Row | null)?.mode === 'downtime' && changeStands(tables.events, d.id),
+  );
+}
+
 /**
  * Like the database (M5 step 6; private.event_revealed): a line kept for Downtime reaches members once the campaign has
  * gone into Downtime after it; a line about a trap's answer only once its trap is revealed too (#1193).
@@ -68,9 +89,7 @@ export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events
   if (event.reveal_at !== 'downtime') return true;
   // A revealed check result's lines (open, in Downtime, or by the GM's hand).
   if (event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && r.revealed && !r.undone)) return true;
-  return tables.events.some(
-    (d) => d.campaign_id === event.campaign_id && Number(d.seq) > Number(event.seq) && d.target_table === 'campaigns' && (d.after as Row | null)?.mode === 'downtime',
-  );
+  return revealedByDowntime(tables, event);
 }
 
 /**

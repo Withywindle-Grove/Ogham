@@ -101,7 +101,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe('no Undo leaves an expedition under way in Downtime (row 46)', () => {
-  it.fails('Undo of End expedition is refused once Downtime has started; after both Undos, a new secret check stays closed', async () => {
+  it('Undo of End expedition is refused once Downtime has started; after both Undos, a new secret check stays closed', async () => {
     const campaignId = await freshTable();
     const expedition = await setOut(campaignId);
     await end(campaignId, expedition);
@@ -120,7 +120,7 @@ describe('no Undo leaves an expedition under way in Downtime (row 46)', () => {
     expect(await playerReads(campaignId)).toEqual(NOTHING);
   });
 
-  it.fails('Undo of End downtime is refused while an expedition is under way, and opens no secret result', async () => {
+  it('Undo of End downtime is refused while an expedition is under way, and opens no secret result', async () => {
     const campaignId = await freshTable();
     await downtime(campaignId);
     await backToAdventure(campaignId);
@@ -155,7 +155,7 @@ describe('no Undo leaves an expedition under way in Downtime (row 46)', () => {
 });
 
 describe('Undo of Start downtime closes what it opened (row 46)', () => {
-  it.fails('the results, their log lines and the notes on them close; an Undo of that Undo opens them again, and a third closes them', async () => {
+  it('the results, their log lines and the notes on them close; an Undo of that Undo opens them again, and a third closes them', async () => {
     const campaignId = await freshTable();
     const listen = await check(campaignId, 'Listen at the bell');
     const line = await newestLine(campaignId, 'check_results', listen.id);
@@ -179,7 +179,7 @@ describe('Undo of Start downtime closes what it opened (row 46)', () => {
     expect(await playerReads(campaignId)).toEqual(NOTHING);
   });
 
-  it.fails('what the GM showed by hand, an earlier Downtime opened, was open, or was recorded in the Downtime stays open', async () => {
+  it('what the GM showed by hand, an earlier Downtime opened, was open, or was recorded in the Downtime stays open', async () => {
     const campaignId = await freshTable();
     await check(campaignId, 'Earlier Downtime');
     await downtime(campaignId);
@@ -201,7 +201,7 @@ describe('Undo of Start downtime closes what it opened (row 46)', () => {
 });
 
 describe('a secret check the GM undid (row 47)', () => {
-  it.fails('undone before Start downtime, it stays closed at that Downtime, with its log lines and a note on them', async () => {
+  it('undone before Start downtime, it stays closed at that Downtime, with its log lines and a note on them', async () => {
     const campaignId = await freshTable();
     const wrong = await check(campaignId, 'Listen at the wrong door');
     await noteOn(campaignId, await newestLine(campaignId, 'check_results', wrong.id), 'There is nobody behind it.');
@@ -211,7 +211,7 @@ describe('a secret check the GM undid (row 47)', () => {
     expect(await playerReads(campaignId)).toEqual({ ...NOTHING, results: ['Listen at the bell'], resultLines: 1 });
   });
 
-  it.fails('undone before Start downtime and put back after it, it stays closed until the next Downtime', async () => {
+  it('undone before Start downtime and put back after it, it stays closed until the next Downtime', async () => {
     const campaignId = await freshTable();
     const listen = await check(campaignId, 'Listen at the bell');
     await undoCheck(campaignId, listen);
@@ -226,7 +226,7 @@ describe('a secret check the GM undid (row 47)', () => {
     expect(await playerReads(campaignId)).toEqual({ ...NOTHING, results: ['Listen at the bell'], resultLines: 3 });
   });
 
-  it.fails('opened by a Downtime and undone, it comes back closed once that Downtime was undone', async () => {
+  it('opened by a Downtime and undone, it comes back closed once that Downtime was undone', async () => {
     const campaignId = await freshTable();
     const listen = await check(campaignId, 'Listen at the bell');
     await downtime(campaignId);
@@ -250,7 +250,7 @@ describe('a secret check the GM undid (row 47)', () => {
 });
 
 describe('the read rule of the log stays cheap (#1726)', () => {
-  it.fails('private.revealed_by_downtime is planned once (plpgsql)', () => {
+  it('private.revealed_by_downtime is planned once (plpgsql)', () => {
     const [found] = JSON.parse(
       runSql(sqlTarget(), "select l.lanname as language from pg_proc p join pg_language l on l.oid = p.prolang where p.pronamespace = 'private'::regnamespace and p.proname = 'revealed_by_downtime'"),
     ) as { language: string }[];
