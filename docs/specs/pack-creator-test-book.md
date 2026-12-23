@@ -162,7 +162,7 @@ A test proves that nothing from the key is in the folder, by file name and by co
 - `BRIEF.md` says: build the packs from this book with the skill in this folder; read nothing outside the folder; the owner's answers are in the answers file; write any other question there, build on the suggestion and go on; send no check picture to the owner and do not wait for one; skip the Pack bench, the seeded characters and the private runbook, and say so; stop after the scripted checks, before the review.
 - The models are those of the skill's team table, and Fable, medium for the Pack Creator (`.claude/README.md`, which the folder does not hold: the brief names it). Each role's worker has its role in its `Row:` line, so that `usage:report` can sum by role; the records are read on the machine of the run. `run.json` gets the models used.
 - **The run is void** when a session's record shows that it opened the key: any tool call, the workers' included, that names the key's folder or the repository's address. `score` reads the records of Claude Code when it gets their folder. Without them the result says "not checked for reading the key".
-- **PyMuPDF.** The skill's PDF tools need it (its picture tools also need Pillow, which is on the cloud machine: version 13.0, seen 23 December), and it is not on the cloud machine. It installs from the usual package index (the download was tried). The skill says to wait for a yes before an install, so **Francis's yes is needed first** (Further Notes, question 1: what it blocks). It is not a dependency of the app or of any test.
+- **PyMuPDF.** The skill's PDF tools need it (its picture tools also need Pillow, which is on the cloud machine: version 13.0, seen 23 December), and it is not on the cloud machine. It installs from the usual package index (the download was tried). The skill says to wait for a yes before an install, so Francis was asked first, and said yes for this loop's cloud threads (Further Notes, question 1). It is not a dependency of the app or of any test.
 
 ### TB4: the score
 
@@ -255,7 +255,7 @@ Each test's purpose, first as a plain sentence:
 
 | # | Question | Blocks | Recommendation |
 |---|---|---|---|
-| 1 | May the cloud session that does the run install PyMuPDF? It is a free tool that reads PDFs. It is installed on that temporary machine only | TB2's check by hand, TB5, TB6 | Yes |
+| 1 | May the cloud session that does the run install PyMuPDF? It is a free tool that reads PDFs. It is installed on that temporary machine only | Nothing now: answered | **Yes**, for this loop's cloud threads (Francis, card, 2026-12-23) |
 | 2 | How often may the trial run? | Nothing: asked with the first run's cost | Once before and once after each change to the skill, if the cost allows. Each new case in the book also needs a new first run, because results with another book stamp are not compared |
 | 3 | May stage 1 end while the skill still leans on our own documents? The plan says that each stage meets the whole standard below | The end of TB5 | Yes: stage 1 ends with the list of what it leans on, and the repair is a ticket after the first run |
 
