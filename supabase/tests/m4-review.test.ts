@@ -225,6 +225,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'settle_load_tier', timing: 'after' },
       // Perf P1 (#723): the campaign's content-free tick, once per transaction (deferred; it writes only campaign_ticks).
       { name: 'tick_campaign', timing: 'after' },
+      // M2 of the Scene build (#1665): a part split off a magic item's line is the same item (it writes only magic_items).
+      { name: 'tie_magic_split', timing: 'after' },
     ]);
     expect((await world.playerA.db.rpc('inventory_line_triggers')).error).not.toBeNull();
   });

@@ -130,7 +130,9 @@ Every change goes through one of these commands, which checks `can(user, command
 | `invite.create` | simple | GM: the GM can create an invite | Player A: a player can't create an invite |
 | `invite.redeem` | simple | Newcomer: a newcomer with a valid code can join | — |
 | `invite.revoke` | simple | GM: the GM can revoke an invite | Player A: a player can't revoke an invite |
+| `item.hideRow` | verbose | GM: the GM can hide a row of a magic item | Player B: a player can't hide a row of a magic item<br>Outsider: someone outside the campaign can't hide a row of a magic item |
 | `item.setMode` | simple | Player A: a player can choose their own weapon's mode (Quiver, Grip…)<br>GM: the GM can choose the mode of anyone's weapon | Player B: a player can't choose the mode of someone else's weapon<br>Outsider: an outsider can't choose a weapon's mode<br>Player A: a mode belongs to a character’s weapon: nothing in the Party stash has one |
+| `item.showRow` | verbose | GM: the GM can show players a row of a magic item | Player A: a player can't show a row of a magic item<br>Outsider: someone outside the campaign can't show a row of a magic item |
 | `item.use` | simple | Player A: a player can use one of their own items up (Drink, Fire, Eat, Use)<br>GM: the GM can use up an item on anyone's character | Player B: a player can't use up someone else's items |
 | `level.confirm` | simple | Player A: a player can take a level for their own character<br>GM: the GM can take a level for a character | Player B: a player can't take a level for another player's character<br>Outsider: an outsider can't take a level |
 | `level.give` | simple | GM: the GM can give a character a level | Player A: a player can't give a level<br>Outsider: an outsider can't give a level |
@@ -172,6 +174,10 @@ Every change goes through one of these commands, which checks `can(user, command
 | `party.joinUp` | simple | Player B: a player can join up the groups while they are together<br>GM: the GM can join up the groups | Outsider: an outsider can't join up the groups |
 | `party.place` | simple | GM: the GM can place the party on any square | Player B: a player can't place the party on the map |
 | `party.step` | simple | GM: the GM can move the party along a path on the map | Player A: a player can't move the party on the map<br>Outsider: an outsider can't move the party on the map |
+| `picture.addCopy` | verbose | GM: the GM can ready the players' copy of a picture | Player A: a player can't ready a copy of a picture<br>Outsider: someone outside the campaign can't ready a copy of a picture |
+| `picture.hide` | verbose | GM: the GM can hide a creature's picture | Player B: a player can't hide a creature's picture<br>Outsider: someone outside the campaign can't hide a creature's picture |
+| `picture.putAway` | verbose | Player A: a player can put away a picture shown to their group | GM: the GM can't put a picture away<br>Outsider: someone outside the campaign can't put a picture away |
+| `picture.show` | verbose | GM: the GM can show a creature's picture | Player A: a player can't show a creature's picture<br>Outsider: someone outside the campaign can't show a creature's picture |
 | `place.addGrid` | simple | GM: the GM can keep a map file's grid | Player A: a player can't keep a map file's grid<br>Outsider: an outsider can't keep a map file's grid |
 | `place.addMap` | verbose | GM: the GM can upload a place's map | Player A: a player can't upload a place's map |
 | `place.addPicture` | verbose | GM: the GM can upload a place's picture | Player A: a player can't upload a place's picture |

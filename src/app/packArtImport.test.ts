@@ -5,7 +5,7 @@ import type { ChangeEvent } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { describeEntry } from '../modules/library/describe.ts';
 import { packFile } from '../modules/library/exportPack.ts';
-import { pictureOf } from '../modules/library/packArt.ts';
+import { pictureOf, readNamedArt } from '../modules/library/packArt.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -86,6 +86,21 @@ describe("the import keeps a picture's words on its stat block or person", () =>
     };
     expect(pictures([...file.images, map])).toEqual([null, null, 'The heron wight']);
     expect(pictures([map])).toEqual([null, null, null]);
+  });
+
+  // Purpose: a picture whose id isn't in the pattern of an id (one with a slash would name a file in another folder) is
+  // not kept, the pack checker's note says why, and the reader gives no picture for an entry stored with such an id (#1664).
+  it('keeps no picture whose id has a slash in it', () => {
+    const file = JSON.parse(FIXTURE) as Record<'statBlocks' | 'images', Record<string, unknown>[]>;
+    const slashed = 'art/sl-wight';
+    file.statBlocks.find((e) => e.id === 'sl-heron-wight')!.imageId = slashed;
+    file.images.find((i) => i.id === 'sl-art-wight')!.id = slashed;
+    const read = readPackFile('slate-hut.pack.json', JSON.stringify(file));
+    if (!read.ok) throw new Error(read.message);
+    expect(read.pack.art?.map((a) => a.id)).toEqual(['sl-art-osk']);
+    expect(read.pack.entries.find((e) => e.packEntryId === 'sl-heron-wight')?.data).not.toHaveProperty('imageAlt');
+    expect(readNamedArt(file).notes.filter((n) => n.includes(slashed))).toEqual([expect.stringContaining("isn't a valid id")]);
+    expect(pictureOf({ kind: 'statBlock', data: { imageId: slashed, imageAlt: 'A grey figure.' } }, 'pack-hut')).toBeNull();
   });
 
   // Purpose: art that is named but not kept (Mott's GM-only face, Fern's with no alt) is counted among the pictures the
