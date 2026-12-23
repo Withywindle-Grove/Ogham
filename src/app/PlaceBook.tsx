@@ -41,11 +41,12 @@ export interface PlaceBookProps {
   explain: (title: string, why: string, button?: Element | null) => void;
   onTap: (tap: BookTap<BookEntry>, button: Element) => void;
   onCreature: (statBlockId: string, button: Element) => void;
+  onTable: (tableId: string, button: Element) => void;
 }
 
 const NO_ENTRIES: readonly BookEntry[] = [];
 
-export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, explain, onTap, onCreature }: PlaceBookProps) {
+export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, explain, onTap, onCreature, onTable }: PlaceBookProps) {
   const entries = read?.entries ?? NO_ENTRIES;
   const card = useMemo(() => bookCardOf(bookRowsOf(data, entries)), [data, entries]);
   const tableEntry = useMemo(() => tableEntriesOf(entries, packId), [entries, packId]);
@@ -56,7 +57,7 @@ export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, expl
   if (card.parts.length === 0) return <p className="place-page__hint">{NO_BOOK_TEXT}</p>;
   return (
     <>
-      <BookRows card={card} tableEntry={tableEntry} eyes={'blocked' in eyes ? shutEyes(eyes.blocked) : live.eyes} onTap={onTap} onCreature={onCreature} />
+      <BookRows card={card} tableEntry={tableEntry} eyes={'blocked' in eyes ? shutEyes(eyes.blocked) : live.eyes} onTap={onTap} onCreature={onCreature} onTable={onTable} />
       {live.failed && <PictureFailed words={EYES_UNREAD} onRetry={live.retry} />}
     </>
   );

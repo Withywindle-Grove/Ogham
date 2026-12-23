@@ -3,7 +3,8 @@
 // by ▸; a Danger box and the boxes of people, items and rules are shaded; a table's rows stand under its name; the page
 // is at the foot. A row the GM may show carries the app's eye at its right. A name the pack marks is bold and underlined,
 // and never a tap (srp-1). A box's tap covers the box, and a stat line in it is a button of its own beside that one:
-// no button stands inside another. Words in, taps out; the wiring is src/app/PlaceBook.tsx.
+// no button stands inside another. A table the pack names by id is a tap too, over its words and never its eyes (#1675).
+// Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, type ReactNode } from 'react';
 import { bookCardTable, bookRowName, type BookCard, type BookCardPart, type BookCardTable } from '../modules/expedition/bookCard.ts';
 import type { BookRow, BookTap } from '../modules/expedition/bookRows.ts';
@@ -36,6 +37,8 @@ export interface BookRowsProps<E extends NamedEntry> {
   onTap: (tap: BookTap<E>, button: Element) => void;
   /** A stat line's tap: the creature it names. */
   onCreature: (statBlockId: string, button: Element) => void;
+  /** A named table's tap opens its rows (97-G34); without it, and for a table written in the text, there is none. */
+  onTable?: (tableId: string, button: Element) => void;
 }
 
 /** What a box's tap does, in its button's spoken name; `title` the box's own title. */
@@ -55,7 +58,7 @@ export function tapWords(tap: BookTap<NamedEntry>, title: string): string {
   }
 }
 
-export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, onCreature }: BookRowsProps<E>) {
+export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, onCreature, onTable }: BookRowsProps<E>) {
   const eyeOf = (row: BookRow<E>, tableRow: number | null = null, name = bookRowName(row)): ReactNode => {
     const { id } = row;
     if (id === null) return null;
@@ -87,9 +90,11 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, 
     const drawn = bookCardTable(row.block, tableEntry);
     if (!drawn) return null;
     const eye = row.id === null ? undefined : (at: number, name: string) => eyeOf(row, at, name);
+    const { block } = row;
+    const tap = onTable && block.kind === 'tableRef' ? (button: Element) => onTable(block.tableId, button) : undefined;
     return (
       <div key={key} className="book-rows__box">
-        <Table table={drawn} eye={eye} />
+        <Table table={drawn} eye={eye} onTap={tap} />
       </div>
     );
   };
@@ -243,50 +248,60 @@ function StatLine({ block, onCreature }: { block: Extract<RuleBlock, { kind: 'st
   );
 }
 
-/** A table: its name and die, then its rows, each with its eye where the GM may show it. */
-function Table({ table, eye }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode }) {
+/** A table: its name and die, then its rows, each with its eye where the GM may show it; `onTap` opens its rows. */
+function Table({ table, eye, onTap }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode; onTap?: (button: Element) => void }) {
   const { title, die, columns, rows, byRoll } = table;
   const heads = columns.slice(byRoll ? 1 : 0).some((c) => c.trim() !== '');
+  const drawn = (
+    <table className={byRoll ? 'book-rows__table book-rows__table--by-roll' : 'book-rows__table'}>
+      {(title || die) && (
+        <caption>
+          {title && <span className="book-rows__entry">{title}</span>}
+          {die && (
+            <span className="book-rows__die">
+              <DiceWords>{die}</DiceWords>
+            </span>
+          )}
+        </caption>
+      )}
+      {heads && (
+        <thead>
+          <tr>
+            {columns.map((c, i) => (
+              <th key={i} scope="col">
+                {c}
+              </th>
+            ))}
+            {eye && (
+              <th scope="col">
+                <span className="visually-hidden">Shown to players</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+      )}
+      <tbody>
+        {rows.map(({ at, cells }) => (
+          <tr key={at}>
+            {cells.map((cell, i) => (
+              <td key={i}>{cell}</td>
+            ))}
+            {eye && <td className="book-rows__table-eye">{eye(at, `${title}, ${cells.join(', ')}`)}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
   return (
     <div className="book-rows__table-wrap">
-      <table className={byRoll ? 'book-rows__table book-rows__table--by-roll' : 'book-rows__table'}>
-        {(title || die) && (
-          <caption>
-            {title && <span className="book-rows__entry">{title}</span>}
-            {die && (
-              <span className="book-rows__die">
-                <DiceWords>{die}</DiceWords>
-              </span>
-            )}
-          </caption>
-        )}
-        {heads && (
-          <thead>
-            <tr>
-              {columns.map((c, i) => (
-                <th key={i} scope="col">
-                  {c}
-                </th>
-              ))}
-              {eye && (
-                <th scope="col">
-                  <span className="visually-hidden">Shown to players</span>
-                </th>
-              )}
-            </tr>
-          </thead>
-        )}
-        <tbody>
-          {rows.map(({ at, cells }) => (
-            <tr key={at}>
-              {cells.map((cell, i) => (
-                <td key={i}>{cell}</td>
-              ))}
-              {eye && <td className="book-rows__table-eye">{eye(at, `${title}, ${cells.join(', ')}`)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {onTap ? (
+        <div className="book-rows__table-tap">
+          <button type="button" className="book-rows__tap" aria-label={`Open the table: ${title}`} onClick={(event) => onTap(event.currentTarget)} />
+          {drawn}
+        </div>
+      ) : (
+        drawn
+      )}
     </div>
   );
 }

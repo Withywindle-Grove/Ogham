@@ -15,7 +15,7 @@ const RISES = {
   name: 'What rises',
   data: {
     die: 'd6',
-    rows: ['Nothing. The bell stills.', 'A shoal of silver eels.', 'A drowned sailor’s boot.', 'Two tide crabs, hungry.', 'A sealed bottle with a map inside.', 'The bog lurker, rising.'].map((result, at) => ({ min: at + 1, max: at + 1, result })),
+    rows: ['Nothing. The bell stills.', 'A shoal of silver eels.', 'A drowned sailor’s boot.', 'Two tide crabs, hungry.', 'A sealed bottle with a map inside.', 'The bog lurker, rising.'].map((result, at) => ({ min: at + 1, max: at + 1, result, ...(at === 3 ? { statBlockIds: [{ statBlockId: 'tide-crab', count: '2' }] } : {}) })),
   },
 };
 const CRAB = { kind: 'statBlock', id: 'tide-crab', name: 'Tide crab', data: { description: 'A clicking shore scavenger.' } };
@@ -52,8 +52,26 @@ const PLAIN: BookPlace = {
 const LONG_NAME = 'Bartholomew Underhill of the Nine Drowned Tides and the Long Sedge Causeway';
 const TIDES = 'The weir keeper writes down every eel that passes the seaward gate, and every boat, and the name of whoever is in it. ';
 
+/** A d100 table of many rows under Tables (#1675): long words, a note, a table that a row opens, a creature no pack has. */
+const LONG_RISES = {
+  kind: 'table',
+  id: 'long-rises',
+  name: `What rises when the bell of ${LONG_NAME} rings`,
+  data: {
+    die: 'd100',
+    rows: Array.from({ length: 25 }, (_, at) => ({
+      min: at * 4 + 1,
+      max: at * 4 + 4,
+      result: ['Nothing.', TIDES, 'Saltmarshwatchtowerstairsofthedrownedwardensoffenwick', '999 eels'][at % 4],
+      ...(at === 1 ? { note: 'Once a night.' } : at === 2 ? { tableId: 'long-deep' } : at === 3 ? { statBlockId: 'pale-eel-of-the-outer-bar' } : {}),
+    })),
+  },
+};
+const LONG_DEEP = { kind: 'table', id: 'long-deep', name: 'The deep', data: { die: 'd4', columns: ['By day', 'By night'], rows: [{ min: 1, max: 4, results: ['0 eels', 'A cold bell'] }] } };
+
 const LONG: BookPlace = {
   place: {
+    tableIds: ['long-rises'],
     treasure: [{ text: 'Iron nail', qty: 999, hoard: 'The strongbox of the Drowned Wardens of Saltwick' }],
     gm: {
       text: {
@@ -83,6 +101,8 @@ const LONG: BookPlace = {
   entries: [
     { ...CRAB, id: 'long-crab', name: LONG_NAME },
     { ...ODO, id: 'long-odo', name: LONG_NAME },
+    LONG_RISES,
+    LONG_DEEP,
   ],
 };
 

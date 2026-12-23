@@ -223,6 +223,59 @@ button.table-rows__row {
   overscroll-behavior: contain;
 }
 
+/* A place's table (97-G34): the die and the name head the rows' two columns, on the ✕'s line, over a strong rule that
+   ends with the rows. */
+.dialog__head:has(.place-table-head) {
+  align-items: center;
+  margin-block-end: 0;
+  margin-inline-end: 0;
+  border-block-end: var(--line-control) solid var(--ink);
+}
+
+.place-table-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-name);
+  letter-spacing: 0.06em;
+  line-height: var(--line-heading);
+  text-transform: uppercase;
+}
+
+.place-table-head__die,
+.roll-pop--place .option-row__range {
+  flex: none;
+  min-inline-size: 3.5em;
+}
+
+.place-table-head__name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The rows stand right under the rule, but for a table's own chips or Go to number between them. */
+.roll-pop--place:not(:has(.table-rows__chips, .table-rows__go)) {
+  margin-block-start: calc(0px - var(--gap));
+}
+
+.roll-pop--place .table-sheet__rows {
+  margin-block-start: 0;
+}
+
+.roll-pop--place .option-row {
+  padding-block: var(--space-3);
+}
+
+.roll-pop--place .option-row__range {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 /* An encounter table's page (sf-14; page 44, ET1): the roll row over the book's tapped table, capped at 640 px. */
 .table-rows__book {
   display: flex;

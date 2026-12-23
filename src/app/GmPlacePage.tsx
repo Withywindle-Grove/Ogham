@@ -70,7 +70,8 @@ import { personIdOf, usePersonThings } from './PersonSheet.tsx';
 import { AddPiece, PictureFailed, PictureSection, type DroppedWords } from './PlaceCard.tsx';
 import { PlaceBook, type BookEntry } from './PlaceBook.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
-import { LeadText, PlaceTable, PlaceWatchBox } from './PlaceFacts.tsx';
+import { LeadText, PlaceWatchBox } from './PlaceFacts.tsx';
+import { openedTable, PlaceTableSheet, type OpenedTable, type RowFoes } from './PlaceTableSheet.tsx';
 import { bookReader, useCardLines } from './placeLinesAtHand.ts';
 import { foesToMeet, meetablesAt } from './placeMeet.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
@@ -97,7 +98,7 @@ import type { TurnActor } from './PlayerTurnActions.tsx';
 import { NEXT_TURN_HELD, useSceneMover } from './sceneMove.tsx';
 import './PlaceCard.css';
 import './GmPlacePage.css';
-import { onScreen } from '../ui/onScreen.ts';
+import { onScreen, tappedButton } from '../ui/onScreen.ts';
 
 /** What Hidden here says of a search, in every way of exploring (#1669). */
 export interface SearchParts {
@@ -342,7 +343,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack, the stat block and the try
   }, [db, watchKey]);
-  const [openTable, setOpenTable] = useState<ReadTable | null>(null);
+  const [openTable, setOpenTable] = useState<(OpenedTable & { ahead: boolean }) | null>(null);
 
   // Each spot's one line ("Spots here").
   const spotKey = current && spots.length > 0 ? `${current.packId}:${spots.map((s) => s.entryId).join(',')}#${packTry}` : '';
@@ -554,7 +555,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       ) : (
         <div className="table-list">
           {found.map((t) => (
-            <TableListItem key={t.id} page table={t} tag={t.die ?? ''} onOpen={() => setOpenTable(t)} />
+            <TableListItem key={t.id} page table={t} tag={t.die ?? ''} onOpen={() => openRows(t.id, false, tappedButton())} />
           ))}
         </div>
       )}
@@ -602,9 +603,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     switch (tap.kind) {
       case 'fight': {
         if (reading) return notHere();
-        if (between) return blocked.explain(NOT_UNDER_WAY.title, NO_ENCOUNTERS_BETWEEN, button);
-        const foes = foesToMeet(tap.foes);
-        return foes.length > 0 ? meeting.meet(foes, button) : blocked.explain(NOT_IN_PACKS, '', button);
+        return void meetFoes(tap.foes, button);
       }
       case 'npc': {
         const piece = reading ? undefined : pieces.find((p) => personIdOf(p) === tap.id && person.opens(p));
@@ -621,6 +620,21 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       }
     }
   };
+  /** Starts the encounter with who a Danger box or a table's row names; false when it says why not. */
+  function meetFoes(named: RowFoes, button: Element | null): boolean {
+    const foes = foesToMeet(named);
+    if (between) blocked.explain(NOT_UNDER_WAY.title, NO_ENCOUNTERS_BETWEEN, button);
+    else if (foes.length === 0) blocked.explain(NOT_IN_PACKS, '', button);
+    else meeting.meet(foes, button);
+    return !between && foes.length > 0;
+  }
+  /** A table's rows (97-G34), from the card's words (`ahead` at a place read ahead) or from Tables, the party's. */
+  function openRows(tableId: string, ahead: boolean, button: Element | null) {
+    if (!cardLines) return blocked.explain('Still reading the pack…', '', button);
+    const opened = openedTable(cardLines.read, ahead ? linksPack : linesPackId, tableId);
+    if (opened) setOpenTable({ ...opened, ahead });
+    else blocked.explain(NOT_IN_PACKS, '', button);
+  }
   /** An entry's own words, from the card's pack first; the pop-up from the box where no attached pack has it. */
   function readBookEntry(kind: 'npc' | 'item' | 'statBlock', id: string, button: Element) {
     if (!cardLines) return blocked.explain('Still reading the pack…', '', button);
@@ -641,6 +655,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       explain={blocked.explain}
       onTap={tapBox}
       onCreature={(id, button) => readBookEntry('statBlock', id, button)}
+      onTable={(id, button) => openRows(id, !!reading, button)}
     />
   );
 
@@ -860,7 +875,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {person.sheets}
       {knowledgeOpen && <KnowledgeSheet placeName={place ? cardName : ''} facts={knowledgeFacts ?? NO_FACTS} area={knowledgeArea} source={knowledgeSource} sharing={sharing} links={factLinks} onClose={() => setKnowledgeOpen(false)} />}
       {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={changed} onClose={() => setRulesOpen(false)} onBlocked={reading ? notHere : undefined} />}
-      {openTable && <PlaceTable table={openTable} onClose={() => setOpenTable(null)} />}
+      {openTable && <PlaceTableSheet db={db} user={user} campaignId={campaign.id} opened={openTable} held={openTable.ahead ? notHere : null} onFoes={meetFoes} explain={blocked.explain} onClose={() => setOpenTable(null)} />}
       {moveOpen &&
         (place?.pack && expeditionId ? (
           <MoveOnWiring

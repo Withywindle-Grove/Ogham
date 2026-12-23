@@ -13,7 +13,7 @@
 //   * a place made by hand has no Knowledge, no Rules and no foot line: its Region tile says why; its Move on offers
 //     Somewhere else… alone, which opens the picker; with no place yet the card asks "Where are we?" and Move on opens
 //     the picker;
-//   * a place's own tables stand in a Tables card at a spot too;
+//   * a place's own tables stand in a Tables card at a spot too, and a tap there opens a table's rows (#1675);
 //   * while an encounter card waits, the page draws no "Waiting for you" and Move on keeps the accent (it waits behind
 //     the "!"; notices-for-the-gm, "Move on");
 //   * the page and the pop-ups it opens are drawn in the book's faces, and the faces' scope is not creation's (it changes
@@ -443,6 +443,20 @@ describe('the GM’s place page', () => {
     page(trip, row);
     const tables = await screen.findByRole('region', { name: 'Tables' });
     expect(await within(tables).findByText('What the tide left')).toBeTruthy();
+  });
+
+  // Purpose (#1675; 97-G34): a table under Tables opens the same rows as one in the book's words, and a row's tap there
+  // is kept as rolled by hand.
+  it('a table under Tables opens its rows, and a row’s tap is kept', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await at('jetty');
+    page(trip, row);
+    await user.click(await within(await screen.findByRole('region', { name: 'Tables' })).findByRole('button', { name: /What the tide left/ }));
+    const rows = within(await screen.findByRole('dialog', { name: 'What the tide left' })).getAllByRole('radio');
+    expect(rows).toHaveLength(TIDE.rows.length);
+    await user.click(rows[0]!);
+    await waitFor(() => expect(world.tables.table_reads.map((r) => r.table_id)).toEqual([TIDE.id]));
+    expect(screen.queryByRole('dialog', { name: 'What the tide left' })).toBeNull();
   });
 
   // Purpose (notices-for-the-gm, "Move on", 92-1; F-059, 92-12; spec SB2's order, #1669): while an encounter card waits,
@@ -1044,6 +1058,28 @@ describe('the trail and reading ahead (SB5)', () => {
     }
     expect(within(card).getByRole('switch', { name: /^Show players: The gap silts/ }).getAttribute('aria-checked')).toBe('false');
     expect(count()).toEqual(before);
+  });
+
+  // Purpose (#1675): a table in the words read ahead opens to be read, and a row's tap says that the party isn't there and
+  // writes nothing; the party's own table, under Tables, still takes a tap.
+  it('reading ahead, a table’s rows can be read, and only the party’s own table is applied', async () => {
+    const there = world.tables.library_entries.find((e) => e.pack_entry_id === BREAKWATER.id)!;
+    there.data = { ...BREAKWATER, gm: { ...BREAKWATER.gm, text: { blocks: [{ id: 'tide', tableRef: TIDE.id }] } } };
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    page(trip, row);
+    await readAheadAt(user, /^3 The Breakwater/);
+    await user.click(await screen.findByRole('button', { name: 'Open the table: What the tide left' }));
+    const sheet = await screen.findByRole('dialog', { name: 'What the tide left' });
+    await user.click(within(sheet).getAllByRole('radio')[0]!);
+    const why = await screen.findByRole('dialog', { name: "The party isn't here" });
+    await user.click(within(why).getByRole('button', { name: /Close/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: "The party isn't here" })).toBeNull());
+    expect(world.tables.table_reads).toEqual([]);
+    await user.click(within(await screen.findByRole('dialog', { name: 'What the tide left' })).getByRole('button', { name: 'Close' }));
+    await user.click(await within(await screen.findByRole('region', { name: 'Tables' })).findByRole('button', { name: /What the tide left/ }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'What the tide left' })).getAllByRole('radio')[0]!);
+    await waitFor(() => expect(world.tables.table_reads).toHaveLength(1));
   });
 
   // Purpose (B2's pop-up stays for a place's own; sf-13 adds the Area's under it): reading ahead another Location, the

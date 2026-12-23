@@ -9,7 +9,9 @@
 //   * a box and the stat line in it are two buttons side by side, neither inside the other;
 //   * a box's tap: a danger box starts its encounter, a person's opens her sheet, an item's its entry, a rule's the Rules
 //     sheet, a hoard's its find sheet, and Move on is plain while a find sheet is open; what no pack has says so; reading
-//     between expeditions, a danger box says why it starts nothing.
+//     between expeditions, a danger box says why it starts nothing;
+//   * a table's tap opens its rows (#1675; 97-G34), and a row's tap does one thing: starts the encounter it names, opens
+//     the table it leads to, or keeps the row as rolled by hand, with Undo.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -332,5 +334,119 @@ describe('a box’s tap', () => {
     await user.click(await screen.findByRole('button', { name: 'Start the encounter: Bog lurker' }));
     expect(await screen.findByText(NOT_UNDER_WAY.title)).toBeTruthy();
     expect(world.tables.waiting_encounters).toHaveLength(0);
+  });
+});
+
+describe('a table’s tap', () => {
+  const NET = {
+    ...DRIFT,
+    rows: [
+      { min: 1, max: 2, result: 'Rope' },
+      { min: 3, max: 3, result: 'Two lurkers, hungry', statBlockId: 'bog-lurker', count: '2' },
+      { min: 4, max: 4, result: 'Something from the deep', tableId: 'the-deep' },
+      { min: 5, max: 5, result: 'A thing no pack has', statBlockId: 'pale-eel' },
+      { min: 6, max: 6, result: 'A lurker and what it drags', statBlockIds: ['bog-lurker', { statBlockId: 'pale-eel', count: '1d4' }] },
+    ],
+  };
+  const DEEP = { id: 'the-deep', name: 'The deep', die: 'd4', rows: [{ min: 1, max: 4, result: 'A cold bell' }] };
+  /** At the shed, with the table and the one a row of it opens. */
+  async function byTheNet(between = false) {
+    const there = await atShed();
+    const drift = world.tables.library_entries.find((e) => e.id === 'entry-eel-drift')!;
+    drift.data = NET;
+    world.tables.library_entries.push({ ...drift, id: 'entry-the-deep', pack_entry_id: DEEP.id, name: DEEP.name, data: DEEP });
+    const user = page(there, between);
+    await user.click(await screen.findByRole('button', { name: 'Open the table: What drifts by' }));
+    return user;
+  }
+  const rows = (name = 'What drifts by') => screen.findByRole('dialog', { name });
+  const row = async (name: RegExp, table?: string) => within(await rows(table)).getByRole('radio', { name });
+  const reads = () => world.tables.table_reads.map((r) => [r.table_id, r.roll, r.row_text, r.undone]);
+
+  // Purpose (97-G34): the pop-up holds the die, the table's name once and its rows, with no line that says to roll; the
+  // eyes stay buttons of their own on the card, none inside the table's tap.
+  it('opens the table’s rows, headed by the die and the name alone', async () => {
+    await byTheNet();
+    const sheet = await rows();
+    expect(within(sheet).getAllByRole('radio')).toHaveLength(5);
+    expect(within(sheet).getAllByText('What drifts by')).toHaveLength(1);
+    expect(within(sheet).getByRole('heading').textContent).toBe('d6What drifts by');
+    expect(sheet.textContent).not.toMatch(/Roll/);
+    expect(words().querySelectorAll('button button')).toHaveLength(0);
+  });
+
+  // Purpose: a plain row's tap is kept once, by the row's own numbers, and closes the pop-up; the toast says the row
+  // and its Undo takes the reading back.
+  it('keeps a plain row as rolled by hand, and Undo takes it back', async () => {
+    const user = await byTheNet();
+    await user.dblClick(await row(/Rope/));
+    await waitFor(() => expect(reads()).toEqual([['eel-drift', '1–2', 'What drifts by: Rope', false]]));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText('1–2: Rope')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(reads()[0]![3]).toBe(true));
+    expect(world.tables.waiting_encounters).toHaveLength(0);
+  });
+
+  // Purpose: a row that names a creature starts the encounter with its number, and is not kept as a plain row too.
+  it('starts the encounter of a row that names a creature', async () => {
+    const user = await byTheNet();
+    await user.click(await row(/Two lurkers/));
+    await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
+    expect(world.tables.waiting_encounters[0]!.pieces).toMatchObject([{ statBlockId: 'bog-lurker', count: 2 }]);
+    expect(reads()).toEqual([]);
+  });
+
+  // Purpose: of several creatures, those the packs have are met; the row says which one they lack.
+  it('meets the creatures the packs have, and says which are missing', async () => {
+    const user = await byTheNet();
+    const both = await row(/A lurker and what it drags/);
+    expect(both.textContent).toContain('Not in your packs: Pale eel');
+    await user.click(both);
+    await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
+    expect(world.tables.waiting_encounters[0]!.pieces).toMatchObject([{ statBlockId: 'bog-lurker' }]);
+    expect(JSON.stringify(world.tables.waiting_encounters[0])).not.toContain('pale-eel');
+  });
+
+  // Purpose (hard rule 10): a row whose one creature no pack has says so, and the rows stay open.
+  it('says when no pack has the row’s creature', async () => {
+    const user = await byTheNet();
+    await user.click(await row(/A thing no pack has/));
+    expect(await screen.findByText('That isn’t in your packs.')).toBeTruthy();
+    expect(world.tables.waiting_encounters).toHaveLength(0);
+    expect(reads()).toEqual([]);
+  });
+
+  // Purpose: a row that leads on opens its table and writes nothing; Back returns; the last row is kept with its way.
+  it('opens the table a row leads to, with Back, and keeps the last row', async () => {
+    const user = await byTheNet();
+    await user.click(await row(/Something from the deep/));
+    const deep = await rows('The deep');
+    expect(reads()).toEqual([]);
+    await user.click(within(deep).getByRole('button', { name: 'Back' }));
+    await user.click(await row(/Something from the deep/));
+    await user.click(await row(/A cold bell/, 'The deep'));
+    await waitFor(() => expect(reads()).toEqual([['the-deep', '1–4', 'What drifts by › The deep: A cold bell', false]]));
+  });
+
+  // Purpose: a refused reading says why and leaves the rows open, so the GM can tap again.
+  it('says why when a row is refused, with the rows still open', async () => {
+    const user = await byTheNet();
+    vi.spyOn(world.db, 'rpc').mockResolvedValueOnce({ data: null, error: { code: 'P0001', message: 'Tap the row the dice showed.' } } as never);
+    await user.click(await row(/Rope/));
+    expect(await screen.findByText('Tap the row the dice showed.')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /Rope/, hidden: true })).toBeTruthy();
+    expect(reads()).toEqual([]);
+  });
+
+  // Purpose: between expeditions a creature's row says why it starts nothing, and a plain row is still kept.
+  it('between expeditions, starts no encounter and still keeps a plain row', async () => {
+    const user = await byTheNet(true);
+    await user.click(await row(/Two lurkers/));
+    expect(await screen.findByText(NOT_UNDER_WAY.title)).toBeTruthy();
+    expect(world.tables.waiting_encounters).toHaveLength(0);
+    await user.keyboard('{Escape}');
+    await user.click(await row(/Rope/));
+    await waitFor(() => expect(reads()).toHaveLength(1));
   });
 });

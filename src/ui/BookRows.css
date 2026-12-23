@@ -190,6 +190,16 @@ ul.book-rows__list > li::before {
   overflow-x: auto;
 }
 
+/* A table's tap covers the whole table, the part that scrolls sideways too; its eyes lie over it. */
+.book-rows__table-tap {
+  position: relative;
+  min-inline-size: min-content;
+}
+
+.book-rows__table-tap .book-rows__table-eye {
+  position: relative;
+}
+
 .book-rows__table {
   inline-size: 100%;
   border-collapse: collapse;
