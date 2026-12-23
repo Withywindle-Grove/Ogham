@@ -1714,10 +1714,11 @@
   justify-content: flex-start;
 }
 
-/* The first target begins at its label's end, so a lone ember, at the right of its 44 px, stands near the label. */
+/* The first target begins at its label's end, and its first mark always stands as far from it as a lone ember's 44 px
+   asks: so the row never moves sideways as uses are marked. */
 .use-dots > button:first-child {
   margin-inline-start: calc(-1 * var(--space-2));
-  padding-inline-start: var(--space-2);
+  padding-inline-start: var(--space-5);
 }
 
 /* A disclosure chevron: points right when closed, down when open. */

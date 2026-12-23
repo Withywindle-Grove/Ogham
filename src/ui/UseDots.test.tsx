@@ -5,9 +5,10 @@
 //      (Francis, 2026-12-23); with none left, or none spent, that button is not there.
 //   2. A tap on the embers marks one more use spent; a tap on the rings gives one back.
 //   3. A screen reader hears the group's "Ember ward: 1 of 3 left" and each button's action.
-//   4. Past five uses in all, both parts are one mark and "×N", so 999 uses are two marks.
-//   5. When the last ember is used by keyboard, its button goes and the place moves to the rings' button.
-import { cleanup, render, screen } from '@testing-library/react';
+//   4. Up to five uses in all each has its mark; past five both parts are one mark and "×N", so 999 uses are two marks.
+//   5. When the last ember is used by keyboard, its button goes and the place moves to the rings' button;
+//      someone who has moved on before the change arrives keeps their place.
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -33,8 +34,33 @@ describe('UseDots (lsc-b3)', () => {
     expect(screen.getAllByRole('button').map(marksOf)).toEqual([['ring', 'ring', 'ring']]);
   });
 
+  it('leaves the place of someone who has moved on before the change arrives', async () => {
+    let arrive = () => undefined as void;
+    function Slow() {
+      const [spent, setSpent] = useState(1);
+      return (
+        <>
+          <UseDots name="Ember ward" uses={2} spent={spent} onChange={(n) => (arrive = () => setSpent(n))} />
+          <button type="button">Got it</button>
+        </>
+      );
+    }
+    render(<Slow />);
+    const user = userEvent.setup();
+    screen.getByRole('button', { name: 'Use Ember ward' }).focus();
+    await user.keyboard('{Enter}');
+    screen.getByRole('button', { name: 'Got it' }).focus();
+    act(() => arrive());
+    expect(screen.queryByRole('button', { name: 'Use Ember ward' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Got it' }));
+  });
+
   it('draws both parts as one mark and its count past five uses in all', () => {
-    const { container } = render(<UseDots name="Ember ward" uses={999} spent={998} onChange={() => undefined} />);
+    const { container, rerender } = render(<UseDots name="Ember ward" uses={5} spent={2} onChange={() => undefined} />);
+    expect(screen.getAllByRole('button').map(marksOf)).toEqual([['ember', 'ember', 'ember'], ['ring', 'ring']]);
+    rerender(<UseDots name="Ember ward" uses={6} spent={2} onChange={() => undefined} />);
+    expect(container.textContent).toBe('×4×2');
+    rerender(<UseDots name="Ember ward" uses={999} spent={998} onChange={() => undefined} />);
     expect(screen.getAllByRole('button').map(marksOf)).toEqual([['ember'], ['ring']]);
     expect(container.textContent).toBe('×1×998');
   });

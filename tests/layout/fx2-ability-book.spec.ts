@@ -11,7 +11,8 @@
 //      Its uses are one ember "×1" and one ring "×998".
 //   5. The full sheet, which keeps its own form, has the same Uses line, and a picked trait's power has one too.
 //   6. Not pinned, as the frame draws it, the pop-up has no "Order in At hand" row.
-//   7. The uses are embers at the right of "Uses per day", on one line with no other words (Francis, 2026-12-23).
+//   7. The uses are embers at the right of "Uses per day", on one line with no other words (Francis, 2026-12-23); the
+//      row never moves sideways as uses are marked and given back.
 //   8. An ability with uses and no words from the pack says so quietly, over the same Uses line.
 //   9. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -77,17 +78,22 @@ for (const size of [{ name: 'upright', width: 820, height: 1180 }, SIZES[2]] as 
       await player.getByRole('button', { name: 'Got it' }).click();
       await openFullSheetFromMenu(page);
       const abilities = page.getByRole('region', { name: 'Abilities', exact: true });
-      const opened = async (name: string, marks: string[], picture: string) => {
+      const opened = async (name: string, label: string, marks: string[], picture: string) => {
         await abilities.getByRole('button', { name: new RegExp(`^${name}`) }).click();
         const dialog = page.getByRole('dialog', { name });
         await expect(dialog.locator('.embers--plain')).toBeVisible();
         expect(await marksOf(dialog)).toEqual(marks);
+        // The dots stand beside their label there too (Francis, 2026-12-23), on its line.
+        const words = (await dialog.getByText(label, { exact: true }).boundingBox())!;
+        const mark = (await dialog.locator('.embers__ember').first().boundingBox())!;
+        expect(mark.x).toBeGreaterThanOrEqual(words.x + words.width);
+        expect(Math.abs(mark.y + mark.height / 2 - (words.y + words.height / 2))).toBeLessThanOrEqual(4);
         await sound(page);
         await page.screenshot({ path: `test-results/layout-screens/72-B2-${picture}-${size.name}-${scheme}.png` });
         await dialog.getByRole('button', { name: /^Close/ }).click();
       };
-      await opened(QUELL, ['ember', 'ring', 'ring'], 'sheet-uses');
-      await opened(HERON_CALL, ['ember', 'ember', 'ring'], 'sheet-power-uses');
+      await opened(QUELL, 'Uses per day', ['ember', 'ring', 'ring'], 'sheet-uses');
+      await opened(HERON_CALL, 'Uses per rest', ['ember', 'ember', 'ring'], 'sheet-power-uses');
     });
   }
 }
@@ -127,6 +133,16 @@ for (const size of SIZES) {
       await usesBeside(dialog, ['ember', 'ring', 'ring']);
       await sound(page);
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-unpinned-${size.name}-${scheme}.png` });
+      // The row of marks never moves sideways as uses are given back and marked: two left, three, two, one, none.
+      const first = dialog.locator('.use-dots').locator('.embers__ember, .embers__spent').first();
+      const at = (await first.boundingBox())!.x;
+      const back = { name: `Give back a use of ${QUELL}` };
+      const use = { name: `Use ${QUELL}`, exact: true };
+      for (const [button, left] of [[back, 2], [back, 3], [use, 2], [use, 1], [use, 0]] as const) {
+        await dialog.getByRole('button', button).click();
+        await expect(dialog.locator('.use-dots .embers__ember')).toHaveCount(left);
+        expect(Math.abs((await first.boundingBox())!.x - at)).toBeLessThanOrEqual(0.5);
+      }
     });
 
     test(`72-B2: labelled lines, a numbered list, a box and the setting's table (${size.name}, ${scheme})`, async ({ page }) => {

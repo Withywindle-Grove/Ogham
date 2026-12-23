@@ -1900,25 +1900,26 @@ export function UseDots({ name, uses, spent, onChange }: { name: string; uses: n
   const left = Math.max(0, uses - spent);
   const cold = uses - left;
   const group = useRef<HTMLSpanElement>(null);
-  const tapped = useRef(false);
-  // The last ember's (or ring's) button goes with it: a keyboard's place moves to the button that is left.
+  const tapped = useRef<HTMLButtonElement | null>(null);
+  // The last ember's (or ring's) button goes with it: a keyboard's place that went with that button moves to the one
+  // left. Someone who has moved on meanwhile (the change waits for the server) keeps their place.
   useEffect(() => {
-    if (tapped.current && !group.current?.contains(document.activeElement)) group.current?.querySelector('button')?.focus();
-    tapped.current = false;
+    if (tapped.current && !tapped.current.isConnected && document.activeElement === document.body) group.current?.querySelector('button')?.focus();
+    tapped.current = null;
   }, [left]);
-  const change = (next: number) => {
-    tapped.current = group.current?.contains(document.activeElement) ?? false;
+  const change = (button: HTMLButtonElement, next: number) => {
+    tapped.current = button;
     onChange(next);
   };
   return (
     <span ref={group} className="use-dots" role="group" aria-label={`${name}: ${left} of ${uses} left`}>
       {left > 0 && (
-        <button type="button" className="use-dots__left" aria-label={`Use ${name}`} onClick={() => change(spent + 1)}>
+        <button type="button" className="use-dots__left" aria-label={`Use ${name}`} onClick={(e) => change(e.currentTarget, spent + 1)}>
           <Embers left={left} spent={0} of={uses} kind="plain" />
         </button>
       )}
       {cold > 0 && (
-        <button type="button" className="use-dots__spent" aria-label={`Give back a use of ${name}`} onClick={() => change(spent - 1)}>
+        <button type="button" className="use-dots__spent" aria-label={`Give back a use of ${name}`} onClick={(e) => change(e.currentTarget, spent - 1)}>
           <Embers left={0} spent={cold} of={uses} kind="plain" />
         </button>
       )}

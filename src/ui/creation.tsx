@@ -811,6 +811,8 @@ export interface EntrySection {
   chips?: { id: string; name: string }[];
   /** A part as the line's value, after its words (an ability's Roll line: the figure and how to read the die, plf-9). */
   content?: ReactNode;
+  /** Outside the book format, the value stands beside its label, not under it (an ability's uses, Francis, 2026-12-23). */
+  beside?: boolean;
   /** A class of the line's own, for the book format's line (an ability's Roll line, `ABILITY_ROLL_LINE`). */
   lineClass?: string;
   /**
@@ -1185,7 +1187,7 @@ export function EntryPanel({
       {headings.length > 0 && (
         <dl className="entry-panel__list">
           {headings.map((h) => (
-            <div key={h.label} className="entry-panel__row">
+            <div key={h.label} className={h.beside ? 'entry-panel__row entry-panel__row--beside' : 'entry-panel__row'}>
               <dt>{h.label}</dt>
               <dd>
                 {h.warn && h.text ? <WarningLine>{h.text}</WarningLine> : h.text}

@@ -2866,6 +2866,7 @@ function SheetView({
                 ? [
                     {
                       label: entry.uses.label,
+                      beside: true,
                       content: (
                         <Embers
                           left={entry.uses.left}
