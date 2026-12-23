@@ -1,8 +1,8 @@
-// Reveal's rows, the players' copy and the players' levels (dungeon-maps DM6; sb-1; #959), on invented levels of "The
-// Gull Tower". In plain words:
-//   * a room's outline becomes its squares; Reveal lists the rooms by number, the whole level and each other level,
-//     and a room is "shown" only while a live reveal of exactly its squares is, a level while any reveal of it that is
-//     no room's is; a whole level leaves out what only an unfound secret door leads to (#1785);
+// What the eyes of the GM's map show (#1792), the players' copy and the players' levels (dungeon-maps DM6; sb-1; #959), on
+// invented levels of "The Gull Tower". In plain words:
+//   * a room's outline becomes its squares; a level's eyes are its rooms' by number and its own, and a room is "shown"
+//     only while a live reveal of exactly its squares is, a level while any reveal of it that is no room's is; a whole
+//     level leaves out what only an unfound secret door leads to (#1785);
 //   * the copy keeps clear every group's explored squares and the revealed ones; its key changes only when those squares
 //     or the doors still to be found change;
 //   * the copy's mask paints every square neither explored nor revealed dark, and no explored square;
@@ -17,11 +17,11 @@ import { createFakeDb } from '../../testing/fakeDb.ts';
 import { dimRuns, type BigMapLevel, type GridMoveRow } from './bigMap.ts';
 import { copyScale, paintMask } from './copyMask.ts';
 import { sendLevelView, setLevelView, type Square } from './dungeonMaps.ts';
-import { andList, copyCleared, copyGroups, copyKey, copyWanted, doorsTakenBack, loadPlayersDungeons, playersReadKey, REVEAL_WORDS, revealChoices, roomSquares, wholeRooms, type RevealRow } from './playersMap.ts';
+import { copyCleared, copyGroups, copyKey, copyWanted, doorsTakenBack, loadPlayersDungeons, playersReadKey, REVEAL_WORDS, revealChoices, roomSquares, wholeRooms, type RevealRow } from './playersMap.ts';
 import { wallPatches } from './wallPatches.ts';
 
 const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
-const NO_DOORS = { ties: [], unfound: new Set<number>() };
+const NO_DOORS = { ties: [], unfound: new Set<number>(), walled: new Set<number>() };
 const LEVELS: BigMapLevel[] = [
   { entryId: 'gt-cellar', name: 'Cellar', placeId: 'p-cellar', grid: grid('grid-cellar', 'p-cellar'), rooms: [], ...NO_DOORS },
   {
@@ -41,31 +41,33 @@ const DUNGEON = { levels: LEVELS, links: [] };
 const keyOf = (id: string) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : []);
 const move = (grid_id: string, group_number: number, explored: Square[], undone = false): GridMoveRow => ({ id: `m-${explored.length}-${group_number}`, group_number, grid_id, kind: 'step', at: explored.at(-1)!, feet: 0, clock_seconds: 0, explored, undone });
 
-describe("Reveal's rows (82-4, stories 35 and 36)", () => {
-  it('lists the rooms by number and name, the whole level, then each other level with a grid', () => {
-    // Purpose: Reveal offers a room by its number, the whole level (a found map) and another level, never a level with
-    // no grid to reveal.
+describe("what the eyes of the GM's map show (pts-22, pts-25)", () => {
+  it('gives a level its rooms by number and name, then the level; none where it has no grid', () => {
+    // Purpose: each room has an eye, by its number in the key, and the level one; each has its own name for the log and
+    // the short one its eye is spoken by. A level with no grid has nothing to show.
     const rows = revealChoices(DUNGEON, 1, [], [], keyOf);
-    expect(rows.map((r) => [r.label, r.note])).toEqual([
-      ['1. Gate hall', null],
-      ['Room 2', null],
-      ['The whole Ground floor', 'a found map'],
-      ['Cellar', 'another level'],
+    expect(rows.map((r) => [r.kind, r.label, r.name])).toEqual([
+      ['room', '1. Gate hall', 'Gate hall'],
+      ['room', 'Room 2', 'Room 2'],
+      ['level', 'The whole Ground floor', 'Ground floor'],
     ]);
     expect(rows[0]!.squares).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]]);
     expect(rows[2]!.squares).toEqual([]);
+    expect(revealChoices(DUNGEON, 0, [], [], keyOf).map((r) => r.label)).toEqual(['The whole Cellar']);
+    expect(revealChoices(DUNGEON, 2, [], [], keyOf)).toEqual([]);
   });
 
   it('marks a room shown only while a live reveal of exactly its squares is, and a level while one that is no room’s is', () => {
     // Purpose: a reveal of room 1's squares shows room 1, not room 2 and not the level; a reveal of squares that are no
-    // room's outline shows its own level's row (#1785) and nothing on another grid.
+    // room's outline shows its own level's eye (#1785) and nothing on another grid.
     const reveals: RevealRow[] = [
       { id: 'r1', gridId: 'grid-ground', label: '1. Gate hall', squares: [[1, 1], [0, 0], [1, 0], [0, 1]] },
       { id: 'r2', gridId: 'grid-cellar', label: null, squares: [[6, 0], [7, 0]], whole: true },
     ];
     const rows = revealChoices(DUNGEON, 1, reveals, [], keyOf);
-    expect(rows.map((r) => r.shown.map((s) => s.id))).toEqual([['r1'], [], [], ['r2']]);
-    expect(rows.map((r) => r.more)).toEqual([false, true, true, false]);
+    expect(rows.map((r) => r.shown.map((s) => s.id))).toEqual([['r1'], [], []]);
+    expect(rows.map((r) => r.more)).toEqual([false, true, true]);
+    expect(revealChoices(DUNGEON, 0, reveals, [], keyOf).map((r) => [r.shown.map((s) => s.id), r.more])).toEqual([[['r2'], false]]);
   });
 
   /** The ground floor with a wall down column 5 and a secret door in it, the way in at its left. */
@@ -82,9 +84,9 @@ describe("Reveal's rows (82-4, stories 35 and 36)", () => {
     links: [{ from: null, to: { level: 1, square: [0, 0] as Square }, oneWay: false, hidden: false }],
   });
 
-  it('sends for a whole level only what no unfound secret door closes, and keeps an earlier reveal on its row once one is found', () => {
-    // Purpose (#1785, pts-22): the level's row holds no square past the secret door (columns 5 to 9). Shown, there is
-    // no more to reveal; the door found, the row is still shown (Hide again can take it back) and Reveal has more.
+  it('sends for a whole level only what no unfound secret door closes, and keeps an earlier reveal once one is found', () => {
+    // Purpose (#1785, pts-22): the level's eye holds no square past the secret door (columns 5 to 9). Shown, there is
+    // no more to show; the door found, the earlier reveal is still the level's and there is more.
     const before = revealChoices(SECRET(false), 1, [], [], keyOf)[2]!;
     expect(before.squares).toHaveLength(30);
     expect(before.squares.every(([x]) => x < 5)).toBe(true);
@@ -113,16 +115,10 @@ describe("Reveal's rows (82-4, stories 35 and 36)", () => {
   it('says why a level can’t be shown as a whole: no open way in, or too many squares for one reveal', () => {
     // Purpose (#1785): the cellar has no way in and no marker; a floor of 200 by 200 open squares is over the limit.
     const dungeon = SECRET(false);
-    expect(revealChoices(dungeon, 1, [], [], keyOf).map((r) => r.why)).toEqual([null, null, null, REVEAL_WORDS.noWayIn('Cellar')]);
+    expect(revealChoices(dungeon, 1, [], [], keyOf).map((r) => r.why)).toEqual([null, null, null]);
+    expect(revealChoices(dungeon, 0, [], [], keyOf).map((r) => r.why)).toEqual([REVEAL_WORDS.noWayIn('Cellar')]);
     const large = { ...dungeon, levels: dungeon.levels.map((l) => (l.entryId === 'gt-ground' ? { ...l, grid: { ...l.grid!, width: 200, height: 200 } } : l)) };
     expect(revealChoices(large, 1, [], [], keyOf)[2]!.why).toBe(REVEAL_WORDS.tooLarge('Ground floor'));
-  });
-
-  it('names the toast and the button by what is ticked', () => {
-    // Purpose: the toast lists names with "and"; Reveal counts rooms, and with a level among them says Reveal alone.
-    expect(REVEAL_WORDS.shown(['2', '3'])).toBe('Shown to the players: 2 and 3');
-    expect(andList(['1', '2', 'Cellar'])).toBe('1, 2 and Cellar');
-    expect([REVEAL_WORDS.reveal(2, 0), REVEAL_WORDS.reveal(1, 0), REVEAL_WORDS.reveal(1, 1)]).toEqual(['Reveal 2 rooms', 'Reveal 1 room', 'Reveal']);
   });
 
   it('turns a room of several rectangles into its squares once each', () => {

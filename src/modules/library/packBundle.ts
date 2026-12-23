@@ -127,7 +127,7 @@ export interface PackBundle {
 export const CHECKER_ACCEPTS_FILE = 'checker-accepts.json';
 
 /** A path as the bundle and the pack may each write it: "./Images\Map.PNG" is "images/map.png". */
-const samePath = (path: string) => path.replaceAll('\\', '/').replace(/^(\.\/)+/, '').toLowerCase();
+export const samePath = (path: string) => path.replaceAll('\\', '/').replace(/^(\.\/)+/, '').toLowerCase();
 
 /**
  * Reads a bundle: the pack file is the .json nearest the top (a .md when there is no .json; notes beside a .json are

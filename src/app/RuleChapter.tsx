@@ -45,7 +45,7 @@ export function RuleEntries({ setting, packId, section }: { setting: ChapterSett
   return section.entries.map((entry) => (
     <div key={entry.key}>
       {entry.heading && <h4 className="book-subhead">{entry.heading}</h4>}
-      <RuleText blocks={entryBlocks(entry, tableOf)} className="rule-text--book" scrolls />
+      <RuleText blocks={entryBlocks(entry, tableOf)} className="rule-text--book" />
     </div>
   ));
 }

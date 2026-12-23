@@ -47,6 +47,8 @@ export const COPY_TABLES = [
   'place_notes',
   'place_pieces',
   'place_rule_switches',
+  // M12 of the Scene build (#1796): each change of a trap's state, so a sprung trap is sprung in the copy.
+  'trap_changes',
   // M4 of the Scene build (#1663): the GM's way of exploring for a place.
   'exploration_choices',
   'group_places',
@@ -144,6 +146,9 @@ export const SKIP_TABLES = [
   'turn_actions',
   // M14 of the Scene build (#1911): who a place's rule caught; history, as the log is: what it did is on the copied characters.
   'rule_hits',
+  // M12 of the Scene build (#1796): what players may read of a spring in the log, and the caught players' alerts: history too.
+  'trap_spring_lines',
+  'trap_alerts',
   // #1668: which row of the book a trap's answer is about; history, as the answers are.
   'trap_answer_rows',
   // M7 of the Scene build (#1658): each player's own marks and Notes, one of a kind for each player. The copy folds every
@@ -195,7 +200,8 @@ export const SCOPES = {
  * (notes.reveal_at is 'now' or 'downtime'), or one whose line no player may read (#1585, #1632). The line is the one at
  * the bottom of a chain of notes (private.note_ground); it is hidden when it is gone, the GM's, not revealed yet, or
  * hidden only when read. Those are the parts of the policy "events: read what you may see", asked one by one because
- * the copy runs as the database owner, whom no policy stops: a part added there is added here.
+ * the copy runs as the database owner, whom no policy stops: a part added there is added here. The last part is that of
+ * "events: a sprung trap waits for its row" (#1796).
  */
 const HELD_NOTE = `(s.reveal_at <> 'now' and not private.event_revealed(s.annotates_event_id))
   or (private.note_ground(s.annotates_event_id) is not null and not exists (
@@ -204,7 +210,8 @@ const HELD_NOTE = `(s.reveal_at <> 'now' and not private.event_revealed(s.annota
       and e.audience <> 'gm'
       and private.event_revealed(e.id)
       and not private.gm_only_event(e.campaign_id, e.type, e.id, e.reverts_event_id)
-      and case when e.target_table = 'character_statuses' then not private.status_line_hidden(e.campaign_id, e.target_id, e.before, e.after) else true end))`;
+      and case when e.target_table = 'character_statuses' then not private.status_line_hidden(e.campaign_id, e.target_id, e.before, e.after) else true end
+      and case when e.target_table = 'trap_spring_lines' then private.trap_line_told(e.campaign_id, e.target_id) else true end))`;
 
 /**
  * Columns not copied as they are (`$2` is the sandbox player's id). The copy is named "<name> (sandbox)", starts
@@ -212,6 +219,8 @@ const HELD_NOTE = `(s.reveal_at <> 'now' and not private.event_revealed(s.annota
  * player, the GM's and the ownerless ones too (Q2 = b); an alignment's owner follows its character's.
  */
 export const OVERRIDES = {
+  // Who a spring caught is history: only the state goes along.
+  'trap_changes.caught': 'null',
   'campaigns.name': "s.name || ' (sandbox)'",
   'campaigns.sigil_asset_id': 'null',
   'campaigns.retired_at': 'null',

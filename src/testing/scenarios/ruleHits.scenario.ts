@@ -1,8 +1,9 @@
 // "Who slipped?" (M14 of the Scene build, #1911; docs/specs/scene-build.md, SB4; hard rule 5). The first scenario is the
 // leak: which rule caught somebody is the GM's alone, for a rule the book keeps, one the GM closed and an open one alike;
 // what players read is what happened to people. Then: an animal, a character and a hireling; all of it or none; one Undo by
-// every door; a repeat and two devices; a secret condition, one that stacks and one with a hidden time. The damage, case by
-// case, is ruleHarm.scenario.ts's. The pack is imported by the GM through the app. Invented names.
+// every door; a repeat and two devices; a secret condition, one that stacks and one with a hidden time. One that lasts
+// until a rest is ruleRest.scenario.ts's; the damage, case by case, is ruleHarm.scenario.ts's. The pack is imported by the
+// GM through the app. Invented names.
 import { expect } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand } from '../../core/commands.ts';
@@ -21,7 +22,7 @@ import { readPackJson } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle, Row } from './sceneBuilder.ts';
 import { leaksIn, logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223233000_m14_1911_rule_hits.sql';
+const MIGRATION = 'supabase/migrations/20261223233000_m14_1911_rule_hits.sql (three of its functions replaced in 20261226010112_m14_1954_until_rest.sql)';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m14-1911-rule-hits.test.ts' });
 const registry = createAppRegistry();
 const REFUSED = "You don't have permission to do that.";
@@ -43,6 +44,9 @@ const SOAKED = { id: 'soaked', name: 'Soaked', notes: 'Wet through', icon: '☂'
 const SINGED = { id: 'singed', name: 'Singed', notes: 'Smarts.', stacks: true };
 const CHILLED = { id: 'chilled', name: 'Chilled', levels: [{ id: 'cool', name: 'Cool' }, { id: 'frozen', name: 'Frozen' }] };
 const FEVER = { id: 'heron-fever', name: 'Heron fever', appearsAs: 'Flushed', notes: 'Cannot sleep while the herons call', levels: [{ id: 'shivers', name: 'Shivers' }, { id: 'raving', name: 'Raving' }], gmOnly: ['name', 'notes', 'levels'] };
+/** Their length alone is the GM's, by each mark a pack has for it: for ruleRest.scenario.ts. */
+const HUSH = { id: 'marsh-hush', name: 'Marsh hush', notes: 'Hears nothing.', duration: { value: 1, unit: 'rest' }, gmOnly: ['duration'] };
+const ACHE = { id: 'reed-ache', name: 'Reed ache', notes: 'Walks slowly.', duration: { value: 1, unit: 'rest' }, durationHidden: true };
 const FEVER_SECRETS = ['Heron fever', 'heron-fever', 'herons call', 'Shivers', 'Raving'];
 
 const refOf = (c: CharacterHandle): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: c.ownerId ? 'user' : 'gm', ownerUserId: c.ownerId, approval: 'approved', archived: false });
@@ -69,7 +73,7 @@ async function atTheCellar(ctx: ScenarioContext): Promise<Table> {
   const ash = await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash of the Reedmouth' });
   const moss = await ctx.build.character(campaign, { owner: 'gm', name: 'Moss, who carries the lamp', kind: 'hireling' });
   const heron = await ctx.build.character(campaign, { owner: 'gm', name: 'Grey, the tame heron', kind: 'animal' });
-  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'bell-cellar', name: 'Bell cellar', version: '1.0.0', kind: 'adventure' }, locations: [SHRINE, CELLAR, VAULT, MILL], conditions: [SOAKED, SINGED, CHILLED, FEVER] }));
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'bell-cellar', name: 'Bell cellar', version: '1.0.0', kind: 'adventure' }, locations: [SHRINE, CELLAR, VAULT, MILL], conditions: [SOAKED, SINGED, CHILLED, FEVER, HUSH, ACHE] }));
   if (!read.ok) throw new Error(read.message);
   const packId = await ctx.as('gm', importPack, { pack: read.pack });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
@@ -339,7 +343,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "the database takes only what it can check: a rule of the place or of one it sits in, one of the campaign's conditions, whole damage, each person once; a refusal changes nothing",
+    says: "the database takes only what it can check: a rule of the place or of one it sits in, one of the campaign's conditions, one length for it, whole damage, each person once; a refusal changes nothing",
     mirrors: mirrors('private.keep_rule_hit'),
     async run(ctx) {
       const t = await atTheCellar(ctx);
@@ -355,6 +359,7 @@ export const scenarios: Scenario[] = [
         ['no such place', hitOf(t, wrens, { placeId: crypto.randomUUID() }), "That place isn't there any more."],
         ['no such group', hitOf(t, wrens, { group: 7 }), "That group isn't there any more."],
         ['no such condition', hitOf(t, wrens, { condition: { id: 'marsh-lung' } }), noCondition],
+        ['a timer and until a rest', hitOf(t, wrens, { condition: { id: SOAKED.id, timer: { seconds: 600, unit: 'turn' }, untilRest: true } }), "That condition can't be read."],
         ['nobody', hitOf(t, []), 'Pick who it happened to: up to 50 people.'],
         ['somebody twice', hitOf(t, [[t.wren, 1], [t.wren, 1]]), 'Somebody is named twice there. Name each person once.'],
         ['half a hit point', hitOf(t, [[t.wren, 1.5]]), "That harm can't be read."],
@@ -372,5 +377,5 @@ export const scenarios: Scenario[] = [
   },
 ];
 
-// The table and its parts, for the damage case by case (ruleHarm.scenario.ts).
-export { atTheCellar, hit, hitOf, kept, mirrors, refusal };
+// The table and its parts, for the damage case by case (ruleHarm.scenario.ts) and for a rest (ruleRest.scenario.ts).
+export { ACHE, atTheCellar, CHILLED, hit, hitOf, HUSH, kept, mirrors, newest, refusal, SINGED, SOAKED, statusesOf, targetOf, undoEvent };

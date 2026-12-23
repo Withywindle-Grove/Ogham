@@ -1,14 +1,13 @@
 // The stand-in's copy of the way of exploring (M4 of the Scene build, #1663; …_m4_1663_region_switches_and_way.sql): the
-// GM's choice for a place, each group's way and the names of the places it visited. The order of the answers is the app's
+// GM's choice for a place and each group's way (the places it visited: placeReads.ts). The order of the answers is the app's
 // own reader's (`wayOfExploring`), so only the database holds a second copy of it, under the case table
 // src/testing/wayOfExploringCases.ts. Held to the database by src/testing/scenarios/exploration.scenario.ts. The copies,
 // checked by the function-lineage check:
-// mirrors: private.exploration_chain from 20261223113000_m4_1663_region_switches_and_way.sql
+// mirrors: private.exploration_chain from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: private.exploration_choice_of from 20261223113000_m4_1663_region_switches_and_way.sql
 // mirrors: private.way_of_place from 20261223113000_m4_1663_region_switches_and_way.sql
 // mirrors: public.choose_exploration from 20261223113000_m4_1663_region_switches_and_way.sql
 // mirrors: public.group_exploration from 20261223113000_m4_1663_region_switches_and_way.sql
-// mirrors: public.visited_place_names from 20261223113000_m4_1663_region_switches_and_way.sql
 import type { ChainPlace } from '../../modules/expedition/areas.ts';
 import { withPlaceType } from '../../modules/expedition/placePlay.ts';
 import { explorationMark, WAYS_OF_EXPLORING, wayOfExploring, type WayChoice, type WayOfExploring } from '../../modules/expedition/wayOfExploring.ts';
@@ -33,11 +32,10 @@ export interface ExplorationParts<Tag> {
   isGm(campaign: unknown): boolean;
   /** private.group_read_as. */
   readsGroup(campaign: unknown, group: number, asPlayer: unknown): boolean;
-  /** private.place_chain: the entry and the places it sits in, nearest first. */
-  chain(pack: unknown, entryId: unknown): Row[];
+  /** private.place_chain_whole: the entry and the places it sits in, nearest first. */
+  chain(pack: unknown, entryId: unknown, whole: true): Row[];
   /** private.location_now: a stored id's entry now. */
   entryNow(pack: unknown, entryId: unknown): Row | undefined;
-  plain(words: string): string;
   logMade(row: Row, tag: Tag): void;
   change(row: Row, patch: Row, tag: Tag): void;
 }
@@ -48,7 +46,7 @@ export function explorationRpcs<Tag>(tables: ExplorationTables, parts: Explorati
   const chainOf = (place: Row): (ChainPlace & { row: Row })[] => {
     const pack = tables.packs.find((k) => k.id === place.pack_id);
     if (!pack || !tables.campaign_packs.some((cp) => cp.campaign_id === place.campaign_id && cp.pack_id === place.pack_id)) return [];
-    return parts.chain(place.pack_id, place.pack_entry_id).map((row) => {
+    return parts.chain(place.pack_id, place.pack_entry_id, true).map((row) => {
       const whole = { ...((row.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === row.id)?.data ?? {}) as Row) };
       return { entryId: String(row.pack_entry_id), name: String(row.name), data: withPlaceType(whole, Number(pack.format_version ?? 1)), row };
     });
@@ -74,7 +72,6 @@ export function explorationRpcs<Tag>(tables: ExplorationTables, parts: Explorati
     // The place is known, so the method is never asked.
     return wayOfExploring({ chain, choices, method: { id: '', pace: 'day' } });
   };
-  const onNow = (visit: Row) => tables.expeditions.some((x) => x.id === visit.expedition_id && !x.undone);
 
   return {
     choose_exploration: ({ place: placeId, way }, tag) => {
@@ -107,20 +104,6 @@ export function explorationRpcs<Tag>(tables: ExplorationTables, parts: Explorati
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         return visit ? [{ group_number: group, way: place ? wayOfPlace(place) : null }] : [];
-      });
-      return { data: rows, error: null };
-    },
-    visited_place_names: ({ campaign, as_player }) => {
-      const came = tables.group_places
-        .filter((v) => v.campaign_id === campaign && !v.undone && onNow(v) && parts.readsGroup(campaign, Number(v.group_number), as_player))
-        .sort((a, b) => Number(a.group_number) - Number(b.group_number) || String(a.created_at).localeCompare(String(b.created_at)));
-      const seen = new Set<string>();
-      const rows = came.flatMap((v) => {
-        const key = `${String(v.group_number)}|${String(v.place_id)}`;
-        const place = tables.places.find((p) => p.id === v.place_id && !p.undone);
-        if (!place || seen.has(key)) return [];
-        seen.add(key);
-        return [{ group_number: Number(v.group_number), place_id: place.id, place_name: parts.plain(String(place.players_name || place.name)) }];
       });
       return { data: rows, error: null };
     },

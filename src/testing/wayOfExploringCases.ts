@@ -12,6 +12,8 @@ export interface WayCasePlace {
   mark?: WayOfExploring;
   /** How an Area is played (`mode`). */
   mode?: AreaMode;
+  /** The pack keeps for the GM which place this one sits in (`parentId`), and writes it with blanks around it (#1957). */
+  parentKept?: boolean;
   /** The GM's choice for this place: over a mark, where no mark was, or ended (null). */
   choice?: { way: WayOfExploring | null; overMark: boolean };
 }
@@ -45,6 +47,8 @@ export const WAY_CASES: WayCase[] = [
   { what: 'an ended choice says nothing: the Area decides', chain: [{ choice: ended }, { type: 'area', mode: 'dungeon' }], way: 'dungeon' },
   { what: 'with no answer, an Area played as a dungeon is Dungeon', chain: [{}, { type: 'area', mode: 'dungeon' }], way: 'dungeon' },
   { what: 'with no answer, only the nearest Area counts', chain: [{}, { type: 'area', mode: 'pointToPoint' }, { type: 'area', mode: 'dungeon' }], way: 'wilderness' },
+  { what: 'a parent the pack keeps for the GM is followed to the Area', chain: [{ parentKept: true }, { type: 'area', mode: 'dungeon' }], way: 'dungeon' },
+  { what: 'and to a mark further up', chain: [{ parentKept: true }, { type: 'area', mode: 'dungeon', parentKept: true }, { type: 'region', mark: 'waterborne' }], way: 'waterborne' },
   { what: 'with no answer, a settlement is Wilderness', chain: [{}, { type: 'area', mode: 'settlement' }], way: 'wilderness' },
   { what: 'with no answer, a place in no Area is Wilderness', chain: [{}], way: 'wilderness' },
 ];

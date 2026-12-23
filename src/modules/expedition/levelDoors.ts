@@ -36,4 +36,7 @@ export const sendDoors = defineCommand({
 
 /** What a dungeon's levels have to send, one for each level that keeps a grid. Pure. */
 export const doorsToSend = (campaignId: string, dungeon: Pick<BigMapLevels, 'levels' | 'hiddenWays'>): SendDoorsInput[] =>
-  dungeon.levels.flatMap(({ grid, ties }) => (grid ? [{ campaignId, gridId: grid.id, ties, ways: dungeon.hiddenWays }] : []));
+  dungeon.levels.flatMap(({ grid, ties }) =>
+    // `guess` stays here: the database takes a tie's three fields only.
+    grid ? [{ campaignId, gridId: grid.id, ties: ties.map(({ door, route, hidden }) => ({ door, route, hidden })), ways: dungeon.hiddenWays }] : [],
+  );

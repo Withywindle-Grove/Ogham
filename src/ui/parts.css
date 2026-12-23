@@ -2520,11 +2520,6 @@ details[open] > summary > .disclosure::before {
   }
 }
 
-/* On a pop-up's first row the ✕ stands at its middle. */
-.dialog__head:has(.button-row--even) {
-  align-items: center;
-}
-
 /* A row of things for sale (cs-21, picture creation/final 21-F5): the name in the link style, what it is and its weight
    with the price at the right of that line, and the two-coins Buy at the row's end; the rows ruled between. */
 .stock-row {

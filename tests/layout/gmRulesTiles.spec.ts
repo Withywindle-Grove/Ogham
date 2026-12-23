@@ -172,14 +172,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         const card = await box(sheet);
         const eyes: number[] = [];
         for (const heading of ['Where is this place?', 'What is here?', 'Who is here?']) {
-          const [title, eye] = [await box(sheet.getByRole('heading', { name: heading })), await box(sheet.getByRole('switch', { name: `Shown to the party: ${heading}` }))];
+          const [title, eye] = [await box(sheet.getByRole('heading', { name: heading })), await box(sheet.getByRole('switch', { name: `Shown to the players: ${heading}` }))];
           expect(Math.abs(middle(title) - middle(eye))).toBeLessThanOrEqual(2);
           expect(eye.x).toBeGreaterThanOrEqual(title.x + title.width);
           eyes.push(Math.round(eye.x + eye.width));
         }
         expect(new Set(eyes).size).toBe(1);
         expect(eyes[0]!).toBeLessThanOrEqual(card.x + card.width);
-        const what = sheet.getByRole('switch', { name: 'Shown to the party: What is here?' });
+        const what = sheet.getByRole('switch', { name: 'Shown to the players: What is here?' });
         await expect(what).toHaveAttribute('aria-checked', 'false');
         const before = await box(sheet.getByRole('heading', { name: 'Who is here?' }));
         await what.click();

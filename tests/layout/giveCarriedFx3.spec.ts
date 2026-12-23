@@ -43,10 +43,6 @@ async function shot(page: Page, frame: string, width: number, scheme: string) {
   await page.screenshot({ path: `test-results/layout-screens/fx3-11-${frame}-${width}-${scheme}.png` });
 }
 
-/** The class of a row's end mark: the give icon's or the arrow's. */
-const endOf = (page: Page, dialog: RegExp | string, words: string) =>
-  page.getByRole('dialog', { name: dialog }).getByRole('button', { name: new RegExp(`^${words}`) }).locator('.list-row__chevron').getAttribute('class');
-
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`giving what a person carries (${size.name}, ${size.width} px, ${scheme})`, () => {
@@ -60,8 +56,9 @@ for (const size of SIZES) {
         const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
         await expect(sheet.getByRole('button', { name: 'Send all' })).toBeVisible();
         await expect(sheet.locator('.button-primary')).toHaveCount(1);
-        for (const words of ['Warden’s lantern', 'Iron key']) expect(await endOf(page, /Mother Sedge$/, words)).toContain('list-row__chevron--icon');
-        expect(await endOf(page, /Mother Sedge$/, "Edit the piece's words")).toBe('list-row__chevron');
+        // Each thing's open hand is a button of its own (#1673, 97-G29); the edit row keeps its arrow.
+        for (const words of ['Warden’s lantern', 'Iron key']) await expect(sheet.getByRole('button', { name: `Give ${words}`, exact: true }).locator('svg')).toBeVisible();
+        expect(await sheet.getByRole('button', { name: /^Edit the piece's words/ }).locator('.list-row__chevron').getAttribute('class')).toBe('list-row__chevron');
         await settled(page);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);

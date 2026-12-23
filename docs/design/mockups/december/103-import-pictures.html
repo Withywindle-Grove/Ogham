@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 103, the pictures of a pack's .zip that did not go in (ticket #2015). Drawn 2026-12-23 on the real screen; approved by Francis 2026-12-23 (one Try again button for all, 103-1A).</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on pages 90 and 93. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Page 103: the pictures that did not go in</h1>
+<div class="note"><p><b>Approved 2026-12-23.</b> Francis picked A, one Try again button for all (103-1A). Builders draw 103-1A, 103-2 and 103-P1.</p>
+<p><b>Why.</b> On 23 Dec some pictures of a pack were lost while it was saved, and the app gave no reason. A creature's picture was not named at all. The app now sends a lost picture again by itself (#2015). This page draws what it says when that does not help.</p>
+<p><b>How it was drawn.</b> The real import screen on the layout page, with an invented pack, changed by a script.</p>
+<p><b>What changes from page 24 (IM1b).</b> Each picture has its own row, with its name first and the reason under it. A creature's or a person's picture has a row too. The line "has no map until this picture is added" goes.</p></div>
+
+<h2>103-1A · Picked: one Try again button for all</h2>
+<div class="row" data-frame="103-1A"><div class="frame half"><p class="cap">103-1A · light · 1180</p><img src="png/103-1A-1180-light.png" alt="The Imported sheet lists three pictures with their reasons; Add from a file and Try again at its foot"></div><div class="frame half"><p class="cap">103-1A · dark · 1180</p><img src="png/103-1A-1180-dark.png" alt="The same sheet, dark"></div></div>
+
+<h2>103-1B · Not picked: a button on each row</h2>
+<div class="row" data-frame="103-1B"><div class="frame half"><p class="cap">103-1B · light · 1180</p><img src="png/103-1B-1180-light.png" alt="The Imported sheet with Try again or Add it on each row"></div></div>
+
+<h2>103-2 · New campaign: the row under the pack</h2>
+<div class="row" data-frame="103-2"><div class="frame half"><p class="cap">103-2 · light · 1180 · See them opens the sheet of 103-1A</p><img src="png/103-2-1180-light.png" alt="New campaign: 3 pictures did not go in, under the pack, with See them"></div></div>
+
+<h2>103-P1 · The phone (Claude's to approve)</h2>
+<div class="row" data-frame="103-P1"><div class="frame phone"><p class="cap">103-P1 · phone 375 · light</p><img src="png/103-P1-375-light.png" alt="The sheet on a phone"></div><div class="frame phone"><p class="cap">103-P1 · phone 375 · dark, a long name</p><img src="png/103-P1-long-375-dark.png" alt="The sheet on a phone, dark, with a long map name"></div></div>
+
+<h2>Critique (impeccable critique and audit, by Claude)</h2>
+<div class="note"><ol>
+<li>One accent, Try again, last and nearest the thumb. The two buttons have one width and one height, 8 px apart.</li>
+<li>Try again sends the lost pictures only. A picture that is not in the .zip needs a file, so Add from a file stands beside it.</li>
+<li>The reason is in words with the warning sign, never colour alone.</li>
+<li>The words name the file only where the GM must find it.</li>
+<li>Messy data: a long map name wraps in its row on a phone.</li>
+</ol>
+<p><b>Phone frame approved by Claude</b> on 2026-12-23, after this audit: 375 px, 44 px targets, both modes, a long name.</p></div>
+</body>
+</html>

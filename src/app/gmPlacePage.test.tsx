@@ -340,7 +340,7 @@ describe('the GM’s place page', () => {
     const { trip, row } = await at('harbour');
     page(trip, row);
     const sheet = within(await openRegion());
-    const eye = () => sheet.findByRole('switch', { name: 'Shown to the party: What everyone knows' });
+    const eye = () => sheet.findByRole('switch', { name: 'Shown to the players: What everyone knows' });
     expect((await eye()).getAttribute('aria-checked')).toBe('false');
     await user.click(await eye());
     await waitFor(async () => expect((await eye()).getAttribute('aria-checked')).toBe('true'));
@@ -427,7 +427,7 @@ describe('the GM’s place page', () => {
     // Until the pack is read, a tap says so; then the sheet opens.
     const sheet = await openRegion();
     expect(within(sheet).getByText('Nobody crosses at slack water.')).toBeTruthy();
-    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the party: What everyone knows' });
+    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the players: What everyone knows' });
     expect(eye.getAttribute('aria-checked')).toBe('true');
     await user.click(eye);
     await waitFor(() => expect(world.tables.knowledge_shares.map((k) => [k.entry_id, k.shared])).toEqual([[HARBOUR.id, false]]));
@@ -1143,11 +1143,11 @@ describe('the trail and reading ahead (SB5)', () => {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: "The party isn't here" })).toBeNull());
     };
     const sheet = within(await openRegion());
-    await user.click(await sheet.findByRole('switch', { name: 'Shown to the party: The new ring' }));
+    await user.click(await sheet.findByRole('switch', { name: 'Shown to the players: The new ring' }));
     await refused();
     expect(world.tables.knowledge_shares).toEqual([]);
-    await user.click(sheet.getByRole('switch', { name: 'Shown to the party: What the cove knows' }));
-    await waitFor(() => expect(sheet.getByRole('switch', { name: 'Shown to the party: What the cove knows' }).getAttribute('aria-checked')).toBe('true'));
+    await user.click(sheet.getByRole('switch', { name: 'Shown to the players: What the cove knows' }));
+    await waitFor(() => expect(sheet.getByRole('switch', { name: 'Shown to the players: What the cove knows' }).getAttribute('aria-checked')).toBe('true'));
     expect(world.tables.knowledge_shares.map((k) => [k.group_number, k.entry_id, k.section_at, k.shared])).toEqual([[1, 'drowned-cove', 0, true]]);
     await user.click(sheet.getByRole('button', { name: 'Rules' }));
     await user.click(await sheet.findByRole('switch', { name: 'Shown to the players: Cold water' }));
@@ -1169,7 +1169,7 @@ describe('the trail and reading ahead (SB5)', () => {
     page(trip, row);
     const sheet = await openRegion();
     expect(within(sheet).getByText('The bar dries at low water.')).toBeTruthy();
-    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the party: What the cove knows' });
+    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the players: What the cove knows' });
     expect(eye.getAttribute('aria-checked')).toBe('true');
     await user.click(eye);
     await waitFor(() => expect(world.tables.knowledge_shares.map((k) => [k.entry_id, k.shared])).toEqual([[COVE.id, false]]));
@@ -1195,7 +1195,7 @@ describe('the trail and reading ahead (SB5)', () => {
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
     let sheet = await openRegion();
-    await within(sheet).findByRole('switch', { name: 'Shown to the party: What the cove knows' });
+    await within(sheet).findByRole('switch', { name: 'Shown to the players: What the cove knows' });
     expect(within(sheet).queryByRole('switch', { name: 'Encounters' })).toBeNull();
     sheet = await openRegion('Rules');
     const encounters = await within(sheet).findByRole('switch', { name: 'Encounters' });
