@@ -226,21 +226,21 @@ describe("the region of a check's tableId", () => {
     return made.ok ? made.parts.details.region_id : made.message;
   };
 
-  it.fails("is the region whose table it is, in a setting of one pack; empty when it is no region's table", () => {
+  it("is the region whose table it is, in a setting of one pack; empty when it is no region's table", () => {
     expect(regionFor([fen], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
     expect(regionFor([fen], 'fen', { tableId: 'enc-high-wold' })).toBe('high-wold');
     expect(regionFor([fen], 'fen', { tableId: 'enc-barge' })).toBe('');
     expect(regionFor([fen], 'fen', { tableId: 'enc-nowhere' })).toBe('');
   });
 
-  it.fails("is the same region a tableRef to that table gives a place of another pack", () => {
+  it("is the same region a tableRef to that table gives a place of another pack", () => {
     const reed: RegionPack = { id: 'reed', priority: 2 };
     expect(regionFor([fen, reed], 'reed', { tableRef: 'fen:enc-low-fen' })).toBe('low-fen');
     expect(regionFor([fen, reed], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
     expect(regionFor([fen, reed], 'reed', { tableRef: 'fen:enc-barge' })).toBe('');
   });
 
-  it.fails("reads the place's own pack's table when two packs hold that id, whichever pack is on top", () => {
+  it("reads the place's own pack's table when two packs hold that id, whichever pack is on top", () => {
     for (const priority of [0, 2]) {
       // Each pack names the shared id under a region of its own.
       const reed: RegionPack = { id: 'reed', priority, regions: { 'reed-reach': 'enc-low-fen' }, tables: ['enc-low-fen'] };
@@ -256,12 +256,12 @@ describe("the region of a check's tableId", () => {
     }
   });
 
-  it.fails('stays when a homebrew pack on top gives that region another table', () => {
+  it('stays when a homebrew pack on top gives that region another table', () => {
     const moss: RegionPack = { id: 'moss', priority: 2, regions: { 'low-fen': 'enc-moss' }, tables: ['enc-moss'] };
     expect(regionFor([fen, moss], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
   });
 
-  it.fails("stays when a homebrew copy of the setting's rules set, under its id, wins the stack", () => {
+  it("stays when a homebrew copy of the setting's rules set, under its id, wins the stack", () => {
     const setting: RegionPack = { ...fen, kind: 'setting', priority: 9 };
     const moss: RegionPack = { id: 'moss', priority: 2, rulesId: 'fen-rules', regions: { 'low-fen': 'enc-moss' }, tables: ['enc-moss'] };
     // The copy gives the region another table; then it is a whole copy, with the table too; then a second copy is on top.
@@ -272,7 +272,7 @@ describe("the region of a check's tableId", () => {
     expect(regionFor([setting, { ...moss, regions: { 'high-wold': 'enc-high-wold' } }], 'fen', { tableId: 'enc-low-fen' })).toBe('');
   });
 
-  it.fails("reads the setting's table as its optional rule in play names it, alone or under a homebrew copy", () => {
+  it("reads the setting's table as its optional rule in play names it, alone or under a homebrew copy", () => {
     const winter: RegionPack = { ...fen, kind: 'setting', tables: [...fen.tables!, 'enc-fen-winter'], regionsBy: { winter: { 'low-fen': 'enc-fen-winter' } } };
     const moss: RegionPack = { id: 'moss', priority: 2, rulesId: 'fen-rules', regions: { 'low-fen': 'enc-moss' }, tables: ['enc-moss'] };
     for (const packs of [[winter], [winter, moss]]) {
@@ -281,12 +281,12 @@ describe("the region of a check's tableId", () => {
     }
   });
 
-  it.fails('is the region the highest rules set names the table for, as for a tableRef, before a lower one', () => {
+  it('is the region the highest rules set names the table for, as for a tableRef, before a lower one', () => {
     const moss: RegionPack = { id: 'moss', priority: 2, regions: { 'low-fen': 'enc-high-wold', 'marsh-edge': 'enc-low-fen' } };
     for (const check of [{ tableRef: 'fen:enc-low-fen' }, { tableId: 'enc-low-fen' }]) expect(regionFor([fen, moss], 'fen', check)).toBe('marsh-edge');
   });
 
-  it.fails("is found when a homebrew rules set with no such table of its own names the setting's", () => {
+  it("is found when a homebrew rules set with no such table of its own names the setting's", () => {
     const moss: RegionPack = { id: 'moss', priority: 2, regions: { 'low-fen': { tableId: 'enc-low-fen' } } };
     expect(regionFor([{ ...fen, regions: undefined }, moss], 'fen', { tableId: 'enc-low-fen' })).toBe('low-fen');
   });

@@ -300,7 +300,7 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
     pack_type: (PLACE_TYPES as readonly string[]).includes(type) ? type : '',
     pack_parent_id: text(data.parentId).slice(0, 200),
     pack_key: text(data.key).slice(0, 200),
-    region_id: regionOfPlace(data, regionalTables).slice(0, 200),
+    region_id: regionOfPlace(data, regionalTables, entry.packId).slice(0, 200),
     settlement: isObject(data.settlement) && text(data.settlement.size) ? { size: text(data.settlement.size).slice(0, 200), population: typeof data.settlement.population === 'number' && Number.isFinite(data.settlement.population) ? Math.trunc(data.settlement.population) : null } : null,
   };
   return { ok: true, parts: { details, notes: notes.notes, pieces } };
