@@ -224,10 +224,14 @@ export async function openPlayersMap(world: FakeWorld, gm: string, campaign: str
     world.tables.grid_reveals.push({ id: 'gull-ground-whole', campaign_id: campaign, grid_id: 'grid-gull-ground', label: `The whole ${ground}`, squares: open, whole: true, hidden: false, undone: false, version: 1 });
   }
   for (const [level, name] of [['cellar', 'Cellar'], ['ground', ground]] as const) {
-    // One copy a group (HO-2): the party's, tied to the level for group 1.
-    world.tables.assets.push({ id: `asset-gull-${level}-view`, campaign_id: campaign, kind: 'mapView', name, visibility: 'users' });
+    // One copy a group (HO-2): the party's, tied to the level for group 1. Its file goes up before it is shown and tied:
+    // after that the storage refuses it (#1925).
+    const view: Record<string, unknown> = { id: `asset-gull-${level}-view`, campaign_id: campaign, kind: 'mapView', name, visibility: 'gm' };
+    world.tables.assets.push(view);
+    const upload = await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-${level}-view`, new Blob([`the ${level}'s copy`], { type: 'image/png' }));
+    if (upload.error) throw new Error(`The ${level}'s copy was not stored: ${upload.error.message}`);
+    view.visibility = 'users';
     world.tables.level_grid_views.push({ id: `view-gull-${level}-1`, campaign_id: campaign, grid_id: `grid-gull-${level}`, group_number: 1, asset_id: `asset-gull-${level}-view`, undone: false, version: 1 });
-    await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-${level}-view`, new Blob([`the ${level}'s copy`], { type: 'image/png' }));
   }
   // The GM's device has looked at the dungeon's doors, as it does when the GM stands on the level (#1791): until then the
   // copies are held back, for the cistern's hidden door.

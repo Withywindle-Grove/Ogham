@@ -13,6 +13,9 @@ export interface SendDoorsInput {
   ties: readonly DoorTie[];
   /** Every hidden way of the pack with its door point (`hiddenWays`): what the ties were worked out from. */
   ways: Record<string, unknown>;
+  /** What the pack said of its ways and places when they were read (`loadDoorShape`); left out for a
+   *  level of no pack; refused when it is not the pack's now. */
+  shape?: string | null;
   /** The doors each group has in sight now (`doorsInSight`); left out: what was kept of them stays. */
   sights?: readonly GroupDoors[];
 }
@@ -28,6 +31,7 @@ export const sendDoors = defineCommand({
       grid: input.gridId,
       ties: asJson(input.ties),
       ways: asJson(input.ways),
+      ...(input.shape ? { shape: input.shape } : {}),
       ...(input.sights ? { sights: asJson(input.sights) } : {}),
     });
     return error ? fromError(error) : ok(null);
@@ -35,8 +39,5 @@ export const sendDoors = defineCommand({
 });
 
 /** What a dungeon's levels have to send, one for each level that keeps a grid. Pure. */
-export const doorsToSend = (campaignId: string, dungeon: Pick<BigMapLevels, 'levels' | 'hiddenWays'>): SendDoorsInput[] =>
-  dungeon.levels.flatMap(({ grid, ties }) =>
-    // `guess` stays here: the database takes a tie's three fields only.
-    grid ? [{ campaignId, gridId: grid.id, ties: ties.map(({ door, route, hidden }) => ({ door, route, hidden })), ways: dungeon.hiddenWays }] : [],
-  );
+export const doorsToSend = (campaignId: string, dungeon: Pick<BigMapLevels, 'levels' | 'hiddenWays' | 'shape'>): SendDoorsInput[] =>
+  dungeon.levels.flatMap(({ grid, ties }) => (grid ? [{ campaignId, gridId: grid.id, ties, ways: dungeon.hiddenWays, shape: dungeon.shape }] : []));
