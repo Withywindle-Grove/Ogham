@@ -103,6 +103,14 @@ export const COPY_RETRY_MS = 2000;
 export const TURN_MOST_MS = 60_000;
 /** Each campaign's newest sender of copies on this device (the big map, or the place page): they take turns (#1910). */
 const turns = new Map<string, { ends: Promise<void>; byMap: boolean; began: number }>();
+/** Who hears of each end of a big map's sending, however late it lands (the place page, #1910). */
+const mapEnds = new Set<(campaignId: string) => void>();
+/** Runs `then` each time a big map's sending of the campaign's copies ends; gives back how to stop. */
+export function onMapSent(campaignId: string, then: () => void): () => void {
+  const hear = (of: string) => void (of === campaignId && then());
+  mapEnds.add(hear);
+  return () => void mapEnds.delete(hear);
+}
 /** Ends when no copy of the campaign is being made on this device. */
 export async function copiesIdle(campaignId: string): Promise<void> {
   const turn = turns.get(campaignId)?.ends;
@@ -131,6 +139,7 @@ async function takeTurn(campaignId: string, byMap: boolean): Promise<() => void>
   return () => {
     if (turns.get(campaignId) === mine) turns.delete(campaignId);
     end();
+    if (byMap) for (const hear of mapEnds) hear(campaignId);
   };
 }
 
@@ -152,7 +161,10 @@ interface LastSend {
   unfound: ReadonlySet<number>;
   /** When the send ended (`performance.now()`); Infinity while it is under way. */
   ended: number;
-  /** It failed, and the screen that sent it does not try again. */
+  /**
+   * To be made again: it failed, and the screen that sent it does not try again; or another send of the same copy was
+   * under way beside it (one that hung for a while), so which picture players hold can't be told.
+   */
   owed: boolean;
   /** The big map sent it, not the place page. */
   byMap: boolean;
@@ -283,7 +295,8 @@ export function usePlayersCopies({
           flying.current.delete(at);
           continue;
         }
-        if (image) sends.set(at, { cleared: job.cleared, unfound: job.unfound, ended: Infinity, owed: false, byMap: !now.onlyHeld });
+        const mine: LastSend = { cleared: job.cleared, unfound: job.unfound, ended: Infinity, owed: false, byMap: !now.onlyHeld };
+        if (image) sends.set(at, mine);
         const out = image ? await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId, name: job.name, image, wanted: () => !dropped() }) : null;
         let ok = !!out?.ok;
         if (ok) went.current.add(at);
@@ -301,7 +314,8 @@ export function usePlayersCopies({
           // Tried again later, unless a newer change already waits for this grid and group.
           if (!waiting.current.has(at) && !leaves()) waiting.current.set(at, job);
         }
-        sends.set(at, { cleared: job.cleared, unfound: job.unfound, ended: performance.now(), owed: !(out?.ok && ok) && leaves(), byMap: !now.onlyHeld });
+        const crossed = !!image && sends.get(at) !== mine;
+        sends.set(at, { ...mine, ended: performance.now(), owed: crossed || (!(out?.ok && ok) && leaves()) });
         flying.current.delete(at);
       }
       sending.current = false;

@@ -504,20 +504,24 @@ describe('what it never does', () => {
     expect(made.slice(1).map((m) => sorted(m.cleared))).toEqual([EXPLORED]);
   });
 
-  it('makes one though the closed big map’s send never ends', async () => {
+  it.each(['after', 'during'])('makes one though the closed big map’s send hangs, and again when that lands %s its own', async (lands) => {
     // Purpose: the big map closes while its request hangs, and a room is hidden, so the picture is held back. The page
-    // waits its minute for the map, and then makes the picture: players must not wait for ever.
+    // waits its minute for the map, and then makes the picture: players must not wait for ever. The map's own may still
+    // land (hard rule 5), after the page's or while that goes: the page can't tell which one players hold, so it makes
+    // one more, without the room.
     const t = await table({ hides: false });
     const hide = await shownRoom(t);
     page(t);
     await doorsWent();
     await settle();
     expect(made).toEqual([]);
-    let hangs = false;
-    duringSend(() => {
-      hangs = true;
-      return new Promise(() => undefined);
-    });
+    // The first two sends (the map's, then the page's) each wait for their word; later ones go at once.
+    const land: (() => void)[] = [];
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: never) => {
+      if (name === 'send_level_view' && land.length < 2) await new Promise<void>((done) => land.push(done));
+      return rpc(name as never, args);
+    }) as never);
     // Each minute's wait passes in a moment, and the clock moves on by that minute.
     const real = globalThis.setTimeout;
     const clock = performance.now.bind(performance);
@@ -532,13 +536,22 @@ describe('what it never does', () => {
     }) as typeof setTimeout);
     try {
       await travelOn();
-      await waitFor(() => expect(hangs).toBe(true), { timeout: 4000 });
+      await waitFor(() => expect(land).toHaveLength(1), { timeout: 4000 });
       await userEvent.click(screen.getByRole('button', { name: /^Close/ }));
       await elsewhere(hide);
       expect(made).toHaveLength(1);
-      await waitFor(() => expect(copy().visibility).toBe('users'), { timeout: 4000 });
-      expect(made).toHaveLength(2);
+      await waitFor(() => expect(land).toHaveLength(2), { timeout: 4000 });
       expect(sorted(made[1]!.cleared)).toEqual(EXPLORED);
+      for (const nth of lands === 'after' ? [1, 0] : [0, 1]) {
+        await act(async () => land[nth]!());
+        await settle();
+        if (nth === 1) expect(copy().visibility).toBe('users');
+      }
+      await waitFor(() => expect(made).toHaveLength(3), { timeout: 4000 });
+      expect(sorted(made[2]!.cleared)).toEqual(EXPLORED);
+      // Then it is at rest.
+      await settle();
+      expect(made).toHaveLength(3);
     } finally {
       timers.mockRestore();
       time.mockRestore();

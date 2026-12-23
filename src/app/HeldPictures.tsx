@@ -10,7 +10,7 @@ import { loadGridMoves, type BigMapLevel, type BigMapLevels, type GridMoveRow } 
 import { unfoundDoors } from '../modules/expedition/doorTies.ts';
 import { copyCleared, copyWanted, loadGroupViews, loadHeldAssets, loadLiveReveals, type GroupViewRow, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { loadWayReveals } from '../modules/expedition/wayStates.ts';
-import { copiesIdle, copyFor, lastSendsOf, mapSendsSince, sendIsWrong, usePlayersCopies } from './DungeonMapReveal.tsx';
+import { copiesIdle, copyFor, lastSendsOf, mapSendsSince, onMapSent, sendIsWrong, usePlayersCopies } from './DungeonMapReveal.tsx';
 
 /** What the copies are made from, read together after the doors went. */
 interface HeldRead {
@@ -96,6 +96,8 @@ export function HeldPictures({
     timer.current = setTimeout(again, HELD_RETRY_MS);
   }, [again]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // A closed big map's send that the page no longer waits for may still land, with an old picture.
+  useEffect(() => onMapSent(campaignId, again), [campaignId, again]);
   const started = useRef(false);
   useEffect(() => {
     let live = true;
