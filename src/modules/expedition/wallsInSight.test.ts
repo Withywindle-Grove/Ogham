@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Square } from './dungeonMaps.ts';
 import { levelDrawing } from './levelDrawing.ts';
+import { wallPieces } from './levelFile.ts';
 import { readLevelMap } from './levelMap.ts';
 import { wallsInSight, type WallPiece } from './wallsInSight.ts';
 
@@ -55,17 +56,69 @@ describe('a hidden room behind a map file’s wall leaves no trace (hard rule 5)
       hidden: [[8.5277, 7.193], [6.9759, 4.9276], [7.219, 6.8226], [6.6282, 7.2361]],
       drawn: [6.43, 7.24, 9.63, 7.17],
     },
+    {
+      what: 'the door ends a hair past where a pillar stops hiding the wall',
+      room: [1, 1, 7, 4],
+      shared: [[[1, 3.9], [1, 1], [7, 1], [7, 3.9]], [[3.3, 3.88], [3.444, 3.88]]],
+      wall: [[[1, 3.9], [2.6, 3.9]], [[2.6, 3.9], [3.3375, 3.9]], [[3.3375, 3.9], [7, 3.9]]],
+      hidden: [[2.4, 3.9], [2.4, 7], [5.5, 7], [5.5, 3.9]],
+      drawn: [1, 3.9, 7, 3.9],
+    },
+    {
+      what: 'the part in sight ends on a half hundredth',
+      room: [1, 1, 7, 4],
+      shared: [[[1, 3.95], [1, 1], [7, 1], [7, 3.95]], [[4.08, 3.9], [4.58, 3.9]]],
+      wall: [[[1, 3.95], [4.64, 3.95]], [[4.64, 3.95], [5.37, 3.95]], [[5.37, 3.95], [7, 3.95]]],
+      hidden: [[4.4, 3.95], [4.4, 7], [6.5, 7], [6.5, 3.95]],
+      drawn: [4.47, 3.95, 7, 3.95],
+    },
+    {
+      what: 'a wall that players see meets the wall at a small angle, close to the door',
+      room: [1, 1, 7, 4],
+      shared: [[[1, 3.75], [1, 1], [7, 1], [7, 3.75]], [[4.37, 3.73], [4.47, 3.75]]],
+      wall: [[[1, 3.75], [4.5, 3.75]], [[4.5, 3.75], [5.5, 3.75]], [[5.5, 3.75], [7, 3.75]]],
+      hidden: [[4.3, 3.75], [4.3, 7], [6.5, 7], [6.5, 3.75]],
+      drawn: [1, 3.75, 7, 3.75],
+    },
+    {
+      what: 'the door ends at a corner a hair before a grid line, where a hidden wall goes off aslant',
+      room: [1, 1, 7, 4],
+      shared: [[[1, 3.752], [1, 1], [6.996, 1], [6.996, 3.752]]],
+      wall: [[[1, 3.752], [5.996, 3.752]], [[5.996, 3.752], [6.996, 3.752]], [[6.996, 3.752], [6.996, 3.752]]],
+      hidden: [[6.996, 3.752], [8, 4.756], [5.996, 6], [5.996, 3.752]],
+      drawn: [1, 3.75, 7, 3.75],
+    },
+    {
+      what: 'the door ends at a corner, where a hidden wall goes almost straight on',
+      room: [1, 1, 7, 4],
+      shared: [[[1.25, 3.75], [1.25, 1], [7, 1], [7, 3.75]]],
+      wall: [[[1.25, 3.75], [1.25, 3.75]], [[1.25, 3.75], [2.25, 3.75]], [[2.25, 3.75], [7, 3.75]]],
+      hidden: [[1.25, 3.75], [0.25, 3.757], [0.25, 6], [2.25, 6], [2.25, 3.75]],
+      drawn: [1.25, 3.75, 7, 3.75],
+    },
+    {
+      what: 'the door is the whole end of a passage, and hidden walls splay behind it',
+      room: [3, 1, 5, 4],
+      shared: [[[3.004, 3.752], [3.004, 1], [4.8, 1], [4.8, 3.752]]],
+      wall: [[[3.004, 3.752], [3.004, 3.752]], [[3.004, 3.752], [4.8, 3.752]], [[4.8, 3.752], [4.8, 3.752]]],
+      hidden: [[3.004, 3.752], [2.2, 4.556], [5.6, 7], [4.8, 3.752]],
+      drawn: [3, 3.75, 4.8, 3.75],
+    },
   ])('$what', ({ room, shared, wall, hidden, drawn }) => {
     const map = readLevelMap({ vtt: { columns: 12, rows: 12, rooms: [{ key: '1', squares: [room] }] } })!;
     const known = squaresOf(room);
-    const lines = (all: Line[]) => all.map((line) => ({ line }));
+    const whole = (all: Line[]) => all.map((line) => ({ line }));
+    // As the store holds them: a piece a square (`levelFileGrid`).
+    const cut = (all: Line[]) => wallPieces(all.flatMap((line) => line.slice(1).map(([x, y], i) => ({ from: { x: line[i]![0], y: line[i]![1] }, to: { x, y } }))), 12, 12);
     const size = { width: 12, height: 12 };
-    const plain = { ...size, walls: lines([...shared, [wall[0][0]!, wall[2][1]!]]), doors: [] };
-    const secret = { ...size, walls: lines([...shared, wall[0], wall[2], hidden]), doors: lines([wall[1]]) };
-    const drawing = levelDrawing({ grid: secret, map, ways: [] }, { kind: 'players', known, unfound: new Set([0]) });
-    expect(drawing).toEqual(levelDrawing({ grid: plain, map, ways: [] }, { kind: 'players', known, unfound: new Set() }));
-    // The wall itself is in it, end to end.
-    expect(drawing.walls).toContainEqual(drawn);
+    for (const walls of [cut, whole]) {
+      const plain = { ...size, walls: walls([...shared, [wall[0][0]!, wall[2][1]!]]), doors: [] };
+      const secret = { ...size, walls: walls([...shared, wall[0], wall[2], hidden]), doors: whole([wall[1]]) };
+      const drawing = levelDrawing({ grid: secret, map, ways: [] }, { kind: 'players', known, unfound: new Set([0]) });
+      expect(drawing).toEqual(levelDrawing({ grid: plain, map, ways: [] }, { kind: 'players', known, unfound: new Set() }));
+      // The wall itself is in it, end to end.
+      expect(drawing.walls).toContainEqual(drawn);
+    }
   });
 });
 

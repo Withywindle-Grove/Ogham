@@ -4,7 +4,7 @@
 // What stands behind a wall changes no line of sight, so it leaves no trace; and where a file cuts a wall says nothing,
 // because the parts are worked out to the point and not a piece at a time.
 import type { Square } from './dungeonMaps.ts';
-import type { WallLine } from './levelDrawing.ts';
+import { onGridLine, type WallLine } from './wallLines.ts';
 
 /** A piece of wall within one square, or on the edge of two, with the squares it touches (`wallPieces`). */
 export interface WallPiece {
@@ -18,6 +18,8 @@ type Part = readonly [from: number, to: number];
 
 /** Closer than this to a line, in squares, a point is on it: the arithmetic's own error, far less than a file's. */
 const TOUCH = 1e-9;
+/** A part no longer than this, in squares, is that error too, where one wall touches another. */
+const SLIVER = 1e-6;
 
 /** Which side of the line a to b a point lies on, and how far (times the line's length). */
 const sideOf = (a: Point, b: Point, p: Point) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
@@ -58,11 +60,9 @@ function awayFrom([x0, y0, x1, y1]: WallLine, [x, y]: Point): number {
   return Math.hypot(x0 + t * dx - x, y0 + t * dy - y);
 }
 
-const onEdge = ([x0, y0, x1, y1]: WallLine) => (x0 === x1 && Number.isInteger(x0)) || (y0 === y1 && Number.isInteger(y0));
-
 /**
  * What players who know the squares `knows` holds see of each piece. `near`: how far a file's numbers may be off. A piece
- * seen end on, or a part shorter than that, is not seen from there; and nobody looks from a middle that a wall runs through.
+ * seen end on is not seen from there, and nobody looks from a middle that a wall runs through.
  */
 export function wallsInSight(pieces: readonly WallPiece[], knows: (square: Square) => boolean, near: number): WallPiece[] {
   const inSquare = new Map<string, WallLine[]>();
@@ -94,7 +94,7 @@ export function wallsInSight(pieces: readonly WallPiece[], knows: (square: Squar
     const { line, squares } = piece;
     const known = squares.filter(knows);
     // With walls on its edges only, a square's middle looks onto all of them.
-    if (known.some((square) => wallsIn(square).every(onEdge))) return [piece];
+    if (known.some((square) => wallsIn(square).every(onGridLine))) return [piece];
     // The parts seen, from every known square around: what is left once each eye's hidden parts are taken out.
     const seen: Part[] = [];
     for (const [x, y] of known)
@@ -107,7 +107,7 @@ export function wallsInSight(pieces: readonly WallPiece[], knows: (square: Squar
     const length = Math.hypot(x1 - x0, y1 - y0);
     const at = (t: number): Point => (t === 0 ? [x0, y0] : t === 1 ? [x1, y1] : [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
     return leftOver(leftOver(seen))
-      .filter(([from, to]) => (from === 0 && to === 1) || (to - from) * length > near)
+      .filter(([from, to]) => (to - from) * length > SLIVER)
       .map(([from, to]) => ({ line: [...at(from), ...at(to)], squares }));
   });
 }

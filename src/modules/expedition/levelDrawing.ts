@@ -17,13 +17,12 @@ import { wallPieces } from './levelFile.ts';
 import type { LevelFeature, LevelMap, LevelStair, SquareRect } from './levelMap.ts';
 import { featureSquares, levelParts, levelSteps, partHolds, type WayOnLevel } from './levelSquares.ts';
 import type { SquarePoint } from './vttReader.ts';
+import { joinedLines, NEAR, wallsClosed, type WallLine } from './wallLines.ts';
 import { wallsInSight, type WallPiece } from './wallsInSight.ts';
 
 type Side = LevelStair['down'];
 /** Squares side by side on one row: the first one's column and row, then how many. */
 export type SquareRun = readonly [x: number, y: number, length: number];
-/** A straight wall, end to end, in squares from the grid's top-left. */
-export type WallLine = readonly [x0: number, y0: number, x1: number, y1: number];
 
 /** What a viewer may know of a level, as plain data. */
 export interface LevelDrawing {
@@ -66,88 +65,6 @@ const squaresIn = (r: SquareRect, grid: { width: number; height: number }): Squa
   for (let y = Math.max(0, r.y0); y < Math.min(r.y1, grid.height); y += 1) for (let x = Math.max(0, r.x0); x < Math.min(r.x1, grid.width); x += 1) out.push([x, y]);
   return out;
 };
-
-/** To a hundredth of a square, so that how a file cuts or rounds a slanted wall doesn't show; never -0. */
-const fine = (n: number) => Math.round(n * 100) / 100 + 0;
-/** How far a point may lie from a line, in squares, and still be on it: a file's numbers are rounded. */
-const NEAR = 0.005;
-/** A gap in a straight wall no wider than this, in squares, is none: a hidden wall a hair before the known one, once rounded, would leave one. */
-const GAP = 0.05;
-
-type Point = readonly [number, number];
-const startOf = ([x, y]: WallLine): Point => [x, y];
-const endOf = ([, , x, y]: WallLine): Point => [x, y];
-const apart = (a: Point, b: Point) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-/** Whether a point lies on the line through a and b, past their ends too. */
-const isOn = ([x, y]: Point, a: Point, b: Point) => Math.abs((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) <= NEAR * apart(a, b);
-
-/** A run of wall: its two ends, and every joint in it. */
-interface WallRun {
-  ends: readonly [Point, Point];
-  joints: Point[];
-}
-
-/** Two runs made one, when they lie on one line and touch; else null. */
-function oneRun(a: WallRun, b: WallRun): WallRun | null {
-  // The line between the two ends furthest apart: a short piece's own turn says little once it is rounded.
-  const four = [...a.ends, ...b.ends];
-  let ends = a.ends;
-  for (const p of four) for (const q of four) if (apart(p, q) > apart(...ends)) ends = [p, q];
-  const [from, to] = ends;
-  if (![...four, ...a.joints, ...b.joints].every((point) => isOn(point, from, to))) return null;
-  // Together no longer than end to end, but for a hair: no gap between them that anyone could see.
-  return apart(from, to) <= apart(...a.ends) + apart(...b.ends) + GAP ? { ends, joints: [...a.joints, ...b.joints, ...four] } : null;
-}
-
-const inOrder = (a: WallLine, b: WallLine) => a[1] - b[1] || a[0] - b[0] || a[3] - b[3] || a[2] - b[2];
-
-/** The lines, each run of them that lies end to end made one, so that no joint shows where a door is hidden. */
-function joinedLines(lines: readonly WallLine[]): WallLine[] {
-  // On the grid's lines: the runs of each line, from its first point on.
-  const onGridLine = (line: WallLine) => (line[0] === line[2] && Number.isInteger(line[0])) || (line[1] === line[3] && Number.isInteger(line[1]));
-  const spans = new Map<string, [number, number][]>();
-  for (const [x0, y0, x1, y1] of lines.filter(onGridLine)) {
-    const key = x0 === x1 ? `x${x0}` : `y${y0}`;
-    const span: [number, number] = x0 === x1 ? [Math.min(y0, y1), Math.max(y0, y1)] : [Math.min(x0, x1), Math.max(x0, x1)];
-    const there = spans.get(key);
-    if (there) there.push(span);
-    else spans.set(key, [span]);
-  }
-  const out: WallLine[] = [];
-  for (const [key, on] of spans) {
-    const at = Number(key.slice(1));
-    const runs: [number, number][] = [];
-    for (const [from, to] of on.sort((a, b) => a[0] - b[0])) {
-      const last = runs.at(-1);
-      if (last && from <= last[1] + GAP) last[1] = Math.max(last[1], to);
-      else runs.push([from, to]);
-    }
-    for (const [from, to] of runs) out.push(key.startsWith('x') ? [at, from, at, to] : [from, at, to, at]);
-  }
-  // A file's other walls: each piece joins the runs it lies on.
-  let others: WallRun[] = [];
-  for (const line of lines.filter((l) => !onGridLine(l)).sort(inOrder)) {
-    let run: WallRun = { ends: [startOf(line), endOf(line)], joints: [] };
-    for (let joined = true; joined; ) {
-      joined = false;
-      const apartFromIt: WallRun[] = [];
-      for (const other of others) {
-        const one = oneRun(run, other);
-        if (one) [run, joined] = [one, true];
-        else apartFromIt.push(other);
-      }
-      others = apartFromIt;
-    }
-    others.push(run);
-  }
-  for (const { ends: [a, b] } of others) out.push([...a, ...b]);
-  return out
-    .map(([x0, y0, x1, y1]): WallLine => [fine(x0), fine(y0), fine(x1), fine(y1)])
-    // The order of its two ends is settled once they are rounded, so that it tells nothing either.
-    .map((line): WallLine => (line[0] < line[2] || (line[0] === line[2] && line[1] < line[3]) ? line : [...endOf(line), ...startOf(line)]))
-    .filter(([x0, y0, x1, y1]) => x0 !== x1 || y0 !== y1)
-    .sort(inOrder);
-}
 
 /** Every square that can be walked to from a room, a corridor or a way in, doors open, as a flag a square. */
 function floorOf({ grid, map, ways }: DrawnLevel): Uint8Array {
@@ -195,9 +112,9 @@ function edgesOf(grid: DrawnLevel['grid'], unfound: ReadonlySet<number>, floor: 
  * `edges`: the edges that have their wall already. `all`: the GM, who sees what stands behind a wall too.
  */
 function wallsWithin(grid: DrawnLevel['grid'], unfound: ReadonlySet<number>, edges: ReadonlySet<string>, knows: (square: Square) => boolean, all: boolean): WallLine[] {
-  const stored = [...grid.walls, ...grid.doors.filter((_, i) => unfound.has(i))].flatMap(({ line }) =>
-    line.slice(1).map(([x, y], i) => ({ from: { x: line[i]![0], y: line[i]![1] }, to: { x, y } })),
-  );
+  const lines = (of: readonly { line: readonly (readonly [number, number])[] }[]) => of.flatMap(({ line }) => line.slice(1).map(([x, y], i): WallLine => [...line[i]!, x, y]));
+  const closed = wallsClosed(lines(grid.walls), lines(grid.doors.filter((_, i) => unfound.has(i))));
+  const stored = closed.map(([x0, y0, x1, y1]) => ({ from: { x: x0, y: y0 }, to: { x: x1, y: y1 } }));
   const pieces = wallPieces(stored, grid.width, grid.height).map(({ line, squares }): WallPiece => ({ line: [line[0]![0], line[0]![1], line[1]![0], line[1]![1]], squares }));
   return (all ? pieces.filter(({ squares }) => squares.some(knows)) : wallsInSight(pieces, knows, NEAR)).flatMap(({ line }) => {
     const [x0, y0, x1, y1] = line;
