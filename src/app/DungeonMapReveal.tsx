@@ -100,9 +100,9 @@ export const copyFor = (gridId: string, group: number) => `${gridId}:${group}`;
 export const COPY_RETRY_MS = 2000;
 
 /** How long a sender waits for the one before it: past this, that one's request hangs, and players would wait for ever. */
-const TURN_MOST_MS = 60_000;
+export const TURN_MOST_MS = 60_000;
 /** Each campaign's newest sender of copies on this device (the big map, or the place page): they take turns (#1910). */
-const turns = new Map<string, { ends: Promise<void>; byMap: boolean }>();
+const turns = new Map<string, { ends: Promise<void>; byMap: boolean; began: number }>();
 /** Ends when no copy of the campaign is being made on this device. */
 export async function copiesIdle(campaignId: string): Promise<void> {
   const turn = turns.get(campaignId)?.ends;
@@ -111,16 +111,23 @@ export async function copiesIdle(campaignId: string): Promise<void> {
   await Promise.race([turn, new Promise<void>((done) => (timer = setTimeout(done, TURN_MOST_MS)))]);
   clearTimeout(timer);
 }
-/** Whether the big map (closed by now) is sending a copy, or sent one after `since`: a read begun then is too old. */
-export const mapSendsSince = (campaignId: string, since: number): boolean =>
-  !!turns.get(campaignId)?.byMap || [...lastSendsOf(campaignId).values()].some((last) => last.byMap && last.ended > since);
+/**
+ * Whether the big map (closed by now) is sending a copy, or sent one after `since`: a read begun then is too old. A send
+ * past `TURN_MOST_MS` hangs, and counts no more: the place page would wait for it for ever.
+ */
+export function mapSendsSince(campaignId: string, since: number): boolean {
+  const turn = turns.get(campaignId);
+  if (turn?.byMap && performance.now() - turn.began < TURN_MOST_MS) return true;
+  return [...lastSendsOf(campaignId).values()].some((last) => last.byMap && last.ended !== Infinity && last.ended > since);
+}
 /** Waits for this device's copies under way, then holds the turn until the function it gives back is called. */
 async function takeTurn(campaignId: string, byMap: boolean): Promise<() => void> {
   const before = copiesIdle(campaignId);
   let end = () => {};
-  const mine = { ends: new Promise<void>((done) => (end = done)), byMap };
+  const mine = { ends: new Promise<void>((done) => (end = done)), byMap, began: Infinity };
   turns.set(campaignId, mine);
   await before;
+  mine.began = performance.now();
   return () => {
     if (turns.get(campaignId) === mine) turns.delete(campaignId);
     end();

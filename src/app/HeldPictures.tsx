@@ -8,7 +8,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadGridMoves, type BigMapLevel, type BigMapLevels, type GridMoveRow } from '../modules/expedition/bigMap.ts';
 import { unfoundDoors } from '../modules/expedition/doorTies.ts';
-import { copyCleared, loadGroupViews, loadHeldAssets, loadLiveReveals, type GroupViewRow, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { copyCleared, copyWanted, loadGroupViews, loadHeldAssets, loadLiveReveals, type GroupViewRow, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { loadWayReveals } from '../modules/expedition/wayStates.ts';
 import { copiesIdle, copyFor, lastSendsOf, mapSendsSince, sendIsWrong, usePlayersCopies } from './DungeonMapReveal.tsx';
 
@@ -51,11 +51,12 @@ async function readHeld(db: Db, campaignId: string, dungeon: BigMapLevels, readA
   if (!moves || !reveals || !shown) return null;
   const levels = dungeon.levels.map((l) => ({ ...l, unfound: unfoundDoors(l.grid?.doors ?? [], l.ties, shown) }));
   const held = new Set<string>();
-  // A group's first copy that a closed big map could not send (`owed`) is no group's yet; any other such send is of a
-  // copy taken off since, and nothing to make again.
+  // A group's first copy that a closed big map could not send (`owed`) is no group's yet. Any other such send is of a
+  // copy taken off since, or of a level the group no longer knows: nothing to make again.
   for (const [at, last] of sends)
     if (inDungeon(at) && !here.some((v) => copyFor(v.gridId, v.group) === at)) {
-      if (last.owed) held.add(at);
+      const [gridId, group] = [at.slice(0, at.lastIndexOf(':')), Number(at.slice(at.lastIndexOf(':') + 1))];
+      if (last.owed && copyWanted(copyCleared(moves, reveals, gridId, group))) held.add(at);
       else if (last.ended < readAt) sends.delete(at);
     }
   for (const v of here) {
@@ -108,7 +109,7 @@ export function HeldPictures({
       if (!live) return;
       if (found === null) later();
       // The closed big map sent one more while this was read: read again when it has ended.
-      else if (mapSendsSince(campaignId, since)) void copiesIdle(campaignId).then(again);
+      else if (mapSendsSince(campaignId, since)) void copiesIdle(campaignId).then(() => live && again());
       else setRead(found === 'none' ? null : found);
     };
     void load();

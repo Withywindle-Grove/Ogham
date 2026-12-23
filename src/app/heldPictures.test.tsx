@@ -31,7 +31,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
-import { forgetCopies } from './DungeonMapReveal.tsx';
+import { forgetCopies, TURN_MOST_MS } from './DungeonMapReveal.tsx';
 import { GmPlacePage, type DungeonTurnParts } from './GmPlacePage.tsx';
 import { HELD_RETRY_MS } from './HeldPictures.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
@@ -502,6 +502,47 @@ describe('what it never does', () => {
     // Past the two seconds after which the closed map tried again.
     await act(() => new Promise((done) => setTimeout(done, 2300)));
     expect(made.slice(1).map((m) => sorted(m.cleared))).toEqual([EXPLORED]);
+  });
+
+  it('makes one though the closed big map’s send never ends', async () => {
+    // Purpose: the big map closes while its request hangs, and a room is hidden, so the picture is held back. The page
+    // waits its minute for the map, and then makes the picture: players must not wait for ever.
+    const t = await table({ hides: false });
+    const hide = await shownRoom(t);
+    page(t);
+    await doorsWent();
+    await settle();
+    expect(made).toEqual([]);
+    let hangs = false;
+    duringSend(() => {
+      hangs = true;
+      return new Promise(() => undefined);
+    });
+    // Each minute's wait passes in a moment, and the clock moves on by that minute.
+    const real = globalThis.setTimeout;
+    const clock = performance.now.bind(performance);
+    let minutes = 0;
+    const time = vi.spyOn(performance, 'now').mockImplementation(() => clock() + minutes * TURN_MOST_MS);
+    const timers = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => {
+      if (ms !== TURN_MOST_MS) return real(run, ms);
+      return real(() => {
+        minutes += 1;
+        run();
+      }, 500);
+    }) as typeof setTimeout);
+    try {
+      await travelOn();
+      await waitFor(() => expect(hangs).toBe(true), { timeout: 4000 });
+      await userEvent.click(screen.getByRole('button', { name: /^Close/ }));
+      await elsewhere(hide);
+      expect(made).toHaveLength(1);
+      await waitFor(() => expect(copy().visibility).toBe('users'), { timeout: 4000 });
+      expect(made).toHaveLength(2);
+      expect(sorted(made[1]!.cleared)).toEqual(EXPLORED);
+    } finally {
+      timers.mockRestore();
+      time.mockRestore();
+    }
   });
 
   it('never makes one beside the big map, and a page behind it sends nothing', async () => {
