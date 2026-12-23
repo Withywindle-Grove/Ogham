@@ -823,6 +823,7 @@ export function PartyGroups({
             campaignId={campaign.id}
             people={callerPeople}
             caller={callerId}
+            callerRow={moveOnCaller}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
             ownLight={light}
