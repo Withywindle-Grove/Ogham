@@ -18,6 +18,7 @@ import { PatronFirstDialog } from '../app/GuidedCreation.tsx';
 import { StockRowSpecimens } from './StockRowSpecimens.tsx';
 import { TappedTableSpecimens } from './TappedTableSpecimens.tsx';
 import { StandardPartsSpecimens } from './StandardPartsSpecimens.tsx';
+import { CrosshatchSpecimens } from './CrosshatchSpecimens.tsx';
 import { MapPartsSpecimens } from './MapPartsSpecimens.tsx';
 import { MoveOnSpecimens } from './MoveOnSpecimens.tsx';
 import { KnowledgeSpecimens } from './KnowledgeSpecimens.tsx';
@@ -1049,6 +1050,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (page 92 part 2, ⚑ 10; 92-8, 92-P3); new pictures. */}
       <Section id="button-tip" title="The pop-up from the button: a refusal beside the tapped button, until the next tap">
         <ButtonTipSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (crosshatch-maps CM2, #1861; page 98); new pictures. */}
+      <Section id="crosshatch-map" title="A level the app draws: the crosshatch map">
+        <CrosshatchSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

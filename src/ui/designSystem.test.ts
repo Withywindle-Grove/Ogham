@@ -116,6 +116,24 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(contrast(c[m![1]!]!, c.selected!)).toBeGreaterThanOrEqual(4.5);
     });
 
+    // Purpose (crosshatch-maps CM2, #1861; page 98): on a level the app draws, the hatch, the dots, and the edge of the
+    // floor stand out from their ground, and the GM's two floors differ in brightness, not in hue alone.
+    it(`${theme}: a level the app draws: hatch and dots 3:1, the floor's edge 12:1, the two floors 1.6:1`, () => {
+      const pairs: [string, string, number][] = [
+        ['map-hatch', 'map-ground', 3],
+        ['map-players-hatch', 'map-players-ground', 3],
+        ['map-dots', 'map-players-ground', 3],
+        ['map-floor', 'map-floor-unexplored', 1.6],
+        ['map-wall', 'map-floor', 3],
+        ['map-wall', 'map-floor-unexplored', 3],
+        // The edge of the floor: its wall on the GM's ground; on the players' ground the floor itself in light, the wall in dark.
+        ['map-wall', 'map-ground', 12],
+        [theme === 'light' ? 'map-floor' : 'map-wall', 'map-players-ground', 12],
+      ];
+      const short = pairs.filter(([a, b, least]) => contrast(c[a]!, c[b]!) < least).map(([a, b]) => `${a} on ${b}: ${contrast(c[a]!, c[b]!).toFixed(2)}`);
+      expect(short).toEqual([]);
+    });
+
     // Purpose (RC-5; 84-M): an ember's core is a graphic that says a casting is left, so each kind's core reaches 3:1
     // on every surface a spell row, a tile or a pinned block sits on; the plain kind too, a use left (lsc-6).
     it(`${theme}: each ember's core is at least 3:1 on page, surface, sheet and pop-up`, () => {
