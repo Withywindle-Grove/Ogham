@@ -3,7 +3,7 @@
 // 1024 px and 375 px, light and dark. A test picture for sitting C: it saves the screen under
 // test-results/layout-screens/kg6-bundle-hoard-*.png, to be set beside page 44's count sheet (TR1 C). Purpose, in plain
 // words:
-//   A. The Quiver holds one row, one bundle of ten arrows. As that row sends ten pieces, its Give… opens the count
+//   A. The Quiver holds one row, one bundle of ten arrows. As that row sends ten pieces, its box opens the count
 //      sheet ("Send all"), not the "One thing" sheet ("To a character", "To the party stash"). Nothing scrolls
 //      sideways, no tap target under 44 px, no text under 14 px (layoutProblems).
 import { expect, type Page } from '@playwright/test';
@@ -15,7 +15,8 @@ const SIZES = [
   { name: 'phone', width: 375, height: 812 },
 ] as const;
 
-const quiver = (page: Page) => page.locator('.place-page__piece').filter({ hasText: 'Quiver.' });
+/** The Quiver's box on the place card, the door to its find sheet (#1671). */
+const quiver = (page: Page) => page.getByRole('button', { name: 'Open the treasure: Quiver' });
 
 async function openCard(page: Page, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
@@ -23,7 +24,7 @@ async function openCard(page: Page, scheme: 'light' | 'dark') {
   await page.goto('/layout.html?as=gm&placePage=wreck&session=running&kg6=bundle');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
-  await expect(quiver(page).getByRole('button', { name: 'Quiver: give its things' })).toBeVisible();
+  await expect(quiver(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -35,7 +36,7 @@ for (const size of SIZES) {
       // Purpose: A, a single bundled row opens the count sheet.
       test('A: the Quiver’s one bundled row opens the count sheet', async ({ page }) => {
         await openCard(page, scheme);
-        await quiver(page).getByRole('button', { name: 'Quiver: give its things' }).click();
+        await quiver(page).click();
         const sheet = page.getByRole('dialog');
         await expect(sheet.getByText('A quiver of reed arrows', { exact: false }).first()).toBeVisible();
         await expect(sheet.getByRole('button', { name: /^Send all/ })).toBeVisible();

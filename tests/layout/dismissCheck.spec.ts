@@ -45,8 +45,8 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
 
         // The GM's log: the tab bar's Log on a phone, the drawer's Log on a tablet and a PC (#1169).
-        // The place page's "Recently" carries the same mark (the log's recent lines).
-        await expect(page.getByRole('region', { name: 'Recently' }).locator('.log__line', { hasText: LINE }).locator('.gm-mark')).toHaveText('Only you');
+        // The GM's Scene has no "Recently" of its own (#1671; scene-build SB3).
+        await expect(page.getByRole('region', { name: 'Recently' })).toHaveCount(0);
         await openTab(page, 'Log');
         const entry = page.getByRole('dialog', { name: 'Log' }).locator('.log__entry', { has: page.locator('.log__line', { hasText: LINE }) });
         await expect(entry).toHaveCount(1);

@@ -74,6 +74,14 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // Purpose (scene-build #1676, 97-G35): the number of the place where the party is stands on a disc of the lamp's
+    // light, and the other places' numbers on a muted disc: each reads at 4.5:1. The number on the light has one colour
+    // for both modes, so it is read from the light block.
+    it(`${theme}: a place's number reads at 4.5:1 on its disc, the party's and any other`, () => {
+      expect(contrast({ ...colours('light'), ...c }['on-glow']!, c['light-glow']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.popup!, c.muted!)).toBeGreaterThanOrEqual(4.5);
+    });
+
     // S12 (st-10, 2026-11-14): a light's ring on a party circle is a graphic on its rank's surface, inside the card's
     // sheet on the page: the lit-light glow reaches 3:1 on all three.
     it(`${theme}: the lit-light glow is at least 3:1 on page, surface and sheet (a light's ring is a graphic)`, () => {
@@ -114,6 +122,24 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       const m = /--track-chosen-text:\s*var\(--([a-z0-9-]+)\)/.exec(block);
       expect(m, '--track-chosen-text names a colour token').not.toBeNull();
       expect(contrast(c[m![1]!]!, c.selected!)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    // Purpose (crosshatch-maps CM2, #1861; page 98): on a level the app draws, the hatch, the dots, and the edge of the
+    // floor stand out from their ground, and the GM's two floors differ in brightness, not in hue alone.
+    it(`${theme}: a level the app draws: hatch and dots 3:1, the floor's edge 12:1, the two floors 1.6:1`, () => {
+      const pairs: [string, string, number][] = [
+        ['map-hatch', 'map-ground', 3],
+        ['map-players-hatch', 'map-players-ground', 3],
+        ['map-dots', 'map-players-ground', 3],
+        ['map-floor', 'map-floor-unexplored', 1.6],
+        ['map-wall', 'map-floor', 3],
+        ['map-wall', 'map-floor-unexplored', 3],
+        // The edge of the floor: its wall on the GM's ground; on the players' ground the floor itself in light, the wall in dark.
+        ['map-wall', 'map-ground', 12],
+        [theme === 'light' ? 'map-floor' : 'map-wall', 'map-players-ground', 12],
+      ];
+      const short = pairs.filter(([a, b, least]) => contrast(c[a]!, c[b]!) < least).map(([a, b]) => `${a} on ${b}: ${contrast(c[a]!, c[b]!).toFixed(2)}`);
+      expect(short).toEqual([]);
     });
 
     // Purpose (RC-5; 84-M): an ember's core is a graphic that says a casting is left, so each kind's core reaches 3:1

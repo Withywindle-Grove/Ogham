@@ -1777,15 +1777,15 @@ export function rangeWidthOf(ranges: readonly string[], dash = false): number | 
  * or checkboxes with `multiple` (a list where more than one is taken), in a named group (a plain group, since a row's ⓘ
  * sits beside it and a radio group holds only radios); every row is a 44 px tap and says its state. The banding, the rules and the picked row's wash come from creation's book rows (`.table-sheet__rows`).
  * `dash` (the encounter tables' pages, ET1; sitting C of loop 4, C4): each row writes its range as the toast does,
- * "57–58", not "57 to 58".
+ * "57–58", not "57 to 58". `head` false: the caller draws the head (a place's table, 97-G34: it is the pop-up's first row).
  * Variant **Effect column** (`effect`, the column's name; #1677, page 97, frame 97-G10, the weather table): each row's
  * `line` stands in a column of its own beside the name, not under it, and the head names it.
  */
-export function BookTapTable({ title, die, column, label, rows, multiple = false, dash = false, effect }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; dash?: boolean; effect?: string }) {
+export function BookTapTable({ title, die, column, label, rows, multiple = false, dash = false, head = true, effect }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; dash?: boolean; head?: boolean; effect?: string }) {
   const rangeWidth = rangeWidthOf(rows.map((row) => row.range), dash);
   return (
     <div className={effect ? 'book-tap-table book-tap-table--effect' : 'book-tap-table'}>
-      <BookTapHead title={title} die={die} column={column} effect={effect} rangeWidth={rangeWidth} />
+      {head && <BookTapHead title={title} die={die} column={column} effect={effect} rangeWidth={rangeWidth} />}
       <div className="table-sheet__rows" role="group" aria-label={label}>
         {rows.map((row) => (
           <BookTapCell key={row.key} row={row} rangeWidth={rangeWidth} multiple={multiple} dash={dash} />

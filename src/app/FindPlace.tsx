@@ -1,0 +1,93 @@
+// Areas, Locations and reading ahead (scene-build SB5, #1676; page 97, frames 97-G35, 97-G36, 97-G37 and the phone's,
+// approved 2026-12-21; the line over a sheet's title is gone, #1745): the trail over a place's name, the sheet a name in
+// it opens, and the two buttons over a place read ahead. Pure: the page gives the places and says what a tap does. The
+// places given are the whole of what can be found here, so the players' page (#1688) gives only those visited.
+import { useMemo, useState } from 'react';
+import { ancestorsOf, holdersOfLocations, nameWithoutKey, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { ButtonGroup } from '../ui/ButtonGroup.tsx';
+import { Dialog } from '../ui/Dialog.tsx';
+import { Icon, StepIcon } from '../ui/icons.tsx';
+import { PlaceRow, PlaceRows } from '../ui/PlaceRows.tsx';
+import './FindPlace.css';
+
+/** A place's name with no map number (97-G1's trail); the number itself for a place named by it alone. */
+const bareName = (p: PackPlace) => nameWithoutKey(p.key ?? '', p.name) || p.name;
+
+/** The places up from the one shown, outermost first, each a link; the place itself is the heading under them. */
+export function PlaceTrail({ up, onOpen }: { up: readonly PackPlace[]; onOpen: (place: PackPlace) => void }) {
+  if (up.length === 0) return null;
+  return (
+    <nav className="place-trail" aria-label="Where it sits">
+      <ol>
+        {up.map((p, at) => (
+          <li key={p.entryId}>
+            {at > 0 && <Icon name="chevron" size={16} />}
+            <button type="button" className="place-trail__link" aria-haspopup="dialog" onClick={() => onOpen(p)}>
+              {bareName(p)}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/**
+ * The places inside `of`, by map number: "Areas" for a Region, else "Locations". A place that holds places opens them
+ * under its own row, one at a time on each level; any other is read ahead. A place that holds places and where the
+ * party can stand too (a floor with rooms) is the first of them. The row of the party's place, and of each place it is
+ * in, says "Party here". Nothing here moves the party.
+ */
+export function PlacesSheet({ of, places, partyAt, onRead, onClose }: { of: PackPlace; places: readonly PackPlace[]; partyAt: PackPlace | null; onRead: (place: PackPlace) => void; onClose: () => void }) {
+  // The opened row on each level, by its entry id.
+  const [path, setPath] = useState<readonly string[]>([]);
+  const holders = useMemo(() => holdersOfLocations(places), [places]);
+  const partyIn = new Set(partyAt ? [partyAt, ...ancestorsOf(places, partyAt)] : []);
+  const title = of.type === 'region' ? 'Areas' : 'Locations';
+
+  const rowsOf = (holder: PackPlace, level: number) => (
+    <PlaceRows inside={level > 0}>
+      {!holders.has(holder) && <PlaceRow number={holder.key} name={nameWithoutKey(holder.key ?? '', holder.name)} here={holder === partyAt} onOpen={() => onRead(holder)} />}
+      {placesInside(places, holder).map((p) => {
+        const row = { number: p.key, name: nameWithoutKey(p.key ?? '', p.name), here: partyIn.has(p) };
+        if (!places.some((q) => q.packId === p.packId && q.parentId === p.entryId)) return <PlaceRow key={p.entryId} {...row} onOpen={() => onRead(p)} />;
+        const open = path[level] === p.entryId;
+        return (
+          <PlaceRow key={p.entryId} {...row} open={open} onOpen={() => setPath([...path.slice(0, level), ...(open ? [] : [p.entryId])])}>
+            {open && rowsOf(p, level + 1)}
+          </PlaceRow>
+        );
+      })}
+    </PlaceRows>
+  );
+
+  return (
+    <Dialog label={title} over={bareName(of)} firstRow={<h2 className="dialog__title dialog__title--large">{title}</h2>} onClose={onClose}>
+      <div className="places-sheet">{rowsOf(of, 0)}</div>
+    </Dialog>
+  );
+}
+
+const BACK = 'Back to the Scene'; // words: names
+
+/**
+ * Over a place read ahead (97-G37). `partyAt`: said to a screen reader alone, for the two buttons show it. `relocate`:
+ * the second button's words, which name the group when the party is split.
+ */
+export function ReadAheadBar({ partyAt, relocate, onBack, onRelocate }: { partyAt: string; relocate: string; onBack: () => void; onRelocate: () => void }) {
+  return (
+    <>
+      <p className="visually-hidden" role="status">{`Reading ahead. The party is at ${partyAt}.`}</p>
+      <ButtonGroup className="read-ahead">
+        <button type="button" className="button-secondary" onClick={onBack}>
+          <Icon name="players" size={24} />
+          {BACK}
+        </button>
+        <button type="button" className="button-secondary" onClick={onRelocate}>
+          <StepIcon name="travel" size={24} />
+          {relocate}
+        </button>
+      </ButtonGroup>
+    </>
+  );
+}

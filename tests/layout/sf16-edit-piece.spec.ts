@@ -2,7 +2,8 @@
 // (`layout.html?as=gm&placePage=wreck&session=running&sf8=1`; src/testing/layoutHarness.tsx), in a real browser at
 // 1024 px and 375 px, light and dark. Test pictures only: each test saves its screen under
 // test-results/layout-screens/sf16-*.png, to be set beside the approved frame. Purposes, in plain words:
-//   A. The Mast's arrow (a piece with nothing to send) opens Edit piece at once; "Save" stands alone at the foot's right.
+//   A. The last row of the Bronze ring's sheet opens Edit piece; "Save" stands alone at the foot's right. (Until #1671 a
+//      piece with nothing to send opened it from an arrow on the card.)
 //   B. Opened from the Bronze ring's sheet, "Kind" unfolds its seven kinds in place, each a 44 px row, inside the form.
 //   C. A long text grows the box: nothing scrolls inside the field.
 //   D. On a phone the form is a sheet from the foot; on a tablet a centred card (sf-28).
@@ -19,13 +20,15 @@ const SIZES = [
 const LONG =
   'A plain band of old bronze, on a hook by the cabin door, green where the sea air has reached it and bright on the inside, as if it had been worn every day until the day it was hung up here and left.';
 
+/** The ring's box on the place card, the door to its find sheet (#1671). */
+const RING = 'Open the treasure: Bronze ring';
+
 async function openCard(page: Page, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto('/layout.html?as=gm&placePage=wreck&session=running&sf8=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
-  // The Bronze ring opens once the setting is read: Give stands where its arrow stood (fxl-1).
-  await expect(page.getByRole('button', { name: 'Bronze ring: give its things' })).toBeVisible();
+  await expect(page.getByRole('button', { name: RING })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -39,7 +42,7 @@ async function shot(page: Page, frame: string, width: number, scheme: string) {
 
 /** Edit piece for the Bronze ring, from its sheet's last row (TR1, EP1's example). */
 async function ringForm(page: Page) {
-  await page.getByRole('button', { name: 'Bronze ring: give its things' }).click();
+  await page.getByRole('button', { name: RING }).click();
   await page.getByRole('dialog').getByRole('button', { name: "Edit the piece's words" }).click();
   await expect(form(page)).toBeVisible();
 }
@@ -49,11 +52,11 @@ for (const size of SIZES) {
     test.describe(`sf-16 (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      // Purpose: A, a piece with nothing to send opens the form from its arrow; Save alone at the foot's right.
-      test('A: the arrow opens Edit piece; Save alone at the foot’s right', async ({ page }) => {
+      // Purpose: A, the find sheet's last row opens the form with the piece's words; Save alone at the foot's right.
+      test('A: the sheet’s last row opens Edit piece; Save alone at the foot’s right', async ({ page }) => {
         await openCard(page, scheme);
-        await page.getByRole('button', { name: /^Edit piece: Gulls quarrel on it/ }).click();
-        await expect(form(page).getByLabel('What players will see')).toHaveValue(/^Gulls quarrel on it/);
+        await ringForm(page);
+        await expect(form(page).getByLabel('What players will see')).toHaveValue(/^A plain band of old bronze/);
         const foot = form(page).locator('.dialog__actions');
         await expect(foot.getByRole('button')).toHaveCount(1);
         const save = (await foot.getByRole('button', { name: 'Save' }).boundingBox())!;
@@ -98,7 +101,7 @@ for (const size of SIZES) {
       // screen's; on a tablet a centred card, in the middle of the screen (the local review of #120, finding 2).
       test('D: a sheet from the foot on a phone, a centred card on a tablet', async ({ page }) => {
         await openCard(page, scheme);
-        await page.getByRole('button', { name: /^Edit piece: Gulls quarrel on it/ }).click();
+        await ringForm(page);
         // A sheet from the foot rises into place: measured once it stands.
         await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
         const box = (await form(page).boundingBox())!;

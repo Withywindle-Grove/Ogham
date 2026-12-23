@@ -2,11 +2,12 @@
 // (`layout.html?as=gm&placePage=wreck`, with `&b15=sent` or `&b15=shown`; src/testing/layoutHarness.tsx), in a real
 // browser at 1024 px and 375 px, light and dark. Test pictures only (Francis, 2026-11-21): each test saves its screen
 // under test-results/layout-screens/b15-*.png, to be set beside the approved frame. Purposes, in plain words:
-//   HM1. The GM's place card at the wreck shows the Strongbox in the book's words with Give that opens it (fxl-1; page
-//        67, 67-2 A: Give where its arrow stood), and the Lantern of the Drowned as its own piece, both hidden.
-//   HM2. A tap on the Strongbox's Give opens its hoard: the book's line, a row a thing with its count (coin a row like
-//        any other), Send all.
-//   HM3. Once the hoard is sent to Wren, the GM's eye on the lantern's piece shows it and says so in a toast.
+//   HM1. The GM's place card at the wreck shows the Strongbox's box in the book's words, one tap that opens it (#1671),
+//        its eye shut, and never the lantern's truth: what a magic item is stays off the card.
+//   HM2. A tap on the Strongbox opens its hoard: the book's line, a row a thing with its count (coin a row like any
+//        other), Send all.
+//   (Gone: HM3's check, the GM's eye on the lantern's own piece. The card draws the book's words, not the pieces, since
+//   #1671, so no screen draws that eye until the item's sheet does.)
 //   HM4. Wren's player, once the piece is shown, reads the lantern by its real name on the Pack and in its sheet.
 //   HM5. The hoard after everything is sent (to Wren, Ash and the party stash): each row says where it went, and Send
 //        all is gone.
@@ -21,9 +22,8 @@ const SIZES = [
   { name: 'phone', width: 375, height: 812 },
 ] as const;
 const NAME = 'Lantern of the Drowned';
-/** The Strongbox's Give while something is left (fxl-1), and its arrow once everything is sent. */
-const GIVE = 'Strongbox: give its things';
-const SENT = 'Strongbox: sent. Open it';
+/** The Strongbox's box on the card, whatever is left in it (#1671). */
+const BOX = 'Open the treasure: Strongbox';
 
 async function open(page: Page, scheme: 'light' | 'dark', who: 'gm' | 'player', b15: '' | 'sent' | 'shown') {
   await page.emulateMedia({ colorScheme: scheme });
@@ -34,7 +34,7 @@ async function open(page: Page, scheme: 'light' | 'dark', who: 'gm' | 'player', 
 async function openCard(page: Page, scheme: 'light' | 'dark', b15: '' | 'sent' | 'shown') {
   await open(page, scheme, 'gm', b15);
   await expect(page.locator('.place-page__name')).toBeVisible();
-  await expect(page.getByRole('button', { name: b15 === 'sent' ? SENT : GIVE })).toBeVisible();
+  await expect(page.getByRole('button', { name: BOX })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -49,20 +49,19 @@ for (const size of SIZES) {
     test.describe(`B15 (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      // Purpose: HM1, the card with the hoard as one piece that opens, and the magic item's truth as its own piece.
-      test('HM1: the card shows the Strongbox and the lantern’s truth, both hidden', async ({ page }) => {
+      // Purpose: HM1, the card with the hoard as one box that opens, its eye shut, and no word of the magic item's truth.
+      test('HM1: the card shows the Strongbox’s box, its eye shut, and not the lantern’s truth', async ({ page }) => {
         await openCard(page, scheme, '');
-        const truth = page.locator('.place-page__piece').filter({ hasText: NAME });
-        await expect(truth).toHaveCount(1);
-        await expect(truth.getByRole('button', { name: 'Show players' })).toBeVisible();
+        await expect(page.getByRole('switch', { name: 'Show players: Strongbox' })).toHaveAttribute('aria-checked', 'false');
+        await expect(page.locator('.place-page__card').getByText(NAME)).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
-        await shot(page, 'hm1', size.width, scheme, truth);
+        await shot(page, 'hm1', size.width, scheme, page.getByRole('button', { name: BOX }));
       });
 
       // Purpose: HM2, the hoard's sheet: its things with their counts and one Send all.
       test('HM2: a tap on the Strongbox opens its hoard with counts and Send all', async ({ page }) => {
         await openCard(page, scheme, '');
-        await page.getByRole('button', { name: GIVE }).click();
+        await page.getByRole('button', { name: BOX }).click();
         await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
         await expect(page.getByText('240 herons', { exact: true })).toBeVisible();
         await expect(page.getByText('Moon opals ×2')).toBeVisible();
@@ -74,17 +73,6 @@ for (const size of SIZES) {
         expect(await weight("Edit the piece's words")).toBe(400);
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, 'hm2', size.width, scheme);
-      });
-
-      // Purpose: HM3, the GM's eye on the lantern's piece, after the hoard went to Wren, shows it with a toast.
-      test('HM3: the eye on the lantern’s piece shows it and says so', async ({ page }) => {
-        await openCard(page, scheme, 'sent');
-        const truth = page.locator('.place-page__piece').filter({ hasText: NAME });
-        await truth.getByRole('button', { name: 'Show players' }).click();
-        await expect(page.getByText(/Shown to the players: Lantern of the Drowned/)).toBeVisible();
-        await expect(truth.getByRole('button', { name: 'Hide from players' })).toBeVisible();
-        expect(await layoutProblems(page)).toEqual([]);
-        await shot(page, 'hm3', size.width, scheme, truth);
       });
 
       // Purpose: HM4, the player who holds the lantern reads its real name and what it does, once shown.
@@ -106,9 +94,7 @@ for (const size of SIZES) {
       // Purpose: HM5, the hoard after everything was sent: each row says where it went, and there is no Send all.
       test('HM5: the hoard once all is sent says where each thing went', async ({ page }) => {
         await openCard(page, scheme, 'sent');
-        // fxl-1: everything sent, the Strongbox's arrow is back in Give's place and opens it.
-        await expect(page.getByRole('button', { name: GIVE })).toHaveCount(0);
-        await page.getByRole('button', { name: SENT }).click();
+        await page.getByRole('button', { name: BOX }).click();
         await expect(page.getByText(/Sent to Wren of the Lantern Wardens/).first()).toBeVisible();
         await expect(page.getByText('Sent to Ash').first()).toBeVisible();
         await expect(page.getByText('In the party stash').first()).toBeVisible();
@@ -125,10 +111,10 @@ for (const size of SIZES) {
       });
 
       // Purpose (impeccable audit 1, Francis picked 2026-11-24): Escape closes the hoard's sheet and puts focus back on
-      // the Strongbox piece that opened it, so a keyboard user carries on where they were.
+      // the Strongbox's box that opened it, so a keyboard user carries on where they were.
       test('Escape closes the hoard and puts focus back on the Strongbox', async ({ page }) => {
         await openCard(page, scheme, '');
-        const box = page.getByRole('button', { name: GIVE });
+        const box = page.getByRole('button', { name: BOX });
         await box.focus();
         await page.keyboard.press('Enter');
         await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
@@ -138,24 +124,23 @@ for (const size of SIZES) {
       });
 
       // Purpose (Home Two's re-check, Francis picked A, 24 Nov): once a send leaves nothing in the hoard, its sheet closes
-      // and focus goes back to the Strongbox piece that opened it, not to the page: to its arrow, which stands in Give's
-      // place once nothing is left (fxl-1).
+      // and focus goes back to the Strongbox's box that opened it, not to the page.
       test('after Send all, the sheet closes and focus is back on the Strongbox', async ({ page }) => {
         await openCard(page, scheme, '');
-        await page.getByRole('button', { name: GIVE }).focus();
+        await page.getByRole('button', { name: BOX }).focus();
         await page.keyboard.press('Enter');
         await page.getByRole('button', { name: 'Send all' }).click();
         await page.getByRole('button', { name: 'To the party stash' }).click();
         await expect(page.getByText(/^Put in the party stash: /)).toBeVisible();
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(page.getByRole('button', { name: SENT })).toBeFocused();
+        await expect(page.getByRole('button', { name: BOX })).toBeFocused();
       });
 
       // Purpose (the same pick): a send that leaves other things in the hoard brings its sheet back with focus on the
       // first row not sent yet, so the next send is one key away.
       test('a send of one row brings the hoard back with focus on the first row not sent', async ({ page }) => {
         await openCard(page, scheme, '');
-        await page.getByRole('button', { name: GIVE }).focus();
+        await page.getByRole('button', { name: BOX }).focus();
         await page.keyboard.press('Enter');
         await page.locator('.hoard-sheet .list-row__body').filter({ hasText: '240 herons' }).click();
         await page.getByRole('button', { name: 'To the party stash' }).click();
@@ -165,10 +150,10 @@ for (const size of SIZES) {
       });
 
       // Purpose (Home Two's re-check, Francis picked 1b, 24 Nov): a mouse click on the dimmed page outside the hoard's
-      // sheet closes it and leaves focus on the Strongbox piece; the browser's own press must not move it to the page.
+      // sheet closes it and leaves focus on the Strongbox's box; the browser's own press must not move it to the page.
       test('a mouse click outside the hoard closes it and leaves focus on the Strongbox', async ({ page }) => {
         await openCard(page, scheme, '');
-        const box = page.getByRole('button', { name: GIVE });
+        const box = page.getByRole('button', { name: BOX });
         await box.focus();
         await page.keyboard.press('Enter');
         await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
@@ -182,7 +167,7 @@ for (const size of SIZES) {
       test('a focused row of the hoard wears the whole focus ring', async ({ page }) => {
         await openCard(page, scheme, '');
         // By the keyboard, as the ring is for: the sheet opens with focus on its first row.
-        await page.getByRole('button', { name: GIVE }).focus();
+        await page.getByRole('button', { name: BOX }).focus();
         await page.keyboard.press('Enter');
         const row = page.locator('.hoard-sheet .list-row__body').first();
         await expect(row).toBeFocused();

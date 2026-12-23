@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// sf-8 (plan dec-scene-feedback; page 44, TR1 and TR2, approved 2026-11-26): found treasure on the GM's place page, on
-// the stand-in database. Invented places and things only. In plain words:
+// sf-8 (plan dec-scene-feedback; page 44, TR1 and TR2, approved 2026-11-26): found treasure on the GM's old rows of
+// a place (`OldPieces`; the Scene's card draws the book's words since #1671), on the stand-in database. Invented places
+// and things only. In plain words:
 //   * fxl-1 (page 67, 67-2 A): a Treasure piece with something left to give carries "Give" where its arrow stood,
 //     which opens its find sheet, a single thing too; its words open nothing; with everything sent its arrow is back
 //     and opens where the thing went, with "Take it back"; with nothing to send its arrow opens Edit piece;
@@ -20,11 +21,9 @@ import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { advanceTime } from '../modules/expedition/play.ts';
 import { addPiece, forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { noCaller } from '../testing/noCaller.ts';
+import { OldPieces } from '../testing/oldPieces.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
-import { GmPlacePage } from './GmPlacePage.tsx';
-import { SceneWaitingProvider } from './sceneWaiting.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -71,20 +70,18 @@ const TURNS: TurnClock = { startedAt: 0, step: { value: 1, unit: 'turn' }, units
 
 async function page(turns: TurnClock | null = null, handMade: string | null = null) {
   const { trip, row } = await atShed();
-  if (handMade === null) return drawn(trip, row, turns);
+  if (handMade === null) return drawn(row, turns);
   // A Treasure piece the GM wrote by hand: words only, nothing in the pack to send.
   const added = await runCommand(registry, world.db, gm(), addPiece, { campaignId: campaign, placeId: row.placeId!, kind: 'treasure', text: handMade });
   if (!added.ok) throw new Error(added.message);
-  await drawn(trip, (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!, turns);
+  await drawn((await loadGroupPlaces(world.db, campaign, trip))!.get(1)!, turns);
 }
 
-/** The page drawn (again) for a trip already set up. */
-async function drawn(trip: string, row: GroupPlace, turns: TurnClock | null) {
+/** The rows drawn (again) for a trip already set up. */
+async function drawn(row: GroupPlace,turns: TurnClock | null) {
   render(
     <ToastHost>
-      <SceneWaitingProvider>
-        <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} turns={turns} callerNow={noCaller} onChanged={() => undefined} />
-      </SceneWaitingProvider>
+      <OldPieces db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} row={row} turns={turns} />
     </ToastHost>,
   );
   // The piece opens once the setting is read: Give stands where its arrow stood, or with it sent the arrow (fxl-1).
@@ -183,7 +180,7 @@ describe('found treasure (sf-8)', () => {
     // Drawn afresh, so the clock is read again (now 2400, with its change in the log).
     const trip = String(world.tables.expeditions[0]!.id);
     cleanup();
-    await drawn(trip, (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!, TURNS);
+    await drawn((await loadGroupPlaces(world.db, campaign, trip))!.get(1)!, TURNS);
     await userEvent.click(sentArrow('Bronze ring'));
     expect(await within(sheet()).findByText('In the party stash, turn 3.')).toBeTruthy();
   });
@@ -191,7 +188,7 @@ describe('found treasure (sf-8)', () => {
   // Purpose (#1601): a piece sent more than 1,000 moves of the clock ago still names the turn it was sent in: the read
   // of the clock's moves goes back to the oldest send from this place.
   it('a piece sent more than 1,000 moves of the clock ago names its turn', async () => {
-    const { trip, row } = await atShed();
+    const { row } = await atShed();
     const sent = await runCommand(registry, world.db, gm(), giveFind, { campaignId: campaign, to: null, placeId: row.place!.id, things: [{ name: 'Bronze ring', qty: 1 }], coins: {}, rows: ['0:thing'] });
     if (!sent.ok) throw new Error(sent.message);
     const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
@@ -200,7 +197,7 @@ describe('found treasure (sf-8)', () => {
     // Twenty minutes in at the send, the third turn of ten minutes; then the clock's later moves.
     move(-1, 1200);
     for (let n = 0; n < 1100; n += 1) move(1_000_000 + n, 6000);
-    await drawn(trip, row, TURNS);
+    await drawn(row, TURNS);
     await userEvent.click(sentArrow('Bronze ring'));
     expect(await within(sheet()).findByText('In the party stash, turn 3.')).toBeTruthy();
   });

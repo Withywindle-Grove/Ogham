@@ -29,7 +29,7 @@ export const ALL_OF_THEM = 'All of them';
 
 /**
  * Start encounter for a place's card (null where no piece can meet the party), and "Who do they meet?" while it is
- * open. `group` is the group that meets them in a split party (null with one group).
+ * open. `meet` is a Danger box's tap (#1671): it meets who the box names. `group` is the group that meets them in a split party (null with one group).
  */
 export function useMeetAtPlace({
   db,
@@ -50,7 +50,7 @@ export function useMeetAtPlace({
   meetables: readonly Meetable[];
   /** The button's words: in a dungeon a room's one creature by name, "Start encounter: Bog lurker" (DT6, #952). */
   label?: string;
-}): { button: ReactNode; sheet: ReactNode } {
+}): { button: ReactNode; sheet: ReactNode; meet: (picked: readonly Meetable[], button: Element | null) => void } {
   const show = useToast();
   const blocked = useBlockedSheet();
   const ask = useAskRun();
@@ -94,5 +94,5 @@ export function useMeetAtPlace({
         {blocked.sheet}
       </>
     ) : null;
-  return { button, sheet };
+  return { button, sheet, meet: (picked, tapped) => void meet(picked, tapped) };
 }

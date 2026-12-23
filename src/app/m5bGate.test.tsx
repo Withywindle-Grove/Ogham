@@ -25,6 +25,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { LogView } from './LogView.tsx';
 import { startExpedition } from '../testing/depart.ts';
 
 vi.mock('./services.ts', async () => {
@@ -58,7 +59,9 @@ async function open(who: string, gm: boolean) {
   world.signInAs(who);
   forgetCampaignSetting();
   const user = userEvent.setup();
-  render(<Root db={world.db} />);
+  // The GM's Scene has no "Recently" since #1671 (scene-build SB3): the newest log lines are read from the log itself.
+  const campaign = String(world.tables.campaigns[0]!.id);
+  render(<><Root db={world.db} />{gm && <LogView db={world.db} user={{ id: who, roles: { [campaign]: 'gm' } }} campaignId={campaign} recent={5} />}</>);
   await user.click(await screen.findByRole('button', { name: /The Long Fen Road/ }));
   if (!gm) await openTab(user, 'Scene');
   // The GM's band names the place (or the mode) and the count, or "No session yet" (st-1, st-2); players keep the strip's.
