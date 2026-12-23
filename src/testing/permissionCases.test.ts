@@ -77,6 +77,7 @@ const world: CaseWorld = {
   freshPlayersCampaign: async () => 'campaign-fresh',
   freshCaller: async () => ({ caller: character('actor-caller', 'playerA', 'approved'), other: character('actor-other', 'playerB', 'approved') }),
   freshSceneVote: async () => ({ id: 'vote-fresh', campaignId }),
+  freshTimer: async () => campaignId,
   freshSceneSuggestion: async () => ({ id: 'suggestion-fresh', campaignId, caller: character('actor-caller', 'playerA', 'approved') }),
   freshAttachedPack: async () => ({ campaignPackId: 'campaign-pack-fresh', packId: 'pack-fresh', ownerUserId: users.gm.id }),
   freshHomebrewEntry: async () => 'dazed',

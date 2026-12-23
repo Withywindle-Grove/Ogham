@@ -156,6 +156,8 @@ export const SKIP_TABLES = [
   // then read each player's ballot; and a vote without its ballots says nothing.
   'scene_votes',
   'scene_ballots',
+  // M9 (#1666): the GM's timer, which runs for one table at one moment; the copy starts with the lengths of a new campaign.
+  'campaign_timers',
   // M8 part 2 of the Scene build (#1661): suggestions, which end at the party's next move. The copy folds every player
   // into one account, which may have one at a time and would read every player's.
   'scene_suggestions',
