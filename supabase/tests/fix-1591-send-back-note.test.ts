@@ -85,7 +85,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe('a send-back note is for its player and the GM (#1591)', () => {
-  it.fails('sent back, sent again, approved: another player finds the note in no row and no log line', async () => {
+  it('sent back, sent again, approved: another player finds the note in no row and no log line', async () => {
     const id = await sentBack('Hollis');
     await sendAgain(id);
     await approve(id);
@@ -95,7 +95,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     expect(other.text).not.toContain(SECRET);
   });
 
-  it.fails('with an exception allowed: no note for another player, and everyone reads the "Allowed: ..." words', async () => {
+  it('with an exception allowed: no note for another player, and everyone reads the "Allowed: ..." words', async () => {
     const id = await sentBack('Merrin');
     await sendAgain(id);
     await approve(id, ['Croak', 'Starting coin 190']);
@@ -107,7 +107,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     expect((await readBy(world.playerB, id)).text).not.toContain(SECRET);
   });
 
-  it.fails('approved directly from sent back: another player finds the note in no row and no log line', async () => {
+  it('approved directly from sent back: another player finds the note in no row and no log line', async () => {
     const id = await sentBack('Teasel');
     await approve(id);
     const other = await readBy(world.playerB, id);
@@ -115,7 +115,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     expect(other.text).not.toContain(SECRET);
   });
 
-  it.fails('joining at once with approval switched off: another player finds the note in no row and no log line', async () => {
+  it('joining at once with approval switched off: another player finds the note in no row and no log line', async () => {
     const before = must(await world.admin.from('campaigns').select('settings').eq('id', world.campaignId).single()).settings;
     const settings = { ...((before ?? {}) as Record<string, unknown>), characterApproval: false, startLevel: 'one' };
     must(await world.admin.from('campaigns').update({ settings }).eq('id', world.campaignId).select('id'));
@@ -147,7 +147,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     }
   });
 
-  it.fails('Undo of the approval: the character waits again, and the note does not come back', async () => {
+  it('Undo of the approval: the character waits again, and the note does not come back', async () => {
     const id = await sentBack('Bracken');
     await sendAgain(id);
     await approve(id);
@@ -159,7 +159,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     expect(other.text).not.toContain(SECRET);
   });
 
-  it.fails('Undo of an approval that allowed an exception takes the "Allowed: ..." words away again', async () => {
+  it('Undo of an approval that allowed an exception takes the "Allowed: ..." words away again', async () => {
     const id = await sentBack('Sorrel');
     await approve(id, ['Croak', 'Starting coin 190']);
     await undoNewest(id);
@@ -167,7 +167,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     expect((await readBy(world.playerB, id)).text).not.toContain(SECRET);
   });
 
-  it.fails('an approved character sent back: its line holds no note, its player reads it, and Undo works', async () => {
+  it('an approved character sent back: its line holds no note, its player reads it, and Undo works', async () => {
     const made = await ok(world.playerA, createCharacter, { campaignId: world.campaignId, kind: 'pc' as const, name: 'Tansy' });
     await approve(made.id, ['Croak', 'Starting coin 190']);
     await ok(world.gm, reviewCharacter, { character: await refOf(made.id), decision: 'rejected' as const, note: NOTE });
@@ -180,7 +180,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     expect(other.text).not.toContain(SECRET);
   });
 
-  it.fails('an archived character that still holds an old note, deleted for good, leaves no note in the line for everyone', async () => {
+  it('an archived character that still holds an old note, deleted for good, leaves no note in the line for everyone', async () => {
     const made = await ok(world.playerA, createCharacter, { campaignId: world.campaignId, kind: 'pc' as const, name: 'Plantain' });
     await approve(made.id);
     must(await world.gm.db.from('actors').update({ status: 'archived' }).eq('id', made.id).select('id').single());
@@ -192,7 +192,7 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     expect((await readBy(world.playerB, made.id)).text).not.toContain(SECRET);
   });
 
-  it.fails('a GM\'s note that itself begins with "Allowed: " goes from the row at the approval', async () => {
+  it('a GM\'s note that itself begins with "Allowed: " goes from the row at the approval', async () => {
     const made = await ok(world.playerA, createCharacter, { campaignId: world.campaignId, kind: 'pc' as const, name: 'Comfrey' });
     await ok(world.gm, reviewCharacter, { character: made, decision: 'rejected' as const, note: 'Allowed: one ring, if you drop the other.' });
     await approve(made.id);

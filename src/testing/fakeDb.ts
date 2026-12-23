@@ -22,6 +22,7 @@ import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
+import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 
 type Row = Record<string, unknown>;
 
@@ -580,6 +581,13 @@ export function createFakeDb(): FakeWorld {
             ? 'owner'
             : 'gm'
           : 'all';
+    // Like the database (#1591): a character's line for everyone holds no send-back note.
+    if (table === 'actors' && audience === 'all') {
+      const kept = withoutSendBackNote(before, after, changedBefore, changedAfter);
+      if (!kept) return;
+      changedBefore = kept.before;
+      changedAfter = kept.after;
+    }
     nextSeq();
     const event: Row = {
       id: `event-${seq}`,
@@ -1105,6 +1113,7 @@ export function createFakeDb(): FakeWorld {
       // The stack a used split-off part came from gets back only what's left (5b).
       if (used > 0 && 'qty' in before) before.qty = Number(before.qty) - used;
       Object.assign(row, before);
+      if (change.target_table === 'actors') clearSendBackNote(was, row);
       if (change.target_table === 'inventory_lines' && Number(row.qty) > Number(was.qty)) countedBack(change, Number(row.qty) - Number(was.qty));
       // Like the database (…_magic_loop_cast_undo.sql, the trigger light_given_back_on_undo): a spell's light going
       // back past its cast gives the light before it back as the cast's own Undo does.
@@ -8115,6 +8124,8 @@ class Query implements PromiseLike<Result> {
     }
     // Like the access rules: nobody else sees a draft, not even the GM (ruled 2026-10-26).
     if (this.table === 'actors') rows = rows.filter((row) => row.approval !== 'draft' || row.owner_user_id === this.me());
+    // Like the access rule "actors: read approved or own": a waiting or sent-back character is its player's and the GM's.
+    if (this.table === 'actors') rows = rows.filter((row) => (row.approval ?? 'approved') === 'approved' || row.owner_user_id === this.me() || this.isGm(row.campaign_id));
     // Like the access rule (M5b step 0c): an alignment is read by its owner, the GM, or everyone when the setting says all.
     if (this.table === 'character_alignments') rows = rows.filter((row) => this.mayReadAlignment(row));
     // Like the access rule (December step 6a): a purse is read by its owner and the GM; the stash's by every member; a
@@ -8457,6 +8468,7 @@ class Query implements PromiseLike<Result> {
       }
       for (const row of rows) {
         const wasApproved = row.approval === 'approved';
+        const was = { approval: row.approval, review_note: row.review_note };
         const handedOn = this.table === 'inventory_lines' && (('actor_id' in this.patch && this.patch.actor_id !== row.actor_id) || ('location_id' in this.patch && this.patch.location_id !== row.location_id));
         const sending = this.table === 'actors' && row.approval === 'draft' && this.patch.approval === 'pending';
         Object.assign(row, this.patch);
@@ -8466,6 +8478,7 @@ class Query implements PromiseLike<Result> {
           const lowest = partyLowest(this.tables.actors.filter((a) => a.campaign_id === row.campaign_id) as never);
           if (joinsAtOnce(settings, Number(row.level), lowest)) row.approval = 'approved';
         }
+        if (this.table === 'actors') clearSendBackNote(was, row);
         if (this.table === 'library_entries' && 'data' in this.patch) this.splitHidden(row, true);
         if (this.table === 'actors' && 'fields' in this.patch) this.splitAlignment(row);
         // Like the database: hidden charges are spent when the uses reach the GM's total; used again with none
