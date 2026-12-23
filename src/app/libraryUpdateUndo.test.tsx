@@ -11,6 +11,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { watchImports } from '../testing/watchImports.ts';
 import { Root } from './App.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -62,6 +63,7 @@ describe("an Update's Undo (#317)", () => {
     await screen.findByRole('heading', { name: 'Sedge Almanac is in your library.' });
     const asImported = entries();
 
+    const saves = watchImports(world.db);
     await user.upload(screen.getByLabelText('Update Sedge Almanac from a file'), almanac('2', [{ id: 'rope', name: 'Rope, tarred', slots: 2 }, { id: 'eel-trap', name: 'Eel trap' }]));
     // No "?" since #318 (frame 56-5).
     await screen.findByRole('heading', { name: 'Update Sedge Almanac' });
@@ -69,10 +71,12 @@ describe("an Update's Undo (#317)", () => {
     expect(await screen.findByText('Sedge Almanac was updated.')).toBeTruthy();
     expect(entries()).toEqual(['eel-trap: Eel trap', 'marsh-folk: Marsh folk', 'rope: Rope, tarred']);
 
-    const sent = vi.spyOn(world.db, 'rpc');
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await vi.waitFor(() => expect(world.tables.packs[0]?.version).toBe('1'));
-    expect(sent.mock.calls.find(([name]) => name === 'import_pack')?.[1]).toMatchObject({ meta: { undo_places_of: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
+    // Two saves, the Update and its Undo: the Undo names the Update's own id, not just any id (#568).
+    expect(saves).toHaveLength(2);
+    expect(saves[0]!.requestId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(saves[1]!.args).toMatchObject({ meta: { undo_places_of: saves[0]!.requestId } });
     expect(entries()).toEqual(asImported);
     expect(asImported).toEqual(['bog-bell: Bog bell', 'marsh-folk: Marsh folk', 'rope: Rope']);
     // The removed entry's hidden note came back with it, kept apart as before.

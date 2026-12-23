@@ -3579,7 +3579,7 @@ export function createFakeDb(): FakeWorld {
           const stored = tables.shop_stock.find((r) => r.campaign_id === campaign && r.service_id === service && r.item_id === item && r.day === on_day && !r.undone)?.answer;
           const said = service.startsWith('place:') ? stored : (stored ?? stockDefault(whole.availability, null));
           decided = said === 'in' || said === 'out' ? said : null;
-          // The price said is the entry's readable value, in priceText's words (private.stock_price_for).
+          // The price said is the entry's readable value, in the database's words (private.stock_price_for): no comma yet (#571).
           if (decided === 'in') price = stockPriceOf(campaign, whole);
         }
       }
@@ -3812,7 +3812,7 @@ export function createFakeDb(): FakeWorld {
   }
   // The item's winning version in the campaign (as private.items_open_in orders them), its whole entry (the GM-only
   // part merged over the readable part), whether a shop sells it (private.for_sale), its readable part
-  // (private.visible_part) and a value's words (private.price_words, the device's priceText).
+  // (private.visible_part) and a value's words (private.price_words: the device's priceText, still with no comma, #571).
   function winningItem(campaign: unknown, item: string): Row | undefined {
     const attached = tables.campaign_packs.filter((cp) => cp.campaign_id === campaign);
     const rank = (e: Row): [number, number, number, string] => {
