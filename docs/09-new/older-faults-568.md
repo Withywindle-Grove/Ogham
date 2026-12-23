@@ -1,0 +1,2 @@
+- 2026-12-23 — [adventure] `PackUpdated.otherCampaigns` stays, though no screen reads it yet (#568 item 2; Francis, 2026-12-07, #766) — the count is ruled (#382) and a database test asserts it, so the screen that shows an Update's result reads it or drops it
+- 2026-12-23 — [adventure] An Update's preview compares a kept place only when its Compare opens (#568) — it compared every kept place while it loaded, and few are opened; the screen is unchanged

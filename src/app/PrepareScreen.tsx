@@ -87,7 +87,7 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
     patronInSetting(setting, character.creation),
     character.classRef ?? '',
     (id) => !!entryByRef(entriesInPlay(setting.all), 'spell', id),
-    classListOf(setting),
+    classListOf(setting, character),
   );
   // A book caster chooses from the book (the class list's spells that are in it, at their level); any other caster
   // from the whole list, every spell its own row (mp-1; fx2-14).

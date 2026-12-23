@@ -158,6 +158,9 @@ export const hasModeButton = (modes: WeaponModes | null): modes is WeaponModes =
  * The lines a mode draws from on one character (G-211): the item with the mode's id, or an item whose `baseId` is that id,
  * unless another mode in the list draws that item by its own id. Only approved lines with some left; the smallest first,
  * so a part-used stack goes before a full one.
+ *
+ * An unidentified stack (K22a) never counts for the mode that draws it by its own id: that mode's words would say what it
+ * is (#1964). It counts as its plain kind (`baseId`), after every known stack (Francis, 2026-12-23).
  */
 export function drawnLines(mode: WeaponMode, modes: WeaponModes, lines: readonly InventoryLine[], actorId: string | null): InventoryLine[] {
   if (!mode.draws || actorId === null) return [];
@@ -168,9 +171,11 @@ export function drawnLines(mode: WeaponMode, modes: WeaponModes, lines: readonly
         l.actorId === actorId &&
         l.approval === 'approved' &&
         l.qty > 0 &&
-        (l.sourceEntryId === mode.draws || (l.details.baseId === mode.draws && !(l.sourceEntryId !== null && drawnElsewhere.has(l.sourceEntryId)))),
+        (l.identified === false
+          ? l.details.baseId === mode.draws
+          : l.sourceEntryId === mode.draws || (l.details.baseId === mode.draws && !(l.sourceEntryId !== null && drawnElsewhere.has(l.sourceEntryId)))),
     )
-    .sort((a, b) => a.qty - b.qty || a.id.localeCompare(b.id));
+    .sort((a, b) => Number(a.identified === false) - Number(b.identified === false) || a.qty - b.qty || a.id.localeCompare(b.id));
 }
 
 export interface ModeState {
@@ -190,7 +195,7 @@ export interface ModeState {
    * `empty` (fresh, and no stack the weapon draws is in the pack: "No arrows in the pack"); null when engaged.
    */
   why: 'spent' | 'empty' | null;
-  /** The line the next use spends (the smallest of the stacks it draws), or null. */
+  /** The line the next use spends (the first of `drawnLines`: the smallest known stack, then the smallest unidentified), or null. */
   stack: InventoryLine | null;
   /** How many uses are left across its stacks. */
   left: number;
@@ -331,14 +336,15 @@ export interface InflictedCondition {
 /**
  * What an attack inflicts (ah-1; Design on #569, 2026-11-09): `applies.conditionId` (07, G-53) on the weapon, or on the
  * stack the mode in use draws, each named from the setting's conditions (an id the setting doesn't know shows as
- * written). Each once; none when neither says.
+ * written). Each once; none when neither says. What an unidentified stack inflicts would say what it is, so it is left
+ * out until the stack is identified (#1964).
  */
 export function inflictedBy(
   item: Record<string, unknown>,
-  stack: Pick<InventoryLine, 'details'> | null,
+  stack: Pick<InventoryLine, 'details' | 'identified'> | null,
   conditions: readonly { id: string; name: string; note: string | null; off?: boolean }[],
 ): InflictedCondition[] {
-  const ids = [item, stack?.details ?? {}].flatMap((d) => {
+  const ids = [item, stack && stack.identified !== false ? stack.details : {}].flatMap((d) => {
     const id = isRecord(d.applies) ? text(d.applies.conditionId) : null;
     return id ? [id] : [];
   });

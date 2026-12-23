@@ -7,7 +7,7 @@
 //     setting, "Written for <setting>; some rules may not fit."; nothing blocked).
 //   * The Optional rules kind: its topics (the pack's headings, a category with no group read as one), each with its
 //     rows one indent in: a rule, a pick-one (one option, "Pick one." before its source) or a pick list (pick many;
-//     its members, `pickMembers`; its visit's toast, `pickVisitWords`; C3). A rule set under a heading joins its
+//     its members, `pickMembers`; C3). A rule set under a heading joins its
 //     heading's rows (one indent at most). Three topics or more are folds; two or fewer plain headings. A topic's timing is said once on its line; a row that differs says its own.
 //   * The GM toolkit and Adventures kinds (C05, #326; 56-3; sp-12, sp-4, sp-13): one row per article, the whole row a
 //     Switch saying what it holds ("Reed Zine 2. 8 creatures, 1 table", `partHolds`); the allowed ones always show, the
@@ -18,7 +18,7 @@
 import { allowedParts, pickAllowed } from './campaignAllowed.ts';
 import { requiredIds } from './libraryList.ts';
 import { partHolds, type PartRow } from './partRows.ts';
-import { pieceKey, switchedOffWords, whoUsesWords } from './pieceUsers.ts';
+import { pieceKey } from './pieceUsers.ts';
 import type { OptionalRule } from './options.ts';
 import type { Choices } from './optionGate.ts';
 import { choiceOf, type RuleSource } from './ruleGroups.ts';
@@ -354,30 +354,6 @@ export function pickMembers(
 
 /** A pick list's state, on its row's button and at its pop-up's head: "3 of 16 allowed" (56's words table). */
 export const pickCountWords = (allowed: number, of: number): string => `${allowed} of ${of} allowed`;
-
-/** A list's members as a toast names them: its name with a small first letter ("Kin-classes" → "kin-classes"). */
-const membersNoun = (groupName: string) => groupName.charAt(0).toLowerCase() + groupName.slice(1);
-
-/**
- * The one toast that closes a visit to a pick list (C4 of the critique; 56-2, 56's words table): "Allowed 3
- * kin-classes." and, both ways, "Allowed 3 kin-classes, removed 1.". One member is named ("Allowed Lantern Warden.");
- * a visit that only removed says "Removed 2 kin-classes." (not drawn on page 56), one member alone "Switched off
- * Moss-kin." (56-3's words). '' when the visit changed nothing, so no toast shows. `added` and `removed` are the
- * members' names, the net change between opening and closing.
- *   `inUse` (#328; 56-3, sp-15): the removed members characters use, with their names. One member alone is 56's toast,
- * "Switched off Ash-kin. Wren and Pell use it."; in a larger visit the sentence follows the visit's words, naming the
- * member ("Wren and Pell use Ash-kin."), or "them" when two or more are in use, each character once.
- */
-export function pickVisitWords(groupName: string, added: readonly string[], removed: readonly string[], inUse: readonly { name: string; users: readonly string[] }[] = []): string {
-  if (added.length === 0 && removed.length === 1) return switchedOffWords(removed[0]!, inUse.find((u) => u.name === removed[0])?.users ?? []);
-  const some = (names: readonly string[]) => (names.length === 1 ? names[0]! : `${names.length} ${membersNoun(groupName)}`);
-  const visit =
-    added.length > 0 && removed.length > 0 ? `Allowed ${some(added)}, removed ${removed.length}.` : added.length > 0 ? `Allowed ${some(added)}.` : removed.length > 0 ? `Removed ${some(removed)}.` : '';
-  const used = inUse.filter((u) => u.users.length > 0 && removed.includes(u.name));
-  if (!visit || used.length === 0) return visit;
-  const who = used.length === 1 ? whoUsesWords(used[0]!.users, used[0]!.name) : whoUsesWords([...new Set(used.flatMap((u) => u.users))], 'them');
-  return `${visit} ${who}`;
-}
 
 /** A visit's net change: the members allowed at its close and not at its opening, and the other way round, by id. */
 export function pickVisit(before: readonly string[], after: readonly string[]): { added: string[]; removed: string[] } {

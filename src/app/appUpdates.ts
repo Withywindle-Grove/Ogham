@@ -75,36 +75,17 @@ let switchNow: ((reload?: boolean) => Promise<void>) | null = null;
 let registration: ServiceWorkerRegistration | undefined;
 let waiting = false;
 
-// A new version found and held back by the rule; and whether au-2's notice is still to show for it (once when it is
-// held, and again each time the app comes back on screen while it still is).
+// A new version found and held back by the rule: au-2's item stands in Notices for as long as it is.
 let held = false;
-let noticeDue = false;
 const listeners = new Set<() => void>();
 function setHeld(next: boolean) {
   if (held === next) return;
   held = next;
-  noticeDue = next;
   for (const listener of listeners) listener();
 }
 /** Whether a new version is waiting, held back because switching now would lose something. */
 export function isHeld(): boolean {
   return held;
-}
-/** For useSyncExternalStore: whether the notice for a held version is still to show. */
-export function isNoticeDue(): boolean {
-  return noticeDue;
-}
-/** The notice has shown (or the at-risk pop-up has said the same): not again until the app comes back on screen. */
-export function noticeShown(): void {
-  if (!noticeDue) return;
-  noticeDue = false;
-  for (const listener of listeners) listener();
-}
-// Francis (2026-11-10, on #613): the notice comes back each time the app returns to the screen while still held.
-function noticeAgain(): void {
-  if (!held || noticeDue) return;
-  noticeDue = true;
-  for (const listener of listeners) listener();
 }
 export function subscribeHeld(listener: () => void): () => void {
   listeners.add(listener);
@@ -130,10 +111,7 @@ export function keepAppUpdated(registerSW: RegisterSW): void {
     onRegisteredSW(_url, found) {
       registration = found;
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          noticeAgain();
-          void found?.update();
-        }
+        if (document.visibilityState === 'visible') void found?.update();
         // Off screen: switch, unless a character is half made (it would lose the step's picks).
         else if (waiting && !creationOpen(document)) switchToNewVersion();
       });
@@ -210,6 +188,5 @@ export function resetAppUpdatesForTests(): void {
   registration = undefined;
   waiting = false;
   held = false;
-  noticeDue = false;
   listeners.clear();
 }
