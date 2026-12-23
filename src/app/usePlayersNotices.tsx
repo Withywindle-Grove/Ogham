@@ -22,8 +22,8 @@ import { useOwnTaps } from './useOwnTaps.tsx';
  * The player's notices, read while `active` (the Scene shows). `stored`: the calls from the campaign store on a
  * player's own screen, null until its first answer; undefined in the GM's view, which reads that player's here. The
  * marks, the places, the givers and the ends are read again only after a log line about them (`useNoticesVersion`) or as
- * the Quest sheet opens, so a move of the clock reads nothing; but after a read of the marks that failed, the next log line
- * of any kind reads them again.
+ * the Quest sheet opens, so a move of the clock reads nothing; but after a read of the marks or the ends that failed, the
+ * next log line of any kind reads them again.
  */
 export function usePlayersNotices({
   db,
@@ -74,7 +74,7 @@ export function usePlayersNotices({
   const [read, setRead] = useState<{ whose: string; marks: PlayerMarks | null; places: ReadonlyMap<string, SendPlace> | null; sent: SentHooks | null; partly: boolean } | null>(null);
   const hasHook = useMemo(() => theirs(calls, playerId).some((s) => s.kind === 'hook'), [calls, playerId]);
   const wanted = active && (sendIds !== '' || level !== null || vote !== null);
-  // The newest read of the marks got no answer.
+  // The newest read of the marks, or of the GM's ends, got no answer: an old notice could stand open.
   const missed = useRef(false);
   useEffect(() => {
     missed.current = false;
@@ -88,11 +88,11 @@ export function usePlayersNotices({
       hasHook ? loadSentHooks(db, campaignId) : null,
     ]).then(([marks, places, sent]) => {
       if (!current) return;
-      missed.current = marks === null;
+      const partly = !marks || (sendIds !== '' && !places) || (hasHook && !sent);
+      missed.current = !marks || (hasHook && !sent);
       // A read that failed keeps the last good one.
       setRead((last) => {
         const kept = last?.whose === whose ? last : null;
-        const partly = !marks || (sendIds !== '' && !places) || (hasHook && !sent);
         return { whose, marks: marks ?? kept?.marks ?? null, places: places ?? kept?.places ?? null, sent: sent ?? kept?.sent ?? null, partly };
       });
       if (marks) answered();

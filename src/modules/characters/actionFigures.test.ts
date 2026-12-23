@@ -206,6 +206,19 @@ describe('a character’s own chances (97-P35; #1691)', () => {
     expect(own([action({ name: 'Hear the reeds', die: 'd8', fill: { classes: { 'marsh-listener': 3 } } })])).toEqual([['Hear the reeds', 'cannot', '']]);
   });
 
+  // Purpose (the second review of #1691): a chance the pack does write, but which the action's scale can't read, is not "no
+  // chance": the row has no figure, with a score's modifier too. Below the first row, at nought or at a dash there is none.
+  it('never says they cannot for a chance it can’t read', () => {
+    const rising = (value: unknown, more: Record<string, unknown> = {}) => action({ name: 'Leap', die: 'd6', default: { byLevel: [{ level: 1, value }] }, ...more });
+    const byClass = action({ name: 'Leap', die: 'd6', fill: { classes: { 'latch-warden': { byLevel: [{ level: 1, value: '5-6' }] } } } });
+    const unread = [rising('5-6'), rising('now and then'), rising('5-6', { fill: force.own!.fill }), byClass];
+    for (const leap of unread) expect(own([listen, leap], { filled: might(1) })[1]).toEqual(['Leap', null, '']);
+    // A score's row in words that say no chance the scale knows, with nothing else to go by.
+    expect(own([listen, action({ name: 'Leap', die: 'd6', fill: force.own!.fill })], { filled: might('now and then') })[1]).toEqual(['Leap', null, '']);
+    const late = action({ name: 'Leap', die: 'd6', default: { byLevel: [{ level: 9, value: '1-2' }] } });
+    for (const leap of [rising(0), rising('—'), late]) expect(own([listen, leap])[1]).toEqual(['Leap', 'cannot', '']);
+  });
+
   // Purpose: with the score not rolled yet nobody can say, which is not "cannot"; a rule of which nothing can be said has
   // no rows, so its words stand alone.
   it('has no figure for a score not known, and no rows when nothing can be said', () => {

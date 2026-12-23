@@ -336,6 +336,41 @@ describe('nothing, and not read (7)', () => {
     await waitFor(() => expect(quest().queryByText('Couldn’t read all of it. Close this and open it again.')).toBeNull());
     expect(quest().getByRole('button', { name: 'Archived and ended, 3' })).toBeTruthy();
   });
+
+  // Purpose (#1958 with SB17): while the player's marks can't be read the Scene draws no notice, for an old one could stand
+  // open; the sheet keeps the hooks and says that a part is missing. Read again, the archived ones are in the fold and the
+  // notices are back.
+  it('keeps the hooks while the marks can’t be read, and puts all right on the next opening', async () => {
+    await given();
+    world.failTable('player_marks', 'Failed to fetch');
+    const user = await openQuest();
+    expect(quest().getByText('Couldn’t read all of it. Close this and open it again.')).toBeTruthy();
+    expect(cards()).toContain(PARTY);
+    expect(quest().getByRole('button', { name: 'Ended, 1' })).toBeTruthy();
+    expect(document.querySelector('.notice-tile')).toBeNull();
+    await user.click(quest().getByRole('button', { name: 'Close' }));
+    world.failTable('player_marks', null);
+    await user.click(screen.getByRole('button', { name: 'Quest' }));
+    await waitFor(() => expect(quest().getByRole('button', { name: 'Archived and ended, 3' })).toBeTruthy());
+    expect(quest().queryByText('Couldn’t read all of it. Close this and open it again.')).toBeNull();
+    expect(document.querySelector('.notice-tile')).toBeTruthy();
+  });
+
+  // Purpose (#1691, the second review): a hook the GM ended stands on the Scene only while the ends can't be read; the next
+  // line of the log, of any kind, reads them again, with no tap.
+  it('takes an ended call off the Scene at the next log line, once the ends can be read', async () => {
+    await given();
+    world.failTable('hook_send_ends', 'Failed to fetch');
+    await openScene();
+    const stands = () => [...document.querySelectorAll('.notice-tile')].some((t) => t.textContent!.includes('the bell buoy silenced'));
+    await waitFor(() => expect(stands()).toBe(true));
+    world.failTable('hook_send_ends', null);
+    const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
+    world.signInAs(gm);
+    await act(() => world.db.rpc('advance_clock', { campaign, by_seconds: 600, seen_version: clock.version as number }));
+    world.signInAs(sam);
+    await waitFor(() => expect(stands()).toBe(false), { timeout: 3000 });
+  });
 });
 
 describe('nothing to show while a part is missing (7)', () => {

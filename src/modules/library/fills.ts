@@ -312,22 +312,34 @@ function skillNumber(value: unknown, scale: { die?: unknown; rollMode?: unknown 
   return chance ? onScale(chance, scale) : null;
 }
 
+/** A chance the pack writes that can't be read: words, not nothing and not the dash for "none". */
+export const isUnreadChance = (value: unknown): boolean => typeof value === 'string' && !/^[\s—–-]*$/.test(value);
+
+/** `skillNumber` gave null for an entry that does say something at this level: nobody can say, which is not "no chance". */
+function saysMore(value: unknown, level: number | undefined): boolean {
+  if (!isRecord(value) || !('byLevel' in value)) return isUnreadChance(value);
+  return level === undefined || isUnreadChance(rowAtLevel(value.byLevel, level)?.value);
+}
+
 /**
  * One skill's figure for a character: the better of its `default`, the class's value, the race's `skillTargets` and the
  * skill's own `fill.races` / `fill.classes`; with `fill.best`, the better of that and the class's own skill (`best`,
  * ga-4). `filled` is what the hooks gave, before the rules' own fills. A rule's action with a chance of its own is
  * read here too (characters/actionFigures.ts); it has no id, so nothing filled under a skill's name counts for it.
- * `from`: whose chance `value` is before `fill.best`; null for everyone's own `default`, which wins a tie.
+ * `from`: whose chance `value` is before `fill.best`; null for everyone's own `default`, which wins a tie. `unread`: there is
+ * no value, but an entry of theirs says one that can't be read on the skill's scale.
  */
-export function skillFigure(skill: Record<string, unknown>, character: SkillsFor, filled: Filled): { value: number | null; best: BestFill | null; from: 'race' | 'class' | null } {
+export function skillFigure(skill: Record<string, unknown>, character: SkillsFor, filled: Filled): { value: number | null; best: BestFill | null; from: 'race' | 'class' | null; unread: boolean } {
   const id = typeof skill.id === 'string' ? skill.id : '';
   const raceTargets = isRecord(character.race?.skillTargets) ? character.race.skillTargets : {};
   const lowerIsBetter = skill.rollMode === 'equal-or-over';
   const fill = isRecord(skill.fill) ? skill.fill : {};
   const scale = { die: skill.die, rollMode: skill.rollMode };
   const own = (value: unknown) => skillNumber(value, scale, character.level);
-  const byRace = isRecord(fill.races) && character.raceRef ? own(fill.races[character.raceRef]) : null;
-  const byClass = isRecord(fill.classes) && character.classRef ? own(fill.classes[character.classRef]) : null;
+  const raceEntry = isRecord(fill.races) && character.raceRef ? fill.races[character.raceRef] : null;
+  const classEntry = isRecord(fill.classes) && character.classRef ? fill.classes[character.classRef] : null;
+  const byRace = own(raceEntry);
+  const byClass = own(classEntry);
   const ofRace = [byRace, id ? whole(raceTargets[id]) : null];
   const ofClass = [byClass, id ? whole(filled[`skills.${id}`]) : null];
   const everyones = own(skill.default);
@@ -336,7 +348,8 @@ export function skillFigure(skill: Record<string, unknown>, character: SkillsFor
   const from = base === null || base === everyones ? null : ofRace.includes(base) ? 'race' : 'class';
   // A class's own skill standing in (ga-4): the better of the two counts.
   const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`]);
-  return { value: best ? best.value : base, best, from };
+  const value = best ? best.value : base;
+  return { value, best, from, unread: value === null && [skill.default, raceEntry, classEntry].some((entry) => saysMore(entry, character.level)) };
 }
 
 /** Each rules set skill's figure for a character (`skillFigure`; ruleFills, below). */

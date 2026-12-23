@@ -179,9 +179,9 @@ export function PlayersTopTiles({
 /**
  * Quest, Adventure, Move on. Quest opens the hooks and the rumours this player was given; it stands where the Scene has the
  * player's notices (their own, or the GM's view of it). Adventure opens the packs' rules for adventuring, with the
- * player's own chances over a rule. `moveOn`: on an expedition only.
+ * player's own chances over a rule. `moveOn`: on an expedition only. `initials`: the letters of each circle on the page
+ * (two where the first clash, mc-5), for the player's own over a rule.
  */
-/** `initials`: the letters of each circle on the page (two where the first clash, mc-5), for the player's own over a rule. */
 export function PlayersBottomTiles({ db, userId, campaignId, initials, moveOn }: { db: Db; userId: string; campaignId: string; initials: ReadonlyMap<string, string>; moveOn: PlayersMoveOnProps | null }) {
   const [open, setOpen] = useState<'quest' | 'adventure' | null>(null);
   const quest = useContext(PlayersNoticesContext)?.quest;

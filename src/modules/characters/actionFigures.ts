@@ -1,11 +1,11 @@
 // A character's figure for a rule's action (G-315; scene-build SB8, SB17; pts-4, pts-5; #1744), worked out from the sheet
 // and the pack, read only: nothing is rolled and nothing is kept. The one place it is worked out: the GM's table of the
-// party's figures (app/PartyFigures.tsx) reads it, and a player's own figures beside a rule (#1691) are to.
+// party's figures (app/PartyFigures.tsx) reads it, and a player's own chances beside a rule (app/OwnChances.tsx, #1691).
 //   - An action that names a skill has the figure of the character's Skills list (skillsOf), never a second one.
 //   - One with a chance of its own is read as a rules set's skill is (`skillFigure`), then with its score's column: a
 //     modifier column is added; a value column or a chance in words ("2-in-6") counts where it is the better.
 //   - With the score's row not known there is no figure, rather than a guess.
-import { skillFigure, type BestFill, type Filled } from '../library/fills.ts';
+import { isUnreadChance, skillFigure, type BestFill, type Filled } from '../library/fills.ts';
 import { abilityColumnOf, actionScale, type RuleAction } from '../library/ruleActions.ts';
 import { isOtherFaces, lowFaces, onScale, successChance, type SkillChance } from '../library/skillChance.ts';
 import { signed } from './explain.ts';
@@ -59,13 +59,13 @@ interface Origin {
 
 const EVERYONES: Origin = { from: null, classSkill: null, score: null };
 
-/** An action's own chance for a character, on its own scale; `unread` where the score's row is not known. */
+/** An action's own chance for a character, on its own scale; `unread` where it can't be told: the score's row not known, or a chance the pack writes that this scale can't read. */
 function ownValue(own: Record<string, unknown>, character: ActionCharacter, rulesSets: readonly Record<string, unknown>[]): { value: number | null; unread: boolean; origin: Origin } {
-  const { value, best, from } = skillFigure(own, character, character.filled);
+  const { value, best, from, unread } = skillFigure(own, character, character.filled);
   const classSkill = best?.classSkills.find((s) => s.code === best.classCounted)?.name ?? null;
   const origin: Origin = { from: classSkill ? null : from, classSkill, score: null };
   const ability = abilityColumnOf(own);
-  if (!ability) return { value, unread: false, origin };
+  if (!ability) return { value, unread, origin };
   const row = character.filled[`abilityModifiers.${ability.from}`];
   if (!isRecord(row)) return { value: null, unread: true, origin };
   const cell = row[ability.column];
@@ -73,10 +73,11 @@ function ownValue(own: Record<string, unknown>, character: ActionCharacter, rule
   if (isOtherFaces(cell, actionScale(own))) return { value: null, unread: true, origin };
   const lowerIsBetter = own.rollMode === 'equal-or-over';
   if (typeof cell === 'number' && columnKinds(rulesSets)[ability.column] !== 'value') {
-    return { value: value === null ? null : lowerIsBetter ? value - cell : value + cell, unread: false, origin: { ...origin, score: cell === 0 ? null : { key: ability.from, adds: cell } } };
+    return { value: value === null ? null : lowerIsBetter ? value - cell : value + cell, unread, origin: { ...origin, score: cell === 0 ? null : { key: ability.from, adds: cell } } };
   }
   const chance = typeof cell === 'string' ? successChance(cell, actionScale(own)) : null;
   const byScore = typeof cell === 'number' ? cell : chance && onScale(chance, actionScale(own));
+  if (byScore === null && value === null) return { value, unread: unread || isUnreadChance(cell), origin };
   if (byScore === null || (value !== null && (lowerIsBetter ? value <= byScore : value >= byScore))) return { value, unread: false, origin };
   return { value: byScore, unread: false, origin: { ...EVERYONES, score: { key: ability.from, adds: null } } };
 }
