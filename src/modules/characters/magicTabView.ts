@@ -127,7 +127,7 @@ export function recoverOf(klass: Record<string, unknown> | null | undefined): Re
  */
 export function recoverMinutesOf(klass: Record<string, unknown> | null | undefined): number | null {
   const minutes = isRecord(klass?.spellcasting) ? klass.spellcasting.recoverMinutes : null;
-  return Number.isInteger(minutes) && (minutes as number) >= 1 ? (minutes as number) : null;
+  return typeof minutes === 'number' && Number.isInteger(minutes) && minutes >= 1 ? minutes : null;
 }
 
 /** The sheet Next rest opens (mt-5): Pray for a divine caster, or, with no kind, a pack whose spells come back by prayer; else Memorise. */
