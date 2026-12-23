@@ -53,9 +53,6 @@ export function branchRole(branch, loops = TRIAL_LOOPS) {
   return Object.values(loops).some((tickets) => tickets.test(branch)) ? 'ticket' : null;
 }
 
-/** The loop whose ticket branches `branch` is named like (`scene-build` for `scene-1804-group`), or undefined. */
-export const loopOf = (branch, loops = TRIAL_LOOPS) => Object.keys(loops).find((loop) => loops[loop].test(branch));
-
 /** The newest run by hand on exactly `sha`, or undefined. */
 export function newestRun(runs, sha) {
   return runs

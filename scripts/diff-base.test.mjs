@@ -17,9 +17,6 @@
 //   branch cut from it, then a commit of its own, a detached HEAD ahead of its pushed copy, and a ticket pushed with
 //   -u under another name, compare with that branch (docs/testing.md, The quick check, "One
 //   diff base").
-// - A branch named like a ticket of a loop in the GitHub check trial finds that loop's branch after it joined other
-//   tickets, which reads as an integration branch otherwise; its upstream, its name and the graph come first; a loop's
-//   branch it shares no work with is not its base.
 // The repositories are throwaway ones in the temp folder; git runs with every GIT_* variable stripped.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -211,29 +208,6 @@ describe('diffBase in a throwaway repository', () => {
   it('gives a detached HEAD at a pushed ticket the same base', () => {
     git('checkout', '-q', '--detach', 'mpa1-bar');
     expect(diffBase({ cwd: work })).toBe('origin/menu-put-away');
-  }, 30_000);
-
-  it("finds the loop's branch from a branch named like its ticket that joined others", () => {
-    const loops = { 'menu-put-away': /^mist-\d+(-|$)/ };
-    branch('mist-7-group', 'mpa0-done');
-    git('merge', '-q', '--no-ff', '-m', 'Join mpa1-bar', 'origin/mpa1-bar');
-    git('merge', '-q', '--no-ff', '-m', 'Join mpa-words', 'origin/mpa-words');
-    expect(diffBase({ cwd: work, loops: {} })).toBe('origin/main');
-    expect(diffBase({ cwd: work, loops })).toBe('origin/menu-put-away');
-    // The name rule and the upstream come first: the same branch with a candidate for each, one at a time.
-    git('update-ref', 'refs/remotes/origin/mist-7', 'origin/mpa1-bar');
-    expect(diffBase({ cwd: work, loops })).toBe('origin/mist-7');
-    git('branch', '-q', '--set-upstream-to', 'origin/mpa-words');
-    expect(diffBase({ cwd: work, loops })).toBe('origin/mpa-words');
-    git('update-ref', '-d', 'refs/remotes/origin/mist-7');
-    // The graph comes first too: a ticket cut from an open ticket compares with that ticket.
-    branch('mist-9-chain', 'mpa1-bar');
-    commit();
-    expect(diffBase({ cwd: work, loops })).toBe('origin/mpa1-bar');
-    // Named like the loop's ticket, but cut from main.
-    branch('mist-8-lone', 'main');
-    commit();
-    expect(diffBase({ cwd: work, loops })).toBe('origin/main');
   }, 30_000);
 
   it('pins the shapes the graph cannot tell apart', () => {

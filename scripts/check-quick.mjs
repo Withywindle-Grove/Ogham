@@ -18,12 +18,15 @@
 // on the layout-suite seam line of the spec named after the branch named by a layout spec, a changed spec's gaps
 // listed only (scripts/layout-frames.mjs; retro of Magic 9b, finding 4); then the twins a change
 // touches on one side only (scripts/twin-check.mjs; retro of fixes loop 2, finding 1a), listed, never failing.
-// "Changed" is against OGHAM_QUICK_BASE when it is set (.githooks/pre-commit sets it to HEAD for a merge on a ticket
-// branch of the GitHub check trial); else the remote branch HEAD was cut from, else origin/main (scripts/diff-base.mjs,
-// shared with gallery:changed and layout:affected; menu put-away retro, change 9). Against origin/main a ticket
-// branch carried every other ticket's files too, and took 15 minutes (retro of the player-pack loop, finding 6). The
-// paths go to each command in parts short enough for Windows' command line (OGHAM_QUICK_ARG_CHARS characters,
-// default 6000, the fixed arguments counted in).
+// "Changed" is against OGHAM_QUICK_BASE when it is set; else the remote branch HEAD was cut from, else origin/main
+// (scripts/diff-base.mjs, shared with gallery:changed and layout:affected; menu put-away retro, change 9). Against
+// origin/main a ticket branch carried every other ticket's files too, and took 15 minutes (retro of the player-pack
+// loop, finding 6). The paths go to each command in parts short enough for Windows' command line
+// (OGHAM_QUICK_ARG_CHARS characters, default 6000, the fixed arguments counted in).
+// With --merge (.githooks/pre-commit, for a merge on a ticket branch of the GitHub check trial), lint and the unit tests
+// get only the files the merge being made brings, against its first parent, HEAD: the full check on GitHub lints and
+// tests every file on that commit before the join. The frame, seam, twin and database-test steps keep the base above,
+// since no GitHub run on a ticket branch has them.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -232,17 +235,20 @@ function timedStep(name, command, args, secs) {
   });
 }
 
-async function main() {
+async function main({ merge = false } = {}) {
   const started = Date.now();
   const base = process.env.OGHAM_QUICK_BASE ?? diffBase();
   console.log(`check:quick: the files changed against ${base}`);
-  const paths = changedPaths([
-    gitLines(['diff', '--name-only', '--diff-filter=d', `${base}...HEAD`]),
+  const uncommitted = [
     gitLines(['diff', '--name-only', '--diff-filter=d', '--cached']),
     gitLines(['diff', '--name-only', '--diff-filter=d']),
     gitLines(['ls-files', '--others', '--exclude-standard']),
-  ]);
-  const { lint, related } = pickFiles(paths);
+  ];
+  const paths = changedPaths([gitLines(['diff', '--name-only', '--diff-filter=d', `${base}...HEAD`]), ...uncommitted]);
+  // The paths lint and the unit tests read; every other step reads `paths`.
+  const codePaths = merge ? changedPaths(uncommitted) : paths;
+  if (merge) console.log(`check:quick: a merge: lint and the unit tests read the ${codePaths.length} files it brings, the other steps all ${paths.length}`);
+  const { lint, related } = pickFiles(codePaths);
   const secs = () => Math.round((Date.now() - started) / 1000);
   const fail = (name) => {
     console.log(`\ncheck:quick: FAILED at ${name} after ${secs()} s. Fix what it names above, then run it again.`);
@@ -281,8 +287,8 @@ async function main() {
     }
   }
   const unitTests = [...filesWithText('src', UNIT_TEST), ...filesWithText('scripts', UNIT_TEST)];
-  const direct = directTests(paths, unitTests);
-  const { wide, importers } = widelyImported(paths, unitTests);
+  const direct = directTests(codePaths, unitTests);
+  const { wide, importers } = widelyImported(codePaths, unitTests);
   // Only those not already run above are left to the budgeted step (review of #922: the count took them all).
   const deferred = importers.filter((path) => !direct.includes(path)).length;
   for (const path of wide) console.log(`\ncheck:quick: ${path} has more than ${WIDE_IMPORTERS} direct test importers: they go to the budgeted step`);
@@ -338,4 +344,4 @@ async function main() {
   console.log(`\n${verdict({ tests, secs: secs(), done, missed, budget, unstarted })}`);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await main({ merge: process.argv.includes('--merge') });

@@ -35,8 +35,6 @@ function repo({ loops = '{}' } = {}) {
     CLAUDE_CODE_REMOTE: 'true',
     PATH: `${join(root, 'bin')}:${process.env.PATH}`,
     GH_RUNS: join(root, 'runs.json'),
-    // The real hook may have set it for the quick check that runs this test.
-    OGHAM_QUICK_BASE: undefined,
   });
   mkdirSync(join(dir, 'scripts'), { recursive: true });
   // A stand-in for `gh`: it notes the call, then answers from GH_RUNS, a list of [commit, result of its full check, or of
@@ -79,8 +77,8 @@ console.log(JSON.stringify(run
   writeFileSync(join(dir, 'scripts', 'test-repeat.mjs'), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, `repeat ${process.argv.slice(2).join(' ')}\\n`);\n");
   writeFileSync(join(dir, 'scripts', 'docs-only.mjs'), "console.log(process.env.DOCS_ONLY ? 'docs' : 'code');\n");
   const note = (what) => `node -e "require('fs').appendFileSync(process.env.CHECK_LOG, '${what}\\n')"`;
-  // The quick check's stand-in notes the base it was given too.
-  const quick = `${note('quick')} && node -e "require('fs').appendFileSync(process.env.CHECK_LOG, 'base ' + (process.env.OGHAM_QUICK_BASE || 'none') + '\\n')"`;
+  // The quick check's stand-in notes its arguments too.
+  const quick = `${note('quick')} && node -e "require('fs').appendFileSync(process.env.CHECK_LOG, 'quick args:' + process.argv.slice(1).join(' ') + '\\n')" --`;
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { check: note('check'), 'check:quick': quick, 'docs:check': note('docs') } }));
   // stderr is kept: a hook's "No Checked-tree trailer…" line must not reach the full check's output, where the check
   // slot takes a lost trailer's reason from the first such line.
@@ -304,9 +302,8 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
   });
 
-  // Purpose: on a trial branch the quick check of a merge, with or without a conflict, reads what the merge brings (its
-  // first parent is the base), a plain commit's finds its own base, and a base set by hand wins.
-  it('gives the quick check of a merge its first parent as the base', () => {
+  // Purpose: on a trial ticket branch the quick check is told of a merge, with or without a conflict, and only of a merge.
+  it('tells the quick check when the commit is a merge', () => {
     const { git, run, status, write, checks, count } = repo({ loops: BOG_LOOP });
     const commitOn = (branch, name, text) => {
       git('checkout', '-q', '-B', branch, 'int');
@@ -314,21 +311,18 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
       git('add', name);
       git('commit', '-qm', name);
     };
-    const bases = () => [count('base none'), count('base HEAD'), count('base origin/bog-loop')];
+    const told = () => [count('quick args:'), count('quick args:--merge')];
     commitOn('bog-loop-8-rope', 'b.txt', 'b');
     commitOn('bog-loop-9-bell', 'a.txt', 'other');
     commitOn('bog-loop-7-lamp', 'a.txt', 'a');
-    expect(bases()).toEqual([3, 0, 0]);
+    expect(told()).toEqual([3, 0]);
     run({}, 'merge', '--no-ff', '-m', 'join', 'bog-loop-8-rope');
-    expect(bases()).toEqual([3, 1, 0]);
+    expect(told()).toEqual([3, 1]);
     expect(status('merge', '--no-ff', '-m', 'join', 'bog-loop-9-bell')).not.toBe(0);
     write('a.txt', 'both');
     git('add', 'a.txt');
     git('commit', '-qm', 'join');
-    expect(bases()).toEqual([3, 2, 0]);
-    git('reset', '-q', '--hard', 'HEAD~2');
-    run({ OGHAM_QUICK_BASE: 'origin/bog-loop' }, 'merge', '--no-ff', '-m', 'join', 'bog-loop-8-rope');
-    expect(bases()).toEqual([3, 2, 1]);
+    expect(told()).toEqual([3, 2]);
     expect(checks()).toBe(0);
   });
 

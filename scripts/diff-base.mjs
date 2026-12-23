@@ -16,13 +16,9 @@
 //    (the newest fork point); a tie is the same fork, so the same diff, and goes to the branch still at the fork,
 //    then to the one with the most merges past it (the integration branch, not a sibling ticket), then the fewest
 //    commits past it, then by name.
-// 3. Else by a trial loop's ticket names (TRIAL_LOOPS, scripts/github-check.mjs): `scene-<number>…` takes
-//    origin/scene-build, when it is a candidate. A branch that joins several of the loop's tickets has no base in the
-//    graph: it compared with main, 415 files, and the quick check took 27 minutes (23 Dec 2026).
 // Without a git repository, or when git fails, origin/main.
 import { execFileSync } from 'node:child_process';
 import { withoutGitVariables } from './git-test-env.mjs';
-import { loopOf, TRIAL_LOOPS } from './github-check.mjs';
 
 const MAIN = 'origin/main';
 
@@ -59,7 +55,7 @@ export function newest(candidates) {
 }
 
 /** The `origin/*` branch to compare HEAD with, in the git repository at `cwd` (rules above); origin/main without one. */
-export function diffBase({ cwd = process.cwd(), loops = TRIAL_LOOPS } = {}) {
+export function diffBase({ cwd = process.cwd() } = {}) {
   try {
     const own = git(['rev-parse', '--abbrev-ref', 'HEAD'], cwd);
     // The commits of HEAD beyond main whose parents are all in main start the shared work: a branch that holds any
@@ -108,10 +104,7 @@ export function diffBase({ cwd = process.cwd(), loops = TRIAL_LOOPS } = {}) {
       const merges = count('--merges', name, '^HEAD');
       candidates.push({ name, shared, past, merges });
     }
-    const found = newest(candidates)?.name;
-    if (found) return found;
-    const loop = loopOf(own, loops);
-    return loop && names.has(`origin/${loop}`) ? `origin/${loop}` : MAIN;
+    return newest(candidates)?.name ?? MAIN;
   } catch {
     return MAIN;
   }
