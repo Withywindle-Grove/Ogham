@@ -3,6 +3,7 @@
 // setting item's facts. An item that starts unidentified keeps its safe name. Every name is invented.
 import { expect } from 'vitest';
 import { giveFind } from '../../modules/expedition/findSend.ts';
+import { destroyTreasure, giveOutside } from '../../modules/expedition/hoardUnits.ts';
 import { showMagicRow } from '../../modules/expedition/magicItemRows.ts';
 import { moveItem, removeItem } from '../../modules/inventory/inventory.ts';
 import { countWords } from '../../modules/inventory/packView.ts';
@@ -121,6 +122,19 @@ export const scenarios: Scenario[] = [
       await ctx.undo('gm', { campaignId: m.campaign.id, eventId: await newestLine(ctx, { campaignId: m.campaign.id, table: 'inventory_lines', id }, 'inventory.remove') });
       expect(await ctx.stored('inventory_lines', { id }), `put back (${ctx.side})`).toMatchObject(face);
       for (const who of ['playerA', 'playerB'] as const) expect(await everything(ctx, who, m), `${who} (${ctx.side})`).not.toMatch(/drowned|Grief/i);
+    },
+  },
+  {
+    // Purpose: the book's words for a thing can be longer than a name may be; given to someone outside the party or
+    // destroyed, it still goes, and the GM's record keeps as much of the words as fits.
+    says: 'a thing with very long words can be given outside the party and destroyed',
+    mirrors: { rule: 'public.give_treasure_outside, public.destroy_treasure', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const m = await atTheLoft(ctx, loftPack(TREASURE));
+      const at = { campaignId: m.campaign.id, placeId: m.placeId, name: 'k'.repeat(999) };
+      await ctx.as('gm', giveOutside, { ...at, to: 'Old Marrow', units: [{ key: '0:thing', qty: 1, of: 4 }] });
+      await ctx.as('gm', destroyTreasure, { ...at, units: { key: '0:thing', qty: 1, of: 4 } });
+      expect((await ctx.stored('place_units_gone', { campaign_id: m.campaign.id })).map((g) => String(g.name).length), ctx.side).toEqual([200, 200]);
     },
   },
   {

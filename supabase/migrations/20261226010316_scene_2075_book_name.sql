@@ -29,10 +29,12 @@ begin
     where e.id = putting_back and e.target_table = 'inventory_lines' and e.target_id = new.id
       and coalesce((e.before ->> 'identified')::boolean, true);
   end if;
-  if new.identified and kept is not null and kept is distinct from new.name then
+  if new.identified and kept is not null and (putting_back is not null or kept is distinct from new.name) then
     new.name := kept;
     -- The Pack and the log count a thing by these words before its name ("10 arrows"): the item's own would hide it.
-    new.item_data := new.item_data - array(select w from unnest(array['unitName', 'pluralName']) w where not (words ? w));
+    -- An Undo gives the line the words it had, not those the item has now.
+    new.item_data := (new.item_data - array['unitName', 'pluralName'])
+      || coalesce((select jsonb_object_agg(w.key, w.value) from jsonb_each(words) w where w.key in ('unitName', 'pluralName')), '{}'::jsonb);
   end if;
   return new;
 end;
@@ -63,6 +65,7 @@ declare
   target public.purses;
   made uuid[] := '{}';
   made_one uuid;
+  made_from text;
   known_before text[];
   learned text[];
   keys text[];
@@ -216,7 +219,12 @@ begin
     perform set_config('grimoire.book_name', case when entry is not null and thing ? 'name' then what else '' end, true);
     insert into public.inventory_lines (campaign_id, actor_id, location_id, library_entry_id, name, qty, how_got, item_data)
     values (campaign, to_actor, stash, entry, what, (thing ->> 'qty')::integer, 'found', '{}'::jsonb)
-    returning id into made_one;
+    returning id, source_entry_id into made_one, made_from;
+    -- The item was there when the shape was checked, and gone since (this send waited for another): its line would have
+    -- none of its facts, and the name of a thing whose face nothing makes any more.
+    if entry is not null and made_from is null then
+      raise exception 'That item isn''t in this campaign''s setting rules.' using errcode = '22023';
+    end if;
     made := made || made_one;
   end loop;
   perform set_config('grimoire.book_name', '', true);

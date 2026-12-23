@@ -12,7 +12,7 @@ import type { Db } from '../../core/supabase.ts';
 import { secondsAt } from '../inventory/stashHistory.ts';
 import { thingPieces, type Coins, type HoardRow } from './hoard.ts';
 import { giveFindSentence, undoFindSentence } from './findLog.ts';
-import { ALL, destroyTreasure, giveOutside, taken, unitKey, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
+import { ALL, destroyTreasure, giveOutside, taken, unitKey, wordsThatFit, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
 
 /**
  * One thing to send: an item of the setting rules by its library entry, or a one-off by its words. A magic item that is
@@ -21,12 +21,9 @@ import { ALL, destroyTreasure, giveOutside, taken, unitKey, type DestroyedUnits,
  */
 export type FindThing = { libraryEntryId: string; name?: string; qty: number } | { name: string; qty: number };
 
-/** The most letters a line's name holds (public.give_find refuses more). */
-const NAME_MAX = 200;
-
 /** A thing of the setting as a send carries it; `bookName`: the book's plain name of a magic item, null for any other. */
 export function settingThing(libraryEntryId: string, bookName: string | null, qty: number): FindThing {
-  const name = bookName?.trim().slice(0, NAME_MAX).trim();
+  const name = bookName && wordsThatFit(bookName);
   return name ? { libraryEntryId, name, qty } : { libraryEntryId, qty };
 }
 
