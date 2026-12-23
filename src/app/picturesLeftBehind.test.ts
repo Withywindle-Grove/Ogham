@@ -14,7 +14,7 @@ import { loadKeptPictures } from '../modules/library/packPictures.ts';
 import type { ReadPack } from '../modules/library/packFile.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
-import { leftBehindWords, LEFT_BEHIND_WHERE, onlyMaps, picturesLeftBehind, readPackZip } from './packImport.ts';
+import { leftBehindWords, LEFT_BEHIND_WHERE, onlyPictures, picturesLeftBehind, readPackZip } from './packImport.ts';
 
 const map = (id: string, type = 'map') => ({ id, file: `images/${id}.png`, type, title: `The ${id}`, alt: `A drawing of ${id}.`, locationIds: ['sluice'] });
 
@@ -68,7 +68,7 @@ describe('the maps whose pictures did not come with the file (SB-1, SB-2)', () =
   // Purpose: the .zip is asked only for the maps left behind: the pack keeps its other entries and drops the other maps.
   it('narrows a pack to the maps left behind, its other entries kept', () => {
     const pack = read(millFile(FOUR.map((id) => map(id))));
-    const narrowed = onlyMaps(pack, [{ id: 'cellar' }]);
+    const narrowed = onlyPictures(pack, [{ kind: 'map', id: 'cellar' }]);
     expect(narrowed.entries.filter((e) => e.kind === 'map').map((e) => e.packEntryId)).toEqual(['cellar']);
     expect(narrowed.entries.filter((e) => e.kind === 'location').map((e) => e.packEntryId)).toEqual(['sluice']);
   });

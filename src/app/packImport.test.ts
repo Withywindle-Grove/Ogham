@@ -288,6 +288,8 @@ describe("the import's card's words (FX2-15; 72-H1 to H3)", () => {
     expect(importedWords('Saltwick Island', 2)).toBe('Saltwick Island imported, with 2 maps.');
     expect(importedWords('Saltwick Island', 1)).toBe('Saltwick Island imported, with 1 map.');
     expect(importedWords('Saltwick Island', 2, true)).toBe('Saltwick Island updated, with 2 maps.');
+    // A .zip that brought only the pages of a printed sheet (PRS2 of spec print-sheets) counts no maps.
+    expect(importedWords('Fen Rules', 0)).toBe('Fen Rules imported.');
     const read = await readChosenPack(chosen([new File([saltwick], 'saltwick-island.pack.json')]).event);
     if (!read?.ok) throw new Error('the file should read');
     const map = (locationIds: string[]) => ({ id: 'map-beach', file: 'images/map-beach.png', title: 'The beach chart', alt: '', locationIds, source: '' });

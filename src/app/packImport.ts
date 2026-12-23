@@ -16,9 +16,10 @@ import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
-import { addPackPicture } from '../modules/library/packPictures.ts';
+import { addPackPicture, packPictureName, type PackPicture } from '../modules/library/packPictures.ts';
+import type { SheetPicture } from '../modules/library/printedSheet.ts';
 import { entryByRef } from '../modules/library/stack.ts';
-import { PhotoError, shrinkArt, shrinkMap } from './image.ts';
+import { PhotoError, shrinkArt, shrinkMap, shrinkSheet } from './image.ts';
 import { packKindLabel, type Preview } from './PackPreview.tsx';
 import { registry } from './services.ts';
 
@@ -112,6 +113,8 @@ export interface PackPictures {
   /** The art its stat blocks and people name (PF6), by image id: kept with the pack, or not in the bundle (or unreadable).
    *  Nothing shows it yet (no mockup): the checker names a missing one. Absent before the bundle is read. */
   art?: { kept: string[]; missing: string[] };
+  /** The pages of its printed sheet (PRS2 of spec print-sheets) that the bundle didn't bring; absent before it is read. */
+  missingSheet?: SheetPicture[];
 }
 
 /** The pack in the library the pictures are kept with: its id and whose it is (only its owner may keep one). */
@@ -119,18 +122,21 @@ export type SavedPack = Pick<LibraryPack, 'id' | 'ownerUserId'>;
 
 const PICTURE_TYPES: Record<string, string> = { png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
 
+/** How each kind of picture is made smaller before it is kept. */
+const SHRINK: Record<PackPicture['kind'], (file: Blob) => Promise<Blob>> = { map: shrinkMap, art: shrinkArt, sheet: shrinkSheet };
+
 /**
- * Keeps one map's picture with the pack: made smaller as a place's map is (mc-32), then stored (library.addPicture).
+ * Keeps one picture with the pack: made smaller as its kind is (a map as a place's map, mc-32), then stored (library.addPicture).
  * Gives back what went wrong in plain words, or null when it is kept.
  */
-export async function savePicture(db: Db, user: CurrentUser, pack: SavedPack, map: Pick<PackMap, 'id'>, file: Blob, shrink: (file: Blob) => Promise<Blob> = shrinkMap): Promise<string | null> {
+export async function savePicture(db: Db, user: CurrentUser, pack: SavedPack, picture: PackPicture, file: Blob, shrink: (file: Blob) => Promise<Blob> = SHRINK[picture.kind]): Promise<string | null> {
   let image: Blob;
   try {
     image = await shrink(file);
   } catch (problem) {
     return problem instanceof PhotoError ? problem.message : "Couldn't read that picture. Try a JPEG or PNG.";
   }
-  const saved = await runCommand(registry, db, user, addPackPicture, { packId: pack.id, ownerUserId: pack.ownerUserId, mapId: map.id, image });
+  const saved = await runCommand(registry, db, user, addPackPicture, { packId: pack.id, ownerUserId: pack.ownerUserId, picture: { kind: picture.kind, id: picture.id }, image });
   return saved.ok ? null : saved.message;
 }
 
@@ -152,7 +158,7 @@ export async function savePackPictures(
   const pictures: PackPictures = { found: [], missing: [], art };
   const maps = pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap);
   for (const map of maps) {
-    const kept = await saveFromBundle(db, user, saved, bundle, map, shrink);
+    const kept = await saveFromBundle(db, user, saved, bundle, { ...map, kind: 'map' }, shrink);
     (kept ? pictures.found : pictures.missing).push(map);
     // The import's card reads it (B11; 72-H1): "Saving its maps: 3 of 5." after each picture, kept or not.
     onPicture?.(pictures.found.length + pictures.missing.length, maps.length);
@@ -160,14 +166,17 @@ export async function savePackPictures(
   // A creature's or a person's picture (PF6): the art an `imageId` names, kept as a map's is, made smaller to 1600 px.
   // The card's count stays the maps' (72-H1 names maps); art nothing names is never kept.
   for (const named of pack.art ?? []) {
-    const kept = await saveFromBundle(db, user, saved, bundle, named, shrink ?? shrinkArt);
+    const kept = await saveFromBundle(db, user, saved, bundle, { ...named, kind: 'art' }, shrink);
     (kept ? art.kept : art.missing).push(named.id);
   }
-  return pictures;
+  // The printed sheet's pages (PRS2), out of the card's count too.
+  const missingSheet: SheetPicture[] = [];
+  for (const page of pack.sheet ?? []) if (!(await saveFromBundle(db, user, saved, bundle, { ...page, kind: 'sheet' }, shrink))) missingSheet.push(page);
+  return { ...pictures, missingSheet };
 }
 
-/** Keeps one picture the bundle holds at `file` with the pack, at <pack id>/<id>; false when it isn't there or can't be kept. */
-async function saveFromBundle(db: Db, user: CurrentUser, saved: SavedPack, bundle: ChosenBundle, picture: { id: string; file: string }, shrink?: (file: Blob) => Promise<Blob>): Promise<boolean> {
+/** Keeps one picture the bundle holds at `file` with the pack, under its name; false when it isn't there or can't be kept. */
+async function saveFromBundle(db: Db, user: CurrentUser, saved: SavedPack, bundle: ChosenBundle, picture: PackPicture & { file: string }, shrink?: (file: Blob) => Promise<Blob>): Promise<boolean> {
   const read = bundle.picture(picture.file);
   if (!read) return false;
   try {
@@ -179,8 +188,9 @@ async function saveFromBundle(db: Db, user: CurrentUser, saved: SavedPack, bundl
   }
 }
 
-/** The toast once a bundle is in with every picture found (IM1): "Saltwick Island imported, with 2 maps." */
-export const importedWords = (name: string, maps: number, updated = false): string => `${name} ${updated ? 'updated' : 'imported'}, with ${maps === 1 ? '1 map' : `${maps} maps`}.`;
+/** The toast once a bundle is in with every picture found (IM1): "Saltwick Island imported, with 2 maps."; with no map, no count. */
+export const importedWords = (name: string, maps: number, updated = false): string =>
+  `${name} ${updated ? 'updated' : 'imported'}${maps === 0 ? '' : `, with ${maps === 1 ? '1 map' : `${maps} maps`}`}.`;
 
 /** What a missing picture costs, in words (IM1b): "The Shingle Beach has no map until this picture is added." */
 export function missingWords(map: PackMap, pack: Pick<ReadPack, 'entries'>): string {
@@ -211,16 +221,23 @@ export function matchPicked<F extends { name: string }>(missing: readonly PackMa
 // in the Imported panel (the Rules library) and under the pack's row (New campaign), and "Import the .zip…" brings the
 // pictures to the pack already imported, without importing its words again (SB-3).
 
+/** A picture a pack names and that is not kept with it: a map's, or a page of its printed sheet (PRS2). */
+export type LeftPicture = PackPicture & { kind: 'map' | 'sheet' };
+
 /**
- * The maps a pack names whose picture is not kept with it once the import ends (SB-1, SB-2): maps only, since they are
- * the only pictures the app reads and keeps (a handout, an art picture or a crop is left out at read, so never here).
- * A fresh import keeps nothing yet (`kept` empty); an Update counts only the maps with no picture kept. A .zip brought
- * its own pictures, so it never leaves any behind here (a picture missing from it is IM1b's).
+ * The maps and the printed sheet's pages a pack names whose picture is not kept with it once the import ends (SB-1,
+ * SB-2; a page since PRS2). A handout, an art picture or a crop is never here.
+ * A fresh import keeps nothing yet (`kept` empty); an Update counts only those with no picture kept. A .zip brought its
+ * own pictures, so it never leaves any behind here (a map missing from it is IM1b's; a page, `missingSheet`).
  */
-export function picturesLeftBehind(pack: Pick<ReadPack, 'entries'>, kept: ReadonlySet<string>, zip: boolean): PackMap[] {
+export function picturesLeftBehind(pack: Pick<ReadPack, 'entries' | 'sheet'>, kept: ReadonlySet<string>, zip: boolean): LeftPicture[] {
   if (zip) return [];
-  return pack.entries.filter((entry) => entry.kind === 'map' && !kept.has(entry.packEntryId)).map(readStoredMap);
+  const named: LeftPicture[] = [...pack.entries.filter((entry) => entry.kind === 'map').map((entry) => ({ kind: 'map' as const, id: entry.packEntryId })), ...leftPages(pack.sheet)];
+  return named.filter((picture) => !kept.has(packPictureName(picture)));
 }
+
+/** A printed sheet's pages as pictures left behind. */
+export const leftPages = (pages: readonly SheetPicture[] = []): LeftPicture[] => pages.map(({ id }) => ({ kind: 'sheet', id }));
 
 /** The notice's sentence: "4 pictures did not come with this file." */
 export const leftBehindWords = (count: number): string => `${count === 1 ? '1 picture' : `${count} pictures`} did not come with this file.`;
@@ -251,10 +268,14 @@ export async function readPackZip(file: Blob & { name: string }, pack: Pick<Read
   return same ? { ok: true, bundle: { name: file.name, picture: read.bundle.picture } } : { ok: false, message: `That .zip holds another pack. Pick ${pack.meta.name}'s .zip.` };
 }
 
-/** The pack with only these maps among its maps: the .zip brings the pictures left behind, never one already kept. */
-export function onlyMaps(pack: ReadPack, maps: readonly Pick<PackMap, 'id'>[]): ReadPack {
-  const ids = new Set(maps.map((map) => map.id));
-  return { ...pack, entries: pack.entries.filter((entry) => entry.kind !== 'map' || ids.has(entry.packEntryId)) };
+/** The pack with only these among its maps and its sheet's pages: the .zip brings the pictures left behind, never one already kept. */
+export function onlyPictures(pack: ReadPack, left: readonly LeftPicture[]): ReadPack {
+  const names = new Set(left.map(packPictureName));
+  return {
+    ...pack,
+    entries: pack.entries.filter((entry) => entry.kind !== 'map' || names.has(entry.packEntryId)),
+    ...(pack.sheet ? { sheet: pack.sheet.filter(({ id }) => names.has(packPictureName({ kind: 'sheet', id }))) } : {}),
+  };
 }
 
 // The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15; page 72, frames 72-H1 to H3 and P7, approved

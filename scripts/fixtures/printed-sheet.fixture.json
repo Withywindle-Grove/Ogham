@@ -1,0 +1,54 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 2,
+  "meta": { "id": "low-marsh", "name": "Low Marsh (test pack)", "kind": "setting", "version": "1.0" },
+  "rulesSets": [
+    {
+      "id": "lm-rules",
+      "name": "Low Marsh rules",
+      "abilities": [ { "key": "MUS", "name": "Muscle" }, { "key": "NIM", "name": "Nimbleness" } ],
+      "currency": [ { "key": "reeds", "label": "Reeds", "valueInBase": 1 } ],
+      "skills": [ { "id": "pole-a-boat", "name": "Pole a boat", "die": "d6", "default": 1 } ]
+    }
+  ],
+  "options": [
+    { "id": "lm-moons", "name": "Birth moons", "default": "off", "choices": [ { "id": "off", "name": "Off" }, { "id": "on", "name": "On" } ] }
+  ],
+  "images": [
+    { "id": "lm-sheet-front", "file": "sheet/front.png", "type": "sheet" },
+    { "id": "lm-sheet-back", "file": "sheet/back.png", "type": "sheet" }
+  ],
+  "fieldTemplates": [
+    {
+      "id": "lm-sheet",
+      "name": "Low Marsh sheet",
+      "appliesTo": "pc",
+      "fields": [ { "key": "outlook", "label": "Outlook", "type": "text" }, { "key": "moon", "label": "Birth moon", "type": "text", "option": "lm-moons=on" } ],
+      "printed": {
+        "pages": [ { "imageId": "lm-sheet-front" }, { "imageId": "lm-sheet-back", "paper": "a4" } ],
+        "boxes": [
+          { "page": 1, "box": [1480, 1010, 2470, 160], "show": "name" },
+          { "page": 1, "box": [1480, 1230, 2470, 160], "show": "class", "with": "title" },
+          { "page": 1, "box": [1480, 1460, 2470, 160], "show": "outlook" },
+          { "page": 1, "box": [1480, 1690, 2470, 160], "show": "moon", "option": "lm-moons=on" },
+          { "page": 1, "box": [600, 2520, 330, 290], "show": "scores.MUS", "align": "center" },
+          { "page": 1, "box": [980, 2520, 330, 290], "show": "abilityModifiers.MUS.melee", "align": "center" },
+          { "page": 1, "box": [600, 4640, 2350, 2390], "show": "traits", "lines": "many", "title": "Traits" },
+          { "page": 1, "box": [3100, 4640, 2350, 2390], "show": "traits", "lines": "many" },
+          { "page": 1, "box": [600, 7320, 330, 290], "show": "skills.pole-a-boat", "usual": "1" },
+          { "page": 2, "box": [600, 1130, 2000, 170], "show": "coin.reeds" },
+          { "page": 2, "box": [3080, 1130, 1890, 170], "show": "stowed", "part": "name", "title": "Stowed" },
+          { "page": 2, "box": [5020, 1130, 350, 170], "show": "stowed", "part": "weight", "align": "right" },
+          {
+            "page": 2,
+            "box": [600, 2000, 4800, 3000],
+            "lines": "many",
+            "title": "Magic",
+            "size": 10,
+            "show": [ { "show": "spells", "label": "Spells in the book.", "join": "commas" }, { "show": "spellsReady", "label": "Ready today." }, { "show": "notes" } ]
+          }
+        ]
+      }
+    }
+  ]
+}

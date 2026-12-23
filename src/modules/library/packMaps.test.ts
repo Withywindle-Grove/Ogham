@@ -31,13 +31,13 @@ describe('reading a pack’s maps', () => {
     expect(read.notes).toEqual([`images: "bh-map-harbour" has no alt (words for someone who can't see the picture); alt is required, so it was skipped.`]);
   });
 
-  // Purpose: a type the format doesn't know, or none, is skipped and said, naming the four it knows.
+  // Purpose: a type the format doesn't know, or none, is skipped and said, naming the five it knows.
   it('skips an unknown or missing type, naming the types it knows', () => {
     const read = readPackMaps(pack([{ ...MAP, type: 'chart' }, { ...MAP, id: 'bh-map-two', type: undefined }]));
     expect(read.maps).toEqual([]);
     expect(read.notes).toEqual([
-      `images: "bh-map-harbour": type "chart" isn't one the app knows (map, handout, art or crop); skipped.`,
-      `images: "bh-map-two" has no type (map, handout, art or crop); skipped.`,
+      `images: "bh-map-harbour": type "chart" isn't one the app knows (map, handout, art, crop or sheet); skipped.`,
+      `images: "bh-map-two" has no type (map, handout, art, crop or sheet); skipped.`,
     ]);
   });
 

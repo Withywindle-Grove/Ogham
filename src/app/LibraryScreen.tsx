@@ -15,7 +15,8 @@ import {
   matchPicked,
   missingWords,
   oneAtATimeWords,
-  onlyMaps,
+  leftPages,
+  onlyPictures,
   picturesLeftBehind,
   readChosenPack,
   readPackZip,
@@ -25,10 +26,10 @@ import {
   updatePreview,
   type ChosenBundle,
   type ImportStep,
+  type LeftPicture,
   type PackPictures,
   type SavedPack,
 } from './packImport.ts';
-import type { PackMap } from '../modules/library/packMaps.ts';
 import { loadKeptPictures } from '../modules/library/packPictures.ts';
 import { ImportCard } from './ImportCard.tsx';
 import { countsLine, PackPreview, type Preview } from './PackPreview.tsx';
@@ -59,10 +60,10 @@ interface Imported extends PackPictures {
   file: string;
   pack: ReadPack;
   /**
-   * The Pictures left behind variant (fxl-9; page 67, frame 67-9): a file that was not a .zip, and the maps whose picture
-   * is not kept with the pack. Empty for IM1b.
+   * The Pictures left behind variant (fxl-9; page 67, frame 67-9): a file that was not a .zip, and the maps and the
+   * printed sheet's pages whose picture is not kept with the pack. A .zip imported first leaves none.
    */
-  leftBehind: PackMap[];
+  leftBehind: LeftPicture[];
   /**
    * The Update's own Undo, which the panel carries while it is open and hands to the toast it gives way to (fxl-12,
    * ⚑ C-3; page 67, 67-18, 67-19 B and C). Null after a first import, whose toast has no Undo either.
@@ -190,7 +191,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     let { found, missing } = done;
     let failed: string | null = null;
     for (const { map, file } of picked) {
-      const why = await savePicture(db, user, done.saved, map, file);
+      const why = await savePicture(db, user, done.saved, { kind: 'map', id: map.id }, file);
       if (why) failed = why;
       else {
         found = [...found, map];
@@ -202,6 +203,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     if (missing.length > 0) return setCard({ ...done, found, missing });
     // With none left the panel closes; the card stays, and the built toast says so (its Undo stays on the card).
     setCard({ ...done, found, missing: [], sheet: false });
+    // The row still asks for a printed sheet's pages (PRS2): not all in yet, so no toast.
+    if (done.leftBehind.length > 0) return;
     setNotice(importedWords(done.name, found.length, done.updated));
   }
 
@@ -248,11 +251,18 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       setBusy(false);
       return setProblem(read.message);
     }
-    const pictures = await savePackPictures(db, user, done.saved, onlyMaps(done.pack, done.leftBehind), read.bundle);
+    // Asked of this .zip: what the row counts, and the maps an earlier .zip lacked (IM1b's list), so one that holds both
+    // brings both.
+    const wanted = [...done.leftBehind, ...done.missing.map(({ id }) => ({ kind: 'map' as const, id }))];
+    const brought = await savePackPictures(db, user, done.saved, onlyPictures(done.pack, wanted), read.bundle);
     setBusy(false);
     setProblem(null);
-    if (pictures.missing.length > 0) return setCard({ ...done, file: read.bundle.name, ...pictures, leftBehind: [], sheet: true });
-    setCard({ ...done, ...pictures, leftBehind: [] });
+    const pictures = { ...brought, found: [...done.found, ...brought.found] };
+    // A page of the printed sheet that this .zip lacks too keeps the row, and its button (PRS2).
+    const leftBehind = leftPages(pictures.missingSheet);
+    if (pictures.missing.length > 0) return setCard({ ...done, file: read.bundle.name, ...pictures, leftBehind, sheet: true });
+    setCard({ ...done, ...pictures, leftBehind, sheet: false });
+    if (leftBehind.length > 0) return;
     setNotice(importedWords(done.name, pictures.found.length, done.updated));
   }
 
@@ -384,7 +394,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       saved = { id: result.value, ownerUserId: user.id };
     }
     let pictures: PackPictures = { found: [], missing: [] };
-    let leftBehind: PackMap[] = [];
+    // A .zip that lacks a page of the printed sheet shows no row: its words for that wait for a picture (PRS2, a ⚑).
+    let leftBehind: LeftPicture[] = [];
     if (bundle) {
       // The bundle's pictures are kept with the pack, the card counting them; any missing, IM1b's panel names it.
       const maps = saving.pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap).length;
@@ -396,9 +407,9 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       // A file that was not a .zip: the maps whose picture is not kept with the pack are named at the card's top (fxl-9,
       // B3). A fresh import keeps nothing yet; an Update counts only the maps with none kept (SB-2), and a read of those
       // that can't be made says nothing rather than warn of pictures the pack may already have.
-      // A pack that names no map asks nothing of the pictures kept.
-      const hasMaps = saving.pack.entries.some((entry) => entry.kind === 'map');
-      const kept = updated && hasMaps ? await loadKeptPictures(db, saved.id) : new Set<string>();
+      // A pack that names no map and no printed sheet asks nothing of the pictures kept.
+      const hasPictures = saving.pack.sheet !== undefined || saving.pack.entries.some((entry) => entry.kind === 'map');
+      const kept = updated && hasPictures ? await loadKeptPictures(db, saved.id) : new Set<string>();
       leftBehind = kept ? picturesLeftBehind(saving.pack, kept, false) : [];
     }
     setBusy(false);

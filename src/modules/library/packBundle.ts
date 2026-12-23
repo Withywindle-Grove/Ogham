@@ -111,13 +111,16 @@ export function readZip(bytes: Uint8Array, inflate: Inflate = browserInflate): Z
   });
 }
 
+/** One picture's bytes when asked for, and its size unpacked. */
+export type BundlePicture = ZipEntry['read'] & { size?: number };
+
 /** A bundle as read: the pack file inside it, and its pictures by the path the pack names them with. */
 export interface PackBundle {
   /** The pack file's own name ("saltwick-island.pack.json"). */
   fileName: string;
   text: string;
   /** The picture the pack names by this path, beside the pack file ("images/map-beach.png"); null when the bundle has none. */
-  picture: (file: string) => ZipEntry['read'] | null;
+  picture: (file: string) => BundlePicture | null;
 }
 
 /**
@@ -153,7 +156,7 @@ export async function readBundle(bytes: Uint8Array, inflate?: Inflate): Promise<
     if (packs.length > 1) return { ok: false, message: `That .zip holds more than one pack file (${packs.map((file) => file.name).join(', ')}). Put one pack in a bundle.` };
     const pack = packs[0]!;
     const folder = pack.name.slice(0, pack.name.lastIndexOf('/') + 1);
-    const pictures = new Map(files.filter((file) => file !== pack && file.name.startsWith(folder)).map((file) => [samePath(file.name.slice(folder.length)), file.read]));
+    const pictures = new Map(files.filter((file) => file !== pack && file.name.startsWith(folder)).map((file): [string, BundlePicture] => [samePath(file.name.slice(folder.length)), Object.assign(file.read, { size: file.size })]));
     return {
       ok: true,
       bundle: { fileName: pack.name.slice(folder.length), text: new TextDecoder().decode(await pack.read()), picture: (file) => pictures.get(samePath(file)) ?? null },

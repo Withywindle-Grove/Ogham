@@ -90,6 +90,8 @@ export const SPREAD_KEYS: readonly string[] = ['spread', 'afterLevel'];
 function withoutSpread(kind: string, data: Record<string, unknown>): Record<string, unknown> {
   const rest = (row: Record<string, unknown>) => Object.fromEntries(Object.entries(row).filter(([key]) => !SPREAD_KEYS.includes(key)));
   if (kind === 'class' || kind === 'race' || kind === 'patron') return rest(data);
+  // A layout's printed sheet (PRS2 of spec print-sheets) is places on a page, not words to read.
+  if (kind === 'fieldTemplate') return Object.fromEntries(Object.entries(data).filter(([key]) => key !== 'printed'));
   if (kind === 'traitList' && Array.isArray(data.entries)) return { ...data, entries: data.entries.map((e: unknown) => (isRecord(e) ? rest(e) : e)) };
   return data;
 }

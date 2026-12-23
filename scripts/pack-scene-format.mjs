@@ -14,6 +14,7 @@ import { magicRowNotes } from './pack-magic-rows.mjs';
 import { packPaths } from './pack-paths.mjs';
 import { pictureNotes } from './pack-pf6-pictures.mjs';
 import { hookRumourNotes } from './pack-pf7-hooks-rumours.mjs';
+import { printedSheetNotes } from './pack-printed-sheet.mjs';
 import { waysStacksGearNotes } from './pack-ways-stacks-gear.mjs';
 
 /** One file's notes on the new Scene's format. `stacked`: one of a stack; `previous`: its earlier version, as JSON;
@@ -27,6 +28,7 @@ export function sceneFormatNotes(file, { stacked = false, previous = null, pictu
     ...pictureNotes(file, { picture }), // PF6: a creature's or a person's picture; `picture`, a bundle's reader
     ...hookRumourNotes(file), // PF7
     ...characterRuleNotes(file), // PLT6 of spec player-tab (#1829)
+    ...printedSheetNotes(file, { picture }), // PRS2 of spec print-sheets (#1976): the setting's printed character sheet
   ];
 }
 
