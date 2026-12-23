@@ -59,14 +59,14 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose (IM1b; FX3-3, #813): a missing picture is named in the sheet with its one consequence and "Add it"; the
+      // Purpose (IM1b; FX3-3, #813): a missing picture is named in the sheet with the reason and "Add it"; the
       // sheet is the centred card on a tablet and rises from the foot on a phone (never the Side panel at the right).
       test('a picture missing: the sheet names it, with Add it', async ({ page }) => {
         await importBundle(page, { 'saltwick-island.pack.json': pack('Saltwick Island', 'images/map-beach.png'), 'images/map-harbour.png': PIXEL });
         const sheet = page.getByRole('dialog', { name: 'Imported: Saltwick Island' });
         await expect(sheet.getByText('1 map: The Drowned Harbour.')).toBeVisible();
-        await expect(sheet.getByText('1 picture missing: images/map-beach.png')).toBeVisible();
-        await expect(sheet.getByText('The Shingle Beach has no map until this picture is added.')).toBeVisible();
+        await expect(sheet.getByText('The Shingle Beach: map')).toBeVisible();
+        await expect(sheet.getByText('Not in the .zip: images/map-beach.png')).toBeVisible();
         const add = await sheet.getByRole('button', { name: 'Add it' }).boundingBox();
         expect(add!.height).toBeGreaterThanOrEqual(44);
         // The missing row's words start where the ticked rows' do (the icon column is kept).
@@ -123,7 +123,7 @@ for (const size of [
         const path = 'images/the-shingle-beach-and-the-drowned-harbour-at-low-tide-with-every-wreck-marked-final-v2.png';
         await importBundle(page, { 'saltwick-island.pack.json': pack(long, path), 'images/map-harbour.png': PIXEL });
         const sheet = page.getByRole('dialog', { name: `Imported: ${long}` });
-        await expect(sheet.getByText(`1 picture missing: ${path}`)).toBeVisible();
+        await expect(sheet.getByText(`Not in the .zip: ${path}`)).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/pack-bundle-long-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         const inside = await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);

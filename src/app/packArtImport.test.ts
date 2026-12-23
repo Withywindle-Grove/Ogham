@@ -11,7 +11,8 @@ import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
 import { ART_SIZE, fitWithin, shrinkArt } from './image.ts';
-import { readChosenPack, savePackPictures } from './packImport.ts';
+import { savePackPictures } from './importPictures.ts';
+import { readChosenPack } from './packImport.ts';
 // The test pack, as its words (Vite's ?raw), as bookRows.test.ts reads it.
 import FIXTURE from '../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
 
@@ -139,12 +140,17 @@ describe("the import keeps a creature's or a person's picture with the pack", ()
     const read = await readChosenPack(chosen(new File([zip as BlobPart], 'slate-hut.zip')));
     if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-hut', ownerUserId: gm }, read.pack, read.bundle, asItCame);
-    expect(pictures.art).toEqual({ kept: ['sl-art-osk'], missing: ['sl-art-wight', 'sl-art-lantern', 'sl-crop-bolt'] });
+    expect(pictures.out).toEqual([
+      { id: 'sl-map-cellar', file: 'maps/cellar-labelled.webp', name: 'The cellar, with its labels', kind: 'map', why: 'absent' },
+      { id: 'sl-map-cellar-blank', file: 'maps/cellar-blank.webp', name: 'The cellar, blank', kind: 'map', why: 'absent' },
+      { id: 'sl-art-wight', file: 'art/heron-wight.webp', name: 'Heron wight', kind: 'picture', why: 'absent' },
+      { id: 'sl-art-lantern', file: 'art/lantern.webp', name: 'The swinging lantern', kind: 'picture', why: 'absent' },
+      { id: 'sl-crop-bolt', file: 'crops/bolt.webp', name: 'How the bolt works', kind: 'picture', why: 'absent' },
+    ]);
     expect([...world.files.keys()]).toEqual(['pack-files/pack-hut/sl-art-osk']);
     expect(await world.files.get('pack-files/pack-hut/sl-art-osk')?.text()).toBe('osk');
     // The card's count stays the maps': the cellar's two pictures, which this bundle lacks.
     expect(pictures.found).toEqual([]);
-    expect(pictures.missing.map((map) => map.id)).toEqual(['sl-map-cellar', 'sl-map-cellar-blank']);
   });
 
   // Purpose (#2046): a picture that a place's text names is kept with the pack like any other, the GM's diagram too, and
