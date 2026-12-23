@@ -12,7 +12,7 @@ import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { ButtonRow } from '../ui/parts.tsx';
-import { countedName } from './BookDetail.tsx';
+import { CreatureWords } from './CreatureBox.tsx';
 import { TableRows, type TableTap } from './EncounterTables.tsx';
 import { RollLine } from './EncounterRollLine.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
@@ -21,7 +21,6 @@ import { metCardParts, type Meetable } from './placeMeet.ts';
 import { usePartRefusal } from './refusal.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
-import { StatLine } from './StatBlock.tsx';
 import './EncounterSheet.css';
 
 const TABS = [
@@ -137,15 +136,9 @@ function FromLocation({ here, onMeet, onClose }: Pick<EncounterSheetProps, 'here
         {meetables.map((m) => {
           const on = picked.includes(m.key);
           const detail = metCardParts([m.meet], read).details[0];
-          const uses = detail?.uses;
-          const said = uses === undefined ? detail?.shown.notes[0] : detail?.kind;
           return (
             <button key={m.key} type="button" role="checkbox" aria-checked={on} className={`encounter-sheet__person${on ? ' encounter-sheet__person--on' : ''}`} onClick={() => setPicked(on ? picked.filter((key) => key !== m.key) : [...picked, m.key])}>
-              <span>
-                <strong>{countedName(m.name, m.count)}</strong>
-                {said && <em>{` – ${said}`}</em>}
-              </span>
-              <StatLine figures={(uses === undefined ? detail?.shown : uses?.shown)?.line ?? []} />
+              <CreatureWords detail={detail} name={m.name} count={m.count} />
             </button>
           );
         })}

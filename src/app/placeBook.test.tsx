@@ -392,7 +392,7 @@ describe('a box’s tap', () => {
   // button is lost to a keyboard and a screen reader. The stat line opens its creature, the box starts the encounter.
   it('a danger box and its stat line are two buttons, neither inside the other', async () => {
     const user = page(await atShed());
-    const start = await screen.findByRole('button', { name: 'Start the encounter: Bog lurker' });
+    const start = await screen.findByRole('button', { name: 'Open the encounter: Bog lurker' });
     const stats = screen.getByRole('button', { name: STAT_LINE });
     expect(start.contains(stats) || stats.contains(start)).toBe(false);
     expect(start.closest('.book-rows__box')).toBe(stats.closest('.book-rows__box'));
@@ -405,7 +405,7 @@ describe('a box’s tap', () => {
   // Purpose: a danger box's tap makes the encounter with the creatures it names, at this place.
   it('a danger box starts its encounter', async () => {
     const user = page(await atShed());
-    await user.click(await screen.findByRole('button', { name: 'Start the encounter: Bog lurker' }));
+    await user.click(await screen.findByRole('button', { name: 'Open the encounter: Bog lurker' }));
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
     expect(JSON.stringify(world.tables.waiting_encounters[0])).toContain('bog-lurker');
   });
@@ -467,7 +467,7 @@ describe('a box’s tap', () => {
   // Purpose: between expeditions a danger box starts nothing and says why.
   it('between expeditions, a danger box says why it starts nothing', async () => {
     const user = page(await atShed(), true);
-    await user.click(await screen.findByRole('button', { name: 'Start the encounter: Bog lurker' }));
+    await user.click(await screen.findByRole('button', { name: 'Open the encounter: Bog lurker' }));
     expect(await screen.findByText(NOT_UNDER_WAY.title)).toBeTruthy();
     expect(world.tables.waiting_encounters).toHaveLength(0);
   });

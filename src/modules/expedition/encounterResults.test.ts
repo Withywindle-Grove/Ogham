@@ -34,7 +34,7 @@ describe('the results list (es-2; 78-4, 78-5 C and D)', () => {
   it('says each answer in the app’s words, the unit in full', () => {
     expect(resultsList([a(1, 'surprise', 'party')])).toEqual([r('Surprise', 'Party surprised')]);
     expect(resultsList([a(1, 'surprise', 'both')])).toEqual([r('Surprise', 'Both surprised')]);
-    expect(resultsList([a(1, 'surprise', 'neither')])).toEqual([r('Surprise', 'No surprise')]);
+    expect(resultsList([a(1, 'surprise', 'neither')])).toEqual([r('Surprise', 'No one surprised')]);
     expect(resultsList([a(1, 'initiative', 'others')])).toEqual([r('Initiative', 'Lurkers first')]);
     expect(resultsList([a(1, 'initiative', 'tie')])).toEqual([r('Initiative', 'Tie')]);
     expect(resultsList([a(1, 'distance', null, { distance: 999, unit: 'yards' })])).toEqual([r('Distance', '999 yards')]);

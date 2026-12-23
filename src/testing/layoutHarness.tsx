@@ -3696,6 +3696,27 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       }
     }
   }
+  // &give=1 with &encounter (#1679; page 97, 97-G81 and 97-G21): the row reads "Two tide crabs, hungry." and has treasure
+  // to give, and the setting has encounter rules for the open book: buttons, a magic comb, coins and a thing named at length. Invented names.
+  if (started.data && encounterFlag && new URLSearchParams(window.location.search).get('give') === '1') {
+    const lurker = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-lurker')!;
+    Object.assign(lurker, { name: 'Tide crab', data: { ...(lurker.data as Record<string, unknown>), name: 'Tide crab', description: 'A clicking shore scavenger.', xp: 10 } });
+    const harbour = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-harbour')!;
+    const data = harbour.data as { rows: Record<string, unknown>[] };
+    const treasure = [
+      { text: 'Pearl button', qty: 3, value: { heron: 2 } },
+      { text: 'Shell comb', magicItem: { name: 'Comb of the Slack Water', text: 'Calms one wave a day.', noticed: 'Cold to the touch.' } },
+      { text: '22 herons', coins: { heron: 22 } },
+      { text: 'A bundle of tallow candles wrapped in oilcloth for the Lantern Warden', qty: 999 },
+    ];
+    harbour.data = { ...data, rows: data.rows.map((r, i) => (i === 1 ? { ...r, result: 'Two tide crabs, hungry.', treasure } : r)) };
+    const check = world.tables.check_results.find((c) => c.id === 'check-reed-loop')!;
+    check.row_text = 'Encounters in the harbour: Two tide crabs, hungry.';
+    world.tables.library_entries.push({
+      id: 'entry-fen-encounter-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-encounter-rules', name: 'Fen encounters',
+      data: { id: 'fen-encounter-rules', name: 'Fen encounters', encounter: { text: 'Roll for surprise first, then how far off they are, who acts first and how they take to you.', source: 'p. 41' } },
+    });
+  }
   // &foesXp=1|messy with &encounter=after (LU13, #1090; page 86, 86-A1 to A4, P1): the bog lurker gives 35 XP each, and
   // the setting's words on which endings pay, with their page; `messy` (86-A4): the lurkers at "1d4", 999 of a 45-letter
   // foe at 1,250 each, and a foe with no XP in the pack. Invented names.
@@ -4344,6 +4365,8 @@ if (lr8 === 'messy') {
 // The GM's Rules tile, Region and Adventure with something to read (#1742), only with &region=1 or &region=messy.
 const regionFlag = new URLSearchParams(window.location.search).get('region');
 if (regionFlag === '1' || regionFlag === 'messy' || regionFlag === 'run') (await import('./layoutRegion.ts')).addRegion(world, regionFlag);
+// The setting's rules on a pursuit in Adventure (#1679), only with &pursuit=1.
+if (new URLSearchParams(window.location.search).get('pursuit') === '1') (await import('./layoutRegion.ts')).addPursuit(world);
 
 // Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
 // both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both

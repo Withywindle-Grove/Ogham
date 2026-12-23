@@ -86,7 +86,7 @@ import { GmTrapCard } from './TrapCard.tsx';
 import { usePlaceActions } from './placeActions.ts';
 import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
 import { EncounterSheet } from './EncounterSheet.tsx';
-import { EncounterTiles } from './EncounterTiles.tsx';
+import { EncounterStage } from './EncounterStage.tsx';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
@@ -611,14 +611,14 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     if (between) return blocked.explain(NOT_UNDER_WAY.title, NO_HITS_BETWEEN, button);
     if (place?.pack) setHitting({ placeId: place.id, entryId: placeChain[0]?.entryId ?? place.pack.entryId, rule });
   }
-  /** Starts the encounter with who a Danger box or a table's row names; false when it says why not. */
+  /** Opens the encounter panel with who a Danger box or a table's row names; false when it says why not. */
   function meetFoes(named: RowFoes, button: Element | null): boolean {
     return meetWho(foesToMeet(named), button);
   }
   function meetWho(foes: Meetable[], button: Element | null): boolean {
     if (between) blocked.explain(NOT_UNDER_WAY.title, NO_ENCOUNTERS_BETWEEN, button);
     else if (foes.length === 0) blocked.explain(NOT_IN_PACKS, '', button);
-    else meeting.meet(foes, button);
+    else meeting.meet(foes, button, false);
     return !between && foes.length > 0;
   }
   /** A table's rows (97-G34), from the card's words (`ahead` at a place read ahead) or from Tables, the party's. */
@@ -874,9 +874,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         marching={marching}
         card={
           <>
-            {/* A waiting encounter, its whole card a tile over the place's (F-059, #1362; SB7: the panel is above it). */}
-            <EncounterTiles />
-            {card}
+            {/* A waiting encounter's panel is over the place's card, which is shrunk under it (SB7, 97-G13; #1679). */}
+            <EncounterStage place={card} name={cardName || 'the place'} />
             {under}
           </>
         }
@@ -884,7 +883,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       />
       {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={readAhead} onClose={() => setFinding(null)} />}
       {blocked.sheet}
-      {encounterOpen && <EncounterSheet group={group} here={here} onMeet={meeting.meet} onClose={() => setEncounterOpen(false)} />}
+      {encounterOpen && <EncounterSheet group={group} here={here} onMeet={(picked, button) => meeting.meet(picked, button, true)} onClose={() => setEncounterOpen(false)} />}
       {meeting.sheet}
       {editSheet}
       {bookEntry && <BookDetailPopUp detail={bookEntry} onClose={() => setBookEntry(null)} />}

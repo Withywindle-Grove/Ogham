@@ -164,11 +164,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
 test.describe("the GM's Scene, its other states (1180 px)", () => {
   test.use({ viewport: { width: 1180, height: 820 }, reducedMotion: 'reduce' });
 
-  // Purpose (F-059; SB2's one glow): while an encounter's own card stands over the place's card, its tile does not glow
+  // Purpose (SB7; SB2's one glow): while the encounter's panel is over the place's card, the Encounter tile does not glow
   // too.
-  test('an encounter waiting: its card over the place’s, no glow', async ({ page }) => {
+  test('an encounter waiting: its panel over the place’s card, no glow on the tile', async ({ page }) => {
     await openScene(page, '&placePage=spot&map=added&party=six&caller=1&encounter=before');
-    const waiting = page.locator('.encounter-tile').first();
+    const waiting = page.locator('.encounter-stage__panel');
     await expect(waiting).toBeVisible();
     expect((await waiting.boundingBox())!.y).toBeLessThan((await page.locator('.place-page__card').boundingBox())!.y);
     await expect(page.locator('.raised-tile--glowing')).toHaveCount(0);

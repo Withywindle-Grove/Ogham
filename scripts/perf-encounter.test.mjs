@@ -36,7 +36,8 @@ function locator({ clicks = true, shows = true } = {}) {
 function stage(broken = []) {
   const ok = locator();
   const named = (name) => (broken.includes(name) ? locator({ clicks: false, shows: false }) : ok);
-  const card = { getByRole: (_role, { name }) => named(name) };
+  // The panel's eye by its state: "the closed eye" shows the words, "the open eye" takes them back.
+  const card = { getByRole: (_role, { checked }) => named(checked ? 'the open eye' : 'the closed eye') };
   const page = {
     evaluate: async () => undefined,
     getByRole: () => ({ getByRole: (_role, { name }) => named(name) }),
@@ -81,8 +82,8 @@ describe('the GM’s encounter taps in the run (ST4, #1204)', () => {
   });
 
   // Purpose 2.
-  it('says both steps are not timed when Reveal cannot be tapped', async () => {
-    const { page, card, quiet } = stage(['Reveal']);
+  it('says both steps are not timed when the closed eye cannot be tapped', async () => {
+    const { page, card, quiet } = stage(['the closed eye']);
     const shown = await timeEncounterTaps(page, card, quiet);
     expect(shown.map(({ step, ms, untimed }) => ({ step, ms, untimed }))).toEqual([
       { step: 'reveal', ms: null, untimed: true },
@@ -92,10 +93,10 @@ describe('the GM’s encounter taps in the run (ST4, #1204)', () => {
   });
 
   // Purpose 3.
-  it('says only the take-back is not timed when Revealed cannot be tapped', async () => {
-    const { page, card, quiet } = stage(['Revealed: take it back']);
+  it('says only the take-back is not timed when the open eye cannot be tapped', async () => {
+    const { page, card, quiet } = stage(['the open eye']);
     const shown = await timeEncounterTaps(page, card, quiet);
-    // "Revealed" is the reveal's mark too: never shown, the reveal is measured as not shown (ms null), not "untimed".
+    // The open eye is the reveal's mark too: never shown, the reveal is measured as not shown (ms null), not "untimed".
     expect(shown.map(({ step, untimed }) => ({ step, untimed: untimed ?? false }))).toEqual([
       { step: 'reveal', untimed: false },
       { step: 'take-back', untimed: true },

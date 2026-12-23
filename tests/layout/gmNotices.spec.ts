@@ -96,8 +96,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(popUp.getByText('Scene, encounter')).toHaveCount(2);
       await expect(popUp.getByRole('region', { name: /^Encounter waiting, / })).toHaveCount(2);
       await expect(popUp.locator('.button-primary')).toHaveCount(0);
-      await expect(popUp.locator('.waiting-encounter__done')).toHaveCount(2);
-      for (const card of await allOf(popUp.locator('.waiting-pop__item .scene-card'), { atLeast: 2 })) expect(await card.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('none');
+      await expect(popUp.getByRole('button', { name: 'Done' })).toHaveCount(2);
+      for (const card of await allOf(popUp.locator('.waiting-pop__item .encounter-panel'), { atLeast: 2 })) expect(await card.evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe('none');
       await expectCentred(page, 'Urgent');
       await page.screenshot({ path: `test-results/layout-screens/1333-92-5-urgent-1180-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);

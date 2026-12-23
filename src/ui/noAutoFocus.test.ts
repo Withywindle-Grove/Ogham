@@ -106,6 +106,10 @@ const FOCUS_CALLS: Record<string, number> = {
   // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
   // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
   '/src/app/RuleReader.tsx': 1,
+  // The encounter over the place's card (#1679): the panel or the card itself (both tabindex -1) after a swap's tap,
+  // whose button has gone; and the panel when an encounter puts the place's card, with the focus in it, out of reach.
+  // Never a field.
+  '/src/app/EncounterStage.tsx': 2,
 };
 
 describe('no keyboard on open (A4)', () => {

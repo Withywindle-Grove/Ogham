@@ -149,6 +149,15 @@ export function treasureIcon(stack: Pick<TreasureStack, 'kind'>, entry: Campaign
   return 'knapsack';
 }
 
+/** Coin the book writes its own way: those words, or the pack's note on how they are read (pk-11, pf-24a). */
+export const printedOf = (stack: TreasureStack): string => (stack.kind === 'coin' ? (stack.row.readAs?.note ?? (stack.row.text.replace(/\.$/, '') === stackWords(stack) ? '' : stack.row.text)) : '');
+
+/** A row's icon and what it says after the name: what the thing does (a magic item's own words first), else what it is worth. */
+export function treasureInfoOf(stack: TreasureStack, entry: CampaignEntry | undefined, magic: string | null, coins: readonly Denomination[]): TreasureInfo {
+  const blurb = [entry?.data.blurb, entry?.data.description].find((t): t is string => typeof t === 'string' && t.trim() !== '');
+  return { icon: treasureIcon(stack, entry), about: plainLinks(magic ?? blurb?.trim() ?? '') || printedOf(stack) || (stackWorth(stack, coins) ?? '') };
+}
+
 /**
  * The hoard's piece and the magic item's eye on the GM's card (B15). `place` is the place's pack entry (its treasure
  * and hoards); `row` the group's visit.
@@ -371,12 +380,8 @@ export function useHoards({
     const entry = magicLine(stack);
     return entry ? (magicItemOf(entry)?.text ?? null) : null;
   };
-  /** Coin the book writes its own way: those words, or the pack's note on how they are read (pk-11, pf-24a). */
-  const printedOf = (stack: TreasureStack): string => (stack.kind === 'coin' ? (stack.row.readAs?.note ?? (stack.row.text.replace(/\.$/, '') === stackWords(stack) ? '' : stack.row.text)) : '');
   const infoOf = (stack: TreasureStack): TreasureInfo => {
-    const entry = entryOf(stack);
-    const blurb = [entry?.data.blurb, entry?.data.description].find((t): t is string => typeof t === 'string' && t.trim() !== '');
-    return { icon: treasureIcon(stack, entry), about: plainLinks(magicOf(stack) ?? blurb?.trim() ?? '') || printedOf(stack) || (stackWorth(stack, setting?.coins ?? []) ?? '') };
+    return treasureInfoOf(stack, entryOf(stack), magicOf(stack), setting?.coins ?? []);
   };
   /** Give, from a row's hand or the item's sheet; coin the setting has no word for says why it can't go. */
   const openGive = (stack: TreasureStack, button: Element) => (canGive(stack) ? setOpen((was) => was && { ...was, give: stack.id }) : blocked.explain(CANNOT_SEND_COIN_WORDS, '', button));

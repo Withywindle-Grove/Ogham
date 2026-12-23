@@ -394,7 +394,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // queued is opened from its row; "Who is awake" (T2) opens its watches.
   await user.click((await openDue(user, 'Prowlers')).getByRole('button', { name: 'Hit, Prowlers' }));
   await readRow('Prowlers', 'check:mode:fen-prowl');
-  await openWaiting(user, 'Bog lurkers (1d4)');
+  await openWaiting(user, 'Bog lurkers');
   const waiting = within(await screen.findByRole('region', { name: 'Encounter waiting, Prowlers, Fen prowlers: Bog lurkers (1d4)' }));
   await user.click(waiting.getByRole('button', { name: 'Who is awake' }));
   expect(within(screen.getByRole('group', { name: 'Which watch?' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['1st: Reed', '2nd: Moss']);
@@ -411,7 +411,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await waitFor(() => expect(live(world.tables.check_results).at(-1)).toMatchObject({ name: 'Prowlers, now', check_key: 'now:check:mode:fen-prowl', outcome: 'hit', row_text: 'Fen prowlers: Bog lurkers (1d4)' }));
   // The newer encounter, its watches asked the same way. Both are named by their row; the Urgent pop-up draws both
   // whole (notices-for-the-gm), so the newer one is the card named for the GM's own check.
-  await openWaiting(user, 'Bog lurkers (1d4)');
+  await openWaiting(user, 'Bog lurkers');
   const nowCard = within(await screen.findByRole('region', { name: 'Encounter waiting, Prowlers, now, Fen prowlers: Bog lurkers (1d4)' }));
   await user.click(nowCard.getByRole('button', { name: 'Who is awake' }));
   await user.click(within(screen.getByRole('group', { name: 'Which watch?' })).getByRole('button', { name: '1st: Reed' }));
@@ -555,7 +555,7 @@ it("a check made from the Encounter tile at midday doesn't answer the night chec
   await user.click((await encounterSheet()).getByRole('radio', { name: /Bog lurkers/ }));
   await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
   // No camp is made while an encounter waits: its Done closes it first.
-  await waitFor(() => openWaiting(user, 'Bog lurkers (1d4)'));
+  await waitFor(() => openWaiting(user, 'Bog lurkers'));
   await user.click(screen.getByRole('button', { name: 'Done' }));
   await closePopUp(user);
   await user.click(await quick('Make camp'));

@@ -1,7 +1,7 @@
 // Foes' XP at an encounter card's close (LU13, #1090; lu-33 to lu-36; page 86): the pure reader. Every name is invented
 // (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import { countOf, diceAverage, foesXpAsks, foesXpNote, foesXpRows, foesXpTotal, foesXpWhat, type FoeOnCard } from './foesXp.ts';
+import { countOf, diceAverage, foesXpNote, foesXpRows, foesXpTotal, foesXpWhat, type FoeOnCard } from './foesXp.ts';
 
 const lurker: FoeOnCard = { id: 'bog-lurker', name: 'Bog lurker', count: '2', data: { xp: 35 } };
 const hag: FoeOnCard = { id: 'mother-sedge', name: 'Mother Sedge', count: null, data: { fields: {} } };
@@ -52,14 +52,6 @@ describe("the Foes' XP rows (86-A2, A4)", () => {
     expect(foesXpRows([lurker, { ...lurker, count: '1d4' }])).toEqual([{ id: 'bog-lurker', name: 'Bog lurker', each: 35, count: 4, dice: null }]);
   });
 
-  // Purpose: Done asks only once an answer stands and a foe has XP in the pack (lu-34, lu-36); otherwise it closes as built.
-  it('asks only with an answer and a foe with XP', () => {
-    expect(foesXpAsks(true, foesXpRows([lurker]))).toBe(true);
-    expect(foesXpAsks(false, foesXpRows([lurker]))).toBe(false);
-    expect(foesXpAsks(true, foesXpRows([hag]))).toBe(false);
-    expect(foesXpAsks(true, [])).toBe(false);
-  });
-
   // Purpose: the sum is each foe's XP times how many, a foe with no XP counting 0, a count below 0 counting 0.
   it('sums the XP at the counts set', () => {
     const rows = foesXpRows([lurker, finch, hag]);
@@ -72,6 +64,14 @@ describe("the Foes' XP rows (86-A2, A4)", () => {
     const rows = foesXpRows([lurker, { id: 'reed-wight', name: 'Reed wight', count: '1', data: { xp: 10 } }, hag]);
     expect(foesXpWhat(rows, [2, 1, 3])).toBe('Bog lurker ×2, Reed wight');
     expect(foesXpWhat(rows, [0, 1, 3])).toBe('Reed wight');
+  });
+
+  // Purpose: XP the GM adds beside the foes is named last on the line, or alone when no foe gave any (97-G20).
+  it('names the additional XP last, or alone', () => {
+    const rows = foesXpRows([lurker]);
+    expect(foesXpWhat(rows, [2], 5)).toBe('Bog lurker ×2, additional XP');
+    expect(foesXpWhat(rows, [0], 5)).toBe('Additional XP');
+    expect(foesXpWhat(rows, [2], 0)).toBe('Bog lurker ×2');
   });
 
   // Purpose: the words never pass the 200 characters a party XP line keeps.

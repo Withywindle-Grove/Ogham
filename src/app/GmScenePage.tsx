@@ -18,7 +18,7 @@ import { RaisedTile, RaisedTilePlaceholder, RaisedTiles } from '../ui/RaisedTile
 import { ElectCaller, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
-import { tileIds } from './EncounterTiles.tsx';
+import { encountersWaiting } from './EncounterStage.tsx';
 import { PlaceNotesSheet } from './GmNotes.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import { GmNoticeTiles, useGmNoticeShows } from './gmNotices.tsx';
@@ -105,9 +105,9 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, on
   const [sheet, setSheet] = useState<'elect' | 'notes' | null>(null);
   const refusal = usePartRefusal();
   const light = useSceneLight()?.groups.some((g) => g.group === group) ?? false;
-  // Read, never claimed: `EncounterTiles` is the one that holds the cards.
+  // Read, never claimed: `EncounterStage` is the one that holds the panels.
   const waiting = useWaitingPopUps();
-  const encounterStands = !!waiting && tileIds(waiting.all, waiting.popup).length > 0;
+  const encounterStands = !!waiting && encountersWaiting(waiting.all).length > 0;
   // One glow at a time: the notice's (97-G39).
   const noticeShows = useGmNoticeShows();
   const { people, caller, onChanged } = callerNow;

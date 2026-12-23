@@ -10,7 +10,8 @@
 // or entry named "Equipment" or "Encumbrance", and its optional rule on the encumbrance topic, stand in for the marks.
 //
 // The adventuring chapter (PF7; spec scene-build, SB8 and SB17, "Adventure"; #1742): the same reading of the other mark,
-// `rulesFor: "adventuring"`, for the rule reader. It has no stand-in: with no mark there is no chapter.
+// `rulesFor: "adventuring"`, for the rule reader. It has no stand-in: with no mark there is no chapter, but for the parts of
+// a pack's `pursuit`, which need no mark (#1679).
 //
 // The equipment lists: every item of the packs given, by type in the setting's `itemCategories` order and names (as the
 // GM reference's Equipment panel reads them, `itemCategoriesOf`, `byItemCategory`), each type with the columns its
@@ -50,8 +51,10 @@ export interface ChapterSection {
   title: string;
   /** The heading of the pack's chapter it stands in, else its part's name; null where the pack names neither. */
   chapter: string | null;
-  /** A panel the pack keeps for the GM (`gmOnly: true`); the database keeps it from players too (hard rule 5). */
+  /** A panel the pack keeps for the GM (`gmOnly: true`): players never read it, and the database never sends it (hard rule 5). */
   gmOnly: boolean;
+  /** Not drawn in a player's reader, though their device has the words (Pursuit, below). */
+  leftOut?: true;
   entries: ChapterEntry[];
   /** The rule's actions (ruleActions.ts), the panel's own and then its entries', in the pack's order; left out with none. */
   actions?: RuleAction[];
@@ -204,13 +207,30 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
   return sections;
 }
 
+/**
+ * The book's ways to run from an encounter (07 `pursuit.parts`; #1943, #1679), one section: each part's words under its
+ * heading, then its chance table (`tableId`; an id that names no table draws nothing). No field of the parts says that
+ * players may read them, so a player's reader leaves the section out. That is no secret kept: a player's device gets the
+ * rules set whole, its pursuit too.
+ */
+function pursuitSection(entries: readonly ListEntry[]): ChapterSection[] {
+  return entries.flatMap((rules) => {
+    const pursuit = rules.kind === 'rulesSet' && isRecord(rules.data.pursuit) ? rules.data.pursuit : null;
+    const parts = pursuit && Array.isArray(pursuit.parts) ? pursuit.parts.filter(isRecord) : [];
+    const key = `${rules.packEntryId}:pursuit`;
+    const said = parts.flatMap((part, i) => entryOf(`${key}:${i}`, words(part.heading) || null, part.text, pursuit?.source, part.tableId) ?? []);
+    return said.length > 0 ? [{ key, title: 'Pursuit', chapter: null, gmOnly: false, leftOut: true, entries: said }] : [];
+  });
+}
+
 type EntriesOf = (packId: string) => readonly ListEntry[];
 
 /** Every attached pack's rules of one mark, the setting's first, then the others in the order given; a pack with none is left out. */
 function chapterOfMark(sources: readonly RuleSource[], mark: RulesFor, entriesOf: EntriesOf = (packId) => sources.find((s) => s.packId === packId)?.supplement?.entries ?? []): ChapterPack[] {
   const ordered = [...sources.filter((s) => isSetting(s)), ...sources.filter((s) => !isSetting(s))];
   return ordered.flatMap((source): ChapterPack[] => {
-    const sections = packSections(sources, source, entriesOf(source.packId), mark);
+    const entries = entriesOf(source.packId);
+    const sections = [...packSections(sources, source, entries, mark), ...(mark === 'adventuring' ? pursuitSection(entries) : [])];
     return sections.length > 0 ? [{ packId: source.packId, name: source.name, setting: isSetting(source), sections }] : [];
   });
 }
@@ -221,7 +241,7 @@ function chapterOfMark(sources: readonly RuleSource[], mark: RulesFor, entriesOf
  */
 export const equipmentChapter = (sources: readonly RuleSource[], entriesOf?: EntriesOf): ChapterPack[] => chapterOfMark(sources, 'gear', entriesOf);
 
-/** The adventuring chapter (97-P12, 97-G69), read as the equipment chapter is. */
+/** The adventuring chapter (97-P12, 97-G69), read as the equipment chapter is; the pack's rules on a pursuit stand last (`pursuitSection`). */
 export const adventuringChapter = (sources: readonly RuleSource[], entriesOf?: EntriesOf): ChapterPack[] => chapterOfMark(sources, 'adventuring', entriesOf);
 
 /** One item of a list: its pack, and its value in each of its type's columns ('' where it has none). */
