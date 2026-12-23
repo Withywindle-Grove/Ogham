@@ -318,6 +318,27 @@ describe('the setting in play: the rules sets (#936)', () => {
       tiny: ['relic'],
     });
   });
+
+  // Purpose: a rules set an option switches off doesn't hide a lower pack's set of the same id (#1971): with the option off
+  // the lower one's rules count, as with the higher pack's set gone; with it on, the higher one stands in its place alone.
+  // The one switched off is still listed by pack, marked. A lower copy its own option switches off counts no more than it.
+  it('reads a lower pack’s rules set of the same id when an option switches the higher one off', () => {
+    const lower = (data: Record<string, unknown> = {}) =>
+      entry('fen-rules', 'rulesSet', 'core', 'Fen core', { ...data, magicItems: { charges: { hidden: true } }, itemCategories: [{ id: 'relic', name: 'Relics', order: 1 }] });
+    const upper = entry('moss-notes', 'rulesSet', 'core', 'Moss core', { option: 'moss-steps=on', itemCategories: [{ id: 'charm', name: 'Charms', order: 2 }] });
+    const setting = (choice: string, sets: CampaignEntry[]) =>
+      settingInPlay(
+        [link('fen-rules', 'Fen Rules', 1, { kind: 'setting' }), link('moss-notes', 'Moss Notes', 1, { optionChoices: { 'moss-steps': choice } })],
+        [entry('moss-notes', 'option', 'moss-steps', 'Moss steps', onOff('off')), ...sets],
+        null,
+      );
+    const answers = (s: ReturnType<typeof setting>) => ({ sets: s.rulesSets, charges: s.charges.hidden, categories: [...s.itemCategories.keys()] });
+    expect(answers(setting('off', [lower(), upper]))).toEqual(answers(setting('off', [lower()])));
+    expect(answers(setting('off', [lower(), upper]))).toMatchObject({ charges: true, categories: ['relic'] });
+    expect(setting('off', [lower(), upper]).rulesSetsByPack?.map((s) => [s.packId, !!s.optionOff])).toEqual([['row-fen-rules', false], ['row-moss-notes', true]]);
+    expect(answers(setting('on', [lower(), upper]))).toMatchObject({ charges: false, categories: ['charm'] });
+    expect(setting('off', [lower({ option: 'moss-steps=on' }), upper]).rulesSets).toEqual([]);
+  });
 });
 
 describe('the setting in play: the rule sources', () => {

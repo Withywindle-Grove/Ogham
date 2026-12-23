@@ -1,10 +1,11 @@
 // #1994: a rules set an optional rule switches off supplies nothing in the database, as in the app (#936, #1971)
 // (supabase/migrations/20261226000000_fix_1994_rules_set_option_off.sql). TEST project or a local stack; invented content.
-//   Purpose: with its option off, a rules set gives no load level, no hidden charges, no category word, no Down mark and
-//   no level gate, and is not among the campaign's rules sets; with it on, it gives them all. The option's default counts
-//   when no choice is stored, the older `onlyWithOption` and a list of options are read too, and a set whose option the
-//   database can't tell stays in force, but for its level gates, which then hold nothing (a level the app offers is never
-//   refused). The app and the database then say the same: the charges on what a player adds, the level gate and the Down
+//   Purpose: with its option off, a rules set gives no load level, no hidden charges, no category word, no Down mark, no
+//   level gate, no open alignments and no score, and is not among the campaign's rules sets; with it on, it gives them all.
+//   The option's default counts when no choice is stored, the older `onlyWithOption` and a list of options are read too,
+//   and an option that names none switches nothing off. A set whose option the database can't tell stays in force, but for
+//   its level gates, which then hold nothing (a level the app offers is never refused), and the alignments, which it does
+//   not open over a lower pack that keeps them to their owners (hard rule 5). The app and the database then say the same: the charges on what a player adds, the level gate and the Down
 //   mark, with the option off and on.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { forgetCampaignSetting, loadCampaignSetting } from '../../src/app/campaignSetting.ts';
@@ -38,6 +39,8 @@ async function gate(gated: Record<string, unknown>, choices: Record<string, stri
     itemCategories: [{ id: 'wand', name: 'Wands', singular: 'Moss rod' }],
     death: { at: -5 },
     levelUp: { gates: [{ kind: 'time' }] },
+    alignmentVisibility: 'all',
+    abilities: ['MOSS'],
   });
   must(await world.admin.from('campaign_packs').update({ option_choices: choices }).eq('campaign_id', world.campaignId).eq('pack_id', upper).select('id'));
 }
@@ -53,23 +56,33 @@ function read(): Record<string, unknown> {
        'hidden', private.charges_hidden_for(${c}, 'wand', '{}'::jsonb),
        'word', private.category_singular(${c}, 'wand'),
        'down', private.down_at(${c}),
+       'alignments', private.alignment_visible_to_all(${c}),
+       'scores', private.score_keys(${c}) && array['MOSS'],
        'levels', (select private.level_needs_met(a, 0, 2) from public.actors a where a.id = '${world.wrenId}')) as found`,
   );
   return (JSON.parse(out) as { found: Record<string, unknown> }[])[0]!.found;
 }
-/** `levels`: whether Wren may take a level now, in an adventure (the upper pack's gate asks for downtime). */
-const OFF = { sets: ['fen-rules'], level: 'Fenbound', hidden: false, word: 'Wand of the fen', down: null, levels: true };
-const ON = { sets: ['fen-rules', 'moss-rules'], level: 'Mossbound', hidden: true, word: 'Moss rod', down: -5, levels: false };
+/**
+ * `levels`: whether Wren may take a level now, in an adventure (the upper pack's gate asks for downtime). `alignments`:
+ * whether every member reads a character's alignment (the lower pack keeps it to its owner). `scores`: whether the upper
+ * pack's own score is one a player can't change alone.
+ */
+const OFF = { sets: ['fen-rules'], level: 'Fenbound', hidden: false, word: 'Wand of the fen', down: null, alignments: false, scores: false, levels: true };
+const ON = { sets: ['fen-rules', 'moss-rules'], level: 'Mossbound', hidden: true, word: 'Moss rod', down: -5, alignments: true, scores: true, levels: false };
+/** An option the database can't tell: the set stays, but its level gates hold nothing and it opens no alignment. */
+const UNSURE = { ...ON, levels: true, alignments: false };
 
 beforeAll(async () => {
   world = await buildWorld();
   must(await world.admin.from('campaigns').update({ mode: 'adventure' }).eq('id', world.campaignId).select('id'));
   lower = await makePack('Fen sample', 901);
   upper = await makePack('Moss sample', 902);
-  await entry(lower, 'rulesSet', 'fen-rules', { encumbrance: levels('Fenbound'), itemCategories: [{ id: 'wand', name: 'Wands', singular: 'Wand of the fen' }] });
+  await entry(lower, 'rulesSet', 'fen-rules', { encumbrance: levels('Fenbound'), itemCategories: [{ id: 'wand', name: 'Wands', singular: 'Wand of the fen' }], alignmentVisibility: 'owner', abilities: ['FEN'] });
   const choices = [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }];
   await entry(upper, 'option', 'moss', { default: 'off', choices });
   await entry(upper, 'option', 'reeds', { default: 'on', choices });
+  await entry(upper, 'option', 'twin', { default: 'off', choices });
+  await entry(lower, 'option', 'twin', { default: 'off', choices });
   await entry(upper, 'option', 'moss-more', { default: 'off', choices, requires: { moss: 'on' } });
 }, 300_000);
 
@@ -102,13 +115,26 @@ describe("a rules set's own option", () => {
     expect(read()).toEqual(ON);
   });
 
-  it('keeps a set with no option, or with one the database can’t tell', async () => {
-    await gate({});
-    expect(read()).toEqual(ON);
-    await gate({ option: ' ' });
-    expect(read()).toEqual(ON);
+  it('keeps a set whose option names none, as the app reads it', async () => {
+    for (const option of [undefined, ' ', ',', '=on', ':moss', [','], 7, null]) {
+      await gate({ option });
+      expect(read(), JSON.stringify(option)).toEqual(ON);
+      forgetCampaignSetting();
+      const setting = await loadCampaignSetting(world.gm.db as unknown as Db, world.gm.id, world.campaignId);
+      expect(setting!.charges.hidden, JSON.stringify(option)).toBe(true);
+    }
+    // A piece that names none counts for nothing beside one that does.
+    await gate({ option: ',moss' });
+    expect(read()).toEqual(OFF);
+  });
+
+  it('keeps a set whose option it can’t tell: an add-on’s, another pack’s, or an id two packs have', async () => {
     await gate({ option: 'moss-more' });
-    expect(read()).toEqual({ ...ON, levels: true });
+    expect(read()).toEqual(UNSURE);
+    await gate({ option: 'fen-pack:moss=on' });
+    expect(read()).toEqual(UNSURE);
+    await gate({ option: 'twin' });
+    expect(read()).toEqual(UNSURE);
   });
 });
 

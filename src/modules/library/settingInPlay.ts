@@ -245,11 +245,17 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     }),
   );
   const rulesOf = (e: CampaignEntry) => rulesBySet.get(ownKey(e)) ?? {};
-  const sets = bottomUp.flatMap((pack) =>
-    resolved
-      .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e))
-      .map((e) => ({ pack, optionOff: e.optionOff, rules: rulesOf(e) })),
-  );
+  // One an option switches off doesn't hide another pack's rules set of the same id: the highest of those in force counts
+  // in its place, as if the one switched off were not there (#1971).
+  const winners = resolved.filter((e) => e.kind === 'rulesSet' && !keptOut(e));
+  const inPlaceOf = (off: ResolvedEntry): ResolvedEntry[] =>
+    order
+      .flatMap((pack) => entries.filter((e) => e.packId === pack.packId && e.packId !== off.packId && entryKey(e) === entryKey(off) && !e.removed))
+      .map((e) => inPlayOf<ResolvedEntry>({ ...e, alsoIn: [], preferred: false }))
+      .filter((e) => !e.optionOff)
+      .slice(0, 1);
+  const read = [...winners, ...winners.filter((e) => e.optionOff).flatMap(inPlaceOf)];
+  const sets = bottomUp.flatMap((pack) => read.filter((e) => e.packId === pack.packId).map((e) => ({ pack, optionOff: e.optionOff, rules: rulesOf(e) })));
   // One an option switches off says nothing: no rule below reads it (#936, #1971).
   const inForce = sets.filter((s) => !s.optionOff).map((s) => s.rules);
   // The burden reads every pack's rules set, a copy another pack's rules set of the same id hides in the stack too

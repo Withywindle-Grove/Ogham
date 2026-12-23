@@ -60,19 +60,24 @@ function campaignCategories(tables: ItemCopyTables, campaign: unknown): Row[] {
     .flatMap((r) => (isObject(r.data) && Array.isArray(r.data.itemCategories) ? (r.data.itemCategories as unknown[]).filter(isObject) : []));
 }
 
-/** The same without a rules set an option switches off (#1994): what a category's word is read from. */
-function categoriesInForce(tables: ItemCopyTables, campaign: unknown): Row[] {
+/** The campaign's rules sets no option switches off (#1994), the highest priority pack first: each with its pack and row. */
+export function setsInForce(tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'>, campaign: unknown): { packId: unknown; packEntryId: string; data: Row }[] {
   const packs = tables.campaign_packs
     .filter((cp) => cp.campaign_id === campaign)
     .sort((a, b) => Number(b.priority ?? 0) - Number(a.priority ?? 0))
     .map((cp) => ({
+      packId: cp.pack_id,
       choices: (cp.option_choices ?? {}) as Record<string, string>,
       entries: tables.library_entries
         .filter((e) => e.pack_id === cp.pack_id)
         .map((e) => ({ kind: e.kind, packEntryId: String(e.pack_entry_id), name: String(e.name ?? ''), data: isObject(e.data) ? e.data : {} }) as PackEntry),
     }));
-  return rulesSetsInForce(packs).flatMap(({ entry }) => (Array.isArray(entry.data.itemCategories) ? (entry.data.itemCategories as unknown[]).filter(isObject) : []));
+  return rulesSetsInForce(packs).map(({ pack, entry }) => ({ packId: pack.packId, packEntryId: entry.packEntryId, data: entry.data }));
 }
+
+/** The item categories of those sets: what a category's word is read from. */
+const categoriesInForce = (tables: ItemCopyTables, campaign: unknown): Row[] =>
+  setsInForce(tables, campaign).flatMap(({ data }) => (Array.isArray(data.itemCategories) ? (data.itemCategories as unknown[]).filter(isObject) : []));
 
 /** private.starts_unidentified (private.is_masked over private.unidentified_categories). */
 function startsUnidentified(whole: Row, categories: Row[]): boolean {

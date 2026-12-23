@@ -5,24 +5,26 @@
 -- name is `onlyWithOption`). The app leaves such a set out while its option is off. The database read it all the same: a
 -- new item's charges stayed hidden for its player, and the load word in the log could differ from the one on the sheet.
 -- Now each reader leaves it out: the campaign's rules sets (so a level's needs too), the load rules, the hidden charges, a
--- category's word and the Down mark. A level the app offers, its gate's set being off, is no longer refused.
+-- category's word, the Down mark, who sees an alignment and the names of the scores a player can't change alone. A level the app offers, its gate's set being off, is no longer refused.
 --   Where the database can't tell (private.option_spec_on is null: another pack's option, an add-on, an id two packs have,
 -- a choice the option doesn't list), the set stays in force, as before; but its level gates then hold nothing, since a
--- level a screen offers is never refused.
+-- level a screen offers is never refused. And one that opens every character's alignment to all counts only when it is
+-- surely on: a lower set that keeps alignments to their owners then holds (hard rule 5).
 --   private.unidentified_categories is not here: the audit's ticket for row 70 replaces it.
 -- A real setting's rules set is large (over 1 MB), and each look into the stored one unpacks it whole. So each reader
 -- unpacks it once (`offset 0` keeps that step apart), and the new look at its option costs nothing on top.
--- One new function, for the database's own use. Replaces six bodies: same signatures, volatility, security settings and
+-- One new function, for the database's own use. Replaces eight bodies: same signatures, volatility, security settings and
 -- grants. No table, column, policy or grant changes; drops, renames and deletes nothing, and writes no stored row. A load
 -- word kept from before is worked out again at the next change to what the character carries, or to the campaign's
 -- setting rules, as ever.
 
 -- Whether a rules set's own option is on in the campaign: true when it names none (the app's entryOptionSpec: `option`, a
--- text or a list of them, else `onlyWithOption`), null when the database can't tell (private.option_spec_on). A set is
+-- text or a list of them, else `onlyWithOption`; a piece with no option's id, as in "," or "=on", names none: the app's
+-- specParts), null when the database can't tell (private.option_spec_on). A set is
 -- left out only on a false.
 create function private.rules_set_option_on(campaign uuid, data jsonb) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select case when named.spec is null then true else private.option_spec_on(rules_set_option_on.campaign, named.spec) end
+  select case when parts.spec is null then true else private.option_spec_on(rules_set_option_on.campaign, parts.spec) end
   from (
     select f.place, (
       select string_agg(private.stock_trim(v.word #>> '{}'), ',' order by v.at)
@@ -32,6 +34,14 @@ language sql stable security definer set search_path = '' as $$
     ) as spec
     from (values (1, rules_set_option_on.data -> 'option'), (2, rules_set_option_on.data -> 'onlyWithOption')) f(place, value)
   ) named
+  cross join lateral (
+    select string_agg(piece, ',') as spec
+    from regexp_split_to_table(named.spec, ',') piece
+    where case when piece ~ '^[^=]*:.*='
+      then private.stock_trim(split_part(piece, ':', 1)) <> ''
+        and private.stock_trim(split_part(substr(piece, strpos(piece, ':') + 1), '=', 1)) <> ''
+      else private.stock_trim(substring(piece from '^[^=:]*')) <> '' end
+  ) parts
   order by named.spec is null, named.place
   limit 1;
 $$;
@@ -273,4 +283,49 @@ begin
   end loop;
   return true;
 end;
+$$;
+
+-- builds on: private.alignment_visible_to_all from 20261102200000_m5b_0c_creation_data.sql
+-- As there, but a rules set an option switches off is left out; one that opens alignments to all counts only when its
+-- option is surely on.
+create or replace function private.alignment_visible_to_all(campaign uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((
+    select w.data ->> 'alignmentVisibility'
+    from public.campaign_packs cp
+    join public.packs p on p.id = cp.pack_id
+    join public.library_entries e on e.pack_id = cp.pack_id and e.kind = 'rulesSet'
+    cross join lateral (select e.data || '{}'::jsonb as data offset 0) w
+    where cp.campaign_id = campaign and w.data ? 'alignmentVisibility'
+      and coalesce(private.rules_set_option_on(campaign, w.data), w.data ->> 'alignmentVisibility' = 'owner')
+    order by (p.kind = 'homebrew') desc, cp.priority desc, cp.created_at desc
+    limit 1
+  ), 'all') <> 'owner';
+$$;
+
+-- builds on: private.score_keys from 20261108210000_m5b_sheet_changes_guard.sql
+-- As there, but a rules set an option switches off is left out.
+create or replace function private.score_keys(campaign uuid) returns text[]
+language sql stable security definer set search_path = '' as $$
+  with top as (
+    select w.data -> 'abilities' as abilities
+    from public.campaign_packs cp
+    join public.packs p on p.id = cp.pack_id
+    join public.library_entries e on e.pack_id = cp.pack_id and e.kind = 'rulesSet'
+    cross join lateral (select e.data || '{}'::jsonb as data offset 0) w
+    where cp.campaign_id = campaign and jsonb_typeof(w.data -> 'abilities') = 'array' and jsonb_array_length(w.data -> 'abilities') > 0
+      and private.rules_set_option_on(campaign, w.data) is not false
+    order by (p.kind = 'homebrew') desc, cp.priority desc, cp.created_at desc
+    limit 1
+  ),
+  named as (
+    select case when jsonb_typeof(a) = 'string' then a #>> '{}' else a ->> 'key' end as key
+    from top, jsonb_array_elements(top.abilities) a
+  )
+  select coalesce(array_agg(distinct k), '{}')
+  from named, lateral (
+    values (named.key),
+      (left(trim(both '_' from regexp_replace(normalize(lower(named.key), NFKD), '[^a-z0-9]+', '_', 'g')), 36))
+  ) as v(k)
+  where named.key is not null and length(trim(named.key)) > 0 and length(k) > 0;
 $$;

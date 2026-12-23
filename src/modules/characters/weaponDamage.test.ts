@@ -81,6 +81,13 @@ describe('ruleWeaponDamage and weaponDamageRule (of-8)', () => {
     expect(weaponDamageRule([plain], [entry(plain, 'Plain rules')], {})).toEqual({ dice: 'd6', reason: 'Plain rules' });
   });
 
+  // Purpose: a rules set an option switches off is never named as the reason, though it gives the same die (#1971).
+  it('never names a rules set an option switches off', () => {
+    const plain = { id: 'plain-rules', attack: { weaponDamage: 'd6' } };
+    const off = { ...entry({ ...plain, id: 'mire-rules' }), optionOff: 'mire-blades=own' };
+    expect(weaponDamageRule([plain], [off, entry(plain, 'Plain rules')], {})).toEqual({ dice: 'd6', reason: 'Plain rules' });
+  });
+
   // Purpose: the highest rules set that names a die wins; a higher one that says nothing about it (or something that isn't words) leaves the lower one's.
   it('the highest rules set that names the die wins', () => {
     expect(ruleWeaponDamage([{ attack: { weaponDamage: 'd6' } }, { attack: { damageScore: 'MUS' } }])).toBe('d6');

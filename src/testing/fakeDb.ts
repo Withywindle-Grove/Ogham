@@ -19,7 +19,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
-import { copyItemDetails } from './fakeDb/inventory.ts';
+import { copyItemDetails, setsInForce } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
@@ -351,14 +351,16 @@ export function createFakeDb(): FakeWorld {
   const assetAt = (path: string) => tables.assets.find((a) => `${String(a.campaign_id)}/${String(a.id)}` === path);
   const isGmOf = (campaignId: unknown) =>
     tables.members.some((m) => m.campaign_id === campaignId && m.user_id === me() && m.base_role === 'gm');
-  // Like private.score_keys: the top attached rules set's abilities, each as written and as a field key.
+  // Like private.score_keys: the top attached rules set's abilities (one an option switches off left out, #1994), each as
+  // written and as a field key.
   const scoreKeysOf = (campaignId: unknown): string[] => {
+    const inForce = setsInForce(tables, campaignId);
     const sets = tables.campaign_packs
       .filter((cp) => cp.campaign_id === campaignId)
       .flatMap((cp) => {
         const pack = tables.packs.find((pk) => pk.id === cp.pack_id);
         return tables.library_entries
-          .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet' && Array.isArray((e.data as Row | null)?.abilities) && ((e.data as Row).abilities as unknown[]).length > 0)
+          .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet' && inForce.some((s) => s.packId === e.pack_id && s.packEntryId === String(e.pack_entry_id)) && Array.isArray((e.data as Row | null)?.abilities) && ((e.data as Row).abilities as unknown[]).length > 0)
           .map((e) => ({ homebrew: pack?.kind === 'homebrew' ? 1 : 0, priority: Number(cp.priority ?? 0), abilities: (e.data as Row).abilities as unknown[] }));
       })
       .sort((a, b) => b.homebrew - a.homebrew || b.priority - a.priority);
@@ -7888,13 +7890,17 @@ class Query implements PromiseLike<Result> {
     this.tables.character_alignments = [...kept, { actor_id: row.id, campaign_id: row.campaign_id, owner_user_id: owner, alignment: value, created_at: was?.created_at ?? now, updated_at: now }];
   }
 
-  /** Like private.alignment_visible_to_all: the top attached rules set that says alignmentVisibility, "all" when none does. */
+  /**
+   * Like private.alignment_visible_to_all: the top attached rules set that says alignmentVisibility, one an option
+   * switches off left out (#1994); "all" when none does.
+   */
   private alignmentVisibleToAll(campaignId: unknown): boolean {
+    const inForce = setsInForce(this.tables, campaignId);
     const links = this.tables.campaign_packs.filter((cp) => cp.campaign_id === campaignId);
     const saying = links.flatMap((cp) => {
       const pack = this.tables.packs.find((p) => p.id === cp.pack_id);
       return this.tables.library_entries
-        .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet' && e.data && typeof e.data === 'object' && 'alignmentVisibility' in (e.data as Row))
+        .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet' && inForce.some((s) => s.packId === e.pack_id && s.packEntryId === String(e.pack_entry_id)) && e.data && typeof e.data === 'object' && 'alignmentVisibility' in (e.data as Row))
         .map((e) => ({ homebrew: pack?.kind === 'homebrew' ? 1 : 0, priority: Number(cp.priority ?? 0), value: (e.data as Row).alignmentVisibility }));
     });
     saying.sort((a, b) => b.homebrew - a.homebrew || b.priority - a.priority);
@@ -8570,7 +8576,8 @@ const LOGGED = [
 
 /**
  * Like private.down_at: the HP at which the campaign's setting marks a character Down, `death.at` of the top attached
- * rules set that says it (the homebrew, then the highest priority), its options applied (private.campaign_choices,
+ * rules set that says it (the homebrew, then the highest priority; one an option switches off left out, #1994), its
+ * options applied (private.campaign_choices,
  * 20261204030000): the choice its own pack stores, read through a rename; else that of the campaign's first option with
  * the id, by entry id: the choice stored there, then its default. Null when none says.
  */
@@ -8591,11 +8598,12 @@ function downAtIn(tables: FakeWorld['tables'], campaignId: unknown): number | nu
     const extending = typeof data.extends === 'string' && data.extends.trim() !== '';
     if (!inPlay.has(key)) inPlay.set(key, extending ? undefined : (stored[key] ?? data.default));
   }
+  const inForce = setsInForce(tables, campaignId);
   const saying = links
     .flatMap(({ cp, entries, stored }) => {
       const pack = tables.packs.find((p) => p.id === cp.pack_id);
       return entries
-        .filter((e) => e.kind === 'rulesSet')
+        .filter((e) => e.kind === 'rulesSet' && inForce.some((s) => s.packId === e.pack_id && s.packEntryId === String(e.pack_entry_id)))
         .map((e) => {
           const data = { ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row) };
           let death = data.death && typeof data.death === 'object' ? (data.death as Row) : {};
