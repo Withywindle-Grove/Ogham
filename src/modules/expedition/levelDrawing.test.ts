@@ -277,7 +277,7 @@ describe('what players know in part', () => {
 
 describe('a map file’s wall inside a square', () => {
   // Purpose: a wall that runs through the middles of squares, corner to corner or straight, is in the players' drawing,
-  // whole, though no middle looks onto it from one side.
+  // whole: the squares beside it look onto it, though its own middles lie on it.
   it.each([
     ['corner to corner', [[5, 1], [1, 5]], [1, 5, 5, 1]],
     ['through the middle of a row', [[1, 3.5], [5, 3.5]], [1, 3.5, 5, 3.5]],
