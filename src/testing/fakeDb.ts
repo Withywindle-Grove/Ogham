@@ -3325,11 +3325,12 @@ export function createFakeDb(): FakeWorld {
   // mirrors: private.class_level_of from 20261226000210_audit_90_one_class_level.sql
   const classLevelOf = (hero: Row, classes: Row[], at: number): number =>
     classes.length !== 1 && typeof classes[at]!.level === 'number' ? Math.floor(Number(classes[at]!.level)) : Number(hero.level);
-  // The item's winning version in the campaign (as private.items_open_in orders them, the live copies alone: one its pack
-  // no longer has, kept marked removed (#316), is offered nowhere), its whole entry (the GM-only
+  // The item's winning version in the campaign (as the shop's readers pick it, the live copies alone: one its pack no
+  // longer has, kept marked removed (#316), is offered nowhere; with `kept`, the copies marked removed alone, which open
+  // an item only where it has no live one, as in private.items_open_in), its whole entry (the GM-only
   // part merged over the readable part), whether a shop sells it (private.for_sale), its readable part
-  // (private.visible_part) and a value's words (private.price_words: the device's priceText, still with no comma, #571).
-  function winningItem(campaign: unknown, item: string): Row | undefined {
+  // (private.visible_part) and a value's words (private.price_words, the device's priceText).
+  function winningItem(campaign: unknown, item: string, kept = false): Row | undefined {
     const attached = tables.campaign_packs.filter((cp) => cp.campaign_id === campaign);
     const rank = (e: Row): [number, number, number, string] => {
       const cp = attached.find((c) => c.pack_id === e.pack_id)!;
@@ -3338,7 +3339,7 @@ export function createFakeDb(): FakeWorld {
       return [Object.hasOwn(overrides, `item:${String(e.pack_entry_id)}`) ? 1 : 0, homebrew ? 1 : 0, Number(cp.priority ?? 0), String(e.pack_id)];
     };
     let best: Row | undefined;
-    for (const e of tables.library_entries.filter((x) => x.kind === 'item' && x.pack_entry_id === item && !x.removed && attached.some((cp) => cp.pack_id === x.pack_id))) {
+    for (const e of tables.library_entries.filter((x) => x.kind === 'item' && x.pack_entry_id === item && !!x.removed === kept && attached.some((cp) => cp.pack_id === x.pack_id))) {
       if (!best) {
         best = e;
         continue;
@@ -3363,7 +3364,7 @@ export function createFakeDb(): FakeWorld {
     value && typeof value === 'object' && !Array.isArray(value)
       ? Object.entries(value as Row)
           .filter(([, amount]) => typeof amount === 'number')
-          .map(([coin, amount]) => `${String(amount)} ${coin}`)
+          .map(([coin, amount]) => `${Number.isInteger(amount) && Number(amount) >= 0 ? Number(amount).toLocaleString('en') : String(amount)} ${coin}`)
           .join(' ')
       : '';
   // Like private.starts_unidentified (k22): a curse or a negative magic bonus, else the item's own startsUnidentified,
@@ -3386,7 +3387,7 @@ export function createFakeDb(): FakeWorld {
   // mirrors: private.item_open_in from 20261111190000_dec_hd2_ways_on_read.sql
   const itemOpenIn = (campaign: unknown, item: string): boolean => {
     if (tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === item)) return true;
-    const winner = winningItem(campaign, item);
+    const winner = winningItem(campaign, item) ?? winningItem(campaign, item, true);
     if (winner && entryForSale((winner.data ?? {}) as Row)) return true;
     const rows = (value: unknown): Row[] => (Array.isArray(value) ? value.filter((v): v is Row => typeof v === 'object' && v !== null) : []);
     const names = (value: unknown) => rows(value).some((v) => v.itemId === item);

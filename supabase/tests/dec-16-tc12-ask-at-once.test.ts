@@ -19,7 +19,9 @@
 //     ring) gets no price at once, even set in today: the request waits for the GM, and the stored request holds no price;
 //   * ticket #2001 (migration 20261225180000_audit_6_75_83_shop_readers.sql): a price is written only for a thing open in
 //     the campaign, or one the shop has in stock today; the answer and the price come from a live copy of the thing,
-//     never from one its pack no longer has.
+//     never from one its pack no longer has;
+//   * #571's database part (migration 20261226020210_audit_571_price_words_comma.sql): a price has a comma between
+//     thousands, as the app writes it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -70,6 +72,11 @@ const CHARM = 'tc12-under-counter-charm';
 const NET = 'tc12-cast-net';
 // In one pack, which no longer has it (#2001).
 const GONE = 'tc12-old-keg';
+// Priced in the thousands, just under them, in two coins, and at an amount that is not whole (#571's database part).
+const BARGE = 'tc12-river-barge';
+const PUNT = 'tc12-flat-punt';
+const FERRY = 'tc12-chain-ferry';
+const TOLL = 'tc12-toll-share';
 
 async function makePack(person: Person, name: string, items: Record<string, unknown>[]) {
   const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name, version: '0.1' }, items }));
@@ -90,6 +97,10 @@ beforeAll(async () => {
     { id: CHARM, name: CHARM, category: 'magic-charm', value: { herons: 30 }, forSale: true, gmOnly: ['forSale'], availability: { chance: '1-in-6' } },
     { id: NET, name: NET, category: 'gear', value: { herons: 3 }, availability: { chance: 'always' } },
     { id: GONE, name: GONE, category: 'gear', value: { herons: 5 }, availability: { chance: 'always' } },
+    { id: BARGE, name: BARGE, category: 'gear', value: { herons: 1200 }, availability: { chance: 'always' } },
+    { id: PUNT, name: PUNT, category: 'gear', value: { herons: 999 }, availability: { chance: 'always' } },
+    { id: FERRY, name: FERRY, category: 'gear', value: { bits: 40, crowns: 1234567 }, availability: { chance: 'always' } },
+    { id: TOLL, name: TOLL, category: 'gear', value: { herons: 1234.5678 }, availability: { chance: 'always' } },
   ]);
   await as(world.gm, attachPack, { campaignId: world.campaignId, packId: lowPackId });
   highPackId = await makePack(world.gm, 'TC12 higher goods', [{ id: NET, name: NET, category: 'gear', value: { herons: 1 }, availability: { chance: 'always' } }]);
@@ -219,6 +230,20 @@ describe('a price only for a thing open in the campaign, or in stock at the shop
     expect(must(await world.playerA.db.from('requests').select('prompt').eq('id', before.id).single())).toMatchObject({ prompt: { price: '' } });
     expect(await set(CHARM, 'in')).toMatchObject({ ok: true });
     expect((await ask(prompt(CHARM, ''))).answer).toEqual({ kind: 'buy', result: 'inStock', price: '30 herons', note: '' });
+  });
+});
+
+describe("a price's thousands (#571)", () => {
+  // Purpose: a price said at once has a comma between thousands, as the app writes it beside the request; one under a
+  // thousand has none, two coins keep their order and one space between them, and an amount that is not whole is said as
+  // the pack writes it.
+  it.each([
+    [TOLL, '1234.5678 herons'],
+    [BARGE, '1,200 herons'],
+    [PUNT, '999 herons'],
+    [FERRY, '40 bits 1,234,567 crowns'],
+  ])('the price of %s is said as "%s"', async (id, price) => {
+    expect((await ask(prompt(id, ''))).answer).toEqual({ kind: 'buy', result: 'inStock', price, note: '' });
   });
 });
 
