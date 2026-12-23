@@ -33,8 +33,8 @@ function repo({ loop = 'null' } = {}) {
     GH_RUNS: join(root, 'runs.json'),
   });
   mkdirSync(join(dir, 'scripts'), { recursive: true });
-  // A stand-in for `gh`: it notes the call, then answers from GH_RUNS, a list of [commit, result of its full check];
-  // with no such file it fails, as with no network.
+  // A stand-in for `gh`: it notes the call, then answers from GH_RUNS, a list of [commit, result of its full check, or of
+  // its five repeats when the third entry is 'repeats']; with no such file it fails, as with no network.
   mkdirSync(join(root, 'bin'));
   writeFileSync(
     join(root, 'bin', 'gh'),
@@ -43,11 +43,15 @@ const { appendFileSync, readFileSync } = require('node:fs');
 appendFileSync(process.env.CHECK_LOG, 'gh\\n');
 const runs = JSON.parse(readFileSync(process.env.GH_RUNS, 'utf8'));
 const path = process.argv[3];
-const jobs = ['check', 'check part static', 'check part tests 1/3', 'check part tests 2/3', 'check part tests 3/3'];
+const jobs = {
+  check: ['check', 'check part static', 'check part tests 1/3', 'check part tests 2/3', 'check part tests 3/3'],
+  repeats: ['repeat 1/5', 'repeat 2/5', 'repeat 3/5', 'repeat 4/5', 'repeat 5/5'],
+};
 const run = /runs\\/(\\d+)\\/jobs/.exec(path);
+const [, workflow] = /workflows\\/(\\w+)\\.yml/.exec(path) ?? [];
 console.log(JSON.stringify(run
-  ? { jobs: jobs.map((name) => ({ name, status: 'completed', conclusion: runs[run[1]][1] })) }
-  : { workflow_runs: runs.map(([head_sha], id) => ({ id, head_sha, event: 'workflow_dispatch', status: 'completed' })) }));
+  ? { jobs: jobs[runs[run[1]][2] ?? 'check'].map((name) => ({ name, status: 'completed', conclusion: runs[run[1]][1] })) }
+  : { workflow_runs: runs.flatMap(([head_sha, , of = 'check'], id) => (of === workflow ? [{ id, head_sha, event: 'workflow_dispatch', status: 'completed' }] : [])) }));
 `,
   );
   chmodSync(join(root, 'bin', 'gh'), 0o755);
@@ -56,6 +60,9 @@ console.log(JSON.stringify(run
   cpSync(here('../.githooks'), join(dir, '.githooks'), { recursive: true });
   for (const hook of ['pre-commit', 'pre-merge-commit', 'commit-msg']) chmodSync(join(dir, '.githooks', hook), 0o755);
   cpSync(here('./checked-tree.mjs'), join(dir, 'scripts', 'checked-tree.mjs'));
+  // The Scene's switch is on in it, whatever the real one says.
+  const repeatsOn = readFileSync(here('./github-repeats.mjs'), 'utf8').replace(/export const REPEATS_LOOP = [^;]+;/, "export const REPEATS_LOOP = 'scene-build';");
+  writeFileSync(join(dir, 'scripts', 'github-repeats.mjs'), repeatsOn);
   // The repository's own .gitignore: what it leaves untracked decides whether a commit gets its trailer.
   cpSync(here('../.gitignore'), join(dir, '.gitignore'));
   for (const name of ['check-names.mjs', 'guard-fix-commit.mjs']) writeFileSync(join(dir, 'scripts', name), '');
@@ -91,7 +98,7 @@ console.log(JSON.stringify(run
   const trailer = (ref) => git('log', '-1', '--format=%(trailers:key=Checked-tree,valueonly)', ref).trim();
   // Runs git and returns its exit code, for a step expected to fail.
   const status = (...args) => spawnSync('git', args, { cwd: dir, env, encoding: 'utf8' }).status;
-  /** Sets what GitHub answers: a list of [commit, result of its full check]. */
+  /** Sets what GitHub answers: a list of [commit, result], each with 'repeats' after it for the five repeats. */
   const onGitHub = (...runs) => writeFileSync(env.GH_RUNS, JSON.stringify(runs));
   return { git, run, status, write, checks, repeats, repeatArgs, migrationChecks, trailer, count, onGitHub };
 }
@@ -365,6 +372,136 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     git('commit', '-qm', 'b');
     run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
     expect([checks(), count('gh')]).toEqual([3, 0]);
+  });
+
+  /** scene-build moved on, with a ticket branch `scene-7-lamp` cut before that; both checked. */
+  function scene() {
+    const ctx = repo();
+    const { git, write } = ctx;
+    const commit = (name) => {
+      write(name, name);
+      git('add', name);
+      git('commit', '-qm', name);
+    };
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('checkout', '-qb', 'scene-build');
+    git('checkout', '-qb', 'scene-7-lamp');
+    commit('a.txt');
+    git('checkout', '-q', 'scene-build');
+    commit('b.txt');
+    return { ...ctx, commit, start: git('rev-parse', 'HEAD') };
+  }
+
+  // Purpose: on the Scene (#1913) a cloud ticket branch takes scene-build's tip in with the full check and no repeat, and
+  // says the five are owed; the merge into scene-build then goes without repeats only when that exact commit has its
+  // five green runs on GitHub. With no answer, no run, a red run, another commit's run or only a green full check, the
+  // related tests run 5 times here.
+  it("leaves a Scene ticket's repeats to GitHub, and asks for them at scene-build", () => {
+    const { git, run, checks, repeats, repeatArgs, onGitHub, start } = scene();
+    git('checkout', '-q', 'scene-7-lamp');
+    const taken = run({}, 'merge', '--no-ff', '-m', 'take the tip in', 'scene-build');
+    expect(taken).toMatch(/five repeat runs of this merge are owed/);
+    expect([checks(), repeats()]).toEqual([3, 0]);
+    const tip = git('rev-parse', 'HEAD');
+    const merge = () => {
+      git('checkout', '-q', 'scene-build');
+      git('reset', '-q', '--hard', start);
+      const before = repeats();
+      const out = run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-7-lamp');
+      expect(out).toMatch(/Full check skipped/);
+      return { out, args: repeats() > before ? repeatArgs() : 'none' };
+    };
+    expect(merge().args, 'GitHub gives no answer').toBe('--related --staged');
+    for (const [why, ...runs] of [
+      ['no run'],
+      ['a red run', [tip, 'failure', 'repeats']],
+      ['a cancelled run', [tip, 'cancelled', 'repeats']],
+      ['a run on another commit', [start, 'success', 'repeats']],
+      ['a green full check only', [tip, 'success']],
+    ]) {
+      onGitHub(...runs);
+      expect(merge().args, why).toBe('--related --staged');
+    }
+    onGitHub([tip, 'success', 'repeats']);
+    const proved = merge();
+    expect(proved.args).toBe('none');
+    expect(proved.out).toMatch(/Repeat runs skipped/);
+    expect(checks()).toBe(3);
+  });
+
+  // Purpose: five green runs on the ticket do not vouch for a new tree: scene-build moved on again, so the full check
+  // and the related tests run here.
+  it('repeats the related tests on a new tree in scene-build, whatever GitHub says', () => {
+    const { git, run, checks, repeatArgs, onGitHub } = scene();
+    onGitHub([git('rev-parse', 'scene-7-lamp'), 'success', 'repeats']);
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-7-lamp');
+    expect([checks(), repeatArgs()]).toEqual([3, '--related --staged']);
+  });
+
+  // Purpose: a ticket whose merges were repeated on the spot (on the PC, or a branch of another name in the cloud) owes
+  // nothing, so it goes in as before, its changed test files alone repeated, and GitHub is not asked.
+  it.each([
+    ['on the PC', 'scene-7-lamp', { CLAUDE_CODE_REMOTE: '' }],
+    ['on a fix branch', 'fix-lamp', {}],
+  ])('asks nothing more of a ticket that repeated its merge %s', (_, branch, env) => {
+    const { git, run, count, repeats, repeatArgs } = scene();
+    git('checkout', '-q', '-B', branch, 'scene-7-lamp');
+    run(env, 'merge', '--no-ff', '-m', 'take the tip in', 'scene-build');
+    expect([repeats(), repeatArgs()]).toEqual([1, '--related --staged']);
+    git('checkout', '-q', 'scene-build');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', branch);
+    expect([repeats(), repeatArgs(), count('gh')]).toEqual([2, '--staged', 0]);
+  });
+
+  // Purpose: one settled merge does not settle another: a ticket that took scene-build's tip in, and then main, still
+  // owes the runs of the first merge.
+  it('still asks for the runs of an earlier merge after a settled one', () => {
+    const { git, run, commit, repeats, repeatArgs } = scene();
+    git('checkout', '-q', 'scene-7-lamp');
+    run({}, 'merge', '--no-ff', '-m', 'take the tip in', 'scene-build');
+    git('checkout', '-q', '-b', 'elsewhere', 'origin/main');
+    commit('d.txt');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('checkout', '-q', 'scene-7-lamp');
+    run({}, 'merge', '--no-ff', '-m', 'take main in', 'origin/main');
+    expect(git('log', '-1', '--format=%(trailers:key=Repeats-settled,valueonly)')).toBe(git('rev-parse', 'HEAD^{tree}'));
+    expect(repeats()).toBe(0);
+    git('checkout', '-q', 'scene-build');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-7-lamp');
+    expect(repeatArgs()).toBe('--related --staged');
+  });
+
+  // Purpose: only the hooks can mark a merge as owing no repeats. A mark typed by hand, on the merge or as it is
+  // amended, does not count, and neither does the commit it took in having reached main since.
+  it('never takes a merge that owes its repeats for a settled one', () => {
+    const { git, run, repeatArgs } = scene();
+    const settled = (ref) => git('log', '-1', '--format=%(trailers:key=Repeats-settled,valueonly)', ref);
+    git('checkout', '-q', 'scene-7-lamp');
+    run({}, 'merge', '--no-ff', '-m', `take the tip in\n\nRepeats-settled: ${git('merge-tree', '--write-tree', 'HEAD', 'scene-build')}`, 'scene-build');
+    expect(settled('HEAD')).toBe('');
+    run({}, 'commit', '--amend', '-qm', `take the tip in\n\nRepeats-settled: ${git('rev-parse', 'HEAD^{tree}')}`);
+    expect(settled('HEAD')).toBe('');
+    git('update-ref', 'refs/remotes/origin/main', 'scene-build');
+    git('checkout', '-q', 'scene-build');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-7-lamp');
+    expect(repeatArgs()).toBe('--related --staged');
+    expect(settled('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
+  });
+
+  // Purpose: a ticket with no merge but one of main owes no repeats, so it goes in as before too.
+  it('asks nothing more of a ticket that took only main in', () => {
+    const { git, run, commit, repeats, repeatArgs } = scene();
+    git('checkout', '-q', '-b', 'scene-8-rope', 'scene-build');
+    commit('c.txt');
+    git('checkout', '-q', '-b', 'elsewhere', 'origin/main');
+    commit('d.txt');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('checkout', '-q', 'scene-8-rope');
+    run({}, 'merge', '--no-ff', '-m', 'take main in', 'origin/main');
+    expect(repeats()).toBe(0);
+    git('checkout', '-q', 'scene-build');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'scene-8-rope');
+    expect([repeats(), repeatArgs()]).toEqual([1, '--staged']);
   });
 
   it('reads the message and the untracked files as described', () => {
