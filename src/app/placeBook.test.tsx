@@ -291,8 +291,8 @@ describe('a box’s tap', () => {
     const box = await screen.findByRole('button', { name: 'Open Mother Sedge' });
     expect(moveOn().className).toContain('raised-tile--accent');
     await user.click(box);
-    const sheet = await screen.findByRole('dialog', { name: '4. The Eel Shed: Mother Sedge' });
-    expect(within(sheet).getByText('Iron key')).toBeTruthy();
+    const sheet = await screen.findByRole('dialog', { name: 'Mother Sedge' });
+    expect(await within(sheet).findByText('Iron key')).toBeTruthy();
     expect(moveOn().className).not.toContain('raised-tile--accent');
     await user.click(within(sheet).getByRole('button', { name: /Close/ }));
     expect(moveOn().className).toContain('raised-tile--accent');

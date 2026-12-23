@@ -134,7 +134,7 @@ export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: Name
 type Open = { piece: Piece; item?: string; give?: string; send?: string } | null;
 
 /** The icon before a treasure (97-G28): coin, a weapon, a light, a one-off, else a thing of the pack. */
-function treasureIcon(stack: TreasureStack, entry: CampaignEntry | undefined): TreasureInfo['icon'] {
+export function treasureIcon(stack: Pick<TreasureStack, 'kind'>, entry: CampaignEntry | undefined): TreasureInfo['icon'] {
   if (stack.kind !== 'thing') return 'two-coins';
   if (!entry) return 'gem';
   const category = String(entry.data.category ?? '');

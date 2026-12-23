@@ -81,7 +81,7 @@ const named = <E extends Entry>(entries: readonly E[], kind: string, id: string)
   ) ?? null;
 
 /** A stat block's count at the place: its `contents` line's `count` (07 §2), else 1. */
-function countAt(place: Record<string, unknown>, statBlockId: string): string {
+export function countAt(place: Record<string, unknown>, statBlockId: string): string {
   const line = list(place.contents).find((c) => isObject(c) && isWords(c.statBlockId) && c.statBlockId.trim() === statBlockId);
   const count = isObject(line) ? line.count : undefined;
   return isWords(count) ? count.trim() : typeof count === 'number' && Number.isFinite(count) ? String(count) : '1';

@@ -111,6 +111,35 @@
   align-self: center;
 }
 
+/* A picture shown to the group (97-P21): the whole picture, as wide as the tile or as tall as most of the screen, and the
+   tile is its tap. Its room is kept while it loads. */
+.notice-tile.notice-tile--picture {
+  align-items: center;
+  inline-size: 100%;
+  padding: var(--space-2);
+  border: 0;
+  cursor: pointer;
+}
+
+.notice-picture {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 60vh;
+  border-radius: var(--radius-card);
+}
+
+.notice-picture--loading {
+  inline-size: 100%;
+  aspect-ratio: 2;
+  background: var(--tint);
+}
+
+.notice-tile--failed {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
 /* A row's origin in the menu: a line each, as on the tile. */
 .notifications__origin {
   display: block;

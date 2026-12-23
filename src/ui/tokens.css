@@ -45,6 +45,8 @@
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
   --scrim: rgb(0 0 0 / 35%);
   --fog: #3b332b; /* the players' map's fog (82-2 P, 82-6; #959): the same in light and dark, it is painted on the map's picture */
+  --on-picture: #ffffff; /* the eye on a creature's picture (97-G32; #1673), with its dark halo: the same in light and dark, it stands on the picture */
+  --halo-picture: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 1px 3px rgb(0 0 0 / 70%));
   /* a level the app draws (crosshatch-maps CM2, #1861; page 98): the GM's ground is light, the players' dark in both themes */
   --map-ground: #f3ecdf;
   --map-hatch: #8b8172;
