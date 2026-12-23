@@ -22,9 +22,14 @@
 --   5. public.set_level_group_view(grid, party_group, asset, as_of) (map.setView, a group's first copy) asks the same and
 --      shows the copy itself; a group that has a copy already is refused the same way (its next one is a send).
 --   6. A copy that a newer one took the place of is deleted, row and file (Francis, 2026-12-23; hard rule 4's list, 15):
---      private.replaced_copies names it at the send, and public.delete_replaced_copies deletes only a copy named there,
+--      private.replaced_copies names it at the send, and public.delete_spare_copies deletes only a copy named there,
 --      held back, tied to no level and whose file is gone (the device removes the file first, through Storage). So the
 --      copy players have, a copy still tied and the GM's own map can never be deleted by it. Unlogged, as a send is.
+--   7. A copy made for players and never shown to them (a send refused, or one that failed) is deleted the same way
+--      (Francis, 2026-12-23; hard rule 4's list, 15). private.unshown_copies names each copy from its making, and a
+--      trigger takes it off the moment it is shown, whatever shows it. So one shown once and then taken back is not in
+--      it, nor a copy of before this migration, of which nobody can say it. Named at a send, once an hour old: a
+--      younger one may still be on its way.
 -- The two functions of before go: an app of before is refused, and players keep the copy they have, or none.
 -- builds on: private.hide_level_copies from 20261218110000_ho2_dm_copy_per_group.sql
 -- builds on: public.set_level_group_view from 20261218110000_ho2_dm_copy_per_group.sql
@@ -32,9 +37,9 @@
 -- builds on: private.can_write_file from 20261022190000_m3_review_fixes.sql
 -- The log_change trigger of level_grid_views as in 20261218110000_ho2_dm_copy_per_group.sql (dropped and made again at
 -- once, with a `when`, as HO-1 did for the assets).
--- What it changes, plainly. Adds two private tables, six functions, one trigger and two policies; replaces two
+-- What it changes, plainly. Adds three private tables, seven functions, two triggers and two policies; replaces two
 -- functions; drops two functions and makes them again with more arguments; makes one trigger again. Drops, renames and
--- deletes no data by itself; changes no existing row. From then on a replaced copy is deleted, as 6 says.
+-- deletes no data by itself; changes no existing row. From then on a copy is deleted as 6 and 7 say.
 
 -- 1. The take-backs counted ------------------------------------------------------------------------------------------
 
@@ -94,6 +99,26 @@ create table private.replaced_copies (
 alter table private.replaced_copies enable row level security;
 revoke all on private.replaced_copies from public, anon, authenticated;
 
+-- The copies made for players and never shown, until they are shown or deleted (7). Written by public.start_level_copy
+-- alone; whatever shows a copy takes it off, by the trigger, so no function that shows one can forget to.
+create table private.unshown_copies (
+  asset_id uuid primary key references public.assets (id) on delete cascade,
+  made_at timestamptz not null default now()
+);
+alter table private.unshown_copies enable row level security;
+revoke all on private.unshown_copies from public, anon, authenticated;
+
+create function private.copy_was_shown() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from private.unshown_copies u where u.asset_id = new.id;
+  return null;
+end;
+$$;
+revoke execute on function private.copy_was_shown() from public, anon, authenticated;
+create trigger copy_was_shown after update on public.assets
+  for each row when (new.kind = 'mapView' and new.visibility <> 'gm') execute function private.copy_was_shown();
+
 -- 2. What a device paints from, "as of" ------------------------------------------------------------------------------
 
 create function public.level_take_backs(campaign uuid) returns table (grid_id uuid, take_backs bigint)
@@ -140,6 +165,7 @@ begin
   values (standing.campaign_id, 'mapView', left(coalesce(start_level_copy.copy_name, ''), 200), 'gm')
   returning id into made;
   perform set_config('grimoire.copy_quiet', '', true);
+  insert into private.unshown_copies (asset_id) values (made);
   return made;
 end;
 $$;
@@ -196,7 +222,8 @@ create trigger log_change after insert or update on public.level_grid_views
   execute function private.log_change();
 
 drop function public.send_level_view(uuid, uuid);
--- Gives back the campaign's replaced copies still to delete (the one just replaced, and any an earlier device left).
+-- Gives back the campaign's copies still to delete: the one just replaced, any an earlier device left, and those an
+-- hour old that were never shown (7).
 create function public.send_level_view(grid uuid, replaces uuid, asset uuid, as_of bigint) returns uuid[]
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -232,8 +259,12 @@ begin
   perform set_config('grimoire.copy_quiet', '', true);
   insert into private.replaced_copies (asset_id) values (send_level_view.replaces) on conflict (asset_id) do nothing;
   return array(
-    select r.asset_id from private.replaced_copies r join public.assets a on a.id = r.asset_id
+    select a.id from public.assets a
     where a.campaign_id = standing.campaign_id
+      and (
+        exists (select 1 from private.replaced_copies r where r.asset_id = a.id)
+        or exists (select 1 from private.unshown_copies u where u.asset_id = a.id and u.made_at < now() - interval '1 hour')
+      )
     order by a.created_at, a.id
     limit 50
   );
@@ -324,23 +355,26 @@ $$;
 revoke execute on function public.set_level_group_view(uuid, integer, uuid, bigint) from public, anon;
 grant execute on function public.set_level_group_view(uuid, integer, uuid, bigint) to authenticated, service_role;
 
--- 6. A replaced copy deleted -----------------------------------------------------------------------------------------
+-- 6 and 7. A replaced copy, and one never shown, deleted --------------------------------------------------------------
 
--- Of `copies`, those a newer one took the place of, once their file is gone; every other id is left alone. Gives back
--- how many went.
-create function public.delete_replaced_copies(campaign uuid, copies uuid[]) returns integer
+-- Of `copies`, those a newer one took the place of and those never shown, once their file is gone; every other id is
+-- left alone. Gives back how many went.
+create function public.delete_spare_copies(campaign uuid, copies uuid[]) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
   gone integer;
 begin
-  if (select auth.uid()) is null or not private.is_gm(delete_replaced_copies.campaign) then
+  if (select auth.uid()) is null or not private.is_gm(delete_spare_copies.campaign) then
     raise exception 'You don''t have permission to do that.' using errcode = '42501';
   end if;
   perform set_config('grimoire.copy_quiet', 'on', true);
   delete from public.assets a
-  using private.replaced_copies r
-  where r.asset_id = a.id and a.id = any (delete_replaced_copies.copies)
-    and a.campaign_id = delete_replaced_copies.campaign and a.kind = 'mapView' and a.visibility = 'gm'
+  where a.id = any (delete_spare_copies.copies)
+    and (
+      exists (select 1 from private.replaced_copies r where r.asset_id = a.id)
+      or exists (select 1 from private.unshown_copies u where u.asset_id = a.id)
+    )
+    and a.campaign_id = delete_spare_copies.campaign and a.kind = 'mapView' and a.visibility = 'gm'
     and not exists (select 1 from public.level_grid_views v where v.asset_id = a.id)
     and not exists (select 1 from public.level_grids g where g.view_asset_id = a.id)
     and not exists (select 1 from storage.objects o where o.bucket_id = 'campaign-files' and o.name = a.storage_path);
@@ -349,5 +383,5 @@ begin
   return gone;
 end;
 $$;
-revoke execute on function public.delete_replaced_copies(uuid, uuid[]) from public, anon;
-grant execute on function public.delete_replaced_copies(uuid, uuid[]) to authenticated, service_role;
+revoke execute on function public.delete_spare_copies(uuid, uuid[]) from public, anon;
+grant execute on function public.delete_spare_copies(uuid, uuid[]) to authenticated, service_role;

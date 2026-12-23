@@ -628,7 +628,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     }
   }, 20_000);
 
-  it('leaves a refused copy when the map was closed:players get no picture, and a map opened later sends a right one', async () => {
+  it('leaves a refused copy when the map was closed: players get no picture, and a map opened later sends a right one', async () => {
     // Purpose (review of #1925, finding 5; hard rule 5): the map closes while its copy is being made, and the room in it
     // is hidden again. The send is refused and not tried again; the level stays held back until a map is opened.
     world.tables.grid_reveals.push({ id: 'reveal-room', campaign_id: campaign, grid_id: 'grid-ground', label: '9. Well', squares: [[9, 5]], hidden: false, undone: false, version: 1 });

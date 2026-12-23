@@ -402,6 +402,8 @@ export function createFakeDb(): FakeWorld {
   const levelTakeBacks = new Map<string, number>();
   // Like private.replaced_copies (#1925): the copies a newer one took the place of, until they are deleted.
   const replacedCopies = new Set<string>();
+  // Like private.unshown_copies (#1925): the copies made for players and never shown to them, and when each was made.
+  const unshownCopies = new Map<string, number>();
   // Like private.painted_since_take_back: a picture painted before a take-back, or that doesn't say.
   const changedMap = { data: null, error: { message: 'That map has changed since.', code: 'GR409' } };
   const paintedBefore = (grid: unknown, asOf: unknown) => asOf !== (levelTakeBacks.get(String(grid)) ?? 0);
@@ -4551,6 +4553,7 @@ export function createFakeDb(): FakeWorld {
       if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
       const id = `asset-${crypto.randomUUID()}`;
       tables.assets.push({ id, campaign_id: level.campaign_id, kind: 'mapView', name: String(copy_name ?? '').slice(0, 200), visibility: 'gm', visible_to: [], uploaded_by: me() });
+      unshownCopies.set(id, Date.now());
       return { data: id, error: null };
     },
     // Like public.send_level_view (#1925; HO-1, HO-2): a new copy in the place of the group's copy the device knew, shown
@@ -4568,21 +4571,25 @@ export function createFakeDb(): FakeWorld {
       if (old) old.visibility = 'gm';
       live.asset_id = fresh.id;
       fresh.visibility = 'users';
+      unshownCopies.delete(String(fresh.id));
       replacedCopies.add(String(replaces));
-      return { data: [...replacedCopies].filter((id) => tables.assets.some((a) => a.id === id && a.campaign_id === level.campaign_id)), error: null };
+      // Those never shown once an hour old: a younger one may still be on its way.
+      const spare = [...replacedCopies, ...[...unshownCopies].filter(([, made]) => made < Date.now() - 3_600_000).map(([id]) => id)];
+      return { data: spare.filter((id) => tables.assets.some((a) => a.id === id && a.campaign_id === level.campaign_id)), error: null };
     },
-    // Like public.delete_replaced_copies (#1925): of these, only a copy a newer one took the place of, held back, tied to
-    // nothing and whose file is gone; unlogged.
-    delete_replaced_copies: ({ campaign, copies }) => {
+    // Like public.delete_spare_copies (#1925): of these, only a copy a newer one took the place of or one never shown, held
+    // back, tied to nothing and whose file is gone; unlogged.
+    delete_spare_copies: ({ campaign, copies }) => {
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       const gone = tables.assets.filter(
         (a) =>
-          replacedCopies.has(String(a.id)) && (copies as string[]).includes(String(a.id)) && a.campaign_id === campaign && a.kind === 'mapView' && a.visibility === 'gm' &&
+          (replacedCopies.has(String(a.id)) || unshownCopies.has(String(a.id))) && (copies as string[]).includes(String(a.id)) && a.campaign_id === campaign && a.kind === 'mapView' && a.visibility === 'gm' &&
           !hasFile(a) && !tables.level_grid_views.some((v) => v.asset_id === a.id) && !tables.level_grids.some((g) => g.view_asset_id === a.id),
       );
       for (const row of gone) {
         tables.assets.splice(tables.assets.indexOf(row), 1);
         replacedCopies.delete(String(row.id));
+        unshownCopies.delete(String(row.id));
       }
       return { data: gone.length, error: null };
     },
@@ -4607,6 +4614,7 @@ export function createFakeDb(): FakeWorld {
       const show = () => {
         const copyRow = tables.assets.find((a) => a.id === asset);
         if (copyRow) copyRow.visibility = 'users';
+        unshownCopies.delete(String(asset));
       };
       const live = tables.level_grid_views.find((v) => v.grid_id === level.id && Number(v.group_number) === group && !v.undone);
       if (!live) {

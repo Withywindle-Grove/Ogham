@@ -12,7 +12,8 @@
 //   * a late upload never lands on the file players read, and an older picture never takes a newer one's place;
 //   * a copy whose file is not there is never shown; sent again with the copy it started, the file goes up and it is;
 //   * a started copy that is shown already, or replaced since, is refused as stale, so the device reads again;
-//   * a replaced copy is deleted, row and file; the newest copy, a tied one, a loose one and the GM's map never are;
+//   * a replaced copy is deleted, row and file, and so is one never shown, once an hour old; the newest copy, a tied one,
+//     one shown once and then taken off, and the GM's map never are;
 //   * the count of take-backs is the GM's alone.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -387,7 +388,7 @@ describe('a picture painted before a take-back (#1925, hard rule 5)', () => {
   });
 });
 
-describe("a players' copy deleted when a newer one takes its place (#1925; hard rule 4's list, 15)", () => {
+describe("a players' copy deleted: replaced by a newer one, or never shown (#1925; hard rule 4's list, 15)", () => {
   it('goes, row and file, and one an earlier send left behind goes with the next', async () => {
     // Purpose: Francis's ruling of 2026-12-23: replaced copies do not pile up, and a device that stopped between the
     // send and the deletion leaves nothing for good.
@@ -406,8 +407,43 @@ describe("a players' copy deleted when a newer one takes its place (#1925; hard 
     expect([await fileOf(t, second), await fileOf(t, third), await fileOf(t, fourth)]).toEqual([null, null, 'four']);
   });
 
-  it('never the newest copy, a copy held back, a copy never shown, one whose file remains, nor the GM’s map', async () => {
-    // Purpose: the closed list allows replaced copies only: asked by name for any other, the database deletes nothing.
+  it('one never shown goes too, row and file, at a send once it is an hour old', async () => {
+    // Purpose: Francis's second ruling of 2026-12-23: a refused or failed send leaves a copy no player ever had. One
+    // younger than an hour may still be on its way from another device, so it is not named yet.
+    const t = await freshTable();
+    const first = await firstCopy(t, 'one');
+    const start = async () => must(await world.gm.db.rpc('start_level_copy', { grid: t.grid, copy_name: 'The players’ map' })) as string;
+    const [old, noFile, young] = [await start(), await start(), await start()];
+    expect((await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, old), picture('never seen'))).error).toBeNull();
+    runSql(sqlTarget(), `update private.unshown_copies set made_at = now() - interval '2 hours' where asset_id in ('${old}', '${noFile}')`);
+    const second = await ok(send(t, first, await asOf(t), 'two'));
+    expect(await rowsOf([first, old, noFile, young, second])).toEqual([young, second].sort());
+    expect([await fileOf(t, old), await fileOf(t, second)]).toEqual([null, 'two']);
+  });
+
+  it('never one that was shown once and then taken off its level', async () => {
+    // Purpose: the ruling covers a copy never shown, and no other. Shown by a send and then taken off its level, a copy is
+    // on no list: neither named at a send nor deleted when asked for by name.
+    const t = await freshTable();
+    const tied = await firstCopy(t, 'one');
+    const spare = await ok(send(t, tied, await asOf(t), 'two'));
+    await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 1, assetId: null, asOf: null }));
+    expect(await tiedNow(t.grid)).toBeNull();
+    expect(must(await world.admin.from('assets').select('visibility').eq('id', spare))).toEqual([{ visibility: 'gm' }]);
+    // On neither list, so its age never matters.
+    const lists = `select (select count(*) from private.unshown_copies where asset_id = '${spare}')::int + (select count(*) from private.replaced_copies where asset_id = '${spare}')::int as n`;
+    expect((JSON.parse(runSql(sqlTarget(), lists)) as { n: number }[])[0]!.n).toBe(0);
+    const next = await firstCopy(t, 'three');
+    const last = await ok(send(t, next, await asOf(t), 'four'));
+    // Its file gone as well, it stays when asked for by name.
+    await world.gm.db.storage.from(FILES_BUCKET).remove([assetPath(t.campaignId, spare)]);
+    expect((await world.gm.db.rpc('delete_spare_copies', { campaign: t.campaignId, copies: [spare, last, t.map] })).data).toBe(0);
+    expect(await rowsOf([spare, last, t.map])).toEqual([spare, last, t.map].sort());
+  });
+
+  it('never the newest copy, a copy held back, one whose file remains, nor the GM’s map', async () => {
+    // Purpose: the closed list allows a replaced copy and one never shown: asked by name for any other, or for one whose
+    // file is still there, the database deletes nothing.
     const t = await freshTable();
     expect((await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, t.map), picture('the whole plan'))).error).toBeNull();
     const old = await firstCopy(t, 'one');
@@ -415,8 +451,9 @@ describe("a players' copy deleted when a newer one takes its place (#1925; hard 
     expect((await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, newest), picture('two'))).error).toBeNull();
     must(await world.gm.db.rpc('send_level_view', { grid: t.grid, replaces: old, asset: newest, as_of: await asOf(t) }));
     const loose = must(await world.gm.db.rpc('start_level_copy', { grid: t.grid, copy_name: 'x' })) as string;
+    expect((await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, loose), picture('never seen'))).error).toBeNull();
     const all = [old, newest, loose, t.map];
-    const ask = async (person: Person, copies: string[]) => person.db.rpc('delete_replaced_copies', { campaign: t.campaignId, copies });
+    const ask = async (person: Person, copies: string[]) => person.db.rpc('delete_spare_copies',{ campaign: t.campaignId, copies });
     // The replaced one's file is still there, so its row stays too: no file is ever left without its row.
     expect((await ask(world.gm, all)).data).toBe(0);
     expect(await rowsOf(all)).toEqual([...all].sort());

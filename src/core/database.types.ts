@@ -7565,7 +7565,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      delete_replaced_copies: {
+      delete_spare_copies: {
         Args: { campaign: string; copies: string[] }
         Returns: number
       }
