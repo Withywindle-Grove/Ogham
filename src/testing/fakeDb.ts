@@ -6699,7 +6699,7 @@ export function createFakeDb(): FakeWorld {
    * stash in one request, every line `find.give` with one ids-only reason; the shape checked first; the purse's line
    * read by its readers alone. A row may be counted, and an animal given things (M5 of the Scene build, #1659).
    */
-  // mirrors: public.give_find from 20261223030000_m5_1659_part_of_a_stack.sql
+  // mirrors: public.give_find from 20261226010316_scene_2075_book_name.sql
   const giveFind = (args: Row, header: Tag): Result => {
     // Like the database: every character's and the stash's purse is there (the stand-in makes them on first read).
     withPurseRows();
@@ -6736,7 +6736,9 @@ export function createFakeDb(): FakeWorld {
       if (typeof t.libraryEntryId === 'string') {
         const entry = tables.library_entries.find((e) => e.id === t.libraryEntryId && e.kind === 'item');
         if (!entry || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === entry.pack_id)) return plain("That item isn't in this campaign's setting rules.");
-      } else if (typeof t.name !== 'string' || t.name.trim().length < 1 || t.name.trim().length > 200) return plain('A thing needs its words or its item.');
+      }
+      if (t.name === undefined && typeof t.libraryEntryId === 'string') continue;
+      if (typeof t.name !== 'string' || t.name.trim().length < 1 || t.name.trim().length > 200) return plain('A thing needs its words or its item.');
     }
     if (things.length === 0 && Object.keys(wanted).length === 0) return plain('Choose something to send.');
     if (Object.keys(wanted).length > 0 && tables.actors.some((a) => a.id === to && a.kind === 'animal')) return plain("An animal can't carry coin. Give it to someone else.");
@@ -6762,15 +6764,20 @@ export function createFakeDb(): FakeWorld {
     const learned: string[] = [];
     for (const t of things) {
       const entry = typeof t.libraryEntryId === 'string' ? tables.library_entries.find((e) => e.id === t.libraryEntryId) : undefined;
-      const data = (entry?.data ?? {}) as Row;
-      const line: Row = {
-        id: newId('find-line'), campaign_id: campaign, location_id: stash?.id ?? null, actor_id: to, library_entry_id: entry?.id ?? null,
-        name: entry ? String(entry.name) : String(t.name).trim(), category: entry && typeof data.category === 'string' ? data.category : '', weight_coin: entry && Number.isInteger(data.weightCoin) ? data.weightCoin : null,
-        slots: entry && Number.isInteger(data.slots) ? data.slots : null, stack: entry && Number.isInteger(data.stack) && Number(data.stack) >= 1 ? data.stack : 1, container_line_id: null, equipped: false, cost: '', notes: '',
-        item_data: entry ? data : {}, source_pack_id: entry?.pack_id ?? null, source_entry_id: entry?.pack_entry_id ?? null, charges_left: null, charges_hidden: false, charges_used: 0,
-        spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: Number(t.qty), how_got: 'found',
-        created_at: new Date().toISOString(), version: 1,
-      };
+      // private.copy_item_details, then private.keep_book_name: the name the send gives, without the item's own counting
+      // words, unless the item starts unidentified.
+      const made = copyItemDetails(
+        {
+          id: newId('find-line'), campaign_id: campaign, location_id: stash?.id ?? null, actor_id: to, library_entry_id: entry?.id ?? null,
+          name: String(t.name ?? '').trim(), category: '', weight_coin: null, slots: null, stack: 1, container_line_id: null, equipped: false, cost: '', notes: '',
+          item_data: {}, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false, charges_used: 0,
+          spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: Number(t.qty), how_got: 'found',
+          created_at: new Date().toISOString(), version: 1,
+        },
+        tables,
+      )!;
+      const facts = Object.fromEntries(Object.entries(made.item_data as Row).filter(([key]) => key !== 'unitName' && key !== 'pluralName'));
+      const line: Row = entry && typeof t.name === 'string' && made.identified !== false && t.name.trim() !== made.name ? { ...made, name: t.name.trim(), item_data: facts } : made;
       tables.inventory_lines.push(line);
       log('inventory_lines', null, structuredClone(line), tag);
       if (typeof line.source_entry_id === 'string' && learnItem(campaign, line.source_entry_id)) learned.push(line.source_entry_id);

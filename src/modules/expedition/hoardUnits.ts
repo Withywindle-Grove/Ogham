@@ -57,6 +57,12 @@ export async function loadDestroyed(db: Db, campaignId: string): Promise<Destroy
   return error ? null : data.map((row) => ({ placeId: row.place_id, key: row.row_key, ...(row.coin === null ? {} : { coin: row.coin }), qty: row.qty }));
 }
 
+/** The most letters the database takes for a thing's words. */
+const WORDS_MAX = 200;
+
+/** A thing's words as the database takes them: the book's own can be longer (#2075). */
+export const wordsThatFit = (words: string): string => words.trim().slice(0, WORDS_MAX).trim();
+
 export interface DestroyTreasureInput {
   campaignId: string;
   placeId: string;
@@ -82,7 +88,7 @@ export const destroyTreasure = defineCommand({
       the_key: units.key,
       how_many: units.qty,
       of_all: units.of,
-      thing_name: name,
+      thing_name: wordsThatFit(name),
     });
     return error ? fromError(error) : ok({ id: data.id });
   },
@@ -114,7 +120,7 @@ export const giveOutside = defineCommand({
       the_place: placeId,
       to_whom: to,
       units: units as unknown as Json,
-      thing_name: name,
+      thing_name: wordsThatFit(name),
     });
     return error ? fromError(error) : ok({ id: data.id });
   },

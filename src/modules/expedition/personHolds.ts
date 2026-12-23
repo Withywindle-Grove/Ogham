@@ -4,6 +4,7 @@
 // place (`sentHeld`, piece E; dg-12's technical pick), never stored. Pure: no database, no screen.
 import { capitalised } from '../../core/chargeUnit.ts';
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { heldKey } from './findSend.ts';
 import type { RowUnits, Take } from './hoardUnits.ts';
@@ -45,6 +46,11 @@ export interface HeldThing {
    * when the line gives a name and words; never part of a send.
    */
   magic?: { name: string; text: string; noticed: string };
+  /**
+   * The plain name the book gives a magic item, where the line has its own words (`text`): it is sent under them, and her
+   * row says them too (`name`), so the card, the Pack and the log say one name (#2075).
+   */
+  bookName?: string;
   /**
    * Her coin or a priced lump as a row of her sheet (EB4; `heldStates`): coin is sent as coin (`coins`, the setting's
    * keys only) and leaves her list once sent (sdq-1); a lump is a thing by its words (its `worth` the GM's, never sent as
@@ -212,11 +218,12 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     const qty = isObject(line) && Number.isInteger(line.qty) && (line.qty as number) >= 1 ? (line.qty as number) : 1;
     const note = isObject(line) ? text(line.note) : '';
     const magic = isObject(line) ? magicItemOf(line) : null;
+    const bookName = magic && isObject(line) ? plainLinks(text(line.text)) : '';
     // KG-6 (P-7): `units` are single pieces and win; else `qty` counts whole bundles of the item.
     const units = isObject(line) && whole(line.units) && line.units >= 1 ? line.units : null;
     const bundle = isObject(found.data) && whole(found.data.bundle) && found.data.bundle > 1 ? found.data.bundle : 1;
     const pieces = units ?? qty * bundle;
-    things.push({ key, itemId: id, name: text(found.name) || id, qty, ...(pieces !== qty ? { pieces } : {}), note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}) });
+    things.push({ key, itemId: id, name: bookName || text(found.name) || id, qty, ...(pieces !== qty ? { pieces } : {}), note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}), ...(bookName ? { bookName } : {}) });
   }
   return { personId: person.packEntryId, things, treasure, missing };
 }
