@@ -118,11 +118,12 @@ export function readGridRow(row: unknown): LevelGridRow | null {
 export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }): Promise<BigMapLevels | 'none' | null> {
   if (!place.pack) return 'none';
   const { packId } = place.pack;
+  const routeRead = readEntries(db, { packIds: [packId], kinds: ['route'], fields: [...ROUTE_FIELDS, 'replaces'], hidden: true }).then(rowsOf);
   const [locations, wholeRoutes, openRoutes, reveals, versions] = await Promise.all([
     readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'key', 'order', 'type', 'arrivalId', 'replaces'], hidden: true }).then(rowsOf),
-    readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS, hidden: true }).then(rowsOf),
+    routeRead,
     readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS }).then(rowsOf),
-    loadWayReveals(db, campaignId, packId),
+    loadWayReveals(db, campaignId, packId, routeRead),
     loadFormatVersions(db, [packId]),
   ]);
   if (!locations || !wholeRoutes || !openRoutes || !reveals || !versions) return null;
@@ -353,7 +354,7 @@ export const BIG_MAP_WORDS = {
   /** The toast after the GM put a group anywhere (82-9): where, then what did not happen. */
   placed: (who: string, where: string) => `${who} is in ${where}`,
   placedDetail: 'Put there by the GM. No time passed; nothing was checked.',
-  /** The ways list from the big map (Move on's sheet: Somewhere else, the ways, Leave). */
+  /** The ways list from the big map (Travel, #1681). */
   waysOn: 'Move on',
   /** The legend (DM9). */
   legendDim: 'Players don’t see',

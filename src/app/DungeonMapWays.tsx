@@ -8,7 +8,7 @@
 //     `party.place` with what that square clears; no path, no feet, no time.
 //   * Either way a stop in a room makes the room the group's place; on another level, the level is, if not a room. One
 //     Undo takes back the place first, then the move.
-//   * Somewhere else to a room of a level with a grid sets the marker on the room's number square (`markAtRoom`).
+//   * A place picked in the place picker, a room of a level with a grid sets the marker on the room's number square (`markAtRoom`).
 import { useState, type RefObject } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -32,7 +32,7 @@ export type MoveSteps = { name: string; target: ChangeTarget | null }[];
 const whoOf = (g: number) => (g === 1 ? 'The party' : `Group ${g}`);
 
 /**
- * Somewhere else to a room of a dungeon level that keeps a grid (82-9's ⓘ: "on a dungeon level the marker stands at the
+ * A place picked in the place picker, a room of a dungeon level that keeps a grid (82-9's ⓘ: "on a dungeon level the marker stands at the
  * place's number"): the group's marker set down on the room's number square (`party.place`, the room cleared whole, no
  * feet, no time). Gives back the placing for the move's Undo; null where there is nothing to set down (not a room on
  * a level with a grid, or the read or the command failed).

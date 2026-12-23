@@ -6912,6 +6912,42 @@ export type Database = {
           },
         ]
       }
+      trap_answer_rows: {
+        Row: {
+          campaign_id: string
+          check_result_id: string
+          created_at: string
+          row_id: string
+        }
+        Insert: {
+          campaign_id: string
+          check_result_id: string
+          created_at?: string
+          row_id: string
+        }
+        Update: {
+          campaign_id?: string
+          check_result_id?: string
+          created_at?: string
+          row_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trap_answer_rows_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trap_answer_rows_check_result_id_fkey"
+            columns: ["check_result_id"]
+            isOneToOne: true
+            referencedRelation: "check_results"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       travel_group_secrets: {
         Row: {
           campaign_id: string

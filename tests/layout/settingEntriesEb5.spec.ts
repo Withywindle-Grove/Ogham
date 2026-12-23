@@ -29,7 +29,7 @@ async function open(page: Page, scheme: 'light' | 'dark', eb5: '1' | 'messy' = '
 
 /** The encounter's own card, once its first step is closed. */
 async function metCard(page: Page) {
-  await expect(page.getByRole('dialog', { name: /Encounter, stage 1 of / })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Surprise' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Urgent, 1 waiting' }).click();
   return page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');

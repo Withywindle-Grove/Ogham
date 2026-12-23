@@ -8,7 +8,7 @@ import { readPackFile } from '../library/packMarkdown.ts';
 import type { Denomination } from '../inventory/coinWords.ts';
 import { sendOf } from './findSend.ts';
 import { hoardRows, rowTreasure, thingWorth, treasureValueOf, type HoardRow, type ThingRow } from './hoard.ts';
-import { oneThing, thingPieceHoard, thingWords, type Hoard } from './hoard.ts';
+import { thingPieceHoard, thingPieces, thingWords, type Hoard } from './hoard.ts';
 import { composePackPlace } from './placeFromPack.ts';
 import { showPiece } from './placePlay.ts';
 import { startExpedition } from './play.ts';
@@ -357,15 +357,15 @@ describe('a hoard hands out whole bundles (KG-6, P-7)', () => {
   });
 
   // Purpose: the row's words stay the pack's ("A quiver of reed arrows", no "×10"), and a bundled row reads as a count,
-  // never as one thing (TR1's "One thing"); a single arrow by `units: 1`, and one coil of rope, are one thing.
+  // never as one thing; a single arrow by `units: 1`, and one coil of rope, are one thing.
   it("keeps the pack's words and reads a bundled row as a count", () => {
     const quiver = rowsWith(piece('A quiver of reed arrows'), { treasure: [{ text: 'A quiver of reed arrows', itemId: 'reed-arrow' }] }, COINS, ITEMS_HERE, BUNDLES);
     expect(thingWords(quiver.rows[0] as ThingRow)).toBe('A quiver of reed arrows');
-    expect(oneThing(quiver)).toBeNull();
+    expect(thingPieces(quiver.rows[0] as ThingRow)).toBe(10);
     const one = rowsWith(piece('A reed arrow'), { treasure: [{ text: 'A reed arrow', itemId: 'reed-arrow', units: 1 }] }, COINS, ITEMS_HERE, BUNDLES);
-    expect(oneThing(one)).not.toBeNull();
+    expect(thingPieces(one.rows[0] as ThingRow)).toBe(1);
     const rope = rowsWith(piece('A coil of rope'), { treasure: [{ text: 'A coil of rope', itemId: 'rope' }] }, COINS, ITEMS_HERE, BUNDLES);
-    expect(oneThing(rope)).not.toBeNull();
+    expect(thingPieces(rope.rows[0] as ThingRow)).toBe(1);
   });
 
   // Purpose: a piece that names the thing (FX3-11) and a table row's treasure (F7) count bundles the same way.

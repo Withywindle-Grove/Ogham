@@ -12,7 +12,7 @@
 //   A setting's encounter check: the ⋯ menu's "Encounter tables" (sf-3, ⚑ 4; B2's row is gone) opens the same screens;
 //   a row tapped there is recorded "rolled by hand". Table library › opens the table library full screen (no Enter roll).
 //   The hour track shows the turns of the hour. A timed recharge comes due in Downtime with its one-tap Recharge.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -208,7 +208,8 @@ describe('the reminder card (M5 step 6)', () => {
     await closePopUp(user);
     await nextTurn(user, 'Dungeon', 4);
     // The step's answer, not the heading shown at the tap: what the turn brought is waiting by then.
-    await screen.findByText('The Mustering Field, turn 4, nothing due.');
+    await waitFor(() => expect(world.tables.campaign_clocks[0]!.seconds).toBe(3 * 600));
+    await act(() => new Promise((done) => setTimeout(done, 50)));
     expect(await notWaiting(user, 'Wandering check')).toBe(true);
     await closePopUp(user);
     await nextTurn(user, 'Dungeon', 5);
@@ -224,9 +225,8 @@ describe('the reminder card (M5 step 6)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     await user.click(await nextStep());
-    // A turn with nothing due says so in its toast (sf-3, ⚑ 4).
-    // Its words lead with the heading's new time (review ⚑ 3, Francis, 9 Dec).
-    await screen.findByText('The Mustering Field, turn 2, nothing due.');
+    await screen.findByRole('heading', { name: 'Creeping, turn 2' });
+    await waitFor(() => expect(world.tables.campaign_clocks[0]!.seconds).toBe(600));
     await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
     const due = await openDue(user, 'Wandering things');

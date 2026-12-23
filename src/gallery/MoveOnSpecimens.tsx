@@ -13,7 +13,6 @@ import {
   moveSheetReopened,
   obstacleExtraWords,
   obstacleNameOf,
-  obstacleRowWords,
   otherSheetOpen,
   placeNameOf,
   proposalAnswered,
@@ -32,12 +31,11 @@ import {
 import { chainOf, placeCheckOf, type ChainEntry } from '../modules/expedition/placeRules.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { AreaRows, CallerAskCard, DestinationRow, MoveOnSheet, ProposalSheet, ProposalsWaiting, WhereTo, type GmDestination, type RowProposal, type WayMove } from '../ui/MoveOnParts.tsx';
+import { AreaRows, CallerAskCard, DestinationRow, ProposalSheet, ProposalsWaiting, WhereTo, type RowProposal, type WayMove } from '../ui/MoveOnParts.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { EndExpeditionRow, RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { playersDestinationsOf, WHERE_TO_WORDS, type PlayersDestination } from '../modules/expedition/playersWays.ts';
-import { changesWords, PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
-import { LOCK_STATES, MoveOnLockPage } from './MoveOnLockSpecimens.tsx';
+import { TravelLayoutPage, TravelSpecimens } from './TravelSpecimens.tsx';
 import type { WayOn } from '../modules/library/waysOn.ts';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -67,30 +65,21 @@ interface Spot {
   id: string;
   number: string | null;
   name: string;
-  shown: GmDestination['shown'];
   ways: Way[];
-  /** The place it sits in, by its name (sf-9; WT1 A: the GM's heading where the list mixes Areas). */
-  area?: string;
-  /** Not shown yet: what its players read on their row (WT1 A). */
-  players?: string;
 }
 
 const IN_HARBOUR = 'The Drowned Harbour'; // words: names
-const HARBOUR_SPOTS: Spot[] = [
-  { id: 'wreck', number: '2', name: 'The wreck', shown: 'shown', area: IN_HARBOUR, ways: [{ key: 'row', word: 'Rowing', value: 1, unit: 'turn' }, { key: 'swim', word: 'Swimming', value: 3, unit: 'turn' }] },
-  { id: 'breakwater', number: '3', name: 'The breakwater', shown: 'shown', area: IN_HARBOUR, ways: [{ key: 'row', word: 'Rowing', value: 1, unit: 'turn' }] },
-  { id: 'shed', number: '4', name: 'The customs shed', shown: 'unshown', area: IN_HARBOUR, players: `4. ${PLAYERS_READ_WORDS.unexplored}`, ways: [{ key: 'piles', word: 'Along the piles', value: 2, unit: 'turn', barrier: WEED }] },
-  { id: 'cave', number: '5', name: 'The sea cave', shown: 'hidden', area: IN_HARBOUR, ways: [{ key: 'row', word: 'Rowing', value: 2, unit: 'turn', barrier: GAP }] },
+const SPOTS: Spot[] = [
+  { id: 'wreck', number: '2', name: 'The wreck', ways: [{ key: 'row', word: 'Rowing', value: 1, unit: 'turn' }, { key: 'swim', word: 'Swimming', value: 3, unit: 'turn' }] },
+  { id: 'breakwater', number: '3', name: 'The breakwater', ways: [{ key: 'row', word: 'Rowing', value: 1, unit: 'turn' }] },
+  { id: 'shed', number: '4', name: 'The customs shed', ways: [{ key: 'piles', word: 'Along the piles', value: 2, unit: 'turn', barrier: WEED }] },
+  { id: 'cave', number: '5', name: 'The sea cave', ways: [{ key: 'row', word: 'Rowing', value: 2, unit: 'turn', barrier: GAP }] },
 ];
-// WT1 A: a way into a second Area the players don't know yet, under its own heading for the GM.
-const LANDING: Spot = { id: 'landing', number: '0', name: 'The landing', shown: 'unshown', area: 'The Shingle Beach', players: PLAYERS_READ_WORDS.elsewhere, ways: [{ key: 'row', word: 'Rowing', value: 1, unit: 'turn' }] }; // words: names
-const SPOTS: Spot[] = [...HARBOUR_SPOTS, LANDING];
 const LONG: Spot = {
   id: 'stair',
   number: '6',
   name: 'The Long Stair of the Drowned Customs House', // words: names
-  shown: 'shown',
-  area: IN_HARBOUR,
+ 
   ways: [
     { key: 'climb', word: 'Climbing', value: 999, unit: 'turn' },
     { key: 'row', word: 'Rowing', value: 1, unit: 'turn' },
@@ -100,17 +89,8 @@ const LONG: Spot = {
 
 // A specimen's way is keyed by its short id ("row"), which is also what its picture is read from (B16; pf-25).
 const choices = (spot: Spot) => spot.ways.map((w) => ({ key: w.key, word: w.word, time: wayTimeWords(w), by: w.key }));
-/** The GM's rows as `destinationsOf` gives them: a heading only where the spots sit in more than one place (WT1 A). */
-const gmDestinations = (spots: Spot[]): GmDestination[] => {
-  const mixed = new Set(spots.map((s) => s.area)).size > 1;
-  return spots.map((spot) => {
-    const met = spot.ways.find((w) => w.barrier)?.barrier;
-    return { id: spot.id, number: spot.number, name: spot.name, shown: spot.shown, players: spot.players ?? null, area: mixed ? (spot.area ?? null) : null, obstacle: met ? obstacleRowWords(met, nameOf(met)) : null, ways: choices(spot) };
-  });
-};
-
 /** What one way's move does, in the sheet's words, as a screen would build it from the pure helpers. */
-function moveOf(spots: Spot[], id: string, key: string, changes: string | null = null): WayMove {
+function moveOf(spots: Spot[], id: string, key: string): WayMove {
   const spot = spots.find((s) => s.id === id)!;
   const way = spot.ways.find((w) => w.key === key)!;
   const barrier = way.barrier ?? null;
@@ -119,36 +99,11 @@ function moveOf(spots: Spot[], id: string, key: string, changes: string | null =
     title: `${way.word} to ${keyedName(spot.number, spot.name)}`,
     takes: takesWords(way, barrier),
     then: thenWords(CHECK, through),
-    changes,
     obstacle: barrier ? { name: nameOf(barrier), extra: obstacleExtraWords(barrier), note: barrier.note, needsApproval: barrier.needsApproval } : null,
   };
 }
 
-/**
- * The layout page's crossing (`?moveOn=way-crossing`, EB7; 69-18 A, 69-19 B): the landing sits in another Area, played
- * by another way, so its step says what changes; the Area's name is long, for the messy case.
- */
-const CROSSING_CHANGES = changesWords({ id: 'trek', name: 'Wilderness', area: 'The Shingle Beach below the Drowned Customs House' }); // words: names
-
 const nothing = () => undefined;
-
-/** The GM's own Move on, in place: the list, or one way's step. */
-function GmSheet({ opening, spots = SPOTS, preview = true, wayOut = false, crossing = false, onClose = nothing }: { opening?: { id: string; key: string }; spots?: Spot[]; preview?: boolean; wayOut?: boolean; crossing?: boolean; onClose?: () => void }) {
-  return (
-    <MoveOnSheet
-      here="the jetty"
-      destinations={gmDestinations(spots)}
-      moveOf={(id, key) => moveOf(spots, id, key, crossing && id === LANDING.id ? CROSSING_CHANGES : null)}
-      onMove={nothing}
-      onAnswer={nothing}
-      onElsewhere={nothing}
-      onEnd={wayOut ? nothing : undefined}
-      onClose={onClose}
-      opening={opening ?? null}
-      preview={preview}
-    />
-  );
-}
 
 /** A player's Where to? list, as `playersDestinationsOf` gives it, the given proposal standing. */
 function PlayersRows({ proposal, rows }: { proposal?: { spot: string; way: string; by: string } | null; rows: PlayersDestination[] }) {
@@ -197,19 +152,7 @@ const asPlayers = (spot: Spot): PlayersDestination => ({ id: spot.id, name: spot
 export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <>
-      <Specimen name="Move on (the GM, WT1 A; sl-9, 81-4): one row a destination, its ways as stacked buttons at the right, a tap moves at once; two Areas, each its heading; the closed eye and what players read; Then … where the move puts a check; Somewhere else… last; no foot line">
-        <GmSheet />
-      </Specimen>
-      <Specimen name="Move on (the GM) at a Location the pack marks a way out (page 24, WY1d): End expedition, with the door, last">
-        <GmSheet wayOut />
-      </Specimen>
-      <Specimen name="Move on (the GM): a long name and three ways (999 turns); the list with no ways from here">
-        <GmSheet spots={[LONG]} />
-        <GmSheet spots={[]} />
-      </Specimen>
-      <Specimen name="A way with an obstacle the GM decides, the one way that still opens its step (sl-9; elb-6): the obstacle first, then Do they get through? Yes and No, plain">
-        <GmSheet opening={{ id: 'cave', key: 'row' }} />
-      </Specimen>
+      <TravelSpecimens Specimen={Specimen} />
       <Specimen name="A proposed way with an obstacle: who asked, 1 of 3 beside the ✕, Not now in the foot">
         <ProposalSheet id="p-wren" askedBy="Wren" move={moveOf(SPOTS, 'cave', 'row')} count="1 of 3" onAnswer={nothing} onNotNow={nothing} onClose={nothing} preview />
       </Specimen>
@@ -350,14 +293,11 @@ function QueuePage() {
 }
 
 /**
- * The layout page's Moving on (`?moveOn=gm`, `obstacle`, `way-crossing`, `way-out`, `proposal`, `proposal-plain`,
- * `players`, `players-other`, `queue`): each part over or on a plain page, for the layout checks and the pictures
- * of the built parts. A plain way has no step since sl-9 (its tap moves): only `obstacle` opens one.
+ * The layout page's Moving on (`?moveOn=proposal`, `proposal-plain`, `players`, `players-other`, `queue`, and the GM's
+ * Travel, TravelSpecimens.tsx): each part over or on a plain page, for the layout checks and the pictures of the parts.
  */
 export function MoveOnLayoutPage({ state }: { state: string }) {
   if (state === 'queue') return <QueuePage />;
-  // EB8: locks and ways that open (`locks`, `locked`, `locked-none`, `locked-messy`).
-  if (LOCK_STATES.includes(state)) return <MoveOnLockPage state={state} />;
   if (state === 'players' || state === 'players-other') {
     const by = state === 'players' ? 'you' : 'Wren';
     return (
@@ -367,17 +307,15 @@ export function MoveOnLayoutPage({ state }: { state: string }) {
       </main>
     );
   }
-  // `way-crossing` (EB7; 69-18 A; sl-9, 81-4): the landing, in another Area played another way: its row's crossing line.
-  const opening = state === 'obstacle' ? { id: 'cave', key: 'row' } : undefined;
+  // The GM's Travel, every other state.
+  if (state !== 'proposal' && state !== 'proposal-plain') return <TravelLayoutPage state={state} />;
   return (
     <main className="gallery__move-page">
       <h1>The jetty</h1>
       {state === 'proposal' ? (
         <ProposalSheet id="p-wren" askedBy="Wren" move={moveOf(SPOTS, 'cave', 'row')} count="1 of 3" onAnswer={nothing} onNotNow={nothing} onClose={nothing} />
-      ) : state === 'proposal-plain' ? (
-        <ProposalSheet id="p-ash" askedBy="Ash" move={moveOf(SPOTS, 'wreck', 'row')} count="2 of 3" onAnswer={nothing} onNotNow={nothing} onClose={nothing} />
       ) : (
-        <GmSheet opening={opening} spots={[...HARBOUR_SPOTS, LONG, LANDING]} preview={false} wayOut={state === 'way-out'} crossing={state === 'way-crossing'} />
+        <ProposalSheet id="p-ash" askedBy="Ash" move={moveOf(SPOTS, 'wreck', 'row')} count="2 of 3" onAnswer={nothing} onNotNow={nothing} onClose={nothing} />
       )}
     </main>
   );

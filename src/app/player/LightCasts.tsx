@@ -4,10 +4,12 @@
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { magicTabLevels } from '../../modules/characters/magicView.ts';
-import { LightRingHost, type CharacterLightView, type LightCast } from '../LightSection.tsx';
+import { castingKindOf } from '../../modules/characters/magicTabView.ts';
+import type { CharacterLightView, LightCast } from '../LightSection.tsx';
 import { useCast } from '../MagicTab.tsx';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
+import { LightPopUp } from './SceneLightSheet.tsx';
 import type { PinnedSpellsInput } from './PinnedSpells.tsx';
 
 /** A light spell the character can cast now: the spell, the level its cast spends, its name and a glimmer's uses a day. */
@@ -16,6 +18,8 @@ export interface LightSpell {
   level: number;
   name: string;
   usesPerDay: number | null;
+  /** Its castings today, left and spent; null for one cast at will, which is never counted. */
+  castings: { left: number; spent: number } | null;
 }
 
 /**
@@ -31,20 +35,20 @@ export function lightSpellsOf(
 ): LightSpell[] {
   if (!lightUnits) return [];
   const source = prepareSource(setting, figures, character);
-  const rows = magicTabLevels(play, [], facts.packSpells, source.cantrips).flatMap((l) => l.rows);
+  const rows = magicTabLevels(play, [], facts.packSpells, source.cantrips).flatMap((l) => l.rows.map((r) => ({ ...r, atWill: l.group === 'always' && l.slots === 0 })));
   const seen = new Set<string>();
   const found: LightSpell[] = [];
   for (const row of rows) {
     // A row memorised the reversed way lights nothing (07, a spell that brings light: the reversed form lights nothing).
     if (!row.offersCast || !row.inPack || row.reversed || seen.has(row.spell) || !facts.lightOf(row.spell, lightUnits)) continue;
     seen.add(row.spell);
-    found.push({ spell: row.spell, level: row.level, name: facts.choiceOf(row.spell, row.level, true).name, usesPerDay: row.usesPerDay ?? null });
+    found.push({ spell: row.spell, level: row.level, name: facts.choiceOf(row.spell, row.level, true).name, usesPerDay: row.usesPerDay ?? null, castings: row.atWill ? null : { left: row.left, spent: row.cast } });
   }
   return found.sort((a, b) => a.level - b.level);
 }
 
 /**
- * The ring's pop-up with its casts (#1326, lsc-b1): `LightRingHost`, drawn where the Player screen reads its light, given
+ * The ring's pop-up with its casts (#1326, lsc-b1): `LightPopUp`, drawn where the Player screen reads its light, given
  * each light spell ready now as a way to light, so the tile's ring and the "!"'s "Light another" offer the
  * same ways on every tab. A reversible spell is cast its own way: only that way makes light (07, a spell that brings
  * light).
@@ -56,6 +60,7 @@ export function LightRingWithCasts({ db, user, spells, view }: { db: Db; user: C
   const facts = spellFacts(setting, figures, character);
   const found = lightSpellsOf({ setting, figures, character, play, lightUnits }, facts);
   const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
-  const casts: LightCast[] = found.map((s) => ({ key: s.spell, name: s.name, run: () => castNow(s.spell, s.level, s.name, s.usesPerDay) }));
-  return <LightRingHost view={view} casts={casts} />;
+  const kind = castingKindOf(figures.klass);
+  const casts: LightCast[] = found.map((s) => ({ key: s.spell, name: s.name, castings: s.castings && { ...s.castings, kind }, run: () => castNow(s.spell, s.level, s.name, s.usesPerDay) }));
+  return <LightPopUp view={view} casts={casts} />;
 }

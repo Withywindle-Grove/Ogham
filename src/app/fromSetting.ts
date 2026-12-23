@@ -4,7 +4,7 @@
 import { classDataAsCast } from '../modules/characters/spellListPick.ts';
 import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, type BestFill, type Filled } from '../modules/library/fills.ts';
 import { AC_KEY, explainFigure, signed, type Explaining, type FigureContext } from '../modules/characters/explain.ts';
-import { abilityKeys, abilityNames, classRace, holdsAbility, raceDataAsPlayed } from '../modules/characters/creation.ts';
+import { abilityKeys, abilityNames, classRace, holdsAbility, raceDataAsPlayed, raceRefAsPlayed } from '../modules/characters/creation.ts';
 import { acDirection, acDirectionStated, acLines, unarmouredAc, workOutAc, type AcDirection, type AcWorkedOut, type WornGear } from '../modules/characters/play.ts';
 import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, saveBonusNotes, xpBonusesOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses, type XpBonusPart } from '../modules/characters/bonuses.ts';
 import { layoutHints, pickedTraitEntries, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
@@ -52,14 +52,15 @@ export function settingFills(setting: CampaignSetting, character: FillFor, field
   const hooks = setting.all.filter((e) => e.kind === 'hook').map((e) => e.data);
   const klass = entry('class', character.classRef);
   // A kindred-class replaces its kindred's traits (cs-4): the race as this character plays it.
-  const race = raceDataAsPlayed(entry('race', character.raceRef), idsOfRef(setting.all, 'race', character.raceRef), klass);
+  const raceIds = idsOfRef(setting.all, 'race', character.raceRef);
+  const race = raceDataAsPlayed(entry('race', character.raceRef), raceIds, klass);
   // The attack figure follows the campaign's AC style (A4, bq3-13).
   // Only when the setting says which way AC runs; otherwise the class's figure as it gives it.
   const direction = acDirectionStated(setting.rulesSets, acStyleOf(setting));
   const { filled: hooked } = fillsAtCreation(hooks, setting.rulesSets, { level: character.level, scores: character.scores, klass, race, ...(direction ? { acDirection: direction } : {}), ...(character.expertise ? { expertise: character.expertise } : {}) });
   // Movement, skills and save modifiers the race and the rules set give (ct3-10, ct3-12a).
   // The level, for a skill's chance that rises by level (A-D3).
-  const skillsFor = { klass, race, classRef: character.classRef, raceRef: character.raceRef, level: character.level };
+  const skillsFor = { klass, race, classRef: character.classRef, raceRef: raceRefAsPlayed(character.raceRef, raceIds, klass), level: character.level };
   const filled = { ...hooked, ...ruleFills(setting.rulesSets, skillsFor, hooked) };
   const saveKeys = Object.keys(filled).filter((k) => k.startsWith('saves.')).map((k) => k.slice('saves.'.length));
   const ofRace = joinNotes(raceNotes(race, character.scores), saveBonusNotes(race, saveKeys));
@@ -138,6 +139,8 @@ export interface CharacterFigures {
   className: string | null;
   klass: Record<string, unknown> | null;
   race: Record<string, unknown> | null;
+  /** The race whose chances count, by its id (`raceRefAsPlayed`): null when the class replaces the race's traits. */
+  chanceRaceRef: string | null;
   /** What the setting fills in (empty without a class). */
   filled: Filled;
   /** The fields' values, with what the setting knows filling the empty ones (M4b re-test, 2026-10-26). */
@@ -254,7 +257,8 @@ export function characterFigures(
   // The class as the character casts from it (cl-4): a picked spell list is its list, for every reader of the figures.
   const klass = classDataAsCast(dataOf('class', character.classRef), character.creation);
   // A kindred-class replaces its kindred's traits (cs-4): the race as this character plays it.
-  const race = raceDataAsPlayed(dataOf('race', character.raceRef), idsOfRef(setting?.all, 'race', character.raceRef), klass);
+  const raceIds = idsOfRef(setting?.all, 'race', character.raceRef);
+  const race = raceDataAsPlayed(dataOf('race', character.raceRef), raceIds, klass);
   const raceName = nameOf(race);
   const className = nameOf(klass);
   const fills =
@@ -288,6 +292,7 @@ export function characterFigures(
     className,
     klass,
     race,
+    chanceRaceRef: raceRefAsPlayed(character.raceRef, raceIds, klass),
     filled,
     values,
     notes,

@@ -18,7 +18,7 @@ import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { encounterTile, nextStep } from '../testing/nextStep.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { CHECK_HELD, NEXT_TURN_HELD } from './sceneMove.tsx';
+import { NEXT_TURN_HELD } from './sceneMove.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -386,28 +386,25 @@ describe("the band's icon buttons (S2)", () => {
     await waitFor(() => expect(world.tables.camps.filter((c) => !c.undone).map((c) => c.id)).toEqual(['camp-older']));
   });
 
-  // Purpose (#1669; 92-8): while the session is paused, the Encounter tile and the Move on tile's step say why in the
-  // pop-up from the tile tapped, though the strip that refuses stands elsewhere on the page.
-  it('the Encounter tile and the step say why from the tile while the session is paused', async () => {
+  // Purpose (#1669; 92-8): while the session is paused, the Move on tile's step says why in the pop-up from the tile
+  // tapped, though the strip that refuses stands elsewhere on the page. (The Encounter tile's: encounterSheet.test.tsx.)
+  it('the step says why from the tile while the session is paused', async () => {
     const t = table();
     await underWay(t.gm, t.campaign);
     const session = world.tables.sessions.find((s) => s.campaign_id === t.campaign)!;
     await world.db.rpc('end_session', { campaign: t.campaign, session: String(session.id) });
     const user = await openGm(t.gm);
-    await user.click(await encounterTile());
-    expect((await screen.findByText(CHECK_HELD)).closest('.button-tip')).not.toBeNull();
-    await user.keyboard('{Escape}');
     await user.click(await nextStep());
     expect((await screen.findByText(NEXT_TURN_HELD)).closest('.button-tip')).not.toBeNull();
   });
 
-  // Purpose: the Encounter tile (#1669) runs today's check: with no wandering check it says why in a pop-up (never a button that does nothing).
-  it('the Encounter tile says why when the mode has no wandering check', async () => {
+  // Purpose: with no wandering check and no table, the Encounter tile's sheet says so (never a button that does nothing).
+  it('the Encounter tile’s sheet says there is no table when the mode has no wandering check', async () => {
     const t = table();
     await underWay(t.gm, t.campaign);
     const user = await openGm(t.gm);
     await user.click(await encounterTile());
-    expect(await screen.findByText(/This mode has no wandering check/)).toBeTruthy();
+    expect(await screen.findByText('No encounter table here.')).toBeTruthy();
   });
 });
 

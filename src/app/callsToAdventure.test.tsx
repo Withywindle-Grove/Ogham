@@ -12,6 +12,7 @@ import { createAppRegistry } from './commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
 import { regionTile } from '../testing/regionTile.ts';
+import { TEST_UNITS } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { sendHook, type Adventure } from '../modules/library/callsToAdventure.ts';
 import type { StoredHook } from '../modules/library/adventureHooks.ts';
@@ -348,7 +349,7 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
       render(
         <ToastHost>
           <SceneWaitingProvider>
-            <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} callerNow={noCaller} onChanged={() => {}} />
+            <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => {}} />
           </SceneWaitingProvider>
         </ToastHost>,
       );

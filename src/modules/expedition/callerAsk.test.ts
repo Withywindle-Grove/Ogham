@@ -40,7 +40,7 @@ describe('the way an ask names', () => {
 });
 
 describe('the card’s words', () => {
-  const farEnds = new Map<string, FarEnd>([['loft', { entryId: 'loft', name: "The Miller's Loft", number: '4', placeId: null, shown: false, area: null }]]);
+  const farEnds = new Map<string, FarEnd>([['loft', { entryId: 'loft', name: "The Miller's Loft", number: '4', placeId: null, area: null }]]);
 
   it('names the place as the GM’s list does, else as the players read it', () => {
     expect(askedPlaceOf({ farEnds }, { destinationId: 'loft', key: 'jetty-loft|climb' }, { place: '4. Unexplored' })).toBe("4. The Miller's Loft");

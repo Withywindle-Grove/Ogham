@@ -1,9 +1,9 @@
-// Arrive in Move on's "Somewhere else…" list (EB2, #799; spec encounter-loop-b, story 5; no frame draws this list with
-// Arrive: #799's departure 2, the review of PR 797, finding 1), in a real browser on the layout page's invented quay
-// with the Sunken Mill adventure (`?places=mill`: the Mill, a `dungeon` Area that names "0. Arrival"; Fenwick Hole,
-// which names none; a 44-letter Area of 999 places that names one). The expedition starts at the Mill's "0. Arrival".
-// What it checks, in plain words:
-//   1. "Somewhere else…" lists Arrive on the heading of each Area that names an arrival place, none on Fenwick Hole;
+// Arrive in the picker of the party's place ("Where now?"; EB2, #799; spec encounter-loop-b, story 5; no frame draws
+// this list with Arrive: #799's departure 2, the review of PR 797, finding 1), in a real browser on the layout page's
+// invented quay with the Sunken Mill adventure (`?places=mill`: the Mill, a `dungeon` Area that names "0. Arrival";
+// Fenwick Hole, which names none; a 44-letter Area of 999 places that names one). The expedition starts at a place typed
+// by hand, which has no ways on, so Move on opens the picker itself (#1681). What it checks, in plain words:
+//   1. "Where now?" lists Arrive on the heading of each Area that names an arrival place, none on Fenwick Hole;
 //      Arrive is a 44 px target; a search for "mill" lists "Arrive at 0. Arrival" first.
 //   2. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
@@ -12,7 +12,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openDepartWhere } from './depart.ts';
+import { ANY_PLACE, departStart, openDepartWhere } from './depart.ts';
 import { travelOn } from './gmTiles.ts';
 
 const SIZES = [
@@ -23,13 +23,15 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 const LONG = 'The Drowned Harbour and the Wreck of the Bar';
 
-/** Departs from the Mill's "0. Arrival" and opens Move on's "Somewhere else…"; gives the list. */
+/** Departs from a place typed by hand and opens "Where now?" from Move on; gives the list. */
 async function openElsewhere(page: Page) {
   const where = await openDepartWhere(page, 'mill');
-  await where.getByRole('region', { name: 'The Sunken Mill' }).getByRole('button', { name: /arrive/i }).click();
-  await page.getByRole('dialog', { name: /Depart$/ }).getByRole('button', { name: 'Start' }).click();
+  await where.getByRole('button', { name: /^Other: / }).click();
+  await page.getByRole('textbox', { name: "A place that isn't listed" }).fill(ANY_PLACE);
+  await page.getByRole('button', { name: 'Set place' }).click();
+  await departStart(page);
   await travelOn(page);
-  await page.getByRole('button', { name: 'Somewhere else' }).click();
+  await page.getByRole('dialog', { name: 'Where now?' }).waitFor();
   const search = page.getByRole('textbox', { name: 'Search places by name or map number' });
   await search.waitFor();
   // The pack's list starts folded: open it, so its Areas' headings show.
@@ -50,7 +52,7 @@ async function shoot(page: Page, name: string) {
 
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
-    test.describe(`Arrive in Somewhere else… (${size.name}, ${scheme})`, () => {
+    test.describe(`Arrive in Where now? (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       // Purpose 1: Arrive on the headings that name an arrival place, none on Fenwick Hole; a search lists its row first.

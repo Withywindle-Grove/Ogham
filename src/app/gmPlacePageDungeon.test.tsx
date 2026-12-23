@@ -18,11 +18,13 @@ import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expediti
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
 import { regionTile } from '../testing/regionTile.ts';
+import { TEST_UNITS } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage, type DungeonTurnParts } from './GmPlacePage.tsx';
+import { NO_BOOK_TEXT } from './PlaceBook.tsx';
 import { NEXT_TURN_HELD, SceneMoveProvider, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
 
@@ -105,7 +107,7 @@ const DUNGEON: DungeonTurnParts = {
 function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTurnParts; around?: (children: ReactNode) => ReactNode } = {}) {
   const open = { id: t.campaign, name: 'The Ash Barrows', role: 'gm' as const, line: null };
   const drawn = (
-    <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={t.row} checks={[CHECK]} recent={[]} mode={DELVE} dungeon={opts.dungeon ?? DUNGEON} callerNow={noCaller} onChanged={() => undefined} />
+    <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={t.row} checks={[CHECK]} recent={[]} mode={DELVE} dungeon={opts.dungeon ?? DUNGEON} units={TEST_UNITS} callerNow={noCaller} onChanged={() => undefined} />
   );
   render(
     <ToastHost>
@@ -119,7 +121,7 @@ function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTur
 
 /** A band that offers its mover, with a Next turn of its own to count. */
 function Band({ next }: { next: () => boolean }) {
-  const mover: SceneMover = { move: async () => false, leave: async () => false, next, check: () => undefined, weather: () => undefined };
+  const mover: SceneMover = { move: async () => false, leave: async () => false, next, encounterTables: () => ({ tables: new Map(), describe: () => null }), openCheckWithNoTable: () => false, rollEncounter: () => false, weather: () => undefined };
   useSceneMoverListener(mover, null);
   return null;
 }
@@ -152,27 +154,15 @@ describe('the GM’s place page in a dungeon', () => {
     for (const gone of ['From the book', 'Read aloud.', 'Players’ words.']) expect(within(card()).queryByText(gone)).toBeNull();
   });
 
-  // Purpose (DT6, story 50): a room's one creature is named on Start encounter; two keep the plain words (the picker
-  // asks who).
-  it('names a room’s one creature on Start encounter, and keeps the plain words for two', async () => {
+  // Purpose (SB7, #1678; 97-G12): a room's creature has no Start encounter on the card; the Encounter tile's Location
+  // names it with its count.
+  it('names a room’s creature in the Encounter tile’s Location, with no button on the card', async () => {
     const one = await table({ playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
-    page(one);
-    const start = await within(card()).findByRole('button', { name: 'Start encounter: Bog lurker ×3' });
-    // Alone at the card's foot: Region is the Rules tile's (#1742).
-    expect(start.parentElement!.children).toHaveLength(1);
-    cleanup();
-    world = createFakeDb();
-    forgetCampaignSetting();
-    forgetPackPlaces();
-    const two = await table({
-      playerView: { text: ROOM_WORDS },
-      contents: [
-        { statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' },
-        { statBlockId: 'mud-crab', count: 2, appearance: 'Crabs in the mud.' },
-      ],
-    });
-    page(two);
-    expect(await within(card()).findByRole('button', { name: 'Start encounter' })).toBeTruthy();
+    const user = page(one);
+    await user.click(await screen.findByRole('button', { name: 'Encounter' }));
+    await user.click(screen.getByRole('button', { name: 'Location' }));
+    expect(await screen.findByRole('checkbox', { name: /^Bog lurker ×3/ })).toBeTruthy();
+    expect(within(card()).queryByRole('button', { name: /^Start encounter/ })).toBeNull();
   });
 
   // Purpose (DT6, DT2; 82-1; notices-for-the-gm 92-1; #1669): Player Actions stands under the card with no Waiting for
@@ -234,7 +224,7 @@ describe('the GM’s place page in a dungeon', () => {
   it('draws none of the dungeon’s tiles at a place that is no Dungeon', async () => {
     const t = await table({ exploration: 'wilderness', playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
     page(t);
-    expect(await within(card()).findByRole('button', { name: 'Start encounter' })).toBeTruthy();
+    expect(await within(card()).findByText(NO_BOOK_TEXT)).toBeTruthy();
     expect(within(area()).queryByText('Dungeon, turn 14')).toBeNull();
     expect(within(card()).queryByText('From the book')).toBeNull();
     expect(within(card()).queryByRole('button', { name: 'Hidden here' })).toBeNull();

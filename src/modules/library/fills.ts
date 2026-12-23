@@ -290,6 +290,7 @@ type SkillsFor = {
   klass: Record<string, unknown> | null;
   race: Record<string, unknown> | null;
   classRef?: string | null;
+  /** The race whose chances count (`fill.races`): none when the class replaces its traits (cs-4, raceRefAsPlayed). */
   raceRef?: string | null;
   /** The character's level, for a chance that rises by level (A-D3); left out, such a chance gives nothing. */
   level?: number;

@@ -7,7 +7,8 @@
 //   * "Got it" and ✕ are 44 px; a tile put away leaves the page and the bar's Notices counts it;
 //   * the Notifications menu drops under the bar at the left, 520 px wide, or a phone's width less its margins;
 //   * with no notice left their box takes no room;
-//   * long words and a long place stay inside their tile;
+//   * who gave the call stands on a line of its own over the place and the day (#1906), on the tile and in the menu;
+//   * long words, a long giver and a long place stay inside their tile;
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture, to stand beside its frame.
 import { expect, type Page } from '@playwright/test';
@@ -107,6 +108,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         const tiles = await page.locator('.notice-tile').evaluateAll((all) => all.map((t) => t.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })));
         expect(tiles).toHaveLength(2);
         expect(tiles[1]!.y).toBeGreaterThan(bottom(tiles[0]!));
+        const call = page.getByRole('region', { name: HOOK });
+        const giver = (await call.getByText('Mother Tallow, harbour clerk', { exact: true }).boundingBox())!;
+        const place = (await call.getByText('The harbour office, Day 1', { exact: true }).boundingBox())!;
+        expect(place.y).toBeGreaterThanOrEqual(bottom(giver) - 1);
+        expect(Math.abs(place.x - giver.x)).toBeLessThanOrEqual(1);
         const top = (await area(page, 'top').boundingBox())!;
         const card = await box(page, '.players-page__area[data-area="card"] .players-page__tile');
         // As wide as the card, and over it.
@@ -142,6 +148,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         const menu = page.getByRole('dialog', { name: 'Notifications' });
         await expect(menu.getByRole('button', { name: new RegExp(HOOK) })).toBeVisible();
         await expect(menu.getByRole('button', { name: LEVEL })).toBeVisible();
+        const giver = (await menu.getByText('Mother Tallow, harbour clerk', { exact: true }).boundingBox())!;
+        expect((await menu.getByText('The harbour office, Day 1', { exact: true }).boundingBox())!.y).toBeGreaterThanOrEqual(bottom(giver) - 1);
         await settled(page);
         const card = (await menu.boundingBox())!;
         expect(card.y).toBeGreaterThanOrEqual(bar.y);
@@ -155,9 +163,9 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await checked(page, `97-P23-again-${width}-${scheme}`, '[role="dialog"]');
       });
 
-      // Purpose (messy data): two rumours beside the hook, one with a very long text, at a long-named place: every word
-      // stays inside its tile, and "Got it" keeps its size.
-      test('long words stay inside their tile', async ({ page }) => {
+      // Purpose (messy data): two rumours beside the hook, one with a very long text, at a long-named place, the hook from
+      // a giver with a long name and role: every word stays inside its tile, and inside the menu once it is put away.
+      test('long words and a long giver stay inside their tile and the menu', async ({ page }) => {
         await openScene(page, 'many');
         await expect(page.locator('.notice-tile')).toHaveCount(4);
         const out = await page.locator('.notice-tile').evaluateAll((all) =>
@@ -168,6 +176,23 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         );
         expect(out).toEqual([]);
         await checked(page, `97-notices-many-${width}-${scheme}`);
+        const call = page.getByRole('region', { name: HOOK });
+        await expect(call.getByText(/^Brannoch Underhill-Vane of the Lantern Wardens, reeve/)).toBeVisible();
+        await call.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `test-results/layout-screens/97-notices-long-giver-${width}-${scheme}.png` });
+        await page.getByRole('button', { name: `Got it: ${HOOK}` }).click();
+        await page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+        const menu = page.getByRole('dialog', { name: 'Notifications' });
+        // Where its words end, read from the text itself: the line's box is as wide as the row.
+        const wordsEnd = await menu.getByText(/^Brannoch Underhill-Vane/).evaluate((line) => {
+          const range = document.createRange();
+          range.selectNodeContents(line.firstChild!);
+          return Math.max(...[...range.getClientRects()].map((r) => r.right));
+        });
+        const card = (await menu.boundingBox())!;
+        expect(wordsEnd).toBeLessThanOrEqual(card.x + card.width);
+        await settled(page);
+        await checked(page, `97-P23-menu-long-giver-${width}-${scheme}`, '[role="dialog"]');
       });
     });
   }

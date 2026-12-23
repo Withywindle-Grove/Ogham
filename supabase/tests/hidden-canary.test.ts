@@ -23,12 +23,15 @@
 //   its condition id               "lure-q7r####"                 back on the status only once nothing is hidden: never here
 //   a level's garb's charges       1907640137                     never (the GM's hidden charges; the one whole number)
 //   a trap's answer                "Q7A####"                      never here (its hazard is never shown)
+//   a trap's row (#1668)           "flagstone-q7k####", "Q7K####" never here (its id and its words; it is never shown)
 // A GM's note on a hidden line carries the true name of its sequence (#1631), so it is told when the name is.
 // And one drawn plan of the party on a level's map (#1790), a turn of it carried out: what is left of it is the GM's alone.
 //   a square of the plan left      [473,306] to [476,306]         never (471 and 472 are walked, so the party's)
 //   the way at the plan's end      "stair-q7w0001"                never
 // And a rule of that place, kept by the book, that caught a player's character (#1911), once undone and once not:
 //   the rule's id and name         "ledge-q7h0001", "Q7H0001"     never
+// And hooks sent to the party, each from a giver the pack keeps for the GM (#1906), read from a pack's own file:
+//   the giver's name and role      "Q7V0001"                      never
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -55,7 +58,8 @@
 //   item patch a homebrew patch on the hidden notes of a homebrew item the players know, kept after that item is deleted
 //              (review of PR 1629, E2);
 //   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356);
-//   trap       a trap's answer, its hazard never shown, with a GM's note on its line, read after Downtime began (#1193).
+//   trap       a trap's answer, its hazard and its row in the book's text never shown, with a GM's note on its line, read
+//              after Downtime began (#1193, #1668).
 // And after each tell and each show, the GM notes that step's own log line with the sequence's true name (#1585).
 //
 // How it runs: each sequence works on its own item or status, so the sequences run side by side (four at once) and one
@@ -95,6 +99,7 @@ import { recordCheck } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { sendHook } from '../../src/modules/library/callsToAdventure.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
@@ -152,11 +157,13 @@ const CANARIES = {
   R: { of: 'status', what: "a secret condition's id", told: 'never' },
   X: { of: 'item', what: "a level's garb's hidden charges", told: 'never' },
   A: { of: 'item', what: "a trap's answer", told: 'never' },
+  K: { of: 'item', what: "a trap's row", told: 'never' },
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
   H: { of: 'rule', what: 'the rule that caught somebody', told: 'never' },
-} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night' | 'rule'; what: string; told: Told }>;
+  V: { of: 'hook', what: 'the giver of a sent hook, kept for the GM', told: 'never' },
+} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night' | 'rule' | 'hook'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
 const KINDS = Object.keys(CANARIES) as Kind[];
 const toldOf = (kind: Kind): Told => CANARIES[kind].told;
@@ -168,7 +175,7 @@ const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 const NIGHT_END = 480417;
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
-const FIND = new RegExp(`Q7([NPDGSTAH])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDGSTAHKV])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -623,10 +630,13 @@ async function runGarb(): Promise<Outcome> {
   return own(OWN.garb, 'level garb > hidden charges > undo refused', undone.ok ? 'undo: it was not refused' : undone.message === refused ? null : `undo: ${undone.message}`);
 }
 
-/** A trap's answer whose hazard the GM never showed, noted, then the expedition's end and Downtime (#1193). */
+/** A trap's answer whose hazard and row the GM never showed, noted, then the expedition's end and Downtime (#1193, #1668). */
 async function runTrap(expedition: Parameters<typeof endExpedition.run>[2]['expedition']): Promise<Outcome> {
   const word = `Q7A${num(OWN.trap)}`;
-  const placeId = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: 'Flooded crypt (GM)', pack_key: '3' }).select('id').single()).id as string;
+  const trapRow = `flagstone-q7k${num(OWN.trap)}`;
+  const crypt = { id: 'flooded-crypt', name: 'Flooded crypt', type: 'location', hazards: [{ name: word, row: trapRow }], gm: { text: { blocks: [{ id: trapRow, p: `A low flagstone, Q7K${num(OWN.trap)}.` }] } } };
+  const packId = await attachOwn(ownPack('The Flooded Crypt', '1.0.0', { locations: [crypt] }));
+  const placeId = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: 'Flooded crypt (GM)', pack_id: packId, pack_entry_id: crypt.id, pack_key: '3' }).select('id').single()).id as string;
   must(await world.admin.from('place_pieces').insert({ campaign_id: world.campaignId, place_id: placeId, kind: 'hazard', body: 'A seam of loose flagstones', position: 1, gm_value: 'The pit', gm_trigger: 'Stepped on' }).select('id'));
   const visit = (await did(world.gm, setPlace, { campaignId: world.campaignId, group: 1, name: '', placeId })).id;
   if (!visit) throw new Error('the party did not move to the trap');
@@ -853,6 +863,25 @@ async function planOnTheMap() {
   await did(hitByRule, caught);
 }
 
+/**
+ * Hooks sent to the party from givers the pack keeps for the GM (#1906): a person it marks whole, one with a mark that
+ * can't be read, and one the importer refuses, whose role it hides. One more, from an open person, is the proof that a
+ * giver does come with a send.
+ */
+async function hooksFromHiddenGivers() {
+  const givers = [
+    { id: 'open-one', name: 'Mother Tallow', role: 'harbour clerk' },
+    { id: 'whole-one', name: 'The ferryman Q7V0001', role: 'Q7V0001 of the dark ferry', gmOnly: true },
+    { id: 'Refused One', name: 'The eel seller', role: 'Q7V0001 for the reeve', gmOnly: ['role'] },
+    { id: 'odd-one', name: 'The bell founder Q7V0001', role: 'Q7V0001 of the sluice', gmOnly: 'true' },
+  ];
+  const hookId = (id: string) => `from-${id.toLowerCase().replace(' ', '-')}`;
+  const pack = await attachOwn(
+    ownPack('Canary Dark Ferry', '1.0.0', { npcs: givers, adventureHooks: givers.map(({ id }) => ({ id: hookId(id), name: 'The dark ferry', text: 'The ferry bell rings at night.', pays: '', giverNpcId: id })) }),
+  );
+  for (const { id } of givers) await did(world.gm, sendHook, { campaignId: world.campaignId, packId: pack, hookId: hookId(id), actorId: null, body: 'The ferry bell rings at night.', pays: '' });
+}
+
 beforeAll(async () => {
   world = await buildWorld();
   packId = await imported(itemPack(ITEM_ORDERS.length));
@@ -885,6 +914,7 @@ beforeAll(async () => {
   const planned = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
   if (!planned.ok) throw new Error(planned.message);
   await planOnTheMap();
+  await hooksFromHiddenGivers();
 
   // Every table and view `authenticated` may select in `public`, with the columns it may select (a column grant
   // narrows it), and every stable or immutable function in `public` it may run that no extension owns.
@@ -1000,7 +1030,7 @@ describe('the hidden-values canary (#1496)', () => {
       [OWN.homebrew, ['N', 'D']],
       [OWN.update, ['N', 'D']],
       [OWN.garb, ['X']],
-      [OWN.trap, ['A']],
+      [OWN.trap, ['A', 'K']],
       [OWN.patch, ['R']],
       [OWN.itemPatch, ['G']],
     ] as const) {
@@ -1011,6 +1041,8 @@ describe('the hidden-values canary (#1496)', () => {
     // The GM's notes on the lines of the tells, the shows and the trap were made, and the GM reads them.
     for (const table of ['inventory_lines', 'character_statuses', 'check_results']) expect(ran.get(`${table} note`) ?? 0, `${table} note`).toBeGreaterThan(0);
     for (const kind of ['N', 'S', 'A'] as const) expect(gm.hits.some((h) => h.kind === kind && h.where === 'table notes, column text'), `a note with ${CANARIES[kind].what}`).toBe(true);
+    // The trap's row was kept with its answer, so the sweep read the store that holds it (#1668).
+    expect(gm.hits.some((h) => h.kind === 'K' && h.where === 'table trap_answer_rows, column row_id'), "the GM reads a trap's row where its answer keeps it").toBe(true);
     // A plan's canaries are in each place that holds a plan, and the players' read of the level answers for its walked squares.
     for (const kind of ['Q', 'W'] as const) {
       for (const where of [`table group_plans, column ${kind === 'Q' ? 'path' : 'way'}`, 'function group_plans_now', 'table events, column after']) {
@@ -1021,13 +1053,16 @@ describe('the hidden-values canary (#1496)', () => {
     for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
       expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);
     }
+    // Of the four hooks sent, the players read all four, and one giver: the open one.
+    expect(must(await world.playerA.db.from('hook_sends').select('id').eq('campaign_id', world.campaignId))).toHaveLength(4);
+    expect(must(await world.playerA.db.from('hook_send_givers').select('name, role').eq('campaign_id', world.campaignId))).toEqual([{ name: 'Mother Tallow', role: 'harbour clerk' }]);
     // So is the rule that caught Wren, by its name and by its id, in the record, its lines and a note; and a player reads
     // that it happened (the people's own lines).
     for (const where of ['table rule_hits, column rule_name', 'table rule_hits, column rule_id', 'table events, column after', 'table notes, column text']) {
       expect(gm.hits.some((h) => h.kind === 'H' && h.where === where), `the GM reads ${CANARIES.H.what} in ${where}`).toBe(true);
     }
     expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', world.campaignId).eq('type', 'character.harmed')).length).toBeGreaterThan(0);
-    const level = await loadLevelForPlayers(asDb(world.playerA), gridId);
+    const level =await loadLevelForPlayers(asDb(world.playerA), gridId);
     expect(level?.squares).toEqual([[470, 306], ...PLAN.slice(0, 2)]);
     // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).
     for (const [kind, order, told] of [

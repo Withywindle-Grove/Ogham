@@ -5,8 +5,8 @@
 import { capitalised } from '../../core/chargeUnit.ts';
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
 import { ofKindByRef } from '../library/stack.ts';
-import { coinUnits, heldKey, type FindThing } from './findSend.ts';
-import { ALL, taken, type SentRow, type Take } from './hoardUnits.ts';
+import { heldKey } from './findSend.ts';
+import type { RowUnits, Take } from './hoardUnits.ts';
 import { magicItemOf } from './placeFromPack.ts';
 
 /** A library entry as the campaign's setting rules hold it (`CampaignEntry`): the fields read here. */
@@ -34,6 +34,8 @@ export interface HeldThing {
    * her row's words keep the pack's `qty` (`heldThingWords`).
    */
   pieces?: number;
+  /** The single pieces still with her, once part of the stack went (#1672); left out while she has it all. */
+  remaining?: number;
   /** The book's note ("On a cord at her neck"); null when none. */
   note: string | null;
   libraryEntryId: string | null;
@@ -264,14 +266,31 @@ function treasureThing(t: HeldTreasure, denominations: readonly Denomination[]):
  * lumps (EB4) in the pack's order. Coin once sent leaves her list (sdq-1): it is not returned, here or "Sent before";
  * but coin the send could not carry (a key the setting doesn't list) stays, a row of what is left ("7 zz"), with no
  * "Sent to" line (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026). A lump stays as a sent thing does.
+ * `counted` says what is still with her (`leftOf`, #1672): part of a stack gone, the rest is still hers to give; the last of
+ * it given to someone outside the party, it leaves her list, since the app tracks it no further.
  */
-export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSend>, denominations: readonly Denomination[] = []): HeldState[] {
-  const things: HeldState[] = holds.things.map((thing) => ({ ...thing, sent: sent.get(thing.key) ?? null }));
+export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSend>, denominations: readonly Denomination[] = [], counted?: Take): HeldState[] {
+  // Without a count, a row that was sent went whole.
+  const left: Take = counted ?? ((units) => (sent.has(units.key) ? 0 : units.of));
+  const stateOf = (thing: HeldThing): HeldState[] => {
+    const of = heldPieces(thing);
+    const now = left({ key: thing.key, qty: of, of });
+    if (now <= 0) return sent.has(thing.key) ? [{ ...thing, sent: sent.get(thing.key)! }] : [];
+    return [{ ...thing, ...(now < of ? { remaining: now } : {}), sent: null }];
+  };
+  const things = holds.things.flatMap(stateOf);
   const treasure: HeldState[] = (holds.treasure ?? []).flatMap((t) => {
-    const went = sent.get(t.key) ?? null;
     const thing = treasureThing(t, denominations);
-    if (t.kind === 'coin' && went) return thing.left ? [{ ...thing, name: thing.left, coins: {}, sends: thing.left, sent: null }] : [];
-    return thing.name ? [{ ...thing, sent: went }] : [];
+    if (t.kind !== 'coin') return thing.name ? stateOf(thing) : [];
+    const units = heldCoinUnits(thing);
+    const now = units.map((u) => ({ ...u, qty: left(u) }));
+    const went = units.length > 0 ? now.every((u) => u.qty <= 0) : sent.has(t.key);
+    if (!went && now.some((u) => u.qty < u.of)) {
+      const words = heldCoinWords(Object.fromEntries(now.filter((u) => u.qty > 0).map((u) => [u.coin!, u.qty])), denominations);
+      return [{ ...thing, name: [words, thing.left].filter(Boolean).join(', '), sends: words, remaining: now.reduce((n, u) => n + u.qty, 0), sent: null }];
+    }
+    if (went) return thing.left ? [{ ...thing, name: thing.left, coins: {}, sends: thing.left, sent: null }] : [];
+    return thing.name ? [{ ...thing, sent: null }] : [];
   });
   return [...things, ...treasure];
 }
@@ -280,10 +299,20 @@ export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSen
 export const carriesAnything = (holds: PersonHolds): boolean => holds.things.length > 0 || (holds.treasure ?? []).length > 0;
 
 /** A thing's words, as its row names it: "Oil flask ×999", or the name alone for one. */
-export const heldThingWords = (thing: Pick<HeldThing, 'name' | 'qty'>): string => (thing.qty > 1 ? `${thing.name} ×${thing.qty}` : thing.name);
+export function heldThingWords(thing: Pick<HeldThing, 'name' | 'qty' | 'remaining' | 'treasure'>): string {
+  const count = thing.treasure === 'coin' ? 1 : (thing.remaining ?? thing.qty);
+  return count > 1 ? `${thing.name} ×${count}` : thing.name;
+}
+
+/** How many single pieces a thing of hers is in all (KG-6). */
+export const heldPieces = (thing: Pick<HeldThing, 'qty' | 'pieces'>): number => thing.pieces ?? thing.qty;
+
+/** Her coin as counts, one for each coin of the row; a coin at 0 has none. */
+export const heldCoinUnits = (thing: Pick<HeldThing, 'key' | 'coins'>): RowUnits[] =>
+  Object.entries(thing.coins ?? {}).flatMap(([coin, n]) => (n > 0 ? [{ key: thing.key, coin, qty: n, of: n }] : []));
 
 /** "A string of rings" reads "a string of rings" inside a list; any other first word is kept as written. */
-const lowerArticle = (words: string): string => (/^(A|An|The|Some) /.test(words) ? words[0]!.toLowerCase() + words.slice(1) : words);
+export const lowerArticle = (words: string): string => (/^(A|An|The|Some) /.test(words) ? words[0]!.toLowerCase() + words.slice(1) : words);
 
 const whom = (to: string | null, nameOf: (id: string) => string): string => (to === null ? 'the party stash' : nameOf(to));
 
@@ -317,65 +346,12 @@ export const sentThereWords = (to: string | null, nameOf: (id: string) => string
   `Sent to ${whom(to, nameOf)}${placeName ? ` at ${placeName}` : ''}${step ? `, ${step}` : ''}.`;
 
 /** The send's toast (page 50): "Warden’s lantern sent to Wren.". */
-export const heldSentWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: string | null, nameOf: (id: string) => string): string =>
+export const heldSentWords = (thing: Pick<HeldThing, 'name' | 'qty' | 'remaining' | 'treasure'>, to: string | null, nameOf: (id: string) => string): string =>
   `${capitalised(heldThingWords(thing))} sent to ${whom(to, nameOf)}.`;
-
-/**
- * Coin's send toast, as a find's (74-C1, 74-C2): "Sent to Wren: 240 herons." or "Put in the party stash: 240 herons.";
- * it names what the send carries (`sends`), never a coin the setting doesn't list, which stays unsent.
- */
-export const heldCoinSentWords = (coin: Pick<HeldThing, 'name' | 'sends'>, to: string | null, nameOf: (id: string) => string): string =>
-  `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${coin.sends ?? coin.name}.`;
 
 /** Take it back's toast, as TR1's, the name as the pack writes it (sb4-12, #228): "Taken back from Wren: Warden’s lantern.". */
 export const heldTakenBackWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: string | null, nameOf: (id: string) => string): string =>
   `Taken back from ${whom(to, nameOf)}: ${heldThingWords(thing)}.`;
-
-/**
- * Coin a send can't carry: every key in it is one the setting doesn't list ("7 zz"), so its sheet offers no send and
- * says why instead (#805 round 2's ⚑, ruled (a) by Francis, 9 Dec 2026); a send of it would carry nothing.
- */
-export const cannotSendCoin = (thing: Pick<HeldThing, 'treasure' | 'coins'>): boolean => thing.treasure === 'coin' && Object.keys(thing.coins ?? {}).length === 0;
-
-/**
- * Whether a row of her sheet can be given now (FX3-11, fx3-12, fx3-14): she still holds it, and it is not coin a send
- * can't carry. Such a row ends with the give icon, and Send all sends every one.
- */
-export const heldGivable = (thing: Pick<HeldState, 'sent' | 'treasure' | 'coins'>): boolean => thing.sent === null && !cannotSendCoin(thing);
-
-/**
- * What a send of her rows carries (FX3-11, fx3-12: Send all; one row too): each thing by its library entry, else by its
- * words, with its count; her coin rows' coins added together, the setting's coins only (hard rule 8); a lump a thing by
- * its words, its worth never sent; and the rows' held keys for the log. Pure.
- */
-export function heldSendOf(rows: readonly HeldThing[], take: Take = ALL): { things: FindThing[]; coins: Record<string, number>; rows: SentRow[] } {
-  const things: FindThing[] = [];
-  const coins: Record<string, number> = {};
-  const sent: SentRow[] = [];
-  for (const row of rows) {
-    if (row.treasure === 'coin') sent.push(...coinUnits(row.key, row.coins ?? {}, coins, take));
-    else {
-      // In single pieces (KG-6, P-7): a bundle's `qty` times its `bundle`, or the line's `units`.
-      const of = row.pieces ?? row.qty;
-      const units = taken({ key: row.key, qty: of, of }, take);
-      if (!units) continue;
-      things.push(row.libraryEntryId ? { libraryEntryId: row.libraryEntryId, qty: units.qty } : { name: row.name, qty: units.qty });
-      sent.push(units);
-    }
-  }
-  return { things, coins, rows: sent };
-}
-
-/** What Send all carries, said once on the Send step (PK5): "Warden’s lantern, Iron key, 240 herons", as her rows name them. */
-export const heldSendAllWords = (rows: readonly Pick<HeldThing, 'name' | 'qty' | 'treasure' | 'sends'>[]): string =>
-  rows.map((r) => (r.treasure === 'coin' ? (r.sends ?? r.name) : heldThingWords(r))).join(', ');
-
-/** Send all's toast, as a find's (PK5b): "Sent to Wren: Warden’s lantern, Iron key, 240 herons." or "Put in the party stash: …". */
-export const heldAllSentWords = (rows: readonly Pick<HeldThing, 'name' | 'qty' | 'treasure' | 'sends'>[], to: string | null, nameOf: (id: string) => string): string =>
-  `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${heldSendAllWords(rows)}.`;
-
-/** That sheet's line, in place of where it goes: "The setting has no such coin, so it can’t be sent.". */
-export const CANNOT_SEND_COIN_WORDS = 'The setting has no such coin, so it can’t be sent.';
 
 /**
  * Her piece's line when the GM's log can't be read and nothing was read before (#197's review S1): no send is offered.

@@ -83,15 +83,61 @@ export type IconName =
   // "Edit marching order" in the players' ⋯ (97-P3): three in a file over an arrow.
   | 'marching'
   // The big map's Key (dungeon-maps DM9; frame 82-2): a key, its bow at the left.
-  | 'key';
+  | 'key'
+  // The Give sheet and Treasure here (97-G27, 97-G28; #1672): an animal companion, someone else, a thing of worth.
+  | 'paw'
+  | 'someone'
+  | 'gem'
+  // The Encounter tile's sheet (#1678; frames 97-G12, 97-G45): a wand for Ad-hoc, a small house for what isn't built yet.
+  | 'wand'
+  | 'house';
 
 const PATHS: Record<IconName, ReactNode> = {
+  // A paw print, filled: four toes and the pad.
+  paw: (
+    <g fill="currentColor" stroke="none">
+      <ellipse cx="6" cy="10" rx="2" ry="2.6" />
+      <ellipse cx="10" cy="6" rx="2" ry="2.6" />
+      <ellipse cx="14" cy="6" rx="2" ry="2.6" />
+      <ellipse cx="18" cy="10" rx="2" ry="2.6" />
+      <path d="M12 11c3 0 6 4 6 6.5S15.5 20 12 19s-6 .5-6-1.5S9 11 12 11z" />
+    </g>
+  ),
+  // One person and a plus: someone the app does not know.
+  someone: (
+    <>
+      <circle cx="10" cy="8" r="3.5" />
+      <path d="M3.5 20c.8-3.8 3.4-6 6.5-6s5.7 2.2 6.5 6M19 8v6M16 11h6" />
+    </>
+  ),
+  // A cut stone.
+  gem: (
+    <>
+      <path d="M6 4h12l3 5-9 11L3 9z" />
+      <path d="M3 9h18M9 4l3 16 3-16" />
+    </>
+  ),
   marching: (
     <>
       <circle cx="5" cy="12" r="2.5" />
       <circle cx="12" cy="12" r="2.5" />
       <circle cx="19" cy="12" r="2.5" />
       <path d="M3 18h18M17 15l3 3-3 3" />
+    </>
+  ),
+  // A wand rising to the right, three sparks at its tip.
+  wand: (
+    <>
+      <path d="M4 20L15 9" />
+      <path d="M17.5 6.5l1.5-1.5M14 6V3.5M18 10h2.5" />
+    </>
+  ),
+  // A house: its roof wider than its walls, its door.
+  house: (
+    <>
+      <path d="M2.5 11.5L12 4l9.5 7.5" />
+      <path d="M5 9.5V20h14V9.5" />
+      <path d="M9 20v-6h6v6" />
     </>
   ),
   // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).

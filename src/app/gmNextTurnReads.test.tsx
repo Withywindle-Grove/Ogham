@@ -5,7 +5,7 @@
 // that did `actOn` raise the Scene's own count and the campaign's again: every read of the Scene ran twice (CI: 133
 // requests from the GM's device for one Next turn, against 78 before). Purpose, in plain words:
 //   1. After the GM's Next turn, each read of the GM's Scene runs once.
-//   2. After the Undo of that Next turn (shown at once too, review of PR 1206, finding 2), each read runs once.
+//   2. After the Log's Undo of that Next turn (it has no toast: pts-14), each read runs once.
 // Since ST3c (#1203) the Scene's own reads listed here all come from the GM's Scene's one read (scene_for_gm): none of
 // the tables is read on its own. gmSceneReads.test.tsx counts that one read, with the tick's line as the real database
 // sends it (here the tick channel's line carries no tick, so the slice reads on it as well).
@@ -13,12 +13,13 @@
 // request id says it is this device's own) and reach only the tables a channel watches. The test gives the GM's
 // channels what the real database would, so the count is the app's own (docs/health/fakedb-drift.md). Invented
 // names only.
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -122,35 +123,35 @@ async function gmScene() {
   );
   await screen.findByRole('button', { name: 'Next turn' });
   await settle();
-  return user;
+  return { user, me, campaign };
 }
 
 describe("the GM's Scene reads once per command of its own (#1194)", () => {
   // Purpose 1.
   it("reads each of the Scene's reads once after the GM's Next turn", async () => {
-    const user = await gmScene();
+    const { user } = await gmScene();
     const reads = countReads();
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await settle();
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
     expect(reads('rpc:advance_clock')).toBe(1);
+    // The clock itself: as many reads as before the tile took the strip's button's place (#1681).
+    expect(reads('from:campaign_clocks')).toBe(2);
     for (const table of SCENE_READS) expect({ table, reads: reads(`from:${table}`) }).toEqual({ table, reads: 0 });
   });
 
   // Purpose 2.
-  it("reads each of the Scene's reads once after the Undo of Next turn", async () => {
-    const user = await gmScene();
+  it("reads each of the Scene's reads once after the Log's Undo of Next turn", async () => {
+    const { user, me, campaign } = await gmScene();
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
     await settle();
     const reads = countReads();
-    await user.click(within((await screen.findByText(/turn 2/, { selector: '.toast *' })).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
+    await act(async () => {
+      expect((await undoNewestFromLog(world, me, campaign, 'time.advance')).ok).toBe(true);
+    });
     await settle();
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
-    // The Undo reads the travel groups itself, before it is sent (`dayStartsAfter`): a command's own read.
-    for (const table of SCENE_READS) {
-      const own = table === 'travel_groups' ? 1 : 0;
-      expect({ table, reads: reads(`from:${table}`) }).toEqual({ table, reads: own });
-    }
+    for (const table of SCENE_READS) expect({ table, reads: reads(`from:${table}`) }).toEqual({ table, reads: 0 });
   });
 });

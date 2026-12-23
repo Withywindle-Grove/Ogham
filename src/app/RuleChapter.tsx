@@ -2,8 +2,8 @@
 // one section's words in the book format, and the line that says where they stand. Equipment rules (85-G1, #1030) and
 // the rule reader (97-G69, #1742) draw their pages from here, so a rule reads the same in both.
 import { useMemo } from 'react';
-import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
-import type { adventuringChapter, ChapterPack, ChapterSection } from '../modules/library/gearRules.ts';
+import { blocksOfRead, tableBlock, tablesOf, type RuleBlock, type TableOf } from '../modules/expedition/placeRules.ts';
+import type { adventuringChapter, ChapterEntry, ChapterPack, ChapterSection } from '../modules/library/gearRules.ts';
 import { plainRuleBlocks } from '../modules/library/plainRuleText.ts';
 import { ownEntriesOf, ruleSourcesOf, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { RuleText } from '../ui/RuleText.tsx';
@@ -26,6 +26,18 @@ export function sourceWords(section: ChapterSection, ...before: readonly (string
   return [...before, ...new Set(section.entries.map((e) => e.source))].filter(Boolean).join(', ');
 }
 
+/**
+ * One entry's words as the book sets them out: plain words a line each, heading lines and a "|" table read as such
+ * (F-072, #1367), or its blocks; then the table the pack names beside them, before a closing source line (#1947).
+ */
+function entryBlocks(entry: ChapterEntry, tableOf: TableOf): RuleBlock[] {
+  const said = typeof entry.text === 'string' ? plainRuleBlocks(entry.text) : blocksOfRead(entry.text, tableOf);
+  const table = entry.tableId ? tableOf(entry.tableId) : null;
+  if (!table) return said;
+  const end = said.at(-1)?.kind === 'source' ? said.length - 1 : said.length;
+  return [...said.slice(0, end), tableBlock(table), ...said.slice(end)];
+}
+
 /** One section's words, whole and in the pack's order, each entry under its own heading. */
 export function RuleEntries({ setting, packId, section }: { setting: ChapterSetting; packId: string; section: ChapterSection }) {
   // A table the words name by id draws where it stands, the page's own pack's first (pp-9).
@@ -33,8 +45,7 @@ export function RuleEntries({ setting, packId, section }: { setting: ChapterSett
   return section.entries.map((entry) => (
     <div key={entry.key}>
       {entry.heading && <h4 className="book-subhead">{entry.heading}</h4>}
-      {/* Plain words a line each, heading lines and a "|" table set out as the book does (F-072, #1367). */}
-      <RuleText blocks={typeof entry.text === 'string' ? plainRuleBlocks(entry.text) : blocksOfRead(entry.text, tableOf)} className="rule-text--book" />
+      <RuleText blocks={entryBlocks(entry, tableOf)} className="rule-text--book" scrolls />
     </div>
   ));
 }

@@ -128,8 +128,8 @@ export interface PlayersMoveOnProps {
  * Move on for players (SC2, 81-2; scene-build SB14, 97-P1): the accent tile with the footprints, the last of the
  * page's bottom row, two tiles wide where the row has room. A tap opens "From <here>, where to?" over "Move on": a row a destination,
  * its place as players read it ("4. Unexplored", its way under it; its name once explored), its ways as way buttons
- * with their times, headed by Area where the ways lead into more than one; no "Somewhere else" and no "End
- * expedition" (the GM's rows). While the first read is out, still bars; a failed read says so with Try again, keeping
+ * with their times, headed by Area where the ways lead into more than one; no "End
+ * expedition" (the GM's row). While the first read is out, still bars; a failed read says so with Try again, keeping
  * the last list. A tap on a way moves nothing: the caller's sends the ask, with "Asked the GM: <place>" and Undo,
  * which withdraws it (81-3 A); another player's opens "<Caller> moves the party" (81-3 B); with no caller, "The GM
  * chooses a caller" (sb-1); in the GM's view as a player (`viewing`), a pop-up and nothing sent.

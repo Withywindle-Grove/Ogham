@@ -1,9 +1,10 @@
-// A hoard's box and its find sheet (fixes loop FX2, #656; fxl-1; since #1671 the box is the door, in place of the piece's
+// A hoard's box and Treasure here (fixes loop FX2, #656; fxl-1; since #1671 the box is the door, in place of the piece's
 // Give), on the layout page's wreck with `sf8=sent` (src/testing/layoutHarness.tsx): the Strongbox and the Crate with
 // nothing sent, the Bronze ring sent to Wren. In a real browser on a tablet held sideways (1180 × 820), the PC (1440) and
 // a phone (375), light and dark. Test pictures under test-results/layout-screens/fx2-*.png. Purposes, in plain words:
-//   One door: a box with something left opens the find sheet with Send all; a sent one opens where the thing went.
-//   Focus: the sent ring's sheet opened from its box, "Take it back", then closed: focus is on the box, not the page.
+//   One door: a box opens Treasure here (#1672), with something left or sent; a sent thing's line there opens where it
+//        went.
+//   Focus: the sent ring's list opened from its box, "Take it back", then closed: focus is on the box, not the page.
 //   Messy (`fx2=messy`): a hoard with a 44-letter name: its words wrap inside the box, beside its eye, and nothing
 //        overflows, a phone included.
 // (Gone with the card's old rows, #1671: Give's place 8 px from the eye, and the arrow back once all is sent.)
@@ -36,28 +37,31 @@ for (const size of SIZES) {
     test.describe(`a hoard's box (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
 
-      // Purpose: a tap on a hoard's box opens the find sheet as built, and a sent one's opens where the thing went.
-      test('the box opens the find sheet; a sent one opens where the thing went', async ({ page }) => {
+      // Purpose: a tap on a hoard's box opens Treasure here (#1672), and so does a sent one's; the sent thing's line there
+      // opens where it went.
+      test('the box opens Treasure here; so does a sent one, with where the thing went', async ({ page }) => {
         await open(page, scheme);
         expect(await accessibilityProblems(page)).toEqual([]);
         await door(page, 'Strongbox').click();
-        await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Send all to party stash' })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await door(page, 'Bronze ring').click();
+        await page.getByRole('dialog', { name: 'Treasure here' }).getByRole('button', { name: /^Bronze ring/ }).click();
         await expect(page.getByRole('button', { name: 'Take it back' })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, `${size.frame}-sent-sheet`, size.width, scheme);
       });
 
-      // Purpose (the 24 Nov pick, "focus back on the piece"): the sent ring's sheet opened from its box, "Take it back",
-      // then the sheet closed: focus lands on the box that opened it, not on the page.
+      // Purpose (the 24 Nov pick, "focus back on the piece"): the sent ring's list opened from its box, "Take it back",
+      // then the list closed: focus lands on the box that opened it, not on the page.
       test('Take it back, then close: focus is on the box', async ({ page }) => {
         await open(page, scheme);
         await door(page, 'Bronze ring').focus();
         await page.keyboard.press('Enter');
+        await page.getByRole('dialog', { name: 'Treasure here' }).getByRole('button', { name: /^Bronze ring/ }).click();
         await page.getByRole('button', { name: 'Take it back' }).click();
-        await expect(page.getByRole('button', { name: 'To a character' })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Treasure here' }).getByRole('button', { name: 'Give bronze ring' })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(door(page, 'Bronze ring')).toBeFocused();
@@ -80,7 +84,7 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, `${size.frame}-messy`, size.width, scheme);
         await door(page, LONG).click();
-        await expect(page.getByText('Iron nail ×999')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Give 999 iron nail' })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
       });
     });

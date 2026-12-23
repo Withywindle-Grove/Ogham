@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-// Start encounter on the GM's place card (EN5: docs/specs/encounter-loop.md, "EN5. The place", Seam 3; page 65, frames
-// 65-2 and 65-7 C), against the stand-in database: the GM's place page with the Scene's waiting cards behind Notices
-// and the "!", as on the Scene (notices-for-the-gm, #1334). An invented setting and adventure. In plain words:
-//   * a place with only a treasure, a hazard and a description has no Start encounter;
-//   * one person there: the tap opens the run's first sheet over the page, her short name on the answers, and makes the
-//     "An encounter" card behind the "!" ("At 3. The Customs Shed.", her Detail row, no Change… and no Reveal…);
-//   * two creatures there: the tap asks "Who do they meet?" first (each by its name and count, then "All of them"),
-//     the pick writing nothing; "All of them" names the other side "The others"; Done closes the card, and nothing
-//     stays on the place.
+// Start encounter from who is at the GM's place (EN5: docs/specs/encounter-loop.md, "EN5. The place", Seam 3; scene-build
+// SB7, #1678: page 97, frame 97-G12, the Encounter tile's Location), against the stand-in database: the GM's place page
+// with the Scene's waiting cards behind Notices and the "!", as on the Scene (notices-for-the-gm, #1334). An invented
+// setting and adventure. In plain words:
+//   * a place with only a treasure, a hazard and a description has nobody to meet;
+//   * one person there: picked, Start encounter opens the run's first sheet over the page, and makes the "An encounter"
+//     card behind the "!" ("At 3. The Customs Shed.", her Detail row, no Change… and no Reveal…);
+//   * two creatures there: each is a box, picked one or more, the pick writing nothing; both picked name the other side
+//     "The others"; Done closes the card, and nothing stays on the place;
+//   * with none picked, Start encounter says why.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -17,6 +18,7 @@ import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expediti
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
 import { openWaiting } from '../testing/openWaiting.ts';
+import { TEST_UNITS } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -81,7 +83,7 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
   function Place() {
     const [now, setNow] = useState(t.row);
     const changed = () => void loadGroupPlaces(world.db, t.campaign, t.trip).then((rows) => setNow(rows!.get(1)!));
-    return <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} callerNow={noCaller} onChanged={changed} />;
+    return <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={changed} />;
   }
   /** The Menu bar's two doors and their pop-ups, the place page's way to what waits (notices-for-the-gm). */
   function Doors() {
@@ -112,47 +114,66 @@ const placeCard = () => document.querySelector<HTMLElement>('.place-page__card')
 /** The encounter card in the open Urgent pop-up. */
 const card = () => document.querySelector<HTMLElement>('.waiting-pop .waiting-encounter')!;
 
-describe('Start encounter on the place card', () => {
-  // Purpose: the place's pieces say who is there: a treasure, a hazard and a description are no one to meet, so the card
-  // has no Start encounter.
-  it('has no Start encounter at a place with only a treasure, a hazard and a description', async () => {
+/** The Encounter tile's sheet on Location. */
+async function location(tap: ReturnType<typeof userEvent.setup>) {
+  await tap.click(await screen.findByRole('button', { name: 'Encounter' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Encounter' }));
+  await tap.click(sheet.getByRole('button', { name: 'Location' }));
+  return sheet;
+}
+/** Picks these in Location, by the start of their boxes' names, then Start encounter. */
+async function meet(tap: ReturnType<typeof userEvent.setup>, ...who: RegExp[]) {
+  const sheet = await location(tap);
+  for (const name of who) await tap.click(await sheet.findByRole('checkbox', { name }));
+  await tap.click(sheet.getByRole('button', { name: 'Start encounter' }));
+}
+/** The run's first sheet. */
+const firstSheet = () => screen.findByRole('dialog', { name: 'Surprise' }, { timeout: 3000 });
+
+describe('Start encounter from who is at the place', () => {
+  // Purpose: the place's pieces say who is there: a treasure, a hazard and a description are no one to meet, so Location
+  // says nobody is here.
+  it('has nobody to meet at a place with only a treasure, a hazard and a description', async () => {
     const t = await table({ playerView: { text: SHED_WORDS }, treasure: [{ text: 'A purse of tin coins' }], hazards: [{ name: 'Rotten boards', appearance: 'The boards sag by the door.' }] });
     expect(t.row.pieces).toHaveLength(3);
-    scene(t);
+    const tap = scene(t);
     await within(placeCard()).findByText(NO_BOOK_TEXT);
-    // The campaign's entries are read by now: still no button.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull();
+    const sheet = await location(tap);
+    expect(await sheet.findByText('Nobody to meet here.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'Start encounter' })).toBeNull();
   });
 
-  // Purpose (#1669; #1742, 97-G67): Knowledge and Rules are Region's, so Start encounter stands alone at the card's
-  // foot, after the book's words (#1671), with its horn and word on one line, plain: Move on keeps the page's one accent.
-  it('puts Start encounter alone after the book’s words, last in the card', async () => {
+  // Purpose (#1678): Start encounter is the Encounter tile's: the place's card has none, whoever is there.
+  it('puts no Start encounter on the place’s card', async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] }, gm: { text: LEDGER } });
-    scene(t);
-    const start = await within(placeCard()).findByRole('button', { name: 'Start encounter' });
-    const group = start.parentElement!;
-    expect(group.classList.contains('button-group')).toBe(true);
-    expect([...group.children].map((b) => b.textContent)).toEqual(['Start encounter']);
-    expect(start.classList.contains('button-secondary')).toBe(true);
-    expect(start.classList.contains('button-primary')).toBe(false);
-    expect(start.classList.contains('stacked-button')).toBe(false);
-    expect(start.querySelector('svg')).not.toBeNull();
-    expect(within(placeCard()).getByText(LEDGER).compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(placeCard().lastElementChild).toBe(group);
+    const tap = scene(t);
+    expect(await within(placeCard()).findByText(LEDGER)).toBeTruthy();
+    expect(await (await location(tap)).findByRole('checkbox', { name: /^Mother Sedge/ })).toBeTruthy();
+    expect(within(placeCard()).queryByRole('button', { name: /^Start encounter/ })).toBeNull();
   });
 
-  // Purpose: one person there: Start encounter (plain, in the foot row) opens the first sheet over the
-  // page, her short name on the answer, and makes the card behind the "!" with her Detail row and "At 3. The Customs
-  // Shed.", no Change…, no Roll… and no Reveal… (notices-for-the-gm: the run opens over the page).
+  // Purpose (97-G12): with none picked, Start encounter says why over the sheet, and makes no card.
+  it('says why with none picked', async () => {
+    const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
+    const tap = scene(t);
+    const sheet = await location(tap);
+    const person = await sheet.findByRole('checkbox', { name: /^Mother Sedge/ });
+    expect(person.getAttribute('aria-checked')).toBe('false');
+    await tap.click(sheet.getByRole('button', { name: 'Start encounter' }));
+    expect(await screen.findByText('Tap who they meet first.')).toBeTruthy();
+    expect(world.tables.waiting_encounters).toHaveLength(0);
+  });
+
+  // Purpose: one person picked: Start encounter, the sheet's accent, closes it, opens the first sheet over the page and
+  // makes the card behind the "!" with her Detail row and "At 3. The Customs Shed.", no Change…, no Roll… and no Reveal…
+  // (notices-for-the-gm: the run opens over the page).
   it('makes the card and opens the first sheet for one person', async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
     const tap = scene(t);
-    const start = await within(placeCard()).findByRole('button', { name: 'Start encounter' });
-    expect(start.classList.contains('button-primary')).toBe(false);
-    await tap.click(start);
-    const sheet = await screen.findByRole('dialog', { name: /1 of 4/ }, { timeout: 3000 });
-    expect(within(sheet).getByRole('button', { name: 'Sedge' })).toBeTruthy();
+    await meet(tap, /^Mother Sedge/);
+    const sheet = await firstSheet();
+    expect(within(sheet).getByRole('button', { name: 'Foes' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Encounter' })).toBeNull();
     expect(world.tables.waiting_encounters).toHaveLength(1);
     expect(world.tables.waiting_encounters[0]!.pieces).toEqual([expect.objectContaining({ npcId: 'mother-sedge' })]);
     // The Urgent pop-up never opens by itself: the card waits behind the "!".
@@ -168,10 +189,10 @@ describe('Start encounter on the place card', () => {
     expect(made.queryByRole('button', { name: 'Reveal' })).toBeNull();
   });
 
-  // Purpose: two creatures there: "Who do they meet?" lists each by name and count, then "All of them", and writes
-  // nothing by itself; "All of them" meets both and names the other side "The others"; Done closes the card and the
+  // Purpose (97-G12): two creatures there: a box each by name and count, and a pick writes nothing by itself, and a second
+  // tap takes it off; both picked are met together and the answers name them "The others"; Done closes the card and the
   // place keeps its pieces as they were.
-  it('asks who they meet with two, and Done leaves nothing on the place', async () => {
+  it('picks one or more, and Done leaves nothing on the place', async () => {
     const t = await table({
       playerView: { text: SHED_WORDS },
       contents: [
@@ -181,17 +202,20 @@ describe('Start encounter on the place card', () => {
     });
     const tap = scene(t);
     const pieces = world.tables.place_pieces.length;
-    await tap.click(await within(placeCard()).findByRole('button', { name: 'Start encounter' }));
-    const pick = await screen.findByRole('dialog', { name: /Who do they meet\?/ });
-    const rows = within(pick)
-      .getAllByRole('button')
-      .map((b) => b.textContent)
-      .filter((w) => w && w !== '✕');
-    expect(rows).toEqual(['Bog lurker ×2', 'Mud crab ×4', 'All of them']);
+    const pick = await location(tap);
+    const boxes = await pick.findAllByRole('checkbox');
+    expect(boxes.map((b) => b.querySelector('strong')!.textContent)).toEqual(['Bog lurker ×2', 'Mud crab ×4']);
+    const checked = () => boxes.map((b) => b.getAttribute('aria-checked'));
+    await tap.click(boxes[0]!);
+    await tap.click(boxes[1]!);
+    expect(checked()).toEqual(['true', 'true']);
+    await tap.click(boxes[1]!);
+    expect(checked()).toEqual(['true', 'false']);
+    await tap.click(boxes[1]!);
     expect(world.tables.waiting_encounters).toHaveLength(0);
-    await tap.click(within(pick).getByRole('button', { name: 'All of them' }));
-    const sheet = await screen.findByRole('dialog', { name: /1 of 4/ }, { timeout: 3000 });
-    expect(within(sheet).getByRole('button', { name: 'The others' })).toBeTruthy();
+    await tap.click(pick.getByRole('button', { name: 'Start encounter' }));
+    await tap.click(within(await firstSheet()).getByRole('button', { name: 'Foes' }));
+    await waitFor(() => expect(world.tables.encounter_answers.map((a) => a.other_name)).toEqual(['The others']));
     expect(world.tables.waiting_encounters[0]!.pieces).toHaveLength(2);
     // The run ends (Escape), then Done closes the card.
     await tap.keyboard('{Escape}');
@@ -206,30 +230,13 @@ describe('Start encounter on the place card', () => {
     expect(world.tables.place_pieces.length).toBe(pieces);
   });
 
-  // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, "Who do they meet?" opens as the centred card, never the Side
-  // panel at the right.
-  it('opens Who do they meet? as the centred card on a tablet', async () => {
-    const t = await table({
-      playerView: { text: SHED_WORDS },
-      contents: [
-        { statBlockId: 'bog-lurker', count: 2, appearance: 'Grey shapes under the duckweed.' },
-        { statBlockId: 'mud-crab', count: 4, appearance: 'Crabs scuttle in the mud.' },
-      ],
-    });
-    const tap = scene(t);
-    await tap.click(await within(placeCard()).findByRole('button', { name: 'Start encounter' }));
-    const pick = await screen.findByRole('dialog', { name: /Who do they meet\?/ });
-    expect(pick.className).toContain('dialog--centred');
-    expect(pick.className).not.toContain('dialog--side');
-  });
-
   // Purpose (sitting C, C2 "A"): a dice count is kept as the book writes it: a place's "Bog lurker ×1d4" is met with
   // its count, and the card's Detail row reads "Bog lurker, 1d4" for the GM to roll.
   it('keeps a dice count on the card, as the book writes it', async () => {
     const t = await table({ playerView: { text: SHED_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: '1d4', appearance: 'Grey shapes under the duckweed.' }] });
     const tap = scene(t);
-    await tap.click(await within(placeCard()).findByRole('button', { name: 'Start encounter' }));
-    await screen.findByRole('dialog', { name: /1 of 4/ }, { timeout: 3000 });
+    await meet(tap, /^Bog lurker, 1d4/);
+    await firstSheet();
     expect(world.tables.waiting_encounters[0]!.pieces).toEqual([expect.objectContaining({ statBlockId: 'bog-lurker', count: '1d4' })]);
     await tap.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -238,7 +245,7 @@ describe('Start encounter on the place card', () => {
   });
 
   // Purpose (review of #647, finding 2): a card made at a place before the party split names no group; in the split
-  // party it is group 1's, as the database sends its open lines, so the Actions sheet's Modifier line names group 1's
+  // party it is group 1's, as the database sends its open lines, so the Reaction sheet's caller box names group 1's
   // caller, not "No caller".
   it('reads a card with no group as group 1 in a split party', async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] } });
@@ -263,8 +270,8 @@ describe('Start encounter on the place card', () => {
     const tap = scene(t);
     await waitFor(() => openWaiting(tap, /^An encounter/), { timeout: 3000 });
     await tap.click(await within(card()).findByRole('button', { name: 'Start encounter' }));
-    const sheet = await screen.findByRole('dialog', { name: /1 of 1/ }, { timeout: 3000 });
-    expect(await within(sheet).findByText(/Wren \(the caller/)).toBeTruthy();
+    const sheet = await screen.findByRole('dialog', { name: 'Reaction' }, { timeout: 3000 });
+    expect((await within(sheet).findByRole('button', { name: /^Modifier \(Caller\)/ })).textContent).toContain('Wren:');
     expect(within(sheet).queryByText('No caller')).toBeNull();
   });
 });
