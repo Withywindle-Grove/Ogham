@@ -12,6 +12,7 @@ export const WAITING = {
   'magic-rules': "loop 9a, RC-3 #981: a new section (84-G1); its pictures land from CI with the spec's layout run",
   'spell-lists': 'new section (RC-4 #982, 84-H1): its pictures are committed from the labelled CI run',
   'button-tip': 'new section (#1332, page 92 part 2, 92-8 and 92-P3): the labelled CI run draws its four pictures',
+  'crosshatch-map': 'new section (#1861, page 98): its four pictures are committed from the labelled CI run',
 };
 
 /** The four views each gallery section is drawn in. */

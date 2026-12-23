@@ -317,6 +317,13 @@
   margin: 0;
 }
 
+/* A level that the app draws (#1861), at a map's size. */
+.gallery__crosshatch {
+  max-inline-size: 100%;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
 /* The layout page's stand-in for the place's page under Moving on's parts (layout.html?moveOn=…; dec-7 piece 4a). */
 .gallery__move-page {
   display: flex;
