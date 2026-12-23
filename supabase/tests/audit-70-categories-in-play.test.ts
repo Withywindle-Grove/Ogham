@@ -16,8 +16,11 @@
 //     (the wax, the ink, the moss and the salt); with the patch not in play, it is not marked. A category added with no
 //     mark of its own (the reed) is not marked.
 //   As a player, not allowed: a category marked in a list that has choices of its own (the bone); one whose open list a
-//     patch takes away (the horn); one marked by a name that another patch gave it (the dye); one under a key of two
-//     choices that the pack and the campaign answer differently (the silt).
+//     patch takes away (the horn), or whose whole choice it takes away (the hemp); one marked by a name that another patch gave it, found by its id (the dye) or by its
+//     older names, one after the other (the tar); one under a key of two choices that the pack and the campaign answer
+//     differently (the silt).
+//   As a player, allowed: a category whose mark an option in play takes off, while a patch changes another section under
+//     the same choice (the quill); an item with no category, beside patches that name categories (the flat stone).
 //   As a player, not allowed: a category under a key on another pack's option, while the rules set's own pack holds an
 //     old choice that says otherwise (the Tide shell); with no such old choice, the key decides.
 //   A rules set that needs an option marks its category (the Ferry token's) only while that option is on.
@@ -64,6 +67,10 @@ const ITEMS = [
   { id: 'elk-horn', name: 'Elk horn', category: 'horn', appearsAs: 'Curved thing', description: 'It calls the ferry.' },
   { id: 'red-dye', name: 'Red dye', category: 'dye', appearsAs: 'Stained rag', description: 'It never washes out.' },
   { id: 'old-silt', name: 'Old silt', category: 'silt', appearsAs: 'Brown jar', description: 'It sets like stone.' },
+  { id: 'pine-tar', name: 'Pine tar', category: 'tar', appearsAs: 'Dark pot', description: 'It seals a hull.' },
+  { id: 'goose-quill', name: 'Goose quill', category: 'quill', appearsAs: 'Plain feather', description: 'It writes in rain.' },
+  { id: 'long-hemp', name: 'Long hemp', category: 'hemp', appearsAs: 'Coiled thing', description: 'It holds a barge.' },
+  { id: 'flat-stone',name: 'Flat stone', appearsAs: 'Grey thing', description: 'It skips five times.' },
 ];
 const RESIN_TRUTH = /Fen resin|burns under water/;
 const DRAUGHT_TRUTH = /Mire draught|walks on mud/;
@@ -134,7 +141,21 @@ beforeAll(async () => {
           id: 'wax-rules',
           name: 'Wax rules',
           itemCategories: [{ id: 'twine', name: 'Twines', singular: 'Twine' }],
-          byOption: { 'sealed-goods=on': { itemCategories: [{ id: 'wax', name: 'Waxes', singular: 'Wax' }, { id: 'ink', name: 'Inks', singular: 'Ink' }, { id: 'dye', name: 'Colours', singular: 'Colour' }] } },
+          byOption: { 'sealed-goods=on': { itemCategories: [{ id: 'wax', name: 'Waxes', singular: 'Wax' }, { id: 'ink', name: 'Inks', singular: 'Ink' }, { id: 'dye', name: 'Colours', singular: 'Colour' }, { id: 'tar', name: 'Tars', singular: 'Tar' }] } },
+        },
+        // Its mark is taken off by the option, and a patch takes the whole choice away again.
+        {
+          id: 'hemp-rules',
+          name: 'Hemp rules',
+          itemCategories: [{ id: 'hemp', name: 'Hemps', singular: 'Hemp', unidentified: true }],
+          byOption: { 'sealed-goods = on': { itemCategories: [{ id: 'hemp', name: 'Hemps', singular: 'Hemp' }] } },
+        },
+        // Its mark is taken off by the option; a patch changes another section under the same choice.
+        {
+          id: 'quill-rules',
+          name: 'Quill rules',
+          itemCategories: [{ id: 'quill', name: 'Quills', singular: 'Quill', unidentified: true }],
+          byOption: { 'sealed-goods=on': { itemCategories: [{ id: 'quill', name: 'Quills', singular: 'Quill' }], encumbrance: { mode: 'slots' } } },
         },
         // Its mark is taken off by the option, and a patch takes that list away again.
         {
@@ -169,6 +190,11 @@ beforeAll(async () => {
         { id: 'horn-shut', name: 'Shut horns', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['horn-rules'] }, change: { 'byOption.sealed-goods:on.itemCategories': null } },
         { id: 'dye-named', name: 'Named dyes', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { 'byOption.sealed-goods=on.itemCategories[id=dye].name': 'Dyes' } },
         { id: 'dye-shut', name: 'Shut dyes', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { 'byOption.sealed-goods=on.itemCategories[name=Dyes].unidentified': true } },
+        { id: 'hemp-shut', name: 'Shut hemps', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['hemp-rules'] }, change: { 'byOption.sealed-goods = on': null } },
+        { id: 'tar-named',name: 'Named tars', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { 'byOption.sealed-goods=on.itemCategories[name=Tars].name': 'Pitches' } },
+        { id: 'tar-named-again', name: 'Tars named again', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { 'byOption.sealed-goods=on.itemCategories[name=Pitches].name': 'Gums' } },
+        { id: 'tar-shut', name: 'Shut tars', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { 'byOption.sealed-goods=on.itemCategories[name=Gums].unidentified': true } },
+        { id: 'quill-load', name: 'Quill load', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['quill-rules'] }, change: { 'byOption.sealed-goods=on.encumbrance.mode': 'coins' } },
         { id: 'salt-shut',name: 'Shut salts', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { itemCategories: { append: [{ id: 'salt', name: 'Salts', singular: 'Salt', unidentified: true }] } } },
       ],
       items: ITEMS,
@@ -231,8 +257,8 @@ describe('the categories that start unidentified, as the campaign plays its rule
     await choose('on');
     const library = (await loadCampaignEntries(asDb(world.gm), world.campaignId, [packId])) ?? [];
     expect(library.filter((e) => e.kind === 'item').map((e) => e.name).sort()).toEqual([
-      'Crane wax', 'Cut reed', 'Eel ink', 'Elk horn', 'Fen resin', 'Ferry token', 'Glass salve', 'Heron bone', 'Heron charm', 'Lamp moss', 'Marsh salt', 'Mire draught',
-      'Old silt', 'Red dye', 'Tide shell',
+      'Crane wax', 'Cut reed', 'Eel ink', 'Elk horn', 'Fen resin', 'Ferry token', 'Flat stone', 'Glass salve', 'Goose quill', 'Heron bone', 'Heron charm', 'Lamp moss',
+      'Long hemp', 'Marsh salt', 'Mire draught', 'Old silt', 'Pine tar', 'Red dye', 'Tide shell',
     ]);
   });
 
@@ -252,7 +278,9 @@ describe('the categories that start unidentified, as the campaign plays its rule
 
   it.each([
     ['whose open list a patch takes away', 'elk-horn', 'Curved thing', /Elk horn|calls the ferry/],
+    ['whose opening choice a patch takes away', 'long-hemp', 'Coiled thing', /Long hemp|holds a barge/],
     ['that a patch marks by the name another patch gave it', 'red-dye', 'Stained rag', /Red dye|washes out/],
+    ['that a patch marks by its third name, each given by its older name', 'pine-tar', 'Dark pot', /Pine tar|seals a hull/],
   ])('a category %s: a player reads the face only', async (_how, key, face, truth) => {
     await choose('on');
     const shut = await playerReads(world.playerB, key, (await handOut(key)).id);
@@ -270,6 +298,14 @@ describe('the categories that start unidentified, as the campaign plays its rule
   it('a category that a patch adds beside a marked one, with no mark of its own: the item is stored identified', async () => {
     await choose('on');
     expect((await playerReads(world.playerA, 'cut-reed', (await handOut('cut-reed')).id)).line).toMatchObject({ name: 'Cut reed', identified: true });
+  });
+
+  it.each([
+    ['whose category an option opens, while a patch changes another section under that choice', 'goose-quill', 'Goose quill'],
+    ['with no category, beside patches that name categories', 'flat-stone', 'Flat stone'],
+  ])('an item %s: it is stored identified', async (_how, key, name) => {
+    await choose('on');
+    expect((await playerReads(world.playerA, key, (await handOut(key)).id)).line).toMatchObject({ name, identified: true });
   });
 
   it('a category marked in a list that has choices of its own: a player reads the face only', async () => {

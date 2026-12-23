@@ -16,7 +16,9 @@
 -- order. Where the database can't tell whether a key is on, its list counts beside the others.
 -- A patch in play that changes such a list, or a `byOption`: each mark it puts there counts, whichever entry it matches
 -- and whether its key is on or not, and a mark it takes away still hides. So does each mark in a list written as a
--- section with choices of its own (`{ default, byOption }`).
+-- section with choices of its own (`{ default, byOption }`). Where a patch, in play or not, sets the whole `byOption` or
+-- a whole key, or takes a key's list away or makes a section of it, the set's own list counts beside the key's. A mark
+-- that a patch puts on a category by name counts for each category written with that name, or given it by any patch.
 --
 -- Same signature, security settings and grants. One bump of the seen stamp of each campaign whose answer changes, so a
 -- device that holds the setting rules reads them again. Drops, renames and deletes no data; no stored line changes.
@@ -41,7 +43,7 @@ begin
   return (
   -- The rules sets' keys read, in one pass over the entry (a real rules set is large), the hidden part's over the
   -- readable part's.
-  with sets as materialized (
+  with recursive sets as materialized (
     select r.id, cp.pack_id, coalesce(h."itemCategories", v."itemCategories") as categories,
       case when jsonb_typeof(coalesce(h."byOption", v."byOption")) = 'object' then coalesce(h."byOption", v."byOption") else '{}'::jsonb end as by_option,
       -- The option the rules set needs, as the app's specText has it: words, or a list of them (any of them).
@@ -54,7 +56,7 @@ begin
     where cp.campaign_id = campaign
   ), changes as materialized (
     -- What a patch changes in a rules set's list, or in its `byOption`.
-    select cp.pack_id, w.by_option, t.path, t.value
+    select cp.pack_id, w.by_option, private.stock_trim(t.path) as path, t.value
     from public.campaign_packs cp
     join public.library_entries p on p.pack_id = cp.pack_id and p.kind = 'patch'
     left join public.library_entry_secrets hidden on hidden.id = p.id
@@ -112,7 +114,7 @@ begin
       left join options o on o.id = private.stock_trim(w.words[1])
     ) p
     group by a.pack_id, a.spec, a.is_key
-  ), names as materialized (
+  ), written_names as materialized (
     -- Each category's name with its id, for a patch that names one so: as a rules set or a patch writes it.
     select private.stock_trim(c ->> 'name') as name, c -> 'id' as id
     from (select jsonb_build_array(s.categories, s.by_option) as written from sets s union all select t.value from changes t) w
@@ -122,7 +124,16 @@ begin
     select private.stock_trim(t.value #>> '{}'), to_jsonb(private.stock_trim(step[1]))
     from changes t
     cross join lateral regexp_match(t.path, '\[\s*id\s*=([^\]]*)\]\s*\.\s*name\s*$') step
-    where jsonb_typeof(t.value) = 'string'
+    where jsonb_typeof(t.value) = 'string' and step is not null
+  ), names as (
+    -- And each name that a patch gives in place of an older name.
+    select w.name, w.id from written_names w
+    union
+    select private.stock_trim(t.value #>> '{}'), n.id
+    from names n
+    join changes t on jsonb_typeof(t.value) = 'string'
+    cross join lateral regexp_match(t.path, '\[\s*name\s*=([^\]]*)\]\s*\.\s*name\s*$') step
+    where step is not null and private.stock_trim(step[1]) = n.name
   ), marked as (
     -- 1. The rules sets' own lists.
     select c -> 'id' as id
@@ -145,8 +156,10 @@ begin
         where k.is_on and jsonb_typeof(k.override -> 'itemCategories') = 'array'
           and not exists (
             select 1 from changes t
-            where t.path ~ '^\s*byOption' and (t.value = 'null'::jsonb or t.path !~ 'itemCategories')
-              and (t.path !~ '\.' or strpos(t.path, private.stock_trim(k.key)) > 0)
+            -- The steps as the app matches them: exactly. A patch elsewhere under the key leaves the list as it is.
+            where t.path in ('byOption', 'byOption.' || k.key)
+              or (t.path = 'byOption.' || k.key || '.itemCategories'
+                and (t.value = 'null'::jsonb or (jsonb_typeof(t.value) = 'object' and not t.value ?| array['append', 'remove'])))
           )
       )
     ) played
