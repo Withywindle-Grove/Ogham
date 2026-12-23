@@ -2382,6 +2382,12 @@ if (p1Page && p1Head) {
     await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag === 'many' ? 'many' : '1' });
     if (noticesFlag === 'unread') world.failTable('player_marks', 'Failed to fetch');
   }
+  // &shownPicture=1|long (#1673; 97-P21; shownPictures.ts): a creature's picture shown to the character's group.
+  const shownPicture = new URLSearchParams(window.location.search).get('shownPicture');
+  if (shownPicture === '1' || shownPicture === 'long') {
+    const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
+    await (await import('./shownPictures.ts')).showPictures(world, { gm, campaign: p1Campaign, flag: shownPicture });
+  }
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
@@ -3107,9 +3113,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       treasure: [],
     });
   }
-  // &bookRows=1|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `long` its messy one.
+  // &bookRows=1|folds|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `folds` with headings (#2038; page 102), `long` its messy one.
   const bookRowsFlag = new URLSearchParams(window.location.search).get('bookRows');
-  if (bookRowsFlag === '1' || bookRowsFlag === 'long') {
+  if (bookRowsFlag === '1' || bookRowsFlag === 'folds' || bookRowsFlag === 'long') {
     const { place, entries } = BOOK_PLACES[bookRowsFlag];
     Object.assign(spots[0]!, place);
     // &caught=1|ten with bookRows=1 (#1912; 97-G33): Slick planks asks "Who slipped?" of the party and of a hireling and
@@ -3124,6 +3130,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     // The sheet's failed read: from now on who is in which group can't be read, or can again.
     if (caught) (window as unknown as { __partyUnread: (on: boolean) => void }).__partyUnread = (on) => world.failTable('party_group_members', on ? 'Failed to fetch' : null);
     for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    // The creature's picture, kept with the pack (#1673; 97-G32); `&picture=missing`: its file isn't there.
+    if (new URLSearchParams(window.location.search).get('picture') !== 'missing') {
+      world.signInAs(gm);
+      await world.db.storage.from('pack-files').upload('pack-reed/art-crab', await (await import('./shownPictures.ts')).crabPng());
+    }
   }
   const nameOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.kind === kind && e.pack_entry_id === id)?.name as string | undefined;
   for (const spot of spots) if (!(bookRowsFlag && spot === spots[0])) markPlace(spot, nameOf);

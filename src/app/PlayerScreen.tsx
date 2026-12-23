@@ -49,7 +49,9 @@ import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrge
 import { restWaitsFor } from './player/underWay.ts';
 import { NotificationsPopUps, type NotificationsAt } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
+import { PlayersPicturesContext } from './playersPictures.ts';
 import { usePlayersNotices } from './usePlayersNotices.tsx';
+import { usePlayersPictures } from './usePlayersPictures.tsx';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
 import { usePlayersVote } from './usePlayersVote.tsx';
 import { useWeatherNotice, type HeldRoll } from './WeatherCard.tsx';
@@ -601,6 +603,8 @@ export function PlayerScreen({
     level: level.tile,
     units: lightView.units,
   });
+  // The pictures shown to the player's group (#1673): the same player's.
+  const scenePictures = usePlayersPictures({ db, user, campaignId: campaign.id, playerId: view ? (character.ownerUserId ?? user.id) : user.id, active: onScene });
   const [notificationsAt, setNotificationsAt] = useState<NotificationsAt>(null);
   // The Player tab, its Notices sheet open.
   const openPlayerNotices = () => {
@@ -960,6 +964,7 @@ export function PlayerScreen({
             <NotificationsPopUps view={sceneNotices} at={notificationsAt} setAt={setNotificationsAt} others={otherNotices} onOthers={openPlayerNotices} />
             {level.popUp}
             {sceneNotices.sheet}
+            {scenePictures.sheet}
           </TabPopUps>
         </SheetScope.Provider>
       )}
@@ -1095,24 +1100,26 @@ export function PlayerScreen({
                 Rest under it (their own group's after a split), then the place; then its few recent log lines. In the
                 GM's view (C15f, pg32-5; M3i) it is the player's Scene: their group, their requests, their Rest. */}
             <PlayersVoteContext.Provider value={onScene ? playersVote : null}>
-            <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
-              <SceneTime
-                db={db}
-                user={user}
-                campaign={campaign}
-                player={scenePlayer}
-                onOpenPack={openPackAtNew}
-                tableView={{
-                  prompts: [
-                    <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
-                    <MessageCard key="message" />,
-                    <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
-                  ],
-                  light: lightView,
-                  body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
-                }}
-              />
-            </PlayersNoticesContext.Provider>
+              <PlayersPicturesContext.Provider value={onScene ? scenePictures.view : null}>
+                <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
+                  <SceneTime
+                    db={db}
+                    user={user}
+                    campaign={campaign}
+                    player={scenePlayer}
+                    onOpenPack={openPackAtNew}
+                    tableView={{
+                      prompts: [
+                        <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
+                        <MessageCard key="message" />,
+                        <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
+                      ],
+                      light: lightView,
+                      body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
+                    }}
+                  />
+                </PlayersNoticesContext.Provider>
+              </PlayersPicturesContext.Provider>
             </PlayersVoteContext.Provider>
             {/* In the GM's view of a player's Scene, no Recently lines: they would be his own log (⚑ 52, ruled 2026-11-24).
                 The view of his own character keeps them, as his own Scene does. */}

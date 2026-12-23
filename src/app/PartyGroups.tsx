@@ -816,6 +816,7 @@ export function PartyGroups({
       <PlayersScenePage
         // One group's page at a time: another group's opens nothing the first had open.
         key={n}
+        group={n}
         top={
           <PlayersTopTiles
             db={db}

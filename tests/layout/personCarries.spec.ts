@@ -66,7 +66,7 @@ async function shot(page: Page, frame: string, width: number, scheme: string) {
 }
 
 // Purpose: 50-1's toast at 375 px, with Larger text too: a send from her sheet (the long lantern to Wren) shows its toast
-// above the sheet without covering the sheet's title or its ✕, and the sheet with its rows stays whole.
+// above the sheet without covering her name or the sheet's ✕, and the sheet with its rows stays whole.
 for (const scheme of ['light', 'dark'] as const) {
   for (const larger of [false, true]) {
     test(`a send's toast stands clear of her sheet (375 px, ${scheme}${larger ? ', Larger text' : ''})`, async ({ page }) => {
@@ -83,9 +83,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(toast).toBeVisible();
       const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
       await expect(sheet.getByText(`Sent to ${WREN}.`)).toBeVisible();
-      // The toast's box ends above the sheet's title and its ✕.
+      // The toast's box ends above her name and the sheet's ✕ (#1673: her name is in the pack's box, with no title).
       const toastBox = (await toast.boundingBox())!;
-      for (const part of [sheet.getByRole('heading', { name: 'Mother Sedge' }), sheet.getByRole('button', { name: 'Close' })]) {
+      for (const part of [sheet.locator('.entry-box').getByText('Mother Sedge'), sheet.getByRole('button', { name: 'Close' })]) {
         const box = (await part.boundingBox())!;
         expect(toastBox.y + toastBox.height <= box.y || box.y + box.height <= toastBox.y).toBe(true);
       }

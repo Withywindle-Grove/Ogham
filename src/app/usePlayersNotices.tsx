@@ -1,6 +1,6 @@
 // The player's notices round the Scene (scene-build SB14, "Notifications"; #1689): the reads, the put away and its Undo.
 // What a notice is, and which are put away, is playersNotices.ts.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
@@ -14,6 +14,7 @@ import { usePlayerOnly } from './playerOnly.tsx';
 import { noticesOf, theirs, type LevelTile, type PlayersCalls, type PlayersNotice, type PlayersNoticesView, type VoteTold } from './playersNotices.ts';
 import { registry } from './services.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
+import { useOwnTaps } from './useOwnTaps.tsx';
 
 /**
  * The player's notices, read while `active` (the Scene shows). `stored`: the calls from the campaign store on a
@@ -63,21 +64,17 @@ export function usePlayersNotices({
   const sendIds = useMemo(() => theirs(calls, playerId).map((s) => s.id).join(' '), [calls, playerId]);
 
   const [read, setRead] = useState<{ whose: string; marks: PlayerMarks | null; places: ReadonlyMap<string, SendPlace> | null; givers: ReadonlyMap<string, SendGiver> | null } | null>(null);
-  // This device's own taps, until a read begun after the last of them answers: a tile goes at once, and a read already
-  // on its way never brings it back.
-  const [tapped, setTapped] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const taps = useRef({ begun: 0, waiting: 0 });
-  const [again, setAgain] = useState(0);
+  const { tapped, again, reading, tap } = useOwnTaps();
   const hasHook = useMemo(() => theirs(calls, playerId).some((s) => s.kind === 'hook'), [calls, playerId]);
   const wanted = active && (sendIds !== '' || level !== null || vote !== null);
   // The newest read of the marks got no answer.
   const missed = useRef(false);
+  const [retries, setRetries] = useState(0);
   useEffect(() => {
     missed.current = false;
     if (!wanted) return;
     let current = true;
-    const begun = taps.current.begun;
-    const settled = taps.current.waiting === 0;
+    const answered = reading();
     void Promise.all([
       loadPlayerMarks(db, campaignId, playerId),
       sendIds === '' ? null : loadSendPlaces(db, campaignId, inView ? playerId : undefined),
@@ -91,16 +88,16 @@ export function usePlayersNotices({
         const kept = last?.whose === whose ? last : null;
         return { whose, marks: marks ?? kept?.marks ?? null, places: places ?? kept?.places ?? null, givers: givers ?? kept?.givers ?? null };
       });
-      if (marks && settled && begun === taps.current.begun) setTapped(new Map());
+      if (marks) answered();
     });
     return () => {
       current = false;
     };
-  }, [db, campaignId, playerId, whose, inView, wanted, sendIds, hasHook, version, again]);
+  }, [db, campaignId, playerId, whose, inView, wanted, sendIds, hasHook, version, again, reading, retries]);
 
   const log = useLogVersion();
   useEffect(() => {
-    if (missed.current) setAgain((n) => n + 1);
+    if (missed.current) setRetries((n) => n + 1);
   }, [log]);
 
   const own = read?.whose === whose ? read : null;
@@ -110,21 +107,6 @@ export function usePlayersNotices({
     () => (own?.marks ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, givers: own.givers, vote, level, units, tapped }) : { open: [], closed: [] }),
     [own, calls, playerId, vote, level, units, tapped],
   );
-
-  /** Shows `away` at once, sends it, and puts the notice back where it was if it was refused or got no answer. */
-  const tap = useCallback(async (key: string, away: boolean, send: () => Promise<string | null>) => {
-    taps.current.begun += 1;
-    taps.current.waiting += 1;
-    setTapped((now) => new Map(now).set(key, away));
-    const refused = await send();
-    taps.current.waiting -= 1;
-    if (refused !== null) {
-      setTapped((now) => new Map(now).set(key, !away));
-      show({ text: refused, error: true });
-    }
-    setAgain((n) => n + 1);
-    return refused === null;
-  }, [show]);
 
   const { blocked } = playerOnly;
   const putAway = (notice: PlayersNotice) => {
