@@ -60,6 +60,12 @@ describe("a pet whose stat block is a required pack's", () => {
     ];
     expect(adventureMarkNotes(pack({ npcs }))).toEqual([expect.stringContaining('npcs: "sm-pell": canJoin is "pet"')]);
   });
+
+  // Purpose: a ref the app can't read hides a good `statBlockId` beside it, so the note names the ref, not the id.
+  it.fails('names a statBlockRef that is not "<pack id>:<id>", even beside a statBlockId', () => {
+    const npcs = [{ id: 'sm-bram', name: 'Bram the goose', canJoin: 'pet', statBlockRef: 'mill-rules:', statBlockId: 'otter' }];
+    expect(adventureMarkNotes(pack({ npcs }))).toEqual(['npcs: "sm-bram": canJoin is "pet" but its statBlockRef "mill-rules:" names no stat block (write "<pack id>:<id>"); a pet needs its stat block.']);
+  });
 });
 
 describe('a link the Pack Creator added', () => {
