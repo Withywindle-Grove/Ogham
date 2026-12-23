@@ -126,7 +126,7 @@ export function PlayersDungeonCard({ db, campaignId, dungeon, label, who, where 
             doors: level.doors,
             unfound: new Set<number>(),
             rooms: [],
-            dim: dimRuns(level.width, level.height, level.squares, { whole: level.whole, squares: [] }),
+            dim: dimRuns(level.width, level.height, level.squares),
             fog: 'dark',
           }}
           markers={level.markers}

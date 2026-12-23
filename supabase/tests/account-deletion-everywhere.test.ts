@@ -86,6 +86,8 @@ beforeAll(async () => {
   const grid = await insert('level_grids', { place_id: place, asset_id: plan, width: 5, height: 5, feet: 5, pixels: 70, walls: [], doors: [] });
   const marker = await insert('grid_moves', { group_number: 1, grid_id: grid, kind: 'place', path: [[1, 1]], at_col: 1, at_row: 1, feet: 0, clock_seconds: 0, explored: [[1, 1]] });
   gmRows.group_plans = { id: await insert('group_plans', { group_number: 1, grid_id: grid, from_move_id: marker, visit_id: visit, path: [[2, 1]], created_by: world.gm.id }), link: 'created_by' };
+  // The party's open night (#1804): made through its function alone too.
+  gmRows.group_nights = { id: await insert('group_nights', { expedition_id: expedition, group_number: 1, began_at: 0, ends_at: 32400, created_by: world.gm.id }), link: 'created_by' };
   question = await make('requests', 'created_by', { kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
   // The party's request: the GM asks everyone, no player and no character.
   partyAsk = (must(await gm.from('requests').insert({ campaign_id: c, kind: 'escapeRoll', direction: 'gmAsks', text: 'Everyone: swim for it.' }).select('id').single()) as { id: string }).id;

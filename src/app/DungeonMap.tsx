@@ -27,8 +27,7 @@ import {
   markersOf,
   roomAt,
   roomMiddle,
-  unfoundSecrets,
-  type Revealed,
+  type BigMapLevels,
 } from '../modules/expedition/bigMap.ts';
 import { groupArrived } from '../modules/expedition/arrival.ts';
 import { stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
@@ -50,6 +49,7 @@ import { COPY_FAILED_WORDS, PlayersViewSwitch, RevealTool, usePlayersCopies, use
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
 import { useLevelWays } from './DungeonMapWays.tsx';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
+import { DOORS_FAILED_WORDS, useSentDoors } from './useLevelDoors.ts';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 
 const sameSquare = (a: Square, b: Square) => a[0] === b[0] && a[1] === b[1];
@@ -121,7 +121,7 @@ export function DungeonMap({
   const grid = level?.grid ?? null;
 
   // The level's reveals and its picture's link.
-  const [revealed, setRevealed] = useState<{ gridId: string; value: Revealed | null } | null>(null);
+  const [revealed, setRevealed] = useState<{ gridId: string; value: Square[] | null } | null>(null);
   useEffect(() => {
     if (!grid) return;
     let live = true;
@@ -150,8 +150,11 @@ export function DungeonMap({
   const seen = usePlayersView(db, grid?.id ?? null, group, playersView, reads);
   const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, views: loaded?.views ?? null, groups: loaded?.groups ?? null, make: makeCopy, onTied: again });
 
+  // #1791: which door is which way, sent before anything players see of the levels.
+  const doors = useSentDoors(db, user, campaignId, loaded?.levels ?? null);
+
   // The grid read once a level: the path's walls (an unfound secret door is one too) and the sight's (closed doors too).
-  const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, unfoundSecrets(grid.doors, level.found)), sight: sightGrid(grid) } : null), [grid, level]);
+  const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, level.unfound), sight: sightGrid(grid) } : null), [grid, level]);
   const busy = useRef(false);
   const [keyOpen, setKeyOpen] = useState(false);
   // The squares of this device's last walk, start first: drawn as the path walked (82-2), until another move.
@@ -196,10 +199,10 @@ export function DungeonMap({
   const radius = grid ? sightRadius(loaded.radii, grid.feet) : null;
   const reveal = revealed?.gridId === grid?.id ? revealed?.value : null;
   const explored = grid ? exploredOn(moves, grid.id) : [];
-  const unfound = grid ? unfoundSecrets(grid.doors, level.found) : new Set<number>();
+  const { unfound } = level;
   const own = markers.find((m) => m.group === group) ?? null;
   // The last live step of a marker on this level, drawn as its path.
-  const notes = [...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []), ...(grid && radius === null ? [BIG_MAP_WORDS.noLight] : []), ...(copies.failed ? [COPY_FAILED_WORDS] : [])];
+  const notes = [...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []), ...(grid && radius === null ? [BIG_MAP_WORDS.noLight] : []), ...(copies.failed ? [COPY_FAILED_WORDS] : []), ...(doors.failed ? [DOORS_FAILED_WORDS] : [])];
 
   const pathTo = (g: number, to: Square): Square[] | null => {
     const from = markers.find((m) => m.group === g)?.at;
@@ -304,7 +307,7 @@ export function DungeonMap({
                 unfound: new Set<number>(),
                 painted: { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
                 rooms: [],
-                dim: dimRuns(grid.width, grid.height, seen.squares, { whole: seen.whole, squares: [] }),
+                dim: dimRuns(grid.width, grid.height, seen.squares),
                 fog: 'dark',
               }
             : grid
@@ -315,7 +318,7 @@ export function DungeonMap({
                 doors: grid.doors,
                 unfound,
                 rooms: level.rooms.map((r) => ({ key: r.key, at: roomMiddle(r) })),
-                dim: dimRuns(grid.width, grid.height, explored, reveal ?? { whole: false, squares: [] }),
+                dim: dimRuns(grid.width, grid.height, [...explored, ...(reveal ?? [])]),
               }
             : null
         }
@@ -354,21 +357,23 @@ export function DungeonMap({
 /**
  * Whether the big map opens here (DM4): the place is on a dungeon level that keeps a grid. Read only while `on` (a
  * dungeon mode, the party's own place), again with the log. False until read, and when it can't be read: the map tile
- * and Move on then stay as built.
+ * and Move on then stay as built. The dungeon's doors are sent from here too (`useSentDoors`): the GM stands in it.
  */
-export function useBigMapHere(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null } | null, on: boolean): boolean {
+export function useBigMapHere(db: Db, user: CurrentUser, campaignId: string, place: { pack?: { packId: string; entryId: string } | null } | null, on: boolean): boolean {
   const logVersion = useLogVersion();
   const packKey = place?.pack ? `${place.pack.packId}:${place.pack.entryId}` : '';
-  const [here, setHere] = useState<{ key: string; grid: boolean } | null>(null);
+  const [here, setHere] = useState<{ key: string; dungeon: BigMapLevels | null } | null>(null);
   useEffect(() => {
     if (!on || !place?.pack) return;
     let live = true;
-    void loadBigMapLevels(db, campaignId, place).then((found) => live && setHere({ key: packKey, grid: !!found && found !== 'none' && !!found.levels[found.at]?.grid }));
+    void loadBigMapLevels(db, campaignId, place).then((found) => live && setHere({ key: packKey, dungeon: found && found !== 'none' ? found : null }));
     return () => {
       live = false;
     };
     // The key names the place.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [db, campaignId, packKey, on, logVersion]);
-  return on && here?.key === packKey && here.grid;
+  const dungeon = on && here?.key === packKey ? here.dungeon : null;
+  useSentDoors(db, user, campaignId, dungeon);
+  return !!dungeon?.levels[dungeon.at]?.grid;
 }

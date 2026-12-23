@@ -1,15 +1,16 @@
-// The full check on GitHub in place of the one before each commit: a trial on one loop (Francis, 23 Dec 2026, "Try it
-// on the Player tab"; #1899; retro of Scene advance, finding 4; docs/testing.md, The GitHub check trial).
-// On a ticket branch of the loop named in TRIAL_LOOP, in a cloud session, the pre-commit hook runs the quick check. The
-// full check is then a run of .github/workflows/check.yml, started by hand on the pushed commit. The hook calls:
+// The full check on GitHub in place of the one before each commit: a trial on two loops (Francis, 23 Dec 2026, "Try it
+// on the Player tab", #1899, and "Yes, for the Scene too", #1918; retro of Scene advance, finding 4; docs/testing.md,
+// The GitHub check trial). On a ticket branch of a loop named in TRIAL_LOOPS, in a cloud session, the pre-commit hook
+// runs the quick check. The full check is then a run of .github/workflows/check.yml, started by hand on the pushed
+// commit. The hook calls:
 //   node scripts/github-check.mjs quick   exit 0 when this commit gets the quick check: the trial is on, this is a
-//                                         cloud session, and the branch is `<loop>-<ticket number>` or
-//                                         `<loop>-<ticket number>-<words>`; else 1, and the full check runs
-//   node scripts/github-check.mjs known   exit 0 when this is a merge into the loop's branch or one of its ticket
+//                                         cloud session, and the branch is a numbered ticket branch of a loop in
+//                                         it; else 1, and the full check runs
+//   node scripts/github-check.mjs known   exit 0 when this is a merge into a loop's branch or one of its ticket
 //                                         branches, in a cloud session, whose tree is the merged commit's own, and that
 //                                         exact commit has a green GitHub check; else 1, and the full check runs
 // scripts/check-slot.sh calls:
-//   node scripts/github-check.mjs trial   exit 0 on the loop's branch or one of its ticket branches, on any machine: a
+//   node scripts/github-check.mjs trial   exit 0 on a loop's branch or one of its ticket branches, on any machine: a
 //                                         merge there needs --no-ff, since a fast-forward runs no hook and would land
 //                                         a cloud ticket's commits, which had the quick check only
 // A builder and the driver call:
@@ -23,8 +24,14 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { mergedTip } from './checked-tree.mjs';
 
-/** The trial's one switch: the loop's integration branch. Set it to null to turn the trial off. */
-export const TRIAL_LOOP = 'player-tab';
+/** The Scene's ticket branches: `scene-<number>` or `scene-<number>-<words>`. scripts/github-repeats.mjs uses it too. */
+export const SCENE_TICKET = /^scene-\d+(-|$)/;
+
+/** The trial's one switch: each loop's integration branch, with the names of its ticket branches. {} is off. */
+export const TRIAL_LOOPS = {
+  'player-tab': /^player-tab-\d+(-|$)/,
+  'scene-build': SCENE_TICKET,
+};
 
 const REPO = 'Withywindle-Grove/Ogham';
 
@@ -34,16 +41,16 @@ export const FULL_CHECK_JOBS = ['check', 'check part static', 'check part tests 
 /** True in a cloud session; false on Francis's PC. */
 export const inCloud = (env = process.env, platform = process.platform) => env.CLAUDE_CODE_REMOTE === 'true' && platform !== 'win32';
 
-/** What the trial says of a branch: 'ticket', 'loop' (the integration branch), or null when it does not apply. */
-export function trialRole(branch, { loop = TRIAL_LOOP, env = process.env, platform = process.platform } = {}) {
-  return inCloud(env, platform) ? branchRole(branch, loop) : null;
+/** What the trial says of a branch: 'ticket', 'loop' (an integration branch), or null when it does not apply. */
+export function trialRole(branch, { loops = TRIAL_LOOPS, env = process.env, platform = process.platform } = {}) {
+  return inCloud(env, platform) ? branchRole(branch, loops) : null;
 }
 
 /** The same from the branch's name alone, on any machine. */
-export function branchRole(branch, loop = TRIAL_LOOP) {
-  if (!loop || !branch) return null;
-  if (branch === loop) return 'loop';
-  return branch.startsWith(`${loop}-`) && /^\d+(-|$)/.test(branch.slice(loop.length + 1)) ? 'ticket' : null;
+export function branchRole(branch, loops = TRIAL_LOOPS) {
+  if (!branch) return null;
+  if (Object.hasOwn(loops, branch)) return 'loop';
+  return Object.values(loops).some((tickets) => tickets.test(branch)) ? 'ticket' : null;
 }
 
 /** The newest run by hand on exactly `sha`, or undefined. */

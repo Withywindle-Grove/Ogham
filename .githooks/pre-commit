@@ -7,7 +7,7 @@
 #    `Checked-tree: <that tree>`, skips the full check: that tree already passed it (scripts/checked-tree.mjs; retro of
 #    the log words trial, finding 1). Every other merge, and every other commit, runs it.
 #    After a full check (or a known tree), the tree is recorded, and commit-msg adds the trailer.
-#    A trial on one loop's ticket branches, in the cloud only (scripts/github-check.mjs names the loop and is the
+#    A trial on two loops' ticket branches, in the cloud only (scripts/github-check.mjs names the loops and is the
 #    switch; docs/testing.md, The GitHub check trial): the quick check runs here, and the full check is a GitHub run on
 #    the pushed commit. Such a commit gets no trailer; a merge of it whose tree is its own skips the full check only
 #    when that exact commit's GitHub run is green.

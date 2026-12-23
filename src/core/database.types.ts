@@ -1962,11 +1962,14 @@ export type Database = {
           campaign_id: string
           created_at: string
           created_by: string | null
+          door_number: number | null
+          grid_id: string | null
           id: string
           label: string | null
-          pack_id: string
-          route_entry_id: string
+          pack_id: string | null
+          route_entry_id: string | null
           state: string
+          under: string | null
           undone: boolean
           updated_at: string
           version: number
@@ -1975,11 +1978,14 @@ export type Database = {
           campaign_id: string
           created_at?: string
           created_by?: string | null
+          door_number?: number | null
+          grid_id?: string | null
           id?: string
           label?: string | null
-          pack_id: string
-          route_entry_id: string
+          pack_id?: string | null
+          route_entry_id?: string | null
           state: string
+          under?: string | null
           undone?: boolean
           updated_at?: string
           version?: number
@@ -1988,11 +1994,14 @@ export type Database = {
           campaign_id?: string
           created_at?: string
           created_by?: string | null
+          door_number?: number | null
+          grid_id?: string | null
           id?: string
           label?: string | null
-          pack_id?: string
-          route_entry_id?: string
+          pack_id?: string | null
+          route_entry_id?: string | null
           state?: string
+          under?: string | null
           undone?: boolean
           updated_at?: string
           version?: number
@@ -2010,6 +2019,119 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "door_states_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_sights: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          grid_id: string
+          group_number: number | null
+          id: string
+          looks: Json
+          rooms: Json
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          grid_id: string
+          group_number?: number | null
+          id?: string
+          looks?: Json
+          rooms?: Json
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          grid_id?: string
+          group_number?: number | null
+          id?: string
+          looks?: Json
+          rooms?: Json
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_sights_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_sights_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_sights_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      level_door_ties: {
+        Row: {
+          campaign_id: string
+          grid_id: string
+          pack_id: string | null
+          ties: Json
+          updated_at: string
+          ways: Json
+        }
+        Insert: {
+          campaign_id: string
+          grid_id: string
+          pack_id?: string | null
+          ties?: Json
+          updated_at?: string
+          ways?: Json
+        }
+        Update: {
+          campaign_id?: string
+          grid_id?: string
+          pack_id?: string | null
+          ties?: Json
+          updated_at?: string
+          ways?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "level_door_ties_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_door_ties_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: true
+            referencedRelation: "level_grids"
             referencedColumns: ["id"]
           },
         ]
@@ -2817,6 +2939,73 @@ export type Database = {
             columns: ["place_id"]
             isOneToOne: false
             referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_nights: {
+        Row: {
+          began_at: number
+          broken: boolean
+          campaign_id: string
+          closed: string | null
+          created_at: string
+          created_by: string | null
+          ends_at: number
+          expedition_id: string
+          group_number: number
+          id: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          began_at: number
+          broken?: boolean
+          campaign_id: string
+          closed?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at: number
+          expedition_id: string
+          group_number: number
+          id?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          began_at?: number
+          broken?: boolean
+          campaign_id?: string
+          closed?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: number
+          expedition_id?: string
+          group_number?: number
+          id?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_nights_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_nights_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_nights_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
             referencedColumns: ["id"]
           },
         ]
@@ -7175,7 +7364,15 @@ export type Database = {
         }[]
       }
       place_party: {
-        Args: { campaign: string; explored?: Json; grid: string; party_group: number; x: number; y: number }
+        Args: {
+          campaign: string
+          explored?: Json
+          grid: string
+          party_group: number
+          sight?: Json
+          x: number
+          y: number
+        }
         Returns: {
           at_col: number
           at_row: number
@@ -7261,6 +7458,30 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "scene_votes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      end_night: {
+        Args: {
+          campaign: string
+          days?: Json
+          next_due?: Json
+          night: string
+          results: Json
+          seen_version: number
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          id: string
+          seconds: number
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campaign_clocks"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -7483,6 +7704,29 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      put_night_away: {
+        Args: { campaign: string; night: string }
+        Returns: {
+          began_at: number
+          broken: boolean
+          campaign_id: string
+          closed: string | null
+          created_at: string
+          created_by: string | null
+          ends_at: number
+          expedition_id: string
+          group_number: number
+          id: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "group_nights"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       put_notice_away: {
         Args: {
           campaign: string
@@ -7537,6 +7781,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      send_door_ties: {
+        Args: { grid: string; sights?: Json; ties: Json; ways: Json }
+        Returns: undefined
       }
       send_level_view: {
         Args: { asset: string; grid: string }
@@ -7625,7 +7873,14 @@ export type Database = {
         }
       }
       step_party: {
-        Args: { campaign: string; explored?: Json; grid: string; party_group: number; path: Json }
+        Args: {
+          campaign: string
+          explored?: Json
+          grid: string
+          party_group: number
+          path: Json
+          sight?: Json
+        }
         Returns: {
           at_col: number
           at_row: number
@@ -8322,6 +8577,29 @@ export type Database = {
         }
       }
       back_at_place: { Args: { visit: string }; Returns: number }
+      break_night: {
+        Args: { campaign: string; night: string }
+        Returns: {
+          began_at: number
+          broken: boolean
+          campaign_id: string
+          closed: string | null
+          created_at: string
+          created_by: string | null
+          ends_at: number
+          expedition_id: string
+          group_number: number
+          id: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "group_nights"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       call_rest: {
         Args: { actor: string }
         Returns: {
@@ -9332,6 +9610,16 @@ export type Database = {
       give_xp: {
         Args: { campaign: string; gives: Json }
         Returns: string[]
+      }
+      group_nights_now: {
+        Args: { campaign: string }
+        Returns: {
+          began_at: number
+          broken: boolean
+          ends_at: number
+          group_number: number
+          id: string
+        }[]
       }
       group_plans_now: {
         Args: { campaign: string }
@@ -10471,7 +10759,14 @@ export type Database = {
         }
       }
       reveal_way: {
-        Args: { campaign: string; label?: string; pack: string; route: string; shown?: boolean }
+        Args: {
+          campaign: string
+          label?: string
+          pack: string
+          route: string
+          shown?: boolean
+          sights?: Json
+        }
         Returns: {
           campaign_id: string
           created_at: string
@@ -10873,16 +11168,29 @@ export type Database = {
         }
       }
       set_door_state: {
-        Args: { campaign: string; label?: string; pack: string; route: string; state: string }
+        Args: {
+          campaign: string
+          door?: number
+          grid?: string
+          label?: string
+          pack: string
+          route: string
+          seen?: string
+          sights?: Json
+          state: string
+        }
         Returns: {
           campaign_id: string
           created_at: string
           created_by: string | null
+          door_number: number | null
+          grid_id: string | null
           id: string
           label: string | null
-          pack_id: string
-          route_entry_id: string
+          pack_id: string | null
+          route_entry_id: string | null
           state: string
+          under: string | null
           undone: boolean
           updated_at: string
           version: number
@@ -11656,6 +11964,29 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      start_night: {
+        Args: { campaign: string; ends_at: number; party_group: number }
+        Returns: {
+          began_at: number
+          broken: boolean
+          campaign_id: string
+          closed: string | null
+          created_at: string
+          created_by: string | null
+          ends_at: number
+          expedition_id: string
+          group_number: number
+          id: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "group_nights"
           isOneToOne: true
           isSetofReturn: false
         }

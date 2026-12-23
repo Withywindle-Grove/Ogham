@@ -45,6 +45,13 @@ export function adventureMarkNotes(file) {
       else if (isText(route.locked.keyItemId) && !items.has(route.locked.keyItemId.trim()) && !requires)
         notes.push(`${where}: locked.keyItemId "${route.locked.keyItemId.trim()}" isn't an item in this pack; the lock names a key no one can carry.`);
     }
+    // A door the book calls stuck (07 §3, `stuck`; G-314).
+    const isDoor = route.type === 'door' || route.type === 'secret';
+    if (route.stuck !== undefined) {
+      if (route.stuck !== true) notes.push(`${where}: stuck should be true (a door the book calls stuck) or left out; ${JSON.stringify(route.stuck)} is read as not stuck.`);
+      else if (!isDoor) notes.push(`${where}: stuck is only for a route of type "door" or "secret"; it is not read here.`);
+      else if (route.locked !== undefined) notes.push(`${where}: has both locked and stuck; the door is read as locked.`);
+    }
     if (route.onlyAfter !== undefined && !isObject(route.onlyAfter)) notes.push(`${where}: onlyAfter should be { "note" } (the words for what opens it); it is read as a way that is always there.`);
     if (route.onlyAfter !== undefined && route.opensAfter !== undefined) notes.push(`${where}: has both onlyAfter (the GM opens it) and opensAfter (a visit opens it); keep one.`);
   }

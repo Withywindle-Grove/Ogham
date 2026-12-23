@@ -78,7 +78,8 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { addNote } from '../../src/core/notes.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { undoChange } from '../../src/core/undo.ts';
+import { latestChange, undoChange } from '../../src/core/undo.ts';
+import { breakNight, putNightAway, startNight } from '../../src/modules/expedition/groupNights.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { confirmLevel, giveLevel } from '../../src/modules/characters/levelUpData.ts';
 import { useCharge } from '../../src/modules/inventory/charges.ts';
@@ -150,7 +151,8 @@ const CANARIES = {
   A: { of: 'item', what: "a trap's answer", told: 'never' },
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
-} satisfies Record<string, { of: 'item' | 'status' | 'plan'; what: string; told: Told }>;
+  L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
+} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
 const KINDS = Object.keys(CANARIES) as Kind[];
 const toldOf = (kind: Kind): Told => CANARIES[kind].told;
@@ -158,9 +160,11 @@ const ITEM_KINDS = KINDS.filter((kind) => CANARIES[kind].of === 'item');
 /** The kinds a sequence can tell, and the kinds it never tells. */
 const TOLD_KINDS = KINDS.filter((kind) => toldOf(kind) !== 'never');
 const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
+/** The night's end on the campaign clock: no morning comes, so no clock and no line of a move holds the number (#1804). */
+const NIGHT_END = 480417;
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
-const FIND = new RegExp(`Q7([NPDGSTA])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDGSTA])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -725,8 +729,8 @@ function hitsIn(value: unknown, reader: string, where: string, into: Hit[]) {
   if (value === null || value === undefined) return;
   const text = (typeof value === 'string' ? value : JSON.stringify(value)).replace(CATEGORY_LIST_ENTRY, '"id":"(a category list)"');
   for (const match of text.matchAll(FIND)) {
-    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : 'X')) as Kind;
-    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? OWN.garb);
+    const kind = (match[1]?.toUpperCase() ?? (match[3] !== undefined ? 'C' : match[4] !== undefined ? 'R' : match[5] !== undefined ? 'Q' : match[6] !== undefined ? 'W' : match[7] !== undefined ? 'L' : 'X')) as Kind;
+    const index = Number(match[2] ?? match[3] ?? match[4] ?? match[5] ?? match[6] ?? match[7] ?? OWN.garb);
     const at = match.index ?? 0;
     into.push({ reader, where, kind, index, snippet: text.slice(Math.max(0, at - 40), at + 40) });
   }
@@ -822,6 +826,12 @@ async function planOnTheMap() {
   await did(setGroupPlan, { campaignId, group: 1, gridId, path: PLAN, way: STAIR });
   const clock = (await loadScene(asDb(world.gm), campaignId))!.clock!;
   await did(advanceTime, { campaignId, clock, seconds: 600, plans: [{ group: 1, walked: PLAN.slice(0, 2) }] });
+  // The party's night (#1804): put away and given back, broken, and left open for the sweep. A night stands only while its
+  // expedition does, so it is made here, on the one that runs to the end.
+  const night = await did(startNight, { campaignId, group: 1, endsAt: NIGHT_END });
+  await did(putNightAway, { campaignId, nightId: night.id });
+  await did(undoChange, { campaignId, eventId: String(await latestChange(asDb(world.gm), campaignId, 'night.putAway', world.gm.id, { table: 'group_nights', id: night.id })), authorUserId: world.gm.id });
+  await did(breakNight, { campaignId, nightId: night.id });
 }
 
 beforeAll(async () => {
@@ -987,6 +997,10 @@ describe('the hidden-values canary (#1496)', () => {
       for (const where of [`table group_plans, column ${kind === 'Q' ? 'path' : 'way'}`, 'function group_plans_now', 'table events, column after']) {
         expect(gm.hits.some((h) => h.kind === kind && h.where === where), `the GM reads ${CANARIES[kind].what} in ${where}`).toBe(true);
       }
+    }
+    // So is the open night's, and it is still open.
+    for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
+      expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);
     }
     const level = await loadLevelForPlayers(asDb(world.playerA), gridId);
     expect(level?.squares).toEqual([[470, 306], ...PLAN.slice(0, 2)]);

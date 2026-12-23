@@ -177,7 +177,7 @@ describe('Reveal (82-4, stories 35-37)', () => {
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name: id, removed: false, data: { id, name: id, ...data } });
     inPack('location', 'gt-attic', { type: 'floor', parentId: 'gt' });
     inPack('route', 'gt-attic-stair', { type: 'stairs', from: 'gt-attic', to: 'gt-ground', toSquare: { x: 0, y: 3 } });
-    const cleared: (Square[] | 'whole')[] = [];
+    const cleared: (Square[])[] = [];
     open(async (g, squares) => {
       if (g.id === 'grid-ground') cleared.push(squares);
       return new Blob(['a copy'], { type: 'image/png' });
@@ -186,12 +186,11 @@ describe('Reveal (82-4, stories 35-37)', () => {
     await tickAndReveal(/The whole Ground floor/);
     await screen.findByText('Shown to the players: Ground floor');
     const { data } = await db().rpc('level_for_players', { grid: 'grid-ground', party_group: 1 });
-    const read = data as unknown as { whole: boolean; squares: Square[] };
-    expect(read.whole).toBe(false);
+    const read = data as unknown as { squares: Square[] };
     expect(read.squares).toHaveLength(48);
     expect(read.squares.every(([x]) => x >= 2)).toBe(true);
     await waitFor(() => expect(cleared.at(-1)).toHaveLength(48), { timeout: 4000 });
-    expect(cleared.every((c) => c !== 'whole' && c.every(([x]) => x >= 2))).toBe(true);
+    expect(cleared.every((c) => c.every(([x]) => x >= 2))).toBe(true);
     const popup = await openReveal();
     expect(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }).closest('label')?.textContent).toContain('a found map, shown');
     await userEvent.click(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }));
@@ -323,7 +322,7 @@ describe('Reveal (82-4, stories 35-37)', () => {
 
   it('says a shown row is shown, and Hide again hides it with Undo', async () => {
     // Purpose: a whole-level reveal makes its row "shown"; Hide again sends map.hide; the toast's Undo shows it again.
-    world.tables.grid_reveals.push({ id: 'reveal-whole', campaign_id: campaign, grid_id: 'grid-ground', label: 'The whole Ground floor', squares: null, hidden: false, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
+    world.tables.grid_reveals.push({ id: 'reveal-whole', campaign_id: campaign, grid_id: 'grid-ground', label: 'The whole Ground floor', squares: Array.from({ length: ALL }, (_, i) => [i % 10, Math.floor(i / 10)]), hidden: false, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
     open();
     await loaded();
     const popup = await openReveal();
@@ -377,15 +376,25 @@ describe("Players' view (82-2 P, story 34)", () => {
 /** The copy tied to a grid for a group (HO-2), or undefined. */
 const tiedCopy = (gridId: string, group = 1) => world.tables.level_grid_views.find((v) => v.grid_id === gridId && v.group_number === group && !v.undone)?.asset_id;
 
-/** Takes the secret doors off these levels: with none left to find, "The whole …" is all of the level (#1785). */
-const noSecrets = (...grids: string[]) => world.tables.level_grids.filter((g) => grids.includes(String(g.id))).forEach((g) => (g.doors = []));
+/** Every square of a level: the wall ends two rows short, so from any one of them all are reached. */
+const ALL = 60;
+/** Takes the secret doors off these levels and leads a road from outside onto each: "The whole …" is all of it (#1785). */
+const openUp = (...grids: string[]) =>
+  world.tables.level_grids
+    .filter((g) => grids.includes(String(g.id)))
+    .forEach((g) => {
+      g.doors = [];
+      const to = String(g.id).replace('grid-', 'gt-');
+      world.tables.library_entries.push({ id: `entry-road-${to}`, pack_id: 'pack-gull', kind: 'route', pack_entry_id: `road-${to}`, name: 'road', removed: false, data: { id: `road-${to}`, name: 'road', type: 'road', from: 'moor', to, toSquare: { x: 0, y: 5 } } });
+      if (!world.tables.library_entries.some((e) => e.id === 'entry-moor')) world.tables.library_entries.push({ id: 'entry-moor', pack_id: 'pack-gull', kind: 'location', pack_entry_id: 'moor', name: 'The moor', removed: false, data: { id: 'moor', name: 'The moor', type: 'site' } });
+    });
 
 describe("the players' copy (sb-1, story 31)", () => {
   it('is sent once after a short wait, tied to the party under a neutral name, and again after a move in the same asset', async () => {
     // Purpose: the GM's device makes the copy with the squares players see clear, sends it as a `mapView` asset (shown
     // to the group it is tied to: `users`, HO-2) and ties it to the grid for the party; after a move it sends a new
     // copy of the same asset with the new squares clear.
-    const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
+    const made: { grid: string; cleared: Square[] }[] = [];
     const make: CopyMaker = async (grid, cleared) => {
       made.push({ grid: grid.id, cleared });
       return new Blob(['a copy'], { type: 'image/png' });
@@ -430,7 +439,7 @@ describe("the players' copy (sb-1, story 31)", () => {
   it('sends no copy when a reveal is taken back inside the wait', async () => {
     // Purpose (finding 1): Reveal the cellar, Undo at once: no copy of the cellar is made, so its picture never leaves
     // the GM.
-    noSecrets('grid-ground', 'grid-cellar');
+    openUp('grid-ground', 'grid-cellar');
     const made: string[] = [];
     const make: CopyMaker = async (grid) => (made.push(grid.id), new Blob(['a copy'], { type: 'image/png' }));
     open(make);
@@ -448,8 +457,8 @@ describe("the players' copy (sb-1, story 31)", () => {
 
   it('sends an all-dark copy at once when a revealed level is hidden again', async () => {
     // Purpose (finding 1): once the cellar's copy exists, Hide again sends a copy with nothing clear, without the wait.
-    noSecrets('grid-ground', 'grid-cellar');
-    const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
+    openUp('grid-ground', 'grid-cellar');
+    const made: { grid: string; cleared: Square[] }[] = [];
     const make: CopyMaker = async (grid, cleared) => (made.push({ grid: grid.id, cleared }), new Blob(['a copy'], { type: 'image/png' }));
     const ofCellar = () => made.filter((m) => m.grid === 'grid-cellar');
     open(make);
@@ -459,7 +468,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
     await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
     await waitFor(() => expect(tiedCopy('grid-cellar')).toBeTruthy(), { timeout: 4000 });
-    expect(ofCellar()).toEqual([{ grid: 'grid-cellar', cleared: 'whole' }]);
+    expect(ofCellar().map((m) => m.cleared.length)).toEqual([ALL]);
     popup = await openReveal();
     await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
     await userEvent.click(within(popup).getByRole('button', { name: /^Hide again/ }));
@@ -473,7 +482,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     world.tables.assets.push({ id: 'asset-view', campaign_id: campaign, kind: 'mapView', name: 'Level 1', visibility: 'users' });
     world.tables.level_grid_views.push({ id: 'view-ground-1', campaign_id: campaign, grid_id: 'grid-ground', group_number: 1, asset_id: 'asset-view', undone: false, version: 1 });
     localStorage.setItem('tome.playersCopy.grid-ground', '10x6:7,1');
-    const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
+    const made: { grid: string; cleared: Square[] }[] = [];
     const make: CopyMaker = async (grid, cleared) => (made.push({ grid: grid.id, cleared }), new Blob(['a copy'], { type: 'image/png' }));
     open(make);
     await loaded();
@@ -483,10 +492,10 @@ describe("the players' copy (sb-1, story 31)", () => {
   it('still sends at once when more is revealed while the first copy after opening is being made', async () => {
     // Purpose (fifth review of PR 1613, finding 1; hard rule 5): players hold a copy this device didn't send, maybe with
     // a door since hidden; its own first copy goes at once, and so does a newer one that overtakes it.
-    noSecrets('grid-ground', 'grid-cellar');
+    openUp('grid-ground', 'grid-cellar');
     world.tables.assets.push({ id: 'asset-view', campaign_id: campaign, kind: 'mapView', name: 'Level 1', visibility: 'users' });
     world.tables.level_grid_views.push({ id: 'view-ground-1', campaign_id: campaign, grid_id: 'grid-ground', group_number: 1, asset_id: 'asset-view', undone: false, version: 1 });
-    const made: (Square[] | 'whole')[] = [];
+    const made: (Square[])[] = [];
     let finish = () => {};
     const make: CopyMaker = async (_grid, cleared) => {
       made.push(cleared);
@@ -506,7 +515,7 @@ describe("the players' copy (sb-1, story 31)", () => {
       await waitFor(() => expect(liveReveals()).toHaveLength(1));
       await act(() => new Promise((done) => real(done, 300)));
       finish();
-      await waitFor(() => expect(made).toEqual([[[7, 1]], 'whole']), { timeout: 4000 });
+      await waitFor(() => expect(made.map((c) => c.length)).toEqual([1, ALL]), { timeout: 4000 });
     } finally {
       spy.mockRestore();
     }
@@ -560,7 +569,7 @@ describe("the players' copy (sb-1, story 31)", () => {
   it('makes the copy again without the wait when a found secret door is hidden again while the map is open', async () => {
     // Purpose (#1593; hard rule 5): the door's way is hidden again from another device; when the map reads again, the
     // copy with the door painted over goes at once, not after the short wait a growth gets.
-    noSecrets('grid-cellar');
+    openUp('grid-cellar');
     world.tables.library_entries.push({ id: 'entry-gt-door', pack_id: 'pack-gull', kind: 'route', pack_entry_id: 'gt-door', name: 'gt-door', removed: false, data: { id: 'gt-door', name: 'gt-door', type: 'secret', hidden: true, from: 'gt-1', to: 'gt-ground', door: { x: 5, y: 3.5 } } });
     const reveal = { id: 'reveal-door', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-door', shown: true, undone: false, version: 1 };
     world.tables.way_reveals.push(reveal);
@@ -592,11 +601,11 @@ describe("the players' copy (sb-1, story 31)", () => {
     // again, and while that copy is being made the whole level is revealed: the newer copy, door painted over, doesn't wait.
     world.tables.library_entries.push({ id: 'entry-gt-door', pack_id: 'pack-gull', kind: 'route', pack_entry_id: 'gt-door', name: 'gt-door', removed: false, data: { id: 'gt-door', name: 'gt-door', type: 'secret', hidden: true, from: 'gt-1', to: 'gt-ground', door: { x: 5, y: 3.5 } } });
     world.tables.way_reveals.push({ id: 'reveal-door', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-door', shown: true, undone: false, version: 1 });
-    const made: { doors: number[]; squares: number | 'whole' }[] = [];
+    const made: { doors: number[]; squares: number }[] = [];
     let finish = () => {};
     const make: CopyMaker = async (grid, cleared, _campaign, _db, unfound) => {
       if (grid.id === 'grid-ground') {
-        made.push({ doors: [...unfound], squares: cleared === 'whole' ? cleared : cleared.length });
+        made.push({ doors: [...unfound], squares: cleared.length });
         if (made.length === 2) await new Promise<void>((done) => (finish = done));
       }
       return new Blob(['a copy'], { type: 'image/png' });
@@ -623,8 +632,8 @@ describe("the players' copy (sb-1, story 31)", () => {
       await act(() => new Promise((done) => real(done, 300)));
       finish();
       await waitFor(() => expect(made).toHaveLength(3), { timeout: 4000 });
-      // All 60 squares: the wall ends two rows short, so nothing here lies only behind the secret door (#1785).
-      expect(made[2]).toEqual({ doors: [0], squares: 60 });
+      // All of it: nothing here lies only behind the secret door (#1785).
+      expect(made[2]).toEqual({ doors: [0], squares: ALL });
     } finally {
       spy.mockRestore();
     }
@@ -633,14 +642,14 @@ describe("the players' copy (sb-1, story 31)", () => {
   it('tries a failed copy again when the map reads again while the next group’s copy is being sent', async () => {
     // Purpose (third review of PR 1613, finding 1): two groups' copies go in one batch; the first can't be made, and the
     // map reads again during the second's send: the first is still tried again.
-    noSecrets('grid-ground', 'grid-cellar');
+    openUp('grid-ground', 'grid-cellar');
     world.tables.party_groups.push({ id: 'group-2', campaign_id: campaign, number: 2 });
     world.tables.grid_moves.push({ id: 'move-two', campaign_id: campaign, group_number: 2, grid_id: 'grid-ground', kind: 'place', path: [[2, 5]], at_col: 2, at_row: 5, feet: 0, clock_seconds: 0, explored: [[2, 5]], undone: false, version: 1, created_at: '2026-12-17T10:05:00.000Z' });
     // The copies with the whole level clear: the first try fails, the second is held until `finish`.
     let tries = 0;
     let finish = () => {};
     const make: CopyMaker = async (_grid, cleared) => {
-      if (cleared === 'whole') {
+      if (cleared.length === ALL) {
         tries += 1;
         if (tries === 1) return null;
         if (tries === 2) await new Promise<void>((done) => (finish = done));
@@ -668,7 +677,7 @@ describe("the players' copy (sb-1, story 31)", () => {
   it('never sends a first copy whose reveal was taken back while it was being made', async () => {
     // Purpose (third review of PR 1613, finding 4; hard rule 5): players have no copy of the cellar; Reveal it, and Undo
     // while its first copy is being made: that copy is not sent, and nothing is tied.
-    noSecrets('grid-ground', 'grid-cellar');
+    openUp('grid-ground', 'grid-cellar');
     let finish = () => {};
     let making = false;
     const make: CopyMaker = async (grid) => {
@@ -696,12 +705,12 @@ describe("the players' copy (sb-1, story 31)", () => {
     // Purpose (review of PR 1613, finding 4; hard rule 5): players have a copy of the ground floor; Reveal it whole, and
     // Undo while the copy with all of it clear is under way: when that send ends, a copy with only the explored square
     // clear follows, though it is the same as the last one that arrived, so players don't keep the whole level.
-    noSecrets('grid-ground', 'grid-cellar');
-    const made: (Square[] | 'whole')[] = [];
+    openUp('grid-ground', 'grid-cellar');
+    const made: (Square[])[] = [];
     let finish = () => {};
     const make: CopyMaker = async (_grid, cleared) => {
       made.push(cleared);
-      if (cleared === 'whole') await new Promise<void>((done) => (finish = done));
+      if (cleared.length === ALL) await new Promise<void>((done) => (finish = done));
       return new Blob(['a copy'], { type: 'image/png' });
     };
     open(make);
@@ -710,13 +719,14 @@ describe("the players' copy (sb-1, story 31)", () => {
     const popup = await openReveal();
     await userEvent.click(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }));
     await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
-    await waitFor(() => expect(made).toEqual([[[7, 1]], 'whole']), { timeout: 4000 });
+    await waitFor(() => expect(made.map((c) => c.length)).toEqual([1, ALL]), { timeout: 4000 });
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(liveReveals()).toEqual([]));
     // The map reads the taken-back reveal while the send is still under way.
     await act(() => new Promise((done) => setTimeout(done, 300)));
     finish();
-    await waitFor(() => expect(made).toEqual([[[7, 1]], 'whole', [[7, 1]]]), { timeout: 4000 });
+    await waitFor(() => expect(made.map((c) => c.length)).toEqual([1, ALL, 1]), { timeout: 4000 });
+    expect(made[2]).toEqual([[7, 1]]);
   });
 
   it("makes one copy a group: each with its own explored squares and every revealed one, tied to that group", async () => {
@@ -725,14 +735,14 @@ describe("the players' copy (sb-1, story 31)", () => {
     world.tables.party_groups.push({ id: 'group-2', campaign_id: campaign, number: 2 });
     world.tables.grid_moves.push({ id: 'move-two', campaign_id: campaign, group_number: 2, grid_id: 'grid-ground', kind: 'place', path: [[2, 5]], at_col: 2, at_row: 5, feet: 0, clock_seconds: 0, explored: [[2, 5]], undone: false, version: 1, created_at: '2026-12-17T10:05:00.000Z' });
     world.tables.grid_reveals.push({ id: 'reveal-room', campaign_id: campaign, grid_id: 'grid-ground', label: '9. Well', squares: [[9, 5]], hidden: false, undone: false, version: 1 });
-    const made: { cleared: Square[] | 'whole' }[] = [];
+    const made: { cleared: Square[] }[] = [];
     const make: CopyMaker = async (_grid, cleared) => (made.push({ cleared }), new Blob(['a copy'], { type: 'image/png' }));
     open(make);
     await loaded();
     await waitFor(() => expect(tiedCopy('grid-ground', 2)).toBeTruthy(), { timeout: 4000 });
     await waitFor(() => expect(tiedCopy('grid-ground', 1)).toBeTruthy(), { timeout: 4000 });
     expect(tiedCopy('grid-ground', 1)).not.toBe(tiedCopy('grid-ground', 2));
-    const sorted = (c: Square[] | 'whole') => (c === 'whole' ? c : [...c].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+    const sorted = (c: Square[]) => [...c].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
     expect(made.map((m) => sorted(m.cleared))).toEqual(expect.arrayContaining([[[7, 1], [9, 5]], [[2, 5], [9, 5]]]));
     expect(made).toHaveLength(2);
   });

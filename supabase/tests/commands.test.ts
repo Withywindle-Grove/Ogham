@@ -337,6 +337,17 @@ beforeAll(async () => {
       if (plan?.error) throw plan.error;
       return { campaignId, gridId };
     },
+    async freshNight(where, open = true) {
+      // M13 (#1804): group 1 on an expedition, asleep from now for an hour. The GM's own campaign has one of their characters.
+      const campaignId = where === 'gm' ? await this.freshCampaign(false) : world.campaignId;
+      if (where === 'gm') must(await world.admin.from('actors').insert({ campaign_id: campaignId, kind: 'pc', name: 'The Fen Guide', owner_type: 'gm', approval: 'approved', status: 'active' }).select('id'));
+      else await this.party('together');
+      const expedition = await this.freshExpedition(campaignId);
+      if (!open) return { campaignId, nightId: '', group: 1 };
+      const { seconds } = await this.clockOf(campaignId);
+      const night = must(await world.admin.from('group_nights').insert({ campaign_id: campaignId, expedition_id: expedition.id, group_number: 1, began_at: seconds, ends_at: seconds + 3600 }).select('id').single());
+      return { campaignId, nightId: night.id as string, group: 1 };
+    },
     async freshGridReveal() {
       // DM6: a room of a fresh grid revealed to the players by the GM.
       const { campaignId, gridId } = await this.freshLevelGrid();
@@ -914,12 +925,13 @@ describe('the app and the database agree', () => {
     // A refusal must come from the access rules, not from some other error that would hide a broken command.
     if (!result.ok) expect(result.reason, result.message).toBe('not-allowed');
 
-    // Everything allowed is logged under the command's name; nothing refused is logged at all.
+    // Everything allowed is logged under the command's name, but for the rests in a night's end, which the database names
+    // itself (#1804); nothing refused is logged at all.
     const logged = must(await world.admin.from('events').select('type').eq('request_id', requestId)) as { type: string }[];
     if (!c.allowed) expect(logged).toEqual([]);
     else if (!UNLOGGED.has(c.commandName) && !c.changesNothing) {
       expect(logged.length, 'no event was written').toBeGreaterThan(0);
-      expect([...new Set(logged.map((e) => e.type))]).toEqual([c.commandName]);
+      expect([...new Set(logged.map((e) => e.type))].sort()).toEqual(c.commandName === 'night.end' ? ['night.end', 'night.rested'] : [c.commandName]);
     }
   });
 });

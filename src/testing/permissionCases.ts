@@ -137,7 +137,9 @@ import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
+import { breakNight, endNight, putNightAway, startNight } from '../modules/expedition/groupNights.ts';
 import { clearGroupPlan, setGroupPlan } from '../modules/expedition/groupPlans.ts';
+import { sendDoors } from '../modules/expedition/levelDoors.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
@@ -377,6 +379,11 @@ export interface CaseWorld {
   freshLevelGrid(): Promise<{ campaignId: string; gridId: string; viewAssetId: string }>;
   /** The party on an expedition, its marker at 1,1 of a fresh level's grid; with `drawn`, its plan leads to 3,1 (M10, #1790). */
   freshMarker(drawn?: boolean): Promise<{ campaignId: string; gridId: string }>;
+  /**
+   * Group 1's open night, of an hour (M13, #1804): in the players' own campaign, or in one of the GM's alone, whose clock
+   * no other case reads. Not `open`: the party out, and no night.
+   */
+  freshNight(where: 'players' | 'gm', open?: boolean): Promise<{ campaignId: string; nightId: string; group: number }>;
   /** A room of a fresh grid revealed to the players (DM6), not hidden. */
   freshGridReveal(): Promise<{ campaignId: string; revealId: string }>;
   /** As freshCaller, with a live 10 by 8 grid in that campaign (DM8, the caller's path). */
@@ -462,7 +469,8 @@ export interface CaseWorld {
  * Account-level changes (your own name) aren't campaign events, nor is a pack's own change (library.update). Nor is the
  * players' copy of a level's picture (map.sendView, log 'none', as library.addPicture): the GM's device sends it again
  * after each move or reveal, which the log already holds; its asset row's line is the table's own (`assets.insert`),
- * not the command's (fix-959-db-red). A ballot (sceneVote.cast, #1660) writes no event at all: the GM reads every event,
+ * not the command's (fix-959-db-red). Nor is which door is which way (map.sendDoors, #1791), sent again each time the GM
+ * opens the map: nothing in the game changes. A ballot (sceneVote.cast, #1660) writes no event at all: the GM reads every event,
  * and a ballot is its own player's secret.
  */
 export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
@@ -475,6 +483,7 @@ export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
   'rule.skipped',
   'library.addPicture',
   'map.sendView',
+  'map.sendDoors',
   'sceneVote.cast',
 ]);
 
@@ -1514,14 +1523,18 @@ export const permissionCases: PermissionCase[] = [
   // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
   rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
   rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
+  // map.sendDoors (#1791): which door is which way of the pack is the GM's secret, sent by the GM's device alone.
+  rule("the GM can send which door of a level is which way", 'gm', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), true),
+  rule("a player can't send which door of a level is which way", 'playerA', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), false),
+  rule("an outsider can't send which door of a level is which way", 'outsider', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), false),
   rule('the GM can move the party along a path on the map', 'gm', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1], [2, 1], [3, 2]] as const, explored: [[4, 2]] as const }), true),
   rule("a player can't move the party on the map", 'playerA', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
   rule("an outsider can't move the party on the map", 'outsider', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
   rule('the GM can place the party on any square', 'gm', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), true),
   rule("a player can't place the party on the map", 'playerB', placeParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, at: [5, 5] as const }), false),
   rule('the GM can reveal a room to the players', 'gm', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '3. The Lamp Cellar', squares: [[1, 1], [2, 1]] as const }), true),
-  rule("a player can't reveal part of the map", 'playerA', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
-  rule("an outsider can't reveal part of the map", 'outsider', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: null }), false),
+  rule("a player can't reveal part of the map", 'playerA', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: [[1, 1]] as const }), false),
+  rule("an outsider can't reveal part of the map", 'outsider', revealGrid, async (w) => ({ ...(await w.freshLevelGrid()), label: '', squares: [[1, 1]] as const }), false),
   rule('the GM can hide a reveal again', 'gm', hideGridReveal, async (w) => w.freshGridReveal(), true),
   rule("a player can't hide a reveal", 'playerB', hideGridReveal, async (w) => w.freshGridReveal(), false),
   // A group's plan (M10 of the Scene build, #1790): the GM's alone to draw, to clear and to carry out with a turn.
@@ -1536,6 +1549,22 @@ export const permissionCases: PermissionCase[] = [
     const { campaignId } = await w.freshMarker(true);
     return { campaignId, clock: await w.clockOf(campaignId), seconds: 600, plans: [{ group: 1, walked: [[2, 1]] as Square[] }] };
   }, false),
+  // A group's open night (M13 of the Scene build, #1804): the GM's alone to start, to mark broken, to put away and to end.
+  rule("the GM can start a group's night", 'gm', startNight, async (w) => ({ ...(await w.freshNight('gm', false)), endsAt: 3600 }), true),
+  rule("a player can't start their group's night", 'playerA', startNight, async (w) => ({ ...(await w.freshNight('players', false)), endsAt: 3600 }), false),
+  rule("an outsider can't start a group's night", 'outsider', startNight, async (w) => ({ ...(await w.freshNight('players', false)), endsAt: 3600 }), false),
+  rule("the GM can mark a group's night broken", 'gm', breakNight, async (w) => w.freshNight('gm'), true),
+  rule("a player can't mark their group's night broken", 'playerA', breakNight, async (w) => w.freshNight('players'), false),
+  rule("an outsider can't mark a group's night broken", 'outsider', breakNight, async (w) => w.freshNight('players'), false),
+  rule("the GM can put a group's night away", 'gm', putNightAway, async (w) => w.freshNight('gm'), true),
+  rule("a player can't put their group's night away", 'playerA', putNightAway, async (w) => w.freshNight('players'), false),
+  rule("an outsider can't put a group's night away", 'outsider', putNightAway, async (w) => w.freshNight('players'), false),
+  rule("the GM can end a group's night", 'gm', endNight, async (w) => {
+    const night = await w.freshNight('gm');
+    return { ...night, clock: await w.clockOf(night.campaignId), results: [] };
+  }, true),
+  rule("a player can't end their group's night", 'playerA', endNight, async (w) => ({ ...(await w.freshNight('players')), clock: await w.clockOf(w.campaignId), results: [] }), false),
+  rule("an outsider can't end a group's night", 'outsider', endNight, async (w) => ({ ...(await w.freshNight('players')), clock: await w.clockOf(w.campaignId), results: [] }), false),
   // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the
   // GM for any character (Set for); never another player, never an outsider (sb-2: every player reads every line, and
   // writes only their own).

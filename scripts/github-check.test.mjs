@@ -2,11 +2,11 @@
 // git, is in scripts/checked-tree.test.mjs.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { branchRole, FULL_CHECK_JOBS, judgeJobs, newestRun, trialRole, TRIAL_LOOP, verdictOn } from './github-check.mjs';
+import { branchRole, FULL_CHECK_JOBS, judgeJobs, newestRun, trialRole, TRIAL_LOOPS, verdictOn } from './github-check.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
-const cloud = { loop: 'bog-loop', env: { CLAUDE_CODE_REMOTE: 'true' }, platform: 'linux' };
+const cloud = { loops: { 'bog-loop': /^bog-loop-\d+(-|$)/ }, env: { CLAUDE_CODE_REMOTE: 'true' }, platform: 'linux' };
 const passed = (name) => ({ name, status: 'completed', conclusion: 'success' });
 const allPassed = () => FULL_CHECK_JOBS.map(passed);
 const byHand = (more = {}) => ({ id: 1, head_sha: SHA, event: 'workflow_dispatch', status: 'completed', html_url: 'https://example.invalid/run/1', ...more });
@@ -30,17 +30,25 @@ describe('where the trial applies', () => {
     expect(trialRole('bog-loop-1833', { ...cloud, platform: 'win32' })).toBeNull();
   });
 
-  // Purpose: the switch set to null ends the trial everywhere.
+  // Purpose: a switch that names no loop ends the trial everywhere.
   it('applies nowhere when the switch is off', () => {
     for (const branch of ['bog-loop', 'bog-loop-1833', 'null', 'null-1833']) {
-      expect(trialRole(branch, { ...cloud, loop: null })).toBeNull();
-      expect(branchRole(branch, null)).toBeNull();
+      expect(trialRole(branch, { ...cloud, loops: {} })).toBeNull();
+      expect(branchRole(branch, {})).toBeNull();
     }
   });
 
-  // Purpose: the trial covers one loop, the Player tab. Another loop needs Francis's word, and an edit here.
-  it('names the Player tab, or is off', () => {
-    expect([null, 'player-tab']).toContain(TRIAL_LOOP);
+  // Purpose: the trial covers two loops at most, the Player tab and the Scene, each with its own numbered ticket branches
+  // and no other loop's (scene-advance, scene-pack). Another loop needs Francis's word, and an edit here.
+  it('names the Player tab and the Scene at most', () => {
+    const tickets = { 'player-tab': 'player-tab-1833-page', 'scene-build': 'scene-1742-tiles' };
+    for (const loop of Object.keys(TRIAL_LOOPS)) {
+      expect(Object.keys(tickets)).toContain(loop);
+      expect(branchRole(loop)).toBe('loop');
+      expect(branchRole(tickets[loop])).toBe('ticket');
+    }
+    for (const branch of ['main', 'player-tab-page', 'scene-build-1742', 'scene-advance-12', 'scene-pack-205-rows', 'scene-1742b', 'fix-scene-1742'])
+      expect(branchRole(branch), branch).toBeNull();
   });
 });
 

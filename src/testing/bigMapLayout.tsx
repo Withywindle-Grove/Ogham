@@ -153,13 +153,20 @@ export async function openPlayersMap(world: FakeWorld, gm: string, campaign: str
   world.tables.places.push({ id: 'p-gull-cellar', campaign_id: campaign, name: 'Cellar', description: '', pack_id: 'pack-gull', pack_entry_id: 'gt-cellar', map_asset_id: 'asset-gull-cellar', version: 1, undone: false });
   world.tables.assets.push({ id: 'asset-gull-cellar', campaign_id: campaign, kind: 'map', name: 'Cellar', visibility: 'gm' });
   world.tables.level_grids.push({ id: 'grid-gull-cellar', campaign_id: campaign, place_id: 'p-gull-cellar', asset_id: 'asset-gull-cellar', width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls: [], doors: [], replaced: false, undone: false, version: 1, created_at: '2026-12-17T09:00:00.000Z' });
-  world.tables.grid_reveals.push({ id: 'gull-cellar-shown', campaign_id: campaign, grid_id: 'grid-gull-cellar', label: null, squares: null, hidden: false, undone: false, version: 1 });
+  world.tables.grid_reveals.push({ id: 'gull-cellar-shown', campaign_id: campaign, grid_id: 'grid-gull-cellar', label: null, squares: Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)]), hidden: false, undone: false, version: 1 });
   for (const [level, name] of [['cellar', 'Cellar'], ['ground', ground]] as const) {
     // One copy a group (HO-2): the party's, tied to the level for group 1.
     world.tables.assets.push({ id: `asset-gull-${level}-view`, campaign_id: campaign, kind: 'mapView', name, visibility: 'users' });
     world.tables.level_grid_views.push({ id: `view-gull-${level}-1`, campaign_id: campaign, grid_id: `grid-gull-${level}`, group_number: 1, asset_id: `asset-gull-${level}-view`, undone: false, version: 1 });
     await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-${level}-view`, new Blob([`the ${level}'s copy`], { type: 'image/png' }));
   }
+  // The GM's device has looked at the dungeon's doors, as it does when the GM stands on the level (#1791): until then the
+  // copies are held back, for the cistern's hidden door.
+  const { loadBigMapLevels } = await import('../modules/expedition/bigMap.ts');
+  const { sendLevelDoors } = await import('../app/useLevelDoors.ts');
+  const tower = await loadBigMapLevels(db, campaign, { pack: { packId: 'pack-gull', entryId: 'gt-ground' } });
+  const looked = tower && tower !== 'none' && (await sendLevelDoors(db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, campaign, tower));
+  if (!looked) throw new Error('The dungeon’s doors were not sent.');
   const dungeon = (await loadPlayersDungeons(db, campaign, 1))?.get(1);
   if (!dungeon) throw new Error('The players read no dungeon.');
   const where = state === 'long' ? 'The long corridor east of the gate hall, past the flooded cistern' : 'Corridor east of the gate hall'; // words: names
