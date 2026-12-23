@@ -1,11 +1,12 @@
 // The campaign's load method as the setting rules make it (docs/04 Campaign settings `encumbrance.mode`; ruled
 // 2026-10-24: the optional-rules row "Encumbrance" decides it). The same reading at set-up (the Encumbrance row's
 // default) and when the GM changes an optional rule later (A3, bq3-13: the load method follows, every load read again).
+//   A rules set an option switches off gives none (#1971).
 //   modesOfferedBy: the modes the packs give data for ("Not tracked" always).
 //   loadMethodOf: the mode the packs' rules sets set for these choices, when offered; else "Not tracked".
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { combineEncumbrance, modesOffered } from '../modules/inventory/encumbrance.ts';
-import { campaignPresets, resolveRules, type Choices } from '../modules/library/options.ts';
+import { campaignPresets, resolveRules, rulesSetsInForce, type Choices } from '../modules/library/options.ts';
 import type { PackEntry } from '../modules/library/packFile.ts';
 import { choicesReadThrough } from '../modules/library/renamedChoices.ts';
 
@@ -17,7 +18,7 @@ export interface PackChoices {
 
 /** The load methods the packs give data for, under these choices ("none" always). */
 export function modesOfferedBy(packs: readonly PackChoices[]): EncumbranceMode[] {
-  return modesOffered(combineEncumbrance(readThrough(packs).flatMap((p) => p.entries.filter((e) => e.kind === 'rulesSet').map((e) => resolveRules(e.data, p.choices).encumbrance))));
+  return modesOffered(combineEncumbrance(rulesSetsInForce(readThrough(packs)).map(({ pack, entry }) => resolveRules(entry.data, pack.choices).encumbrance)));
 }
 
 /** Each pack's choices read through a renamed option (renamedChoices.ts, ticket #315): for reading only, never saved. */

@@ -15,7 +15,7 @@ import type { Db } from '../core/supabase.ts';
 import { applySheetLayout } from '../modules/characters/fields.ts';
 import { attachPack } from '../modules/library/campaignPacks.ts';
 import { importPack, loadLibrary, loadPackEntries, type LibraryPack } from '../modules/library/library.ts';
-import { campaignPresets, defaultChoices, readOptions, resolveRules, type Choices } from '../modules/library/options.ts';
+import { campaignPresets, defaultChoices, readOptions, resolveRules, rulesSetsInForce, type Choices } from '../modules/library/options.ts';
 import type { PackEntry, ReadPack } from '../modules/library/packFile.ts';
 import { missingBases, missingWords, setupOrder, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { setupKindredReading } from '../modules/library/kindredLines.ts';
@@ -121,7 +121,7 @@ export function NewCampaign({
   const packChoices = chosen.map((p) => ({ entries: p.entries, choices: choices[p.id] ?? {} }));
   // A mode is offered only when the chosen setting rules give its data (2026-10-23); "Not tracked" always is.
   const offered = modesOfferedBy(packChoices);
-  const rulesSets = chosen.flatMap((p) => p.entries.filter((e) => e.kind === 'rulesSet').map((e) => resolveRules(e.data, choices[p.id] ?? {}) as Record<string, unknown>));
+  const rulesSets = rulesSetsInForce(packChoices).map(({ pack, entry }) => resolveRules(entry.data, pack.choices));
   const setApp = (key: string, value: Json) => setAppSettings((all) => ({ ...all, [key]: value }));
   const appGroups = appRuleGroups(appSettings, { set: setApp, onAboutCompanies: () => setAboutCompanies(true), rulesSets });
   // The same reading as a later change of the rule (A3, loadMethod.ts).

@@ -250,13 +250,15 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
       .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e))
       .map((e) => ({ pack, optionOff: e.optionOff, rules: rulesOf(e) })),
   );
+  // One an option switches off says nothing: no rule below reads it (#936, #1971).
+  const inForce = sets.filter((s) => !s.optionOff).map((s) => s.rules);
   // The burden reads every pack's rules set, a copy another pack's rules set of the same id hides in the stack too
   // (FX2-5, #746, item 5): each through its own pack's choices and the patches in play, lowest first, so a higher
   // pack's section fills in only what it says, as the load method offered it (loadMethod.ts). Without it a higher
   // rules set of the same id giving only an armour key hid the lower pack's coin levels, and the tile read no load.
   const burdenSets = bottomUp.flatMap((pack) =>
     entries
-      .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !e.removed && !keptOut(e))
+      .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !e.removed && !inPlayOf<ResolvedEntry>({ ...e, alsoIn: [], preferred: false }).optionOff)
       .map((e) => ({ pack, rules: rulesOf(e) })),
   );
   const sections = burdenSets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
@@ -273,7 +275,7 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     // Every pack's copy, as the campaign plays it: its own byOption and the attached packs' patches, as for `all`.
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,
-    rulesSets: sets.filter((s) => !s.optionOff).map((s) => s.rules),
+    rulesSets: inForce,
     rulesSetsByPack: sets.map((s) => ({ packId: s.pack.packId, ...(s.optionOff ? { optionOff: s.optionOff } : {}), rules: s.rules })),
     items: resolved.filter((e) => e.kind === 'item').sort((a, b) => a.name.localeCompare(b.name)),
     // The heading and each level's word from the stack (fx2-15, fx2-17): burdenWords.ts.
@@ -282,11 +284,11 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
       giving.map((s) => ({ pack: s.pack.name, section: s.section })),
     ),
     encumbranceFrom: [...new Set(giving.map((s) => s.pack.name))].reverse(),
-    charges: readChargeRules(sets.map((s) => s.rules)),
+    charges: readChargeRules(inForce),
     itemCategories: new Map(
-      sets.flatMap((s) =>
-        Array.isArray(s.rules.itemCategories)
-          ? s.rules.itemCategories.flatMap((c: unknown) => {
+      inForce.flatMap((rules) =>
+        Array.isArray(rules.itemCategories)
+          ? rules.itemCategories.flatMap((c: unknown) => {
               const cat = c && typeof c === 'object' ? (c as { id?: unknown; name?: unknown; order?: unknown }) : {};
               return typeof cat.id === 'string' && typeof cat.name === 'string'
                 ? [[cat.id, { name: cat.name, order: typeof cat.order === 'number' ? cat.order : 999 }] as const]
@@ -299,9 +301,9 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     tinyCategories: new Set(
       [
         ...new Map(
-          sets.flatMap((s) =>
-            Array.isArray(s.rules.itemCategories)
-              ? s.rules.itemCategories.flatMap((c: unknown) => {
+          inForce.flatMap((rules) =>
+            Array.isArray(rules.itemCategories)
+              ? rules.itemCategories.flatMap((c: unknown) => {
                   const cat = c && typeof c === 'object' ? (c as { id?: unknown; unencumbering?: unknown }) : {};
                   return typeof cat.id === 'string' ? [[cat.id, cat.unencumbering === true] as const] : [];
                 })

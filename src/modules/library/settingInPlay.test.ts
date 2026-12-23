@@ -286,6 +286,38 @@ describe('the setting in play: the rules sets (#936)', () => {
       ['row-moss-notes', true],
     ]);
   });
+
+  // Purpose: a rules set an option switches off supplies nothing else either (#1971): no load rules and no pack named for
+  // them, no hidden charges, no item category, no tiny category. The lower pack's own then count, as with that set gone;
+  // with the option on, the set's count over them.
+  it('takes no load, charge or category rule from a rules set an option switches off', () => {
+    const lower = entry('fen-rules', 'rulesSet', 'fen-core', 'Fen core', {
+      encumbrance: { mode: 'coin', coin: { maxLoadCoin: 500 } },
+      itemCategories: [{ id: 'relic', name: 'Relics', order: 1 }],
+    });
+    const upper = entry('moss-notes', 'rulesSet', 'moss-core', 'Moss core', {
+      option: 'moss-steps=on',
+      encumbrance: { coin: { maxLoadCoin: 300 }, treasureCoin: { gem: 1 } },
+      magicItems: { charges: { hidden: true } },
+      itemCategories: [{ id: 'relic', name: 'Old things', order: 1, unencumbering: true }, { id: 'charm', name: 'Charms', order: 2 }],
+    });
+    const setting = (choice: string, more: CampaignEntry[] = [upper]) =>
+      settingInPlay(
+        [link('fen-rules', 'Fen Rules', 1, { kind: 'setting' }), link('moss-notes', 'Moss Notes', 1, { optionChoices: { 'moss-steps': choice } })],
+        [lower, entry('moss-notes', 'option', 'moss-steps', 'Moss steps', onOff('off')), ...more],
+        null,
+      );
+    const answers = (s: ReturnType<typeof setting>) => ({ load: s.encumbrance, from: s.encumbranceFrom, charges: s.charges, categories: [...s.itemCategories], tiny: [...(s.tinyCategories ?? [])] });
+    expect(answers(setting('off'))).toEqual(answers(setting('off', [])));
+    expect(answers(setting('off'))).toMatchObject({ load: { coin: { maxLoadCoin: 500 } }, from: ['Fen Rules'], charges: { hidden: false }, categories: [['relic', { name: 'Relics', order: 1 }]], tiny: [] });
+    expect(answers(setting('on'))).toMatchObject({
+      load: { coin: { maxLoadCoin: 300 } },
+      from: ['Moss Notes', 'Fen Rules'],
+      charges: { hidden: true },
+      categories: [['relic', { name: 'Old things', order: 1 }], ['charm', { name: 'Charms', order: 2 }]],
+      tiny: ['relic'],
+    });
+  });
 });
 
 describe('the setting in play: the rule sources', () => {
