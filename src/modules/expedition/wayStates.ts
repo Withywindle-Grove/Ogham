@@ -156,8 +156,6 @@ const sentence = (words: string) => (/[.!?…]$/.test(words) ? words : `${words}
  * core's (`WAY_LOG_WORDS`, src/core/moveWords.ts).
  */
 export const WAY_WORDS = {
-  /** A shut lock's row (69-11 D): "Locked: the strongroom door." (no name: "Locked."). */
-  lockedRow: (name: string | null) => (name ? `Locked: ${inSentence(name)}.` : 'Locked.'),
   /** The step's block heading (69-10): "Locked: the strongroom door" (no name: "Locked"). */
   lockedHead: (name: string | null) => (name ? `Locked: ${inSentence(name)}` : 'Locked'),
   /** The key, before its name in bold (69-10): "Opens with the **Iron key**." */

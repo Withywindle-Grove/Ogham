@@ -690,6 +690,7 @@ export function PartyGroups({
         dungeon={dungeon}
         searching={searching}
         mode={expedition ? tripMode : null}
+        units={units}
         callerNow={callerNow}
         onChanged={() => setVersion((v) => v + 1)}
       />
@@ -823,6 +824,7 @@ export function PartyGroups({
             campaignId={campaign.id}
             people={callerPeople}
             caller={callerId}
+            callerRow={moveOnCaller}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
             ownLight={light}

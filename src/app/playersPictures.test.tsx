@@ -17,6 +17,7 @@ import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { hidePicture, putPictureAway, type PictureInput } from '../modules/expedition/pictureShows.ts';
+import { callSceneVote } from '../modules/expedition/sceneVotes.ts';
 import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { addPackPicture } from '../modules/library/packPictures.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -135,6 +136,24 @@ describe('the picture’s tile (97-P21)', () => {
     const box = document.querySelector('.players-notices')!;
     expect([...box.children].map((el) => (el.classList.contains('notice-tile--picture') ? 'picture' : 'notice'))).toEqual(['picture', 'picture', 'notice']);
     expect(document.documentElement.outerHTML).not.toMatch(NEVER);
+  });
+
+  // Purpose (97-P24): an open vote waits for an answer, so its tile stands over a shown picture's.
+  it('stands under an open vote', async () => {
+    const moss = String(world.tables.actors.find((a) => a.name === 'Moss')!.id);
+    const tess = String(world.tables.actors.find((a) => a.name === 'Moss')!.owner_user_id);
+    const row = world.tables.campaigns.find((c) => c.id === campaign)!;
+    row.settings = { ...(row.settings as object | null), caller: moss };
+    const called = await meanwhile(tess, sam, () => runCommand(registry, world.db, as(tess), callSceneVote, { campaignId: campaign, caller: { id: moss, campaignId: campaign, ownerType: 'user', ownerUserId: tess, approval: 'approved', archived: false } }));
+    expect(called.ok).toBe(true);
+    await show('lurker');
+    await openScene();
+    const picture_ = await tile(LURKER_ALT);
+    const yay = await screen.findByRole('button', { name: /Yay/ });
+    const box = document.querySelector('.players-notices')!;
+    expect(box.children).toHaveLength(2);
+    expect(box.children[0]!.contains(yay)).toBe(true);
+    expect(box.children[1]!.contains(picture_)).toBe(true);
   });
 
   // Purpose: a picture shown while the page is open arrives, and one the GM hides goes, with no tap of the player's.

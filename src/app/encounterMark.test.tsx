@@ -5,9 +5,9 @@
 //   The crossed swords from the icon set are the encounter's mark on the GM's Encounter tile, on the Facts row's and on
 //   the players' revealed card: one icon, named once; the GM's encounter card and its rows in "Waiting for you" too.
 //   During an expedition no encounter row stands on the Scene: no "Encounter tables ›" row, and no "<title>, nothing
-//   due" line; the step's toast says "nothing due" instead.
+//   due" line; a step that brings nothing has no toast either (pts-14).
 //   "Encounter tables" is the first item of the band's ⋯ menu during an expedition, and opens the tables.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
@@ -88,6 +88,11 @@ async function openScene(who: string) {
 /** The one path an icon draws: the set's filled shape (its `d`), or null for anything else. */
 const pathOf = (scope: Element | null) => scope?.querySelector('svg.icon--filled path')?.getAttribute('d') ?? null;
 
+/** The first turn's step is saved, and the screen has drawn its answer. */
+const stepSaved = async () => {
+  await waitFor(() => expect(world.tables.campaign_clocks[0]!.seconds).toBe(600));
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+};
 /** A toast's words, wherever it stands. */
 const toastTexts = () => Array.from(document.querySelectorAll('.toast')).map((t) => t.textContent ?? '');
 
@@ -139,8 +144,8 @@ describe("the encounter mark in 'Waiting for you' (sf-3; EN1, PS2 B)", () => {
 
 describe('no encounter row on the Scene (⚑ 4)', () => {
   // Purpose: in the setting's own mode, during an expedition, the Scene draws no "Encounter tables ›" row, open or after
-  // a turn; a turn that brings nothing leaves no "<title>, nothing due" line, and its toast says "nothing due".
-  it("in the setting's mode: no tables row, no 'nothing due' line, and the step's toast says it", async () => {
+  // a turn; a turn that brings nothing leaves no "<title>, nothing due" line, and has no toast (pts-14).
+  it("in the setting's mode: no tables row, no 'nothing due' line, and no toast after the step", async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm);
@@ -150,7 +155,8 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
     await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 2' });
-    await waitFor(() => expect(toastTexts().some((t) => /, nothing due\./.test(t))).toBe(true));
+    await stepSaved();
+    expect(toastTexts()).toEqual([]);
     expect(screen.queryByText(/, nothing due$/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
   });
@@ -175,8 +181,8 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
   });
 
   // Purpose: in the fallback mode (no setting rules: Dungeon, no checks) the Scene has no encounter row either, and its
-  // turn's toast says "nothing due".
-  it('in the fallback mode with no setting: no tables row and no nothing-due line', async () => {
+  // turn has no toast.
+  it('in the fallback mode with no setting: no tables row, no nothing-due line and no toast', async () => {
     const { gm } = table();
     const user = await openScene(gm);
     await startExpedition(user);
@@ -184,7 +190,8 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
     await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
-    await waitFor(() => expect(toastTexts().some((t) => /, nothing due\./.test(t))).toBe(true));
+    await stepSaved();
+    expect(toastTexts()).toEqual([]);
     expect(screen.queryByText(/, nothing due$/)).toBeNull();
     expect(document.querySelector('.encounter-row, .encounter-row__none')).toBeNull();
   });

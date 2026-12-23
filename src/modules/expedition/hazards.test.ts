@@ -15,7 +15,7 @@ describe("a hazard's row (PF10 of spec pack-format-for-the-scene, #1653)", () =>
     const read = readPackFile('pack-format-for-the-scene.pack.json', JSON.stringify(pack));
     if (!read.ok) throw new Error(read.message);
     const hazardsOf = (id: string) => read.pack.entries.find((e) => e.kind === 'location' && e.packEntryId === id)!.data.hazards as Record<string, unknown>[];
-    expect(hazardsOf('sl-arrival')).toEqual([{ name: 'Rotten rafter', trigger: 'Climbed', effect: 'It snaps', row: 'sl-arrive' }]);
+    expect(hazardsOf('sl-arrival')).toEqual([{ name: 'Rotten rafter', trigger: 'Climbed', effect: 'It snaps', row: 'sl-arrive', kind: 'room' }]);
     expect(hazardsOf('sl-loft').map((h) => h.row)).toEqual([undefined, 'sl-beam', 'sl-no-such-row', 3]);
     expect(read.pack.warnings.filter((w) => /hazard/i.test(w))).toEqual([]);
   });
@@ -35,8 +35,17 @@ describe('readHazards', () => {
       effect: 'Mud floods in',
       chance: { die: 'd6', on: [1, 2] },
       on: 'first',
+      kind: null,
       source: 'p. 4',
     });
+  });
+
+  // Purpose (#1795; SB24 of spec scene-build): a trap's kind is read as a room trap or a treasure trap; a hazard with
+  // none, and one with a word the app doesn't know, has no kind rather than a guess.
+  it('reads a trap’s kind, and none for a missing or unknown one', () => {
+    const kinds = ['room', 'treasure', undefined, 'Room', 'chest', 7, null];
+    const found = readHazards({ hazards: kinds.map((kind, i) => ({ name: `Snare ${i}`, ...(kind === undefined ? {} : { kind }) })) });
+    expect(found.map((h) => h.kind)).toEqual(['room', 'treasure', null, null, null, null, null]);
   });
 
   // Purpose: a hazard with no chance or "on" reads as before (none of either); a chance in bare faces keeps no die;

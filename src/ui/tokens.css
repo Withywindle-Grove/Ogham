@@ -25,6 +25,7 @@
   --bar-track: #e6e4de;
   --dark-sight: #d3e0e6;
   --light-glow: #b97f1c; /* lit-light glow (its own token); 3:1 on page, surface and sheet as a graphic (S12, st-10, 2026-11-14; was #c98a1e) */
+  --rune-glow: #e8321c; /* the glow round a timer's runes (scn-6; 97-P24): for show, never words or an edge that must be seen */
   --on-glow: #191714; /* words on the lit-light glow, the same in both modes (the party's number in the map's key, #1676) */
   --archivist: #1f4e79;
   --popup: #ffffff; /* pop-ups: the lightest surface in dark mode */
@@ -243,6 +244,8 @@
   --glow-peak: 8px;
   --glow-still: 6px;
   --glow-breathe: 2.4s;
+  /* A timer's rune whose time is over fades out (scn-6; page 97, 97-P24); under reduced motion it goes at once. */
+  --rune-out: 3s;
 
   /* The load bar (M1, pt-43; page 85, 85-M): four shades from pale to red, the accent mixed into the press tint, one a
      band; the one-band fill bar (pt-49) runs from the first to the last. Built on the accent and tint, so dark follows. */
@@ -288,6 +291,7 @@
     --bar-track: #2a251e;
     --dark-sight: #2c4452;
     --light-glow: #e6ba66; /* lit-light glow (its own token) */
+    --rune-glow: #ff4a2e; /* the glow round a timer's runes, for show */
     --archivist: #9ec3e6;
     --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
     --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
@@ -390,6 +394,7 @@
   --bar-track: #2a251e;
   --dark-sight: #2c4452;
   --light-glow: #e6ba66; /* lit-light glow (its own token) */
+  --rune-glow: #ff4a2e; /* the glow round a timer's runes, for show */
   --archivist: #9ec3e6;
   --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
   --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */

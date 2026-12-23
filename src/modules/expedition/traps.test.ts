@@ -20,6 +20,7 @@ const hazard = (over: Partial<PackHazard> = {}): PackHazard => ({
   effect: 'Mud floods in',
   chance: { die: 'd8', on: [1, 2, 3] },
   on: 'first',
+  kind: null,
   source: null,
   ...over,
 });

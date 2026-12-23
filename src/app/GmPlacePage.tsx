@@ -37,7 +37,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Check, Mode } from '../modules/expedition/modes.ts';
-import { inSentence } from '../modules/expedition/moveOn.ts';
+import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { couldNotRead, isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
@@ -52,7 +52,6 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { RegionSheet, type RegionTab } from './RegionSheet.tsx';
 import { useRegionEyes } from './regionEyes.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
-import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
@@ -149,7 +148,7 @@ export interface GmPlacePageProps {
   row: GroupPlace | null;
   /** The mode's checks, for the switches on Region's Rules tab (#1680); read by nothing until then. */
   checks: readonly Check[];
-  /** The campaign's places named or picked before, newest first (Somewhere else…'s Recently visited). */
+  /** The campaign's places named or picked before, newest first (the place picker's Recently visited). */
   recent: readonly Place[];
   regionalTables?: Record<string, unknown>;
   /** The ground around the group in a mode that counts travel by the day; null otherwise. */
@@ -171,6 +170,8 @@ export interface GmPlacePageProps {
   searching?: SearchParts | null;
   /** The expedition's method, which says how a place that isn't known is explored; null between expeditions. */
   mode?: Mode | null;
+  /** The campaign's lengths of time, for the times on Travel's rows; null until its settings are read. */
+  units: TimeUnits | null;
   /** The Caller tile: the party's characters and who is the caller. */
   callerNow: CallerNow;
   onChanged: () => void;
@@ -225,7 +226,7 @@ const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, 
 /** The pieces in the book's order (p2p-10): the description once, first (a long one the pack split keeps its parts in order), then the rest as they stand. */
 const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) => p.kind === 'description'), ...pieces.filter((p) => p.kind !== 'description')];
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, callerNow, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, units, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
@@ -383,7 +384,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const placeChain = chains[chainKey] ?? NO_CHAIN;
   // The party's own place, whatever the card reads: in a Dungeon the Light tile takes the weather's place (SB6), and the
   // turn's parts stand on the page.
-  const inTheDark = mode !== null && wayOfExploring({ chain: chains[packKey] ?? NO_CHAIN, method: mode }) === 'dungeon';
+  const exploring = mode === null ? null : wayOfExploring({ chain: chains[packKey] ?? NO_CHAIN, method: mode });
+  const inTheDark = exploring === 'dungeon';
   // A change from Hidden here: the Scene reads again.
   const changed = onChanged;
 
@@ -490,7 +492,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const linksPack = reading ? reading.packId : linesPackId;
   const factLinks = cardLines ? (link: LinkMark) => cardLines.linkDetail(link, linksPack) : undefined;
 
-  const travelOn = () => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : setMoveOpen(true));
+  // With no units read, a way's time can't be said: it says so, never a tap with no answer.
+  const openTravel = () => (units ? setMoveOpen(true) : blocked.explain("The campaign's rules can't be read just now. Try again in a moment.", ''));
+  const travelOn = () => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
   // The place's map (S13): the page's map tile. It waits for the pack's places, so a spot finds the map of the place it
   // is in.
   const mapPart = place && (!place.pack || packPlaces) && (
@@ -872,40 +876,38 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {creature && <CreatureSheet {...creature} onClose={() => setCreature(null)} />}
       {regionOpen && <RegionSheet opensOn={regionOpen} levels={levelsAt(placeChain)} eyes={regionEyes} links={factLinks} onClose={() => setRegionOpen(null)} />}
       {openTable && <PlaceTableSheet db={db} user={user} campaignId={campaign.id} opened={openTable} held={openTable.ahead ? notHere : null} onFoes={meetFoes} explain={blocked.explain} onClose={() => setOpenTable(null)} />}
-      {moveOpen &&
-        (place?.pack && expeditionId ? (
-          <MoveOnWiring
-            db={db}
-            user={user}
-            campaignId={campaign.id}
-            expeditionId={expeditionId}
-            onClose={() => setMoveOpen(false)}
-            onElsewhere={() => {
+      {moveOpen && place?.pack && expeditionId && units && (
+        <MoveOnWiring
+          db={db}
+          user={user}
+          campaignId={campaign.id}
+          expeditionId={expeditionId}
+          onClose={() => setMoveOpen(false)}
+          group={group}
+          mode={exploring ?? 'wilderness'}
+          units={units}
+          callerNow={callerNow}
+          onNoTime={(to, openLock) => {
+            const far = placeOf(packPlaces ?? [], to.packId, to.entryId);
+            if (!far) {
               setMoveOpen(false);
-              setElsewhere(true);
-            }}
-            onBlocked={(words) => {
-              // A refusal (92-8); Move on's sheet has closed, so the centred pop-up (#1344's carried line).
+              blocked.explain(packPlaces ? "That place isn't in an attached pack any more." : 'Still reading the pack…', '');
+              return;
+            }
+            void openLock().then((open) => {
+              if (!open) return;
               setMoveOpen(false);
-              blocked.explain(words, '');
-            }}
-            onMoved={() => setMoveOpen(false)}
-          />
-        ) : (
-          // A place made by hand, or none yet: no ways in a pack, so Somewhere else… alone (set 1's frame 18).
-          <MoveOnSheet
-            here={place ? inSentence(place.name) : 'here'}
-            destinations={[]}
-            moveOf={() => ({ title: '', where: '', takes: '' })}
-            onMove={() => undefined}
-            onAnswer={() => undefined}
-            onElsewhere={() => {
-              setMoveOpen(false);
-              setElsewhere(true);
-            }}
-            onClose={() => setMoveOpen(false)}
-          />
-        ))}
+              void actions.move({ kind: 'pack', place: far }, markRoom);
+            });
+          }}
+          onBlocked={(words) => {
+            // A refusal (92-8); Move on's sheet has closed, so the centred pop-up (#1344's carried line).
+            setMoveOpen(false);
+            blocked.explain(words, '');
+          }}
+          onMoved={() => setMoveOpen(false)}
+        />
+      )}
       {/* Kept open once opened: a move to another level changes the place, and bigHere reads again (#960). */}
       {bigOpen && dungeon && place && (
         <DungeonMap
@@ -923,7 +925,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           onChanged={changed}
           onWays={() => {
             setBigOpen(false);
-            setMoveOpen(true);
+            openTravel();
           }}
         />
       )}

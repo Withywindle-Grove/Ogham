@@ -87,7 +87,7 @@ export function areaOf<P extends Pick<AreaPlace, 'packId' | 'entryId' | 'parentI
  * Whether a way's far end is a landing place the party has left (fx3-1, FX3-2; it retires ar-1's free trip back): the far
  * end is its Area's arrival place (`arrivalId`) and the party has stood there and moved on (`left`: the pack ids of the
  * places with a visit not undone and moved on, in this campaign). Such a far end is not offered as a destination; the
- * GM's "Somewhere else…" still reaches it. No arrival place, or a far end not yet left: false. Pure.
+ * GM's place picker still lists it. No arrival place, or a far end not yet left: false. Pure.
  */
 export function leftLanding(farEnd: string, arrivalId: string | null | undefined, left: ReadonlySet<string>): boolean {
   return !!arrivalId && arrivalId === farEnd && left.has(farEnd);
