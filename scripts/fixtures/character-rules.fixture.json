@@ -1,0 +1,24 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 3,
+  "meta": { "id": "reed-marsh", "name": "Reed Marsh", "kind": "setting", "version": "1.0.0" },
+  "groups": [
+    { "id": "rm-making", "name": "Making a marsher" },
+    { "id": "rm-growing", "name": "Growing older" },
+    { "id": "rm-names", "name": "Names", "rulesFor": "character", "chapter": "rm-making", "place": 3 }
+  ],
+  "parts": [
+    { "id": "rm-scores", "name": "Scores", "kind": "rules", "group": "rm-making", "rulesFor": "character", "chapter": "rm-making", "place": 1 },
+    { "id": "rm-core", "name": "Marsh rules", "kind": "rules", "group": "rm-growing" }
+  ],
+  "gmReference": [
+    { "id": "rm-rolling", "title": "Rolling scores", "part": "rm-scores", "entries": [{ "heading": "Six reeds", "text": "Draw six reeds, one for each score." }] },
+    { "id": "rm-years", "title": "Years on the water", "part": "rm-core", "rulesFor": "character", "chapter": "Growing older", "place": 1,
+      "entries": [{ "heading": "Each winter", "text": "A marsher who lives through a winter learns one new knot." }] },
+    { "id": "rm-mixed", "title": "Odds and ends", "part": "rm-core",
+      "entries": [
+        { "heading": "Left-handed marshers", "text": "They pole from the far side.", "rulesFor": "character", "chapter": "rm-making", "place": 2 },
+        { "heading": "Fog", "text": "Fog lifts at noon." }
+      ] }
+  ]
+}

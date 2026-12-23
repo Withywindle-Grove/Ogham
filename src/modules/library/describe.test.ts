@@ -27,11 +27,19 @@ describe('describing an entry', () => {
     ]);
   });
 
-  // Purpose: a class's or a kindred's spread and after-level text (FX2-10, B12) are its pages, never listed as fields
-  // in the rules browser or today's class pop-up; the entry's other fields still read as before.
-  it('a class and a kindred never list their spread or after-level text as fields', () => {
+  // Purpose: a trait list's entry reads in the rules browser as before when its pack gives it a spread (#1830).
+  it("a trait list never lists its entries' spreads as fields", () => {
+    const list = (more: object) => describeEntry(entry('traitList', { id: 'trades', name: 'Trades', entries: [{ id: 'eeler', name: 'Eeler', notes: 'Knows every weir.', ...more }] }), nameOf);
+    const described = list({ spread: { blocks: [{ p: 'Eelers mend their own nets.' }] } });
+    expect(described).toEqual(list({}));
+    expect(JSON.stringify(described)).toContain('Knows every weir.');
+  });
+
+  // Purpose: a class's, a kindred's or a patron's spread and after-level text (FX2-10, B12; #1830) are its pages, never
+  // listed as fields in the rules browser or today's class pop-up; the entry's other fields still read as before.
+  it('a class, a kindred and a patron never list their spread or after-level text as fields', () => {
     const spreadFields = { spread: { blocks: [{ p: 'A lantern warden tends the lamps.' }] }, afterLevel: [{ level: 5, text: 'The warden lights a lamp with a word.' }] };
-    for (const kind of ['class', 'race'] as const) {
+    for (const kind of ['class', 'race', 'patron'] as const) {
       const described = describeEntry(entry(kind, { id: 'lantern-warden', name: 'Lantern Warden', hitDie: 'd8', ...spreadFields }), nameOf);
       expect(described.lines).toEqual([{ label: 'Hit die', value: 'd8' }]);
       expect(JSON.stringify(described)).not.toContain('lamps');

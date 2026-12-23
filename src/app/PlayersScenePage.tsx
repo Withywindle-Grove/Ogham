@@ -8,7 +8,7 @@
 //
 // Before anything of the place is shown to the group (mc-28b, mc-50) the card says so without a name (`SomewhereNew`),
 // so nothing of an unshown place can reach the screen through it (hard rule 5).
-import { createContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock } from '../modules/expedition/placeRules.ts';
 import { groupActions, type PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
@@ -21,18 +21,30 @@ import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
 import { ListRow, RowList, SkeletonRows, WarningSign } from '../ui/parts.tsx';
 import { RuleSheet } from './PlaceRules.tsx';
+import { PlayersNotices } from './PlayersNotices.tsx';
+import { PlayersNoticesContext } from './playersNotices.ts';
 import { FactTile, factName } from './SceneBand.tsx';
+import { useWide } from './useWide.ts';
 import './PlayersScenePage.css';
 
 /**
  * The page's areas, in the phone's order, in the book's faces: the top row, the bottom row, the marching order, the
  * place's card with what stands under it, the map. The stylesheet places them on a wider screen. An empty area takes no
  * room. `card` and `map` are tile grids: what stands in them is a `PlayersTile`, or a row across (`players-page__across`).
+ * The player's notices (#1689) come first on a phone (97-Q4), and stand over the place's card on anything wider (97-P1):
+ * in two columns inside its area, so their height never stretches the right column's.
  */
 export function PlayersScenePage({ top, bottom, marching, card, map }: { top?: ReactNode; bottom?: ReactNode; marching?: ReactNode; card?: ReactNode; map?: ReactNode }) {
+  const wide = useWide();
+  const notices = useContext(PlayersNoticesContext) && <PlayersNotices />;
   return (
     <BookFaces>
       <div className="players-page">
+        {!wide && notices && (
+          <div className="players-page__area" data-area="notices">
+            {notices}
+          </div>
+        )}
         <div className="players-page__area" data-area="top">
           {top}
         </div>
@@ -43,6 +55,7 @@ export function PlayersScenePage({ top, bottom, marching, card, map }: { top?: R
           {marching}
         </div>
         <div className="players-page__area tile-grid" data-area="card">
+          {wide && notices && <div className="players-page__across players-page__notices">{notices}</div>}
           {card}
         </div>
         <div className="players-page__area tile-grid" data-area="map">

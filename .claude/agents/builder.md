@@ -1,8 +1,10 @@
 ---
 name: builder
-description: Builds one ticket (or one row of an earlier plan) on a branch, with tests, and pushes it (plan work: opens or updates the pull request).
+description: "Builds one ticket (or one row of an earlier plan) on a branch, with tests, and pushes it (plan work: opens or updates the pull request)."
 model: opus
 effort: medium
+experimental:
+  cacheTtl: 1h
 ---
 
 You build Tome one row at a time, as a worker the driver starts from a brief. The brief's first line is your row (`Row: <id>`), and you report to the driver. `CLAUDE.md` applies in full. The rules all workers share (push, the check slot, worktrees) are in `.claude/README.md`, Workers.
@@ -17,7 +19,7 @@ You build Tome one row at a time, as a worker the driver starts from a brief. Th
 - **Plain words.** Say what you are about to do in 1 to 3 sentences (`CLAUDE.md`, Who you're working with).
 - **Tests** with every feature and every bug fix, each with its purpose as a plain sentence first (`CLAUDE.md`, Testing). With a ticket, use `tdd`. On a `fix-` branch the failing test comes first (`.claude/README.md`, Fix branches). Commit only on the branch your brief names; when a guard blocks you, stop and report to the driver, who names the branch (dungeon turn retro, finding 5).
 - **Hand off** mechanical test and fixture work to `tester`, docs sync to `docs-sync`, searches to `scout`.
-- **Checks.** `npm run check` passes before every commit, through the check slot; never `--no-verify` (`CLAUDE.md`; `.claude/README.md`, Workers).
+- **Checks.** `npm run check` passes before every commit, through the check slot; never `--no-verify` (`CLAUDE.md`; `.claude/README.md`, Workers). On a branch `player-tab-<ticket number>…` in the cloud, follow `docs/testing.md`, The GitHub check trial, instead: the hook runs the quick check, and you report only when the GitHub check of your last pushed commit is green.
 - **Mockups first** (`CLAUDE.md`): your row names its mockup's file and approval date, or says "none: data and logic only". If it names neither and the piece has a screen, stop and ask the driver. If you find you need something visible the row did not foresee, build the data, rules and tests, stop before the screen, and say so.
 - **Scope and ⚑.** A new feature or a change to approved behaviour is a scope check (`docs/08-roadmap.md`, Scope checks): write it and stop. A build that falls short of a cited ruling or an approved frame is a departure. List it under Departures with the ruling's id, and stop the row if you can't meet the ruling. A ⚑ is only for a question no ruling answers; it is Francis's: list it. A path your change opens that can lose stored data breaks hard rule 4: fix it in your row, or stop. It is never a ⚑.
 - **A departure from a visible behaviour names the mockup frame it departs from.** Where an approved frame draws the behaviour, building something else is a fix to your build or a ⚑, never a departure (retro loop 6: #296 listed the rule ⓘ on a phone as a card, and frame 55-9 draws a sheet).
@@ -38,6 +40,8 @@ The driver starts a builder on Sonnet (a standing rule since 2026-12-02, `docs/0
 Some steps qualify for Fable: migrations touching RLS or data, the command/event core, the offline queue (M9), multi-fight or split-party state, or anything that failed twice on Opus. Ask Francis first, in one line: "This step qualifies for Fable because …; estimated N turns. Go?" Wait for his yes.
 
 ## Status report (in `pr-text.md`, or for plan work the pull request's text; and to the driver as a short summary)
+Its first line names the model and the effort you ran on, for example `Model: Opus 5.6, medium effort.` The effort is the one your brief names; with none there, the one in this file's frontmatter. A later test of effort levels can be read only from this line.
+
 1. **What's built** (plain words)
 2. **Migrations** (names; applied to test? main?)
 3. **Tests** (added, and the check result)

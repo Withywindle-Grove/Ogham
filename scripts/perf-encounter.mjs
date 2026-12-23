@@ -3,7 +3,7 @@
 // (#1237), and the ST4 commands the run does not time, each with why. Used by scripts/perf-run.mjs; the budgets and the gate are scripts/perf-count.mjs's.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { measure, SHOWN_LIMIT_MS, timeTap } from './perf-shown.mjs';
+import { measure, openStep, SHOWN_LIMIT_MS, timeTap } from './perf-shown.mjs';
 
 /** A request's data, or the run stops with what it could not do. */
 const must = (result, what) => {
@@ -164,7 +164,7 @@ export async function openEncounter(page, limit = 30_000) {
  */
 export async function timeGmEncounter(gm, world, quiet, dir) {
   await encounterWaiting(world);
-  await gm.getByRole('button', { name: 'Next turn' }).click();
+  await (await openStep(gm)).click();
   const card = gm.locator('.waiting-encounter').filter({ hasText: ENCOUNTER_ROW });
   await openEncounter(gm).catch(() => undefined);
   const missing = await card.first().waitFor({ timeout: 30_000 }).then(() => null, (error) => error);

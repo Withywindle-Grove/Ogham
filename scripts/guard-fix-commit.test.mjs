@@ -60,7 +60,7 @@ describe('does the fix change a committed .fails test beyond its mark?', () => {
     expect(changedPromotedTest(twice, twiceOk.replace('toBe(2)', 'toBe(1)'))).toBe('ties');
   });
 
-  // A test still marked .fails, or one the commit removes, is not the second step.
+  // A test still marked .fails, or one the commit removes, is not the second step (a renamed one: #1162, below).
   it('says no when the test keeps .fails or is gone', () => {
     expect(changedPromotedTest(FAILING, FAILING.replace('toBe(2)', 'toBe(3)'))).toBe(null);
     expect(changedPromotedTest(OTHER + FAILING, OTHER)).toBe(null);
@@ -88,6 +88,24 @@ describe('the fix-branch commit check', () => {
     expect(decide({ branch: 'fix-1', merging: false, staged: ['src/a.test.ts'], textsOf: texts({ 'src/a.test.ts': rewritten }) })).toContain('changes the test');
     expect(decide({ branch: 'fix-1', merging: false, staged: ['scripts/a.mjs', 'scripts/a.test.mjs'], textsOf: texts({ 'scripts/a.test.mjs': rewritten }) })).toContain('changes the test');
     expect(decide({ branch: 'fix-1', merging: true, staged: ['src/a.test.ts'], textsOf: texts({ 'src/a.test.ts': rewritten }) })).toBeNull();
+  });
+
+  // #1162: the .fails test renamed and rewritten in one step, in a commit with no source change: no title pairs them.
+  it('refuses a .fails test renamed as its mark is dropped, in a commit of tests alone', () => {
+    const judge = (before, after, more = {}) =>
+      decide({ branch: 'fix-1', merging: false, staged: ['src/a.test.ts'], textsOf: texts({ 'src/a.test.ts': { before, after } }), ...more });
+    const renamed = "it('counts the lamp', () => { expect(3).toBe(3); });\n";
+    const message = judge(OTHER + FAILING, OTHER + renamed);
+    expect(message).toContain('src/a.test.ts drops a `.fails` test');
+    expect(message.trimEnd().endsWith('Stop and report to the driver, who names the branch.')).toBe(true);
+    expect(judge(OTHER + FAILING, OTHER + renamed, { merging: true })).toBeNull();
+    expect(judge(OTHER + FAILING, OTHER + renamed, { branch: 'tests-lamp' })).toBeNull();
+    // A plain test that was never .fails may take a new title; so may a .fails test that keeps its mark.
+    expect(judge(OTHER + FAILING, OTHER.replace('rope', 'cord') + FAILING)).toBeNull();
+    expect(judge(OTHER + FAILING, OTHER + FAILING.replace('lantern', 'lamp'))).toBeNull();
+    // The ruled second step, and a .fails test taken out, add no plain title.
+    expect(judge(OTHER + FAILING, OTHER + FAILING.replace('it.fails', 'it'))).toBeNull();
+    expect(judge(OTHER + FAILING, OTHER)).toBeNull();
   });
 
   // The fault the retro found: the new test and the fix in one commit on a fix- branch.
@@ -149,6 +167,29 @@ describe('the check in a real repository', () => {
     writeFileSync(join(dir, path), text);
   };
   const run = (extra = {}) => spawnSync(process.execPath, [script], { cwd: dir, env: { ...env, ...extra }, encoding: 'utf8' });
+
+  // #1579: a test file renamed in the commit is compared with its text under the old name: its plain tests are not new,
+  // and a .fails test in it still may lose only its mark.
+  it('reads the old name of a test file the commit renames', () => {
+    dir = mkdtempSync(join(tmpdir(), 'guard-fix-commit-'));
+    git('init', '-q', '-b', 'main');
+    write('src/a.ts', 'export const a = 1;\n');
+    // Long enough for git to read the changed file as renamed (half its lines or more kept).
+    const kept = OTHER + OTHER.replace('rope', 'chalk') + OTHER.replace('rope', 'oil');
+    write('src/a.test.ts', kept + FAILING);
+    git('add', '.');
+    git('commit', '-q', '-m', 'base');
+    git('checkout', '-q', '-b', 'fix-9-lantern');
+    git('mv', 'src/a.test.ts', 'src/b.test.ts');
+    write('src/a.ts', 'export const a = 2;\n');
+    git('add', '.');
+    expect(run().status).toBe(0);
+    write('src/b.test.ts', kept + PASSING);
+    git('add', '.');
+    const rewritten = run();
+    expect(rewritten.status).toBe(1);
+    expect(rewritten.stderr).toContain('src/b.test.ts removes `.fails` from "counts the lantern"');
+  });
 
   // The staged files and the last commit are read from git itself; a merge (a clean one: git merge's hook has
   // GIT_REFLOG_ACTION "merge …" and no MERGE_HEAD yet; one after a conflict: MERGE_HEAD) is let through.

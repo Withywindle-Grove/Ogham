@@ -11,7 +11,7 @@ import { BlockedSheet } from '../ui/BlockedSheet.tsx';
 import { usePlayerView, type WaitingTarget } from './playerView.ts';
 import { possessive } from '../core/nameWords.ts';
 
-export type PlayerOnlyAct = 'askChange' | 'sendRequest' | 'takeBackRequest' | 'chooseCharacter' | 'takeBackChange' | 'answerOffer' | 'stayHere' | 'undoPurchase';
+export type PlayerOnlyAct = 'askChange' | 'sendRequest' | 'takeBackRequest' | 'chooseCharacter' | 'takeBackChange' | 'answerOffer' | 'stayHere' | 'undoPurchase' | 'putNoticeAway';
 
 /** Where a pop-up's go-there button leads, by the name its words give the place. */
 export type PlayerOnlyPlace = 'Waiting for you' | 'Waiting for approval';
@@ -35,6 +35,9 @@ export function playerOnlyWords(act: PlayerOnlyAct, player: string, character: s
       return { title: `Only ${player} can choose where ${character} stays`, why: `${player} picks a lodging on their own screen.`, goTo: null };
     case 'undoPurchase':
       return { title: `Only ${player} can undo this purchase`, why: `The purchase was ${possessive(player)}, so its Undo is too.`, goTo: null };
+    // The Scene's notices (#1689): words of their own, no frame draws them.
+    case 'putNoticeAway':
+      return { title: `Only ${player} can put this away`, why: `${player} puts a notice away on their own screen.`, goTo: null };
   }
 }
 

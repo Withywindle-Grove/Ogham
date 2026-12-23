@@ -7,6 +7,9 @@
 // mirrors: private.patch_hides_target_field from 20261212234500_kpg_old_id_whole_entry.sql
 // mirrors: private.replaces_of from 20261213030000_kpg_old_id_blanks.sql
 // mirrors: private.patch_ids from 20261213030000_kpg_old_id_blanks.sql
+// mirrors: private.patch_open_to_me from 20261222121000_fix_1584_log_follows_mask.sql
+// mirrors: private.patch_open_in from 20261222121000_fix_1584_log_follows_mask.sql
+// mirrors: private.patch_names_unknown_target from 20261222121000_fix_1584_log_follows_mask.sql
 import { patchIds, playerFacingEntry, type PatchTargets } from '../../modules/library/packFile.ts';
 
 type Row = Record<string, unknown>;
@@ -77,7 +80,8 @@ export function oneHiddenLabels(data: Row, hiddenKeys?: string[]): string[] {
  * targets say about who reads it. Items: the fake database lets a member read every item of a pack their campaign
  * uses, so an item counts as readable when a pack attached in a campaign that attaches the patch's pack (one of
  * `counts`) has it. Hidden fields: the keys kept apart (library_entry_secrets) of every entry the patch may match, in
- * the patch's pack and every pack attached alongside it in any campaign.
+ * the patch's pack and every pack attached alongside it in any campaign. A patch naming, by id, an entry none of those
+ * packs has (its id or an old one) is the GM's: nothing is left to say what was secret (review of PR 1629, E1).
  */
 function patchTargetsIn(tables: LibraryTables, packId: unknown, counts: (campaignId: unknown) => boolean): StandInPatchTargets {
   const campaigns = tables.campaign_packs.filter((cp) => cp.pack_id === packId).map((cp) => cp.campaign_id);
@@ -118,6 +122,8 @@ function patchTargetsIn(tables: LibraryTables, packId: unknown, counts: (campaig
           const labels = oneHiddenLabels(hiddenOf(e));
           return labels.length > 0 ? [...Object.keys(hiddenOf(e)).filter((k) => k !== 'fields'), ...labels.map((l) => `fields.${l}`)] : Object.keys(hiddenOf(e));
         }),
+    namesUnknownTarget: ({ kind, ids }) =>
+      ids.some((id) => !tables.library_entries.some((e) => e.kind === kind && alongside.has(e.pack_id) && (e.pack_entry_id === id || replacesOf(tables, e).includes(id)))),
     // Like private.patch_hides_target_field since …_kpg_review_secret_fixes.sql (review of PR 1062, Important 3; newest in
     // …_kpg_old_id_whole_entry.sql): a patch whose ids reach a secret condition (one whose whole gmOnly list is not
     // empty), by its id or an old id, carries that condition's id, so it is the GM's whatever it changes.

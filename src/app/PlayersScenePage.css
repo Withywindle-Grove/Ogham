@@ -27,9 +27,17 @@
   align-content: start;
 }
 
+/* With no notice their box stays in the page, for the next one to be announced in, and takes no room: out of the flow,
+   so neither the area's space nor the grid's gap is left for it. */
+.players-page__area[data-area='notices']:has(> .players-notices:empty),
+.players-page__notices:has(> .players-notices:empty) {
+  position: absolute;
+}
+
 /* A tablet held upright: the top row, the card, the marching order, the bottom row (97-U1). The map comes last until it
    is a tile of the top row (#1676). */
 @media (min-width: 600px) {
+  .players-page__area[data-area='notices'],
   .players-page__area[data-area='card'] {
     order: 1;
   }

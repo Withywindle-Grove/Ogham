@@ -148,6 +148,33 @@ describe('the pop-up', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // Purpose: the Untitled variant draws no title; its words stand in the head, on the ✕'s line, and its spoken name
+  // stays (Francis's mark on PR 1809).
+  it('untitled: no heading, the words beside the ✕, still named', () => {
+    render(
+      <Dialog untitled label="What Reveal shows" onClose={() => {}}>
+        <p>Secret doors stay hidden.</p>
+      </Dialog>,
+    );
+    const card = screen.getByRole('dialog', { name: 'What Reveal shows' });
+    expect(card.querySelector('h2')).toBeNull();
+    const head = screen.getByRole('button', { name: 'Close' }).parentElement!;
+    expect(head.contains(screen.getByText('Secret doors stay hidden.'))).toBe(true);
+    expect(card.querySelectorAll('p')).toHaveLength(1);
+  });
+
+  // Purpose: the gallery's preview of the Untitled variant draws what the app draws: no title there either.
+  it('untitled, in preview: no heading', () => {
+    render(
+      <Dialog preview untitled label="What Reveal shows" onClose={() => {}}>
+        <p>Secret doors stay hidden.</p>
+      </Dialog>,
+    );
+    const card = screen.getByRole('group', { name: 'What Reveal shows (preview)' });
+    expect(card.querySelector('h2')).toBeNull();
+    expect(card.querySelectorAll('p')).toHaveLength(1);
+  });
+
   // Purpose: a full screen that is a step inside another (a table opened from a list) keeps Back ‹ for that step, and
   // its ✕ closes the whole thing; Escape is the ✕.
   it('full screen with a step back: Back goes back a step, the ✕ and Escape close', () => {

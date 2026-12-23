@@ -20,6 +20,7 @@ import { createClient } from '@supabase/supabase-js';
 import { chainDepth } from './perf-count.mjs';
 import { openTab } from '../tests/layout/playerTabs.ts';
 import { CAMPAIGN, checkPerfProject, envFromStatus, GIVEN_ITEM, perfRunSteps, PLACE, PerfStop } from './perf-run.mjs';
+import { openStep, turnTwo } from './perf-shown.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -173,14 +174,14 @@ try {
         await gm.getByRole('button', { name: 'Set place' }).click();
       }
       await sheet.getByRole('button', { name: 'Start' }).click();
-      await gm.getByRole('button', { name: /^Next (turn|day)$/ }).waitFor({ timeout: 30_000 });
+      const nextTurn = await openStep(gm); // Move on's own tap is not timed
       await quiet('the expedition starting');
 
       // 7. Next turn: the GM's own result, and each other device catching up (shown: "turn 2" on a players' Scene).
       const turnAt = mark('turn');
-      await gm.getByRole('button', { name: /^Next (turn|day)$/ }).click();
+      await nextTurn.click();
       const turnShown = await Promise.all(devices.map(async ({ id, screen, page: p }) => {
-        if (id === 'gm') return [id, await timeShown((x) => x.getByRole('heading', { name: new RegExp(`^${PLACE}, (turn|day) 2$`) }), p, turnAt)];
+        if (id === 'gm') return [id, await timeShown(turnTwo, p, turnAt)];
         if (screen === 'players-scene') {
           const ok = await p.getByText(/(turn|day) 2/).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
           return [id, ok ? Date.now() - turnAt : null];

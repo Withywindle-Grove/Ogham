@@ -1,8 +1,8 @@
 // Reveal, the Players' view and the players' copy on the GM's big map (dungeon-maps DM6; sb-1; frames 82-2 P and 82-4
 // of december/82, redrawn and approved 17 Dec 2026; #959). DungeonMap.tsx puts these in its seams: Reveal after Key in
 // the head (`tools`), the Players' view switch in the foot (`footSlot`), and the copy sent from the GM's device.
-//   * Reveal: map.reveal for each ticked row not shown (a room's squares, or a whole level), map.hide for each ticked
-//     row shown; the toast names them, with Undo (each, newest first). The log's Undo of each line does the same.
+//   * Reveal: map.reveal for each ticked row not shown (a room's squares, or a whole level: what can be reached without
+//     an unfound secret door, #1785), map.hide for each reveal of a ticked row shown; the toast names them, with Undo (each, newest first). The log's Undo of each line does the same.
 //   * Players' view (82-2 P): the switch is kept on this screen only (never stored); while on, the map is drawn from
 //     the players' own read (public.level_for_players, as the page's group): only explored and revealed squares, the
 //     rest dark; no room number, no secret door (a printed one painted over, #1593), their markers only; nothing moves.
@@ -15,7 +15,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { unfoundSecrets, type BigMapLevel, type GridMoveRow, type LevelGridRow } from '../modules/expedition/bigMap.ts';
+import { unfoundSecrets, type BigMapLevel, type BigMapLevels, type GridMoveRow, type LevelGridRow } from '../modules/expedition/bigMap.ts';
 import { hideGridReveal, loadLevelForPlayers, revealGrid, sendLevelView, setLevelView, type PlayersLevel, type Square } from '../modules/expedition/dungeonMaps.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, doorsTakenBack, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type GroupViewRow, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
@@ -43,18 +43,20 @@ export function RevealTool({
   db,
   user,
   campaignId,
-  levels,
+  dungeon,
   index,
   reveals,
+  moves,
   keyOf,
   onChanged,
 }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
-  levels: readonly BigMapLevel[];
+  dungeon: BigMapLevels;
   index: number;
   reveals: readonly RevealRow[];
+  moves: readonly GridMoveRow[];
   keyOf: (entryId: string) => readonly MapKeyRow[];
   /** A reveal or hide was made or undone: the map reads again. */
   onChanged: () => void;
@@ -62,7 +64,7 @@ export function RevealTool({
   const show = useToast();
   const [open, setOpen] = useState(false);
   const busy = useRef(false);
-  const level = levels[index];
+  const level = dungeon.levels[index];
   if (!level?.grid) return null;
 
   /** Each step's Undo, newest first; stops at the first that can't be undone. */
@@ -83,17 +85,19 @@ export function RevealTool({
     busy.current = true;
     const steps: { name: string; target: ChangeTarget | null }[] = [];
     const named: string[] = [];
-    for (const c of choices) {
-      const done =
-        kind === 'reveal'
-          ? await runCommand(registry, db, user, revealGrid, { campaignId, gridId: c.gridId, label: c.label, squares: c.squares })
-          : await runCommand(registry, db, user, hideGridReveal, { campaignId, revealId: c.shown!.id });
+    const runs = choices.flatMap((c) =>
+      kind === 'reveal'
+        ? [{ c, run: () => runCommand(registry, db, user, revealGrid, { campaignId, gridId: c.gridId, label: c.label, squares: c.squares }) }]
+        : c.shown.map((r) => ({ c, run: () => runCommand(registry, db, user, hideGridReveal, { campaignId, revealId: r.id }) })),
+    );
+    for (const { c, run } of runs) {
+      const done = await run();
       if (!done.ok) {
         show({ text: done.message, error: true });
         break;
       }
       steps.push({ name: kind === 'reveal' ? revealGrid.name : hideGridReveal.name, target: done.target ?? null });
-      named.push(c.short);
+      if (!named.includes(c.short)) named.push(c.short);
     }
     busy.current = false;
     onChanged();
@@ -106,7 +110,7 @@ export function RevealTool({
       {open && (
         <RevealPopup
           level={level.name}
-          choices={revealChoices(levels, index, reveals, keyOf)}
+          choices={revealChoices(dungeon, index, reveals, moves, keyOf)}
           onReveal={(choices) => void act('reveal', choices)}
           onHide={(choices) => void act('hide', choices)}
           onClose={() => setOpen(false)}

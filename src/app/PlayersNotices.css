@@ -1,0 +1,135 @@
+/* The players' notices (scene-build SB14; #1689; 97-P1, 97-P23, 97-Q4). Tokens only. Drawn inside `.book-faces`. The
+   accent's edge and the glow round a tile are RaisedTile.css's own (`raised-tile--glowing`). */
+.players-notices {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.notice-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.notice-tile__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.notice-tile__title {
+  margin: 0;
+  min-inline-size: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-24);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.notice-mark {
+  display: flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.notice-mark--level {
+  color: var(--light-glow);
+}
+
+.notice-words {
+  margin: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.notice-origin {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  font-style: italic;
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+/* Where it was given at the left, Got it at the right; the button under the words where both don't fit. */
+.notice-tile__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.notice-tile__foot > .notice-tile__away {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+/* A tile of one line: the whole line is its tap, ✕ beside it. */
+.notice-tile--line {
+  flex-direction: row;
+  align-items: stretch;
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+}
+
+.notice-tile__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+  padding: 0 0 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.notice-tile--line > .notice-tile__away {
+  align-self: center;
+}
+
+/* The menu's words with nothing put away. */
+.notifications__none {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
+@media (max-width: 599px) {
+  .notice-tile {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .notice-tile--line {
+    padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  }
+
+  .notice-tile__title {
+    font-size: var(--text-20);
+  }
+
+  .notice-words {
+    font-size: var(--text-16);
+  }
+}

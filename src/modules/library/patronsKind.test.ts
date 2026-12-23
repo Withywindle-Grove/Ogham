@@ -29,6 +29,7 @@ const WARDEN = {
   cult: CULT,
   statBlockId: 'lantern-lord',
   approval: 'gm',
+  spread: { blocks: [{ lead: 'Holy symbol', text: 'A lantern with an open shutter.' }, { source: 'p. 40' }] },
 };
 
 describe('reading a pack with patrons', () => {
@@ -64,8 +65,9 @@ describe('reading a pack with patrons', () => {
 
 describe('who reads a patron (hard rule 5)', () => {
   // Purpose (plan m5b-patrons, tests): a player's device never receives a patron's stat block or cult, whether or not
-  // the pack lists them in gmOnly; the player does read the rest of the patron; the GM keeps the cult in the hidden part.
-  it("a player reads the patron without its cult or stat block; the hidden part holds them for the GM", async () => {
+  // the pack lists them in gmOnly; the player does read the rest of the patron, its whole printed entry (`spread`, #1830)
+  // included; the GM keeps the cult in the hidden part.
+  it("a player reads the patron and its spread without its cult or stat block; the hidden part holds them for the GM", async () => {
     const world = createFakeDb();
     const gm = world.addPerson('priya@lantern.example', 'Priya');
     const player = world.addPerson('wren@lantern.example', 'Sam');
@@ -89,7 +91,7 @@ describe('who reads a patron (hard rule 5)', () => {
     const seen = await world.db.from('library_entries').select('kind, pack_entry_id, data').eq('pack_id', made.value);
     const rows = (seen.data ?? []) as { kind: string; pack_entry_id: string; data: Record<string, unknown> }[];
     expect(rows.map((r) => r.kind).sort()).toEqual(['option', 'patron']);
-    expect(rows.find((r) => r.kind === 'patron')!.data).toMatchObject({ holySymbol: 'A lantern with an open shutter.', approval: 'gm' });
+    expect(rows.find((r) => r.kind === 'patron')!.data).toMatchObject({ holySymbol: 'A lantern with an open shutter.', approval: 'gm', spread: WARDEN.spread });
     expect(JSON.stringify(rows)).not.toContain(CULT);
     expect(JSON.stringify(rows)).not.toContain('lantern-lord');
     const secrets = await world.db.from('library_entry_secrets').select('id, data').eq('pack_id', made.value);
