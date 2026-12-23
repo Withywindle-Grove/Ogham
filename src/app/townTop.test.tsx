@@ -143,17 +143,17 @@ describe("the town's top (S5, T4)", () => {
     expect(within(facts()!).getByText('Morning comes next.')).toBeTruthy();
   });
 
-  // Purpose: a tap on the part of the day opens Advance by, and its name says so.
-  it('the part of the day opens Advance by, read aloud as such', async () => {
+  // Purpose: a tap on the part of the day opens Advance time, and its name says so.
+  it('the part of the day opens Advance time, read aloud as such', async () => {
     const { gm } = table();
     const user = await openGm(gm);
-    await user.click(await screen.findByRole('button', { name: 'Part of the day: Morning. Afternoon comes next. Advance by' }));
-    expect(await screen.findByRole('dialog', { name: /Advance by/ })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Part of the day: Morning. Afternoon comes next. Advance time' }));
+    expect(await screen.findByRole('dialog', { name: 'Advance time' })).toBeTruthy();
   });
 
   // Purpose (S15; #883's review): a player in town reads the part of the day but never moves the clock: their tile's
-  // name has no "Advance by", and a tap opens the part's words to read, never the clock's sheet.
-  it("a player's part of the day opens its words, never Advance by", async () => {
+  // name has no "Advance time", and a tap opens the part's words to read, never the clock's sheet.
+  it("a player's part of the day opens its words, never Advance time", async () => {
     const { gm, sam, campaign } = table();
     world.signInAs(gm);
     await world.db.rpc('start_session', { campaign });
@@ -163,11 +163,11 @@ describe("the town's top (S5, T4)", () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Scene');
     const part = await screen.findByRole('button', { name: 'Part of the day: Morning. Afternoon comes next.' });
-    expect(screen.queryByRole('button', { name: /Advance by/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Advance time/ })).toBeNull();
     await user.click(part);
     const words = within(await screen.findByRole('dialog', { name: 'Part of the day' }));
     expect(words.getByText('Morning. Afternoon comes next.')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: /Advance by/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /Advance time/ })).toBeNull();
     expect(words.queryByRole('textbox')).toBeNull();
   });
 

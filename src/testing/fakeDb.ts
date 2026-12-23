@@ -1260,6 +1260,8 @@ export function createFakeDb(): FakeWorld {
       if (['campaign_clocks', 'sessions', 'expeditions', 'reminders', 'check_results', 'marching_orders', 'party_group_members', 'weather_rolls', 'table_pins', 'waiting_encounters', 'encounter_answers', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'purses', 'player_notes'].includes(String(change.target_table))) row.version = Number(row.version ?? 1) + 1;
       log(change.target_table as (typeof LOGGED)[number], was, structuredClone(row), tag, change);
     }
+    // mirrors: private.undo_put_back from 20261226010111_scene_1682_clock_went_back.sql
+    if (changes.some((e) => e.target_table === 'campaign_clocks' && Number((e.before as Row).seconds) < Number((e.after as Row | null)?.seconds))) clockWentBack(picked.campaign_id, tag);
     return { data: cameBack, error: null };
   };
   // Like private.units_counted, private.move_counted and the trigger counted_with_units (LU7b): the units of an inventory
@@ -1669,6 +1671,22 @@ export function createFakeDb(): FakeWorld {
   /** A refusal a function raised, as Postgres reports one: its words and the code `raise exception` gives (P0001). */
   const raised = (message: string): Result => ({ data: null, error: { message, code: 'P0001' } });
   const copy = (row: Row | undefined): Result => ({ data: row ? { ...row } : null, error: null });
+  // The clock went back, by a move of it or by the Undo of one (#1682): lights lit and timed statuses given after its time
+  // start at it, whole (ruled 2026-10-29); what ended stays ended.
+  // mirrors: private.clock_went_back from 20261226010111_scene_1682_clock_went_back.sql
+  const clockWentBack = (campaign: unknown, tag: Tag) => {
+    const now = Number(tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds);
+    for (const l of tables.character_lights) if (l.campaign_id === campaign && l.lit_at !== null && Number(l.lit_at) > now) changeRow('character_lights', l, { lit_at: now }, tag);
+    for (const st of tables.character_statuses) {
+      if (st.campaign_id !== campaign || st.ended_at !== null || st.undone || st.ends_at === null || st.total_seconds === null) continue;
+      if (Number(st.ends_at) - Number(st.total_seconds) > now) changeRow('character_statuses', st, { ends_at: now + Number(st.total_seconds) }, tag);
+    }
+    for (const x of tables.status_secrets) {
+      const st = tables.character_statuses.find((r) => r.id === x.id);
+      if (x.campaign_id !== campaign || !st || st.ended_at !== null || st.undone) continue;
+      if (Number(x.ends_at) - Number(x.total_seconds) > now) changeRow('status_secrets', x, { ends_at: now + Number(x.total_seconds) }, tag);
+    }
+  };
   const moveClock = (campaign: unknown, seen: unknown, tag: Tag, to: (seconds: number) => number, rest: unknown = null): Result => {
     if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
     const clock = tables.campaign_clocks.find((c) => c.campaign_id === campaign);
@@ -1690,20 +1708,7 @@ export function createFakeDb(): FakeWorld {
     // that ran out.
     if (now > from && rest) applyRests(campaign, from, rest, tag);
     if (now > from) endStatuses(campaign, now, tag);
-    // Like the database (ruled 2026-10-29): backwards, lights get their time back up to their whole length.
-    if (now < from) for (const l of tables.character_lights) if (l.campaign_id === campaign && l.lit_at !== null && Number(l.lit_at) > now) changeRow('character_lights', l, { lit_at: now }, tag);
-    // And so do status timers; ended statuses stay ended.
-    if (now < from) {
-      for (const st of tables.character_statuses) {
-        if (st.campaign_id !== campaign || st.ended_at !== null || st.undone || st.ends_at === null || st.total_seconds === null) continue;
-        if (Number(st.ends_at) - Number(st.total_seconds) > now) changeRow('character_statuses', st, { ends_at: now + Number(st.total_seconds) }, tag);
-      }
-      for (const x of tables.status_secrets) {
-        const st = tables.character_statuses.find((r) => r.id === x.id);
-        if (x.campaign_id !== campaign || !st || st.ended_at !== null || st.undone) continue;
-        if (Number(x.ends_at) - Number(x.total_seconds) > now) changeRow('status_secrets', x, { ends_at: now + Number(x.total_seconds) }, tag);
-      }
-    }
+    if (now < from) clockWentBack(campaign, tag);
     return copy(clock);
   };
   // Like the database (supabase/migrations/…_m5_light.sql): every character's light row, made with it.

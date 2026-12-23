@@ -162,9 +162,9 @@ describe('the step plan: an advance', () => {
     expect('stop' in first && first.stop.map((l) => l.name)).toEqual(['Prowlers']);
     expect('stop' in first && first.asked).toEqual({ from: 0, camps: ['camp-1'] });
     expect('stop' in first && first.toast).toBe('The night check first, then Next day again');
-    // Advance by names itself, not its title.
-    const by = stepPlan(night, { ...step, command: 'advanceBy', title: 'Advance by 2 days' });
-    expect('stop' in by && by.toast).toBe('The night check first, then Advance by again');
+    // Advance time names itself, not its title.
+    const by = stepPlan(night, { ...step, command: 'advanceBy', title: '2 days' });
+    expect('stop' in by && by.toast).toBe('The night check first, then Advance time again');
     // The step after: asked on this device.
     const after = planOf(stepPlan({ ...night, nightAsked: { from: 0, camps: ['camp-1'] } }, step));
     expect(after.camps).toEqual(['camp-1']);

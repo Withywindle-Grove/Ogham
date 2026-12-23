@@ -1,5 +1,5 @@
 // The step plan (spec clock-step-plan CS1, ap5-1): one step of time worked out whole, from the scene's state at the tap
-// and the step asked for. An advance (Next turn, the mode's step, Advance by…, Next part of day, Move on) gives either
+// and the step asked for. An advance (Next turn, the mode's step, Advance time, Next part of day, Move on) gives either
 // "the night check first" (SC-5-1) or the plan: the clock's move, the rest to apply with the next rest's due point
 // (SC-g6-3, EB7), the camps to close (D20), whether the travel days are read (F86/F87), whether the town switches turn
 // off (sw-3), the card's lines and the names. The town's step between expeditions and Downtime's jump have their own
@@ -213,7 +213,7 @@ function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
     campsNow.map((c) => c.camp),
   );
   const night = nightPlan({ lines: step.lines, nightChecks: scene.nightChecks, camps: campsNow.map((c) => c.camp.id), from, asked: scene.nightAsked, answered });
-  if ('stop' in night) return { stop: night.stop, asked: night.asked, toast: `The night check first, then ${step.command === 'advanceBy' ? 'Advance by' : step.title} again` };
+  if ('stop' in night) return { stop: night.stop, asked: night.asked, toast: `The night check first, then ${step.command === 'advanceBy' ? 'Advance time' : step.title} again` };
   // A move into a new day starts each group's travel day with it (fix F86/F87); Move on and Next part of day don't.
   const readsTravelDays = step.command !== 'moveOn' && step.command !== 'partOfDay' && day(to) > day(from);
   // The morning's camp line: the fire out and the bundles used, who didn't eat, how the night went.

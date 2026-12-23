@@ -115,7 +115,7 @@ for (const size of [
       await page.getByRole('button', { name: /^The Drowned Marches/ }).first().click();
       await openTab(page, 'Rules');
       await page.getByRole('button', { name: /^Time and calendar/ }).click();
-      await expect(page.getByText(/The time the adventure's first day starts|To change the time, use Advance by/)).toHaveCount(0);
+      await expect(page.getByText(/The time the adventure's first day starts|To change the time, use Advance time/)).toHaveCount(0);
       await isTarget(page, 'About Start time');
       // Review of PR 1439, finding 4: the ⓘ stays on the Hour and Minute row at every width, level with the boxes.
       const hourBox = (await page.getByLabel('Hour', { exact: true }).boundingBox())!;
@@ -126,7 +126,7 @@ for (const size of [
       // The screen as seen, the fields in its middle: a full-page picture draws the fixed bars over them.
       await page.getByLabel('Hour', { exact: true }).evaluate((e) => e.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: `test-results/layout-screens/1133c-c-gm-rules-time-${size.width}-light.png` });
-      await infoOpens(page, 'About Start time', 'Start time', /The time the adventure's first day starts|To change the time, use Advance by/);
+      await infoOpens(page, 'About Start time', 'Start time', /The time the adventure's first day starts|To change the time, use Advance time/);
       await page.getByRole('button', { name: 'Retire campaign' }).click();
       await hasIcon(page, 'Retire');
       await hasIcon(page, 'Cancel');
@@ -180,12 +180,12 @@ for (const size of [
       await openTab(page, 'Rules');
       await page.getByRole('button', { name: /^Time and calendar/ }).click();
       await expect(page.getByText(/^The first day started at/)).toBeVisible();
-      await expect(page.getByText(/To change the time, use Advance by/)).toHaveCount(0);
+      await expect(page.getByText(/To change the time, use Advance time/)).toHaveCount(0);
       await isTarget(page, 'About Start time');
       await clean(page);
       await page.getByText(/^The first day started at/).evaluate((e) => e.scrollIntoView({ block: 'center' }));
       await page.screenshot({ path: `test-results/layout-screens/1133c-c-gm-rules-time-moved-${size.width}-light.png` });
-      await infoOpens(page, 'About Start time', 'Start time', /To change the time, use Advance by/);
+      await infoOpens(page, 'About Start time', 'Start time', /To change the time, use Advance time/);
     });
 
     // Purpose: a creation step's foot draws its icons left of the words (R3-11).

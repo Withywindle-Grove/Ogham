@@ -35,6 +35,7 @@ import { AreaRows, CallerAskCard, DestinationRow, ProposalSheet, ProposalsWaitin
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { EndExpeditionRow, RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { playersDestinationsOf, WHERE_TO_WORDS, type PlayersDestination } from '../modules/expedition/playersWays.ts';
+import { AdvanceTimeLayoutPage, AdvanceTimeSpecimens, isAdvanceTime } from './AdvanceTimeSpecimens.tsx';
 import { TravelLayoutPage, TravelSpecimens } from './TravelSpecimens.tsx';
 import type { WayOn } from '../modules/library/waysOn.ts';
 
@@ -153,6 +154,7 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <>
       <TravelSpecimens Specimen={Specimen} />
+      <AdvanceTimeSpecimens Specimen={Specimen} />
       <Specimen name="A proposed way with an obstacle: who asked, 1 of 3 beside the ✕, Not now in the foot">
         <ProposalSheet id="p-wren" askedBy="Wren" move={moveOf(SPOTS, 'cave', 'row')} count="1 of 3" onAnswer={nothing} onNotNow={nothing} onClose={nothing} preview />
       </Specimen>
@@ -294,7 +296,7 @@ function QueuePage() {
 
 /**
  * The layout page's Moving on (`?moveOn=proposal`, `proposal-plain`, `players`, `players-other`, `queue`, and the GM's
- * Travel, TravelSpecimens.tsx): each part over or on a plain page, for the layout checks and the pictures of the parts.
+ * Travel, TravelSpecimens.tsx, and Advance time, AdvanceTimeSpecimens.tsx): each part over or on a plain page, for the layout checks and the pictures of the parts.
  */
 export function MoveOnLayoutPage({ state }: { state: string }) {
   if (state === 'queue') return <QueuePage />;
@@ -307,6 +309,7 @@ export function MoveOnLayoutPage({ state }: { state: string }) {
       </main>
     );
   }
+  if (isAdvanceTime(state)) return <AdvanceTimeLayoutPage state={state} />;
   // The GM's Travel, every other state.
   if (state !== 'proposal' && state !== 'proposal-plain') return <TravelLayoutPage state={state} />;
   return (

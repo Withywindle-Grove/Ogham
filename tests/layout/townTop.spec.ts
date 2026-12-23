@@ -54,7 +54,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await expect(page.locator('.scene-bar__light')).toHaveText(/, Afternoon\.$/);
         await expect(page.locator('.scene-bar__light')).toBeVisible();
         const facts = townTime(page).getByRole('group', { name: 'Scene facts' });
-        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance by' })).toBeVisible();
+        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance time' })).toBeVisible();
         await expect(facts.locator('.scene-fact--light')).toHaveCount(0);
         // Its own width, never stretched (ap-8; T4).
         const area = (await page.locator('.scene-page__area[data-area="card"]').boundingBox())!;

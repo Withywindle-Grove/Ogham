@@ -705,17 +705,9 @@ export function timerUnits(units: TimeUnits): string[] {
   return ['round', 'turn', 'hour', 'day'].filter((u) => units[unitName(u, units)] !== undefined);
 }
 
-/** "Blessed on Ash": a status named with its character, for the hour track and Set time…'s line. */
+/** "Blessed on Ash": a status named with its character, for the hour track. */
 export function statusOnWords(status: Pick<CharacterStatus, 'name' | 'levels' | 'level'>, who: string): string {
   return `${shownName(status)} on ${who.trim() || 'someone'}`;
-}
-
-/** The timed statuses as the engine runs them (Set time…'s "ran out" line), named with their characters. */
-export function engineStatuses(statuses: readonly CharacterStatus[], secrets: ReadonlyMap<string, StatusSecret>, now: number, nameOf: (actorId: string) => string) {
-  return statuses.flatMap((s) => {
-    const timer = timerOf(s, secrets, now);
-    return timer && timer.remaining !== null ? [{ id: s.id, name: statusOnWords(s, nameOf(s.actorId)), timer }] : [];
-  });
 }
 
 /** The timed statuses as hour-track events (docs/05 "The hour track": effects ending); a secret one is the GM's. */
