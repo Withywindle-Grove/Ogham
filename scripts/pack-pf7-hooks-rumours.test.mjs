@@ -15,7 +15,7 @@ const run = (...args) => spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 
 
 describe('the checker on the test pack (PF7)', () => {
   // Purpose: pack:check prints a note for each wrong hook giver, the rumours table with no roll line, a suits or a
-  // giver not in its shape and a rulesFor outside "gear" and "adventuring"; none for the hooks and table written right,
+  // giver not in its shape and a rulesFor the app doesn't know; none for the hooks and table written right,
   // and the exit code stays 0.
   it('notes each wrong hook, rumours table and mark, and only those, with exit code 0', () => {
     const result = run(FIXTURE);
@@ -26,7 +26,7 @@ describe('the checker on the test pack (PF7)', () => {
       'tables: "sl-quiet-rumours": a rumours table should have a description, its roll line in the book\'s words',
       'adventureHooks: "sl-nameless-giver": giver should be { "name", "role"?, "placeId"? }, with a name; it reads as no giver.',
       'adventureHooks: "sl-odd-suits": suits should be words or { "blocks": [ … ] }; it is left out.',
-      'gmReference: "sl-odd-mark": rulesFor "weather" isn\'t a mark the app knows; the marks are "gear" and "adventuring". It is read as no mark.',
+      'gmReference: "sl-odd-mark": rulesFor "weather" isn\'t a mark the app knows; the marks are "gear", "adventuring" and "character". It is read as no mark.',
     ])
       expect(result.stdout).toContain(note);
     for (const right of ['"sl-lost-lamp"', '"sl-ferry-call"', '"sl-fen-rumours"', '"sl-adventuring"']) expect(result.stdout).not.toContain(right);
