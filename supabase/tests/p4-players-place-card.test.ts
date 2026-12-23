@@ -153,12 +153,15 @@ afterAll(async () => {
 }, 60_000);
 
 describe("the players' place card, as the database sends it (p4s-1, p4s-2)", () => {
-  // Purpose: before anything of the jetty is shown, a player in the group reads no card and no knowledge, even a section
-  // the GM has already shared with the group.
-  it('sends nothing before the place is shown', async () => {
-    await share('the-jetty', 0, true);
-    expect(must(await world.playerA.db.rpc('place_card_for_players', { campaign: campaignId }))).toEqual([]);
+  // Purpose (pts-15, #1924): before anything of the jetty is shown, a player in the group reads its name and number, and
+  // the section the GM shares as soon as it is shared; nothing of the places it sits in.
+  it('sends the name and number alone before the place is shown, and a section once it is shared', async () => {
+    expect(must(await world.playerA.db.rpc('place_card_for_players', { campaign: campaignId }))).toMatchObject([{ group_number: 1, kind: 'here', key: '1', name: 'The Jetty', line: null }]);
     expect(must(await world.playerA.db.rpc('knowledge_for_players', { campaign: campaignId }))).toEqual([]);
+    await share('the-jetty', 0, true);
+    expect(must(await world.playerA.db.rpc('knowledge_for_players', { campaign: campaignId }))).toMatchObject([{ place_name: 'The Jetty', heading: 'What everyone knows' }]);
+    const everything = await readAll(world.playerA);
+    for (const never of ['Drowned Harbour', 'Saltwick Island', SECRET]) expect(everything, never).not.toContain(never);
   });
 
   // Purpose (ppf-1): once the jetty is shown, the player reads its number and name, the names of the Area and the Region

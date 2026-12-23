@@ -7927,9 +7927,13 @@ export type Database = {
       visited_place_names: {
         Args: { as_player?: string; campaign: string }
         Returns: {
+          above: Json
+          at: number
           group_number: number
+          kind: string
           place_id: string
           place_name: string
+          place_number: string
         }[]
       }
       scene_place_rows: {

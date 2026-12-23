@@ -27,6 +27,9 @@
 // And one drawn plan of the party on a level's map (#1790), a turn of it carried out: what is left of it is the GM's alone.
 //   a square of the plan left      [473,306] to [476,306]         never (471 and 472 are walked, so the party's)
 //   the way at the plan's end      "stair-q7w0001"                never
+// And that place itself, with one row of its book text shown (#1924), so all a shown place sends is sent:
+//   what of it, of the place it sits in and of one never visited is not shown, or is replaced   "Q7V000#"   never
+//   (1 a row not shown, 2 its number kept for the GM, 3 a replaced encounter rule, 4 a rule for the GM, 5 a place's name)
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -79,6 +82,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { addNote } from '../../src/core/notes.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
+import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
 import { breakNight, putNightAway, startNight } from '../../src/modules/expedition/groupNights.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { confirmLevel, giveLevel } from '../../src/modules/characters/levelUpData.ts';
@@ -151,6 +155,7 @@ const CANARIES = {
   A: { of: 'item', what: "a trap's answer", told: 'never' },
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
+  V: { of: 'plan', what: 'words of a place not shown', told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
 } satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
@@ -164,7 +169,7 @@ const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 const NIGHT_END = 480417;
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
-const FIND = new RegExp(`Q7([NPDGSTA])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDGSTAV])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -789,6 +794,8 @@ async function sweepAs(person: Person, reader: string, into: Sweep) {
   await inTurn(reads.filter(sweepable).map((read) => () => sweepFunction(person, reader, read, into)), 8);
 }
 
+/** The place the plan was drawn at, one row of it shown (#1924). */
+let fenCellar = '';
 let outcomes: Outcome[] = [];
 let readables: Readable[] = [];
 let reads: ReadFunction[] = [];
@@ -816,7 +823,16 @@ async function planOnTheMap() {
   const read = readPackJson(
     JSON.stringify({
       format: 'tabletop-pack', formatVersion: 4, meta: { name: 'Canary Fen Stairs', kind: 'adventure' },
-      locations: [{ id: 'fen-cellar', name: 'The Fen Cellar', type: 'location' }, { id: 'fen-vault', name: 'The Fen Vault', type: 'location' }],
+      locations: [
+        { id: 'fen-deep', name: 'The Fen Deep', type: 'area', rules: [{ id: 'deep-walk', name: 'Q7V0003 walkers', text: 'They walk.', encounter: true }, { id: 'deep-keep', name: 'Q7V0004 keeping', text: 'Kept.', gmOnly: true }] },
+        {
+          id: 'fen-cellar', name: 'The Fen Cellar', type: 'location', parentId: 'fen-deep', key: 'Q7V0002', gmOnly: ['key'],
+          gm: { text: { blocks: [{ id: 'step', p: 'A wet step.' }, { id: 'niche', p: 'Q7V0001 waits in the niche.' }] } },
+          rules: [{ id: 'cellar-drip', name: 'The drip', text: 'It drips.', encounter: true }],
+        },
+        { id: 'fen-vault', name: 'The Fen Vault', type: 'location' },
+        { id: 'fen-well', name: 'The Q7V0005 Well', type: 'location', parentId: 'fen-deep', key: '3' },
+      ],
       routes: [{ id: STAIR, from: 'fen-cellar', to: 'fen-vault', hidden: true, travel: { value: 1, unit: 'turn' } }],
     }),
   );
@@ -824,8 +840,11 @@ async function planOnTheMap() {
   stairPackId = await imported(read.pack);
   await did(attachPack, { campaignId, packId: stairPackId });
   const map = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The Fen Cellar, a plan', visibility: 'gm' }).select('id').single()).id as string;
-  const place = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Fen Cellar', pack_id: stairPackId, pack_entry_id: 'fen-cellar', map_asset_id: map }).select('id').single()).id as string;
+  const place = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Fen Cellar', pack_id: stairPackId, pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7V0002', map_asset_id: map }).select('id').single()).id as string;
   await did(setPlace, { campaignId, group: 1, name: 'The Fen Cellar', placeId: place });
+  // One row shown: the place counts as shown, so its rules, its trail and its known neighbours are sent (#1924).
+  await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
+  fenCellar = place;
   gridId = (await did(addLevelGrid, { campaignId, placeId: place, assetId: map, width: 500, height: 400, feet: 5, pixels: 10, walls: [], doors: [] })).id;
   await did(placeParty, { campaignId, group: 1, gridId, at: [470, 306] });
   await did(setGroupPlan, { campaignId, group: 1, gridId, path: PLAN, way: STAIR });
@@ -1003,6 +1022,13 @@ describe('the hidden-values canary (#1496)', () => {
         expect(gm.hits.some((h) => h.kind === kind && h.where === where), `the GM reads ${CANARIES[kind].what} in ${where}`).toBe(true);
       }
     }
+    // Each word the place doesn't show is there for the GM, and the place was shown while the players were swept: they
+    // read its open row, its own encounter rule and the Area above it (#1924).
+    for (const index of [1, 2, 3, 4, 5]) expect(gm.hits.some((h) => h.kind === 'V' && h.index === index), `the GM reads Q7V000${index}`).toBe(true);
+    const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Record<string, { name?: string; place_id?: string; above?: unknown }[]> };
+    expect(scene.parts.scene_place_rows).toMatchObject([{ place_id: fenCellar }]);
+    expect(scene.parts.place_rules_for_players!.map((r) => r.name)).toEqual(['The drip']);
+    expect(scene.parts.visited_place_names!.find((r) => r.place_id === fenCellar)?.above).toMatchObject([{ name: 'The Fen Deep', kind: 'area' }]);
     // So is the open night's, and it is still open.
     for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
       expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);

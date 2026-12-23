@@ -37,7 +37,7 @@ afterEach(() => {
 const PIECE = 'Dusty frames and a draught.';
 const UNREAD = "Couldn't load the party's groups. Check your connection and try again.";
 /** The player functions the Scene's one read holds, that the party groups part and its three hooks read. */
-const PARTS = ['groups_meeting', 'scene_pieces', 'scene_town', 'scene_town_here', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on'];
+const PARTS = ['groups_meeting', 'scene_pieces', 'scene_town', 'scene_town_here', 'place_rules_for_players', 'place_card_for_players', 'knowledge_for_players', 'map_for_players', 'campaign_ways_on', 'visited_place_names', 'scene_place_rows'];
 
 /** A table of two: the GM and Sam, whose character Wren is on an expedition at a place with one piece, not yet shown. */
 async function table() {

@@ -18,6 +18,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
+import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
 import { hidePiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
@@ -68,7 +69,7 @@ const harbourPack = () => {
           key: '1',
           parentId: 'drowned-harbour',
           playerView: { text: JETTY[0] },
-          gm: { sections: [{ heading: 'What everyone knows', text: JETTY[1] }] },
+          gm: { text: { blocks: [{ id: 'planks', p: 'The planks are slick with weed.' }] }, sections: [{ heading: 'What everyone knows', text: JETTY[1] }] },
           rules: [{ id: 'falling-in', name: JETTY[2], text: 'A character in the water is cold at once.' }],
           encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
         },
@@ -100,6 +101,8 @@ const PARTS = [
   // M4 (#1663): each group's way of exploring, and the names of the places it visited.
   'group_exploration',
   'visited_place_names',
+  // #1924: the rows of a place's book text the GM shows; the jetty's planks send it a real row here.
+  'scene_place_rows',
 ] as const;
 
 interface Answer {
@@ -142,6 +145,7 @@ beforeAll(async () => {
   await ok(as(world.gm, setPlace, { campaignId, group: 1, name: '', packEntry: { packId, packEntryId: 'the-jetty', name: found.name, data: found.data as Record<string, unknown> } }));
   const jetty = await visitOf(1);
   await ok(as(world.gm, showPiece, { campaignId, row: jetty, piece: jetty.pieces.find((p) => p.text === JETTY[0])! }));
+  await ok(as(world.gm, showBookRow, { campaignId, placeId: jetty.place!.id, group: 1, rowId: 'planks' }));
   jettyPictureAsset = await asset('place', 'The jetty at dusk', 'gm');
   const jettyPicture = await piece(jetty.place!.id, 'picture', 'A picture', { asset_id: jettyPictureAsset, position: -1 });
   must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: jetty.id, piece_id: jettyPicture, group_number: 1 }).select());
