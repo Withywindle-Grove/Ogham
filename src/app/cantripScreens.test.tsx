@@ -213,6 +213,47 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
     expect(play().chosen).toHaveLength(3);
   });
 
+  // Purpose (#1991): two quick taps on a slow line: the second choice is sent only once the first has answered, so the
+  // choice kept is the newest, with both spells, whatever each request took. The same when Prepare was closed and opened
+  // again between the two taps: it opens on the choice still being saved.
+  it.each(['open all the time', 'closed and opened again'])('Prepare, %s, sends one save at a time: the second waits for the first, and the choice kept has both', async (how) => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'] });
+    let prepare = await openPrepare(user);
+    type Row = Record<string, unknown>;
+    type Upsert = { upsert: (row: Row) => { select: (columns: string) => PromiseLike<unknown> } };
+    const sent: Row[] = [];
+    let answerFirst: () => void = () => undefined;
+    const held = new Promise<void>((done) => (answerFirst = done));
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as Upsert;
+      if (table !== 'character_play') return query;
+      const upsert = query.upsert.bind(query);
+      query.upsert = (row) => {
+        sent.push(row);
+        // The first save's request is on a slow line; any other lands at once.
+        return sent.length > 1 ? upsert(row) : { select: (columns) => held.then(() => upsert(row).select(columns)) };
+      };
+      return query;
+    }) as never);
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    if (how !== 'open all the time') {
+      await user.click(prepare.getByRole('button', { name: 'Close' }));
+      prepare = await openPrepare(user);
+      expect(prepare.getByText('Glimmers, 3 a day. 1 chosen')).toBeTruthy();
+    }
+    await user.click(prepare.getByRole('button', { name: 'More Reed whistle' }));
+    expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+    // Long enough for the second save to have gone out, had it not waited.
+    await new Promise((done) => setTimeout(done, 50));
+    expect(sent.map((row) => row.chosen)).toEqual([[{ spell: 'spark-of-the-fen', level: 0 }]]);
+    answerFirst();
+    const both = [{ spell: 'spark-of-the-fen', level: 0 }, { spell: 'reed-whistle', level: 0 }];
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await waitFor(() => expect(play().chosen).toEqual(both));
+    expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+  });
+
   // Purpose: Same as yesterday fills the glimmer group with no toast (the steppers show it, page 92 part 2, 92-7), and
   // the log's Undo of its line gives the choice before back.
   it('Same as yesterday fills the glimmer group with no toast, and the log’s Undo gives the choice before back', async () => {

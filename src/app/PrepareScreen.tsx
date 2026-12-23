@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
@@ -20,6 +20,7 @@ import { classListOf, patronInSetting } from './patronGarb.ts';
 import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
+import { choiceUnderWay, inTurn } from './choiceSaves.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -151,11 +152,25 @@ export function PrepareScreen({
   const blocked = useBlockedSheet();
   const [open, setOpen] = useState<{ spell: string; level: number } | null>(null);
   // What is chosen, kept here while the screen is open so quick taps build on each other; each is saved as made.
-  const [chosen, setChosen] = useState<PreparedSpell[] | null>(play.chosen);
+  // Opened while a save is still on its way: from what that one chose, not from the choice before it.
+  const [chosen, setChosen] = useState<PreparedSpell[] | null>(() => (choiceUnderWay(character.id) ?? play).chosen);
   // The choice last known to be saved, and which save is the newest: a refused save goes back to what is saved, never
   // to what this screen held before the tap (that may be a choice that never saved, or one changed since).
   const saved = useRef<PreparedSpell[] | null>(play.chosen);
   const newest = useRef(0);
+  // That save's end is read here too: refused, the steppers go back to what is saved, unless a tap here came first.
+  useEffect(() => {
+    let here = true;
+    void choiceUnderWay(character.id)?.ended.then(async () => {
+      const fresh = await loadCharacterPlay(db, character.id);
+      if (!here || !fresh || newest.current > 0) return;
+      saved.current = fresh.chosen;
+      setChosen(fresh.chosen);
+    });
+    return () => {
+      here = false;
+    };
+  }, [db, character.id]);
   const slots = slotsOf(figures.filled);
   const { facts, swapped, candidates, emptyBook, wholeList, cantrips } = prepareSource(setting, figures, character);
   // A prepared cantrip group's room (MG1, SB-3): its level-0 choices fit up to its size; none for an always-ready one.
@@ -188,10 +203,12 @@ export function PrepareScreen({
   async function save(next: PreparedSpell[] | null) {
     const mine = ++newest.current;
     setChosen(next);
-    const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers });
-    if (!result.ok) return backToSaved(mine, result.message);
-    saved.current = next;
-    onChanged();
+    await inTurn(character.id, next, async () => {
+      const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers });
+      if (!result.ok) return backToSaved(mine, result.message);
+      saved.current = next;
+      onChanged();
+    });
   }
 
   function more(step: PrepareStep, l: PrepareLevel) {
@@ -214,10 +231,12 @@ export function PrepareScreen({
     if (!view.sameAsYesterday.fits) return blocked.explain('Same as yesterday', YESTERDAY_NO_LONGER_FITS);
     const mine = ++newest.current;
     setChosen(play.prepared);
-    const result = await runCommand(registry, db, user, sameAsYesterday, { character });
-    if (!result.ok) return backToSaved(mine, result.message);
-    saved.current = result.value.chosen;
-    onChanged();
+    await inTurn(character.id, play.prepared, async () => {
+      const result = await runCommand(registry, db, user, sameAsYesterday, { character });
+      if (!result.ok) return backToSaved(mine, result.message);
+      saved.current = result.value.chosen;
+      onChanged();
+    });
     // No toast (page 92 part 2, 92-7): the steppers and the foot show the pick; its Undo is in the log.
   }
 
