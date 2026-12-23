@@ -137,6 +137,8 @@ export const SKIP_TABLES = [
   'level_ups',
   // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
   'turn_actions',
+  // M14 of the Scene build (#1911): who a place's rule caught; history, as the log is: what it did is on the copied characters.
+  'rule_hits',
   // M7 of the Scene build (#1658): each player's own marks and Notes, one of a kind for each player. The copy folds every
   // player into one account, so theirs would meet; and a mark names its send by an id the copy changes.
   'player_marks',

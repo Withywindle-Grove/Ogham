@@ -221,6 +221,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `rest.choose` | simple | Player A: a player can choose Rest this turn for their own character<br>GM: the GM can mark everyone resting (Rested) | Player B: a player can't choose rest for someone else's character |
 | `rest.pushOn` | simple | GM: the GM can push on, marking the rest condition | Player A: a player can't push on for the party |
 | `roll.record` | none | Player A: a player can enter a roll everyone may see<br>GM: the GM can enter a roll only the GM may see | Player A: a player can't enter a roll only the GM may see<br>Outsider: an outsider can't enter a roll |
+| `rule.hit` | simple | GM: the GM can say who a place's rule caught | Player A: a player can't say who a place's rule caught, their own character neither<br>Outsider: an outsider can't say who a place's rule caught |
 | `rule.skipped` | none | Player A: a member can tell the GM a rule couldn't be checked | Outsider: an outsider can't write to the campaign's log |
 | `rules.attach` | simple | GM: the GM can attach their setting rules to the campaign | Player A: a player can't attach setting rules to the campaign |
 | `rules.detach` | simple | GM: the GM can detach setting rules | Player A: a player can't detach setting rules |
