@@ -10,7 +10,7 @@ import type { Db } from '../core/supabase.ts';
 import { splitPackPicturePath } from '../core/files.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { Choices } from '../modules/library/options.ts';
-import { gmReferenceForPlayers, panelOpenToPlayers, PATRON_GM_FIELDS, PLAYER_FACING, type EntryKind } from '../modules/library/packFile.ts';
+import { gmReferenceForPlayers, panelOpenToPlayers, PATRON_GM_FIELDS, playerFacingEntry, type EntryKind } from '../modules/library/packFile.ts';
 import { choicesReadThrough } from '../modules/library/renamedChoices.ts';
 import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
@@ -19,7 +19,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
-import { copyItemDetails } from './fakeDb/inventory.ts';
+import { copyItemDetails, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
@@ -6330,21 +6330,30 @@ export function createFakeDb(): FakeWorld {
   const rpcs: Record<string, (args: Row) => Result> = {
     ...companyRpcs,
     ...ruleRpcs,
-    // Like the database (ruled 2026-10-29, A4): the GM gets every exception; a player only those for player-facing
-    // entries (the fake doesn't model which items a player may read).
+    // Like the database (ruled 2026-10-29, A4): the GM gets every exception as stored; a player only those for entries of
+    // the pack a player may read, by the entry's own name, empty for an item that starts unidentified (the stand-in
+    // doesn't model which items and patches a player may read).
+    // mirrors: public.campaign_exceptions from 20261225170000_audit_82_exceptions_follow_the_entry.sql
     campaign_exceptions: ({ campaign }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withSecretsRows();
       const gm = isGmOf(campaign);
+      const unidentified = unidentifiedCategories(tables, campaign);
+      const forPlayers = (row: Row): Row => {
+        const pack = tables.campaign_packs.find((cp) => cp.id === row.id)?.pack_id;
+        return Object.fromEntries(
+          Object.keys((row.overrides ?? {}) as Row).flatMap((key) => {
+            const at = key.indexOf(':');
+            const entry = tables.library_entries.find((e) => e.pack_id === pack && e.kind === key.slice(0, at) && e.pack_entry_id === key.slice(at + 1));
+            const data = (entry?.data ?? {}) as Row;
+            if (!entry || !playerFacingEntry(entry.kind as EntryKind, data)) return [];
+            const whole = { ...data, ...((tables.library_entry_secrets.find((x) => x.id === entry.id)?.data ?? {}) as Row) };
+            return [[key, entry.kind === 'item' && startsUnidentified(whole, unidentified) ? '' : entry.name]];
+          }),
+        );
+      };
       return {
-        data: tables.campaign_pack_secrets
-          .filter((row) => row.campaign_id === campaign)
-          .map((row) => ({
-            id: row.id,
-            overrides: gm
-              ? row.overrides
-              : Object.fromEntries(Object.entries((row.overrides ?? {}) as Row).filter(([key]) => PLAYER_FACING.includes(key.split(':')[0] as EntryKind))),
-          })),
+        data: tables.campaign_pack_secrets.filter((row) => row.campaign_id === campaign).map((row) => ({ id: row.id, overrides: gm ? row.overrides : forPlayers(row) })),
         error: null,
       };
     },
