@@ -11,6 +11,7 @@ import { chanceText } from './checks.ts';
 import { DOOR_STATES, type DoorState } from './dungeonTurn.ts';
 import type { Chance } from './modes.ts';
 import type { PlayerAction } from './playerActions.ts';
+import { marksNow, type PackRoutes } from './renamedWays.ts';
 
 /** What answers a Doors action: Opens / Stays shut, nothing (the GM's roll told in the story), or the door spiked at once. */
 export type DoorAnswers = 'opens' | 'none' | 'spikes';
@@ -98,14 +99,18 @@ export function doorChanges(state: DoorIs, { hasLock, under }: { hasLock: boolea
 const isDoorState = (value: unknown): value is DoorState => typeof value === 'string' && (DOOR_STATES as readonly string[]).includes(value);
 
 /**
- * The doors of `packId` whose state the GM recorded in the campaign, by the route's pack id; rows not undone. The GM's
- * read (row-level security: a player reads none). Null when it can't be read.
+ * The doors of `packId` whose state the GM recorded in the campaign, by the route's pack id; rows not undone; `routes`:
+ * the pack's, for its renames (`marksNow`). The GM's read (row-level security: a player reads none). Null when it can't be read.
  */
-export async function loadDoorStates(db: Db, campaignId: string, packId: string): Promise<Map<string, DoorState> | null> {
-  const { data, error } = await db.from('door_states').select('route_entry_id, state').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false);
-  if (error) return null;
+export async function loadDoorStates(db: Db, campaignId: string, packId: string, routes: Promise<PackRoutes | null>): Promise<Map<string, DoorState> | null> {
+  const [{ data, error }, known] = await Promise.all([
+    db.from('door_states').select('route_entry_id, state, updated_at').eq('campaign_id', campaignId).eq('pack_id', packId).eq('undone', false),
+    routes,
+  ]);
+  if (error || !known) return null;
   const out = new Map<string, DoorState>();
-  for (const row of data ?? []) if (isDoorState(row.state)) out.set(String(row.route_entry_id), row.state);
+  const marks = marksNow(data ?? [], known, (a, b) => String(a.route_entry_id).localeCompare(String(b.route_entry_id)));
+  for (const [id, row] of marks) if (isDoorState(row.state)) out.set(id, row.state);
   return out;
 }
 

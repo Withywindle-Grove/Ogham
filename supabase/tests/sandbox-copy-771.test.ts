@@ -111,6 +111,8 @@ beforeAll(async () => {
   // A vote with both players' ballots (#1660): not copied, for the copy's one player would read them all.
   const vote = one<{ id: string }>(await admin.from('scene_votes').insert({ campaign_id: c, called_by: world.playerA.id, ends_at: new Date(Date.now() + 180_000).toISOString() }).select('id').single()).id;
   must(await admin.from('scene_ballots').insert([world.playerA, world.playerB].map((p) => ({ vote_id: vote, campaign_id: c, player_user_id: p.id, choice: 'nay' }))).select('id'));
+  // The GM's timer (#1666): not copied, for it runs at one table at one moment.
+  must(await admin.from('campaign_timers').insert({ campaign_id: c, paused_seconds: 90 }).select('id'));
   // Player A's suggestion, put away by the GM (#1661): not copied.
   const suggestion = one<{ id: string }>(await admin.from('scene_suggestions').insert({ campaign_id: c, player_user_id: world.playerA.id, actor_id: ids.wren, kind: 'wait', wait_for: 'dusk' }).select('id').single()).id;
   must(await admin.from('scene_suggestions_put_away').insert({ campaign_id: c, suggestion_id: suggestion, by_user_id: world.gm.id, by_gm: true }).select('id'));
@@ -300,7 +302,7 @@ describe('the sandbox copy (#771)', () => {
     const shown = one<{ asset_id: string }>(await world.admin.from('picture_shows').select('asset_id, group_number, alt, shown').eq('campaign_id', copy).single());
     expect(shown).toMatchObject({ group_number: 1, alt: 'A pale eye.', shown: true });
     expect(await (await world.admin.storage.from(BUCKET).download(`${copy}/${shown.asset_id}`)).data?.text()).toBe('the bog lurker');
-    for (const table of ['player_marks', 'player_notes', 'scene_votes', 'scene_ballots', 'scene_suggestions', 'scene_suggestions_put_away', 'picture_put_aways']) expect([table, must(await world.admin.from(table).select('id').eq('campaign_id', copy))]).toEqual([table, []]);
+    for (const table of ['player_marks', 'player_notes', 'scene_votes', 'scene_ballots', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'picture_put_aways']) expect([table, must(await world.admin.from(table).select('id').eq('campaign_id', copy))]).toEqual([table, []]);
     expect(must(await world.admin.from('campaign_clocks').select('seconds').eq('campaign_id', copy))).toEqual([{ seconds: 3600 }]);
     expect(must(await world.admin.from('hook_sends').select('hook_key').eq('campaign_id', copy))).toEqual([{ hook_key: 'ferry-toll' }]);
     expect(must(await world.admin.from('calls_seen').select('player_user_id').eq('campaign_id', copy))).toEqual([{ player_user_id: world.outsider.id }]);

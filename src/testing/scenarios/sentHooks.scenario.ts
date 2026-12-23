@@ -2,7 +2,8 @@
 // scenario is the leak: a player reads the giver's name and role with a hook sent to them, and nothing else of the
 // person, nor of any other hook. The rest: what a send copies and keeps, the odd givers a pack may hold, the GM's end
 // with its refusals and its log line, and its Undo by either door. The importer keeps neither a hook's `suits` nor a
-// giver in the pack's own words yet, so both are put on the entry here, as playerMarks.scenario.ts does. Names invented.
+// giver in the pack's own words yet, so both are put on the entry (eelWeir.ts, the place), as playerMarks.scenario.ts
+// does. Names invented.
 import { expect } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../core/events.ts';
@@ -10,110 +11,29 @@ import { undoLatest } from '../../core/undo.ts';
 import { archiveHook, loadPlayerMarks } from '../../modules/expedition/playerMarks.ts';
 import { loadPlayerNotes, writePlayerNotes } from '../../modules/expedition/playerNotes.ts';
 import { loadPlayerCalls, type CallSendRef } from '../../modules/library/callCards.ts';
-import { sendHook } from '../../modules/library/callsToAdventure.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
-import { readEntries } from '../../modules/library/entryRead.ts';
-import { importPack, updatePack } from '../../modules/library/library.ts';
-import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
+import { importPack, loadBeforeUpdate, updatePack } from '../../modules/library/library.ts';
+import { readPackJson } from '../../modules/library/packFile.ts';
 import { giveRumour } from '../../modules/library/rumours.ts';
-import { endHook, loadSentHooks, type SendGiver } from '../../modules/library/sentHooks.ts';
-import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
-import type { CampaignHandle, CharacterHandle } from './sceneBuilder.ts';
+import { endHook, type SendGiver } from '../../modules/library/sentHooks.ts';
+import { beside, BODY, byTheWeir, everything, MARKS, MARROW, packOf, send, tallow, TALLOW, type HookData, type Weir } from './eelWeir.ts';
+import { leaksIn, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261223110000_hook_1728_giver_and_end.sql';
+const KEEP_SEND_GIVER = 'private.keep_send_giver of supabase/migrations/20261225110000_hook_1951_giver_guard.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/hook-1728-giver-and-end.test.ts' });
+const giverMirrors = { rule: KEEP_SEND_GIVER, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/hidden-canary.test.ts' };
 
-const BODY = 'Three lanterns went dark along the weir.';
-const TALLOW: SendGiver = { name: 'Mother Tallow', role: 'harbour clerk' };
 /** What the pack keeps for the GM of a hook and of the person who gives it. */
 const GM_ONLY = ['2 The Harbour Office', 'harbour-office', 'Suits a warden who owes a debt.', 'Owes the reed guild', 'Bribes the night watch', 'Lamplighter'];
 
-/** One hook of the pack: its giver as the entry holds it, the person entry it names, and whether the pack hides its giver. */
-interface HookData {
-  giver?: unknown;
-  giverNpcId?: string;
-  gmOnly?: string[];
-}
-
-/** A pack of these hooks, a rumour, and the people the hooks name. */
-function packOf(hooks: Record<string, HookData>): ReadPack {
-  const read = readPackJson(
-    JSON.stringify({
-      format: 'tabletop-pack',
-      formatVersion: 2,
-      meta: { id: 'eel-weir', name: 'The Eel Weir', version: '1.0.0', kind: 'adventure' },
-      adventureHooks: Object.keys(hooks).map((id) => ({ id, name: `The hook ${id}`, text: BODY, pays: '' })),
-      tables: [{ id: 'quay-talk', name: 'What they say on the quay', uses: ['world.rumours'], die: 'd2', rows: [{ min: 1, max: 2, result: 'The ferry bell rings at night.', truth: 'true' }] }],
-    }),
-  );
-  if (!read.ok) throw new Error(read.message);
-  const entries = read.pack.entries.map((e) => (e.kind === 'adventureHook' ? { ...e, data: { ...e.data, suits: 'Suits a warden who owes a debt.', ...hooks[e.packEntryId] } } : e));
-  const person = (packEntryId: string, name: string, data: Record<string, unknown>) => ({ kind: 'npc' as const, packEntryId, name, data });
-  return {
-    ...read.pack,
-    entries: [
-      ...entries,
-      person('mother-tallow', 'Mother Tallow', { role: 'harbour clerk', wants: 'Owes the reed guild', secret: 'Bribes the night watch', gmOnly: ['secret'] }),
-      person('masked-one', 'The masked one', { role: 'Lamplighter', gmOnly: ['role'] }),
-      person('nameless-one', 'The nameless one', { name: 'Lamplighter', role: 'ferry hand', gmOnly: ['name'] }),
-    ],
-  };
-}
-
-interface Weir {
-  campaign: CampaignHandle;
-  packId: string;
-  wren: CharacterHandle;
-  ash: CharacterHandle;
-}
-
-/** A campaign with the pack in play, Wren (Player A's) and Ash (Player B's). */
-async function byTheWeir(ctx: ScenarioContext, hooks: Record<string, HookData>): Promise<Weir> {
-  const campaign = await ctx.build.campaign();
-  const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
-  const ash = await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash of the Reedmouth' });
-  const packId = await ctx.as('gm', importPack, { pack: packOf(hooks) });
-  await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
-  return { campaign, packId, wren, ash };
-}
-
-/** The pack's own giver of a hook: name and role, the place with its map key, and keys the app doesn't know. */
-const tallow = (more: Record<string, unknown> = {}): HookData => ({
-  giver: { ...TALLOW, place: '2 The Harbour Office', placeId: 'harbour-office', wants: 'Owes the reed guild', ...more },
-  giverNpcId: 'mother-tallow',
-});
-
-async function send(ctx: ScenarioContext, w: Weir, hookId: string, to: CharacterHandle | null = null): Promise<CallSendRef> {
-  const made = await ctx.as('gm', sendHook, { campaignId: w.campaign.id, packId: w.packId, hookId, actorId: to?.id ?? null, body: BODY, pays: '' });
-  return { id: made.id, campaignId: w.campaign.id, actorId: to?.id ?? null, playerUserId: to?.ownerId ?? null };
-}
 const rumour = (ctx: ScenarioContext, w: Weir) => ctx.as('gm', giveRumour, { campaignId: w.campaign.id, packId: w.packId, tableId: 'quay-talk', min: 1, max: 2, actorId: null });
 
-/** What a person's device reads beside the sends: each giver by its send, and the ended ones. */
-async function beside(ctx: ScenarioContext, who: Who, w: Weir) {
-  const read = await ctx.read(who, (db) => loadSentHooks(db, w.campaign.id));
-  if (!read) throw new Error(`${who} could not read the sent hooks (${ctx.side})`);
-  return { givers: Object.fromEntries(read.givers), ended: [...read.ended].sort() };
-}
 const undoLine = async (ctx: ScenarioContext, w: Weir, table: string, id: string, type: string, who: Who = 'gm') =>
   ctx.undo(who, { campaignId: w.campaign.id, eventId: await newestLine(ctx, { campaignId: w.campaign.id, table, id }, type) });
 /** The toast's Undo of an end, by the row it answered. */
 const undoByToast = (ctx: ScenarioContext, w: Weir, id: string) =>
   ctx.read('gm', (db, user) => undoLatest(createAppRegistry(), db, user, w.campaign.id, 'hook.end', { table: 'hook_send_ends', id }));
-
-/** Everything a person's device can get of these: the stores asked directly, the reads, the library and the whole log. */
-async function everything(ctx: ScenarioContext, who: Who, w: Weir): Promise<string> {
-  const at = w.campaign.id;
-  const raw = await ctx.read(who, async (db, user) => ({
-    givers: (await db.from('hook_send_givers').select('*').eq('campaign_id', at)).data,
-    ends: (await db.from('hook_send_ends').select('*').eq('campaign_id', at)).data,
-    sends: (await db.from('hook_sends').select('*').eq('campaign_id', at)).data,
-    library: await readEntries(db, { packIds: [w.packId], hidden: true }),
-    beside: await loadSentHooks(db, at),
-    calls: await loadPlayerCalls(db, at, user.id),
-  }));
-  return readText(raw) + (await logRead(ctx, who, at)).all;
-}
 
 /** The person's lines about ended hooks, in words, oldest first. */
 const endLines = (ctx: ScenarioContext, who: Who, w: Weir): Promise<string[]> =>
@@ -131,7 +51,8 @@ const long = (letters: number) => 'x'.repeat(letters);
 const GIVERS: Array<[why: string, hook: HookData, kept: SendGiver | null]> = [
   ['a person of the pack', tallow(), TALLOW],
   ["the pack's own words, with no person entry", { giver: { name: 'A drowned bell-ringer', role: 'once of the ferry' } }, { name: 'A drowned bell-ringer', role: 'once of the ferry' }],
-  ['a person the pack does not hold', { ...tallow(), giverNpcId: 'nobody-here' }, TALLOW],
+  // Nothing says whether the pack hid the role of a person it holds no entry of (the importer refused them), so none is kept.
+  ['a person the pack does not hold', { ...tallow(), giverNpcId: 'nobody-here' }, { name: 'Mother Tallow', role: '' }],
   ['no role', { giver: { name: 'Old Marrow' } }, { name: 'Old Marrow', role: '' }],
   ['a role that is not words', { giver: { name: 'Old Marrow', role: ['ferryman'] } }, { name: 'Old Marrow', role: '' }],
   ['link marks and blanks around the words', { giver: { name: '  [[npc:mother-tallow|Mother Tallow]]\n', role: '\tclerk of [[place:harbour-office|the harbour]] ' } }, { name: 'Mother Tallow', role: 'clerk of the harbour' }],
@@ -148,6 +69,9 @@ const GIVERS: Array<[why: string, hook: HookData, kept: SendGiver | null]> = [
   ["a giver the pack marks as the GM's", { giver: { name: 'Lamplighter', role: '' }, gmOnly: ['giver'] }, null],
   ["a person whose role the pack marks as the GM's", { giver: { name: 'The masked one', role: 'Lamplighter' }, giverNpcId: 'masked-one' }, { name: 'The masked one', role: '' }],
   ["a person whose name the pack marks as the GM's", { giver: { name: 'Lamplighter', role: 'ferry hand' }, giverNpcId: 'nameless-one' }, null],
+  // The hook's own entry has no mark, as in a pack imported before #1906: the person's mark alone keeps them for the GM.
+  ...MARKS.map(([id, mark, hides]): (typeof GIVERS)[number] => [`the person ${id}, marked ${JSON.stringify(mark)}`, { giver: MARROW, giverNpcId: id }, hides ? null : MARROW]),
+  ['a person marked true, named by a number', { giver: MARROW, giverNpcId: 7 }, null],
 ];
 
 export const scenarios: Scenario[] = [
@@ -156,7 +80,7 @@ export const scenarios: Scenario[] = [
     // sent), each player reads the givers of the hooks sent to them alone; and no store, read, log line or refusal
     // holds the giver's place, the `suits` line, a key the app doesn't know, or anything else of the person's entry.
     says: 'a player reads the name and the role of who gave a hook they were sent, and nothing else of that person or of any other hook',
-    mirrors: mirrors('the policies of public.hook_send_givers and public.hook_send_ends, private.keep_send_giver'),
+    mirrors: mirrors(`${KEEP_SEND_GIVER}; the policies of public.hook_send_givers and public.hook_send_ends`),
     async run(ctx) {
       const w = await byTheWeir(ctx, {
         party: tallow(),
@@ -199,7 +123,7 @@ export const scenarios: Scenario[] = [
     // Purpose: the giver is what the entry held when the hook was sent, whatever the pack says after; a hook sent after
     // the update has the new one. A rumour has no giver, and a send from before givers were kept reads as it did.
     says: 'a send keeps the giver of the day it was sent, a rumour has none, and an older send without one reads as before',
-    mirrors: mirrors('private.keep_send_giver'),
+    mirrors: giverMirrors,
     async run(ctx) {
       const w = await byTheWeir(ctx, { first: tallow(), second: tallow() });
       const first = await send(ctx, w, 'first');
@@ -223,9 +147,10 @@ export const scenarios: Scenario[] = [
   },
   {
     // Purpose: whatever a pack holds where the giver goes, the hook is sent; a giver that is not a name in words keeps
-    // none, one too long keeps none, and what the pack marks as the GM's is not copied.
+    // none, one too long keeps none, and what the pack marks as the GM's is not copied: on the hook, or on the person
+    // alone (#1951).
     says: 'a missing, empty, odd or too long giver never stops a send, and what the pack hides of the giver is not kept',
-    mirrors: mirrors('private.keep_send_giver'),
+    mirrors: giverMirrors,
     async run(ctx) {
       const w = await byTheWeir(ctx, Object.fromEntries(GIVERS.map(([, hook], i) => [`hook-${i}`, hook])));
       const kept: Array<[string, SendGiver | null]> = [];
@@ -238,15 +163,43 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    // Purpose (#1951; hard rule 5): Undo of a pack update puts back hook entries with no mark of their own. A send then
+    // still keeps no giver whom the pack marks whole, and no role that the pack hides.
+    says: "after Undo of a pack update that brought the hooks' own marks, a send still keeps nothing that the person's mark hides",
+    mirrors: giverMirrors,
+    async run(ctx) {
+      const whole = { giver: MARROW, giverNpcId: 'whole-one' };
+      const masked = { giver: { name: 'The masked one', role: 'Lamplighter' }, giverNpcId: 'masked-one' };
+      const w = await byTheWeir(ctx, { whole, masked, open: tallow() });
+      const before = await ctx.read('gm', (db) => loadBeforeUpdate(db, w.packId));
+      if (!before || before === 'missing') throw new Error(`the pack did not load (${ctx.side})`);
+      const ownerUserId = ctx.who('gm').userId;
+      const marked = packOf({ whole: { ...whole, gmOnly: ['giver'] }, masked: { ...masked, gmOnly: ['giver'] }, open: tallow() });
+      const { updateId } = await ctx.as('gm', updatePack, { packId: w.packId, ownerUserId, pack: marked });
+      const hides = async () =>
+        Object.fromEntries((await ctx.stored('library_entries', { pack_id: w.packId, kind: 'adventureHook' })).map((e) => [e.pack_entry_id, !(e.data as HookData).giver]));
+      expect(await hides(), `the update's marks (${ctx.side})`).toEqual({ whole: true, masked: true, open: false });
+      await ctx.as('gm', updatePack, { packId: w.packId, ownerUserId, ...before, undoes: updateId });
+      expect(await hides(), `no mark after Undo (${ctx.side})`).toEqual({ whole: false, masked: false, open: false });
+
+      await send(ctx, w, 'whole');
+      const role = await send(ctx, w, 'masked');
+      const open = await send(ctx, w, 'open');
+      expect((await beside(ctx, 'playerA', w)).givers, `Player A (${ctx.side})`).toEqual({ [role.id]: { name: 'The masked one', role: '' }, [open.id]: TALLOW });
+    },
+  },
+  {
     // Purpose (#1906; hard rule 5): the same, but with the hooks as the importer itself makes them from a pack file: a
-    // person marked whole as the GM's, a hidden name, a hidden role of a person the importer refuses, and a giver the hook
-    // itself marks reach no player with a send, while an open person does. The GM reads every giver on the hook.
+    // person marked whole as the GM's, one marked null, a hidden name, a hidden role of a person the importer refuses,
+    // and a giver the hook itself marks reach no player with a send, while an open person does. The GM reads every giver
+    // on the hook.
     says: "from a pack's own file, a giver who is the GM's alone reaches no player with a sent hook, and an open one does",
-    mirrors: mirrors('private.keep_send_giver'),
+    mirrors: giverMirrors,
     async run(ctx) {
       const people = [
         { id: 'open-one', name: 'Mother Tallow', role: 'harbour clerk' },
         { id: 'whole-one', name: 'Quill of the dark ferry', role: 'ferry hand', gmOnly: true },
+        { id: 'null-one', name: 'Dace of the null mark', role: 'reed cutter', gmOnly: null },
         { id: 'unnamed-one', name: 'Rook the unsaid', role: 'bell founder', gmOnly: ['name'] },
         { id: 'Refused One', name: 'Pike the refused', role: 'eel spy', gmOnly: ['role'] },
         // Too long with its link mark for the importer, and short enough without it for a send.

@@ -9,6 +9,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadGridMoves, type BigMapLevel, type BigMapLevels, type GridMoveRow } from '../modules/expedition/bigMap.ts';
 import { unfoundDoors } from '../modules/expedition/doorTies.ts';
 import { copyCleared, copyWanted, loadGroupViews, loadHeldAssets, loadLiveReveals, type GroupViewRow, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { loadRouteIds } from '../modules/expedition/renamedWays.ts';
 import { loadWayReveals } from '../modules/expedition/wayStates.ts';
 import { copiesIdle, copyFor, lastSendsOf, mapSendsSince, onMapSent, sendIsWrong, usePlayersCopies } from './DungeonMapReveal.tsx';
 
@@ -47,7 +48,7 @@ async function readHeld(db: Db, campaignId: string, dungeon: BigMapLevels, readA
   const here = views.filter((v) => v.assetId !== null && levelOf(v.gridId));
   if (!here.some((v) => assets.has(v.assetId!)) && !sentHere()) return 'none';
   // The ways found are read again too: `dungeon` may be older than a way hidden again.
-  const [moves, reveals, shown] = await Promise.all([loadGridMoves(db, campaignId), loadLiveReveals(db, campaignId), loadWayReveals(db, campaignId, dungeon.packId)]);
+  const [moves, reveals, shown] = await Promise.all([loadGridMoves(db, campaignId), loadLiveReveals(db, campaignId), loadWayReveals(db, campaignId, dungeon.packId, loadRouteIds(db, dungeon.packId))]);
   if (!moves || !reveals || !shown) return null;
   const levels = dungeon.levels.map((l) => ({ ...l, unfound: unfoundDoors(l.grid?.doors ?? [], l.ties, shown) }));
   const held = new Set<string>();
