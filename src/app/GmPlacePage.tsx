@@ -233,6 +233,8 @@ export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party
 const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: tap Depart to set out.';
 /** The Region tile's tap at a place added by hand, or at none. */
 export const NO_REGION = { title: 'Nothing about this region', why: 'Knowledge and Rules come with a place from a pack.' } as const;
+/** The Notes tile's tap where the group is at no place (#1677): notes are a place's. */
+const NO_PLACE_FOR_NOTES = { title: 'No place yet', why: 'Notes are kept with a place. Set one first.' } as const;
 /** The warning lines for a read of the pack that failed (#969): said so, never shown as "nothing". */
 export const LINES_UNREAD = 'Couldn’t load the places’ lines.';
 export const TABLES_UNREAD = 'Couldn’t load the tables.';
@@ -833,6 +835,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       campaignId={campaign.id}
       group={group}
       callerNow={callerNow}
+      notesOn={reading ? null : place}
+      onNoNotes={(tile) => {
+        const why = reading ? NOT_HERE : NO_PLACE_FOR_NOTES;
+        blocked.explain(why.title, why.why, tile);
+      }}
       dungeon={inTheDark}
       weather={strip?.weather ?? null}
       onWeather={() => sceneMover()?.weather()}

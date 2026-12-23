@@ -3332,6 +3332,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     const { messyScene } = await import('./messyScene.ts');
     messyScene(world, campaign, started.data.id, wren, outdoors && daylightRules ? (daylightRules.data as Record<string, unknown>) : null);
   }
+  // &sky=due|in|session|messy with &outdoors=1 and &daylight=1, and &gmNotes=1 (#1677): the GM's top tiles' weather and notes.
+  const sky = new URLSearchParams(window.location.search).get('sky');
+  if (started.data && outdoors && daylightRules && sky) (await import('./gmTopScene.ts')).harbourSky(world, campaign, started.data.id, daylightRules.data as Record<string, unknown>, sky);
+  if (new URLSearchParams(window.location.search).get('gmNotes') === '1') (await import('./gmTopScene.ts')).harbourNotes(world, campaign);
   if (placePageFlag === 'hand') await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: 'Fenwick Hole', placeId: null, packEntry: null });
   if (placePageFlag === 'wreck' && started.data) {
     // B15's pictures (page 30): the party at the wreck; &b15=sent or shown, the hoard sent to Wren, then the lantern named.

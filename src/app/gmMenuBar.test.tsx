@@ -71,7 +71,7 @@ async function openCampaign() {
 }
 
 describe("the GM's Menu bar", () => {
-  it('1. has no tab row or heading row; the drawer starts with Sections, then Reference and Parties as the GM', async () => {
+  it('1. has no tab row or heading row; the drawer starts with Sections, then Reference, Parties and GM notes as the GM', async () => {
     table();
     const user = await openCampaign();
     expect(screen.queryByRole('navigation', { name: 'Campaign sections' })).toBeNull();
@@ -80,7 +80,11 @@ describe("the GM's Menu bar", () => {
     expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Scene', 'Players, 1 waiting', 'Rules', 'Log']);
     expect(sections.getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
     const drawer = within(screen.getAllByRole('dialog').at(-1)!);
-    expect(within(drawer.getByRole('region', { name: 'As the GM' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Reference', 'Parties']);
+    expect(within(drawer.getByRole('region', { name: 'As the GM' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Reference', 'Parties', 'GM notes']);
+    // GM notes (scene-build SB6; #1677) opens its list over the screen, and the drawer goes.
+    await user.click(drawer.getByRole('button', { name: 'GM notes' }));
+    expect(within(await screen.findByRole('dialog', { name: 'GM notes' })).getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 
   it('2. Notices names what waits and opens its pop-up with the card under Players', async () => {

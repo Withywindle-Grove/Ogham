@@ -1,0 +1,189 @@
+// The GM's Weather sheet (#1677, SB6; page 97, frames 97-G8, 97-G9, 97-G10 and 97-H7; st-3). Opened by the Weather tile,
+// the Weather fact and "Weather: to roll" in Waiting for you. It draws no title: the tile already said the weather's name
+// (the headers rule, #1745), so its first line stands on the ✕'s row and "Weather" is its spoken name alone.
+//   * The weather is in: each effect in plain words, how long it lasts, what was rolled, and **Change weather**, which
+//     turns the sheet to the table. A change is logged as a correction.
+//   * A roll is due, at the start of a day or of a session (`again`): the table at once, "Roll 1d6, then tap the row.".
+//     A tap enters the row's roll (`rowRoll`, through `enterWeather`); a session's roll changes the weather that stands
+//     (`correctWeather`), so the row already in may be tapped too.
+//   * The table is the shared Tapped table (`BookTapTable`, its Effect column) in the book's type. Several tables (the
+//     season not known yet) are picked first.
+import { useState, type ReactNode } from 'react';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import type { ReadTable } from '../modules/expedition/tables.ts';
+import { currentRollFor, entryForRow, weatherTableRows, withStop } from '../modules/expedition/weatherSheet.ts';
+import { BookTapTable, BookType } from '../ui/creation.tsx';
+import { DieGlyph, RollRow, dieOf } from '../ui/dice.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { InfoWords } from '../ui/InfoWords.tsx';
+import { ButtonRow, StackedButton } from '../ui/parts.tsx';
+import { usePartRefusal } from './refusal.tsx';
+import { useWeatherActions, type WeatherView } from './WeatherCard.tsx';
+
+/** Words behind the GM's weather ⓘ (#1133 C-49, C-50; Francis's pick of 19 Dec 2026). */
+export const WEATHER_SHEET_WORDS = {
+  playersRoll: 'The players roll it; you can enter it instead.',
+  noSeason: 'No season yet: say which season it is, or pick the weather table for today.',
+} as const;
+
+type LiveView = Extract<WeatherView, { campaignId: string }>;
+
+/**
+ * What was rolled and by whom, in one quiet line (97-G8: "Rolled at the start of the day: 4."). A player's roll keeps the
+ * player's name; "Entered by" stays where the players roll it and the GM typed it in (T6, the lead 2026-11-15); a change
+ * since says who made it, as the roll shown is theirs.
+ */
+export function rollLine(view: Pick<LiveView, 'enteredBy' | 'enteredByGm' | 'changedBy' | 'rolledBy' | 'weather' | 'now'>): string {
+  if (!view.weather) return '';
+  const who = view.changedBy
+    ? `Changed by ${view.changedBy}`
+    : !view.enteredBy || (view.enteredByGm && view.rolledBy === 'gm')
+      ? `Rolled${view.now.daily ? ' at the start of the day' : ''}`
+      : `${view.enteredByGm ? 'Entered' : 'Rolled'} by ${view.enteredBy}`;
+  return `${who}: ${view.weather.roll}.`;
+}
+
+export function GmWeatherSheet({
+  db,
+  user,
+  view,
+  tables,
+  onChanged,
+  onClose,
+  onWhichSeason,
+  preview = false,
+}: {
+  db: Db;
+  user: CurrentUser;
+  view: WeatherView;
+  /** The GM's readable tables, by id. */
+  tables?: ReadonlyMap<string, ReadTable>;
+  onChanged: () => void;
+  onClose: () => void;
+  /** "Which season?" while the season isn't known. */
+  onWhichSeason?: () => void;
+  /** Drawn in place, for the component gallery. */
+  preview?: boolean;
+}) {
+  const { enter, correct } = useWeatherActions(db, user, onChanged);
+  // A row tapped that can't be entered: the pop-up from that row (92-8; #1342).
+  const refusal = usePartRefusal();
+  const [picked, setPicked] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+  const live = 'campaignId' in view ? view : null;
+  // The weather that stands: a session's roll or a change replaces it.
+  const standing = live?.kind === 'in' ? live.weather : null;
+
+  const { first, rest } = ((): { first: ReactNode; rest: ReactNode } => {
+    if (!live) return { first: <p className="weather__quiet">No weather to roll now.</p>, rest: null };
+    if (live.kind === 'unset') return { first: <p className="weather__quiet">Weather is due, but the setting rules name no weather table for it.</p>, rest: null };
+    if (standing && !live.again && !changing) return today(live);
+    return roll(live);
+  })();
+
+  /** The weather that is in: its rule, how long it lasts, the roll, and Change weather. */
+  function today(at: LiveView) {
+    const effects = at.parts.map((part) => (
+      <p key={part.label} className="book-line">
+        <span className="book-label">{withStop(part.label)}</span> {part.words.map(withStop).join(' ')}
+      </p>
+    ));
+    const table = tables?.get(at.weather!.tableId);
+    const die = table?.die ? dieOf(table.die) : null;
+    return {
+      first: effects[0] ?? <p className="book-line">No effect.</p>,
+      rest: (
+        <div className="weather-sheet__now">
+          {effects.slice(1)}
+          <p className="book-line">Lasts until the next weather roll.</p>
+          <p className="weather__quiet">{rollLine(at)}</p>
+          <button type="button" className="button-secondary weather-sheet__change" onClick={() => setChanging(true)}>
+            <DieGlyph die={die ?? 6} size={20} />
+            Change weather
+          </button>
+        </div>
+      ),
+    };
+  }
+
+  /** The roll, entered by a tap on the table's row (st-3). */
+  function roll(at: LiveView) {
+    const ids = [...new Set([standing?.tableId, at.now.tableId, ...at.now.tableChoices].filter((id): id is string => !!id))];
+    const readable = ids.flatMap((id) => tables?.get(id) ?? []);
+    const missing = ids.filter((id) => !tables?.has(id));
+    const table = readable.find((t) => t.id === picked) ?? readable[0];
+    // What to do with no season opens from the ⓘ beside Which season? (#1133 C-50); beside the roll where a calendar
+    // names no seasons, as who rolls does (C-49).
+    const noSeason = at.kind === 'waiting' && <InfoWords title="No season yet" words={WEATHER_SHEET_WORDS.noSeason} />;
+    const season = at.kind === 'waiting' && onWhichSeason && (
+      <div className="top-sheet__actions weather-sheet__season">
+        <StackedButton icon="calendar" label="Which season?" onClick={onWhichSeason} />
+        {noSeason}
+      </div>
+    );
+    const line = !table ? (
+      <p className="weather__quiet">{`The weather table (${missing.join(', ') || 'none'}) isn't in your setting rules. Read it from your book.`}</p>
+    ) : (
+      <div className="weather-sheet__roll">
+        <RollRow die={table.die ? dieOf(table.die) : null}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
+        {at.kind === 'due' && at.rolledBy === 'players' && <InfoWords title="Today's roll" words={WEATHER_SHEET_WORDS.playersRoll} />}
+        {!season && noSeason}
+      </div>
+    );
+    const rows = table ? weatherTableRows(table, at.again ? null : currentRollFor(standing, table.id), at.now.tags) : [];
+    const effects = rows.some((row) => row.effects);
+    const foot = changing
+      ? 'Logged as a correction.'
+      : [at.now.daily && 'Rolled at the start of each day and each session.', standing && `${standing.result.trim().replace(/\.$/, '')} stands until then.`].filter(Boolean).join(' ');
+    return {
+      first: season || line,
+      rest: (
+        <div className="weather-sheet__entry">
+          {season && line}
+          {table && (
+            <>
+              {readable.length > 1 && <ButtonRow label="Which table" options={readable.map((t) => ({ value: t.id, label: t.name }))} value={table.id} onChange={setPicked} />}
+              <BookType>
+                <BookTapTable
+                  die={table.die ?? ''}
+                  column="Weather"
+                  effect={effects ? 'Effect' : undefined}
+                  label={table.name}
+                  rows={rows.map((row, index) => ({
+                    key: String(index),
+                    range: row.label,
+                    name: row.words,
+                    line: effects ? row.effects || 'None' : undefined,
+                    picked: row.current,
+                    onPick: () => void pick(at, table, index, row.current),
+                  }))}
+                />
+              </BookType>
+              {foot && <p className="weather__quiet">{foot}</p>}
+            </>
+          )}
+        </div>
+      ),
+    };
+  }
+
+  async function pick(at: LiveView, table: ReadTable, index: number, current: boolean) {
+    if (current) return refusal.refuse("That's today's weather already.");
+    const entry = entryForRow({ campaignId: at.campaignId, expeditionId: at.expeditionId, period: at.now.period, startsAt: at.now.startsAt, tableId: table.id, rolledBy: at.rolledBy }, table, index);
+    if (!entry) return refusal.refuse('No roll lands on this row as the table is written. Tap the row your roll falls in.');
+    const done = standing ? await correct(at, entry.tableId, entry.roll) : await enter(at, entry.tableId, entry.roll);
+    if (done) onClose();
+  }
+
+  return (
+    <SheetScope.Provider value>
+      <Dialog label="Weather" firstRow={first} onClose={onClose} preview={preview}>
+        <div className="top-sheet weather-sheet" onClickCapture={refusal.heard}>
+          {refusal.sheet}
+          {rest}
+        </div>
+      </Dialog>
+    </SheetScope.Provider>
+  );
+}

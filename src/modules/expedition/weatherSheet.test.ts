@@ -82,7 +82,7 @@ describe("the GM's table: the rows and the current one", () => {
   // Purpose: the rows carry their range as printed, their words and what a tap sends; the current roll's row is marked.
   it("marks the current roll's row", () => {
     const rows = weatherTableRows(fenSky(), '4');
-    expect(rows).toEqual([
+    expect(rows).toMatchObject([
       { label: '1–2', words: 'Clear', roll: '1', current: false },
       { label: '3–5', words: 'Drizzle', roll: '3', current: true },
       { label: '6', words: 'Fog', roll: '6', current: false },
@@ -92,6 +92,13 @@ describe("the GM's table: the rows and the current one", () => {
     expect(weatherTableRows(fenSky(), null).some((r) => r.current)).toBe(false);
     expect(weatherTableRows(fenSky(), 'x').some((r) => r.current)).toBe(false);
     expect(weatherTableRows(fenSky(), '99').find((r) => r.current)?.label).toBe('7+');
+  });
+
+  // Purpose (#1677; 97-G10): each row names its effects by the pack's names for its tags, a tag the pack does not
+  // describe by its own word tidied, and nothing for a row with none.
+  it('names each row’s effects', () => {
+    const known = readWeather({ tables: {}, tags: { wet: { name: 'Soaked' }, fog: { name: 'Blind' } } })!.tags;
+    expect(weatherTableRows(fenSky(), null, known).map((r) => r.effects)).toEqual(['', 'Soaked', 'Blind', 'Soaked. Mired']);
   });
 
   // Purpose: the stored roll counts only for its own table; another table's roll marks nothing.

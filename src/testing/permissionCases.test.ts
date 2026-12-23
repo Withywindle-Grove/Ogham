@@ -209,6 +209,7 @@ const world: CaseWorld = {
     enteredBy: users.playerA.id,
     enteredAt: '2026-10-30T19:00:00Z',
     correctedBy: null,
+    rolledAt: '2026-10-30T19:00:00Z',
     version: 1,
   }),
   freshLight: async (on) => `light-line-${on}`,

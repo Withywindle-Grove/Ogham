@@ -1,21 +1,24 @@
 // The GM's Scene page (scene-build SB2, "Layouts"; #1669; page 97, 97-G1 and 97-U1, approved 2026-12-21; the phone's
 // 97-H1, 97-H2 and 97-H10 by Claude): the place's card at the left; at the right the top row of tiles, the map, the
 // marching order and the bottom row. On a phone one column. Each tile opens what exists today, until its own ticket:
-//   GmTopTiles: Caller (the party's circles), Weather or in a Dungeon Light, Encounter (the check due, else a check now).
+//   GmTopTiles: Caller (Elect caller, Notes; #1677), Weather or in a Dungeon Light, Encounter (the check due, else a
+//   check now).
 //   GmBottomTiles: Rules (a place kept for later, Region, Adventure; pts-4, #1742), Move on (Next turn, Travel).
 // Under the card stand today's parts that no tile opens yet. `GmPlacePage` fills the page; `PartyGroups` where the
 // party is at no place.
 import { useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import type { Place } from '../modules/expedition/placePlay.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { DieGlyph } from '../ui/dice.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTilePlaceholder, RaisedTiles } from '../ui/RaisedTile.tsx';
-import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
+import { ElectCaller, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { tileIds } from './EncounterTiles.tsx';
+import { PlaceNotesSheet } from './GmNotes.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import { LightTile } from './LightTile.tsx';
 import { usePartRefusal } from './refusal.tsx';
@@ -68,6 +71,9 @@ export interface GmTopTilesProps {
   campaignId: string;
   group: number;
   callerNow: CallerNow;
+  /** The place on the page, for its Notes; null where there is none to write on (`onNoNotes` says why on the tile). */
+  notesOn: Place | null;
+  onNoNotes: (tile: Element) => void;
   /** The group explores a Dungeon: Light takes the weather's place (SB6). */
   dungeon: boolean;
   weather: Fact | null;
@@ -77,9 +83,14 @@ export interface GmTopTilesProps {
   onEncounter: (tile: Element) => void;
 }
 
-/** Caller, Weather or Light, Encounter. A pick of the caller changes it at once; its Undo is in the log (#1342). */
-export function GmTopTiles({ db, user, campaignId, group, callerNow, dungeon, weather, onWeather, checkDue, onEncounter }: GmTopTilesProps) {
-  const [choosing, setChoosing] = useState(false);
+/**
+ * Caller, Weather or Light, Encounter. Caller shows its two small tiles under the row (97-G5): Elect caller, whose pick
+ * changes the caller at once (its Undo is in the log, #1342), and Notes. While the weather's roll is due its tile glows
+ * and asks for it (97-G9).
+ */
+export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, onNoNotes, dungeon, weather, onWeather, checkDue, onEncounter }: GmTopTilesProps) {
+  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState<'elect' | 'notes' | null>(null);
   const refusal = usePartRefusal();
   const light = useSceneLight()?.groups.some((g) => g.group === group) ?? false;
   // Read, never claimed: `EncounterTiles` is the one that holds the cards.
@@ -87,10 +98,16 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, dungeon, we
   const encounterStands = !!waiting && tileIds(waiting.all, waiting.popup).length > 0;
   const { people, caller, onChanged } = callerNow;
   const name = people.find((p) => p.id === caller)?.name ?? 'No caller';
-  const showsLight = light && (dungeon || !weather);
+  // In a Dungeon never the weather, whether or not the light is read yet (97-U1).
+  const sky = dungeon ? null : weather;
+  const rollDue = sky?.state === 'due';
+  const tap = (which: 'elect' | 'notes') => {
+    setOpen(false);
+    setSheet(which);
+  };
 
   async function choose(id: string | null) {
-    setChoosing(false);
+    setSheet(null);
     if (id === caller) return;
     const failed = await changeCaller(db, user, campaignId, caller, id);
     onChanged();
@@ -99,16 +116,25 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, dungeon, we
 
   return (
     <div className="scene-page__tiles" onClickCapture={refusal.heard}>
-      <RaisedTiles columns={showsLight || weather ? 3 : 2} label="The party now">
-        <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={choosing} onClick={() => setChoosing((on) => !on)} />
-        {showsLight ? (
-          <LightTile group={group} />
+      <RaisedTiles columns={light || sky ? 3 : 2} label="The party now">
+        <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
+        {rollDue ? (
+          <RaisedTile look="glowing" icon={<DieGlyph die={6} size={TILE_ICON} />} word="Roll for weather" onClick={onWeather} />
+        ) : sky ? (
+          <RaisedTile icon={sky.icon ? <WeatherSymbol name={sky.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={sky.value} name={factName(sky)} onClick={onWeather} />
         ) : (
-          weather && <RaisedTile icon={weather.icon ? <WeatherSymbol name={weather.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={weather.value} name={factName(weather)} onClick={onWeather} />
+          light && <LightTile group={group} />
         )}
         <RaisedTile look={checkDue && !encounterStands ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
       </RaisedTiles>
-      {choosing && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setChoosing(false)} onChoose={(id) => void choose(id)} />}
+      {open && (
+        <RaisedTiles columns={2} label="Caller">
+          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} word="Elect caller" onClick={() => tap('elect')} />
+          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} word="Notes" onClick={(event) => (notesOn ? tap('notes') : onNoNotes(event.currentTarget))} />
+        </RaisedTiles>
+      )}
+      {sheet === 'elect' && <ElectCaller db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setSheet(null)} onChoose={(id) => void choose(id)} />}
+      {sheet === 'notes' && notesOn && <PlaceNotesSheet key={notesOn.id} db={db} user={user} place={notesOn} onClose={() => setSheet(null)} />}
       {refusal.sheet}
     </div>
   );

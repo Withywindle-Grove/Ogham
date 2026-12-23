@@ -257,6 +257,8 @@ export interface WeatherNow {
   tableChoices: string[];
   season: string | null;
   waitingForSeason: boolean;
+  /** It is rolled once a day, so each session's start asks for it too (SB6); any other `rollEvery` is the pack's own say. */
+  daily: boolean;
   /** The weather block's tags, by id (empty without one). */
   tags: Weather['tags'];
 }
@@ -279,6 +281,7 @@ export function weatherNow(expedition: Expedition): WeatherNow | null {
     tableChoices: prompt.tableChoices,
     season: prompt.season,
     waitingForSeason: prompt.tableId === null && prompt.tableChoices.length > 0,
+    daily: every === toSeconds({ value: 1, unit: 'day' }, expedition.units),
     tags: { ...(expedition.rules.weather?.tags ?? {}), ...(weather?.tags ?? {}) },
   };
 }

@@ -28,6 +28,7 @@ import {
   loadWeather,
   loadWeatherDie,
   loadWeatherPeople,
+  sessionRollDue,
   weatherRolledByOf,
   weatherTagLines,
   weatherTagParts,
@@ -69,6 +70,8 @@ export type WeatherView =
       /** The one who entered it is the campaign's GM (the Weather sheet says "Rolled by the GM."). */
       enteredByGm: boolean;
       changedBy: string | null;
+      /** The GM's alone: the weather is in, and the session just begun asks for its roll (SB6). */
+      again: boolean;
     };
 
 /**
@@ -125,7 +128,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     const rolledBy = weatherRolledByOf(settings);
     const weather = stored ? (stored.weather.find((w) => w.period === now.period) ?? null) : await loadWeather(db, expedition.id, now.period);
     if (weather === undefined) return { kind: 'error' };
-    const base = { campaignId, expeditionId: expedition.id, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null };
+    const base = { campaignId, expeditionId: expedition.id, now, rolledBy, weather, lines: [] as string[], parts: [] as { label: string; words: string[] }[], die: null as string | null, enteredBy: null as string | null, enteredByGm: false, changedBy: null as string | null, again: false };
     if (weather) {
       const people = stored?.people ?? (await loadWeatherPeople(db, campaignId));
       return {
@@ -136,6 +139,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
         enteredBy: weather.enteredBy ? (people.get(weather.enteredBy)?.name ?? 'Someone') : null,
         enteredByGm: !!weather.enteredBy && !!people.get(weather.enteredBy)?.gm,
         changedBy: weather.correctedBy ? (people.get(weather.correctedBy)?.name ?? 'The GM') : null,
+        again: gm && sessionRollDue(now, weather, scene.session),
       };
     }
     if (now.waitingForSeason) return { ...base, kind: 'waiting' };

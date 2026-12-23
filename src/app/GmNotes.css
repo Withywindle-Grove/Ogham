@@ -1,0 +1,59 @@
+/* The GM's Notes (scene-build SB6; #1677; 97-G7) and the app menu's list of them. Tokens only. */
+.gm-notes {
+  display: grid;
+  gap: var(--space-2);
+  /* The widest the card fits, whatever is written: the box never grows with its words. */
+  inline-size: calc(var(--popup-width-max) - 2 * var(--pad));
+  max-inline-size: 100%;
+}
+
+/* Two classes deep: the field's own rule (one textarea of a form) sets a smaller box. */
+.gm-notes .gm-notes__page {
+  /* Eight lines of writing. */
+  min-block-size: calc(8 * var(--text-20) * var(--line-body));
+  inline-size: 100%;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+}
+
+.gm-notes p,
+.gm-notes__state,
+.gm-notes__none {
+  margin: 0;
+}
+
+.gm-notes__state,
+.gm-notes__none {
+  color: var(--muted);
+}
+
+/* The row keeps its height, so nothing moves as "Saving" comes and goes. */
+.gm-notes__state {
+  min-block-size: calc(var(--text-16) * var(--line-body));
+}
+
+.gm-notes__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.gm-notes__act {
+  justify-self: start;
+}
+
+/* A first line, two lines of it at most. */
+.gm-notes__first {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 599px) {
+  .gm-notes .gm-notes__page {
+    font-size: var(--text-16);
+  }
+}

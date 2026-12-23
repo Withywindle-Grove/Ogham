@@ -1,0 +1,52 @@
+// What the GM's top tiles read (#1677), for the layout page (tests/layout/gmTopTiles.spec.ts). Invented words only.
+//   &sky=due|in|session|messy  with &outdoors=1 and &daylight=1: the setting's weather table (page 97, 97-G8 to 97-G10):
+//       `due` today's roll still to make, `in` drizzle rolled, `session` drizzle rolled before this session began,
+//       `messy` long names and a long effect, rolled
+//   &gmNotes=1  places with the GM's notes, one with a long name and a long first line
+import type { FakeWorld } from './fakeDb.ts';
+
+const ROWS = [
+  { roll: '1', result: 'Clear' },
+  { roll: '2', result: 'Overcast' },
+  { roll: '3', result: 'Mist', tags: ['mist'] },
+  { roll: '4', result: 'Drizzle', tags: ['drizzle'] },
+  { roll: '5', result: 'Downpour', tags: ['downpour', 'slowed'] },
+  { roll: '6', result: 'Gale', tags: ['gale'] },
+];
+const MESSY = 'Freezing fog rolling in off the Lantern Coast';
+const TAGS = {
+  mist: { name: 'Missiles −1 beyond 30 ft', note: 'Shapes only past a stone’s throw', icon: 'fog' },
+  drizzle: { name: 'Missiles −1', note: 'A fine rain all day. Bows and slings take −1 to hit beyond short range', icon: 'rain' },
+  downpour: { name: 'Missiles −2', note: 'Bowstrings are soaked through', icon: 'rain' },
+  slowed: { name: 'Travel is slowed', note: 'The tracks run like streams' },
+  gale: { name: 'No missiles', note: 'Nothing thrown or shot lands where it was sent', icon: 'wind' },
+};
+
+/** Call it once the expedition has started; `rules` the setting's rules set. */
+export function harbourSky(world: FakeWorld, campaign: string, expedition: string, rules: Record<string, unknown>, sky: string) {
+  const messy = sky === 'messy';
+  const rows = messy ? ROWS.map((row) => (row.roll === '5' ? { ...row, roll: '5-6', result: MESSY, tags: Object.keys(TAGS) } : row)).slice(0, 5) : ROWS;
+  world.tables.library_entries.push({ id: 'entry-harbour-sky', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'harbour-sky', name: 'Harbour sky', data: { id: 'harbour-sky', name: 'Harbour sky', die: '1d6', rows } });
+  rules.weather = { tables: { any: 'harbour-sky' }, tags: TAGS };
+  if (sky === 'due') return;
+  const row = rows[messy ? 4 : 3]!;
+  // Before every session, or after this one began.
+  const at = sky === 'session' ? '2020-01-01T09:00:00Z' : new Date(Date.now() + 1000).toISOString();
+  world.tables.weather_rolls.push({
+    id: 'weather-sky', campaign_id: campaign, expedition_id: expedition, period: 0, starts_at: 0, table_id: 'harbour-sky', roll: messy ? '5' : '4', result: row.result, tags: row.tags ?? [],
+    entered_by: null, entered_at: at, updated_at: at, corrected_by: null, undone: false, version: 1,
+  });
+}
+
+/** The campaign's places with the GM's notes. */
+export function harbourNotes(world: FakeWorld, campaign: string) {
+  const noted = [
+    ['notes-stair', 'The drowned stair', 'The third step is loose. Someone oiled it on purpose, and they will hear it if nobody falls.', '2026-12-20T20:10:00Z'],
+    ['notes-chapel', 'The chapel of the Lantern Wardens under the causeway at Reedmouth', 'Rang nine times. The keeper swears it was eight, the ferryman says ten, and nobody in the taproom will say who was in the tower that night or why the rope was wet.', '2026-12-19T20:10:00Z'],
+    ['notes-mill', 'The sunken mill', 'Owes the party a favour since the flood.', '2026-12-18T20:10:00Z'],
+  ] as const;
+  for (const [id, name, traps, at] of noted) {
+    world.tables.places.push({ id, campaign_id: campaign, name, players_name: '', description: '', undone: false, version: 1, updated_at: at });
+    world.tables.place_notes.push({ id, campaign_id: campaign, traps, puzzles: '', encounters: '', treasure: '', doors: '', undone: false, version: 1, updated_at: at });
+  }
+}

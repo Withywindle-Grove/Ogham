@@ -242,14 +242,14 @@ const LONE: Lone[] = [
     await iconOn(page, 'Done');
     await expect(page.getByText('Players see this result.')).toBeVisible();
   }],
-  // No season yet (C-50): the ⓘ beside Which season?, or beside Today's roll with none.
+  // No season yet (C-50): the ⓘ beside Which season?, or beside the roll's line with none.
   ['weather-season', async (page) => {
     await expect(page.getByRole('button', { name: 'Which season?' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^No season yet: / })).toBeVisible();
   }],
   ['weather-noseason', async (page) => {
     await expect(page.getByRole('button', { name: 'Which season?' })).toHaveCount(0);
-    await expect(page.locator('.weather-sheet__label').getByRole('button', { name: /^No season yet: / })).toBeVisible();
+    await expect(page.locator('.weather-sheet__roll').getByRole('button', { name: /^No season yet: / })).toBeVisible();
   }],
   // An escape roll (C-17): Enter roll, and once sent Change roll, with the dice and the quill.
   ['escape-enter', async (page) => iconOn(page, 'Enter roll')],

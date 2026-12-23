@@ -1469,7 +1469,7 @@ export function createFakeDb(): FakeWorld {
     const place: Row = { ...packlessPlace, id: newId('place'), campaign_id: campaign, name, description: '', version: 1, undone: false, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date(Date.now() + nextId).toISOString() };
     tables.places.push(place);
     log('places', null, structuredClone(place), tag);
-    const notes: Row = { id: place.id, campaign_id: campaign, traps: '', puzzles: '', encounters: '', treasure: '', doors: '', version: 1, undone: false };
+    const notes: Row = { id: place.id, campaign_id: campaign, traps: '', puzzles: '', encounters: '', treasure: '', doors: '', version: 1, undone: false, updated_at: new Date().toISOString() };
     tables.place_notes.push(notes);
     log('place_notes', null, structuredClone(notes), tag);
     return place;
@@ -2254,7 +2254,7 @@ export function createFakeDb(): FakeWorld {
       };
       tables.places.push(place);
       log('places', null, structuredClone(place), tag);
-      const noteRow: Row = { id: place.id, campaign_id: campaign, traps: String(given.traps ?? ''), puzzles: String(given.puzzles ?? ''), encounters: String(given.encounters ?? ''), treasure: String(given.treasure ?? ''), doors: String(given.doors ?? ''), version: 1, undone: false };
+      const noteRow: Row = { id: place.id, campaign_id: campaign, traps: String(given.traps ?? ''), puzzles: String(given.puzzles ?? ''), encounters: String(given.encounters ?? ''), treasure: String(given.treasure ?? ''), doors: String(given.doors ?? ''), version: 1, undone: false, updated_at: new Date().toISOString() };
       tables.place_notes.push(noteRow);
       log('place_notes', null, structuredClone(noteRow), tag);
       parts.forEach((pc, position) => {
@@ -4384,7 +4384,7 @@ export function createFakeDb(): FakeWorld {
       if (isStale(row, args.seen_version)) return staleResult;
       const reading = weatherRead(row.campaign_id, args.table_id, args.roll);
       if (typeof reading === 'string') return plain(reading);
-      changeRow('weather_rolls', row, { table_id: String(args.table_id).trim(), roll: String(args.roll).replace(/\s+/g, ''), result: reading.result, tags: reading.tags, corrected_by: me() }, tag);
+      changeRow('weather_rolls', row, { table_id: String(args.table_id).trim(), roll: String(args.roll).replace(/\s+/g, ''), result: reading.result, tags: reading.tags, corrected_by: me(), updated_at: new Date().toISOString() }, tag);
       return copy(row);
     },
     weather_die: (args) => {
@@ -8686,6 +8686,13 @@ class Query implements PromiseLike<Result> {
       if (this.table === 'notes') {
         rows = rows.filter((row) => this.isGm(row.campaign_id) || row.created_by === this.me());
         for (const row of rows) row.updated_at = new Date(Date.now() + 1).toISOString();
+      }
+      // Like the database (…_m5_places_messages.sql: check_copy_version, place_note_rules): a change to a place's notes
+      // from an old copy is refused; one that is taken raises their version and dates them.
+      if (this.table === 'place_notes') {
+        const seen = this.patch.version;
+        if (rows.some((row) => row.version !== seen)) return { data: null, error: { message: STALE, code: STALE_CODE } };
+        this.patch = { ...this.patch, version: Number(seen) + 1, updated_at: new Date(Date.now() + 1).toISOString() };
       }
       // Like the database (follow-up C, cf-7; 04): a player changes a character's class or race only before approval.
       if (this.table === 'actors' && ('classes' in this.patch || 'race_ref' in this.patch)) {
