@@ -105,7 +105,7 @@ Where this section differs from the rules above or in `CLAUDE.md`, those rules w
 | 4 | Build: the driver orchestrates; a fresh `builder` per ticket | `implement-spec`, `tdd` | Opus, medium |
 | 5 | Review, once per spec | `code-review` (the project's copy) | Fable, high |
 | 6 | Retro, per spec | `retro`, `writing-for-agents` | Opus, high |
-| 7 | Every third loop: an architecture pass; it reports only | `improve-codebase-architecture`, `codebase-design`, `domain-modeling`, `grilling` | Fable, high |
+| 7 | Every third loop: an architecture pass, and with it a code health check by a fresh agent; both report only | `improve-codebase-architecture`, `codebase-design`, `domain-modeling`, `grilling` | Fable, high |
 
 - Francis sits three times per loop: A, after step 1 (the mockup and the rulings); B, after step 3 (the spec's plain-language part and the ticket list); C, after step 5 (the built screen, the review, the retro findings).
 - Francis starts steps 2, 3, 4, 6 and 7 himself. An agent does not start those five skills (`.claude/skills/README.md`, Who starts a skill). The driver tells him which command to type, at the moment each step is ready (`driver.md`, The loop).- `implement-spec` asks for as many workers as possible. The limits under Seats win.
