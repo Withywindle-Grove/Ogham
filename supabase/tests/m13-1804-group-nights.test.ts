@@ -273,9 +273,22 @@ describe('whose it is, asked of the database itself', () => {
       expect((await db.rpc('put_night_away', { campaign, night: night.id })).error?.code).toBe(code);
       expect((await db.rpc('end_night', { campaign, night: night.id, seen_version: version, results: [] })).error?.code).toBe(code);
     }
-    for (const person of [world.outsider, world.playerA]) expect(await takeBack(person, t, await lineOf(request, 'group_nights'))).toMatchObject({ ok: false });
+    // The Undo asked of the database itself, past the app's own check: of a start, and of a morning with results.
+    const refusedUndo = async (eventId: string) => {
+      const was = await kept(t);
+      for (const person of [world.outsider, world.playerA]) {
+        expect((await person.db.rpc('undo_request', { event_id: eventId })).error?.code).toBe('42501');
+        expect((await person.db.rpc('undo_request_said', { event_id: eventId })).error?.code).toBe('42501');
+      }
+      expect(await kept(t)).toEqual(was);
+    };
+    await refusedUndo(await lineOf(request, 'group_nights'));
     expect((await db.rpc('group_nights_now', { campaign: t.campaignId })).data).toEqual([]);
     expect(await kept(t)).toEqual(before);
+    const end = crypto.randomUUID();
+    await ok(morning(t, night, [{ characterId: t.reed.id, well: true, spells: { ready: [LAMP] }, heal: 2 }], end));
+    // The clock's line, the night's own, and Reed's result, which its player reads.
+    for (const table of ['campaign_clocks', 'group_nights', 'actors', 'character_play']) await refusedUndo(await lineOf(end, table));
   });
 
   it("refuses every direct write of a night, the GM's too", async () => {
