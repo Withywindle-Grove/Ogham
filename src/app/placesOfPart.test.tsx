@@ -80,7 +80,7 @@ const search = async (sheet: Awaited<ReturnType<typeof openList>>, words: string
 
 describe('the places of a switched-off part', () => {
   // Purpose: the fault itself. An adventure part starts off, so "Where are we?" neither lists its places nor finds them.
-  it.fails('are not in "Where are we?", nor in its search', async () => {
+  it('are not in "Where are we?", nor in its search', async () => {
     const sheet = await openList();
     await userEvent.click(sheet.getByRole('button', { name: 'Show Fen Marches' }));
     await userEvent.click(sheet.getByRole('button', { name: /^Show the places? in The Long Fen/ }));
@@ -93,7 +93,7 @@ describe('the places of a switched-off part', () => {
   });
 
   // Purpose: the Depart sheet's Where? has no group for the Area that is off, and does not find its Locations.
-  it.fails('are not in the Depart list, nor in its search', async () => {
+  it('are not in the Depart list, nor in its search', async () => {
     cleanup();
     render(<PlacePicker db={db()} campaignId={campaign} recent={[]} current={null} locations onPick={() => {}} onClose={() => {}} />);
     expect(await screen.findByRole('region', { name: 'The Fen Road' })).toBeTruthy();
@@ -103,14 +103,14 @@ describe('the places of a switched-off part', () => {
   });
 
   // Purpose: the same gate reads an entry's option, so a place under a choice that is not made is off too.
-  it.fails('and those under an option that is not chosen are left out the same way', async () => {
+  it('and those under an option that is not chosen are left out the same way', async () => {
     const sheet = await openList();
     await search(sheet, 'mill');
     expect(sheet.queryByRole('button', { name: /Flooded Mill/ })).toBeNull();
   });
 
   // Purpose: a place the pack's newest version left out (#316) is kept for who has it, and is in no list to pick from.
-  it.fails('and one the newest version of the pack left out is not offered', async () => {
+  it('and one the newest version of the pack left out is not offered', async () => {
     world.tables.library_entries.find((row) => row.pack_entry_id === 'heron-isle')!.removed = true;
     const sheet = await openList();
     await search(sheet, 'heron');
@@ -118,7 +118,7 @@ describe('the places of a switched-off part', () => {
   });
 
   // Purpose: the kept list is forgotten with the kept rules: a part switched on, then off, shows at the next opening.
-  it.fails('come and go with the rules, with no reload', async () => {
+  it('come and go with the rules, with no reload', async () => {
     await search(await openList(), 'nave');
     expect(screen.queryByRole('button', { name: /Drowned Nave/ })).toBeNull();
     choose(CHAPEL_ON);
@@ -132,7 +132,7 @@ describe('the places of a switched-off part', () => {
   });
 
   // Purpose: the option that switches a place may stand in another attached pack that has no places of its own, by its bare id or with the pack's id in front.
-  it.fails('are listed when an option of a pack without places switches them on', async () => {
+  it('are listed when an option of a pack without places switches them on', async () => {
     world.tables.packs.push({ ...world.tables.packs.find((row) => row.id === 'pack-fen')!, id: 'pack-rules', name: 'Fen Rules', extra_meta: { id: 'fen-rules' } });
     world.tables.campaign_packs.push({ id: 'cp-rules', campaign_id: campaign, pack_id: 'pack-rules', pack_name: 'Fen Rules', option_choices: { ferries: 'on' }, overrides: {}, priority: 2 });
     world.tables.library_entries.push({ id: 'entry-ferries', pack_id: 'pack-rules', kind: 'option', pack_entry_id: 'ferries', name: 'Ferries', data: { id: 'ferries', name: 'Ferries', default: 'off', choices: YES_NO }, removed: false });
@@ -147,7 +147,7 @@ describe('the places of a switched-off part', () => {
   });
 
   // Purpose: a patch that takes a category of places out of the campaign takes them out of the lists.
-  it.fails('and those a patch takes out by their category are left out too', async () => {
+  it('and those a patch takes out by their category are left out too', async () => {
     world.tables.library_entries.find((row) => row.pack_entry_id === 'heron-isle')!.data = { ...PLACES[2], category: 'wet' };
     world.tables.library_entries.push({ id: 'entry-dry', pack_id: 'pack-fen', kind: 'patch', pack_entry_id: 'dry', name: 'Dry land', data: { id: 'dry', byOption: 'floods=off', match: { kind: 'location', category: 'wet' }, option: null }, removed: false });
     const sheet = await openList();
@@ -156,7 +156,7 @@ describe('the places of a switched-off part', () => {
   });
 
   // Purpose: a change of the rules that lands while the list is being read is not lost: the next opening reads again.
-  it.fails('are right at the next opening when the rules changed during the read', async () => {
+  it('are right at the next opening when the rules changed during the read', async () => {
     choose(CHAPEL_ON);
     const reading = loadPackPlaces(db(), campaign);
     choose({});
@@ -168,7 +168,7 @@ describe('the places of a switched-off part', () => {
   });
 
   // Purpose: the device comes back with no connection, so the rules are checked with no answer: the list read before still shows.
-  it.fails('and the list read before stays while there is no connection', async () => {
+  it('and the list read before stays while there is no connection', async () => {
     expect((await loadPackPlaces(db(), campaign))!.some((p) => p.entryId === 'nave' && !('off' in p))).toBe(false);
     forgetCampaignSetting(campaign);
     world.failTable('campaign_packs', 'Failed to fetch');
@@ -178,7 +178,7 @@ describe('the places of a switched-off part', () => {
   });
 
   // Purpose: a pack attached while the app is open is in the list at the next opening too.
-  it.fails('a pack attached meanwhile is listed with no reload', async () => {
+  it('a pack attached meanwhile is listed with no reload', async () => {
     await openList();
     world.tables.packs.push({ ...world.tables.packs.find((row) => row.id === 'pack-fen')!, id: 'pack-hill', name: 'Hill Holds', extra_meta: {} });
     world.tables.campaign_packs.push({ id: 'cp-hill', campaign_id: campaign, pack_id: 'pack-hill', pack_name: 'Hill Holds', option_choices: {}, overrides: {}, priority: 2 });
@@ -191,7 +191,7 @@ describe('the places of a switched-off part', () => {
 
 describe('a place the campaign has already, its part switched off later', () => {
   // Purpose: the party goes on inside the dungeon after the switch: the room it enters then is one the campaign has, at the next opening.
-  it.fails('is listed when the party enters it after the switch', async () => {
+  it('is listed when the party enters it after the switch', async () => {
     made('crypt', 'Eel Crypt');
     const first = await openList();
     await search(first, 'nave');
@@ -208,7 +208,7 @@ describe('a place the campaign has already, its part switched off later', () => 
   });
 
   // Purpose: a visited place does not disappear. It is found, and stands in its Area; the rooms never visited are gone.
-  it.fails('stays in "Where are we?", in its Area, without the rooms never visited', async () => {
+  it('stays in "Where are we?", in its Area, without the rooms never visited', async () => {
     const crypt = made('crypt', 'Eel Crypt');
     const sheet = await openList({ recent: [crypt] });
     expect(within(sheet.getByRole('region', { name: 'Recently visited' })).getByRole('button', { name: /Eel Crypt/ })).toBeTruthy();
@@ -223,7 +223,7 @@ describe('a place the campaign has already, its part switched off later', () => 
   });
 
   // Purpose: the Depart list keeps its Area's group with it alone, also when the campaign holds it under the id an older version gave.
-  it.fails('stays in the Depart list, also under an older id', async () => {
+  it('stays in the Depart list, also under an older id', async () => {
     const crypt = made('old-crypt', 'Eel Crypt');
     render(<PlacePicker db={db()} campaignId={campaign} recent={[crypt]} current={null} locations onPick={() => {}} onClose={() => {}} />);
     const group = within(await screen.findByRole('region', { name: 'The Sunken Chapel' }));
@@ -233,7 +233,7 @@ describe('a place the campaign has already, its part switched off later', () => 
   });
 
   // Purpose: a party that stands in the dungeon goes on: the rooms round it are under Near here, though the search has only what is listed.
-  it.fails('still has the rooms round the party that stands in it', async () => {
+  it('still has the rooms round the party that stands in it', async () => {
     const crypt = made('crypt', 'Eel Crypt');
     const sheet = await openList({ recent: [crypt], current: crypt });
     expect(within(sheet.getByRole('region', { name: 'Near here' })).getByRole('button', { name: /Drowned Nave/ })).toBeTruthy();
@@ -242,7 +242,7 @@ describe('a place the campaign has already, its part switched off later', () => 
   });
 
   // Purpose: a place that was made and then undone is not one the campaign has: it goes with its part.
-  it.fails('but one that was undone does not stay', async () => {
+  it('but one that was undone does not stay', async () => {
     made('crypt', 'Eel Crypt');
     world.tables.places[0]!.undone = true;
     const sheet = await openList();
@@ -253,7 +253,7 @@ describe('a place the campaign has already, its part switched off later', () => 
 
 describe('a place’s own places', () => {
   // Purpose: a town shows the shops in play; the dungeon that is off keeps all its rooms on its own page, and counts them.
-  it.fails('leave out what is off, but not inside a place that is off itself', async () => {
+  it('leave out what is off, but not inside a place that is off itself', async () => {
     const places = (await loadPackPlaces(db(), campaign))!;
     const place = (id: string) => places.find((p) => p.entryId === id)!;
     expect(placesInTown(places, 'pack-fen', 'reedmouth').map((p) => p.name)).toEqual(['Eel Shop']);
@@ -267,7 +267,7 @@ describe('a place’s own places', () => {
   });
 
   // Purpose: the town place's sheet lists the places inside it by the same rule.
-  it.fails('on the town place’s sheet too', async () => {
+  it('on the town place’s sheet too', async () => {
     const places = (await loadPackPlaces(db(), campaign))!;
     render(
       <TownPlaceSheet db={db()} campaignId={campaign} townName="The Fen Road" packId="pack-fen" packPlaces={places} path={[{ kind: 'town', place: { key: 'place:reedmouth', name: 'Reedmouth', group: 'other', words: '', note: '', mapNumber: '3' } }]} open onOpenToday={() => {}} inn="" onInside={() => {}} onBack={() => {}} onClose={() => {}} />,
@@ -280,7 +280,7 @@ describe('a place’s own places', () => {
 
 describe('a list that cannot tell what is in play', () => {
   // Purpose: when the read of the campaign's own places fails, the list says so; it never drops a visited place in silence, nor keeps the half list.
-  it.fails('says that the places could not be read, and reads them again at the next opening', async () => {
+  it('says that the places could not be read, and reads them again at the next opening', async () => {
     world.failTable('places', 'Failed to fetch');
     render(<PlacePicker db={db()} campaignId={campaign} recent={[]} current={null} onPick={() => {}} onClose={() => {}} />);
     await waitFor(() => expect(screen.getByText(/Your packs' places couldn't be read/)).toBeTruthy());
