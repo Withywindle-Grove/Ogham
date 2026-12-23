@@ -32,7 +32,7 @@ The tables below are the plan of early November 2026. Since 27 November the work
 | Not built: the caller's path on the dungeon map | #961 |
 | Not built: start-up straight into the last campaign | #895 |
 | Being built: the new Scene. Its pack format is built (PR 1570) | `specs/scene-build.md` (#1582), `specs/pack-format-for-the-scene.md` |
-| Planned, not built, after the new Scene's dungeon map: maps the app draws | `specs/crosshatch-maps.md` |
+| Planned, after the new Scene's dungeon map: maps the app draws (built: only the pack fields, CM1) | `specs/crosshatch-maps.md` |
 | Not built: the fight screens (below), money (M7b), titles and votes (M8) | the rows below |
 
 Table test 1 is replaced by live play sessions (`09b`, 2026-11-11); its plan is history (`archive/table-test-1.md`).

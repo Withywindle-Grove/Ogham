@@ -186,10 +186,10 @@ A player who casts spells must scroll to find them, because the six scores take 
   | Row | Buttons |
   |---|---|
   | Weapon in hand | Put away, Give, Drop |
-  | Item | Its own button, Give, Drop |
+  | Item | Give, Drop. Its own button (Drink, Use a charge) stands at the right of the line under the name, beside what is left, as in 100-P26 (ptb-28; it replaces the place drawn in 99-P21 and 99-Q11) |
   | Spell, ability | Its own button alone |
 
-- Its own button does the act and closes the pop-up. No weight, value or slot (tfh-1). "Put in" is not here (in the Pack tab it becomes Give: `pack-tab.md`).
+- Its own button does the act and closes the pop-up. No weight, value or slot (tfh-1). "Put in" stays in the Pack.
 - The Attack button of the weapon goes. The whole block taps.
 
 ### PLT4: the right

@@ -235,7 +235,7 @@ Francis can overrule each. The last column says what he was told.
 | # | Reading | Told |
 |---|---|---|
 | 1 | Light theme: the GM's map is light; the players' map and Players' view are dark. Dark theme: both dark | 2026-12-22 20:24 UTC; no objection |
-| 2 | "Blurry" is under 40 picture points a square. A guess | 2026-12-22 20:34 UTC |
+| 2 | "Blurry" is under 40 picture points a square. A guess: CM6 measures real files first (no longer: the measuring went with "From a map file's walls", #1866) | 2026-12-22 20:34 UTC |
 | 3 | A pack Update does not redraw a level that has a grid, and a usable map file added later starts the level's explored part again, as a newer file does today | With this spec |
 | 4 | The tests sit where the new Scene's tests sit | With this spec |
 

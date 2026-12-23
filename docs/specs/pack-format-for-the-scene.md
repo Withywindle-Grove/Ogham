@@ -51,7 +51,7 @@ The new Scene shows the book's own words and acts on the rows, boxes and tables 
 | PF7 | Hooks, rumours, the adventuring chapter | A hook may carry `suits` (GM-only) and `giver`; its `text` may be blocks. A rumour table's roll line is its `description`. `rulesFor` takes `"adventuring"`. | none (player sitting) | P5, P7, P8, P9, P23 |
 | PF8 | The GM's notes | The import writes nothing from a pack into a place's notes; switched on by the Scene build. | none | srp-11, pfs-2 |
 | PF9 | The skill, the docs and the gaps | 07, `docs/pack-checker.md`, 11 (G-304 to G-312 closed), the pack-creation skill and its roles. | G-304 to G-312 | srp-1 to srp-11 |
-| PF10 | A hazard's row (#1653, added after sitting B; asked by `scene-build.md`, SB3) | A `hazards` entry may carry `row`, the `id` of the `gm.text` block that describes it to the players. New checker notes. | none | SB3 |
+| PF10 | A hazard's row (#1653, added after sitting B; asked by `scene-build.md`, SB3) | A `hazards` entry may carry `row`, the `id` of the `gm.text` block that describes it to the players. Two new checker errors. | none | SB3 |
 
 PF8's timing (Francis, 2026-12-21 21:07 UTC, "With the new Scene"): this loop writes the rule and its test; the Scene build switches it on, so it goes live with the new Scene.
 
