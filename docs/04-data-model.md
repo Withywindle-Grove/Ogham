@@ -246,7 +246,7 @@ One line each; every column is in `src/core/database.types.ts`, and who writes e
 | `table_reads` | a table's row the GM read by hand | table, expedition, roll, row_text, at_seconds, undone | the GM |
 | `town_piece_shows` | a piece of a place in town, shown on a group's visit to the town | the visit (`group_place_id`), piece, group, shown, shown_at, undone | the GM (players: the shown pieces, through `scene_town_pieces`) |
 | `town_piece_resets` | when a group number's shows in town were reset (written by the database) | group, reset_at | the GM |
-| `shop_stock` | the answer for one thing at one shop on one day | service, item, day, answer (`in`, `out`, `undecided`), undone | the GM (players: what is in stock, through `shop_stock_in`) |
+| `shop_stock` | the answer for one thing at one shop on one day | service, item, day, answer (`in`, `out`, `undecided`), undone | the GM (players: nothing; they ask at the shop, `ask_for_thing`) |
 | `campaign_ticks` | a count that moves when the campaign's data changes, so a device reads again; one for the campaign, one a person | tick, user | members the campaign's; each person their own |
 | `group_place_signals` | a count that moves when what a group's players see of its place changes | group, tick | the GM and the group's players |
 | `undoable_makings`, `undoable_deletions`, `undoable_tables` | the commands whose making or deletion Undo takes back, and the tables Undo may change | name | everyone signed in |

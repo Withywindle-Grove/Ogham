@@ -16,7 +16,10 @@
 //   * review fix, round 1 (migration 20261126100000_dec16_tc12_ask_only_offered_shop.sql): a shop not shown, closed,
 //     or not in the town the group is in answers nothing at once; the price said is the entry's, never the prompt's;
 //   * ticket #619 (pp-3, migration 20261205210000_pp1_value_off_face.sql): a thing that starts unidentified (a cursed
-//     ring) gets no price at once, even set in today: the request waits for the GM, and the stored request holds no price.
+//     ring) gets no price at once, even set in today: the request waits for the GM, and the stored request holds no price;
+//   * ticket #2001 (migration 20261225180000_audit_6_75_83_shop_readers.sql): a price is written only for a thing open in
+//     the campaign, or one the shop has in stock today; the answer and the price come from a live copy of the thing,
+//     never from one its pack no longer has.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -59,6 +62,14 @@ const FAR = 'tc12-far-lamp';
 const SHAWL = 'tc12-river-shawl';
 // Cursed, so it starts unidentified (pp-3, #619).
 const GREY_RING = 'tc12-grey-ring';
+// Magic, so not for sale, and the party has never held it (#2001).
+const WAND = 'tc12-fen-wand';
+// Magic by what a player may read, for sale by the pack's hidden mark: only the shop can offer it (#2001).
+const CHARM = 'tc12-under-counter-charm';
+// In two packs: the higher pack's copy costs 1 heron, the lower pack's 3 (#2001).
+const NET = 'tc12-cast-net';
+// In one pack, which no longer has it (#2001).
+const GONE = 'tc12-old-keg';
 
 async function makePack(person: Person, name: string, items: Record<string, unknown>[]) {
   const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name, version: '0.1' }, items }));
@@ -68,11 +79,24 @@ async function makePack(person: Person, name: string, items: Record<string, unkn
   return made.value;
 }
 
+let highPackId = '';
 beforeAll(async () => {
   world = await buildWorld();
   const chance = (id: string, c: string) => ({ id, name: id, category: 'gear', value: { herons: 2 }, availability: { chance: c } });
   const packId = await makePack(world.gm, 'TC12 fen goods', [chance(OIL, '3-in-6'), chance(ROPE, '3-in-6'), chance(TRAP, 'always'), chance(GLASS, '1-in-6'), chance(HOOK, '2-in-6'), { id: SHAWL, name: SHAWL, category: 'gear', value: { herons: 2 }, availability: 'towns only' }, { id: GREY_RING, name: 'Ring of Still Water', appearsAs: 'Grey ring', category: 'gear', value: { herons: 9 }, cursed: true, availability: { chance: '3-in-6' } }]);
   await as(world.gm, attachPack, { campaignId: world.campaignId, packId });
+  const lowPackId = await makePack(world.gm, 'TC12 lower goods', [
+    { id: WAND, name: WAND, category: 'magic-wand', value: { herons: 40 } },
+    { id: CHARM, name: CHARM, category: 'magic-charm', value: { herons: 30 }, forSale: true, gmOnly: ['forSale'], availability: { chance: '1-in-6' } },
+    { id: NET, name: NET, category: 'gear', value: { herons: 3 }, availability: { chance: 'always' } },
+    { id: GONE, name: GONE, category: 'gear', value: { herons: 5 }, availability: { chance: 'always' } },
+  ]);
+  await as(world.gm, attachPack, { campaignId: world.campaignId, packId: lowPackId });
+  highPackId = await makePack(world.gm, 'TC12 higher goods', [{ id: NET, name: NET, category: 'gear', value: { herons: 1 }, availability: { chance: 'always' } }]);
+  await as(world.gm, attachPack, { campaignId: world.campaignId, packId: highPackId });
+  for (const [id, priority] of [[lowPackId, 1000], [highPackId, 1001]] as const) {
+    must(await world.admin.from('campaign_packs').update({ priority }).eq('campaign_id', world.campaignId).eq('pack_id', id).select('id').single());
+  }
   const otherPackId = await makePack(world.gm, 'TC12 barrow goods', [chance(FAR, '3-in-6')]);
   await as(world.gm, attachPack, { campaignId: world.otherCampaignId, packId: otherPackId });
   // The group's town: an expedition starts at Saltmarsh Cross (Safe), where the far stall is shown and open; the group
@@ -166,6 +190,66 @@ describe('a thing that starts unidentified gets no price at once (pp-3, #619)', 
     expect(JSON.stringify(stored)).not.toContain('9 herons');
     expect(await set(OIL, 'in')).toMatchObject({ ok: true });
     expect((await ask(prompt(OIL))).answer).toEqual({ kind: 'buy', result: 'inStock', price: '2 herons', note: '' });
+  });
+});
+
+describe('a price only for a thing open in the campaign, or in stock at the shop (#2001, hard rule 5)', () => {
+  // Purpose: an ask for a thing that is not open to the players waits for the GM with no price on it, in the request
+  // and in the log line, at an offered shop and at none; once the party has held the thing, its price is written.
+  it('writes no price for a thing not open to the players', async () => {
+    for (const shop of [SHOP, HIDDEN]) {
+      const asked = await ask(prompt(WAND, '', shop));
+      expect([shop, asked.status, asked.answer]).toEqual([shop, 'waiting', null]);
+      const stored = must(await world.playerA.db.from('requests').select('*').eq('id', asked.id).single());
+      expect(stored).toMatchObject({ prompt: { itemId: WAND, price: '' } });
+      const lines = must(await world.playerA.db.from('events').select('type, before, after').eq('campaign_id', world.campaignId).eq('target_id', asked.id));
+      expect(lines).toHaveLength(1);
+      expect(JSON.stringify([stored, lines])).not.toContain('40 herons');
+    }
+    must(await world.admin.from('known_items').insert({ campaign_id: world.campaignId, item_id: WAND }).select());
+    const known = await ask(prompt(WAND, ''));
+    expect(must(await world.playerA.db.from('requests').select('prompt').eq('id', known.id).single())).toMatchObject({ prompt: { price: '40 herons' } });
+  });
+
+  // Purpose: a thing the players can't read as for sale, but which the GM set in at the shop they are in, is answered at
+  // its price; the same ask on a day the shop has said nothing waits with no price.
+  it('writes the price of a thing the shop has in stock today', async () => {
+    const before = await ask(prompt(CHARM, ''));
+    expect([before.status, before.answer]).toEqual(['waiting', null]);
+    expect(must(await world.playerA.db.from('requests').select('prompt').eq('id', before.id).single())).toMatchObject({ prompt: { price: '' } });
+    expect(await set(CHARM, 'in')).toMatchObject({ ok: true });
+    expect((await ask(prompt(CHARM, ''))).answer).toEqual({ kind: 'buy', result: 'inStock', price: '30 herons', note: '' });
+  });
+});
+
+describe('the live copy of a thing (#2001, #316)', () => {
+  const inStock = (price: string) => ({ kind: 'buy', result: 'inStock', price, note: '' });
+  const drop = async (id: string) => must(await world.admin.from('library_entries').update({ removed: true }).eq('kind', 'item').eq('pack_entry_id', id).eq('pack_id', id === NET ? highPackId : await packOf(id)).select('id').single());
+  const packOf = async (id: string) => must(await world.admin.from('library_entries').select('pack_id').eq('kind', 'item').eq('pack_entry_id', id).single()).pack_id as string;
+
+  // Purpose: with a thing in two packs, the higher pack's copy gives the price while its pack has it; once the pack
+  // drops it, the price comes from the lower pack's live copy, also when the GM's exception names the higher pack.
+  it('the price comes from the live copy, whatever the order and the exception', async () => {
+    expect((await ask(prompt(NET))).answer).toEqual(inStock('1 herons'));
+    await drop(NET);
+    expect((await ask(prompt(NET))).answer).toEqual(inStock('3 herons'));
+    const link = must(await world.admin.from('campaign_packs').select('id').eq('campaign_id', world.campaignId).eq('pack_id', highPackId).single());
+    must(await world.admin.from('campaign_pack_secrets').upsert({ id: link.id, campaign_id: world.campaignId, overrides: { [`item:${NET}`]: NET } }).select());
+    expect((await ask(prompt(NET))).answer).toEqual(inStock('3 herons'));
+    const { data } = await world.admin.rpc('shop_stock_in', { campaign: world.campaignId, service: SHOP, on_day: 1, offered: [NET, GONE] });
+    expect((data as { item_id: string }[]).map((r) => r.item_id)).toEqual([GONE, NET].sort());
+  });
+
+  // Purpose: a thing whose only copy its pack no longer has is offered nowhere: no answer at once, no price, and not in
+  // the shop's list.
+  it('a thing with only a dropped copy waits for the GM with no price', async () => {
+    expect((await ask(prompt(GONE))).answer).toEqual(inStock('5 herons'));
+    await drop(GONE);
+    const asked = await ask(prompt(GONE));
+    expect([asked.status, asked.answer]).toEqual(['waiting', null]);
+    expect(must(await world.playerA.db.from('requests').select('prompt').eq('id', asked.id).single())).toMatchObject({ prompt: { price: '' } });
+    const { data } = await world.admin.rpc('shop_stock_in', { campaign: world.campaignId, service: SHOP, on_day: 1, offered: [NET, GONE] });
+    expect((data as { item_id: string }[]).map((r) => r.item_id)).not.toContain(GONE);
   });
 });
 

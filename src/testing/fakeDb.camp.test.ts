@@ -87,6 +87,35 @@ describe('activities (M5b step 3)', () => {
     expect((await send('undo_activity', { run_id: run.id }, 'activity.undo')).error?.message).toBe('That was already undone.');
   });
 
+  // Purpose: a find that was worn, or that holds a thing now, stops the undo too, in the same words; the find stands
+  // (#2006; the real database: supabase/tests/audit-60e-find-touched.test.ts).
+  it.each(['worn', 'holding a thing'])('undo is refused once the yield is %s', async (how) => {
+    await trekking();
+    const run = data(await send('apply_activity', forage(), 'activity.apply'));
+    const find = lineOf('Pale lichen')!;
+    if (how === 'worn') find.equipped = true;
+    else world.tables.inventory_lines.push({ ...structuredClone(find), id: 'line-inside', name: 'Marsh rope', container_line_id: find.id });
+    const refused = await send('undo_activity', { run_id: run.id }, 'activity.undo');
+    expect(refused.error?.message).toBe("That's changed since: the Pale lichen was used or moved. Undo the later change first.");
+    expect(lineOf('Pale lichen')).toBeDefined();
+    expect(world.tables.activity_runs[0]!.undone).toBe(false);
+  });
+
+  // Purpose: a later change to the find that still stands stops the undo, although the find reads as it was made; once
+  // that change is undone, the undo works.
+  it('undo is refused while a later change to the yield stands', async () => {
+    await trekking();
+    const run = data(await send('apply_activity', forage(), 'activity.apply'));
+    const find = lineOf('Pale lichen')!;
+    const made = world.tables.events.find((e) => e.target_id === find.id)!;
+    const later = { ...structuredClone(made), id: 'event-later', request_id: 'request-later', type: 'inventory.move', before: { actor_id: 'someone' }, after: { actor_id: find.actor_id } };
+    world.tables.events.push(later);
+    expect((await send('undo_activity', { run_id: run.id }, 'activity.undo')).error?.message).toContain('was used or moved');
+    world.tables.events.push({ ...structuredClone(later), id: 'event-undo', request_id: 'request-undo', reverts_event_id: later.id });
+    expect((await send('undo_activity', { run_id: run.id }, 'activity.undo')).error).toBeNull();
+    expect(lineOf('Pale lichen')).toBeUndefined();
+  });
+
   // Purpose: once the yield has been used, the undo is refused, in the database's words, and nothing changes.
   it('undo is refused once the yield was used', async () => {
     await trekking();

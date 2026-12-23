@@ -6,7 +6,7 @@
 //   refuses the row and the bucket refuses the upload.
 //   A disappearing message leaves the player (row and picture) once they close it, and stays in the GM's log with its
 //   text; a plain one is read on opening and stays.
-//   Undo of a send takes the message back from its recipient (and its picture with it).
+//   Undo of a send takes the message back from its recipient (its picture and its log lines with it).
 //   The bucket holds a file to 10 MB: one byte over is refused.
 //   The bucket takes only the four picture types the app sends (issue #454); an SVG, which can carry script, is refused,
 //   and the send it came with is taken back.
@@ -166,7 +166,7 @@ describe('disappears once read, and Undo', () => {
     expect((await world.playerB.db.rpc('read_messages', { message_ids: [kept!.id] })).error?.code).toBe('42501');
   });
 
-  it('Undo of a send takes the message back from its recipient, and its picture with it', async () => {
+  it('Undo of a send takes the message back from its recipient, its picture and its log lines with it', async () => {
     const t = await freshTable();
     const [sent] = await ok(as(world.gm, sendMessages, { campaignId: t.campaignId, to: [t.reed], draft: { body: 'You hear chanting.', disappears: false, attachment: picture(30) } }));
     const path = attachmentPath(t.campaignId, sent!.id);
@@ -175,7 +175,9 @@ describe('disappears once read, and Undo', () => {
     expect(await bodies(world.playerA, t.campaignId)).toEqual([]);
     expect(await bodies(world.gm, t.campaignId)).toEqual([]);
     expect(await canOpen(world.playerA, path)).toBe(false);
-    expect(await seenTables(world.playerA, t.campaignId)).toContain('messages');
+    // Its log lines go with it; the GM keeps them (#2032; src/testing/scenarios/takenBack.scenario.ts holds the rule whole).
+    expect(await seenTables(world.playerA, t.campaignId)).not.toContain('messages');
+    expect(await seenTables(world.gm, t.campaignId)).toContain('messages');
     // A player takes back their own too.
     await ok(as(world.playerA, sendMessages, { campaignId: t.campaignId, to: [t.reed], draft: text('Never mind.') }));
     await ok(as(world.playerA, undoChange, { campaignId: t.campaignId, eventId: await latestEvent(t.campaignId, 'message.send'), authorUserId: world.playerA.id }));

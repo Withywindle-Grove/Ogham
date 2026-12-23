@@ -665,7 +665,6 @@ const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: st
 const NOT_SWEPT: Record<string, string> = {
   level_for_players: 'reads one dungeon level grid by its id; this world has none, and no item or status is on one',
   town_parts_shown: "reads one town visit's shown parts by the visit's id; this world has no town",
-  shop_stock_in: "reads a shop's stock by its service or day; this world has no shop, and stock holds no line or status",
   weather_die: "reads a weather table's die by the table's id; holds no item or status",
   peek_invite: "reads an invitation by its code, before joining; holds no campaign's items or statuses",
 };
