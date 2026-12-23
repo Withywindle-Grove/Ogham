@@ -30,6 +30,7 @@ These hold for every role that cuts the book into entries ([`places.md`](places.
 - **Encounter checks** go in your piece by place id, at the level the book sets each (region, area or place), for the Pack Creator to merge onto the places ([encounterCheck](../../../../docs/07-content-packs.md#4-encountercheck-ruling-4)).
 - **Shops:** the price is the shop's, not the item's list price ([shops](../../../../docs/07-content-packs.md#6-shops-ruling-6)).
 - **Hidden items:** [Hidden and unidentified items](../../../../docs/07-content-packs.md#hidden-and-unidentified-items).
+- **What a mark hides.** `"gmOnly": true` hides a whole entry only on the six kinds the GM keeps whole: a GM reference panel, a table, a stat block, a treasure type, a person and a shop. On every other kind (a class, a kindred, a patron, a trait list, a condition, an item) it hides nothing: write `gmOnly` as a list of the field names to keep from players. On one entry of a trait list no mark hides anything; only the list's own does. After the merge, read `pack:check` for "nothing is hidden" ([Who sees what](../../../../docs/07-content-packs.md#who-sees-what)).
 - A reading doubt: build it on your suggestion and list it in your hand-back (the entry's id, its page, the question and your suggestion) for the section's batch ([`SKILL.md`](../SKILL.md), §5).
 - **A setting's conversion targets:** as you read each rules area, hand the Pack Creator one line for the answers file's conversion section ([`answers.md`](../answers.md)).
 
@@ -52,6 +53,14 @@ Build each from the book; the shapes are 07's. Where the book does not say, leav
 1. **A coin's metal:** `metal` on each coin of `currency`, by what the book says the coin is made of, never by its worth ([Currency](../../../../docs/07-content-packs.md#rulessets-campaign-settings-presets)).
 2. **The load:** `unit` on `encumbrance.coin` and `encumbrance.slot`, the book's word for one and for many; `slot.coinsPerSlot`; `scoreLimit` only for a rule that holds for every character ([Encumbrance](../../../../docs/07-content-packs.md#rulessets-campaign-settings-presets)).
 3. **Conditions for things:** each way the book says a thing is damaged, and each material a thing can be made of, is a condition with `appliesTo: "item"`, in the book's words; `effects` only where the book gives a figure; `next` where a second time makes it worse; `endsWith` the button's word ("Remove" for a material); `stopsWorking` where the thing no longer works. Write no `materials`, no `breaksOnUse` and no rule that counts things in place of weight ([Damaged items](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
+
+## A setting's exploration and encounter fields
+
+Build each from the book, in every setting that has the rule; the shapes are 07's. The new Scene reads all three, and a setting without them plays a dungeon with no turn of its own, no door buttons and plain encounter sheets.
+
+1. **The mode a dungeon is played by:** `forArea: "dungeon"` on the exploration mode whose step is a turn, and `"pointToPoint"` on the book's own mode for it where it has one. One mode for each kind ([The mode an Area is played by](../../../../docs/07-content-packs.md#exploration-rules-sets)).
+2. **What a player can do in a turn:** every action the book lists is one entry of `exploration.playerActions`, with its `group` and its page. The four door actions take the ids the app looks for, `listen`, `force`, `pick-lock` and `spike`, in the group `"Doors"`, each named as the book names it. `name` is the book's name for the action, never a sentence of its rule. Where the book gives a figure, write it as `chance` too, not only in `text`; where it gives none, no `chance` ([Common player actions](../../../../docs/07-content-packs.md#exploration-rules-sets)).
+3. **The steps of an encounter:** `encounterSequence`, one step for each of the book's steps, in the book's order and under the book's headings; the `actions` step names its reaction table and, where the book adjusts the roll by a score, its `modifier` column. The free-form sections stay beside it ([`encounterSequence`](../../../../docs/07-content-packs.md#encounters-and-fights-rules-sets-stat-blocks-new-kinds-ruled-2026-10-26-the-engine-built-in-m6-no-screen-runs-it-yet)).
 
 ## Before handing back
 
