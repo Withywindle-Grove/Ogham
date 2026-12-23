@@ -275,6 +275,26 @@ describe('the GM puts the party anywhere (82-9, stories 19, 21)', () => {
   });
 });
 
+describe('a level with no map file (crosshatch-maps CM1)', () => {
+  // Purpose: a level that names no file but writes its grid's size and a room is a level of the dungeon like the others:
+  // opened from a room on it, it stands in the pack's order with its room, and the ladder leads to it. One that writes
+  // no squares either is no level.
+  it('is one of the dungeon’s levels when the pack writes its squares', async () => {
+    const roof = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-roof')!;
+    const data = roof.data as Record<string, unknown>;
+    data.vtt = { columns: 8, rows: 6, rooms: [{ key: '9', squares: [[0, 0, 3, 3]] }] };
+    world.tables.library_entries.push({ ...roof, id: 'entry-gt-9', pack_entry_id: 'gt-9', name: '9. Lamp room', data: { id: 'gt-9', name: '9. Lamp room', type: 'room', parentId: 'gt-roof', key: '9' } });
+    const read = await loadBigMapLevels(db(), campaign, { pack: { packId: 'pack-gull', entryId: 'gt-9' } });
+    if (!read || read === 'none') throw new Error('not read');
+    expect(read.levels.map((l) => l.entryId)).toEqual(['gt-cellar', 'gt-ground', 'gt-roof']);
+    expect(read.at).toBe(2);
+    expect(read.levels[2]).toMatchObject({ grid: null, rooms: [{ key: '9', entryId: 'gt-9' }] });
+    expect(read.ways.map((w) => [w.routeId, w.to.level])).toContainEqual(['gt-ladder', 2]);
+    data.vtt = { columns: 8, rows: 6 };
+    expect(await loadBigMapLevels(db(), campaign, { pack: { packId: 'pack-gull', entryId: 'gt-9' } })).toBe('none');
+  });
+});
+
 describe('a level a pack update renamed (#1811)', () => {
   /** The pack gives `entryId` in place of `oldId`; the campaign's place keeps the id it was made with. */
   const renamed = (entryId: string, oldId: string) => {
