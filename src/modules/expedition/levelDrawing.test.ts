@@ -66,7 +66,7 @@ const walked = (pack: Pack, path: Square[], radius: number | null = 3) =>
 /** What "the whole level" shows players. */
 function whole(pack: Pack): Square[] {
   const grid = gridOf(pack);
-  const level: BigMapLevel = { entryId: 'gt-ground', name: 'Ground floor', placeId: 'p', grid: { ...grid, id: 'g', placeId: 'p', assetId: '', pixels: 1, viewAssetId: null }, rooms: [], found: [] };
+  const level: BigMapLevel = { entryId: 'gt-ground', name: 'Ground floor', placeId: 'p', grid: { ...grid, id: 'g', placeId: 'p', assetId: '', pixels: 1, viewAssetId: null }, rooms: [], ties: [], unfound: new Set(grid.doors.flatMap((door, i) => (door.secret ? [i] : []))) };
   const links = [
     ...pack.ways.map(({ x, y, hidden }) => ({ from: null, to: { level: 0, square: [x, y] as Square }, oneWay: false, hidden })),
     ...pack.secrets.map(() => ({ from: { level: 0, square: null }, to: { level: 0, square: null }, oneWay: false, hidden: true })),
