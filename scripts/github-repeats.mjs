@@ -9,7 +9,8 @@
 //       proved    a merge into scene-build of a known tree whose commit has its five green runs: no repeat
 //       staged    any other known tree: the test files this merge changes, 5 times here
 //       related   anything else: the tests related to the merge, 5 times here. Also a known tree going into scene-build
-//                 with a merge of its own that is not proved: its repeats may have been left to GitHub
+//                 that owes repeats and is not proved: it brings a merge without the trailer `Repeats-settled`, which
+//                 the hooks write on each merge that owes none (scripts/checked-tree.mjs)
 // scripts/check-slot.sh calls:
 //   node scripts/github-repeats.mjs covers   exit 0 on scene-build or a numbered Scene ticket branch, on any machine: a
 //                                         merge there needs --no-ff, since a fast-forward runs no hook
@@ -18,7 +19,8 @@
 //                                         green, 1 red or no run, 2 not finished, 3 GitHub or the commit not read
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { branchNow, gh, git, line } from './github-check.mjs';
+import { SETTLED } from './checked-tree.mjs';
+import { branchNow, gh, git, inCloud, line } from './github-check.mjs';
 
 /** The one switch: the integration branch this covers. Set it to null to turn it off. */
 export const REPEATS_LOOP = 'scene-build';
@@ -36,43 +38,44 @@ export function repeatsRole(branch, loop = REPEATS_LOOP) {
 }
 
 /**
- * The verdict on all the runs of one commit, each given as its jobs, every attempt included; null when they do not
- * decide it. One red repeat in any of them is red for good: a race passes on a second try. Green needs one run with all
- * five green.
+ * The five runs of one commit: { state: 'green' | 'red' | 'running' | 'none' | 'unread', words, url }. Every run by hand
+ * on it counts, and every attempt. One red repeat in any of them is red for good: a race passes on a second try. Green
+ * needs one run with all five green, and no other run still going.
  */
-export function judgeRuns(runs) {
-  const repeats = runs.map((jobs) => jobs.filter((job) => REPEAT_JOBS.includes(job.name) && job.status === 'completed'));
-  const bad = repeats.flat().filter((job) => !['success', 'cancelled', 'skipped'].includes(job.conclusion));
-  if (bad.length > 0) return { state: 'red', words: `${bad.map((job) => `${job.name}: ${job.conclusion}`).join(', ')}; a second run does not clear it` };
-  if (repeats.some((jobs) => REPEAT_JOBS.every((name) => jobs.some((job) => job.name === name && job.conclusion === 'success'))))
-    return { state: 'green', words: 'all five runs passed' };
-  return null;
-}
-
-/** The five runs of one commit: { state: 'green' | 'red' | 'running' | 'none' | 'unread', words, url }. */
 export function repeatsVerdict(sha, read = gh) {
   try {
     const { workflow_runs: listed } = read(`actions/workflows/repeats.yml/runs?head_sha=${sha}&event=workflow_dispatch&per_page=100`);
     const runs = listed.filter((run) => run.head_sha === sha && run.event === 'workflow_dispatch').sort((a, b) => b.id - a.id);
     if (runs.length === 0) return { state: 'none', words: 'no run by hand on this commit' };
-    const url = runs[0].html_url;
-    const verdict = judgeRuns(runs.map((run) => read(`actions/runs/${run.id}/jobs?filter=all&per_page=100`).jobs));
-    if (verdict) return { ...verdict, url };
-    if (runs.some((run) => run.status !== 'completed')) return { state: 'running', words: 'not finished', url };
-    return { state: 'red', words: 'no run has all five green', url };
+    const judged = runs.map((run) => {
+      const { jobs } = read(`actions/runs/${run.id}/jobs?filter=all&per_page=100`);
+      return { ...run, repeats: jobs.filter((job) => REPEAT_JOBS.includes(job.name) && job.status === 'completed') };
+    });
+    for (const run of judged) {
+      const bad = run.repeats.filter((job) => !['success', 'cancelled', 'skipped'].includes(job.conclusion));
+      if (bad.length > 0) return { state: 'red', words: `${bad.map((job) => `${job.name}: ${job.conclusion}`).join(', ')}; a second run does not clear it`, url: run.html_url };
+    }
+    const going = judged.find((run) => run.status !== 'completed');
+    if (going) return { state: 'running', words: 'not finished', url: going.html_url };
+    const whole = judged.find((run) => REPEAT_JOBS.every((name) => run.repeats.some((job) => job.name === name && job.conclusion === 'success')));
+    if (whole) return { state: 'green', words: 'all five runs passed', url: whole.html_url };
+    return { state: 'red', words: 'no run has all five green', url: runs[0].html_url };
   } catch (error) {
     return { state: 'unread', words: `GitHub not read: ${error.message}` };
   }
 }
 
-/** True when `merged` brings a merge of its own into HEAD, other than one of main: its repeats may be owed. */
-function bringsMerges(merged) {
-  const merges = git('rev-list', '--merges', '--parents', merged, '^HEAD', '^origin/main');
+/** True when `merged` brings HEAD a merge, not yet in main, that no hook marked as owing no repeats. */
+function owesRepeats(merged) {
+  const merges = git('log', '--merges', `--format=%T %(trailers:key=${SETTLED},valueonly,separator=%x20)`, merged, '^HEAD', '^origin/main');
   if (merges === null) return true;
   return merges
     .split('\n')
     .filter(Boolean)
-    .some((entry) => entry.split(' ').slice(2).some((parent) => git('merge-base', '--is-ancestor', parent, 'origin/main') === null));
+    .some((entry) => {
+      const [tree, ...settled] = entry.trim().split(' ');
+      return !settled.includes(tree);
+    });
 }
 
 /** How a merge's tests are repeated: 'github', 'proved', 'staged' or 'related' (the head of this file). */
@@ -80,8 +83,8 @@ export function repeatPlan({ role, cloud, known, verdict, owed }) {
   if (role === 'ticket' && cloud) return 'github';
   if (!known) return 'related';
   if (role !== 'loop') return 'staged';
-  if (verdict() === 'green') return 'proved';
-  return owed() ? 'related' : 'staged';
+  if (!owed()) return 'staged';
+  return verdict() === 'green' ? 'proved' : 'related';
 }
 
 function plan(merged, known) {
@@ -90,8 +93,7 @@ function plan(merged, known) {
     console.error(line('github-repeats', merged, result));
     return result.state;
   };
-  const cloud = process.env.CLAUDE_CODE_REMOTE === 'true' && process.platform !== 'win32';
-  console.log(repeatPlan({ role: repeatsRole(branchNow()), cloud, known: known === 'known', verdict, owed: () => bringsMerges(merged) }));
+  console.log(repeatPlan({ role: repeatsRole(branchNow()), cloud: inCloud(), known: known === 'known', verdict, owed: () => owesRepeats(merged) }));
   return 0;
 }
 

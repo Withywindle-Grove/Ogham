@@ -31,9 +31,12 @@ const REPO = 'Withywindle-Grove/Ogham';
 /** The jobs of check.yml that together are `npm run check`, and the one that sums them up. */
 export const FULL_CHECK_JOBS = ['check', 'check part static', 'check part tests 1/3', 'check part tests 2/3', 'check part tests 3/3'];
 
+/** True in a cloud session; false on Francis's PC. */
+export const inCloud = (env = process.env, platform = process.platform) => env.CLAUDE_CODE_REMOTE === 'true' && platform !== 'win32';
+
 /** What the trial says of a branch: 'ticket', 'loop' (the integration branch), or null when it does not apply. */
 export function trialRole(branch, { loop = TRIAL_LOOP, env = process.env, platform = process.platform } = {}) {
-  return env.CLAUDE_CODE_REMOTE === 'true' && platform !== 'win32' ? branchRole(branch, loop) : null;
+  return inCloud(env, platform) ? branchRole(branch, loop) : null;
 }
 
 /** The same from the branch's name alone, on any machine. */

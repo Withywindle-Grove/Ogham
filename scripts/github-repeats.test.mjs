@@ -20,11 +20,11 @@ describe('where the five runs on GitHub apply', () => {
   // Purpose: only the Scene's integration branch and its numbered ticket branches are covered; every other loop keeps
   // its repeats on the machine that merges.
   it('covers scene-build and its numbered ticket branches, and no other branch', () => {
-    expect(repeatsRole('scene-build')).toBe('loop');
-    expect(repeatsRole('scene-1742')).toBe('ticket');
-    expect(repeatsRole('scene-1742-tiles')).toBe('ticket');
+    expect(repeatsRole('scene-build', 'scene-build')).toBe('loop');
+    expect(repeatsRole('scene-1742', 'scene-build')).toBe('ticket');
+    expect(repeatsRole('scene-1742-tiles', 'scene-build')).toBe('ticket');
     for (const branch of ['main', 'scene-advance', 'scene-build-1742', 'scene-1742b', 'fix-scene-1742', 'player-tab', 'claude/scene-1742', '', null])
-      expect(repeatsRole(branch), String(branch)).toBeNull();
+      expect(repeatsRole(branch, 'scene-build'), String(branch)).toBeNull();
   });
 
   // Purpose: the switch set to null turns it off everywhere.
@@ -68,6 +68,12 @@ describe('the verdict on a commit', () => {
     expect(repeatsVerdict(SHA, github(two, { 1: half(0, 3), 2: half(3, 5) })).state).toBe('red');
   });
 
+  // Purpose: a second run that is still going may yet find the race, so a green one beside it does not decide.
+  it('waits for a second run that is still going', () => {
+    const two = [byHand({ id: 2, status: 'in_progress' }), byHand()];
+    expect(repeatsVerdict(SHA, github(two, { 1: five(), 2: [] })).state).toBe('running');
+  });
+
   // Purpose: only a run by hand on that exact commit counts; a pull request's run tests another tree.
   it('takes a run by hand on that exact commit, and no other run', () => {
     for (const run of [{ head_sha: OTHER }, { event: 'pull_request' }, { event: 'push' }]) expect(verdictFor(five(), run), JSON.stringify(run)).toBe('none');
@@ -83,29 +89,35 @@ describe('the verdict on a commit', () => {
     expect(repeatsVerdict(SHA, () => ({})).state).toBe('unread');
   });
 
-  // Purpose: the names judged are the workflow's own, all five run the whole suite, and one red does not stop the rest.
+  // Purpose: the names judged are the workflow's own, all five run the whole suite, one red does not stop the rest, and
+  // a hang fails the test step (a job past its own limit reads as cancelled, which a second run may clear).
   it('names the jobs the workflow runs', () => {
     const workflow = readFileSync(new URL('../.github/workflows/repeats.yml', import.meta.url), 'utf8');
     const runs = /\n {8}run: \[([^\]]+)\]/.exec(workflow)[1].split(', ');
     expect(workflow).toContain('name: repeat ${{ matrix.run }}/5\n');
     expect(runs.map((n) => `repeat ${n}/5`)).toEqual(REPEAT_JOBS);
     expect(workflow).toContain('fail-fast: false');
-    expect(workflow).toMatch(/\n {6}- run: npm ci\n {6}- run: npm test\n/);
+    const [, step] = /\n {6}- run: npm test\n {8}timeout-minutes: (\d+)\n/.exec(workflow);
+    const [, job] = /name: repeat [^\n]+\n[^\n]+\n {4}timeout-minutes: (\d+)\n/.exec(workflow);
+    expect(Number(step)).toBeLessThan(Number(job));
   });
 });
 
 describe('how a merge repeats its tests', () => {
   const plan = (more) => repeatPlan({ role: 'loop', cloud: true, known: true, verdict: () => 'green', owed: () => true, ...more });
 
+  const never = () => {
+    throw new Error('asked');
+  };
+
   // Purpose: a merge into scene-build goes without repeats only for a known tree with five green runs. With no proof, a
-  // branch that may owe its repeats runs the related tests here, and one that owes none only its changed test files.
+  // branch that owes its repeats runs the related tests here. One that owes none repeats its changed test files, as
+  // before, and GitHub is not asked.
   it('takes scene-build without repeats only on proof', () => {
     expect(plan()).toBe('proved');
     expect(plan({ known: false })).toBe('related');
-    for (const state of ['red', 'running', 'none', 'unread']) {
-      expect(plan({ verdict: () => state }), state).toBe('related');
-      expect(plan({ verdict: () => state, owed: () => false }), state).toBe('staged');
-    }
+    for (const state of ['red', 'running', 'none', 'unread']) expect(plan({ verdict: () => state }), state).toBe('related');
+    expect(plan({ verdict: never, owed: () => false })).toBe('staged');
   });
 
   // Purpose: a ticket branch leaves its repeats to GitHub in a cloud session only; the PC runs them, as before.
@@ -117,9 +129,6 @@ describe('how a merge repeats its tests', () => {
 
   // Purpose: every other branch repeats as before, whatever GitHub says, and GitHub is not asked.
   it('changes nothing on another branch', () => {
-    const never = () => {
-      throw new Error('asked');
-    };
     expect(plan({ role: null, verdict: never, owed: never })).toBe('staged');
     expect(plan({ role: null, known: false, verdict: never, owed: never })).toBe('related');
   });

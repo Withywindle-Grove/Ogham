@@ -50,7 +50,7 @@ jobs:
     needs: pick
     name: repeat ${{ matrix.run }}/5
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
-    timeout-minutes: 45
+    timeout-minutes: 50
     strategy:
       # All five finish even when one fails: how many fail tells a race from a plain fault.
       fail-fast: false
@@ -65,4 +65,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # A limit of its own: a hang then fails this step, so the job is red. A job past its own limit reads as cancelled.
       - run: npm test
+        timeout-minutes: 40
