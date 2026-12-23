@@ -1,2 +1,4 @@
 - 2026-12-23 — [ui] A GM's notice is put on the page by its own feature (`GmNoticeSource`), and the page draws them all in one place — technical (Claude, #1670): six tickets add a notice, and none needs to touch the page or another's
 - 2026-12-23 — [ui] The rows of the GM's ⋯ on the Scene are one list, `menuRows` in `SceneTime.tsx`, drawn by `GmSceneMenu` — technical (Claude, #1670): a ticket that adds a row adds one entry
+- 2026-12-23 — [ui] A GM's notice can have its own tap, no ✕, and parts of its source's own beside and under the line — technical (Claude, #1670, review of the first part): a timer, a vote and a night's rest (97-G50, 97-G52, 97-G95) need them, and one place for all keeps the order, the focus and the one glow
+- 2026-12-23 — [ui] While a GM's notice shows, the weather tile does not glow either, not the Encounter tile alone — technical (Claude, #1670): SB2 says one glow at a time
