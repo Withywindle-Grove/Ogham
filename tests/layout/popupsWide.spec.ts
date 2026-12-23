@@ -96,7 +96,7 @@ for (const size of [
       expect(await layoutProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/popups-wide-hook-edit-${size.width}.png` });
       await page.getByRole('button', { name: 'Cancel' }).click();
-      await page.getByRole('button', { name: 'Character' }).click();
+      await page.getByRole('button', { name: 'Character', exact: true }).click();
       await expectCentred(page.getByRole('dialog', { name: 'Who hears it?' }), 440, 'the short choice');
       expect(await layoutProblems(page)).toEqual([]);
     });

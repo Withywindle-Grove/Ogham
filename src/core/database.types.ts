@@ -106,6 +106,7 @@ export type Database = {
           undone: boolean
           updated_at: string
           version: number
+          whole: boolean
         }
         Insert: {
           campaign_id: string
@@ -119,6 +120,7 @@ export type Database = {
           undone?: boolean
           updated_at?: string
           version?: number
+          whole?: boolean
         }
         Update: {
           campaign_id?: string
@@ -132,6 +134,7 @@ export type Database = {
           undone?: boolean
           updated_at?: string
           version?: number
+          whole?: boolean
         }
         Relationships: [
           {
@@ -7678,6 +7681,7 @@ export type Database = {
           undone: boolean
           updated_at: string
           version: number
+          whole: boolean
         }
         SetofOptions: {
           from: "*"
@@ -7769,7 +7773,7 @@ export type Database = {
         }
       }
       reveal_grid: {
-        Args: { grid: string; label?: string; squares?: Json }
+        Args: { grid: string; label?: string; squares?: Json; whole?: boolean }
         Returns: {
           campaign_id: string
           created_at: string
@@ -7782,6 +7786,7 @@ export type Database = {
           undone: boolean
           updated_at: string
           version: number
+          whole: boolean
         }
         SetofOptions: {
           from: "*"

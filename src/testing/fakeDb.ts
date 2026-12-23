@@ -5122,8 +5122,9 @@ export function createFakeDb(): FakeWorld {
     // clock's seconds and every square it cleared (the path's own included).
     step_party: (args, tag) => gridMove(args, 'step', args.path, tag),
     place_party: (args, tag) => gridMove(args, 'place', [[args.x, args.y]], tag),
-    // Like public.reveal_grid (DM-C; M11): squares, always given, shown to every player, with the doors on them.
-    reveal_grid: ({ grid, label, squares }, tag) => {
+    // Squares, always given, shown to every player, with the doors on them; `whole`: the whole level (#1816).
+    // mirrors: public.reveal_grid from 20261223230000_rock_1816_found_map.sql
+    reveal_grid: ({ grid, label, squares, whole }, tag) => {
       const made = madeBy('grid_reveals', tag);
       if (made) return copy(tables.grid_reveals.find((r) => r.id === made.target_id));
       const level = tables.level_grids.find((g) => g.id === grid);
@@ -5131,9 +5132,9 @@ export function createFakeDb(): FakeWorld {
       if (level.replaced || level.undone) return raised('That map has changed since.');
       const outline = gridSquares(squares, level);
       if (!outline || outline.length === 0) return raised("Those squares aren't on this map.");
-      if (tables.grid_reveals.some((r) => r.grid_id === level.id && !r.hidden && !r.undone && JSON.stringify(r.squares) === JSON.stringify(outline))) return raised('That room is shown already.');
+      if (tables.grid_reveals.some((r) => r.grid_id === level.id && !r.hidden && !r.undone && JSON.stringify(r.squares) === JSON.stringify(outline) && (r.whole === true) === (whole === true))) return raised('That room is shown already.');
       const words = typeof label === 'string' ? label.trim().slice(0, 200) : '';
-      const row: Row = { id: newId('grid-reveal'), campaign_id: level.campaign_id, grid_id: level.id, label: words || null, squares: outline, hidden: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      const row: Row = { id: newId('grid-reveal'), campaign_id: level.campaign_id, grid_id: level.id, label: words || null, squares: outline, whole: whole === true, hidden: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
       tables.grid_reveals.push(row);
       log('grid_reveals', null, structuredClone(row), tag);
       const on = new Set(outline.map(([x, y]) => `${x},${y}`));
@@ -5159,18 +5160,27 @@ export function createFakeDb(): FakeWorld {
     }),
     // Like public.level_for_players (DM-C): a level as players see it, or null when the reader doesn't know it: the
     // explored (the reader's groups') and revealed squares, the walls and doors touching one (never a secret door),
-    // the reader's groups' markers, and the players' copy of the picture.
+    // the reader's groups' markers, and the players' copy of the picture. A level shown whole sends no squares and no
+    // walls, only that it is a found map (#1816); `fresh`: when the newest of the squares seen was first seen.
+    // mirrors: public.level_for_players from 20261223230000_rock_1816_found_map.sql
     level_for_players: ({ grid, party_group }) => {
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
       const groups = gridReadersGroups(level.campaign_id, party_group);
       const reveals = liveReveals(level.id);
+      const found = reveals.some((r) => r.whole === true);
       const seen = new Map<string, [number, number]>();
+      const first = new Map<string, string>();
       const lists = [
-        ...tables.grid_moves.filter((m) => m.grid_id === level.id && !m.undone && groups.includes(Number(m.group_number))).map((m) => m.explored),
-        ...reveals.filter((r) => r.squares !== null).map((r) => r.squares),
+        ...tables.grid_moves.filter((m) => m.grid_id === level.id && !m.undone && groups.includes(Number(m.group_number))).map((m) => ({ squares: m.explored, at: m.created_at })),
+        ...reveals.filter((r) => r.squares !== null).map((r) => ({ squares: r.squares, at: r.created_at })),
       ];
-      for (const list of lists) for (const s of (list as [number, number][]) ?? []) seen.set(`${s[0]},${s[1]}`, [s[0], s[1]]);
+      for (const { squares, at } of lists)
+        for (const s of (squares as [number, number][]) ?? []) {
+          const key = `${s[0]},${s[1]}`;
+          seen.set(key, [s[0], s[1]]);
+          if (typeof at === 'string' && !(first.get(key)! <= at)) first.set(key, at);
+        }
       // M11: no hidden door, and no painted copy while the GM's device has not looked at the level's hidden ways.
       const { held, ...drawn } = doorsOfLevels.forPlayers(level, groups, new Set(seen.keys()));
       const newest = new Map<number, Row>();
@@ -5197,8 +5207,11 @@ export function createFakeDb(): FakeWorld {
         view: shownCopy,
         held: views[0]?.held ?? false,
         views,
-        squares: [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
+        found,
+        fresh: [...first.values()].sort().at(-1) ?? null,
+        squares: found ? [] : [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
         ...drawn,
+        ...(found ? { walls: [] } : {}),
         markers: [...newest.values()].filter((m) => m.grid_id === level.id).sort((a, b) => Number(a.group_number) - Number(b.group_number)).map((m) => ({ group: m.group_number, col: m.at_col, row: m.at_row })),
       };
       return { data, error: null };
