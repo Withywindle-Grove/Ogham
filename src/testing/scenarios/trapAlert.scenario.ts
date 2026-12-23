@@ -7,7 +7,7 @@ import { groupEntries } from '../../core/events.ts';
 import { addNote } from '../../core/notes.ts';
 import { loadPlayerMarks, putNoticeAway } from '../../modules/expedition/playerMarks.ts';
 import { disarmTrap, rearmTrap } from '../../modules/expedition/trapState.ts';
-import { hideStatusPart, loadStatuses, showStatusPart, type StatusPart } from '../../modules/expedition/statusPlay.ts';
+import { hideStatusPart, loadStatuses, removeStatus, showStatusPart, type StatusPart } from '../../modules/expedition/statusPlay.ts';
 import { leaksIn, logRead, type Scenario, type Who } from './scenario.ts';
 import { FEVER, GRIP, HIDDEN_SECONDS, NET, PIT, SOAKED, alertsOf, at, atTheChapel, everything, mirrors, newest, plainEffect, refOf, said, showRow, spring, undoEvent, type Caught } from './reedChapel.ts';
 
@@ -94,6 +94,9 @@ export const scenarios: Scenario[] = [
       await part('name', false);
       await part('level:1', false);
       expect(await names(), `hidden again (${ctx.side})`).toEqual([['Held'], ['Held']]);
+      const [status] = (await ctx.read('gm', (db) => loadStatuses(db, c.campaign.id)))!;
+      await ctx.as('gm', removeStatus, { character: refOf(c.wren), status: status! });
+      expect(await names(), `once it has ended (${ctx.side})`).toEqual([['Held'], ['Held']]);
       for (const who of ['playerA', 'playerB'] as const) expect(leaksIn(await everything(ctx, who, c), SECRET), `${who} (${ctx.side})`).toEqual([]);
     },
   },

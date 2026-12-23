@@ -78,7 +78,11 @@ export const scenarios: Scenario[] = [
       expect(await round([[c.moss, 2], [c.heron, 1, { words: ['It flaps off'] }]]), ctx.side).toBe(
         `The mud pit 7q caught ${c.heron.name} and ${c.moss.name}. ${c.heron.name} lost 1 HP. ${c.moss.name} lost 2 HP. ${c.heron.name}'s alert said: “It flaps off”.`,
       );
-      expect(await alertsOf(ctx, 'gm', c), `no player's, no alert (${ctx.side})`).toEqual([]);
+      // A hireling that a player hired is no character of theirs, and nor is an animal of theirs.
+      const hired = await ctx.build.character(c.campaign, { owner: 'playerA', name: 'Osier, hired by Wren', kind: 'hireling' });
+      const tame = await ctx.build.character(c.campaign, { owner: 'playerA', name: 'Tuft, a tame otter', kind: 'animal' });
+      await round([[hired, 1], [tame, 1]]);
+      expect(await alertsOf(ctx, 'gm', c), `no player's character, no alert (${ctx.side})`).toEqual([]);
 
       const wrens: [Caught, ReturnType<typeof said>][] = [
         [[c.wren, 0], { characterId: c.wren.id, damage: 0, effects: [] }],
@@ -193,8 +197,8 @@ export const scenarios: Scenario[] = [
     async run(ctx) {
       const c = await atTheChapel(ctx);
       await spring(ctx, c, [[c.wren, 0]], DARTS);
+      expect((await newest(ctx, 'gm', c)).says, ctx.side).toBe(`The reed darts 7z caught ${c.wren.name}.`);
       await showRow(ctx, c, DARTS);
-      expect((await newest(ctx, 'gm', c)).says, ctx.side).toBeDefined();
       const told = groupEntries((await logRead(ctx, 'playerA', c.campaign.id)).events).find((e) => e.main.type === 'trap.spring')!;
       const says = await ctx.read('playerA', async (db, user) => describeEntry(told, await loadLogNames(db, c.campaign.id, user.id), registry));
       expect(says, ctx.side).toBe(`A trap caught ${c.wren.name}.`);

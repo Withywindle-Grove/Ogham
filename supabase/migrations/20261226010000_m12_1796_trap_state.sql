@@ -92,9 +92,10 @@ begin
     or nullif(current_setting('grimoire.reverting', true), '') is null then
     raise exception 'That can''t be changed.';
   end if;
-  -- One at a time with a spring, a disarming and an arming, so that none of them is missed below.
-  if new.undone <> old.undone then
-    perform pg_advisory_xact_lock(hashtextextended('traps:' || old.campaign_id::text, 0));
+  -- One at a time with a spring, a disarming and an arming, so that none of them is missed below. An Undo holds the people's
+  -- rows by now, and a spring takes this lock before them: so the Undo doesn't wait for it, or each could wait for the other.
+  if new.undone <> old.undone and not pg_try_advisory_xact_lock(hashtextextended('traps:' || old.campaign_id::text, 0)) then
+    raise exception 'A trap is being changed right now. Try again.';
   end if;
   if new.undone <> old.undone and (
     exists (

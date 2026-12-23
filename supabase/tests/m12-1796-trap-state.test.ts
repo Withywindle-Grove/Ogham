@@ -9,7 +9,8 @@
 //   2. That rule is planned once for all the lines of a read (plpgsql), and asked for a spring's lines alone.
 //   3. One Undo puts everything back by each line of the request, the toast's door and the GM's other device; asked of the
 //      database itself, players and another campaign's GM are refused it.
-//   4. Two devices that spring one trap at once: one spring, one harm, one alert.
+//   4. Two devices that spring one trap at once: one spring, one harm, one alert. One that puts a spring back by an Undo
+//      while the other springs the trap anew: one of the two stands.
 //   5. The three tables are written through the functions alone, and read by the campaign's GM alone; another campaign's GM
 //      is refused both calls, and can't name this campaign's place in their own.
 //   6. The functions are nobody's to call signed out, and the inner ones nobody's at all but the two a call needs.
@@ -21,7 +22,7 @@ import { runCommand, type Command, type CurrentUser } from '../../src/core/comma
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
-import { disarmTrap, loadTrapAlerts, springTrap, type SpringTrap, type TrapChange } from '../../src/modules/expedition/trapState.ts';
+import { disarmTrap, loadTrapAlerts, rearmTrap, springTrap, type SpringTrap, type TrapChange } from '../../src/modules/expedition/trapState.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -172,6 +173,26 @@ describe('two devices at once', () => {
     const now = await kept(t);
     expect([now.actors.map((a) => a.hp_current).sort(), now.changes.length, now.alerts.length]).toEqual([[25, 29], 1, 2]);
   });
+
+  it('never lets a spring put back by an Undo stand beside a new one of the same trap', async () => {
+    const t = await freshTable();
+    const second = await secondDevice(world.gm);
+    const nobody = { ...input(t), people: [] };
+    const undo = (device: Person, eventId: string) => run(device, undoChange, { campaignId: t.campaignId, eventId, authorUserId: world.gm.id });
+    const newestLine = async () => must(await world.admin.from('events').select('id').eq('campaign_id', t.campaignId).eq('target_table', 'trap_changes').order('seq', { ascending: false }).limit(1))[0]!.id as string;
+    for (let round = 1; round <= 5; round += 1) {
+      await ok(run(world.gm, springTrap, nobody));
+      await ok(undo(world.gm, await newestLine()));
+      const undone = await newestLine();
+      const [back, fresh] = await Promise.all([undo(second, undone), run(world.gm, springTrap, nobody)]);
+      expect([back.ok, fresh.ok].filter(Boolean), `round ${round}: one of them`).toHaveLength(1);
+      if (!back.ok) expect(back.message, `round ${round}`).toMatch(/changed since|being changed right now/);
+      if (!fresh.ok) expect(fresh.message, `round ${round}`).toBe('That trap is sprung already.');
+      expect((await kept(t)).changes, `round ${round}`).toHaveLength(1);
+      await ok(run(world.gm, rearmTrap, at(t)));
+      await world.admin.from('trap_changes').delete().eq('campaign_id', t.campaignId);
+    }
+  });
 });
 
 describe('whose it is, asked of the database itself', () => {
@@ -224,7 +245,7 @@ describe('whose it is, asked of the database itself', () => {
 
   it('keeps every function from a signed-out person, and the inner ones from everyone but the calls that need them', () => {
     const callable = ['change_trap', 'gm_scene_part_trap_states', 'keep_trap_change', 'spring_trap', 'tell_caught', 'trap_alerts_for_me', 'trap_line_told'];
-    const inner = ['log_audience_trap_spring_lines', 'trap_change_rules', 'trap_in_place', 'trap_spring_line_rules', 'trap_state_now', 'trap_step_ok', 'trap_words'];
+    const inner = ['log_audience_trap_spring_lines', 'trap_change_rules', 'trap_in_place', 'trap_rows_by_functions', 'trap_spring_line_rules', 'trap_state_now', 'trap_step_ok', 'trap_words'];
     const functions = query(
       `select p.proname as fn, has_function_privilege('authenticated', p.oid, 'EXECUTE') as signed_in, has_function_privilege('anon', p.oid, 'EXECUTE') as signed_out
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
