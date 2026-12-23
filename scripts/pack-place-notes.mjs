@@ -13,6 +13,7 @@
 
 import { areaOf, areaPlacesOf, readArea } from '../src/modules/expedition/areas.ts';
 import { isLocation } from '../src/modules/expedition/placeTree.ts';
+import { refWords, settingRefOf } from '../src/modules/expedition/settingEntries.ts';
 import { areaNotes } from './pack-areas.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -66,6 +67,16 @@ const lookOf = (value) => words(value).replace(/\.$/, '').trim().toLowerCase();
 const isOneBeing = (count) => count === undefined || count === null || words(String(count)) === '' || words(String(count)) === '1';
 
 /**
+ * The stat block a person or a contents entry uses, as one name to compare: its plain id, or "<meta.id>:<id>" for a
+ * required pack's (`statBlockRef`; 07, ZS-T9). A ref that names the file's own pack is its plain id. '' for none.
+ */
+function statBlockOf(entry, ownPack) {
+  const ref = settingRefOf(entry, 'statBlock');
+  if (!ref) return '';
+  return refWords(ref.pack === ownPack ? { ...ref, pack: null } : ref);
+}
+
+/**
  * The notes on one being written twice (fxl-8): for each place, one per pair of a person its `playerView.people` names
  * and one of its `contents` entries that use one stat block and carry the same words. The person's stat block is the
  * one on their entry in `npcs` (07 §5); their look is the place's `description` of them, else their own. A contents
@@ -74,22 +85,23 @@ const isOneBeing = (count) => count === undefined || count === null || words(Str
  */
 export function beingTwiceNotes(file) {
   if (!isObject(file) || !Array.isArray(file.locations)) return [];
+  const ownPack = isObject(file.meta) ? words(file.meta.id) : '';
   const npcs = new Map(list(file.npcs).filter((n) => isObject(n) && isText(n.id)).map((n) => [n.id.trim(), n]));
   const notes = [];
   for (const place of file.locations.filter(isObject)) {
     const contents = list(place.contents);
     for (const person of list(isObject(place.playerView) ? place.playerView.people : []).filter(isObject)) {
       const npc = npcs.get(words(person.npcId));
-      const statBlockId = words(npc?.statBlockId);
-      if (!npc || !statBlockId) continue;
+      const statBlock = statBlockOf(npc, ownPack);
+      if (!npc || !statBlock) continue;
       const look = lookOf(isText(person.description) ? person.description : isObject(npc.playerView) ? npc.playerView.description : '');
       if (!look) continue;
       contents.forEach((entry, at) => {
-        if (!isObject(entry) || words(entry.statBlockId) !== statBlockId) return;
+        if (!isObject(entry) || statBlockOf(entry, ownPack) !== statBlock) return;
         const same = isText(entry.appearance) ? lookOf(entry.appearance) === look : isOneBeing(entry.count);
         if (same) {
           notes.push(
-            `locations: "${label(place)}": ${words(npc.name) || npc.id} (${npc.id}) is written as a person and as contents[${at}] ("${statBlockId}"): one stat block, the same words; write the being once and keep one (07, contents).`,
+            `locations: "${label(place)}": ${words(npc.name) || npc.id} (${npc.id}) is written as a person and as contents[${at}] ("${statBlock}"): one stat block, the same words; write the being once and keep one (07, contents).`,
           );
         }
       });
