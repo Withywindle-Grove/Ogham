@@ -190,6 +190,85 @@ describe('weapon modes (G-211)', () => {
     expect(modeIntro(spear.button, 'Eel spear')).toMatch(/^How the Eel spear is (held|used)\.$/);
   });
 
+  // Purpose (#1964): an unidentified stack that a mode draws by its own id does not bring that mode to the Quiver, nor to
+  // the row while the mode is stored.
+  it('offers no mode for an unidentified stack, and does not engage it when it is stored', () => {
+    const modes = weaponModesOf(REED_BOW)!;
+    const reed = line('Reed arrows', { sourceEntryId: 'reed-arrows', qty: 18 });
+    const found = line('Grey-fletched arrows', { sourceEntryId: 'ember-arrows', qty: 5, identified: false, details: { baseId: 'reed-arrows' } });
+    expect(carriedModes(modes, [reed, found], 'actor-wren').map((m) => m.name)).toEqual(['Reed arrows']);
+    const stored = modeState(modes, 'ember', [reed, found], 'actor-wren');
+    expect(stored).toMatchObject({ engaged: false, why: 'spent', stack: null, left: 0 });
+    expect(modeLine(stored)).toBe('Quiver: nothing chosen');
+  });
+
+  // Purpose (#1964): a find must not change a sentence, for the change would say what was found. The words for a stored
+  // mode used up and for an empty pack are the same with the unidentified stack and without it. A stack with no plain
+  // kind cannot be fired.
+  it('reads the same with an unidentified stack as without it, when that stack has no plain kind', () => {
+    const modes = weaponModesOf(REED_BOW)!;
+    const emberFirst = { ...modes, list: [...modes.list].reverse() };
+    const found = line('Grey-fletched arrows', { sourceEntryId: 'ember-arrows', qty: 5, identified: false });
+    for (const stored of ['ember', null]) {
+      const before = modeState(emberFirst, stored, [], 'actor-wren');
+      const after = modeState(emberFirst, stored, [found], 'actor-wren');
+      expect(after).toEqual(before);
+      expect(after.engaged).toBe(false);
+    }
+  });
+
+  // Purpose (#1964; Francis, 2026-12-23): an unidentified stack fires as plain arrows, and a plain shot spends every known
+  // stack first, a bigger one too; the count is of both.
+  it('fires an unidentified stack as its plain kind, after the known stacks', () => {
+    const modes = weaponModesOf(REED_BOW)!;
+    const reed = line('Reed arrows', { sourceEntryId: 'reed-arrows', qty: 18 });
+    const found = line('Grey-fletched arrows', { sourceEntryId: 'ember-arrows', qty: 5, identified: false, details: { baseId: 'reed-arrows' } });
+    expect(drawnLines(modes.list[0]!, modes, [found, reed], 'actor-wren').map((l) => l.id)).toEqual([reed.id, found.id]);
+    expect(modeState(modes, null, [found, reed], 'actor-wren')).toMatchObject({ mode: modes.list[0], left: 23, stack: { id: reed.id } });
+    // The known arrows gone, the found ones are fired, under the name the player reads.
+    const alone = modeState(modes, null, [found], 'actor-wren');
+    expect(alone).toMatchObject({ mode: modes.list[0], engaged: true, left: 5, stack: { id: found.id } });
+    expect(modeLine(alone)).toBe('Quiver: Grey-fletched arrows ×5');
+  });
+
+  // Purpose (#1964): once the stack's true name is told its mode is offered as before, the stack leaves the plain kind,
+  // and a stored mode is in use again. A name told while another fact is not (`revealedFields` holds the name alone)
+  // counts as told: the mode shows whole. (That the database marks a line identified when its name is told is held by
+  // supabase/tests/k22-reveal-hidden.test.ts, not here.)
+  it('offers the mode as before once the true name is told, with other facts still untold too', () => {
+    const modes = weaponModesOf(REED_BOW)!;
+    const reed = line('Reed arrows', { sourceEntryId: 'reed-arrows', qty: 18 });
+    for (const revealedFields of [['magic', 'name', 'bonus'], ['name']]) {
+      const told = line('Ember arrows', { sourceEntryId: 'ember-arrows', qty: 5, identified: true, revealedFields, details: { baseId: 'reed-arrows' } });
+      expect(carriedModes(modes, [reed, told], 'actor-wren').map((m) => m.name)).toEqual(['Reed arrows', 'Ember arrows']);
+      expect(modeBlurb(modes.list[2]!, modes, [reed, told], 'actor-wren', '1d6')).toBe('5 in the pack, 1d8');
+      expect(modeState(modes, null, [reed, told], 'actor-wren')).toMatchObject({ mode: modes.list[0], left: 18 });
+      expect(modeState(modes, 'ember', [reed, told], 'actor-wren')).toMatchObject({ mode: modes.list[2], engaged: true, left: 5 });
+    }
+  });
+
+  // Purpose (#1964): with one stack known and a second of the same kind unidentified, the mode stays offered and counts
+  // the known stack alone, so no number says that the second is the same thing.
+  it('counts only the known stack for its mode when a second one is unidentified', () => {
+    const modes = weaponModesOf(REED_BOW)!;
+    const known = line('Ember arrows', { sourceEntryId: 'ember-arrows', qty: 2, details: { baseId: 'reed-arrows' } });
+    const found = line('Grey-fletched arrows', { sourceEntryId: 'ember-arrows', qty: 5, identified: false, details: { baseId: 'reed-arrows' } });
+    expect(carriedModes(modes, [known, found], 'actor-wren').map((m) => m.id)).toEqual(['reed', 'ember']);
+    expect(modeState(modes, 'ember', [known, found], 'actor-wren')).toMatchObject({ engaged: true, left: 2, stack: { id: known.id } });
+  });
+
+  // Purpose (#1964): what an unidentified weapon or stack inflicts would say what it is: left out for a player, named for
+  // the GM. Each is judged by itself: a known weapon's condition stays with an unidentified stack in use.
+  it('leaves out what an unidentified weapon or stack inflicts, but for the GM', () => {
+    const conditions = [{ id: 'smoulder', name: 'Smouldering', note: null }, { id: 'fen-sting', name: 'Fen sting', note: null }];
+    const weapon = { applies: { conditionId: 'fen-sting' } };
+    const found = line('Grey-fletched arrows', { sourceEntryId: 'ember-arrows', identified: false, details: { applies: { conditionId: 'smoulder' } } });
+    const names = (...args: Parameters<typeof inflictedBy>) => inflictedBy(...args).map((c) => c.name);
+    expect(names(weapon, found, conditions)).toEqual(['Fen sting']);
+    expect(names(weapon, null, conditions, { identified: false })).toEqual([]);
+    expect(names(weapon, found, conditions, { gm: true, identified: false })).toEqual(['Fen sting', 'Smouldering']);
+  });
+
   // Purpose: pp-4: a condition its option switched off is left out of "inflicts", as it is of + Status.
   it('leaves out an inflicted condition whose option is off', () => {
     const conditions = [{ id: 'fen-sting', name: 'Fen sting', note: null, off: true }, { id: 'smoulder', name: 'Smouldering', note: null }];

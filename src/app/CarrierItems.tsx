@@ -20,7 +20,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { asItem, equippedProblems, loadEquipContext, type EquipContext, type EquipSheet } from './EquipWarning.tsx';
 import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks } from '../modules/inventory/equipWarnings.ts';
 import { ItemRow } from './ItemRow.tsx';
-import { usePlayerView } from './playerView.ts';
+import { usePlayerView, useViewer } from './playerView.ts';
 import { rollFace } from './WeaponInHand.tsx';
 import { lightActsOf, lightFactsOf } from './AtHandSheets.tsx';
 import { useFoldOpen } from './packOpen.ts';
@@ -296,7 +296,7 @@ export function CarrierItems({
   const [tinySaved, setTinyOpen] = useFoldOpen('tiny');
   const tinyOpen = tinySaved ?? false;
   // A weapon's hidden magic: the GM's, but not in his view as the player, which shows the player's figure (pg32-3, M3e).
-  const inView = usePlayerView() !== null;
+  const { seesAsGm } = useViewer(user, campaign.id);
   // What's worn or held against the rules already (ruled 2026-10-25): marked on its row.
   const [equipContext, setEquipContext] = useState<EquipContext | null>(null);
   // The GM's view as the player (pg32-4): each weapon's hidden figures, for the GM's line on its sheet.
@@ -425,7 +425,7 @@ export function CarrierItems({
                     ? weaponMagic(
                         { name: line.name, data: item, category: line.category, told: line.revealedFields ?? [] },
                         setting?.rulesSets ?? [],
-                        isGm(user, campaign.id) && !inView,
+                        seesAsGm,
                         stack ? drawnAmmunition(setting, stack, stackEntry) : null,
                       )
                     : undefined;
@@ -437,7 +437,7 @@ export function CarrierItems({
                   const rolls = weapon && atHand ? (weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, parts) ?? []) : [];
                   const range = atHand && weapon !== null ? attackRange(item, state?.engaged ? state.mode : null) : null;
                   const bearing = atHand ? attackRules(inMode, state?.engaged ? state.mode : null, [ruleNotes.get(line.id), problems.get(line.id)]) : [];
-                  const inflicts = atHand && weapon !== null ? inflictedBy(item, state?.engaged ? state.stack : null, conditions) : [];
+                  const inflicts = atHand && weapon !== null ? inflictedBy(item, state?.engaged ? state.stack : null, conditions, { gm: seesAsGm, identified: line.identified }) : [];
                   // The hidden figures read what was told (K22e): a told bonus is the player's, so no longer the GM's line.
                   const gmMagic = gmInView ? weaponMagic({ name: line.name, data: item, category: line.category, told: line.revealedFields ?? [] }, setting?.rulesSets ?? [], true, stack ? drawnAmmunition(setting, stack, stackEntry) : null) : null;
                   // What the player's own copies already show is no secret (audit fix 6): the weapon's line, the drawn stack's.

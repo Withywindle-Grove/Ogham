@@ -168,6 +168,25 @@ describe('the Pack tab view model: the quiver (G-280)', () => {
     ]);
   });
 
+  // Purpose (#1964): an unidentified stack is fired as plain arrows, so its row reads In use with them and offers no mode
+  // of its own; with that mode stored, the rows offer the plain one alone.
+  it('offers no mode for an unidentified stack, which is in use with the plain kind', () => {
+    const p = fenPack();
+    const silver = { ...p.silver, name: 'Grey-fletched arrows', identified: false, details: { baseId: 'reed-arrows' } };
+    const rowsOf = (bow: InventoryLine) =>
+      packTabView(input(all({ ...p, silver, bow })))
+        .groups.find((g) => g.kind === 'quiver')
+        ?.rows.map((r) => ({ name: r.line.name, inUse: r.inUse ?? false, fires: r.fires?.modeId ?? null }));
+    expect(rowsOf(p.bow)).toEqual([
+      { name: 'Grey-fletched arrows', inUse: true, fires: null },
+      { name: 'Reed arrows', inUse: true, fires: null },
+    ]);
+    expect(rowsOf({ ...p.bow, modeId: 'silver' })?.map((r) => [r.inUse, r.fires])).toEqual([
+      [false, 'reed'],
+      [false, 'reed'],
+    ]);
+  });
+
   it('follows the mode the bow has stored', () => {
     const p = fenPack();
     const bow = { ...p.bow, modeId: 'silver' };
