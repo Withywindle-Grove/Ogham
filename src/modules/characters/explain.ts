@@ -5,7 +5,7 @@ import { raceClassLimit } from '../library/classLimits.ts';
 import { CantRun, evaluate, ExpressionError, parseExpression } from '../library/expression.ts';
 import { showFilled, wasRoundedDown, type Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
-import { classSkillScale, plainSides } from '../library/skillChance.ts';
+import { chanceInN, classSkillScale, lowFaces } from '../library/skillChance.ts';
 import { conModifierApplies, hpModifierOf } from './guidance.ts';
 import { skillOdds } from './skillOdds.ts';
 import { columnKinds, modifierCells, signedNumber, type ColumnKind } from './modifierColumns.ts';
@@ -192,30 +192,29 @@ function inRow(filled: Filled, name: string): Value | undefined {
 const forClass = (input: Explaining) => (input.klassName ? `for a ${input.klassName} at level ${input.level}` : `at level ${input.level}`);
 
 /**
- * A skill rolled the target or higher on one die (tfs-1, 2026-11-19; plan test-feedback-2026-11-19 row C12): the
- * target and the die's sides, for its pop-up's top line, "Succeeds on a 5+," the die's glyph, "roll 1d6".
+ * A skill rolled on one die, for its pop-up's top line (tfs-1, 2026-11-19; plan test-feedback-2026-11-19 row C12):
+ * either the target or higher, "Succeeds on a 5+," the die's glyph, "roll 1d6"; or a chance "N in M" on its low faces,
+ * "Succeeds on 1–2," and the same (ruled 2026-12-22, #1891).
  */
-export interface SkillRoll {
-  target: number;
-  sides: RollSides;
-}
+export type SkillRoll = { target: number; sides: RollSides } | { hits: number; sides: RollSides };
+
+/** What a skill's roll succeeds on, as its top line says it: "a 5+", "1–2". */
+export const succeedsOn = (roll: SkillRoll) => ('target' in roll ? `a ${roll.target}+` : lowFaces(roll.hits));
 
 /**
- * Whether a skill's value is rolled the target or higher on one die, and on which (tfs-1), read as `skillOdds` reads
- * it: a skill rolled `equal-or-over` its number on a die the glyph draws; a d6 skill "N in 6" (skillOdds counts its
- * top N faces, so it succeeds on 7 − N or higher: "2-in-6" is "Succeeds on a 5+"); a value written "5+" on a named
- * die. Null for any other kind: a percentage, a value in words, a die the glyph can't draw, a target the die can't
- * reach. Those keep today's top line (⚑ 13 of the plan: the words for a low roll or a percentage are not ruled).
+ * How a skill's value is rolled on one die, and on which (tfs-1), read as `skillOdds` reads it: a skill rolled
+ * `equal-or-over` its number on a die the glyph draws; a chance "N in M" on its low faces ("2-in-6" is "Succeeds on
+ * 1–2", #1891); a value written "5+" on a named die. Null for any other kind: a percentage, a value in words, a die the
+ * glyph can't draw, a target the die can't reach. Those keep their words (⚑ 13 of the plan: a percentage's are not ruled).
  */
 export function skillRoll(value: Value | undefined, die: unknown, rollMode?: unknown): SkillRoll | null {
   const sides = rollDie(die);
   const on = (target: number, of: RollSides | null): SkillRoll | null => (of !== null && Number.isInteger(target) && target >= 1 && target <= of ? { target, sides: of } : null);
   if (rollMode === 'equal-or-over' && typeof value === 'number') return on(value, sides);
-  // A d6 skill is decided by skillOdds' own test (plainSides: "d6" or "D6", trimmed), so the row's "2-in-6" and the
-  // pop-up's "Succeeds on a 5+" never disagree.
-  const inSix = typeof value === 'string' ? /^(\d+)\s*-?in-?\s*6$/i.exec(value) : null;
-  const d6 = plainSides(die) === 6 && typeof value === 'number' ? value : inSix ? Number(inSix[1]) : null;
-  if (d6 !== null) return d6 >= 1 && d6 <= 6 ? on(7 - d6, 6) : null;
+  // Decided by skillOdds' own test (chanceInN), so the row's "2-in-6" and the pop-up's "Succeeds on 1–2" never disagree.
+  const inN = chanceInN(value, die);
+  const inNDie = inN && rollDie(`d${inN.sides}`);
+  if (inN) return inNDie ? { hits: inN.hits, sides: inNDie } : null;
   const plus = typeof value === 'string' ? /^(\d+)\+$/.exec(value.trim()) : null;
   return plus ? on(Number(plus[1]), sides) : null;
 }
@@ -229,7 +228,7 @@ function skillScale(id: string, klass: Record<string, unknown> | null, rulesSets
   return { die: def.die ?? classScale.die, rollMode: def.rollMode ?? classScale.rollMode };
 }
 
-/** A character's skill, rolled the target or higher on one die, for its pop-up (tfs-1); null for any other kind. */
+/** How a character's skill is rolled on one die, for its pop-up (tfs-1); null for any other kind. */
 export function skillRollOf(id: string, input: Explaining, rulesSets: readonly Record<string, unknown>[]): SkillRoll | null {
   const { die, rollMode } = skillScale(id, input.klass, rulesSets);
   return skillRoll(input.filled[`skills.${id}`], die, rollMode);
@@ -237,12 +236,12 @@ export function skillRollOf(id: string, input: Explaining, rulesSets: readonly R
 
 /**
  * A skill's top line in words (tfs-1): "Succeeds on a 5+, roll 1d6" for a skill rolled the target or higher on one
- * die; any other kind keeps today's words, its odds both ways ("Succeeds on 35 or less on d100, 35 in 100"), or the
+ * die, "Succeeds on 1–2, roll 1d6" for "2-in-6" (#1891); any other kind keeps its words, its odds both ways ("Succeeds on 35 or less on d100, 35 in 100"), or the
  * value as the setting gives it. No "+N": nothing in a pack adds a number to a skill's roll yet, and a better target
  * from a class or a kindred is already inside the "5+" (tfs-1).
  */
 export function skillTop(skill: { shown: string; odds: string | null }, roll: SkillRoll | null): string {
-  return roll ? `Succeeds on a ${roll.target}+, roll 1d${roll.sides}` : (skill.odds ?? `${skill.shown}, as your setting gives it.`);
+  return roll ? `Succeeds on ${succeedsOn(roll)}, roll 1d${roll.sides}` : (skill.odds ?? `${skill.shown}, as your setting gives it.`);
 }
 
 /**

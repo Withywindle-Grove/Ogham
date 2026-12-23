@@ -6,13 +6,16 @@
 //   - Phone: the sheet from the foot, one step at a time: the headings, then the page with Back.
 //   - With several packs the setting's headings come first; the line under a page says whose it is.
 //   - A section the pack keeps for the GM never reaches a player; the GM reads it with "Only you" (hard rule 5).
+//   - A rule with actions has the party's figures over its words, for the GM alone (97-G69; PartyFigures.tsx, #1744).
 //   - With no part marked it says so; so it does while the rules load, and when they cannot be loaded.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { adventuringChapter } from '../modules/library/gearRules.ts';
+import { adventuringChapter, type ChapterSection } from '../modules/library/gearRules.ts';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { GmMark } from '../ui/GmLine.tsx';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
+import { PartyFigures, usePartyRead, type PartyMemberShown } from './PartyFigures.tsx';
 import { chapterFor, RuleEntries, sourceWords, type ChapterSetting } from './RuleChapter.tsx';
 import { CREATION_SPLIT, useMedia } from './useWide.ts';
 import './RuleReader.css';
@@ -20,9 +23,12 @@ import './RuleReader.css';
 /** Where the sheet comes up from the foot (Dialog's SHEET_PHONE): one step at a time. */
 const ONE_STEP = `not all and ${CREATION_SPLIT}`;
 
-/** The reader on a campaign's own setting rules, which the page has read already, so it opens at once. */
-export function CampaignRuleReader({ db, userId, campaignId, gm, onClose }: { db: Db; userId: string; campaignId: string; gm: boolean; onClose: () => void }) {
-  const [setting, setSetting] = useState<ChapterSetting | null>();
+/**
+ * The reader on a campaign's own setting rules, which the page has read already, so it opens at once. `party`: whose
+ * figures stand over a rule; read and drawn for the GM alone (pts-4).
+ */
+export function CampaignRuleReader({ db, userId, campaignId, gm, party, onClose }: { db: Db; userId: string; campaignId: string; gm: boolean; party?: readonly PartyMemberShown[]; onClose: () => void }) {
+  const [setting, setSetting] = useState<CampaignSetting | null>();
   const epoch = useRulesEpoch(campaignId);
   useEffect(() => {
     let current = true;
@@ -31,11 +37,14 @@ export function CampaignRuleReader({ db, userId, campaignId, gm, onClose }: { db
       current = false;
     };
   }, [db, userId, campaignId, epoch]);
-  return <RuleReader setting={setting} gm={gm} onClose={onClose} />;
+  const read = usePartyRead(db, campaignId, setting, gm ? party : undefined);
+  const figures = (section: ChapterSection, stacked: boolean) =>
+    read && setting && section.actions && <PartyFigures db={db} campaignId={campaignId} party={read} actions={section.actions} rulesSets={setting.rulesSets} stacked={stacked} />;
+  return <RuleReader setting={setting} gm={gm} figures={figures} onClose={onClose} />;
 }
 
-/** `setting` is undefined while it loads, null when it could not be loaded. */
-export function RuleReader({ setting, gm, onClose }: { setting: ChapterSetting | null | undefined; gm: boolean; onClose: () => void }) {
+/** `setting` is undefined while it loads, null when it could not be loaded. `figures` stand over a rule's words. */
+export function RuleReader({ setting, gm, figures, onClose }: { setting: ChapterSetting | null | undefined; gm: boolean; figures?: (section: ChapterSection, stacked: boolean) => ReactNode; onClose: () => void }) {
   const all = useMemo(
     () => (setting ? chapterFor(adventuringChapter, setting, gm) : []).flatMap((pack) => pack.sections.map((section) => ({ pack, section, key: `${pack.packId}:${section.key}` }))),
     [setting, gm],
@@ -87,6 +96,7 @@ export function RuleReader({ setting, gm, onClose }: { setting: ChapterSetting |
             )}
             {setting && shown && (
               <article className="rule-reader__page" aria-label={shown.section.title}>
+                {figures?.(shown.section, oneStep)}
                 <RuleEntries setting={setting} packId={shown.pack.packId} section={shown.section} />
                 <p className="auth__meta rule-reader__source">{sourceWords(shown.section, shown.pack.name, shown.section.chapter)}</p>
               </article>

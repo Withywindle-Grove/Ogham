@@ -121,6 +121,7 @@ const bottomProps = (over: Partial<GmBottomTilesProps> = {}): GmBottomTilesProps
   db: createFakeDb().db,
   user: { id: 'gm', roles: {} } as CurrentUser,
   campaignId: 'camp',
+  party: [],
   onRegion: vi.fn(),
   accent: true,
   step: 'Next turn',

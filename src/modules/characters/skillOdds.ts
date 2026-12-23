@@ -4,16 +4,18 @@ import { percent } from '../library/percent.ts';
 import { facesOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import type { Filled } from '../library/fills.ts';
 import { rollDie, type RollSides } from '../library/rolls.ts';
-import { plainSides } from '../library/skillChance.ts';
+import { chanceInN, lowFaces, plainSides, type SkillChance } from '../library/skillChance.ts';
 
 type Value = Filled[string];
 
-const orList = (faces: number[]) => (faces.length === 1 ? String(faces[0]) : `${faces.slice(0, -1).join(', ')} or ${faces[faces.length - 1]}`);
+/** A chance "N in M" in words, by its low faces (#1891): "Succeeds on 1–2, 2 in 6". A penalty can leave no face. */
+export const lowOdds = ({ hits, sides }: SkillChance) => `${hits === 0 ? 'No face succeeds' : `Succeeds on ${lowFaces(hits)}`}, ${hits} in ${sides}`;
 
 /**
  * A skill value in the pack's style, and its odds both ways (CS-5a; sr-2): a skill rolled `equal-or-over` as its
  * target ("5+", 07), any other skill on a plain die as "1-in-N" ("2-in-6", "1-in-8"; #526), a percentage die ("%",
- * "d%", "d% (…)", "d100") as "87%", a value the pack writes in words ("1-2") as it is. Only a d6 skill has its odds in words.
+ * "d%", "d% (…)", "d100") as "87%", a value the pack writes in words ("1-2") as it is. "N-in-M" succeeds on the low
+ * faces, whatever the die (#1891).
  */
 export function skillOdds(value: Value, die: unknown, rollMode?: unknown): { shown: string; odds: string | null } {
   const dieText = typeof die === 'string' ? die.trim() : '';
@@ -22,14 +24,9 @@ export function skillOdds(value: Value, die: unknown, rollMode?: unknown): { sho
     const chance = sides === 6 && value >= 1 && value <= 6 ? `, ${7 - value} in 6` : '';
     return { shown: `${value}+`, odds: `Succeeds on ${value} or more${chance}` };
   }
-  const inSix = typeof value === 'string' ? /^(\d+)\s*-?in-?\s*6$/i.exec(value) : null;
-  const d6 = sides === 6 && typeof value === 'number' ? value : inSix ? Number(inSix[1]) : null;
-  if (d6 !== null && d6 >= 1 && d6 <= 6) {
-    const faces = Array.from({ length: d6 }, (_, i) => 7 - d6 + i);
-    return { shown: `${d6}-in-6`, odds: `Succeeds on ${orList(faces)}, ${d6} in 6` };
-  }
-  // Any other plain die, read as the d6 is (ruled 2026-12-03, #526): "1-in-8", "2-in-10"; a d100 stays a percentage.
-  if (sides !== null && sides !== 100 && typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= sides) return { shown: `${value}-in-${sides}`, odds: null };
+  // Any plain die alike (ruled 2026-12-03, #526): "2-in-6", "1-in-8"; a d100 stays a percentage.
+  const inN = chanceInN(value, die);
+  if (inN) return { shown: `${inN.hits}-in-${inN.sides}`, odds: lowOdds(inN) };
   const chance = (/^d?%/i.test(dieText) || sides === 100) && typeof value === 'number' ? value : typeof value === 'string' && /^\d+%$/.test(value) ? Number(value.slice(0, -1)) : null;
   if (chance !== null) return { shown: percent(chance), odds: `Succeeds on ${chance} or less on d100, ${chance} in 100` };
   const plus = typeof value === 'string' ? /^(\d+)\+$/.exec(value) : null;

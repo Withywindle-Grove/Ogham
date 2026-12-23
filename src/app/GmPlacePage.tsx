@@ -845,6 +845,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       db={db}
       user={user}
       campaignId={campaign.id}
+      party={callerNow.people}
       onRegion={openRegion}
       accent={moveOnAccent}
       step={between ? null : (strip?.step ?? null)}
