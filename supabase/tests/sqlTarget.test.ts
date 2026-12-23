@@ -5,6 +5,7 @@
 //   3. With a local Supabase and a database address off this computer, they stop, so a local run never reaches a
 //      hosted database.
 //   4. With the test project, they use its own database address, and never the main project's.
+//   5. In a cloud thread they never use the test project: only a database on that machine.
 import { describe, expect, it } from 'vitest';
 import { sqlTarget } from './sqlTarget.ts';
 import { MAIN_PROJECT_REF } from './testProject.ts';
@@ -28,7 +29,13 @@ describe('sqlTarget', () => {
 
   it("uses the test project's own database address, never the main project's (purpose 4)", () => {
     const db = 'postgresql://postgres.inventedref:pw@aws-0-invented.pooler.supabase.com:5432/postgres';
-    expect(sqlTarget({ VITE_SUPABASE_URL: 'https://inventedref.supabase.co', SUPABASE_TEST_DB_URL: db })).toEqual(['--db-url', db]);
+    expect(sqlTarget({ VITE_SUPABASE_URL: 'https://inventedref.supabase.co', SUPABASE_TEST_DB_URL: db }, false)).toEqual(['--db-url', db]);
     expect(() => sqlTarget({ VITE_SUPABASE_URL: `https://${MAIN_PROJECT_REF}.supabase.co`, SUPABASE_TEST_DB_URL: db })).toThrow(/main project/);
+  });
+
+  it('stops on the test project in a cloud thread, and still takes a local database there (purpose 5)', () => {
+    const db = 'postgresql://postgres.inventedref:pw@aws-0-invented.pooler.supabase.com:5432/postgres';
+    expect(() => sqlTarget({ VITE_SUPABASE_URL: 'https://inventedref.supabase.co', SUPABASE_TEST_DB_URL: db }, true)).toThrow(/cloud thread/);
+    expect(sqlTarget({ VITE_SUPABASE_URL: LOCAL_API, SUPABASE_TEST_DB_URL: '' }, true)).toEqual(['--local']);
   });
 });
