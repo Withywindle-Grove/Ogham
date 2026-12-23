@@ -9,6 +9,7 @@
 //   4. What is no repeat still applies: a request with no id, another person's under the same id, another part of the
 //      same request, and a request tried again after a refusal.
 //   5. Nobody signed in can read or write the list of requests seen.
+//   6. A line of party XP whose words are only blanks (a no-break space, a tab) is refused as one with no words.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -58,7 +59,7 @@ async function sendTwiceAtOnce(heldRow: string, send: () => PromiseLike<{ data: 
 }
 
 describe('1. two overlapping copies of one line of party XP', () => {
-  it.fails('make one line, and both answer with it', async () => {
+  it('make one line, and both answer with it', async () => {
     const what = 'The Sedge Ford held';
     const requestId = crypto.randomUUID();
     const answers = await sendTwiceAtOnce(`public.campaigns where id = '${world.campaignId}'`, () => addXp(tagged(world.gm, 'party.addXp', requestId), what));
@@ -69,7 +70,7 @@ describe('1. two overlapping copies of one line of party XP', () => {
 });
 
 describe('2. two overlapping copies of one new campaign', () => {
-  it.fails('make one campaign, and both answer with it', async () => {
+  it('make one campaign, and both answer with it', async () => {
     const name = `The Twice-Sent Fen ${crypto.randomUUID()}`;
     const requestId = crypto.randomUUID();
     const answers = await sendTwiceAtOnce(`public.profiles where id = '${world.outsider.id}'`, () =>
@@ -82,7 +83,7 @@ describe('2. two overlapping copies of one new campaign', () => {
 });
 
 describe('3. a new campaign sent again after the first was done', () => {
-  it.fails('gives back the first, with its one GM', async () => {
+  it('gives back the first, with its one GM', async () => {
     const name = `The Late Echo ${crypto.randomUUID()}`;
     const requestId = crypto.randomUUID();
     const send = () => tagged(world.outsider, 'campaign.create', requestId).rpc('create_campaign', { campaign_name: name });
@@ -127,7 +128,7 @@ describe('4. what is no repeat still applies', () => {
 });
 
 describe('5. the list of requests seen', () => {
-  it.fails('is closed to everyone signed in or not, with row-level security on', () => {
+  it('is closed to everyone signed in or not, with row-level security on', () => {
     const [row] = JSON.parse(
       runSql(
         sqlTarget(),
@@ -139,5 +140,13 @@ describe('5. the list of requests seen', () => {
       ),
     ) as { secured: boolean; policies: number; grants: number }[];
     expect(row).toEqual({ secured: true, policies: 0, grants: 0 });
+  });
+});
+
+describe('6. words that are only blanks the app trims', () => {
+  it('are refused as no words, and no line is made', async () => {
+    const blanks = '\u00a0\t\n';
+    expect((await addXp(world.gm.db, blanks)).error?.message).toBe('Say what the XP is for.');
+    expect(await linesCalled(blanks)).toEqual([]);
   });
 });

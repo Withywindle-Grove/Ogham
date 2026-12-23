@@ -1191,6 +1191,9 @@ export function createFakeDb(): FakeWorld {
     return id;
   }
 
+  /** The campaign each new-campaign request made, by its person, request id and part. */
+  const campaignRequests = new Map<string, string>();
+
   function addCampaign(name: string, gmId: string): string {
     const id = newId('campaign');
     tables.campaigns.push({ id, name, sigil_asset_id: null, out_day: false, active_night: false });
@@ -4765,6 +4768,7 @@ export function createFakeDb(): FakeWorld {
     },
     // Like public.add_party_xp (LU2, …_lu2_824_party_xp.sql): one line of party XP, the GM's alone; a treasure counted
     // once (the unique index on a standing treasure line's from_kind and from_ref).
+    // mirrors: public.add_party_xp from 20261225080000_db_1607_requests_seen.sql
     add_party_xp: ({ campaign, source, amount, what, from_kind, from_ref }, tag) => {
       const made = madeBy('party_xp_lines', tag);
       if (made) return copy(tables.party_xp_lines.find((l) => l.id === made.target_id));
@@ -6327,7 +6331,7 @@ export function createFakeDb(): FakeWorld {
       return { data: pot.id, error: null };
     },
   };
-  const rpcs: Record<string, (args: Row) => Result> = {
+  const rpcs: Record<string, (args: Row, tag?: Tag) => Result> = {
     ...companyRpcs,
     ...ruleRpcs,
     // Like the database (ruled 2026-10-29, A4): the GM gets every exception; a player only those for player-facing
@@ -6410,12 +6414,20 @@ export function createFakeDb(): FakeWorld {
         error: null,
       };
     },
-    create_campaign: ({ campaign_name }) => {
+    // mirrors: public.create_campaign from 20261225080000_db_1607_requests_seen.sql
+    create_campaign: ({ campaign_name }, tag) => {
       const name = String(campaign_name).trim();
       const user = me();
       if (!user) return { data: null, error: { message: 'Sign in first.', code: '42501' } };
+      // The same request sent again gives back the campaign it made (#1607). The stand-in logs no line for a new
+      // campaign, so it keeps the request itself.
+      const request = tag?.requestId && tag.part !== undefined ? `${user}:${tag.requestId}:${tag.part}` : null;
+      const made = request ? campaignRequests.get(request) : undefined;
+      if (made) return { data: made, error: null };
       if (!name) return { data: null, error: { message: 'Give the campaign a name.' } };
-      return { data: addCampaign(name, user), error: null };
+      const id = addCampaign(name, user);
+      if (request) campaignRequests.set(request, id);
+      return { data: id, error: null };
     },
     peek_invite: ({ invite_code }) => {
       const user = me();
@@ -7369,7 +7381,7 @@ export function createFakeDb(): FakeWorld {
             if (name in campRpcs) return campRpcs[name]!(args, readTag(headers));
             if (name in statusRpcs) return statusRpcs[name]!(args, readTag(headers));
             if (name in purseRpcs) return purseRpcs[name]!(args, readTag(headers));
-            return rpcs[name]?.(args) ?? { data: null, error: { message: `No fake for ${name}` } };
+            return rpcs[name]?.(args, readTag(headers)) ?? { data: null, error: { message: `No fake for ${name}` } };
           };
           return Promise.resolve().then(run).then(onDone, onFail);
         },
