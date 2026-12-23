@@ -1,7 +1,7 @@
 ---
 status: written 2026-12-22 by `/to-spec`, typed by Francis (20:56 UTC). Sitting B, 2026-12-22 21:03 to 21:15 UTC: Francis answered questions 1 to 4; the test seams (question 5) are Claude's reading. Tickets filed 2026-12-22
 loop: the Player tab
-rulings: `docs/design/rulings/player-tab-2026-12-22.md` (ptb-1 to ptb-27). Read with it: gms-1 to gms-5 (`scene-gm-status-2026-12-22.md`), ps-2a and ps-5, lu-1, lu-13 to lu-15 and lu-20, #1737 ("Yes, the GM approves", 2026-12-22)
+rulings: `docs/design/rulings/player-tab-2026-12-22.md` (ptb-1 to ptb-27; ptb-28: `docs/09-new/claude-project-thread-683r3t.md`). Read with it: gms-1 to gms-5 (`scene-gm-status-2026-12-22.md`), ps-2a and ps-5, lu-1, lu-13 to lu-15 and lu-20, #1737 ("Yes, the GM approves", 2026-12-22)
 intent: none of its own; the sitting opened on Francis's words of 2026-12-22 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/player-tab-design/`)
 mockups: `docs/design/mockups/december/99-player-tab-sitting-a.html` (page 99). Francis approved the tablet frames on 2026-12-22 from 18:02 to 20:47 UTC, and the other sizes at 20:39 UTC. He approved 99-P35 at 21:15 UTC. 99-Q20 and Q21 are by Claude. 99-P2, P10 and P11 were shown and have no yes of their own
 migrations: five, PM1 to PM5 below. Each is built and tested on the PC (Home One)
@@ -186,7 +186,7 @@ A player who casts spells must scroll to find them, because the six scores take 
   | Row | Buttons |
   |---|---|
   | Weapon in hand | Put away, Give, Drop |
-  | Item | Give, Drop. Its own button (Drink, Use a charge) stands at the right of the line under the name, beside what is left, as in 100-P26 (ptb-28; it replaces the place drawn in 99-P21 and 99-Q11) |
+  | Item | Give, Drop. Its own button (Drink, Use a charge) stands at the right of the line under the name, beside what is left, plain as there, as in 100-P26 and 100-Q26 (ptb-28; it replaces the place drawn in 99-P21 and 99-Q11) |
   | Spell, ability | Its own button alone |
 
 - Its own button does the act and closes the pop-up. No weight, value or slot (tfh-1). "Put in" stays in the Pack.
