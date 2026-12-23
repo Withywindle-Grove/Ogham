@@ -88,6 +88,8 @@ export interface BigMapLevels {
   links: LevelLink[];
   /** Every hidden way of the pack, with its door point (`hiddenWays`): sent with the ties (map.sendDoors). */
   hiddenWays: Record<string, unknown>;
+  /** The pack's shape, read before the pack itself (`loadDoorShape`): sent with the ties too. */
+  shape: string | null;
   /** The lock or the stuck mark that the pack gives a way, by its id: what a door is until the GM changes it. */
   packDoors: ReadonlyMap<string, PackDoor>;
 }
@@ -120,13 +122,18 @@ export function readGridRow(row: unknown): LevelGridRow | null {
   };
 }
 
-/**
- * The levels around a pack place: the levels (places with a `vtt` block) that share the place's level's parent, in the
- * pack's order (`inLevelOrder`). Null when it couldn't be read; 'none' when the place is on no level.
- */
-export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }): Promise<BigMapLevels | 'none' | null> {
-  if (!place.pack) return 'none';
-  const { packId } = place.pack;
+/** What a pack says of its ways and places, in one short text (`public.door_shape`, #1955): it changes with each part that
+ *  doors are worked out from. Null for a pack that no place of the campaign is from; undefined when it can't be read. */
+export async function loadDoorShape(db: Db, campaignId: string, packId: string): Promise<string | null | undefined> {
+  const { data, error } = await db.rpc('door_shape', { campaign: campaignId, pack: packId });
+  return error ? undefined : (data ?? null);
+}
+
+/** What `loadBigMapLevels` reads of a pack, the same for every dungeon in it. Null when it couldn't be read. */
+export async function loadDungeonPack(db: Db, campaignId: string, packId: string) {
+  // First and alone (hard rule 5): read beside the pack, an update between the two would pass unseen.
+  const shape = await loadDoorShape(db, campaignId, packId);
+  if (shape === undefined) return null;
   const routeRead = readEntries(db, { packIds: [packId], kinds: ['route'], fields: [...ROUTE_FIELDS, 'locked', 'stuck', 'replaces'], hidden: true }).then(rowsOf);
   const [locations, wholeRoutes, openRoutes, reveals, versions] = await Promise.all([
     readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'key', 'order', 'type', 'arrivalId', 'replaces'], hidden: true }).then(rowsOf),
@@ -136,6 +143,20 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     loadFormatVersions(db, [packId]),
   ]);
   if (!locations || !wholeRoutes || !openRoutes || !reveals || !versions) return null;
+  return { packId, shape, locations, wholeRoutes, openRoutes, reveals, versions };
+}
+export type DungeonPack = NonNullable<Awaited<ReturnType<typeof loadDungeonPack>>>;
+
+/**
+ * The levels around a pack place: the levels (places with a `vtt` block) that share the place's level's parent, in the
+ * pack's order (`inLevelOrder`). Null when it couldn't be read; 'none' when the place is on no level.
+ * `kept`: its pack, read already for another dungeon of it.
+ */
+export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }, kept?: DungeonPack): Promise<BigMapLevels | 'none' | null> {
+  if (!place.pack) return 'none';
+  const pack = kept ?? (await loadDungeonPack(db, campaignId, place.pack.packId));
+  if (!pack) return null;
+  const { packId, shape, locations, wholeRoutes, openRoutes, reveals, versions } = pack;
   const now = idNow(locations);
   const entryId = now(place.pack.entryId) ?? '';
   const routes = keptAsHidden(wholeRoutes, openRoutes).map((route) => withEndsNow(route, now));
@@ -193,7 +214,7 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
       return route && (route.locked || route.stuck) ? [[route.id, { locked: route.locked, stuck: route.stuck }]] : [];
     }),
   );
-  return { packId, entryId, dungeon: area?.name ?? '', links, packDoors, hiddenWays: hiddenWays(routes), levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
+  return { packId, entryId, dungeon: area?.name ?? '', links, packDoors, hiddenWays: hiddenWays(routes), shape, levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
 }
 
 /** A way to take from a square (DM7; 82-5): the far level, the square there, and whether it goes up or down. */

@@ -10,7 +10,7 @@
 // pass through it. Exits of plain text name no place, so the app can't place them.
 //
 // A link counts as a way out only when it is shown to players (the lead, 2026-11-14): when the players' Scene would
-// send it, by public.campaign_ways_on's test (20261226000150_ways_2025_one_hidden_rule.sql): it is `plainlyOpen` (or it
+// send it, by public.campaign_ways_on's test (20261226020450_doors_1955_updates_and_own_states.sql): the pack doesn't hide it (`packHidesWay`; or it
 // waits for the GM, `onlyAfter`, and the GM has opened it: #805's ⚑ 1, ruled A, 9 Dec 2026; or the GM has shown it), and
 // something of the place the group is at has been shown to it (mc-28b). A link that isn't shown still
 // counts as known (it can make the answer NOT, never AT) and is never named in `leadsTo`, so nothing here names or
@@ -21,7 +21,7 @@ import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { obstacleOf, readBarrier, readRoute } from '../library/routes.ts';
 import { openRoutes, waysFrom, type WayFromHere } from './moveOnWays.ts';
-import { plainlyOpen } from './packWays.ts';
+import { packHidesWay } from './packWays.ts';
 import { loadPlaceChain, wayOutHere, type ChainEntry } from './placeRules.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 import { isArea } from './placeTree.ts';
@@ -135,10 +135,10 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
   const farIds = [...new Set([...(here[0] ? exitsOf(here[0].data).to : []), ...ways.map((w) => w.farEnd)])];
   const [hereShown, ...farChains] = await Promise.all([shownToGroup(db, campaignId, String(first.place_id), Number(first.group_number)), ...farIds.map((id) => loadPlaceChain(db, packId, id, oldIdsReads))]);
   if (hereShown === null || farChains.some((c) => c === null)) return null;
-  // campaign_ways_on's test: something of here shown to the group, and the link plainly open (`plainlyOpen`), or the
+  // campaign_ways_on's test: something of here shown to the group, and the pack doesn't hide the link (`packHidesWay`), or the
   // link waits for the GM (`onlyAfter`) and is opened (#805's ⚑ 1, ruled A): `ways` holds no closed one (openRoutes);
   // or the GM has shown the hidden link in this campaign (DT3, way.reveal).
-  const plainlyShown = new Set(whole.filter((r) => plainlyOpen(r.data) || isRecord(r.data.onlyAfter) || reveals.has(r.packEntryId)).map((r) => r.packEntryId));
+  const plainlyShown = new Set(whole.filter((r) => !packHidesWay(r.data) || isRecord(r.data.onlyAfter) || reveals.has(r.packEntryId)).map((r) => r.packEntryId));
   const shownRoutes = hereShown ? new Set(ways.map((w) => w.route.id).filter((id) => plainlyShown.has(id))) : new Set<string>();
   return wayOutOf(here, ways, new Map(farIds.map((id, i) => [id, farChains[i] as ChainEntry[]])), shownRoutes);
 }
