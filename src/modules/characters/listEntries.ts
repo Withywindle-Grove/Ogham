@@ -18,6 +18,7 @@ import type { AbilityRoll } from '../library/abilityRoll.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../library/stack.ts';
 import { countsHeading, type CountsContext } from './countsLine.ts';
 import { savesOf } from './play.ts';
+import { tablesOf } from '../expedition/placeRules.ts';
 import { readSpread, spreadPageBlocks } from '../library/spread.ts';
 import type { RuleBlock } from '../library/ruleText.ts';
 
@@ -110,9 +111,10 @@ const sourceOf = (ctx: EntryContext, entry: ListedEntry) => packAndPage(ctx.pack
 /** An entry's spread to open as pages (FX2-11a), or nothing: its after-level text is not shown without one (B5). */
 const spreadOf = (ctx: EntryContext, entry: ListedEntry): Pick<ValueEntry, 'spread'> => {
   const spread = readSpread(entry.data);
-  if (!spread) return {};
+  const blocks = spread ? spreadPageBlocks(spread, tablesOf(ctx.all, entry.packId ?? null)) : [];
+  if (!spread || blocks.length === 0) return {};
   const source = spread.sources.length > 0 ? packAndPage(ctx.packName(entry.packId), spread.sources.join('; '), ctx.packTitles?.(entry.packId)) : sourceOf(ctx, entry);
-  return { spread: { blocks: spreadPageBlocks(spread), source, packId: entry.packId ?? null } };
+  return { spread: { blocks, source, packId: entry.packId ?? null } };
 };
 
 // A renamed entry's old id (a character's stored kindred or class) finds the entry now (`entryByRef`, #315).

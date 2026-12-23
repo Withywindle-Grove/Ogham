@@ -140,23 +140,23 @@ async function bogFolkInCreation() {
 }
 
 describe('a table a class’s or kindred’s spread names by id (#2093)', () => {
-  it.fails('draws where it stands in the class’s pages, from the Player tab’s Details', async () => {
+  it('draws where it stands in the class’s pages, from the Player tab’s Details', async () => {
     const blocks = blocksOf(await wardenInDetails());
     const before = blocks.indexOf('A warden never walks without a lamp.');
     expect(before).toBeGreaterThan(-1);
     expect(blocks.slice(before, before + 3)).toEqual(['A warden never walks without a lamp.', LAMPS, 'The lamp is theirs for life.']);
   });
 
-  it.fails('draws inside the box that names it', async () => {
+  it('draws inside the box that names it', async () => {
     expect(blocksOf(await wardenInDetails())).toContain(KEEPSAKES);
   });
 
-  it.fails('draws in the after-level text, under its heading', async () => {
+  it('draws in the after-level text, under its heading', async () => {
     const blocks = blocksOf(await wardenInDetails());
     expect(blocks.slice(blocks.indexOf('After reaching level 8'))).toEqual(['After reaching level 8', 'Folk come to live under the light.', FOLLOWERS]);
   });
 
-  it.fails('draws in creation’s entry, the kindred’s and the class’s', async () => {
+  it('draws in creation’s entry, the kindred’s and the class’s', async () => {
     const { user, entry } = await bogFolkInCreation();
     expect(blocksOf(entry)).toEqual(['The Bog folk live on stilts.', NAMES, 'They never learned to fear the water.']);
     await user.click(within(entry).getByRole('button', { name: /^Pick/ }));
@@ -167,7 +167,7 @@ describe('a table a class’s or kindred’s spread names by id (#2093)', () => 
     expect(blocks).toContain(FOLLOWERS);
   });
 
-  it.fails('draws nothing for a GM-only table or an id naming none, not even an empty box', async () => {
+  it('draws nothing for a GM-only table or an id naming none, not even an empty box', async () => {
     const warden = await wardenInDetails();
     // The words are there, and nothing between them stands for a table left out.
     expect(blocksOf(warden).slice(1)).toEqual(['A warden never walks without a lamp.', LAMPS, 'The lamp is theirs for life.', KEEPSAKES, 'After reaching level 8', 'Folk come to live under the light.', FOLLOWERS]);
