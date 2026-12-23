@@ -152,7 +152,7 @@ export function KnowledgeSheet({
 
 /**
  * The GM's eyes on a place's Knowledge (p4s-2): the campaign's shares, read while the sheet is open and again after each
- * change or log line; a tap shares the section with the group whose page it is (or takes it back) at once, with Undo.
+ * change or log line; a tap shares the section with everyone in the campaign (or takes it back) at once, with Undo.
  * A section of the Area (sf-13) is shared under the Area's own entry, one share wherever the GM stands; its reach, the
  * whole Area, is said before and after by the Area's name (sf-21; fxl-3: at a room on a floor too, where the place's
  * own sections name the floor). Where `blocked` says so for a part (reading ahead, B2), `explain` is

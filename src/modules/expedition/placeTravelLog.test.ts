@@ -132,13 +132,16 @@ describe('place lines no test read before LW7', () => {
     expect(say([event('placeRule.eye', row(true, {}))])).toBe('Priya opened a rule of a place to players.');
   });
 
-  // Purpose: a Knowledge section shared or taken back names its heading, the place and the party, also when it was shared
-  // on another group's page: a section is everyone's in the campaign (Francis, 2026-12-23).
+  // Purpose: a Knowledge section shared or taken back names its heading, the place and the players, also when it was shared
+  // on another group's page: a section is everyone's in the campaign (Francis, 2026-12-23). An older line keeps its words.
   it("a place's Knowledge section shared and taken back", () => {
     const row = (shared: boolean, extra: Record<string, unknown> = {}) => ({ targetTable: 'knowledge_shares', targetId: 'share-1', before: null, after: { shared, heading: ' Old tales ', place_name: 'The Moth Gallery', group_number: 1, ...extra } });
+    expect(say([event('placeKnowledge.share', row(true))])).toBe('Priya shared “Old tales” of The Moth Gallery’s knowledge with the players.');
+    expect(say([event('placeKnowledge.share', row(false, { group_number: 2 }))])).toBe('Priya took back “Old tales” of The Moth Gallery’s knowledge from the players.');
+    expect(say([event('placeKnowledge.share', row(true, { heading: '', place_name: '' }))])).toBe('Priya shared a section of a place’s knowledge with the players.');
+    // A line of before #1924 says the group its share was for, as it did when it was written.
     expect(say([event('placeKnowledge.eye', row(true))])).toBe('Priya shared “Old tales” of The Moth Gallery’s knowledge with the party.');
-    expect(say([event('placeKnowledge.eye', row(false, { group_number: 2 }))])).toBe('Priya took back “Old tales” of The Moth Gallery’s knowledge from the party.');
-    expect(say([event('placeKnowledge.eye', row(true, { heading: '', place_name: '' }))])).toBe('Priya shared a section of a place’s knowledge with the party.');
+    expect(say([event('placeKnowledge.eye', row(false, { group_number: 2 }))])).toBe('Priya took back “Old tales” of The Moth Gallery’s knowledge from Group 2.');
   });
 
   // Purpose: writing about a place names it, by its notes' line too.

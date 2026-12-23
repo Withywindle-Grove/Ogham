@@ -1,6 +1,6 @@
 // The eyes of the GM's Region sheet (rgs-2, Francis, 2026-12-22; #1742): what the players may read of the book's
 // Knowledge and rules, one eye for each heading.
-//   - A Knowledge section is shut until the GM opens it: shared with the group whose page it is (`placeKnowledge.eye`).
+//   - A Knowledge section is shut until the GM opens it: shared with everyone in the campaign (`placeKnowledge.share`).
 //   - A rule is open unless the GM shuts it, for the whole campaign (`placeRule.eye`, mc-51); one the book keeps for the
 //     GM can't be opened, and its tap says so.
 // A tap writes at once with no toast: the eye glows once, a second tap takes it back, and the log keeps the Undo (92-6).
@@ -19,7 +19,7 @@ import { useTapGlow } from './tapGlow.ts';
 
 /** One piece's eye. */
 export interface PieceEye {
-  /** What a screen reader says: "Shown to the party: What is here?"; the eye itself says on or off. */
+  /** What a screen reader says: "Shown to the players: What is here?"; the eye itself says on or off. */
   label: string;
   shown: boolean;
   /** The book keeps it for the GM (pf-12d): the crossed eye, whose tap says why. */
@@ -99,7 +99,7 @@ export function useRegionEyes({
       const shown = shareOf(shares, { ...at, oldIds: oldIdsOf(chain, owner) }) !== null;
       const id = `section/${owner.entryId}/${section.at}`;
       return {
-        label: `Shown to the party: ${section.heading || 'this section'}`,
+        label: `Shown to the players: ${section.heading || 'this section'}`,
         shown,
         gmOnly: false,
         glowClass: (className) => glowClass(className, id),
