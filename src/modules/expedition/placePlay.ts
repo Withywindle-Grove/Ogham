@@ -595,7 +595,7 @@ export function readLastShownPlaces(rows: readonly { current?: unknown; group_nu
   return new Map([...newest].map(([group, { name }]) => [group, name]));
 }
 
-/** A map or handout revealed to the reader (What we know, S4-4; the assets' reading rule decides who sees one). */
+/** A map or handout revealed to the reader (What we know, S4-4; public.shown_images decides who sees one). */
 export interface RevealedImage {
   id: string;
   name: string;
@@ -603,9 +603,12 @@ export interface RevealedImage {
   url: string | null;
 }
 
-/** The maps and handouts this reader may see (the assets' reading rule), with a link to each picture. */
-export async function loadRevealedImages(db: Db, campaignId: string): Promise<RevealedImage[]> {
-  const { data, error } = await db.from('assets').select('id, name, kind').eq('campaign_id', campaignId).in('kind', ['map', 'handout']).order('created_at', { ascending: true });
+/**
+ * The maps and handouts this reader may see (public.shown_images), each under its title as they may read it (#2037), with
+ * a link to its picture. `asPlayer`: as that player sees them, in the GM's view as the player.
+ */
+export async function loadRevealedImages(db: Db, campaignId: string, asPlayer?: string): Promise<RevealedImage[]> {
+  const { data, error } = await db.rpc('shown_images', readsAs(campaignId, asPlayer));
   if (error || !data) return [];
   const links = await fileLinks(
     db,

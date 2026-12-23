@@ -14,9 +14,10 @@
 // mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql
 // mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
 // A trap's answer is told only to the group that was shown its row (#1668), caught by src/testing/scenarios/trapTold.scenario.ts.
-// mirrors: private.trap_revealed from 20261224020000_m1b_1668_trap_told.sql
+// mirrors: private.trap_revealed from 20261226010315_scene_2070_trap_answer_name.sql
 // mirrors: private.trap_row_shown from 20261224020000_m1b_1668_trap_told.sql
-// mirrors: private.keep_trap_row from 20261224020000_m1b_1668_trap_told.sql
+// mirrors: private.keep_trap_row from 20261226010315_scene_2070_trap_answer_name.sql
+// mirrors: private.trap_answer_name from 20261226010315_scene_2070_trap_answer_name.sql
 // A spring's line waits for its row the same way (#1796), by a policy of its own: "events: a sprung trap waits for its row",
 // caught by src/testing/scenarios/trapAlert.scenario.ts.
 // mirrors: private.trap_line_told from 20261226010000_m12_1796_trap_state.sql
@@ -54,6 +55,20 @@ function trapPlace(tables: Pick<EventReadTables, 'places' | 'group_places'>, cam
 
 /** A trap as the trap card names it: its hazard's name, then the place's map key where it has one. */
 const trapTitle = (name: string, place: Row) => (trim(place.pack_key) ? `${name} in ${trim(place.pack_key)}` : name);
+/** Whether an answer's name is this trap's: as the trap card names it, or without the number (#2070). */
+const isNamed = (answer: unknown, name: string, place: Row) => [name, trapTitle(name, place)].includes(trim(answer));
+
+/**
+ * Like private.trap_answer_name (#2070): the name a trap's answer is recorded under, without the place's number where
+ * players may not read that number (`numberOf`, private.place_number).
+ */
+export function trapAnswerName(tables: EventReadTables, result: Row, numberOf: (place: Row) => string | null): unknown {
+  const key = String(result.check_key);
+  const place = key.startsWith('trap:') ? trapPlace(tables, result.campaign_id, key) : undefined;
+  const kept = place && trim(place.pack_key) !== '' && numberOf(place) === null ? ` in ${trim(place.pack_key)}` : null;
+  const name = trim(result.name);
+  return kept && name.endsWith(kept) && name.length > kept.length ? name.slice(0, -kept.length).trim() : result.name;
+}
 
 /**
  * Like private.keep_trap_row (#1668): when a trap's answer is recorded, the `row` its hazard has in the pack now, where
@@ -67,7 +82,7 @@ export function keepTrapRow(tables: EventReadTables, result: Row): void {
   const nameOf = (hazard: Row) => trim(hazard.name) || trim(hazard.trigger) || trim(hazard.effect);
   const listed = data.hazards.filter((h): h is Row => typeof h === 'object' && h !== null && !Array.isArray(h) && nameOf(h) !== '');
   const hazard = listed.find((_, n) => key.split(':')[2] === `hazard-${n}`);
-  if (!hazard || trim(result.name) !== trapTitle(nameOf(hazard), place) || !/^[a-z0-9-]+$/.test(trim(hazard.row))) return;
+  if (!hazard || !isNamed(result.name, nameOf(hazard), place) ||!/^[a-z0-9-]+$/.test(trim(hazard.row))) return;
   tables.trap_answer_rows.push({ check_result_id: result.id, campaign_id: result.campaign_id, row_id: trim(hazard.row), created_at: result.created_at });
 }
 
@@ -95,7 +110,7 @@ function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trap
       const name = trim(p.gm_value);
       return (
         p.place_id === place.id && p.campaign_id === campaignId && p.kind === 'hazard' && !p.undone && name !== '' &&
-        trim(trapName) === trapTitle(name, place) &&
+        isNamed(trapName, name, place) &&
         tables.piece_shows.some((s) => s.piece_id === p.id && s.campaign_id === campaignId && !s.undone)
       );
     });

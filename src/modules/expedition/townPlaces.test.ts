@@ -21,6 +21,8 @@ function setup() {
     location('reed-market', { parentId: 'reedmouth', key: '3', playerView: { name: 'The Reed Market' } }),
     // Another town's place, listed here by mistake: nothing of it is read.
     location('far-mill', { parentId: 'saltford', key: '9' }),
+    // The chapel's own entry, which holds its number for everyone: a number with no entry behind it is not told (#2042).
+    location('lantern-chapel', { parentId: 'reedmouth', key: '1' }),
   );
   const entry = (name: string, kind = 'shop') => ({ name, kind, shown: true, open: true });
   fake.tables.places.push(

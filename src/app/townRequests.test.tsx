@@ -1276,6 +1276,8 @@ describe("a pack's shops in Ask for, by their map numbers (town-rest piece C)", 
       id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: playersName, pack_id: 'pack-fen', pack_entry_id: id, pack_type: 'location', pack_parent_id: 'quay-gate', pack_key: key,
       region_id: null, terrain_id: null, safety: null, town: {}, settlement: null,
     });
+    // Their own entries in the pack: a number with no entry behind it is not told (#2042).
+    for (const [id, key] of [['reed-market', '3'], ['net-loft', null], ['chapel', '1']]) world.tables.library_entries.push({ id: `loc-${id}`, pack_id: 'pack-fen', kind: 'location', pack_entry_id: id, name: id, data: { parentId: 'quay-gate', ...(key ? { key } : {}) } });
     world.tables.places.push(row('reed-market', 'Reed market', 'The Reed Market', '3'), row('net-loft', 'The Net Loft', '', null), row('chapel', 'The Lantern Chapel', '', '1'));
   }
 
