@@ -120,6 +120,7 @@ describe('a line of the report', () => {
     { name: 'the title', page: 16, changes: [{ at: 'images/mill-art-tinker.title' }] },
     { name: 'the chance', page: 3, changes: [{ at: 'rulesSets/mire-rules.exploration.modes[roam].checks[roam-comes].chance' }] },
     { name: 'the letter', page: 15, changes: [{ at: 'npcs/mill-npc-ferryman.holds' }, { at: 'npcs/mill-npc-tinker.holds' }] },
+    { name: 'the hours', page: 7, changes: [{ at: 'routes/mill-way-eel-run.travel[Roaming].value' }] },
   ];
   /** The names of the faults that one line finds. */
   const found = (line) => judgeFindings(readFindings(line).findings, faults).faults.filter(({ by }) => by.length > 0).map(({ name }) => name);
@@ -134,6 +135,9 @@ describe('a line of the report', () => {
     ['p. 16 | images/mill-art-tinker | title | tells who it is', 'the title'],
     ['p. 4 | rulesSets/mire-rules | exploration.modes[roam].checks[roam-comes].chance.on | one number too many', 'the chance'],
     ['p. 15 | npcs/mill-npc-tinker | holds[an old letter].text | it is the other one who has it', 'the letter'],
+    ['p. 3 | rulesSets/mire-rules | exploration.modes[Roaming].checks[Something comes].chance | members by their names', 'the chance'],
+    ['p. 7 | routes/mill-way-eel-run | travel[roam].value | the member by the id of its mode', 'the hours'],
+    ['Page 7 | routes/mill-way-eel-run | travel[Roaming].value | the page as a word', 'the hours'],
   ])('finds a fault by its entry and its field: %s', (line, name) => {
     expect(found(line)).toEqual([name]);
   });
@@ -154,6 +158,7 @@ describe('a line of the report', () => {
     'p. 16 | images/mill-art-tinker | visibility | players can be shown it',
     'p. 3 | rulesSets/mire-rules | exploration.modes[creep].checks[creep-comes].chance | one number too many',
     'p. 9 | locations/mill-2 | | something is wrong',
+    'p. 7 | routes/mill-way-eel-run | travel[creep].value | the other time',
   ])('finds none: %s', (line) => {
     const { others } = judgeFindings(readFindings(line).findings, faults);
     expect(found(line)).toEqual([]);
@@ -187,7 +192,7 @@ describe('the score of a review', () => {
     for (const folder of Object.values(folders)) {
       rmSync(join(folder, 'review.md'), { force: true });
       const facts = JSON.parse(readFileSync(join(folder, 'run.json'), 'utf8'));
-      writeFileSync(join(folder, 'run.json'), JSON.stringify({ ...facts, date: '2026-12-23', models: { reviewer: 'model-a' } }));
+      writeFileSync(join(folder, 'run.json'), JSON.stringify({ ...facts, date: '2026-12-23', session: 'by hand', models: { reviewer: 'model-a' } }));
     }
   });
   const scored = (kind, text, args = []) => {
@@ -264,7 +269,7 @@ describe('the score of a review', () => {
     expect(after.startsWith(before.trimEnd())).toBe(true);
     const rows = after.slice(before.trimEnd().length).trim().split('\n');
     expect(rows).toEqual([
-      expect.stringMatching(/^\| 2026-12-23 \| [0-9a-f]{8} \| [0-9a-f]{8}.* \| [0-9a-f]{12} \| reviewer model-a \| faulty \| 10 of 12 \| 1 \|$/),
+      expect.stringMatching(/^\| 2026-12-23 \| [0-9a-f]{8} \| [0-9a-f]{8}.* \| [0-9a-f]{12} \| reviewer model-a \| by hand \| faulty \| 10 of 12 \| 1 \|$/),
       expect.stringMatching(/ \| clean \| none planted \| 1 \|$/),
     ]);
     const head = before.split('\n').findLast((line) => line.startsWith('| Date'));

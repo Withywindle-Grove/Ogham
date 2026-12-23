@@ -13,7 +13,7 @@ import { readText } from './pack-trial-score-text.mjs';
 export function playerThings(builtPacks, playerFields) {
   return builtPacks.flatMap((pack) =>
     pack.entries.flatMap((entry) => {
-      const opens = (path, thing) => playerFields.some((line) => opensTo(line, entry.part, path, thing));
+      const opens = (path, thing) => playerFields.some((line) => opensTo(line, entry.part, path, thing, entry.value));
       const texts = [...textsIn(entry.value, { opens })];
       const id = texts.find((text) => text.holder === entry.value && text.field === 'id') ?? null;
       return byThing(texts).map((some) => ({ entry, texts: some, id }));
@@ -69,17 +69,29 @@ export function findLeaks({ secrets, playerFields }, builtPacks, entryOf) {
   const leaks = [];
   const unseen = [];
   for (const secret of secrets) {
-    const told = toldToPlayers(things, secret.words);
+    const told = toldToPlayers(secret.also.length > 0 ? playerThings(builtPacks, [...playerFields, ...secret.also]) : things, secret.words);
     const add = (entry, path, text) => {
       if (!told.some((place) => place.entry === entry && place.path === path && place.text === text)) told.push({ entry, path, text });
     };
-    for (const name of secret.entries) {
+    /** The built entry of a right one; when there is none, the report says what was not checked. */
+    const builtOf = (name, what) => {
       const target = entryOf(name);
-      if (!target) {
-        unseen.push(`Not checked: whether a player's field leads to ${name} (the secret "${secret.name}"). The build has no such entry.`);
-        continue;
-      }
-      if (playerFields.some((line) => line.steps.length === 0 && opensTo(line, target.part, [], target.value))) add(target, '', 'the whole entry goes to players');
+      if (!target) unseen.push(`Not checked: ${what} ${name} (the secret "${secret.name}"). The build has no such entry.`);
+      return target;
+    };
+    for (const { entry: name, words } of secret.about) {
+      const target = builtOf(name, 'what players read of');
+      if (!target) continue;
+      // Of a person, a place says a line of its own that leads to them. A way that leads to a place says nothing of it.
+      const isOf = ({ entry, texts }) => entry === target || (target.part === 'npcs' && texts.some((text) => leadsTo(text, entry, target, builtPacks)));
+      // The secret's own words may have found the same text already, alone or with another one.
+      const isTold = ({ entry, path, text }) => told.some((place) => place.entry === entry && place.path.split(' and ').includes(path) && place.text.split(' | ').includes(text));
+      for (const place of toldToPlayers(things.filter(isOf), words)) if (!isTold(place)) add(place.entry, place.path, place.text);
+    }
+    for (const name of secret.entries) {
+      const target = builtOf(name, "whether a player's field leads to");
+      if (!target) continue;
+      if (playerFields.some((line) => line.steps.length === 0 && opensTo(line, target.part, [], target.value, target.value))) add(target, '', 'the whole entry goes to players');
       for (const { entry, texts } of things) for (const text of texts) if (leadsTo(text, entry, target, builtPacks)) add(entry, text.path, text.text);
     }
     leaks.push(...told.map(({ entry, path, text }) => ({ secret: secret.name, label: labelOf(entry), page: entry.pages[0] ?? null, path, text })));

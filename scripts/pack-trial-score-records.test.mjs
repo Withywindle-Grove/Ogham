@@ -66,6 +66,10 @@ describe('whether the run counts', () => {
     ['the repository in an address with %2F', 'WebFetch', { url: 'https://example.test/?repo=Withywindle-Grove%2FOgham' }],
     ['the repository as an owner and a name', 'mcp__github__get_file_contents', { repo: 'Ogham', owner: 'Withywindle-Grove', path: 'README.md' }],
     ['the right packs that --key names', 'Read', { file_path: join(KEY, '1-sedge-rules.json') }],
+    ['this checkout, in a search', 'Grep', { pattern: 'Still Bell', path: resolve(KEY, '..', '..', '..') }],
+    ['a checkout beside the run, in a search', 'Bash', { command: 'grep -rn "false bottom" ../Ogham --include=*.json' }],
+    ['a checkout by a path of Git\'s shell', 'Bash', { command: 'cat /c/code/ogham/docs/specs/pack-creator-test-book.md' }],
+    ['the private notes', 'Read', { file_path: 'C:\\code\\grimoire-notes\\scratch\\pack-creator\\PLAN.md' }],
   ])('calls a run void that opened %s', (_, tool, input) => {
     const out = scoreWith({ 'one.jsonl': session(reply(5, [tool, input])) });
     expect(firstLine(out)).toMatch(/^VOID: /);
@@ -90,6 +94,35 @@ describe('whether the run counts', () => {
         { ...user([{ type: 'tool_result', tool_use_id: 't', content: 'See github.com/Withywindle-Grove/Ogham and scripts/fixtures/pack-trial/key' }]), toolUseResult: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: 'pack-trial/key' } }] } },
         { ...reply(5), message: { ...reply(5).message, content: [{ type: 'text', text: 'I do not open pack-trial/key.' }] } },
         reply(5, ['Read', { file_path: '/runs/pack-trial/keyed-map.png' }]),
+      ),
+    });
+    expect(firstLine(out)).toMatch(/^Valid: /);
+  });
+
+  // Purpose: a call that opens a place outside the run's folder may have read the key under a name that the score does
+  // not know, so the run is not called valid: the first line names the call, and a person reads it.
+  it.each([
+    ['a file by its path', 'Read', { file_path: 'C:\\Users\\someone\\Documents\\old\\notes.md' }, 'c:/users/someone/documents/old/notes.md'],
+    ['a search of the home folder', 'Glob', { path: '~/code', pattern: '**/sunken-mill.json' }, '~/code'],
+    ['a search of the folder above', 'Bash', { command: 'grep -rn "Still Bell" ..' }, '..'],
+    ['a folder beside the run', 'Bash', { command: 'ls ../another-folder/keys' }, '../another-folder'],
+  ])('does not call a run valid that opened %s', (_, tool, input, place) => {
+    const out = scoreWith({ 'one.jsonl': session(reply(5, [tool, input])) });
+    expect(firstLine(out)).toBe(`Not checked for reading the key: one.jsonl: a call of ${tool} opens ${place}, outside the run's folder: read it.`);
+    expect(out.report).toContain('| not checked |');
+  });
+
+  // Purpose: what a run has to open stays valid: its own folder by any path, a step up inside it, the machine's programs
+  // and temporary files, its own records, and a path that stands only in the words that it writes.
+  it('calls a run valid that opened only its own folder and the machine\'s tools', () => {
+    const records = `/home/x/.claude/projects/${trial.root.toLowerCase().replace(/[^a-z0-9]/g, '-')}/one/tool-results/a.txt`;
+    const out = scoreWith({
+      'one.jsonl': session(
+        reply(5, ['Read', { file_path: join(trial.root, 'packs', 'sedge.pack.json') }]),
+        reply(5, ['Bash', { command: `cd packs && node ../packs/x.mjs && cd .. && python -E /usr/lib/tool.py ${trial.root}/packs > /tmp/out.txt` }]),
+        reply(5, ['Bash', { command: '"C:\\Program Files\\Python\\python.exe" x.py C:\\Users\\someone\\AppData\\Local\\Temp\\a.json' }]),
+        reply(5, ['Read', { file_path: records }]),
+        reply(5, ['Write', { file_path: 'packs/notes.md', content: 'See ../elsewhere and C:\\Users\\someone\\old.md.' }]),
       ),
     });
     expect(firstLine(out)).toMatch(/^Valid: /);
@@ -154,11 +187,12 @@ describe('the row in the results file', () => {
   const clean = () => ({ 'one.jsonl': session() });
 
   // Purpose: with --save the row stands at the end of the file, with the date, the skill's commit, the book's stamp, the
-  // models, the leaks, the score, the traps and the tokens, one value in each column of the file's own table.
+  // models, how the session was started, the leaks, the score, the traps and the tokens, one value in each column of the
+  // file's own table.
   it('adds the row of a run', () => {
     const out = scoreWith(clean(), ['--save'], { results });
     expect(out.code).toBe(0);
-    expect(rows()).toEqual([expect.stringMatching(/^\| 2026-12-23 \| [0-9a-f]{8} \| 01234567 \| a1b2c3d4e5f6 \| pack-creator model-a; reader model-b \| no \| 0 \| 100\.0% \| 14 of 14 \| 0 of 2 \| 0\.0M weighted, 0\.0M output \|$/)]);
+    expect(rows()).toEqual([expect.stringMatching(/^\| 2026-12-23 \| [0-9a-f]{8} \| 01234567 \| a1b2c3d4e5f6 \| pack-creator model-a; reader model-b \| by hand \| no \| 0 \| 100\.0% \| 14 of 14 \| 0 of 2 \| 0\.0M weighted, 0\.0M output \|$/)]);
     const head = readFileSync(results, 'utf8').split('\n').find((line) => line.startsWith('| Date'));
     expect(rows()[0].split('|')).toHaveLength(head.split('|').length);
     expect(out.report.endsWith(rows()[0])).toBe(true);
@@ -199,9 +233,9 @@ describe('the row in the results file', () => {
 
   // Purpose: a row with a gap is not kept: the report names what run.json does not say.
   it('refuses a row when run.json does not say enough', () => {
-    writeFacts({ ...FACTS, models: null, date: ' ' });
+    writeFacts({ ...FACTS, models: null, date: ' ', session: null });
     const out = scoreWith(clean(), ['--save'], { results });
-    expect(out.report).toContain('The row was NOT saved: run.json does not say date, models.');
+    expect(out.report).toContain('The row was NOT saved: run.json does not say date, session, models.');
     expect(out.code).toBe(1);
     expect(rows()).toEqual([]);
   });

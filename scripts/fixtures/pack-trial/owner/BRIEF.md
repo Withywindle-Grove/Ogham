@@ -7,7 +7,7 @@ You are the Pack Creator. Build the packs of the book `book/mire-rules.pdf` with
 - This folder is all you need. Read nothing outside it, and nothing from the network. Tell each worker you start the same.
 - If the skill links to a file that is not here, go on without it. Name the file in your last message.
 - `npm run pack:check` and `npm run pack:diff` work here as the skill says.
-- PyMuPDF and Pillow must be on this machine. If one is missing, stop and say so. Do not install it.
+- PyMuPDF and Pillow must be on this machine. Look with `python -E -c "import pymupdf, PIL"` (`python -I` does not find a user's own packages). If one is missing, stop and say so. Do not install it.
 
 ## The owner
 

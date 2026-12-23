@@ -820,35 +820,30 @@
          {
           "table": {
            "title": "The mood of strangers",
-           "die": "d12",
+           "die": "d8",
            "columns": [
-            "1d12",
+            "1d8",
             "Mood",
             "What it means"
            ],
            "rows": [
             [
-             "1 or less",
+             "2 or less",
              "Furious",
              "They attack at once."
             ],
             [
-             "2–4",
-             "Sour",
-             "They bar the way and make threats."
-            ],
-            [
-             "5–8",
+             "3–5",
              "Wary",
              "They wait to see what the party does."
             ],
             [
-             "9–11",
+             "6 or 7",
              "Civil",
              "They talk, and may trade."
             ],
             [
-             "12 or more",
+             "8 or more",
              "Warm",
              "They offer help or a warning."
             ]
@@ -1204,7 +1199,7 @@
   {
    "id": "mood-of-strangers",
    "name": "The mood of strangers",
-   "die": "d12",
+   "die": "d8",
    "uses": [
     "encounters.reaction"
    ],
@@ -1213,31 +1208,25 @@
    "rows": [
     {
      "min": 0,
-     "max": 1,
+     "max": 2,
      "result": "Furious",
      "meaning": "They attack at once."
     },
     {
-     "min": 2,
-     "max": 4,
-     "result": "Sour",
-     "meaning": "They bar the way and make threats."
-    },
-    {
-     "min": 5,
-     "max": 8,
+     "min": 3,
+     "max": 5,
      "result": "Wary",
      "meaning": "They wait to see what the party does."
     },
     {
-     "min": 9,
-     "max": 11,
+     "min": 6,
+     "max": 7,
      "result": "Civil",
      "meaning": "They talk, and may trade."
     },
     {
-     "min": 12,
-     "max": 13,
+     "min": 8,
+     "max": 9,
      "result": "Warm",
      "meaning": "They offer help or a warning."
     }

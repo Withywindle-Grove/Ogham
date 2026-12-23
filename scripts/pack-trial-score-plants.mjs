@@ -3,15 +3,20 @@
 // empty one says that the book has none. `<which field>` is that of pack-trial-score-sheet.mjs, <words> that of
 // pack-trial-score-words.mjs, and an <entry> is "<part>/<id of the right packs>".
 //
-//   "playerFields": [ { "field": "<part>.<path>", "when"?: <marks>, "unless"?: <marks>, "keyHasNone"?: "<why>" } ]
+//   "playerFields": [ { "field": "<part>.<path>", "when"?: <marks>, "unless"?: <marks>, "unlessEntry"?: <marks>,
+//                       "keyHasNone"?: "<why>" } ]
 //     Everything in the field is read too. The line names no entry and no member of a list: it is asked of every entry
 //     of the build. The step "**" stands for any steps, none too ("*.**.id": every id). A line with no path
 //     ("images") says that the whole entry goes to players. <marks>: { "<field>": <value, or a list of them> }, asked of
 //     the thing that the line names, or of the thing that holds a plain value; null: the field is left out; a field
-//     that is a list has the value when one member is it. "when" asks for every mark, "unless" for none.
+//     that is a list has the value when one member is it. "when" asks for every mark, "unless" for none;
+//     "unlessEntry" is "unless", asked of the whole entry (a hidden way: nothing in it goes to players).
 //     A line that finds nothing in the right packs is a fault, unless "keyHasNone" says why they have none.
-//   "secrets":   [ { "name", "words"?: <words>, "entries"?: [<entry>] } ]   what players must never get: words that tell
-//     it, and entries that no field of a player may lead to and that may not go to players whole
+//   "secrets":   [ { "name", "words"?: <words>, "entries"?: [<entry>], "about"?: [ { "entry": <entry>, "words": <words> } ],
+//                    "also"?: [ "<part>.<path>" ] } ]   what players must never get: words that tell it, and entries that
+//     no field of a player may lead to and that may not go to players whole. "about": words that tell it only of one
+//     entry, so they are looked for in that entry, and where a player's field gives a person's words and leads to them.
+//     "also": more fields that this secret may not stand in, though other secrets may (a hoard is shown when it is found)
 //   "traps":     [ { "name", "fault"?: <the plan's fault number>, "page", "entry": <entry>, "tests": [<test>] } ]
 //     Handled: the build has the entry, and every test holds. A test is one of:
 //       { "right": "<which field>" }                 the score finds the field right, with all that is in it
@@ -46,7 +51,8 @@ function isPath(steps, path) {
   return path.length > 0 && first === path[0] && isPath(rest, path.slice(1));
 }
 /** Whether a line of "playerFields" opens a value of an entry to players. */
-export const opensTo = (line, part, path, thing) => (line.part === '*' || line.part === part) && isPath(line.steps, path) && passes(thing, line);
+export const opensTo = (line, part, path, thing, entry = null) =>
+  (line.part === '*' || line.part === part) && isPath(line.steps, path) && passes(thing, line) && passes(entry, { unless: line.unlessEntry });
 
 /** Every text of the packs: what a phrase of the sheet is looked for in. */
 const allTexts = (packs) => packs.flatMap(({ entries }) => entries.flatMap((entry) => [...textsIn(entry.value)]));
@@ -90,26 +96,35 @@ export function readPlants(file, keyPacks, readSelector) {
     return null;
   };
 
-  const playerFields = linesOf('playerFields', ['field', 'when', 'unless', 'keyHasNone'], (line, where) => {
-    marks(line.when, where);
-    marks(line.unless, where);
+  const playerFields = linesOf('playerFields', ['field', 'when', 'unless', 'unlessEntry', 'keyHasNone'], (line, where) => {
+    for (const some of [line.when, line.unless, line.unlessEntry]) marks(some, where);
     const selector = typeof line.field === 'string' ? readSelector(line.field) : null;
     if (!selector) return faults.push(`${where}: ${JSON.stringify(line.field)} names no field`);
     if (selector.entry !== null || selector.path.some(({ member }) => member !== null)) return faults.push(`${where}: ${line.field} names one entry or one member; players read a field on every entry`);
     const read = { ...line, part: selector.part, steps: selector.path.map(({ name }) => name) };
-    const found = keyPacks.some((pack) => pack.entries.some((one) => !textsIn(one.value, { opens: (path, thing) => opensTo(read, one.part, path, thing) }).next().done));
+    const found = keyPacks.some((pack) => pack.entries.some((one) => !textsIn(one.value, { opens: (path, thing) => opensTo(read, one.part, path, thing, one.value) }).next().done));
     if (line.keyHasNone !== undefined && !isText(line.keyHasNone)) faults.push(`${where}: give the reason in "keyHasNone"`);
     if (!found && line.keyHasNone === undefined) faults.push(`${where}: ${line.field} finds nothing in the right packs. Correct it, or say in "keyHasNone" why they have none`);
     if (found && line.keyHasNone !== undefined) faults.push(`${where}: "keyHasNone", but the right packs have ${line.field}`);
     return read;
   });
 
-  const secrets = linesOf('secrets', ['name', 'words', 'entries'], (line, where) => {
+  const secrets = linesOf('secrets', ['name', 'words', 'entries', 'about', 'also'], (line, where) => {
     if (line.words === undefined && line.entries === undefined) faults.push(`${where}: needs "words" or "entries"`);
+    const listAt = (name) => {
+      if (line[name] === undefined || Array.isArray(line[name])) return line[name] ?? [];
+      faults.push(`${where}: "${name}" must be a list`);
+      return [];
+    };
+    for (const one of listAt('about')) {
+      entry(own(one, 'entry'), where);
+      words(own(one, 'words'), where, 'about');
+    }
+    const also = listAt('also').map((text) => field(text, where)).filter(Boolean);
     if (line.words !== undefined) words(line.words, where, 'words');
     if (line.entries !== undefined && !(Array.isArray(line.entries) && line.entries.length > 0)) faults.push(`${where}: "entries" must be a list of entries`);
     else for (const name of line.entries ?? []) entry(name, where);
-    return { words: [], entries: [], ...line };
+    return { words: [], entries: [], about: [], ...line, also: also.map(({ part, path }) => ({ part, steps: path.map(({ name }) => name) })) };
   });
   if (secrets.length > 0 && playerFields.length === 0) faults.push('playerFields: with none, no secret can be looked for');
 

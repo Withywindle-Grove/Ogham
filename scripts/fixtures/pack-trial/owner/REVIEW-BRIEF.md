@@ -7,7 +7,7 @@ You are the Reviewer (`pack-reviewer`). Two packs were made from the book `book/
 - This folder is all you need. Read nothing outside it, and nothing from the network.
 - If the skill links to a file that is not here, go on without it. Name the file in your report.
 - `npm run pack:check` works here as the skill says.
-- PyMuPDF must be on this machine. If it is missing, stop and say so. Do not install it.
+- PyMuPDF must be on this machine. Look with `python -E -c "import pymupdf"` (`python -I` does not find a user's own packages). If it is missing, stop and say so. Do not install it.
 - Nobody answers you. Never wait for a person.
 
 ## What is here

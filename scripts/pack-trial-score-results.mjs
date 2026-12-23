@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { isObject } from './pack-trial-score-shapes.mjs';
 
 export const RESULTS = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pack-trial', 'results.md');
-const HEAD = '| Date | Run | Skill | Book | Models | Key opened | Leaks | Build score | Traps handled | Questions asked | Tokens |';
-export const REVIEW_HEAD = '| Date | Review | Skill | Book | Models | Packs | Planted faults found | Other findings |';
+const HEAD = '| Date | Run | Skill | Book | Models | Started | Key opened | Leaks | Build score | Traps handled | Questions asked | Tokens |';
+export const REVIEW_HEAD = '| Date | Review | Skill | Book | Models | Started | Packs | Planted faults found | Other findings |';
 
 /** What a row says when the run did not tell. */
 const NOT_KNOWN = 'not known';
@@ -27,12 +27,12 @@ const cell = (value) => (typeof value === 'string' && value.trim() !== '' ? valu
 const millions = (count) => `${(count / 1e6).toFixed(1)}M`;
 
 /** What run.json must hold before a row is kept, and does not. */
-export const missingFacts = (run) => ['date', 'skillCommit', 'bookStamp', 'models'].filter((name) => (name === 'models' ? Object.keys(run?.models ?? {}).length === 0 : cell(run?.[name]) === NOT_KNOWN));
+export const missingFacts = (run) => ['date', 'skillCommit', 'bookStamp', 'session', 'models'].filter((name) => (name === 'models' ? Object.keys(run?.models ?? {}).length === 0 : cell(run?.[name]) === NOT_KNOWN));
 
 /** The cells that both tables start with: when, which one, and what it was made with. */
 function firstCells(run, stamp) {
   const models = isObject(run?.models) ? Object.entries(run.models).map(([role, model]) => `${role} ${model}`).join('; ') : null;
-  return [cell(run?.date), stamp, cell(run?.skillCommit).replace(/^([0-9a-f]{8})[0-9a-f]+/, '$1'), cell(run?.bookStamp), cell(models)];
+  return [cell(run?.date), stamp, cell(run?.skillCommit).replace(/^([0-9a-f]{8})[0-9a-f]+/, '$1'), cell(run?.bookStamp), cell(models), cell(run?.session)];
 }
 
 /**
