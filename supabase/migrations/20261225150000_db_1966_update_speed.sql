@@ -81,7 +81,10 @@ begin
     raise exception 'A pack can hold at most 20,000 entries.' using errcode = 'GR413';
   end if;
   if size.largest > max_entry_bytes then
-    raise exception 'One entry of a pack can be at most 256 KB.' using errcode = 'GR413';
+    -- Its key goes with the refusal, for the app to name it (#2059): only the database knows its own size of an entry.
+    raise exception 'One entry of a pack can be at most 256 KB.' using errcode = 'GR413', detail = coalesce((
+      select (n ->> 'kind') || '/' || (n ->> 'pack_entry_id') from jsonb_array_elements(entries) n
+      where n ->> 'kind' is distinct from 'rulesSet' order by pg_column_size(n) desc limit 1), '');
   end if;
   if size.file_bytes + pg_column_size(meta - save_keys) > max_pack_bytes
     or size.kept_bytes + pg_column_size(meta) - pg_column_size(meta - save_keys) > max_pack_bytes then
@@ -108,7 +111,8 @@ begin
     -- as kept (`restore_kept`).
     -- Locked first (#1966): only what differs is written, so a save that waits for another of the same pack must compare
     -- with what that one leaves. (A person who may not change the pack gets no row, and the update below refuses them.)
-    select * into was from public.packs p where p.id = replace_pack_id for update;
+    -- `no key`: a row that only points at the pack, such as a shared section, does not wait for the save.
+    select * into was from public.packs p where p.id = replace_pack_id for no key update;
     -- An item is the GM's when it is masked in any campaign that uses the pack, before the Update or after it (#1584):
     -- asked here with the categories as they are, on the entry that comes and the one stored, and again once written.
     unidentified := private.unidentified_where_used(replace_pack_id);

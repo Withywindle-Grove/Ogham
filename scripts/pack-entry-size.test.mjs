@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { entrySizeErrors, entrySizeNotes, MAX_ENTRY_BYTES } from './pack-entry-size.mjs';
+import { entrySizeErrors, entrySizeNotes, jsonbBytes, MAX_ENTRY_BYTES } from './pack-entry-size.mjs';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const entry = (kind, notes) => ({ kind, packEntryId: 'reed', name: 'Reed', data: { id: 'reed', name: 'Reed', notes } });
-const REST = Buffer.byteLength(JSON.stringify({ kind: 'item', pack_entry_id: 'reed', name: 'Reed', data: entry('item', '').data }));
+const REST = jsonbBytes({ kind: 'item', pack_entry_id: 'reed', name: 'Reed', data: entry('item', '').data });
 
 /** Runs the checker on a pack written to a folder of its own. */
 const runOn = (file) => {
@@ -32,6 +32,14 @@ describe('an entry over 256 KB', () => {
     expect(entrySizeErrors([entry('item', 'x'.repeat(MAX_ENTRY_BYTES - REST))])).toEqual([]);
     expect(entrySizeErrors([entry('item', 'x'.repeat(MAX_ENTRY_BYTES - REST + 1))])).toEqual([`item "reed": 257 KB; one entry can be at most 256 KB, so the app can't import this pack.`]);
     expect(entrySizeErrors([entry('item', 'é'.repeat(MAX_ENTRY_BYTES / 2))])).toHaveLength(1);
+  });
+
+  it('is an error for a map of many numbers, though its text is short', () => {
+    // Purpose: the size is the database's, which holds a number in about five times its text (exact against the
+    // database: supabase/tests/db-1609-pack-size-limit.test.ts).
+    const map = { ...entry('map', ''), data: { shapes: Array.from({ length: 4_800 }, (_, n) => [n % 90, n % 60, 3, 2]) } };
+    expect(JSON.stringify(map).length).toBeLessThan(MAX_ENTRY_BYTES / 4);
+    expect(entrySizeErrors([map])).toEqual([expect.stringMatching(/^map "reed": 263 KB; /)]);
   });
 
   it('is a note for a rules set, never an error', () => {

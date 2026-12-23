@@ -5,6 +5,7 @@
 // a size taken after compression would pass far over the limit. CI's local database, or the TEST project; invented
 // content. Each test's purpose is its first comment line.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { jsonbBytes } from '../../scripts/pack-entry-size.mjs';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
@@ -90,6 +91,28 @@ describe('one entry’s limit (#1609)', () => {
     const done = await save({ name, version: '1' }, [reed(1), padded(0, MAX_ENTRY + 1)]);
     expect(done.error?.code).toBe(TOO_LARGE);
     expect(await packsNamed(name)).toEqual([]);
+  }, 60_000);
+
+  it('names the entry it refuses: a map of many numbers, not a longer text beside it', async () => {
+    // Purpose: a number takes the database about five times its text, so only the database can say which entry is over.
+    const shapes = Array.from({ length: 4_800 }, (_, n) => [n % 90, n % 60, 3, 2]);
+    const map = { ...reed(1), data: { ...reed(1).data, shapes } };
+    const prose = reed(2, 'x'.repeat(100 * 1024));
+    expect(JSON.stringify(map).length).toBeLessThan(JSON.stringify(prose).length);
+    expect((await save({ name: 'A map of many reeds', version: '1' }, [prose, map])).error).toMatchObject({ code: TOO_LARGE, details: `item/${map.pack_entry_id}` });
+  }, 60_000);
+
+  it('measures an entry as the pack checker does (scripts/pack-entry-size.mjs)', () => {
+    // Purpose: the checker works out the database's own size, so a pack that passes it is not refused here: numbers of
+    // every length, letters of more than one byte, empty and nested parts, and keys the database puts in its own order.
+    const numbers = [0, 7, -7, 42, 9_999, 10_000, 12_345, 100_000_000, 123_456_789, 0.5, 1.5, 12.0625, 0.0001, 0.00001, 1e21, 1.25e-7];
+    const values = [
+      { filler: 'x'.repeat(200), numbers },
+      { filler: 'é'.repeat(200), b: { z: [], a: {}, long: [null, true, false, 'reed'] }, aa: 'x', c: 3 },
+      { filler: 'x'.repeat(201), numbers: numbers.map((n) => ({ n, word: 'mist' })), empty: '' },
+      Array.from({ length: 60 }, (_, n) => [n, 'r'.repeat(n % 5), { at: n / 4 }]),
+    ];
+    expect(values.map(jsonbBytes)).toEqual(values.map(sizeOf));
   }, 60_000);
 
   it('takes a rules set of 900 KB with its reference panels inside it, on an import and on an Update', async () => {

@@ -17,7 +17,9 @@
 //   5. An Update that changes all of 5,000 entries is saved; before, it ran out of time.
 //   6. Two saves of one pack at once leave the whole file of the one saved last, though the later file is the one stored
 //      when both began.
+//   7. A row that only points at the pack (a campaign that takes it up) does not wait for an Update still at work.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { holdWhile } from './sendTwice.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type World } from './world.ts';
@@ -581,5 +583,19 @@ describe('a large pack (#1966)', () => {
     expect(must(await world.admin.from('packs').select('version').eq('id', made.data).single())).toEqual({ version: '3' });
     const dry = await world.admin.from('library_entries').select('id', { count: 'exact', head: true }).eq('pack_id', made.data).eq('data->>notes', 'dry');
     expect(dry.count).toBe(3_000);
+  }, 60_000);
+
+  it('a campaign takes up a pack while an Update of it is still at work', async () => {
+    const save = (version: string) => ({ meta: { name: 'Fen reeds, slow', version }, entries: [entry('item', 'reed', `Reed ${version}`)] });
+    const made = await world.gm.db.rpc('import_pack', save('1'));
+    const { meta, entries } = save('2');
+    const { ended } = await holdWhile(
+      `perform set_config('request.jwt.claims', '{"sub":"${world.gm.id}","role":"authenticated"}', true); perform public.import_pack(${json(meta)}, ${json(entries)}, '${made.data}');`,
+    );
+    must(await world.admin.from('campaign_packs').insert({ campaign_id: world.otherCampaignId, pack_id: made.data, priority: 10 }).select('id'));
+    // Still the version before: the new row did not wait for the Update's end.
+    expect(must(await world.admin.from('packs').select('version').eq('id', made.data).single())).toEqual({ version: '1' });
+    await ended;
+    expect(must(await world.admin.from('packs').select('version').eq('id', made.data).single())).toEqual({ version: '2' });
   }, 60_000);
 });

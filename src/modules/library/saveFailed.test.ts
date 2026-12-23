@@ -7,14 +7,19 @@ import { saveFailed } from './saveFailed.ts';
 const entry = (kind: PackEntry['kind'], name: string, notes: string): PackEntry => ({ kind, packEntryId: name.toLowerCase(), name, data: { notes } });
 const ENTRIES = [entry('item', 'Reed', 'short'), entry('rulesSet', 'Fen rules', 'x'.repeat(900)), entry('table', 'Tides', 'é'.repeat(60)), entry('spell', 'Mist', 'x'.repeat(100))];
 const USUAL = "Couldn't save the setting rules. Nothing was saved; try again.";
-const words = (code: string, message = 'whatever the database said', status = 400, entries: PackEntry[] = ENTRIES) => {
-  const result = saveFailed({ code, message }, status, entries, USUAL);
+const words = (code: string, message = 'whatever the database said', status = 400, details: string | null = null) => {
+  const result = saveFailed({ code, message, details }, status, ENTRIES, USUAL);
   return result.ok ? 'saved' : result.message;
 };
 
-// Purpose: an entry over its limit is named, by its size in bytes and never the rules set, which has no limit of its own.
-it('names the entry that is too large, never the rules set', () => {
-  expect(words('GR413', 'One entry of a pack can be at most 256 KB.')).toBe('"Tides" is too large to save. One entry can be at most 256 KB. Nothing was saved.');
+// Purpose: the entry named is the one the database refused, not the longest text: it measures its own form of the data.
+it('names the entry the database refused', () => {
+  expect(words('GR413', 'One entry of a pack can be at most 256 KB.', 400, 'table/tides')).toBe('"Tides" is too large to save. One entry can be at most 256 KB. Nothing was saved.');
+});
+
+// Purpose: at the write limit, waiting helps, so the save says to wait and not only to try again (#1606).
+it('says to wait when the person has written too often', () => {
+  expect(words('GR429', 'Too many tries. Wait a minute, then try again.', 429)).toBe('Too many tries. Wait a minute, then try again.');
 });
 
 // Purpose: the pack's own two limits each say which one it is.
@@ -34,6 +39,7 @@ it('keeps the usual words for any other cause', () => {
   expect(words('23505')).toBe(USUAL);
   expect(words('', 'Bad gateway', 502)).toBe(USUAL);
   expect(words('GR413', 'A pack can hold at most nine maps.')).toBe(USUAL);
-  expect(words('GR413', 'One entry of a pack can be at most 256 KB.', 400, [])).toBe(USUAL);
+  expect(words('GR413', 'One entry of a pack can be at most 256 KB.')).toBe(USUAL);
+  expect(words('GR413', 'One entry of a pack can be at most 256 KB.', 400, 'item/tides')).toBe(USUAL);
   expect(saveFailed({ code: '42501', message: 'denied' }, 403, ENTRIES, USUAL)).toMatchObject({ ok: false, reason: 'not-allowed' });
 });

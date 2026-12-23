@@ -19,9 +19,9 @@ beforeEach(() => {
 });
 
 describe('the stand-in and a pack over a limit (#1609)', () => {
-  // Purpose: one entry too large refuses the import with the database's code, and nothing of the pack is stored.
-  it('refuses an entry over 256 KB and stores nothing', async () => {
-    expect((await save({}, [reed(1), reed(2, 'x'.repeat(MAX_ENTRY_BYTES))])).error?.code).toBe(TOO_LARGE);
+  // Purpose: one entry too large refuses the import with the database's code and that entry's key, and nothing of the pack is stored.
+  it('refuses an entry over 256 KB, names it and stores nothing', async () => {
+    expect((await save({}, [reed(1), reed(2, 'x'.repeat(MAX_ENTRY_BYTES))])).error).toMatchObject({ code: TOO_LARGE, details: 'item/reed-2' });
     expect(fake.tables.packs).toEqual([]);
     expect((await save({}, [reed(1), reed(2, 'x'.repeat(MAX_ENTRY_BYTES - 1000))])).error).toBeNull();
   });

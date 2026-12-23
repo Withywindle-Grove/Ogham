@@ -19,15 +19,16 @@ const bytesOf = (value: unknown): number => new TextEncoder().encode(JSON.string
 const total = (sizes: number[]): number => sizes.reduce((sum, size) => sum + size, 0);
 
 /** The database's refusal of a save over a limit, or null. The entries `restore_kept` names count apart from the file's. */
-export function packTooLarge(meta: Row, entries: Row[], replacing: boolean): { message: string; code: string } | null {
-  const refused = (message: string) => ({ message, code: 'GR413' });
+export function packTooLarge(meta: Row, entries: Row[], replacing: boolean): { message: string; code: string; details?: string } | null {
+  const refused = (message: string, details?: string) => ({ message, code: 'GR413', details });
   const keyOf = (entry: Row) => `${String(entry.kind)}/${String(entry.pack_entry_id)}`;
   const restored = new Set((replacing && Array.isArray(meta.restore_kept) ? (meta.restore_kept as Row[]) : []).map(keyOf));
-  const sized = entries.map((entry) => ({ kind: entry.kind, kept: restored.has(keyOf(entry)), bytes: bytesOf(entry) }));
+  const sized = entries.map((entry) => ({ key: keyOf(entry), kind: entry.kind, kept: restored.has(keyOf(entry)), bytes: bytesOf(entry) }));
   const file = sized.filter((entry) => !entry.kept).map((entry) => entry.bytes);
   const kept = sized.filter((entry) => entry.kept).map((entry) => entry.bytes);
   if (file.length > MAX_PACK_ENTRIES || kept.length > MAX_PACK_ENTRIES) return refused('A pack can hold at most 20,000 entries.');
-  if (sized.some((entry) => entry.kind !== 'rulesSet' && entry.bytes > MAX_ENTRY_BYTES)) return refused('One entry of a pack can be at most 256 KB.');
+  const largest = sized.filter((entry) => entry.kind !== 'rulesSet').sort((a, b) => b.bytes - a.bytes)[0];
+  if (largest && largest.bytes > MAX_ENTRY_BYTES) return refused('One entry of a pack can be at most 256 KB.', largest.key);
   const fileMeta = bytesOf(Object.fromEntries(Object.entries(meta).filter(([key]) => !SAVE_KEYS.includes(key))));
   if (total(file) + fileMeta > MAX_PACK_BYTES || total(kept) + bytesOf(meta) - fileMeta > MAX_PACK_BYTES) return refused('A pack can be at most 25 MB.');
   return null;
