@@ -442,8 +442,9 @@ export function Dialog({
     if (preview) return;
     const el = card.current;
     if (el) openersOf.set(el, openers);
-    // The first control, past the ✕ (tf-8): Close sits first, at the top right, but focus starts on the content.
-    const first = [...(card.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find((el) => !el.hasAttribute('data-close')) ?? null;
+    // The first control, past the ✕ (tf-8): Close sits first, at the top right, but focus starts on the content. A wide
+    // table's box is a stop only to scroll it, not a control (RuleText, #1952), so a pop-up never opens on it.
+    const first = [...(card.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find((el) => !el.hasAttribute('data-close') && !el.hasAttribute('data-scroll-stop')) ?? null;
     (first && !opensKeyboard(first) ? first : card.current)?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       // A pop-up opened from inside another (Where now? from the location view's sheet) takes the keys: Escape closes
