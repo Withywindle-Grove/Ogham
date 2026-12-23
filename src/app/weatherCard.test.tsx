@@ -206,6 +206,25 @@ describe("the players' weather roll (M5b)", () => {
     expect(screen.getAllByRole('button', { name: 'Roll for weather' })).toHaveLength(1);
   });
 
+  // Purpose (scene-build SB6, #1677: "each day and each session"): the day's weather was rolled before this session began,
+  // so the GM's tile asks for the session's roll; the same row settles it, and the tile shows the weather again.
+  it('a new session asks the GM to roll the weather again; a tap on the row that stands settles it', async () => {
+    const { gm, campaign } = await table({ rolledBy: 'gm' });
+    const expedition = String(world.tables.expeditions.find((e) => e.campaign_id === campaign)!.id);
+    const before = '2020-01-01T09:00:00Z';
+    world.tables.weather_rolls.push({
+      id: 'weather-before', campaign_id: campaign, expedition_id: expedition, period: 0, starts_at: 0, table_id: 'spring-sky', roll: '2', result: 'Drizzle', tags: ['wet'],
+      entered_by: gm, entered_at: before, updated_at: before, corrected_by: null, undone: false, version: 1,
+    });
+    const user = await open(gm, 'Scene');
+    await user.click(await screen.findByRole('button', { name: 'Start session' }));
+    await user.click(await screen.findByRole('button', { name: 'Roll for weather' }));
+    await user.click(within(await screen.findByRole('dialog', { name: /Weather$/ })).getByRole('radio', { name: /Drizzle/ }));
+    expect(await screen.findByRole('button', { name: /^Weather: Drizzle/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Roll for weather' })).toBeNull();
+    expect(weatherOf()).toMatchObject([{ id: 'weather-before', result: 'Drizzle', version: 2 }]);
+  });
+
   // Purpose (gpp-3, #1385): until the season is known the players wait for the GM; the GM sets the date from the Menu
   // bar's "Day 1. Set the date" (the Weather fact left his band), and the players then roll the season's table.
   it('until the season is known players read "Waiting for the GM to set the season"; the GM\'s Set the date in the Menu bar ends it', async () => {
