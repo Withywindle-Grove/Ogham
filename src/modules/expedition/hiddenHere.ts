@@ -137,8 +137,9 @@ export function searchedLines(searches: readonly Searched[], nameOf: (actorId: s
 }
 
 /**
- * The place as the pack has it now, the pack's routes, and the hidden ones leaving it (through renames); null when a read
- * fails. The routes are read whole: a way whose `hidden` the pack keeps for the GM is no open way (#1962).
+ * The place as the pack has it now, the pack's routes, and the hidden ones leaving it (through renames), one with no
+ * travel time too (#1961). Null when a read fails. The routes are read whole: a way whose `hidden` the pack keeps for the
+ * GM is no open way (#1962).
  */
 async function readHiddenWays(db: Db, place: { packId: string; entryId: string }, reads: PackLocationReads) {
   const [chain, routeRead, renames] = await Promise.all([
@@ -153,7 +154,7 @@ async function readHiddenWays(db: Db, place: { packId: string; entryId: string }
     const route = readRoute(r.packEntryId, r.data);
     return route && packHidesWay(r.data) ? [{ route, barrier: null }] : [];
   });
-  return { here, whole, ways: waysFrom(hidden, here?.entryId ?? place.entryId, place.entryId, renames) };
+  return { here, whole, ways: waysFrom(hidden, here?.entryId ?? place.entryId, place.entryId, renames, true) };
 }
 
 /** Whether the pack hides a way or gives a hazard at a place (#1669); null when it can't be read. */
