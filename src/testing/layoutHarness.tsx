@@ -3074,9 +3074,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       treasure: [],
     });
   }
-  // &bookRows=1|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `long` its messy one.
+  // &bookRows=1|folds|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `folds` with headings (#2038; page 102), `long` its messy one.
   const bookRowsFlag = new URLSearchParams(window.location.search).get('bookRows');
-  if (bookRowsFlag === '1' || bookRowsFlag === 'long') {
+  if (bookRowsFlag === '1' || bookRowsFlag === 'folds' || bookRowsFlag === 'long') {
     const { place, entries } = BOOK_PLACES[bookRowsFlag];
     Object.assign(spots[0]!, place);
     for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });

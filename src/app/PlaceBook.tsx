@@ -3,11 +3,12 @@
 // the row to the group on the page at once (place.showRow, place.hideRow); a refusal puts the eye back and says why. No
 // toast: the eye glows once and a second tap undoes it (92-6); the log keeps the change's Undo. The eyes are read again
 // when a row's show, its Undo or a group's members change, never on a Next turn (`useBookRowVersion`). Until one read has
-// succeeded no eye is drawn: a shut eye would say that players don't read a row they may be reading (#1962).
+// succeeded no eye is drawn: a shut eye would say that players don't read a row they may be reading (#1962). Each
+// heading's section starts shut (#2038), here and at a place read ahead.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { bookCardOf } from '../modules/expedition/bookCard.ts';
+import { allParts, bookCardOf } from '../modules/expedition/bookCard.ts';
 import { hideBookRow, loadBookRowEyes, showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { bookRowsOf, type BookTap } from '../modules/expedition/bookRows.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
@@ -51,11 +52,12 @@ export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, expl
   const entries = read?.entries ?? NO_ENTRIES;
   const card = useMemo(() => bookCardOf(bookRowsOf(data, entries)), [data, entries]);
   const tableEntry = useMemo(() => tableEntriesOf(entries, packId), [entries, packId]);
-  const hasRows = card.parts.some(({ row, under }) => row.id !== null || under.some((list) => list.row.id !== null));
+  const parts = allParts(card);
+  const hasRows = parts.some(({ row, under }) => row.id !== null || under.some((list) => list.row.id !== null));
   const at = 'placeId' in eyes ? eyes : null;
   const live = useEyes({ db, user, campaignId, at: hasRows ? at : null, explain });
 
-  if (card.parts.length === 0) return <p className="place-page__hint">{NO_BOOK_TEXT}</p>;
+  if (parts.length === 0) return <p className="place-page__hint">{NO_BOOK_TEXT}</p>;
   return (
     <>
       {live.failed && <PictureFailed words={EYES_UNREAD} onRetry={live.retry} />}
@@ -65,7 +67,7 @@ export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, expl
 }
 
 /** Eyes that show nothing here: each shut, its tap says why. */
-const shutEyes = (blocked: () => void): BookRowEyes => ({ shown: () => false, onToggle: blocked, glowClass: (className) => className });
+const shutEyes = (blocked: () => void): BookRowEyes => ({ shown: () => false, shownOf: () => 0, onToggle: blocked, glowClass: (className) => className });
 
 const eyeKey = (rowId: string, tableRow: number | null) => (tableRow === null ? rowId : `${rowId}#${tableRow}`);
 
@@ -103,6 +105,11 @@ function useEyes({ db, user, campaignId, at, explain }: Pick<PlaceBookProps, 'db
   const now = stored?.at === here ? stored : null;
   const askedKey = (key: string) => `${here}|${key}`;
   const isShown = (key: string) => asked.get(askedKey(key)) ?? now?.shown?.has(key) ?? false;
+  /** A row's own key and its table rows' keys that are shown, counted from the store and the taps still waiting. */
+  const shownOf = (rowId: string) => {
+    const waiting = [...asked.keys()].filter((ask) => ask.startsWith(askedKey(''))).map((ask) => ask.slice(askedKey('').length));
+    return [...new Set([...(now?.shown ?? []), ...waiting])].filter((key) => (key === rowId || key.startsWith(`${rowId}#`)) && isShown(key)).length;
+  };
 
   async function toggle(rowId: string, tableRow: number | null) {
     if (!at) return;
@@ -134,7 +141,7 @@ function useEyes({ db, user, campaignId, at, explain }: Pick<PlaceBookProps, 'db
   }
 
   const eyes: BookRowEyes | null = now?.shown
-    ? { shown: (rowId, tableRow) => isShown(eyeKey(rowId, tableRow)), onToggle: (rowId, tableRow) => void toggle(rowId, tableRow), glowClass: (className, rowId, tableRow) => glowClass(className, askedKey(eyeKey(rowId, tableRow))) }
+    ? { shown: (rowId, tableRow) => isShown(eyeKey(rowId, tableRow)), shownOf, onToggle: (rowId, tableRow) => void toggle(rowId, tableRow), glowClass: (className, rowId, tableRow) => glowClass(className, askedKey(eyeKey(rowId, tableRow))) }
     : null;
   return { eyes, failed: now?.failed ?? false, retry: () => setTries((n) => n + 1) };
 }
