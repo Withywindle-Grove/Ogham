@@ -18,6 +18,7 @@ import { shownToGroups } from './shownToGroups.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
+import { loadRouteIds } from './renamedWays.ts';
 import { doorLetsThrough, doorStateOf, loadDoorStates } from './doors.ts';
 import { asRevealed, loadKeysHeld, loadWayReveals, loadWayStates, moveOnStart, wayStatesOf, type KeyHeld, type MoveOnFrom } from './wayStates.ts';
 
@@ -69,7 +70,7 @@ export async function openRoutes<T extends { route: Route }>(db: Db, campaignId:
   // The ways the GM opened (EB8): read only when a route waits for that and the caller has not read them.
   let openedNow = opened ?? new Set<string>();
   if (!opened && routes.some(({ route }) => route.onlyAfter)) {
-    const states = await loadWayStates(db, campaignId, packId);
+    const states = await loadWayStates(db, campaignId, packId, loadRouteIds(db, packId));
     if (!states) return null;
     openedNow = states.opened;
   }
@@ -264,14 +265,15 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const early = Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, madeAs, oldIdsReads), loadWaysOn(db, campaignId)]);
   // A load that stops early leaves them unwaited: never an unhandled failure.
   early.catch(() => undefined);
-  const [routeRead, firstHere, renames, states, doors, reveals] = await Promise.all([
-    readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }),
+  const routeRead = readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }).then(rowsOf);
+  const [whole, firstHere, renames, states, doors, reveals] = await Promise.all([
+    routeRead,
     hereLocation(madeAs),
     loadRenames(db, packId, oldIdsReads),
-    from ? wayStatesOf(from.wayStates.filter((w) => w.pack_id === packId)) : loadWayStates(db, campaignId, packId), loadDoorStates(db, campaignId, packId), loadWayReveals(db, campaignId, packId),
+    from ? routeRead.then((routes) => wayStatesOf(from.wayStates.filter((w) => w.pack_id === packId), routes ?? [])) : loadWayStates(db, campaignId, packId, routeRead),
+    loadDoorStates(db, campaignId, packId, routeRead), loadWayReveals(db, campaignId, packId, routeRead),
   ]);
   let hereRow = firstHere;
-  const whole = rowsOf(routeRead);
   if (!whole || hereRow.kind === 'couldNotRead' || !renames || !states || !doors || !reveals) return null;
   const renamed = renames.get(madeAs);
   if (hereRow.kind === 'nothing' && renamed) {

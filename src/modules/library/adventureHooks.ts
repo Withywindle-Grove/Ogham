@@ -160,9 +160,9 @@ function placeWords(file: Record<string, unknown>, placeId: string): string {
 const npcOf = (file: Record<string, unknown>, npcId: string): Record<string, unknown> | undefined =>
   (Array.isArray(file.npcs) ? (file.npcs as unknown[]).filter(isObject) : []).find((n) => words(n.id) === npcId);
 
-/** Whether a `gmOnly` hides one of these fields. Any mark but a list, `false` or none hides all: a mark that can't be read never sends a name. */
+/** Whether a `gmOnly` hides one of these fields. Any mark but a list or `false` hides all, `null` too (#1951): a mark that can't be read never sends a name. */
 const marksAny = (mark: unknown, fields: readonly string[]): boolean =>
-  Array.isArray(mark) ? mark.some((field) => fields.includes(String(field))) : mark !== undefined && mark !== null && mark !== false;
+  Array.isArray(mark) ? mark.some((field) => fields.includes(String(field))) : mark !== undefined && mark !== false;
 
 /**
  * Whether the giver is the GM's alone (hard rule 5; #1906): then the hook hides its `giver` field, which the GM still

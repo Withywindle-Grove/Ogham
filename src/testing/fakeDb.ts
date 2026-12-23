@@ -23,6 +23,7 @@ import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWor
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
+import { timerRpcs } from './fakeDb/timers.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
@@ -33,7 +34,7 @@ import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } 
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { carryPictures, copyReady, entryPicture, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
-import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
+import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
 type Row = Record<string, unknown>;
@@ -153,9 +154,11 @@ export interface FakeWorld {
     | 'player_notes'
     | 'scene_votes'
     | 'scene_ballots'
+    | 'campaign_timers'
     | 'scene_suggestions'
     | 'scene_suggestions_put_away'
     | 'hook_send_givers'
+    | 'trap_answer_rows'
     | 'hook_send_ends'
     | 'magic_items'
     | 'magic_row_shows'
@@ -292,6 +295,8 @@ export function createFakeDb(): FakeWorld {
     // The GM's reminders and check results (M5 step 6).
     reminders: [],
     check_results: [],
+    // The row of the book's text each trap's answer is about (#1668, …_m1b_1668_trap_told.sql).
+    trap_answer_rows: [],
     // The GM's pins for this session and rows read by hand (M5b step g3).
     table_pins: [],
     table_reads: [],
@@ -380,6 +385,8 @@ export function createFakeDb(): FakeWorld {
     // M8 of the Scene build (…_m8v_1660_votes.sql): a group's votes, and each player's ballot (theirs alone to read).
     scene_votes: [],
     scene_ballots: [],
+    // M9 (…_m9_1666_timers.sql): the GM's timer and the length of a vote, one row a campaign; every member reads it.
+    campaign_timers: [],
     // M8 part 2 (…_m8s_1661_suggestions.sql): the players' suggestions, and who put one away from their own view.
     scene_suggestions: [],
     scene_suggestions_put_away: [],
@@ -494,9 +501,10 @@ export function createFakeDb(): FakeWorld {
           : table === 'level_grids' && (flipped('undone') || flipped('replaced'))
             ? after.id
             : null;
-    // M11 (private.hide_copies_of_way): a way hidden again may have its door in a painted copy.
+    // M11 (private.hide_copies_of_way): a way hidden again may have its door in a painted copy, also when its
+    // mark is under an id the way had before a rename (#1822, private.hide_copies_of_renamed_way).
     if (table === 'way_reveals' && before.shown === true && before.undone !== true && (after.undone === true || after.shown !== true))
-      for (const t of tables.level_door_ties) if (t.campaign_id === after.campaign_id && t.pack_id === after.pack_id && (t.ties as Row[]).some((tie) => tie.route === after.route_entry_id)) holdLevelCopies(t.grid_id, null);
+      for (const t of tables.level_door_ties) if (t.campaign_id === after.campaign_id && t.pack_id === after.pack_id && (t.ties as Row[]).some((tie) => tie.route === after.route_entry_id || doorsOfLevels.wasOnce(t.pack_id, tie.route, after.route_entry_id))) holdLevelCopies(t.grid_id, null);
     if (gridId === null || gridId === undefined) return;
     // HO-2: each group's copy of the grid; a move's own group's only.
     holdLevelCopies(gridId, table === 'grid_moves' ? Number(after.group_number) : null);
@@ -653,6 +661,8 @@ export function createFakeDb(): FakeWorld {
             table === 'level_grid_views' ||
             // Like the database (M10 of the Scene build): a plan holds squares, so its lines are the GM's alone.
             table === 'group_plans' ||
+            // Like the database (M9 of the Scene build): what the GM did with a timer is the GM's alone; members read the row.
+            table === 'campaign_timers' ||
             // Like the database (M13 of the Scene build): that a night is open, and whether it is broken, is the GM's alone.
             table === 'group_nights' ||
             // Like the database (M14 of the Scene build): which rule caught whom is the GM's alone, an open rule's too.
@@ -1123,8 +1133,8 @@ export function createFakeDb(): FakeWorld {
       if (!change.before || (!change.after && !(drop && ['inventory_lines', 'inventory_line_secrets'].includes(String(change.target_table))))) {
         return refused("Making or deleting things can't be undone.");
       }
-      // Like the database's undoable tables: a seen mark (K20) is not among them.
-      if (change.target_table === 'finds_seen') return refused("That can't be undone.");
+      // Like the database's undoable tables: a seen mark (K20) and the GM's timer (M9 of the Scene build) are not among them.
+      if (['finds_seen', 'campaign_timers'].includes(String(change.target_table))) return refused("That can't be undone.");
       if (tables.events.some((e) => e.reverts_event_id === change.id)) return refused('That was already undone.');
       const row = rowOf(change);
       if (!change.after) {
@@ -1528,6 +1538,7 @@ export function createFakeDb(): FakeWorld {
       | 'requests'
       | 'sheet_changes'
       | 'scene_suggestions'
+      | 'campaign_timers'
       | 'travel_groups'
       | 'travel_group_secrets'
       | 'group_lost'
@@ -3265,6 +3276,18 @@ export function createFakeDb(): FakeWorld {
         for (const watcher of watchers) if (watcher.campaignId === vote.campaign_id && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
       },
     }),
+    // The GM's timer and a vote's pause (M9 of the Scene build), whose event is on the timer's row, never on the vote.
+    ...timerRpcs<Tag>(tables, {
+      newId: () => newId('campaign-timer'),
+      isGm: isGmOf,
+      isMember: isMemberOf,
+      isRetired: (campaign) => tables.campaigns.some((c) => c.id === campaign && c.retired_at),
+      retired: { data: null, error: { message: RETIRED } },
+      repeated,
+      change: (row, patch, tag) => changeRow('campaign_timers', row, patch, tag),
+      logPause: (vote, timer, paused, tag) =>
+        log('campaign_timers', { id: timer.id, campaign_id: timer.campaign_id, paused_seconds: vote.paused_seconds }, { id: timer.id, campaign_id: timer.campaign_id, vote: vote.id, paused_seconds: paused }, tag),
+    }),
     // A player's suggestions (M8 part 2 of the Scene build): sent, passed on and put away; and the read.
     ...sceneSuggestionRpcs<Tag>(tables, {
       me,
@@ -4868,6 +4891,7 @@ export function createFakeDb(): FakeWorld {
         created_at: new Date(Date.now() + nextId).toISOString(),
       };
       tables.check_results.push(row);
+      keepTrapRow(tables, row);
       log('check_results', null, structuredClone(row), tag);
       return copy(row);
     },
@@ -5036,7 +5060,8 @@ export function createFakeDb(): FakeWorld {
       return copy(row);
     },
     // Like public.open_way (EB8, …_eb8_805_way_states.sql): the GM opens a way that waits for an event (`onlyAfter`);
-    // refused for another route, or one open already.
+    // refused for another route, or one open already (through a rename, #1822).
+    // mirrors: public.open_way from 20261224034000_ways_1822_renamed_ways.sql
     open_way: ({ campaign, pack, route, label }, tag) => {
       const made = madeBy('way_states', tag);
       if (made) return copy(tables.way_states.find((w) => w.id === made.target_id));
@@ -5046,7 +5071,7 @@ export function createFakeDb(): FakeWorld {
       const whole = said && said.length <= 200 ? routeWholeOf(String(pack), said) : null;
       if (!whole) return plain("That isn't a way of this adventure.");
       if (!isPlainObject(whole.onlyAfter)) return plain("That way doesn't wait to be opened.");
-      if (tables.way_states.some((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && w.state === 'opened' && !w.undone)) return plain('That way is open already.');
+      if (doorsOfLevels.wayStateKept(campaign, pack, said, 'opened')) return plain('That way is open already.');
       return copy(addWayState(campaign, String(pack), said, 'opened', label, tag));
     },
     // Like the database (DM-C, …_dm_c_955_dungeon_maps.sql): a level's grid beside the place's map copy, the GM's; a
@@ -5270,6 +5295,8 @@ export function createFakeDb(): FakeWorld {
       return copy(row);
     },
     // Like public.reveal_way (DT-A; M11): the GM shows a route the pack hides to the players, or hides it again (`shown`).
+    // Hide again changes the newest mark under an old id when none is under the id now (#1822).
+    // mirrors: public.reveal_way from 20261224034000_ways_1822_renamed_ways.sql
     reveal_way: ({ campaign, pack, route, label, shown, sights }, tag) => {
       const made = madeBy('way_reveals', tag);
       if (made) return copy(tables.way_reveals.find((w) => w.id === made.target_id));
@@ -5281,12 +5308,13 @@ export function createFakeDb(): FakeWorld {
       if (!doorsOfLevels.wayHidden(pack, said)) return raised("That way isn't hidden.");
       const showing = shown !== false;
       const named = typeof label === 'string' && label.trim() ? label.trim().slice(0, 200) : null;
-      const standing = tables.way_reveals.find((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && !w.undone);
-      if ((standing?.shown ?? false) === showing) return standing && repeated(tag, standing.id) ? copy(standing) : raised(showing ? 'That way is shown already.' : 'That way is hidden already.');
+      const own = tables.way_reveals.find((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && !w.undone);
+      const standing = own ?? (showing ? undefined : doorsOfLevels.revealOf(campaign, pack, said));
+      if (doorsOfLevels.wayShown(campaign, pack, said) === showing) return standing && repeated(tag, standing.id) ? copy(standing) : raised(showing ? 'That way is shown already.' : 'That way is hidden already.');
       let row = standing;
-      if (row) changeRow('way_reveals', row, { shown: showing, ...(named ? { label: named } : {}) }, tag);
+      if (row) changeRow('way_reveals', row, { shown: showing, ...(named ? { label: named } : {}), updated_at: new Date(Date.now() + nextId).toISOString() }, tag);
       else {
-        row = { id: newId('way-reveal'), campaign_id: campaign, pack_id: pack, route_entry_id: said, label: named, shown: true, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        row = { id: newId('way-reveal'), campaign_id: campaign, pack_id: pack, route_entry_id: said, label: named, shown: true, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date(Date.now() + nextId).toISOString() };
         tables.way_reveals.push(row);
         log('way_reveals', null, structuredClone(row), tag);
       }
@@ -5754,7 +5782,7 @@ export function createFakeDb(): FakeWorld {
         const whole = routeWholeOf(pack, lockRoute);
         if (!pack || !whole) return plain("That isn't a way of this adventure.");
         if (!isPlainObject(whole.locked)) return plain('That way has no lock.');
-        if (!tables.way_states.some((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === lockRoute && w.state === 'open' && !w.undone)) {
+        if (!doorsOfLevels.wayStateKept(campaign, pack, lockRoute, 'open')) {
           addWayState(campaign, pack, lockRoute, 'open', open_label, tag);
         }
       }
@@ -6386,9 +6414,9 @@ export function createFakeDb(): FakeWorld {
           // EB8 (…_eb8_805_way_states.sql; elb-7 A): a route with `onlyAfter` (an object) waits for the GM to open it in
           // this campaign; once opened it is sent even when `hidden` (#805's ⚑ 1, ruled A, …_elb_805_reveal_on_open.sql).
           const waits = isPlainObject(whole.onlyAfter);
-          const opened = waits && tables.way_states.some((ws) => ws.campaign_id === campaign && ws.pack_id === here.pack_id && ws.route_entry_id === r.pack_entry_id && ws.state === 'opened' && !ws.undone);
+          const opened = waits && doorsOfLevels.wayStateKept(campaign, here.pack_id, r.pack_entry_id, 'opened');
           // DT3 (…_dt_a_944_dungeon_turn.sql, way.reveal): a hidden route the GM has shown in this campaign is sent too.
-          const revealed = tables.way_reveals.some((w) => w.campaign_id === campaign && w.pack_id === here.pack_id && w.route_entry_id === r.pack_entry_id && w.shown === true && !w.undone);
+          const revealed = doorsOfLevels.wayShown(campaign, here.pack_id, r.pack_entry_id);
           if (!plainFalse(whole.hidden) && !opened && !revealed) continue;
           const end = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
           const isHere = (named: unknown) => end(named) === here.pack_entry_id || end(named) === entryNow(here.pack_id, here.pack_entry_id);
@@ -8606,7 +8634,7 @@ class Query implements PromiseLike<Result> {
     // So do who gave a hook, and its end (#1728).
     // And a magic item's record and its rows (M2 of the Scene build).
     // And a picture shown, or put away (M3 of the Scene build).
-    if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || SCENE_SUGGESTION_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
+    if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || this.table === 'trap_answer_rows' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || this.table === 'campaign_timers' || SCENE_SUGGESTION_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -8863,6 +8891,7 @@ class Query implements PromiseLike<Result> {
     if (this.table === 'calls_seen') {
       rows = rows.filter((row) => !this.patch && !this.deleting && (this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.player_user_id === this.me())));
     }
+    if (this.table === 'campaign_timers') rows = rows.filter((row) => this.isMember(row.campaign_id));
     if (SCENE_VOTE_TABLES.includes(this.table)) rows = rows.filter((row) => sceneVoteReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (SCENE_SUGGESTION_TABLES.includes(this.table)) rows = rows.filter((row) => sceneSuggestionReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (OWN_ROW_TABLES.includes(this.table) || this.table === 'picture_put_aways') rows = rows.filter((row) => ownRowReadable(this.table, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
@@ -8940,9 +8969,10 @@ class Query implements PromiseLike<Result> {
     }
     if (this.table === 'events') rows = rows.filter((event) => eventReadable(this.tables, event, this.me()));
     // Like the access rules (M5 step 6): members read the public reminders and the revealed check results only, never a trap's answer whose
-    // trap the GM has not shown (#1193).
+    // trap the GM has not shown them (#1193, #1668), and never which row an answer is about.
+    if (this.table === 'trap_answer_rows') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'reminders') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.is_public === true && !row.undone));
-    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone && !hiddenTrap(this.tables, row)));
+    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone && !hiddenTrap(this.tables, row, this.me())));
     // Like the access rules (sf-7a): the GM alone reads a reveal's row (it names the hit); players' words come from revealed_words.
     if (this.table === 'check_reveals') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b): every member reads today's weather.
@@ -9186,7 +9216,7 @@ const LOGGED = [
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits',
-  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'place_moves', 'purses',
+  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',
