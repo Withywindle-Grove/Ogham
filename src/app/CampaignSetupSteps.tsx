@@ -12,6 +12,8 @@ import { CreationStep, PickTick } from '../ui/creation.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
 import { RulesBrowser } from './RulesBrowser.tsx';
+import { PicturesNotInRow } from './ImportedPictures.tsx';
+import { notInWords } from './importPictures.ts';
 import { PicturesLeftBehindRow } from './PicturesLeftBehind.tsx';
 import { InfoButton, RowList } from '../ui/parts.tsx';
 import { writtenMetaId } from '../modules/library/packMeta.ts';
@@ -55,6 +57,8 @@ export function SetupPacksStep({
   onImport,
   leftBehind = {},
   onImportZip,
+  notIn = {},
+  onSeeNotIn,
   onBack,
   onNext,
   onCreateNow,
@@ -74,6 +78,9 @@ export function SetupPacksStep({
    */
   leftBehind?: Record<string, number>;
   onImportZip?: (packId: string, event: ChangeEvent<HTMLInputElement>) => void;
+  /** Packs imported here whose .zip did not bring every picture, by id, with how many (#2015; page 103, 103-2). */
+  notIn?: Record<string, number>;
+  onSeeNotIn?: (packId: string) => void;
   onBack: () => void;
   onNext: () => void;
   onCreateNow: () => void;
@@ -174,6 +181,7 @@ export function SetupPacksStep({
                 onOpen={() => void browse(pack)}
               >
                 {left > 0 && <LeftBehind pack={pack} count={left} onImportZip={(event) => onImportZip?.(pack.id, event)} />}
+                {(notIn[pack.id] ?? 0) > 0 && <NotIn pack={pack} count={notIn[pack.id]!} onSee={() => onSeeNotIn?.(pack.id)} />}
               </PackRow>
             );
           })}
@@ -222,6 +230,28 @@ function LeftBehind({ pack, count, onImportZip }: { pack: LibraryPack; count: nu
           aria-label={`Choose ${pack.name}'s .zip`}
           onChange={onImportZip}
         />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Under a pack whose .zip did not bring every picture (#2015; page 103, frame 103-2, approved 2026-12-23): the row with
+ * how many did not go in, and "See them" as a small secondary that opens the Rules library's own sheet. Nothing is
+ * blocked, as with the pictures left behind.
+ */
+function NotIn({ pack, count, onSee }: { pack: LibraryPack; count: number; onSee: () => void }) {
+  return (
+    <div className="new-campaign__left-behind">
+      <div role="status">
+        <RowList>
+          <PicturesNotInRow count={count} />
+        </RowList>
+      </div>
+      <span className="new-campaign__import">
+        <button type="button" className="button-secondary button-secondary--small" aria-label={`${count === 1 ? 'See it' : 'See them'}: ${pack.name}, ${notInWords(count)}`} onClick={onSee}>
+          {count === 1 ? 'See it' : 'See them'}
+        </button>
       </span>
     </div>
   );
