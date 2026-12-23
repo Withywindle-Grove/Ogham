@@ -538,7 +538,7 @@ function CreateCharacterSteps({
     setFieldInputs(fieldInputsFrom(fieldDefs, found.fields));
     if (typeof creation.startingMoney === 'number') setMoney(String(creation.startingMoney));
     setStepPicks({ weaponSkills: weaponSkillsOf(found.weaponSkills), expertise: readExpertise(found.expertise), details: detailsOf(found.fields) });
-    const plan = firstSpellsPlan(klass, found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting), pickedListOf(found.creation));
+    const plan = firstSpellsPlan(klass, found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting, found), pickedListOf(found.creation));
     if (plan) setSpellPicks(picksFromBook(plan, spellBookOf(found.spellBook)));
     setPath('form');
   }
@@ -793,7 +793,7 @@ function CreateCharacterSteps({
             lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'),
             tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'),
             choices: campaignChoices(setting),
-          }, raceAsPlayed(choice.race, choice.klass), patronsFor(setting.all.filter((e) => e.kind === 'patron'), choice.klass.packEntryId).find((o) => o.patron.id === choice.patron?.id)?.patron ?? null, classListOf(setting), list)
+          }, raceAsPlayed(choice.race, choice.klass), patronsFor(setting.all.filter((e) => e.kind === 'patron'), choice.klass.packEntryId).find((o) => o.patron.id === choice.patron?.id)?.patron ?? null, classListOf(setting, { classRef: choice.klass.packEntryId, creation: withSpellList({}, list) }), list)
         : null;
     const expand = (steps: readonly GuideStep[]): string[] => steps.flatMap((s) => (s === 'traits' ? traits.map((t) => `trait:${t.id}`) : [s]));
     // Details (cs-1): optional, always last before the review, when the kindred (as played) has tables or dice for it.
