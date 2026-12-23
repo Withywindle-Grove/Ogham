@@ -456,7 +456,8 @@ export function createFakeDb(): FakeWorld {
   // A live channel: the campaign it watches, what it calls, whose it is, and whether it is the tick table's
   // (public.campaign_ticks, perf P1: every change of the campaign ticks it, whoever may read the change).
   // A watcher of the log (table `events`) is handed the new line as Realtime hands it (`payload.new`; ST2, #1199).
-  const watchers = new Set<{ campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean }>();
+  // One of the timer's row (#1687) is told of each change of that row, any member's, and of nothing else.
+  const watchers = new Set<{ campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean; timer: boolean }>();
   let seq = 0;
   // The next log number: past every line already in the log, so lines a page seeded by hand (the layout page's
   // event-1 to event-5) are never numbered or named twice (the duplicate key event-5 on #741's pictures).
@@ -728,6 +729,11 @@ export function createFakeDb(): FakeWorld {
     tables.events.push(event);
     if (table === 'party_group_members' && before && after) carryIntoGroup(after, Number(before.group_number), reverting ? Number(reverting.seq) : null);
     for (const watcher of watchers) {
+      if (watcher.timer) {
+        // A vote's pause has its line on the timer's row and does not change it.
+        if (watcher.campaignId === campaignId && table === 'campaign_timers' && row.vote === undefined && tables.members.some((m) => m.campaign_id === campaignId && m.user_id === watcher.me)) queueMicrotask(() => watcher.onNew());
+        continue;
+      }
       // Like the database's private.tick_place_rule_switch (dec-7 piece 3): a switch on a place's rule ticks every
       // group's signal, so players' screens read again though the line itself is the GM's. So does a piece of a place in
       // town shown or hidden (private.tick_town_piece_show, …_dec_3_w4b_w4c_place_in_town.sql).
@@ -1628,7 +1634,7 @@ export function createFakeDb(): FakeWorld {
         before: null, after, fiat: false, reason: null, reverts_event_id: null, audience, owner_user_id: null, reveal_at: 'now', request_id: requestId, request_part: tag?.part ?? null, created_at: new Date().toISOString(),
       };
       tables.events.push(event);
-      for (const watcher of watchers) if (watcher.campaignId === reveal.campaign_id && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(watcher.onNew);
+      for (const watcher of watchers) if (watcher.campaignId === reveal.campaign_id && !watcher.timer && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(watcher.onNew);
     }
   };
   const repeated = (tag: Tag, id: unknown) => !!tag?.requestId && tables.events.some((e) => e.request_id === tag.requestId && e.target_id === id);
@@ -3273,7 +3279,7 @@ export function createFakeDb(): FakeWorld {
           group_number: vote.group_number, group_user_ids: sceneVoteReaders(tables, vote), reveal_at: 'now', request_id: tag?.requestId ?? null, created_at: new Date().toISOString(),
         };
         tables.events.push(event);
-        for (const watcher of watchers) if (watcher.campaignId === vote.campaign_id && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
+        for (const watcher of watchers) if (watcher.campaignId === vote.campaign_id && !watcher.timer && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
       },
     }),
     // The GM's timer and a vote's pause (M9 of the Scene build), whose event is on the timer's row, never on the vote.
@@ -7941,12 +7947,13 @@ export function createFakeDb(): FakeWorld {
     },
     from: fromTable,
     channel: () => {
-      const watcher: { campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean } = { campaignId: '', onNew: () => {}, me: me(), ticks: false, log: false };
+      const watcher: { campaignId: string; onNew: (payload?: { new: Row }) => void; me: string | null; ticks: boolean; log: boolean; timer: boolean } = { campaignId: '', onNew: () => {}, me: me(), ticks: false, log: false, timer: false };
       const channel = {
         on(_kind: string, options: { filter?: string; table?: string }, onNew: (payload?: { new: Row }) => void) {
           watcher.campaignId = options.filter?.replace('campaign_id=eq.', '') ?? '';
           watcher.ticks = options.table === 'campaign_ticks';
           watcher.log = options.table === 'events';
+          watcher.timer = options.table === 'campaign_timers';
           watcher.onNew = onNew;
           return channel;
         },

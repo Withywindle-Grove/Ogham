@@ -51,6 +51,9 @@ import { PlayersNoticesContext } from './playersNotices.ts';
 import { usePlayersNotices } from './usePlayersNotices.tsx';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
 import { usePlayersVote } from './usePlayersVote.tsx';
+import { PlayersTimerContext } from './PlayersTimerTile.tsx';
+import { useClosedHere } from './closedHere.ts';
+import { useTableTimer } from './useTableTimer.tsx';
 import { useWeatherNotice, type HeldRoll } from './WeatherCard.tsx';
 import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
@@ -540,6 +543,15 @@ export function PlayerScreen({
     beat: onStore ? storeValue : logVersion,
   });
   const openVote = playersVote.vote;
+  // The GM's timer (#1687), the same for every group. In the GM's view "Time is up!" closes for the GM.
+  const table = useTableTimer(db, campaign.id, onStore || onScene).value;
+  const closedHere = useClosedHere(user.id, campaign.id);
+  const playersTimer = useMemo(() => {
+    const timer = table?.timer;
+    if (!timer) return null;
+    const about = `timer ${timer.endsAt}`;
+    return { timer, minutes: table.minutes, closed: closedHere.closed(about), close: () => closedHere.close(about) };
+  }, [table, closedHere]);
   const goToScene = () => {
     setLogOpen(false);
     setTab('scene');
@@ -1087,6 +1099,7 @@ export function PlayerScreen({
                 Rest under it (their own group's after a split), then the place; then its few recent log lines. In the
                 GM's view (C15f, pg32-5; M3i) it is the player's Scene: their group, their requests, their Rest. */}
             <PlayersVoteContext.Provider value={onScene ? playersVote : null}>
+            <PlayersTimerContext.Provider value={onScene ? playersTimer : null}>
             <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
               <SceneTime
                 db={db}
@@ -1105,6 +1118,7 @@ export function PlayerScreen({
                 }}
               />
             </PlayersNoticesContext.Provider>
+            </PlayersTimerContext.Provider>
             </PlayersVoteContext.Provider>
             {/* In the GM's view of a player's Scene, no Recently lines: they would be his own log (⚑ 52, ruled 2026-11-24).
                 The view of his own character keeps them, as his own Scene does. */}

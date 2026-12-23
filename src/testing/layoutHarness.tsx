@@ -3859,6 +3859,10 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 const voteFlag = new URLSearchParams(window.location.search).get('vote');
 if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(world, { campaign, sams: wren, flag: voteFlag });
 
+// &timer=running|paused|last|up|refused (#1687; layoutTimer.ts).
+const timerFlag = new URLSearchParams(window.location.search).get('timer');
+if (timerFlag) (await import('./layoutTimer.ts')).addTimer(world, campaign, timerFlag);
+
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
 if (as && people[as]) world.signInAs(people[as]);

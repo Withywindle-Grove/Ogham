@@ -31,6 +31,10 @@ const RULES_TABLES = new Set(['library_entries', 'library_entry_secrets', 'campa
 // group_place_signals ticks when what a group's players can see of its place changes (they can't read hidden rows).
 // messages (M5b g4): a disappearing message makes no log line of the player's, so the ✉ count and the card follow the row.
 const LIVE_ROWS = ['group_place_signals', 'places', 'message_recipients', 'messages'] as const;
+// The GM's timer (#1687) on a channel of its own, for players alone: they read no line of it, and a small part of the
+// Scene reads it again, never the screens. Changes alone: the row is made once, with no timer in it, by the GM's first
+// tap, which may be a vote's pause. The GM hears its lines.
+const TIMER_ROWS = ['campaign_timers'] as const;
 // How long to wait after a log entry before reloading, so one action's several entries reload once (ms).
 const SETTLE = 400;
 // Party XP's lines change only by a log line about them (the level-up loop, LU3 fix, #826): an xp.* command, a treasure
@@ -44,7 +48,8 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // Counts of their own, each going up once after a burst of log lines about its tables: a part that reads by one reads
 // nothing for any other line. `levelScene`: the level's tile on the Scene, which leaves the clock's own moves out, so
 // Next turn reads nothing for it. `notices`: a player's put-away marks, and the hooks and rumours sent (#1689). `votes`: a vote called, ended
-// or undone (#1686); a ballot has no line, so none is heard. `bookRow`: what
+// or undone (#1686), or held by the GM, whose own line that is (#1687); a ballot has no line, so none is heard. `timer`:
+// the GM's timer (#1687). `bookRow`: what
 // the eyes of a place's book text read (#1671): a row shown or hidden, an Undo of either, and a character moved to
 // another group (the group's record is carried or put aside).
 const TABLE_VERSIONS = {
@@ -52,11 +57,12 @@ const TABLE_VERSIONS = {
   level: new Set(LEVEL_TABLES),
   levelScene: new Set(LEVEL_TABLES.filter((table) => table !== 'campaign_clocks')),
   notices: new Set(['player_marks', 'hook_sends', 'calls_seen']),
-  votes: new Set(['scene_votes']),
+  votes: new Set(['scene_votes', 'campaign_timers']),
+  timer: new Set(['campaign_timers']),
   bookRow: new Set(['place_row_shows', 'party_group_members']),
 } as const;
 type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
-const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, votes: 0, bookRow: 0 };
+const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, votes: 0, timer: 0, bookRow: 0 };
 const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];
 
 /** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
@@ -101,12 +107,12 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     let timer: ReturnType<typeof setTimeout> | null = null;
     const tableTimers = new Map<keyof TableVersions, ReturnType<typeof setTimeout>>();
     // A line about some tables, this device's own included (its command's answer says nothing of which table it wrote).
+    const bumpTable = (name: keyof TableVersions) => {
+      clearTimeout(tableTimers.get(name));
+      tableTimers.set(name, setTimeout(() => setTableVersions((v) => ({ ...v, [name]: v[name] + 1 })), SETTLE));
+    };
     const bumpTables = (table: string) => {
-      for (const name of TABLE_VERSION_NAMES) {
-        if (!TABLE_VERSIONS[name].has(table)) continue;
-        clearTimeout(tableTimers.get(name));
-        tableTimers.set(name, setTimeout(() => setTableVersions((v) => ({ ...v, [name]: v[name] + 1 })), SETTLE));
-      }
+      for (const name of TABLE_VERSION_NAMES) if (TABLE_VERSIONS[name].has(table)) bumpTable(name);
     };
     const bump = () => {
       if (timer) clearTimeout(timer);
@@ -137,9 +143,11 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       }, () => ready('log'));
       // What reaches players without a log line of theirs (M5 step 11): a place shown or hidden, a burnt message.
       const stopRows = watchRows(db, campaignId, LIVE_ROWS, bump, () => ready('rows'));
+      const stopTimer = player ? watchRows(db, campaignId, TIMER_ROWS, () => bumpTable('timer'), undefined, 'UPDATE') : noop;
       return () => {
         stopLog();
         stopRows();
+        stopTimer();
       };
     };
     // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
@@ -154,7 +162,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
-      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, votes: v.votes + 1, bookRow: v.bookRow + 1 }));
+      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, votes: v.votes + 1, timer: v.timer + 1, bookRow: v.bookRow + 1 }));
     };
     const stop = listenAcrossReturns(listen, back);
     return () => {
@@ -210,6 +218,11 @@ export function useNoticesVersion(): number {
 /** Goes up by one after a log line about a vote of the Scene (called, ended or undone), or on coming back to the page. */
 export function useVotesVersion(): number {
   return useContext(Context)?.tableVersions.votes ?? 0;
+}
+
+/** Goes up by one after the GM's timer changed (started, held, let go on, stopped), or on coming back to the page. */
+export function useTimerVersion(): number {
+  return useContext(Context)?.tableVersions.timer ?? 0;
 }
 
 /**

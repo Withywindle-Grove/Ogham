@@ -457,12 +457,12 @@ export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChang
 /**
  * Calls `onChange` whenever a row this person may read changes in one of these tables of the campaign (Supabase
  * Realtime applies the same rules as reading). For what reaches players without a log line of theirs (M5 step 11: a
- * place the GM shows or hides, a message that burns after reading). Returns a function that stops listening.
+ * place the GM shows or hides, a message that burns after reading). `event`: 'UPDATE' leaves out a row made or deleted. Returns a function that stops listening.
  */
-export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void, onReady?: () => void): () => void {
+export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void, onReady?: () => void, event: '*' | 'UPDATE' = '*'): () => void {
   let channel = db.channel(`rows-${campaignId}-${crypto.randomUUID()}`);
   for (const table of tables) {
-    channel = channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => {
+    channel = channel.on('postgres_changes', { event: event as '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => {
       readsChanged();
       onChange(table);
     });

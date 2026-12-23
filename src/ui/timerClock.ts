@@ -14,6 +14,34 @@ export interface TimerClock {
   readAt: number;
 }
 
+/** A running or paused timer as the database reads it: its end (null while paused) and the whole seconds left. */
+export interface ReadClock {
+  endsAt: string | null;
+  secondsLeft: number;
+}
+
+// Two reads of one end differ by the network's time and the rounding to whole seconds. More than this and the device's
+// own clock was changed between them.
+const CLOCK_MOVED_MS = 5000;
+
+/**
+ * What was read at `at`, with its end by this device's clock. The database rounds up and the answer takes time, so each
+ * read gives an end a little late: of two reads of the same end the earlier is the truer, and the clock never jumps back.
+ */
+export function heldClock({ endsAt, secondsLeft }: ReadClock, at: number, last?: { endsAt: string | null; clock: TimerClock }): TimerClock {
+  if (endsAt === null) return { overAt: null, secondsLeft, readAt: at };
+  const read = at + secondsLeft * 1000;
+  // An end that this device has passed while the database has not is wrong, however near: its clock ran ahead.
+  const before = last?.endsAt === endsAt && last.clock.overAt !== null && last.clock.overAt > at ? last.clock.overAt : null;
+  return { overAt: before !== null && Math.abs(read - before) < CLOCK_MOVED_MS ? Math.min(read, before) : read, secondsLeft, readAt: at };
+}
+
+/** The clock after a tap on pause or on go on, at once: it stands where it was, or goes on from there. */
+export function turnedClock({ overAt, secondsLeft }: TimerClock, at: number): TimerClock {
+  if (overAt === null) return { overAt: at + secondsLeft * 1000, secondsLeft, readAt: at };
+  return { overAt: null, secondsLeft: Math.max(0, Math.ceil((overAt - at) / 1000)), readAt: at };
+}
+
 /** "2:41", "0:05". */
 export function clockFigure(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;

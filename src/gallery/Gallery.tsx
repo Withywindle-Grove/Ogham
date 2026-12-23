@@ -94,6 +94,7 @@ import { SourceListSpecimens, StatBlockSpecimens } from './StatBlockSpecimens.ts
 import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
 import { NoticeTileSpecimens } from './NoticeTileSpecimens.tsx';
 import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
+import { TimerSpecimens } from './TimerSpecimens.tsx';
 import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
@@ -1079,6 +1080,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (scene-build SB15, #1686; 97-P24, 97-P28, 97-Q11); new pictures. */}
       <Section id="players-vote" title="The Scene's vote: the clock, the runes, and its result">
         <PlayersVoteSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB19, #1687; 97-G49, 97-G50, 97-P26); new pictures. */}
+      <Section id="timers" title="The GM's timers: the sheet, the GM's tiles, a player's">
+        <TimerSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
