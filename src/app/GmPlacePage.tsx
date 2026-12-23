@@ -946,6 +946,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           onNextTurn={(button) => nextTurn({ currentTarget: button })}
           onClose={() => setBigOpen(false)}
           onChanged={changed}
+          regionalTables={regionalTables}
         />
       )}
       {/* The players' pictures held back are made from here too (#1910); while the big map is open, it makes them. */}

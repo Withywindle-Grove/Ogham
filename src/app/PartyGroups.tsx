@@ -482,6 +482,7 @@ export function PartyGroups({
         switches={switches}
         offerSwitches={adventure}
         underWay={expedition !== null}
+        regionalTables={regionalTables}
         phone={phone}
         onChanged={() => setVersion((v) => v + 1)}
       />

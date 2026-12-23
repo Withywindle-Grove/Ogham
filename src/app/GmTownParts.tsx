@@ -60,6 +60,8 @@ export interface GmTownPartsProps {
   offerSwitches: boolean;
   /** An expedition is under way (the checks come due only then, bq3-2). */
   underWay: boolean;
+  /** The setting's regional tables: a place made from its row or its sheet keeps its region (#2085). */
+  regionalTables?: Record<string, unknown>;
   phone?: boolean;
   onChanged: () => void;
 }
@@ -99,14 +101,14 @@ function useTownList(db: Db, campaignId: string, place: Place, rules: TownRules 
 }
 
 /** A pack's place in town made in the campaign (place.fromPack), or why not: null when it is made (or was already). */
-async function makePackPlace(db: Db, user: CurrentUser, campaignId: string, packId: string, entry: TownPlace): Promise<{ ok: false; message: string } | null> {
+async function makePackPlace(db: Db, user: CurrentUser, campaignId: string, packId: string, entry: TownPlace, regionalTables: Record<string, unknown> | undefined): Promise<{ ok: false; message: string } | null> {
   const found = await loadReadablePlaceEntry(db, packId, entry.key.slice('place:'.length));
   if (!found) return { ok: false, message: `Couldn't read ${townPlaceName(entry)} from its pack. Check your connection and try again.` };
-  const made = await runCommand(registry, db, user, placeFromPack, { campaignId, entry: found });
+  const made = await runCommand(registry, db, user, placeFromPack, { campaignId, entry: found, regionalTables });
   return made.ok ? null : made;
 }
 
-export function GmTownParts({ db, user, campaign, place, visit, rules, checks, switches, offerSwitches, underWay, phone = false, onChanged }: GmTownPartsProps) {
+export function GmTownParts({ db, user, campaign, place, visit, rules, checks, switches, offerSwitches, underWay, regionalTables, phone = false, onChanged }: GmTownPartsProps) {
   const show = useToast();
   const blocked = useBlockedSheet();
   const { glow, glowClass } = useTapGlow();
@@ -129,7 +131,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
   const description = visit?.pieces.find((p) => p.kind === 'description') ?? null;
 
   // A shop's stock in its sheet (piece J): a pack's shop or a setting's shop that sells.
-  const eyesOf = useTownPartEyes({ db, user, campaignId: campaign.id, town: place, visit, packId, townShown, townDescriptionId: description?.id ?? null, underWay, onChanged });
+  const eyesOf = useTownPartEyes({ db, user, campaignId: campaign.id, town: place, visit, packId, townShown, townDescriptionId: description?.id ?? null, underWay, regionalTables, onChanged });
   const stockOf = (p: TownPlace) => {
     const shop = stockShopOf(p, rules, packId);
     return shop ? <StockTable db={db} user={user} campaignId={campaign.id} shop={shop} townSize={place.settlement?.size ?? null} /> : null;
@@ -156,7 +158,7 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
       // already), so an ask at it is offered and answered from its stock at once (private.shop_offered_to needs the
       // place's row; stories 57, 58). It stays made after an Undo, as a part's eye leaves it (tri-4): only the GM sees it.
       if (on && packId && entry.group === 'shop' && entry.key.startsWith('place:')) {
-        const made = await makePackPlace(db, user, campaign.id, packId, entry);
+        const made = await makePackPlace(db, user, campaign.id, packId, entry, regionalTables);
         if (made) return made;
       }
       return runCommand(registry, db, user, showTownPlace, { campaignId: campaign.id, place, entry, shown: on, alsoShow });
