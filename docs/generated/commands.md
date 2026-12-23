@@ -160,6 +160,10 @@ Every change goes through one of these commands, which checks `can(user, command
 | `mentor.unmark` | simple | GM: the GM can take a mentor mark off | Player A: a player can't take a mentor mark off |
 | `message.read` | verbose | Player A: the recipient can read a message | Player B: a player it wasn't written to can't read it |
 | `message.send` | simple | GM: the GM can write to a character<br>Player A: a player can write to the GM as their own character | Player B: a player can't write as another player's character<br>Outsider: an outsider can't write to anyone |
+| `night.break` | simple | GM: the GM can mark a group's night broken | Player A: a player can't mark their group's night broken<br>Outsider: an outsider can't mark a group's night broken |
+| `night.end` | simple | GM: the GM can end a group's night | Player A: a player can't end their group's night<br>Outsider: an outsider can't end a group's night |
+| `night.putAway` | simple | GM: the GM can put a group's night away | Player A: a player can't put their group's night away<br>Outsider: an outsider can't put a group's night away |
+| `night.start` | simple | GM: the GM can start a group's night | Player A: a player can't start their group's night<br>Outsider: an outsider can't start a group's night |
 | `note.add` | simple | Player A: a player can write a note | Outsider: an outsider can't write a note |
 | `note.edit` | verbose | Player A: a player can edit their own note<br>GM: the GM can edit a player's note | Player B: a player can't edit another player's note |
 | `notice.putAway` | verbose | Player A: a player can put a notice away | GM: the GM can't put a notice away<br>Outsider: an outsider can't put a notice away |

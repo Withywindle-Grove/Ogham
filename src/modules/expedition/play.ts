@@ -208,7 +208,7 @@ export function readScene(rows: { clock: unknown; session: unknown; expedition: 
  * The kinds of log line the strip's Undo steps back through: the clock's moves. Move on (place.moveOn, December step
  * 4) is one: it moves the clock by the way's turns in the same request as the place.
  */
-export const CLOCK_MOVES = ['time.advance', 'time.advanceBy', 'time.partOfDay', 'time.downtime', 'time.set', 'place.moveOn'] as const;
+export const CLOCK_MOVES = ['time.advance', 'time.advanceBy', 'time.partOfDay', 'time.downtime', 'time.set', 'place.moveOn', 'night.end'] as const;
 
 /** This person's newest move of the clock that isn't undone yet (what the strip's Undo undoes), or null. */
 export async function latestClockMove(db: Db, campaignId: string, userId: string): Promise<string | null> {
@@ -690,7 +690,9 @@ export interface TravelDayStart {
 // and the request waits for the travel days at its send, so the move and its days stay one request and one Undo.
 // `resetTown` (CS2, ap5-2; #1070): the step plan says the move reaches the morning with a town switch on (sw-3); both
 // switches turn off in the same request, after the clock has moved, so the move's one Undo puts them back too.
-type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
+/** What a step into a new day takes with it, whichever command makes it. */
+export type StepExtras = { camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
+type Advance = StepExtras & { campaignId: string; clock: Clock; seconds: number; rest?: Json | null };
 /** `plans` (M10 of the Scene build, #1790): what the turn does with each group's plan on a dungeon map, in the clock's own call: all of it or none. */
 type Turn = Advance & { plans?: readonly TurnPart[] };
 const advance = async (db: Db, input: Turn, meta?: RunMeta) => {
@@ -698,6 +700,10 @@ const advance = async (db: Db, input: Turn, meta?: RunMeta) => {
   const days = await input.days;
   const step = { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) };
   const moved = await rpcRow(input.plans?.length ? db.rpc('take_turn', { ...step, plans: turnPartsSent(input.plans) }) : db.rpc('advance_clock', step), toClock);
+  return afterMove(db, input, moved, meta);
+};
+/** The parts of a step that follow the clock's own call, in its request: tonight's camps, then the town switches' reset. */
+export const afterMove = async (db: Db, input: StepExtras & { campaignId: string }, moved: CommandResult<Clock>, meta?: RunMeta): Promise<CommandResult<Clock>> => {
   if (!moved.ok || (!input.camps?.length && !input.resetTown)) return moved;
   // The clock has moved (review B1): from here the tap's limit cancels nothing, and a failure of the camps or the
   // reset is "may have changed" (the clock is read again), not a refusal.
@@ -709,6 +715,9 @@ const advance = async (db: Db, input: Turn, meta?: RunMeta) => {
   const reset = input.resetTown ? await resetInStep(db, input.campaignId, meta) : null;
   return reset ? fromError(reset) : moved;
 };
+
+/** Next day's travel days are read while the new time shows: the send waits for them, outside its limit (review B1). */
+export const readyDays = (input: StepExtras) => (input.days instanceof Promise ? input.days : null);
 
 /** The key the campaign's clock is known by while a tap on it waits or goes back (DC4, #887). */
 export const clockKey = (campaignId: string): string => `clock:${campaignId}`;
@@ -735,8 +744,7 @@ export const advanceTime = defineCommand({
     const payload: AdvanceChange = { to: input.clock.seconds + input.seconds };
     return { campaignId: input.campaignId, kind: 'time.advance', values: [clockKey(input.campaignId)], payload };
   },
-  // Next day's travel days are read while the new time shows: the send waits for them, outside its limit (review B1).
-  ready: (input) => (input.days instanceof Promise ? input.days : null),
+  ready: (input: Turn) => readyDays(input),
   wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input, meta) => advance(db, input, meta),
 });
