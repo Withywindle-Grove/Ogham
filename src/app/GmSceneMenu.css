@@ -1,0 +1,7 @@
+/* The GM's ⋯ on the Scene (scene-build SB2; #1670). Tokens only. */
+.scene-menu__now {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-5);
+  color: var(--muted);
+  text-align: end;
+}
