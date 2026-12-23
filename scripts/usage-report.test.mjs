@@ -10,6 +10,9 @@ const usage = (more = {}) => ({
   output_tokens: 20,
   ...more,
 });
+/** The same reply, with its 100 written tokens split as a record splits them: 30 kept five minutes, 70 one hour. */
+const splitUsage = (more = {}) =>
+  usage({ cache_creation: { ephemeral_5m_input_tokens: 30, ephemeral_1h_input_tokens: 70 }, ...more });
 const assistantLine = (more = {}) =>
   JSON.stringify({
     type: 'assistant',
@@ -30,17 +33,51 @@ const reply = (more = {}) => ({
 
 describe('weighing a reply', () => {
   it('reads missing token fields as zero', () => {
-    expect(countsOf({ output_tokens: 5 })).toEqual({ input: 0, cacheWrite: 0, cacheRead: 0, output: 5 });
+    const none = { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 5 };
+    expect(countsOf({ output_tokens: 5 })).toEqual(none);
   });
 
-  it('counts output five times, a cache write one and a quarter, a cache read a tenth', () => {
-    expect(weightOf(countsOf(usage()))).toBe(10 + 125 + 100 + 100);
+  // A write kept one hour costs more than a write kept five minutes, so the report keeps the two apart.
+  it('keeps the tokens written for five minutes apart from the tokens written for one hour', () => {
+    expect(countsOf(splitUsage())).toMatchObject({ cacheWrite5m: 30, cacheWrite1h: 70 });
+  });
+
+  // A record can name only the total written. Five minutes is what a write gets unless a longer time is asked for.
+  it('counts written tokens as kept five minutes when the record does not split them', () => {
+    expect(countsOf(usage())).toMatchObject({ cacheWrite5m: 100, cacheWrite1h: 0 });
+  });
+
+  // A split that names only its one-hour part must not lose the rest of the total.
+  it('counts the written tokens that the split does not name as kept five minutes', () => {
+    const counts = countsOf(usage({ cache_creation: { ephemeral_1h_input_tokens: 70 } }));
+    expect(counts).toMatchObject({ cacheWrite5m: 30, cacheWrite1h: 70 });
+  });
+
+  // A record with the split and no total: the split's own five-minute number stands.
+  it('reads the split when the record names no total', () => {
+    const counts = countsOf({ cache_creation: { ephemeral_5m_input_tokens: 30, ephemeral_1h_input_tokens: 70 } });
+    expect(counts).toMatchObject({ cacheWrite5m: 30, cacheWrite1h: 70 });
+  });
+
+  it('counts output five times, a cache write kept five minutes one and a quarter, a cache read a twentieth', () => {
+    expect(weightOf(countsOf(usage()))).toBe(10 + 125 + 50 + 100);
+  });
+
+  // The one-hour cache is judged by cost, so its higher price for a write must be in the weight.
+  it('counts a cache write kept one hour twice', () => {
+    expect(weightOf(countsOf(splitUsage()))).toBe(10 + 37.5 + 140 + 50 + 100);
   });
 
   it('puts a reply in a band by the history it carried, not by what it wrote', () => {
     expect(bandOf(countsOf(usage({ output_tokens: 900_000 })))).toBe('under 100k');
     expect(bandOf(countsOf(usage({ cache_read_input_tokens: 150_000 })))).toBe('100k to 200k');
     expect(bandOf(countsOf(usage({ cache_read_input_tokens: 400_000 })))).toBe('400k and over');
+  });
+
+  // The tokens written for one hour are history too: without them a long reply would fall in a short band.
+  it('counts the tokens written for one hour in the history a reply carried', () => {
+    const written = { cache_creation_input_tokens: 150_000, cache_creation: { ephemeral_1h_input_tokens: 150_000 } };
+    expect(bandOf(countsOf(usage(written)))).toBe('100k to 200k');
   });
 });
 
@@ -120,8 +157,19 @@ describe('summing replies', () => {
 
   it('adds every reply to the total', () => {
     expect(total.replies).toBe(3);
-    expect(total.weight).toBe(3 * 335);
+    expect(total.weight).toBe(3 * 285);
     expect(total.cacheRead).toBe(3000);
+  });
+
+  // The one-hour cache for workers is judged from these two sums: the session's own writes and its workers' writes.
+  it('sums the tokens written at each rate for the session itself and for its workers', () => {
+    const split = summarise([
+      reply({ counts: countsOf(splitUsage()) }),
+      reply({ worker: true }),
+      reply({ worker: true, folder: 'ember', counts: countsOf(splitUsage()) }),
+    ]).groups.thread;
+    expect(split.itself).toMatchObject({ replies: 1, cacheWrite5m: 30, cacheWrite1h: 70 });
+    expect(split.workers).toMatchObject({ replies: 2, cacheWrite5m: 130, cacheWrite1h: 70 });
   });
 
   it('groups by day, by model, by row, and by the session folder with who replied', () => {
@@ -141,6 +189,14 @@ describe('summing replies', () => {
     const days = tableFor('Day', groups.day, total, { byName: true });
     expect(days[2]).toMatch(/^\| 2026-11-19 /);
     expect(days[3]).toMatch(/^\| 2026-11-20 /);
+  });
+
+  // A reader compares the two rates line by line, so each has its own column.
+  it('shows the tokens written at each rate in two columns, in millions', () => {
+    const sum = { replies: 1, input: 0, cacheWrite5m: 1_500_000, cacheWrite1h: 2_500_000, cacheRead: 0, output: 0 };
+    const rows = tableFor('Who replied', { workers: { ...sum, weight: 1 } }, { ...sum, weight: 1 });
+    expect(rows[0]).toMatch(/\| Cache write 5 min \(M\) \| Cache write 1 hour \(M\) \|$/);
+    expect(rows[2]).toMatch(/\| 1\.5 \| 2\.5 \|$/);
   });
 
   it('shows 0.0 and does not divide by zero when there is nothing to sum', () => {
