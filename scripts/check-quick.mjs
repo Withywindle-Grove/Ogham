@@ -18,12 +18,12 @@
 // on the layout-suite seam line of the spec named after the branch named by a layout spec, a changed spec's gaps
 // listed only (scripts/layout-frames.mjs; retro of Magic 9b, finding 4); then the twins a change
 // touches on one side only (scripts/twin-check.mjs; retro of fixes loop 2, finding 1a), listed, never failing.
-// "Changed" is against OGHAM_QUICK_BASE when it is set; else the remote branch HEAD was cut from, else origin/main
-// (scripts/diff-base.mjs, shared with gallery:changed and layout:affected; menu put-away retro, change 9). Against
-// origin/main a ticket branch carried every other ticket's files too, and took 15 minutes (retro of the player-pack
-// loop, finding 6). The paths go to each command in
-// parts short enough for Windows' command line (OGHAM_QUICK_ARG_CHARS characters, default 6000, the fixed arguments
-// counted in).
+// "Changed" is against OGHAM_QUICK_BASE when it is set (.githooks/pre-commit sets it to HEAD for a merge on a ticket
+// branch of the GitHub check trial); else the remote branch HEAD was cut from, else origin/main (scripts/diff-base.mjs,
+// shared with gallery:changed and layout:affected; menu put-away retro, change 9). Against origin/main a ticket
+// branch carried every other ticket's files too, and took 15 minutes (retro of the player-pack loop, finding 6). The
+// paths go to each command in parts short enough for Windows' command line (OGHAM_QUICK_ARG_CHARS characters,
+// default 6000, the fixed arguments counted in).
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

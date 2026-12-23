@@ -35,6 +35,8 @@ function repo({ loops = '{}' } = {}) {
     CLAUDE_CODE_REMOTE: 'true',
     PATH: `${join(root, 'bin')}:${process.env.PATH}`,
     GH_RUNS: join(root, 'runs.json'),
+    // The real hook may have set it for the quick check that runs this test.
+    OGHAM_QUICK_BASE: undefined,
   });
   mkdirSync(join(dir, 'scripts'), { recursive: true });
   // A stand-in for `gh`: it notes the call, then answers from GH_RUNS, a list of [commit, result of its full check, or of
@@ -77,7 +79,9 @@ console.log(JSON.stringify(run
   writeFileSync(join(dir, 'scripts', 'test-repeat.mjs'), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, `repeat ${process.argv.slice(2).join(' ')}\\n`);\n");
   writeFileSync(join(dir, 'scripts', 'docs-only.mjs'), "console.log(process.env.DOCS_ONLY ? 'docs' : 'code');\n");
   const note = (what) => `node -e "require('fs').appendFileSync(process.env.CHECK_LOG, '${what}\\n')"`;
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { check: note('check'), 'check:quick': note('quick'), 'docs:check': note('docs') } }));
+  // The quick check's stand-in notes the base it was given too.
+  const quick = `${note('quick')} && node -e "require('fs').appendFileSync(process.env.CHECK_LOG, 'base ' + (process.env.OGHAM_QUICK_BASE || 'none') + '\\n')"`;
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { check: note('check'), 'check:quick': quick, 'docs:check': note('docs') } }));
   // stderr is kept: a hook's "No Checked-tree trailer…" line must not reach the full check's output, where the check
   // slot takes a lost trailer's reason from the first such line.
   const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -298,6 +302,34 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     commitOn('mist-loop-7', 'd.txt');
     expect([checks(), count('quick')]).toEqual([3, 1]);
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
+  });
+
+  // Purpose: on a trial branch the quick check of a merge, with or without a conflict, reads what the merge brings (its
+  // first parent is the base), a plain commit's finds its own base, and a base set by hand wins.
+  it('gives the quick check of a merge its first parent as the base', () => {
+    const { git, run, status, write, checks, count } = repo({ loops: BOG_LOOP });
+    const commitOn = (branch, name, text) => {
+      git('checkout', '-q', '-B', branch, 'int');
+      write(name, text);
+      git('add', name);
+      git('commit', '-qm', name);
+    };
+    const bases = () => [count('base none'), count('base HEAD'), count('base origin/bog-loop')];
+    commitOn('bog-loop-8-rope', 'b.txt', 'b');
+    commitOn('bog-loop-9-bell', 'a.txt', 'other');
+    commitOn('bog-loop-7-lamp', 'a.txt', 'a');
+    expect(bases()).toEqual([3, 0, 0]);
+    run({}, 'merge', '--no-ff', '-m', 'join', 'bog-loop-8-rope');
+    expect(bases()).toEqual([3, 1, 0]);
+    expect(status('merge', '--no-ff', '-m', 'join', 'bog-loop-9-bell')).not.toBe(0);
+    write('a.txt', 'both');
+    git('add', 'a.txt');
+    git('commit', '-qm', 'join');
+    expect(bases()).toEqual([3, 2, 0]);
+    git('reset', '-q', '--hard', 'HEAD~2');
+    run({ OGHAM_QUICK_BASE: 'origin/bog-loop' }, 'merge', '--no-ff', '-m', 'join', 'bog-loop-8-rope');
+    expect(bases()).toEqual([3, 2, 1]);
+    expect(checks()).toBe(0);
   });
 
   // Purpose: a merge into the loop's branch skips the full check only for a green GitHub check on that exact commit.

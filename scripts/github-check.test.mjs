@@ -2,7 +2,7 @@
 // git, is in scripts/checked-tree.test.mjs.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { branchRole, FULL_CHECK_JOBS, judgeJobs, newestRun, trialRole, TRIAL_LOOPS, verdictOn } from './github-check.mjs';
+import { branchRole, FULL_CHECK_JOBS, judgeJobs, loopOf, newestRun, trialRole, TRIAL_LOOPS, verdictOn } from './github-check.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -36,6 +36,12 @@ describe('where the trial applies', () => {
       expect(trialRole(branch, { ...cloud, loops: {} })).toBeNull();
       expect(branchRole(branch, {})).toBeNull();
     }
+  });
+
+  // Purpose: a ticket branch names its loop, for the quick check's base; the loop's own branch and any other name none.
+  it("gives a ticket branch's loop", () => {
+    expect(loopOf('bog-loop-1833-page', cloud.loops)).toBe('bog-loop');
+    for (const branch of ['bog-loop', 'main', 'HEAD']) expect(loopOf(branch, cloud.loops), branch).toBeUndefined();
   });
 
   // Purpose: the trial covers two loops at most, the Player tab and the Scene, each with its own numbered ticket branches
