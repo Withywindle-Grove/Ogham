@@ -13,18 +13,17 @@
 // approved. A row opens that place to read ahead: its own card, with the line "Reading ahead. The party is at …" and
 // "Back to the party"; the tiles, the map and what stands under the card stay the party's. The eyes are drawn,
 // and a tap on one (or on any change to the place) explains in a pop-up that the party isn't there: nothing is written
-// while reading ahead, but for the eye on the Knowledge of the Area the party is in (ppf-2, 2026-11-20), on its own
-// sheet or under another of its Locations (sitting C of loop 4, ⚑ 7).
+// while reading ahead.
 // The page is otherwise the place the party is in. Every part of today's place card has its place:
 //   the card: the trail (each place up it a tap that opens its Locations panel), the name numbered as the key writes it
-//   with no line under it, the book button at its right; no rule icon (pp93-1); Move on, Knowledge and Rules are the
-//   page's tiles (#1669);
+//   with no line under it, the book button at its right; no rule icon (pp93-1); Move on and Rules are the page's
+//   tiles (#1669, #1742);
 //   the book's own text for the GM behind the book button (pp93-1; 93-16; F-062): the scroll icon, spoken "From the
 //   book", pressed in the Selected look; book mode shows the text in place of the place rows only; never sent: only
 //   the GM's device reads the place's pack entry;
 //   no "Players see" and no Rename (p2p-11); the calls line only where a call of the place's adventure comes from a
 //   person there (B19; p2p-15, ⚑ 8);
-//   no "Checks here" and no turn tile (pp93-1; 93-22): the check's switch is in Rules, the turn in the band's title;
+//   no "Checks here" and no turn tile (pp93-1; 93-22): the turn is in the band's title;
 //   the pieces with no heading: the picture first, then the description once, its words naming other pieces bold and
 //   underlined, then each further piece led by its own word, no kind word, each with the bare eye; the form in place;
 //   no "+ Piece", "+ Picture" or "Hide all" (gpp-1); at the card's foot Start encounter (until #1678), then "Notes" fully
@@ -35,31 +34,32 @@
 // "Spots here" at a place that holds spots (plain rows, no eye and no count: frame 8) and the place's Tables.
 // The map (5m-2, 5m-3; the whole Scene's S13): `PlaceMapPart`'s tile, or "+ Map" where the pack names one and the campaign
 // has no copy; nothing where no map is named. Left out, as ruled: "People of the harbour" (later), an eye on a spot
-// (5s), the facts row (5f), the pack's facts, headed sections and town watch on the card (they are in Knowledge, 6a).
+// (5s), the facts row (5f), the pack's facts, headed sections and town watch on the card (the sections are in Region,
+// under Rules: 97-G68, #1742).
 // Drawn in the book's faces (po-3).
 // A town (loop 5b piece E, TC1; spec town-rest; l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, less what l5b-2 leaves
 // in Knowledge; page 23 LA1 wins): the same card, during an expedition and between them (where the party stayed).
-// "Overview" after the calls line, Safe or Hostile and the cost of living; the town's facts and "About the town" stay
-// in Knowledge; the watch's box, reused from the place facts, is the card's last part. Between expeditions Move on and
+// "Overview" after the calls line, Safe or Hostile and the cost of living; "About the town" is in Region; the watch's box, reused from the place facts, is the card's last part. Between expeditions Move on and
 // every eye open their pop-up and write nothing, and Move on never holds the accent (the band's Depart does). The
 // town's Places in town, Things to do and Safety and encounters stand in the card through `town` (piece F, GmTownParts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useHeadFits } from './placeHeadFit.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { isEncounterCheck } from '../modules/expedition/checks.ts';
 import type { Check, Mode } from '../modules/expedition/modes.ts';
 import { inSentence } from '../modules/expedition/moveOn.ts';
-import { knowledgeSourceLine, readPlaceFacts, type PlaceFacts } from '../modules/expedition/placeFacts.ts';
+import { knowledgeSourceLine, readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { couldNotRead, isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
-import { loadPlaceChain, oldIdsOf, type ChainEntry } from '../modules/expedition/placeRules.ts';
+import { loadPlaceChain, type ChainEntry } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, childrenOf, isLocation, keyedName, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { mapKeyOf } from '../modules/expedition/mapKey.ts';
 import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { RegionSheet } from './RegionSheet.tsx';
+import { useRegionEyes } from './regionEyes.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -69,8 +69,8 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
 import { TableListItem } from './EncounterTables.tsx';
-import { KnowledgeSheet, useKnowledgeSharing, type KnowledgeFrom } from './KnowledgeSheet.tsx';
-import { knowledgeParts, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
+import { levelsAt } from '../modules/expedition/placeLevels.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { DungeonMap, useBigMapHere } from './DungeonMap.tsx';
 import { markAtRoom } from './DungeonMapWays.tsx';
@@ -86,7 +86,6 @@ import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { PlacePicker } from './PlacePicker.tsx';
 import { GmTrapCard } from './TrapCard.tsx';
-import { PlaceRulesSheet } from './PlaceRules.tsx';
 import { usePlaceActions } from './placeActions.ts';
 import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
 import { EncounterTiles } from './EncounterTiles.tsx';
@@ -155,7 +154,7 @@ export interface GmPlacePageProps {
   groupLabel: string | null;
   /** The group's current place (null: none yet in this expedition). */
   row: GroupPlace | null;
-  /** The mode's checks (the setting's, until the place's own stands in). */
+  /** The mode's checks, for the switches on Region's Rules tab (#1680); read by nothing until then. */
   checks: readonly Check[];
   /** The campaign's places named or picked before, newest first (Somewhere else…'s Recently visited). */
   recent: readonly Place[];
@@ -166,7 +165,7 @@ export interface GmPlacePageProps {
   phone?: boolean;
   /** The marching order. */
   marching?: ReactNode;
-  /** The expedition's step on the clock, for the Knowledge sheet's "Shared with the party: all of The Drowned Harbour, turn 9." (P4). */
+  /** The expedition's step on the clock, for what is written about the place's treasure. */
   turns?: TurnClock | null;
   /** What the setting says about towns (readTown): a town's Overview reads its cost of living (piece E). */
   townRules?: TownRules | null;
@@ -217,7 +216,6 @@ function spotsOf(places: readonly PackPlace[], of: PackPlace): PackPlace[] {
 }
 
 const NO_CHAIN: ChainEntry[] = [];
-const NO_FACTS: PlaceFacts ={ identity: '', facts: [], sections: [], tableIds: [], watch: null, text: null };
 
 /**
  * The pop-up a tap on an eye (or on any change to the place) opens while reading ahead (the driver's ruling "A",
@@ -252,7 +250,7 @@ const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) =
 /** The other pieces' own words, which the description marks. */
 const namedIn = (pieces: readonly Piece[]): string[] => pieces.flatMap((p) => (p.kind !== 'description' && p.lead ? [p.lead] : []));
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, checks, recent, regionalTables, terrain = null, phone = false, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, callerNow, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, phone = false, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
@@ -420,8 +418,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The party's own place, whatever the card reads: in a Dungeon the Light tile takes the weather's place (SB6), and the
   // turn's parts stand on the page.
   const inTheDark = mode !== null && wayOfExploring({ chain: chains[packKey] ?? NO_CHAIN, method: mode }) === 'dungeon';
-  const settingCheck = checks.find((c) => isEncounterCheck(c, 'dot'))?.name ?? null;
-  // A change from the Rules sheet or Hidden here: the Scene reads again.
+  // A change from Hidden here: the Scene reads again.
   const changed = onChanged;
 
   const actions = usePlaceActions({ db, user, campaign, group, groupLabel, row, regionalTables, onChanged, explain: blocked.explain });
@@ -466,38 +463,20 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     now.current = { busy: editing !== null || hoards.isOpen || person.isOpen, pieces };
   });
 
-  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
-  // The eye on each section of the Knowledge sheet (P4, p4s-2): shared with this group. Reading ahead, it works on the
-  // Knowledge of a place the party's Location sits in (its Area: ppf-2, the one thing written while reading ahead);
-  // anywhere else read ahead, the page's pop-up and nothing written, as every other eye there (B2).
-  const readingHolder = !!reading && !!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, reading));
-  // sf-13 (spec scene-pack, piece C; fxl-3, spec fixes-loop, FX4): the nearest Area's knowledge under the place's own, at
-  // any place inside it, and how far a share reaches (sf-21).
-  // Read ahead, every eye on the sheet keeps B2's pop-up but on the party's own Area's sheet (ppf-2), its Area part too,
-  // and the party's Area's part on another of its Locations' sheets (⚑ 7).
-  const { area: knowledgeArea, reach } = knowledgeParts(NO_FACTS, placeChain);
-  // Sitting C of loop 4, ⚑ 7: reading ahead another Location of the party's own Area, that Area's sections share too
-  // (the same share as at the party's place); the Location's own sections keep B2's pop-up.
-  const readingPartyArea = !!reading && !!current && !!packPlaces && !!knowledgeArea && ancestorsOf(packPlaces, current).some((p) => samePlace(p, { packId: reading.packId, entryId: knowledgeArea.entryId }));
-  const knowledgeBlocked = (from: KnowledgeFrom) => !!reading && !readingHolder && !(from === 'area' && readingPartyArea);
-  // A place or Area an Update renamed: its entry's id now, with the ids it had, under which earlier shares are kept (#465).
-  const [hereEntry] = placeChain;
-  const areaEntry = placeChain.find((e) => e.entryId === knowledgeArea?.entryId);
-  const sharing = useKnowledgeSharing({
+  const [regionOpen, setRegionOpen] = useState(false);
+  // The Region sheet's eyes (rgs-2). Reading ahead, an eye works on a place the party is in (ppf-2: the Area both places
+  // sit in) and explains on any other; between expeditions a section can't be shared (the database refuses it).
+  const partyIsIn = (owner: ChainEntry) => samePlace(owner, current) || (!!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, owner)));
+  const regionEyes = useRegionEyes({
     db,
     user,
     campaignId: campaign.id,
     group,
     groupLabel,
-    place: chainOf && hereEntry ? { packId: chainOf.packId, entryId: hereEntry.entryId, oldIds: oldIdsOf(placeChain, hereEntry) } : chainOf,
-    area: knowledgeArea && areaEntry ? { entryId: areaEntry.entryId, name: knowledgeArea.name, oldIds: oldIdsOf(placeChain, areaEntry) } : knowledgeArea,
-    reach,
-    turns,
-    open: knowledgeOpen,
-    blocked: (from) => between || knowledgeBlocked(from),
-    explain: between ? notYet : notHere,
+    chain: placeChain,
+    open: regionOpen,
+    refused: (owner, what) => (between && what === 'section' ? NOT_SHOWN_YET : reading && !partyIsIn(owner) ? NOT_HERE : null),
   });
-  const [rulesOpen, setRulesOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [elsewhere, setElsewhere] = useState(false);
 
@@ -544,7 +523,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // stand as they are for the tiles, the map and the line that says where the party is.
   const cardName = reading ? numberedName(reading.key, reading.name) : name;
   const cardEntry = reading ? (aheadNow?.entry ?? null) : readEntry;
-  const cardEntryRead = reading ? aheadNow !== null : entry?.key === packKey;
   const cardFacts = reading ? (cardEntry ? readPlaceFacts(cardEntry.data) : null) : facts;
   // The book's text, "From the book" (fx3-10; page 77, 77-H1; bk-1): the book's words whole, even those a piece says,
   // and the rows no piece names; reading ahead, the read place's words.
@@ -561,17 +539,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </button>
   );
   const bookText = bookOn && <BookTextBody fold={bookFold} />;
-  // Knowledge at a place an Update renamed: its entry is read as the chain finds it, so the same sheet opens as anywhere
-  // else and the GM can take back what was shared there (#465; ruled A, 2026-12-03; hard rule 5).
-  const knowledgeData = cardEntry?.data ?? (cardEntryRead && !reading ? hereEntry?.data : undefined);
-  const knowledgeFacts = cardFacts ?? (knowledgeData ? readPlaceFacts(knowledgeData) : null);
-  const knowledgeUnread = !cardEntryRead || !chains[chainKey];
   // The Link in text (pw-5; 55-8 A): a name a fact or a watch lead marks opens its book entry, read from the card's
   // own pack (the read place's, reading ahead); plain words until the campaign's entries are read.
   const linksPack = reading ? reading.packId : linesPackId;
   const factLinks = cardLines ? (link: LinkMark) => cardLines.linkDetail(link, linksPack) : undefined;
   const cardSource = reading ? knowledgeSourceLine(reading.packKind, reading.packName, cardEntry?.data.source) : source;
-  const knowledgeSource = cardEntry || reading || !current ? cardSource : knowledgeSourceLine(current.packKind, current.packName, knowledgeData?.source);
 
   const travelOn = () => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : setMoveOpen(true));
   // ap-16 (page 16, T12 A): the book button beside the name while its column keeps its floor (11-01a); on a narrower
@@ -675,8 +647,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </div>
   );
 
-  // The Region tile's two (#1669; 97-G22), of the card's own place, at a place from a pack or one read ahead.
-  const openKnowledge = (tile: Element) => (knowledgeFacts ? setKnowledgeOpen(true) : blocked.explain(knowledgeUnread ? 'Still reading the pack…' : "This place isn't in an attached pack any more.", '', tile));
+  // Region, under the Rules tile (#1742; 97-G67, 97-G68): of the card's own place, at a place from a pack or one read ahead.
+  const openRegion = (tile: Element) => {
+    if (!reading && !place?.pack) return blocked.explain(NO_REGION.title, NO_REGION.why, tile);
+    if (placeChain.length > 0) return setRegionOpen(true);
+    blocked.explain(!chains[chainKey] ? 'Still reading the pack…' : cardEntry ? 'Couldn’t load this region.' : "This place isn't in an attached pack any more.", '', tile);
+  };
   // Start encounter at the card's foot until the Encounter tile's own sheet holds it (#1678); out of the way while a
   // piece's edit is open (FX3-7).
   const footRow = !reading && !editing && meeting.button && <ButtonGroup>{meeting.button}</ButtonGroup>;
@@ -866,9 +842,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   );
   const bottom = (
     <GmBottomTiles
-      onKnowledge={openKnowledge}
-      onRules={() => setRulesOpen(true)}
-      onRegionBlocked={reading || place?.pack ? undefined : (tile) => blocked.explain(NO_REGION.title, NO_REGION.why, tile)}
+      db={db}
+      user={user}
+      campaignId={campaign.id}
+      onRegion={openRegion}
       accent={moveOnAccent}
       step={between ? null : (strip?.step ?? null)}
       onStep={(tile) => nextTurn({ currentTarget: tile })}
@@ -940,8 +917,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
       {hoards.sheets}
       {person.sheets}
-      {knowledgeOpen && <KnowledgeSheet placeName={place ? cardName : ''} facts={knowledgeFacts ?? NO_FACTS} area={knowledgeArea} source={knowledgeSource} sharing={sharing} links={factLinks} onClose={() => setKnowledgeOpen(false)} />}
-      {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={changed} onClose={() => setRulesOpen(false)} onBlocked={reading ? notHere : undefined} />}
+      {regionOpen && <RegionSheet levels={levelsAt(placeChain)} eyes={regionEyes} links={factLinks} onClose={() => setRegionOpen(false)} />}
       {openTable && <PlaceTable table={openTable} onClose={() => setOpenTable(null)} />}
       {moveOpen &&
         (place?.pack && expeditionId ? (

@@ -3,7 +3,7 @@
 // named in 45 letters; src/testing/layoutHarness.tsx). What it checks, in plain words:
 //   1. The card: Hidden here, then "From the book" with "Read aloud." and the words, then the pieces, then Start
 //      encounter naming the room's creature ("Start encounter: Bog lurker ×3"); no encounter check tile (pp93-1, gpp-2:
-//      the check is in Rules), and Knowledge and Rules are the Region tile's (#1669).
+//      its switch comes back with #1680), and Knowledge and Rules are the Region sheet's (#1742).
 //   2. Under the card (#1669): the turn ("Dungeon, turn 1", the feet left this turn, "120 of 120 ft left" (#957), Familiar
 //      ground) across its whole width (gpp-9; picture gpp-9-dungeon-turn-across-*), then Player Actions across, with no
 //      Waiting for you beside it (92-1, notices-for-the-gm, #1334); one marching order (one file since #1656).

@@ -272,6 +272,7 @@ export function Dialog({
   plainTitle = false,
   untitled = false,
   largeTitle = false,
+  firstRow,
   backTo,
   onLeave,
 }: {
@@ -376,6 +377,12 @@ export function Dialog({
    */
   largeTitle?: boolean;
   /**
+   * Variant "First row" (Francis, 2026-12-22: no header says again what was tapped; page 97, frames 97-G68 and 97-G69;
+   * #1742): what the sheet begins with (its tabs, a rule's own heading) stands in the title's place, on the ✕'s line,
+   * and no title is drawn. `label` stays the pop-up's spoken name. `null` leaves the ✕ alone.
+   */
+  firstRow?: ReactNode;
+  /**
    * Variant **step back** (06, Close; enc-22; page 65, frames 65-4 to 65-6, 65-12 B to D): a pop-up that is one step of
    * a run carries a quiet Back (the back icon, then the word; #1133 R3-52) at its head's left, spoken "Back to <step>": it goes back a step inside the run
    * (`onBack`) and never closes it. Only with `onBack`; the ✕ keeps its place and its 44 px.
@@ -473,7 +480,7 @@ export function Dialog({
     return (
       <div ref={card} className={`dialog dialog--preview${drawer ? ' dialog--drawer' : ''}${table ? ' dialog--table' : ''}${picture ? ' dialog--picture' : ''}${bookCard}${book}`} role="group" aria-label={`${label} (preview)`}>
         <div className={`dialog__head${head ? ' dialog__head--figure' : ''}${untitled ? ' dialog__head--untitled' : ''}`}>
-          {untitled ? <div className="dialog__lead">{children}</div> : <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
+          {untitled ? <div className="dialog__lead">{children}</div> : firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={onClose} />}
@@ -577,7 +584,7 @@ export function Dialog({
               </button>
             )
           )}
-          {untitled ? <div className="dialog__lead">{children}</div> : <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
+          {untitled ? <div className="dialog__lead">{children}</div> : firstRow !== undefined ? <div className="dialog__first-row">{firstRow}</div> : <Title label={label} over={overNode ?? over} bookHeading={titled} plain={plainTitle} icon={titleIcon} mark={titleMark} large={largeTitle} />}
           {head}
           {headAction}
           {!noClose && <CloseButton onClose={() => close.current()} />}

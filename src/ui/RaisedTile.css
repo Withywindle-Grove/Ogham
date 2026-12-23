@@ -37,6 +37,13 @@
   background: var(--tint);
 }
 
+/* A place kept for later: a picture, so a press changes nothing. */
+.raised-tile--placeholder,
+.raised-tile--placeholder:active {
+  background: var(--tile-fill);
+  cursor: default;
+}
+
 .raised-tile--wide {
   grid-column: span 2;
 }

@@ -2,7 +2,7 @@
 // 97-H1, 97-H2 and 97-H10 by Claude): the place's card at the left; at the right the top row of tiles, the map, the
 // marching order and the bottom row. On a phone one column. Each tile opens what exists today, until its own ticket:
 //   GmTopTiles: Caller (the party's circles), Weather or in a Dungeon Light, Encounter (the check due, else a check now).
-//   GmBottomTiles: Region (Knowledge, Rules), Move on (Next turn, Travel).
+//   GmBottomTiles: Rules (a place kept for later, Region, Adventure; pts-4, #1742), Move on (Next turn, Travel).
 // Under the card stand today's parts that no tile opens yet. `GmPlacePage` fills the page; `PartyGroups` where the
 // party is at no place.
 import { useState, type ReactNode } from 'react';
@@ -11,7 +11,7 @@ import type { Db } from '../core/supabase.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { DieGlyph } from '../ui/dice.tsx';
 import { Icon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
-import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
+import { RaisedTile, RaisedTilePlaceholder, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
@@ -19,6 +19,7 @@ import { tileIds } from './EncounterTiles.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import { LightTile } from './LightTile.tsx';
 import { usePartRefusal } from './refusal.tsx';
+import { CampaignRuleReader } from './RuleReader.tsx';
 import { factName } from './SceneBand.tsx';
 import { useSceneLight } from './sceneLight.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
@@ -114,10 +115,11 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, dungeon, we
 }
 
 export interface GmBottomTilesProps {
-  onKnowledge: (tile: Element) => void;
-  onRules: () => void;
-  /** Why Region has nothing to open here (a place of no pack); absent where it opens its two tiles. */
-  onRegionBlocked?: (tile: Element) => void;
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  /** Opens Region's sheet, or says on its tile why there is nothing to open here (a place of no pack). */
+  onRegion: (tile: Element) => void;
   /** The page's one accent is Move on's now. */
   accent: boolean;
   /** The step's words ("Next turn"); null where Move on has Travel alone behind it, which its tap then opens. */
@@ -129,27 +131,29 @@ export interface GmBottomTilesProps {
 }
 
 /**
- * Region, Move on. Each shows its two small tiles under the row (97-G22, 97-G25), one pair at a time; a second tap hides
- * them. The step leaves them open, for the next one.
+ * Rules, Move on. Each shows its small tiles under the row (97-G67, 97-G25), one row at a time; a second tap hides them.
+ * The step leaves them open, for the next one. Rules' three places: one kept for later, Region, Adventure (pts-4).
  */
-export function GmBottomTiles({ onKnowledge, onRules, onRegionBlocked, accent, step, onStep, travel, onTravel }: GmBottomTilesProps) {
-  const [open, setOpen] = useState<'region' | 'move' | null>(null);
-  const flip = (which: 'region' | 'move') => setOpen((was) => (was === which ? null : which));
+export function GmBottomTiles({ db, user, campaignId, onRegion, accent, step, onStep, travel, onTravel }: GmBottomTilesProps) {
+  const [open, setOpen] = useState<'rules' | 'move' | null>(null);
+  const [reading, setReading] = useState(false);
+  const flip = (which: 'rules' | 'move') => setOpen((was) => (was === which ? null : which));
   const shut = (act: () => void) => {
     setOpen(null);
     act();
   };
-  const small = (icon: 'crystal-ball' | 'scroll-unfurled' | 'hourglass' | 'leather-boot') => <Icon name={icon} size={TILE_ICON} />;
+  const small = (icon: 'pointy-hat' | 'treasure-map' | 'mountain-climbing' | 'hourglass' | 'leather-boot') => <Icon name={icon} size={TILE_ICON} />;
   return (
     <div className="scene-page__tiles">
       <RaisedTiles label="Where to">
-        <RaisedTile icon={<DieGlyph die={20} size={TILE_ICON} />} word="Region" open={onRegionBlocked ? undefined : open === 'region'} onClick={(event) => (onRegionBlocked ? onRegionBlocked(event.currentTarget) : flip('region'))} />
+        <RaisedTile icon={<DieGlyph die={20} size={TILE_ICON} />} word="Rules" open={open === 'rules'} onClick={() => flip('rules')} />
         <RaisedTile look={accent ? 'accent' : 'quiet'} wide icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={step === null ? undefined : open === 'move'} onClick={() => (step === null ? shut(onTravel) : flip('move'))} />
       </RaisedTiles>
-      {open === 'region' && !onRegionBlocked && (
-        <RaisedTiles columns={2} label="Region">
-          <RaisedTile icon={small('crystal-ball')} word="Knowledge" onClick={(event) => onKnowledge(event.currentTarget)} />
-          <RaisedTile icon={small('scroll-unfurled')} word="Rules" onClick={onRules} />
+      {open === 'rules' && (
+        <RaisedTiles label="Rules">
+          <RaisedTilePlaceholder icon={small('pointy-hat')} />
+          <RaisedTile icon={small('treasure-map')} word="Region" onClick={(event) => onRegion(event.currentTarget)} />
+          <RaisedTile icon={small('mountain-climbing')} word="Adventure" onClick={() => setReading(true)} />
         </RaisedTiles>
       )}
       {open === 'move' && step !== null && (
@@ -158,6 +162,7 @@ export function GmBottomTiles({ onKnowledge, onRules, onRegionBlocked, accent, s
           <RaisedTile icon={small('leather-boot')} word={travel} onClick={() => shut(onTravel)} />
         </RaisedTiles>
       )}
+      {reading && <CampaignRuleReader db={db} userId={user.id} campaignId={campaignId} gm onClose={() => setReading(false)} />}
     </div>
   );
 }

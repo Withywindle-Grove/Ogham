@@ -699,7 +699,7 @@ export function PartyGroups({
       <BookFaces>
         <GmScenePage
           top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
-          bottom={<GmBottomTiles onKnowledge={notNow} onRules={() => undefined} onRegionBlocked={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
+          bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} onRegion={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
           marching={marchingOf(n, { callerApart: true })}
           card={
             <>

@@ -9,6 +9,9 @@
 // words are read by readRuleText, word for word. Until a pack carries a mark anywhere (B1), its chapter, part, panel
 // or entry named "Equipment" or "Encumbrance", and its optional rule on the encumbrance topic, stand in for the marks.
 //
+// The adventuring chapter (PF7; spec scene-build, SB8 and SB17, "Adventure"; #1742): the same reading of the other mark,
+// `rulesFor: "adventuring"`, for the rule reader. It has no stand-in: with no mark there is no chapter.
+//
 // The equipment lists: every item of the packs given, by type in the setting's `itemCategories` order and names (as the
 // GM reference's Equipment panel reads them, `itemCategoriesOf`, `byItemCategory`), each type with the columns its
 // items carry (as the item's sheet reads an item, `itemFields`).
@@ -19,7 +22,7 @@ import { hiddenFields, itemFields, ownFigures, ownPowers, qualitiesOf } from './
 import { panelOpenToPlayers, type PackEntry, type PackKind } from './packFile.ts';
 import type { RuleSource } from './ruleGroups.ts';
 import { readRuleText, type RuleText } from './ruleText.ts';
-import { isGearRule } from './rulesFor.ts';
+import { isRuleFor, type RulesFor } from './rulesFor.ts';
 import { settingChapters, type SettingRow } from './settingChapters.ts';
 import { entryByRef } from './stack.ts';
 import type { ListEntry } from './supplementList.ts';
@@ -28,7 +31,7 @@ import { isSetting, type SupplementPart } from './supplementParts.ts';
 export { readRulesFor, RULES_FOR } from './rulesFor.ts';
 
 /** One rule's words under its heading: a panel's entry, or an optional rule's notes. */
-export interface GearRuleEntry {
+export interface ChapterEntry {
   key: string;
   /** Its own heading under the section's; null where the section's title is its heading (an entry marked alone, a rule's notes). */
   heading: string | null;
@@ -39,21 +42,23 @@ export interface GearRuleEntry {
 }
 
 /** One heading of the contents and what is under it. */
-export interface GearRuleSection {
+export interface ChapterSection {
   key: string;
   title: string;
+  /** The heading of the pack's chapter it stands in, else its part's name; null where the pack names neither. */
+  chapter: string | null;
   /** A panel the pack keeps for the GM (`gmOnly: true`); the database keeps it from players too (hard rule 5). */
   gmOnly: boolean;
-  entries: GearRuleEntry[];
+  entries: ChapterEntry[];
 }
 
-/** One pack's gear's rules; its sections' titles are its contents. */
-export interface GearRulesPack {
+/** One pack's rules of one mark; its sections' titles are its contents. */
+export interface ChapterPack {
   packId: string;
   name: string;
   /** The setting itself, which comes first. */
   setting: boolean;
-  sections: GearRuleSection[];
+  sections: ChapterSection[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -89,7 +94,7 @@ function panelsOf(entries: readonly ListEntry[]): Panel[] {
 const panelEntries = (panel: Panel): Record<string, unknown>[] => (Array.isArray(panel.data.entries) ? panel.data.entries.filter(isRecord) : []);
 
 /** The words of one entry, or null where nothing in it can be read. */
-function entryOf(key: string, heading: string | null, raw: unknown, source: unknown): GearRuleEntry | null {
+function entryOf(key: string, heading: string | null, raw: unknown, source: unknown): ChapterEntry | null {
   const { value } = readRuleText(raw);
   if (value === null || (typeof value === 'string' && value.trim() === '')) return null;
   return { key, heading, text: value, source: words(source) };
@@ -98,16 +103,24 @@ function entryOf(key: string, heading: string | null, raw: unknown, source: unkn
 /** What B1's stand-in reads as marked in a pack with no mark: the names "Equipment" and "Encumbrance". */
 const STAND_IN = new Set(['equipment', 'encumbrance']);
 
-/** One pack's sections. */
-function packSections(sources: readonly RuleSource[], source: RuleSource, entries: readonly ListEntry[]): GearRuleSection[] {
+/** One pack's sections of one mark. */
+function packSections(sources: readonly RuleSource[], source: RuleSource, entries: readonly ListEntry[], mark: RulesFor): ChapterSection[] {
+  const marks = (data: unknown) => isRuleFor(data, mark);
   const supplement = source.supplement;
   const parts = supplement?.parts ?? [];
   const groups = supplement?.groups ?? [];
   const panels = panelsOf(entries);
-  const marked = [...groups, ...parts, ...panels.map((p) => p.data), ...panels.flatMap(panelEntries)].some(isGearRule);
-  const chosen = (data: unknown, name: string) => (marked ? isGearRule(data) : STAND_IN.has(name.trim().toLowerCase()));
+  const marked = [...groups, ...parts, ...panels.map((p) => p.data), ...panels.flatMap(panelEntries)].some(marks);
+  const standsIn = mark === 'gear' && !marked;
+  const chosen = (data: unknown, name: string) => marks(data) || (standsIn && STAND_IN.has(name.trim().toLowerCase()));
   const partNamed = (id: string) => parts.find((p) => p.id === id);
   const groupNamed = (id: string) => groups.find((g) => g.id === id);
+  // The heading over the part's own group (two levels at most), else the part itself.
+  const chapterOf = (partId: string): string | null => {
+    const part = partNamed(partId);
+    const group = part?.group ? groupNamed(part.group) : undefined;
+    return (group?.parentId ? groupNamed(group.parentId) : group)?.name ?? part?.name ?? null;
+  };
   const groupChosen = (id: string | undefined): boolean => {
     const group = id ? groupNamed(id) : undefined;
     return !!group && (chosen(group, group.name) || groupChosen(group.parentId));
@@ -120,13 +133,13 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     return !part || part.kind === 'rules' || (part.kind === 'toolkit' && allowed.includes(part.id));
   };
 
-  const sections: GearRuleSection[] = [];
+  const sections: ChapterSection[] = [];
   const used = new Set<string>();
   const panelSection = (panel: Panel) => {
     if (used.has(panel.key) || !partOpen(words(panel.data.part))) return;
     used.add(panel.key);
     const list = panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source) ?? []);
-    if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), gmOnly: panelClosed(panel), entries: list });
+    if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), entries: list });
   };
 
   // The chapter tree's order first: a chosen chapter or part brings its panels, and its optional rules' notes.
@@ -145,13 +158,13 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     }
     if (row.kind === 'pick') return;
     const { rule } = row;
-    const standIn = !marked && rule.ruleKey.trim().toLowerCase() === 'encumbrance';
-    if (!(chapterOn || standIn || partChosen(partNamed(optionPart(rule.id))) || (!marked && chosen(null, rule.name)))) return;
+    const standIn = standsIn && rule.ruleKey.trim().toLowerCase() === 'encumbrance';
+    if (!(chapterOn || standIn || partChosen(partNamed(optionPart(rule.id))) || chosen(null, rule.name))) return;
     const key = `option:${rule.id}`;
     const said = entryOf(key, null, rule.notes, rule.source);
     if (said && !used.has(key)) {
       used.add(key);
-      sections.push({ key, title: rule.name, gmOnly: false, entries: [said] });
+      sections.push({ key, title: rule.name, chapter: chapterOf(optionPart(rule.id)), gmOnly: false, entries: [said] });
     }
   };
   for (const chapter of tree?.chapters ?? []) {
@@ -171,27 +184,31 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     panelEntries(panel).forEach((e, i) => {
       const heading = words(e.heading);
       const said = chosen(e, heading) ? entryOf(`${panel.key}:${i}`, null, e.text, e.source) : null;
-      if (said && heading) sections.push({ key: said.key, title: heading, gmOnly: panelClosed(panel), entries: [said] });
+      if (said && heading) sections.push({ key: said.key, title: heading, chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), entries: [said] });
     });
   }
   return sections;
 }
 
-/**
- * The equipment chapter (85-G1): every attached pack's gear's rules, the setting's first, then the others in the order
- * given, each under its own name. `sources` are the campaign's, as settingChapters takes them; `entriesOf` gives a
- * pack's own entries (a pack with parts carries them; one without, from the library). A pack with none is left out.
- */
-export function equipmentChapter(
-  sources: readonly RuleSource[],
-  entriesOf: (packId: string) => readonly ListEntry[] = (packId) => sources.find((s) => s.packId === packId)?.supplement?.entries ?? [],
-): GearRulesPack[] {
+type EntriesOf = (packId: string) => readonly ListEntry[];
+
+/** Every attached pack's rules of one mark, the setting's first, then the others in the order given; a pack with none is left out. */
+function chapterOfMark(sources: readonly RuleSource[], mark: RulesFor, entriesOf: EntriesOf = (packId) => sources.find((s) => s.packId === packId)?.supplement?.entries ?? []): ChapterPack[] {
   const ordered = [...sources.filter((s) => isSetting(s)), ...sources.filter((s) => !isSetting(s))];
-  return ordered.flatMap((source): GearRulesPack[] => {
-    const sections = packSections(sources, source, entriesOf(source.packId));
+  return ordered.flatMap((source): ChapterPack[] => {
+    const sections = packSections(sources, source, entriesOf(source.packId), mark);
     return sections.length > 0 ? [{ packId: source.packId, name: source.name, setting: isSetting(source), sections }] : [];
   });
 }
+
+/**
+ * The equipment chapter (85-G1), each pack's under its own name. `sources` are the campaign's, as settingChapters takes
+ * them; `entriesOf` gives a pack's own entries (a pack with parts carries them; one without, from the library).
+ */
+export const equipmentChapter = (sources: readonly RuleSource[], entriesOf?: EntriesOf): ChapterPack[] => chapterOfMark(sources, 'gear', entriesOf);
+
+/** The adventuring chapter (97-P12, 97-G69), read as the equipment chapter is. */
+export const adventuringChapter = (sources: readonly RuleSource[], entriesOf?: EntriesOf): ChapterPack[] => chapterOfMark(sources, 'adventuring', entriesOf);
 
 /** One item of a list: its pack, and its value in each of its type's columns ('' where it has none). */
 export interface ListRow {

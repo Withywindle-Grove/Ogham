@@ -10,7 +10,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { regionTile, travelOn } from './gmTiles.ts';
+import { openRegion, travelOn } from './gmTiles.ts';
 
 // Node's own bytes, as Playwright takes a picked file. (Declared here so the project needn't add Node's type definitions.)
 declare const Buffer: { from(text: string): never };
@@ -64,8 +64,7 @@ interface Screen {
 const screens: Screen[] = [
   {
     picture: 'place-page-harbour',
-    // The harbour's own check and the jetty's stand-in check left the card with "Checks here" (pp93-1); their pack
-    // sentence's home is the Rules sheet since gpp-7 (rules-sheet-check, below).
+    // The harbour's own check and the jetty's stand-in check left the card with "Checks here" (pp93-1).
     title: "the GM's place page: Locations' one lines",
     url: '/layout.html?as=gm&placePage=spots&session=running&hidden=location:identity',
     part: 'main',
@@ -73,17 +72,17 @@ const screens: Screen[] = [
     ready: (page) => page.getByText('What the tide left').first(),
   },
   {
-    // gpp-7 (#1416): the place's own check sentence, from the hidden part, behind the ⓘ under the check's switch on
-    // the Rules sheet (its home since the card's "Checks here" went, pp93-1). Hard rule 5: a player's Rules has none.
-    picture: 'rules-sheet-check',
-    title: "the GM's Rules sheet at the jetty: the harbour's check sentence behind its ⓘ",
-    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:encounterCheck',
+    // #1742 (97-G24): a level's rules, from the hidden part, on Region's Rules. The place's own check sentence stood here
+    // until the check's switch left the GM's page (it comes back with #1680).
+    picture: 'region-rules',
+    title: "the GM's Region sheet at the jetty: the harbour's rule",
+    url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:rules',
     open: async (page) => {
-      await (await regionTile(page, 'Rules')).click();
+      await openRegion(page, 'Rules');
     },
     part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog', { name: 'Rules' }).getByRole('button', { name: 'About Encounter check' }),
-    ready: (page) => page.getByRole('dialog', { name: 'Rules' }).getByText('Falling into the harbour'),
+    fact: (page) => page.getByRole('dialog', { name: 'Region' }).getByText('Falling into the harbour'),
+    ready: (page) => page.getByRole('dialog', { name: 'Region' }).locator('.region-sheet'),
   },
   {
     // gpp-12 (#1416): the place's own procedure, from the hidden part, in the pop-up the band's ⋯ opens during an
