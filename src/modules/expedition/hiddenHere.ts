@@ -5,7 +5,7 @@
 // turn (DT2's lines). A route is shown or hidden again by DT-A's `way.reveal` (`way_reveals`); a hazard by the built
 // piece eye (its `appearance` piece, place.showPiece / place.hidePiece). No screen here: src/app/HiddenHere.tsx.
 import type { Db } from '../../core/supabase.ts';
-import { readEntries, rowsOf } from '../library/entryRead.ts';
+import { readablePart, readEntries, rowsOf } from '../library/entryRead.ts';
 import { readRoute } from '../library/routes.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { chanceText } from './checks.ts';
@@ -49,7 +49,10 @@ export interface HiddenRoute {
   title: string;
   /** The pack's notes on it, then where it leads: "north wall of 1, to 5. Hidden store". */
   detail: string;
-  /** Where it leads, for `way.reveal`'s log line and the toast: "5. Hidden store". */
+  /**
+   * Where it leads, for `way.reveal` to keep and its log line to say: "5. Hidden store". Its readable words alone: a number
+   * the pack keeps for the GM stands in `detail` only, and is never stored (#1962).
+   */
   label: string;
   /** Shown to the players in this campaign (way_reveals). */
   shown: boolean;
@@ -132,11 +135,14 @@ export function searchedLines(searches: readonly Searched[], nameOf: (actorId: s
     });
 }
 
-/** The place as the pack has it now, the pack's routes, and the hidden ones leaving it (through renames); null when a read fails. */
+/**
+ * The place as the pack has it now, the pack's routes, and the hidden ones leaving it (through renames); null when a read
+ * fails. The routes are read whole: a way whose `hidden` the pack keeps for the GM is no open way (#1962).
+ */
 async function readHiddenWays(db: Db, place: { packId: string; entryId: string }, reads: PackLocationReads) {
   const [chain, routeRead, renames] = await Promise.all([
     loadPlaceChain(db, place.packId, place.entryId, reads),
-    readEntries(db, { packIds: [place.packId], kinds: ['route'] }),
+    readEntries(db, { packIds: [place.packId], kinds: ['route'], hidden: true }),
     loadRenames(db, place.packId, reads),
   ]);
   const whole = rowsOf(routeRead);
@@ -183,6 +189,7 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
             packIds: [place.packId],
             kinds: ['location'],
             entryIds: farIds,
+            hidden: true,
           }),
         );
   if (!farRead) return null;
@@ -192,14 +199,15 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
     seenRoutes.add(w.route.id);
     const data = dataOf.get(w.route.id) ?? {};
     const far = ofKindByRef(farRead, 'location', w.farEnd);
-    const label = far ? keyedName(words(far.data.key) || null, words(far.name) || w.farEnd) : w.farEnd;
+    const named = (key: unknown) => (far ? keyedName(words(key) || null, words(far.name) || w.farEnd) : w.farEnd);
+    const wholeName = named(far?.data.key);
     const notes = words(data.notes);
     return [
       {
         routeId: w.route.id,
         title: hiddenRouteTitle(words(data.type)),
-        detail: notes ? `${notes}, to ${label}` : `to ${label}`,
-        label,
+        detail: notes ? `${notes}, to ${wholeName}` : `to ${wholeName}`,
+        label: named(far && readablePart(far.data).key),
         shown: reveals.has(w.route.id),
       },
     ];

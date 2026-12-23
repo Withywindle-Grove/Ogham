@@ -2650,6 +2650,7 @@ if (p1Page && p1Head) {
 //   &dropped=1  with spots or spot (#969): the reads of the places' lines, the pack's tables and the watch's stat block
 //              fail, as on a dropped link, so the page says "Couldn’t load …" with Try again where each would show.
 //              (Not `&unread=1`: that is #844's, the hidden part never kept; gmHiddenFacts.spec.ts uses it on this page.)
+//   &bookEyes=unread  with spots or spot (#1962): every read of the book rows' eyes fails, so the card draws no eye and says so.
 //   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
 //               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
 //   Each spot's book text for the GM's card (#1671) is its own (`gm.text`), or its pieces' words, then a box for each
@@ -3851,6 +3852,8 @@ if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchPara
     return query;
   };
 }
+
+if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') world.failTable('place_row_shows', 'Failed to fetch');
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
