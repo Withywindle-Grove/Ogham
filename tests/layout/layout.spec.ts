@@ -633,15 +633,15 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The player's table view during an expedition with a rest rule (B18, B5): the Rest fact on the players' turn tile
-    // (S15, la-7) and, while the rest is due, "Rest due now" and the Rest button on that tile (sl-2; 81-1 R).
+    // The player's table view during an expedition with a rest rule (B18): the Rest fact on the players' turn tile (S15,
+    // la-7) and, while the rest is due, the caller's tile over the notices (scene-build SB11, #1684; 97-P19).
     name: 'player-scene-rest',
     open: async (page) => {
       await page.goto('/layout.html?as=player&restDue=1');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
       await openTab(page, 'Scene');
       await expect(page.getByRole('group', { name: 'The time' }).getByRole('button', { name: /^Rest: Rest due/ })).toBeVisible();
-      await expect(page.locator('.players-facts__time').getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Rest due' }).getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
       // SC-g6-2 (2026-11-03): the group has no light. Circles only (#1128): no words on a circle, so each circle's label
       // says "no light" (what a screen reader hears), and the circle writes nothing beside it.
       const tiles = page.getByRole('list', { name: 'Marching order, front to back' }).getByRole('button');
@@ -722,16 +722,16 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Scene when rest falls due: the rest panel with its rows, Everyone rests / No one rests (B5).
+    // The GM's Scene when rest falls due: the GM's answer for the party (scene-build SB11, #1684).
     name: 'gm-scene-rest-panel',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Weary Causeway/ }).click();
       await expectTab(page, 'Scene');
       await (await stepTile(page)).click();
-      // The rest waits behind the "!" (notices-for-the-gm); its Answer… opens the rest panel as a sheet (ic-4, T6b).
+      // The rest waits behind the "!" (notices-for-the-gm); its Answer opens the answer as a sheet (ic-4, T6b).
       await (await openDoor(page, 'Urgent')).getByRole('button', { name: 'Answer, Rest is due' }).click();
-      await expect(page.getByRole('dialog', { name: /Rest is due$/ }).getByRole('region', { name: /^Rest due, \d+ of \d+ answered$/ }).getByRole('button', { name: 'Everyone rests' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Rest is due' }).getByRole('button', { name: 'Push on' })).toBeVisible();
     },
     doors: true,
   },

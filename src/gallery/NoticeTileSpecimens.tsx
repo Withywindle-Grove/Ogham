@@ -1,10 +1,15 @@
 // The players' notices in the component gallery (scene-build SB14; #1689; page 97, 97-P1, approved 2026-12-21): the tile
 // of a call that pays, of a rumour, of a level, and messy data (a very long name and a long text). The GM's, one line and a
-// long one (scene-build SB2; #1670; 97-G39, approved 2026-12-21). Invented words.
+// long one (scene-build SB2; #1670; 97-G39, approved 2026-12-21). A rest's two tiles and the GM's answers in a split party
+// (scene-build SB11; #1684; 97-P19, 97-P20, approved 2026-12-21; no frame draws the GM's answers). Invented words.
 import type { ReactElement, ReactNode } from 'react';
 import { GmNoticeTile } from '../app/gmNotices.tsx';
+import { GmRestAnswers } from '../app/GmRest.tsx';
 import { NoticeTile } from '../app/PlayersNotices.tsx';
 import type { PlayersNotice } from '../app/playersNotices.ts';
+import { RestTile } from '../app/PlayersRestTile.tsx';
+import type { RestRuleText } from '../app/RestRule.tsx';
+import type { RestAsk, RestFlow } from '../modules/expedition/restFlow.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 
 const nothing = () => {};
@@ -26,12 +31,24 @@ const MESSY: PlayersNotice = {
   },
 };
 
+const REST_RULE: RestRuleText = { text: 'Sit a turn in every three, or grow weary and slow on the long causeway.', home: null, links: null, source: 'Causeway Rules, page 14' };
+const rest = (group: number, answer: RestFlow['answer']): RestFlow => ({ group, members: [], from: 0, due: true, called: null, forced: false, open: true, stepsLeft: 0, answer });
+
 export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
   const tile = (name: string, notice: PlayersNotice) => (
     <Specimen name={name}>
       <BookFaces>
         <div className="players-notices">
           <NoticeTile notice={notice} onPutAway={nothing} />
+        </div>
+      </BookFaces>
+    </Specimen>
+  );
+  const asked = (name: string, ask: RestAsk) => (
+    <Specimen name={name}>
+      <BookFaces>
+        <div className="players-notices">
+          <RestTile ask={ask} view={{ rule: REST_RULE, answer: nothing }} />
         </div>
       </BookFaces>
     </Specimen>
@@ -63,6 +80,20 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
               }
             />
           </div>
+        </BookFaces>
+      </Specimen>
+      {asked('A rest due, the caller’s', 'due')}
+      {asked('A rest due, no caller', 'elect')}
+      <Specimen name="A rest due, the GM’s answers in a split party">
+        <BookFaces>
+          <GmRestAnswers
+            flows={[rest(1, 'rest'), rest(2, null)]}
+            rule={REST_RULE}
+            waitsFor={(flow) => (flow.group === 1 ? 'Fenna of the Long Causeway below the Old Lantern answers for the group.' : 'No caller to answer. The players are asked to elect one.')} // words: names
+            split
+            step="Next turn"
+            onAnswer={nothing}
+          />
         </BookFaces>
       </Specimen>
     </>

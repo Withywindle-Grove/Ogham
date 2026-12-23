@@ -111,10 +111,15 @@ import {
 } from '../modules/expedition/play.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { lightDueIn, lightItemTitle, loadClockNow, loadPartyLightRows, type CharacterLight, type PartyLight } from '../modules/expedition/lightPlay.ts';
-import { durationChoices, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
-import { answerOf, answerRest, callRest, flipped, forcedRestGroups, pushedOn, restAwaitsAnswers, restFlows, type RestFlow } from '../modules/expedition/restFlow.ts';
+import { durationChoices, loadRests, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
+import { answerGroupRest, answerRest, callerIn, callRest, pushedOn, restAsksOf, restAwaitsAnswer, restFlowsNow, type GroupAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
-import { RestPanel, RestPrompt, RestRule, type RestLine } from './RestPrompt.tsx';
+import { answeringCaller } from './partyCircles.ts';
+import { GmNoticeSource } from './gmNotices.tsx';
+import { GmRestAnswers, GmRestFirstLine, restNotices, restWaitsForWords } from './GmRest.tsx';
+import { PlayersRestContext, type PlayersRestView } from './PlayersRestTile.tsx';
+import type { RestRuleText } from './RestRule.tsx';
+import { restAnswerWords } from './restWords.ts';
 import { PromptSlot } from './PromptSlot.tsx';
 import { PlayersSceneFactsContext, stepFigure } from './PlayersScenePage.tsx';
 import { CallsInPromptSlot, RevealedCard } from './CallCard.tsx';
@@ -124,7 +129,6 @@ import { useSceneFinds } from './SceneFinds.tsx';
 import { darkMode, inDarkness } from '../modules/expedition/darkness.ts';
 import { loadTownSwitches, setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
 import { ACTIVE_NIGHT, afterFlip, OUT_DAY, runsNow, switchesLine, SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
-import { statusWordsOf } from './Statuses.tsx';
 import { useStatusBook } from './Statuses.tsx';
 import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { clockMovedOf, type GmCard, type GmPlace } from '../modules/expedition/sceneForGm.ts';
@@ -158,7 +162,7 @@ import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButt
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
-import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
+import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, regionAllows, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
 import { placeFromPack, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
@@ -268,16 +272,15 @@ export function SceneTime({
   /** The find card's "and N more" on the players' Scene (K18d): the host opens the Pack at the new rows. */
   onOpenPack?: () => void;
   /**
-   * The players' live table view (B18, M5 gate): `prompts` join the prompt slot under the time band (the rest prompt
-   * and the weather card are the strip's own); `body` is the marching order and the place, given the Rest button
-   * for a group (B5: calls a rest out of turn).
+   * The players' live table view (B18, M5 gate): `prompts` join the prompt slot under the time band (the weather card is
+   * the strip's own); `body` is the marching order and the place.
    */
   /**
    * The GM's view as the player (C15f, pg32-5; page 32, M3i): whose Scene this is. The strip is then the player's, their
    * characters' group and Rest; what the GM does here still runs as his, through `can()`.
    */
   player?: string;
-  tableView?: { /** The slot's other prompts, one keyed element each (the slot orders them, newest on top). */ prompts: ReactNode; /** The player's own light, for the Light pop-up's "Light" (PL8). */ light?: CharacterLightView; body: (restButton: (group: number, tile?: boolean) => ReactNode, dark?: (group: number) => boolean) => ReactNode };
+  tableView?: { /** The slot's other prompts, one keyed element each (the slot orders them, newest on top). */ prompts: ReactNode; /** The player's own light, for the Light pop-up's "Light" (PL8). */ light?: CharacterLightView; body: (dark?: (group: number) => boolean) => ReactNode };
 }) {
   const gm = isGm(user, campaign.id) && player === undefined;
   // Whose characters are "mine": the player's in the GM's view, else the reader's.
@@ -411,6 +414,8 @@ export function SceneTime({
   // December dec-7 piece 3 (rg-4, pf-12b, rg-5): the check of the place the party is in, when it stands in for the
   // mode's scheduled encounter checks (the GM's; null: none, or the setting's is in force there). Read here as the
   // place's chain and switches; the check itself is worked out once the setting's tables are known, for its name (B9).
+  /** Resting switched off where the party is (SB8): the GM's read alone knows it, and nothing falls due on it. */
+  const [restingOff, setRestingOff] = useState(false);
   const [placeCheckRead, setPlaceCheckRead] = useState<{ chain: ChainEntry[]; switches: RuleSwitch[] } | null>(null);
   // The region the party is in, by the place's pack chain (the band's session line, S1); the GM's.
   const [regionName, setRegionName] = useState<string | null>(null);
@@ -578,12 +583,13 @@ export function SceneTime({
   const [ownRests, setRests] = useState<CharacterRest[]>([]);
   const rests = sliceTime ? sliceTime.rests : ownRests;
   const [restAbout, setRestAbout] = useState(false);
-  // The rest flow (B5): which group each character is in (one flow per group), and the GM's Minimise on this device.
+  // The rest (SB11): which group each character is in (one flow per group).
   const [ownMembers, setMembers] = useState<GroupOf | null>(null);
   const members = sliceTime ? sliceTime.members : ownMembers;
-  const [restMinimised, setRestMinimised] = useSticky<boolean>(sticky('restMinimised'), false);
-  // The rest panel as a sheet (S8b; T2: a row's Answer… opens it), by the group it answers for.
-  const [restSheet, setRestSheet] = useState<number | null>(null);
+  // The GM's answer to a rest as a sheet: the "!" item's Answer (S8b) and ⋯ Rest open it.
+  const [restSheet, setRestSheet] = useState(false);
+  // The GM's rest notices closed on this device (97-G39).
+  const [restNoticesClosed, setRestNoticesClosed] = useSticky<string[]>(sticky('restNoticesClosed'), []);
   // Whether "Waiting for you" holds what waits (the GM's place page, or one loading).
   const panelOn = useWaitingPanelOn();
   const busy = useRef(false);
@@ -660,6 +666,8 @@ export function SceneTime({
     setPlaceRead(trip ? { expedition: trip, ok: read !== 'unread' } : null);
     const found = read === 'unread' ? null : read;
     setPlaceCheckRead(found ? { chain: found.chain, switches: found.switches } : null);
+    // Resting off stays off through a failed read, so no rest falls due by a blip (#1684).
+    if (read !== 'unread') setRestingOff(found !== null && !regionAllows(found.chain, found.switches, 'resting').on);
     // The band's session line names the region the party is in, where the pack's places say it (S1).
     setRegionName(regionOfChain(found?.chain ?? null));
   }, []);
@@ -1024,7 +1032,7 @@ export function SceneTime({
         <section className="time-strip" aria-label="Time">
           <SkeletonRows rows={2} label="Loading the time" />
         </section>
-        {tableView?.body(() => null)}
+        {tableView?.body()}
       </>
     );
   if (scene === 'error') {
@@ -1045,7 +1053,7 @@ export function SceneTime({
           Try again
         </button>
         {/* B18: the marching order and the place still show when only the time can't load. */}
-        {tableView?.body(() => null)}
+        {tableView?.body()}
       </section>
     );
   }
@@ -1155,8 +1163,8 @@ export function SceneTime({
   const nameOf = (id: string) => marchers.find((m) => m.id === id)?.name ?? 'someone';
   const liveStatuses = statusBook && statusBook !== 'error' ? statusBook.statuses : [];
 
-  // Rest (B5, the shared flow): the mode's rule now, the pack's condition for Push on, the rule in the pack's words
-  // for ⓘ, and one flow per group in play: due when its countdown runs out, or called with the Rest button.
+  // Rest (SB11): the mode's rule now, the pack's condition for Push on, the rule in the pack's words, and one flow per
+  // group in play: due when its countdown runs out, or called from the GM's ⋯.
   const rest = expedition && mode ? restNow(mode, units, expedition.startedAt, now, perStep) : null;
   const restCondition = (() => {
     const id = rest?.condition ?? null;
@@ -1167,18 +1175,9 @@ export function SceneTime({
   const restWords = mode ? restRuleWords(mode, restCondition?.name ?? null) : [];
   const restDay = mode?.pace === 'day';
   const groupsInPlay = members ? groupsOf(members, marchers.map((m) => m.id)) : [{ number: 1, ids: marchers.map((m) => m.id) }];
-  const flows: RestFlow[] =
-    rest && expedition
-      ? restFlows({
-          groups: groupsInPlay.map((g) => ({ number: g.number, members: g.ids })),
-          rests,
-          startedAt: expedition.startedAt,
-          now,
-          every: rest.every,
-          step: perStep ?? rest.every,
-          forcedGroups: forcedRestGroups(travelRows?.values() ?? [], (openCamps ?? []).map((c) => c.camp)),
-        })
-      : [];
+  const flows: RestFlow[] = expedition
+    ? restFlowsNow({ mode, units, startedAt: expedition.startedAt, now, groups: groupsInPlay, rests, travel: travelRows?.values() ?? [], camps: (openCamps ?? []).map((c) => c.camp), restingOff })
+    : [];
   const mineIds = marchers.filter((m) => m.ownerUserId === me).map((m) => m.id);
   const myFlows = gm ? flows : flows.filter((f) => f.members.some((id) => mineIds.includes(id)));
   const splitFlows = flows.length > 1;
@@ -1220,6 +1219,7 @@ export function SceneTime({
             locationCheck: placeCheck?.inForce && !placeCheck.none ? placeCheck.check : null,
             locationCheckOnMove: placeCheck?.inForce && !placeCheck.none ? placeCheck.eachMove : false,
             locationNone: noneHere,
+            restingOff,
           },
         }
       : null;
@@ -1379,7 +1379,6 @@ export function SceneTime({
     }
     if (got.townOff) setSwitches({ ...SWITCHES_OFF });
     if (session) setResumedDone(session.id);
-    if (got.rested) setRestMinimised(false);
     addToCard(got.lines, title, got.at, false);
     setRecorded(new Map());
     setNotes(settings?.hideProcedureNotes === true ? '' : got.notes);
@@ -1716,51 +1715,68 @@ export function SceneTime({
 
   const party = marchers.map((m) => ({ id: m.id, campaignId: m.campaignId, ownerUserId: m.ownerUserId }));
 
-  /** An answer for the rest under way (a player's own characters; the GM's flip, Everyone rests, No one rests). */
-  async function answerFor(ids: string[], answer: 'rest' | 'push') {
-    const characters = party.filter((p) => ids.includes(p.id));
-    if (characters.length === 0) return;
-    await act(answerRest, { target: { campaignId: campaign.id, characters }, answer });
+  // The caller, whose player answers a rest for their group (SB11); null: none, or the settings are not read yet.
+  const caller = answeringCaller(settings, marchers);
+  /** Rest or Push on for a whole group, with its Undo: the caller's player's, or the GM's. */
+  async function answerRestFor(flow: RestFlow, answer: GroupAnswer) {
+    const theirs = marchers.find((m) => m.id === callerIn(flow, caller));
+    const ref = theirs && { id: theirs.id, campaignId: campaign.id, ownerType: 'user' as const, ownerUserId: theirs.ownerUserId, approval: 'approved' as const, archived: false };
+    const done = await actOn(answerGroupRest, { target: { campaignId: campaign.id, group: flow.group, caller: ref ?? null, members: flow.members }, answer });
+    if (done) show({ text: restAnswerWords(splitFlows ? groupName(flow.group) : 'The party', answer), onUndo: () => void undoNewest('rest.answerGroup', done.on) });
   }
-
-  /** The Rest button (B5): calls a rest for the group (or, with one open, answers Rest for the player's own). */
-  async function restCalled(group: number) {
-    const flow = flows.find((f) => f.group === group);
-    const own = party.filter((p) => p.ownerUserId === me && (flow?.members.includes(p.id) ?? true));
-    if (!flow || own.length === 0) return refusal.refuse('None of your characters is in this group.');
-    // The answer shows in the rest's own rows (92-T): no toast.
-    if (flow.open) return void (await act(answerRest, { target: { campaignId: campaign.id, characters: own }, answer: 'rest' }));
-    const done = await actOn(callRest, { character: own[0]! });
-    if (done) show({ text: 'You called a rest for the group. Everyone answers Rest or Push on.', onUndo: () => void undoNewest('rest.call', done.on) });
-  }
-
-  /** "Wren called a rest." for a flow called out of turn. */
-  const calledWords = (flow: RestFlow) =>
-    flow.called && !flow.due ? `${flow.called.by ? nameOf(flow.called.by) : 'Someone'} called a rest.` : flow.forced && !flow.due ? 'Rest due (forced march)' : null;
-  /** A flow's rows: each character with their answer and statuses in words. */
-  const restLines = (flow: RestFlow): RestLine[] =>
-    flow.members.map((id) => ({ id, name: nameOf(id), answer: answerOf(restOf(id)), statuses: statusWordsOf(statusBook, id) || undefined }));
-  /** The rest prompt and the GM's panel for the flows this person sees. */
-  const restViews = myFlows.filter((f) => f.open);
-  const restSummary = restWords[0] ?? null;
   /**
-   * The Rest button under a group's marching order (B5, B18): for a player with a character in it, while the mode has a
-   * rest rule. `tile`: the players' turn tile's Rest while due (sl-2; 81-1 R), small, the tent beside its word.
+   * The GM's ⋯ Rest: "One turn" of SB26, for every group in play (SB11: who rests is always everyone). It opens the rest
+   * and asks for the answer; the clock stays. With a rest open for everyone it opens that answer.
+   * #1805 puts its Rest sheet first here: "One turn" then calls this, and "Until morning" is its own.
    */
-  const restButton = (group: number, tile = false) => {
-    const flow = flows.find((f) => f.group === group);
-    if (gm || !flow || !flow.members.some((id) => mineIds.includes(id))) return null;
-    return tile ? (
-      <button type="button" className="button-secondary button-secondary--small players-facts__rest-button" onClick={() => void restCalled(group)}>
-        <UiIcon name="camping-tent" size={20} />
-        <span>Rest</span>
-      </button>
-    ) : (
-      <button type="button" className="button-secondary rest-call" onClick={() => void restCalled(group)}>
-        Rest
-      </button>
-    );
-  };
+  async function openRest() {
+    const closed = flows.filter((f) => !f.open);
+    if (closed.length === 0) return setRestSheet(true);
+    // The database answers Rest for the character a rest is called on, so that answer is taken back: nobody has answered.
+    const made: { type: string; on: ChangeTarget | null }[] = [];
+    for (const flow of closed) {
+      const character = party.find((p) => flow.members.includes(p.id));
+      const called = character && (await actOn(callRest, { character }));
+      if (!called) break;
+      made.unshift({ type: 'rest.call', on: called.on });
+      const waits = await actOn(answerRest, { target: { campaignId: campaign.id, characters: [character] }, answer: 'wait' });
+      if (!waits) break;
+      made.unshift({ type: 'rest.answer', on: waits.on });
+    }
+    const undoInTurn = ([next, ...others]: typeof made): void => {
+      if (next) void undoNewest(next.type, next.on, () => undoInTurn(others));
+    };
+    if (made.length > 0) show({ text: 'You called a rest', onUndo: () => undoInTurn(made) });
+  }
+
+  const openFlows = flows.filter((f) => f.open);
+  // A rest applied or taken back closes its sheet, so the next one does not open it by itself.
+  if (restSheet && openFlows.length === 0) setRestSheet(false);
+  const waitingFlows = flows.filter(restAwaitsAnswer);
+  const restWaitsWords = (flow: RestFlow) => restWaitsForWords(flow, caller, nameOf, splitFlows);
+  /** The rest rule as the pack writes it, its marks and its page; without a note, the app's plain line. */
+  const restRule: RestRuleText | null =
+    mode?.rest && restWords[0]
+      ? {
+          text: restWords[0],
+          home: setting?.rulesSetsByPack?.findLast((set) => readExploration([set.rules]).modes.some((m) => m.id === mode.id))?.packId ?? null,
+          links: settingLinks,
+          source: mode.rest.source ?? null,
+          plain: !mode.rest.note,
+        }
+      : null;
+  const restAnswerParts = { rule: restRule, waitsFor: restWaitsWords, split: splitFlows, step: mode ? advanceLabel(mode, units) : 'Next turn' };
+  /** The rest on the players' Scene: what it asks of this player (97-P19, 97-P20). */
+  const playersRest: PlayersRestView | null = gm
+    ? null
+    : {
+        asks: settings === null ? [] : restAsksOf(flows, caller, mineIds),
+        rule: restRule,
+        answer: (answer) => {
+          const flow = waitingFlows.find((f) => callerIn(f, caller) !== null);
+          if (flow) void answerRestFor(flow, answer);
+        },
+      };
   // The time band's light (B18): the player's own lit light and its time left; "◑ No light" when their group (the
   // GM: any group) has none lit in a dark mode (05: the "in darkness" symbol; the screen never dims).
   // The scene reading at now (CS3): the lit lights with their steps left, the minute of day, the campaign's day.
@@ -2467,7 +2483,9 @@ export function SceneTime({
   // their own rows (S6's tile; the town's top) give them a home.
   // One list that takes a row (#1670), in the spec's order (scene-build SB2): a ticket puts its entry under its own line.
   const menuRows: GmSceneMenuRows = [
-    // Start or End expedition, Start or End session, Rest: the rows above, until the header's own part.
+    // Start or End expedition, Start or End session: the rows above, until the header's own part.
+    // Rest: on an expedition only, where the mode has a rest rule (SB11, #1684).
+    expedition && bandRest && { id: 'rest', icon: 'night-sleep', words: 'Rest', onTap: () => void openRest(), waiting: restWaiting },
     // Grant XP: the GM's exception (lu-28, LU6; page 75, 75-G1).
     { id: 'xp', icon: 'crown', words: 'Give XP or a level', onTap: () => setAsking('giveXp') },
     // Advance time.
@@ -2487,18 +2505,11 @@ export function SceneTime({
           </MenuItem>
         )}
         {/* gpp-12 (Francis, sitting C, 19 Dec): during an expedition the band has no facts (gpp-5), so what the GM's
-            Weather and Rest facts opened, and the place's procedure strip, open from here. Weather: the setting's
-            Weather sheet (roll, change, season), where the setting has weather. Rest: the Rest pop-up, where the mode
-            has a rest rule, with the waiting tag while the move's read is out (DC4). Procedure: the strip in a pop-up. */}
+            Weather fact opened, and the place's procedure strip, open from here. Weather: the setting's
+            Weather sheet (roll, change, season), where the setting has weather. Procedure: the strip in a pop-up. */}
         {expedition && menuWeather && (
           <MenuItem icon="fluffy-cloud" onClick={() => setWeatherOpen(true)}>
             Weather
-          </MenuItem>
-        )}
-        {expedition && bandRest && (
-          <MenuItem icon="night-sleep" onClick={() => setRestAbout(true)}>
-            Rest
-            <SyncTag waiting={restWaiting} />
           </MenuItem>
         )}
         {expedition && strip.steps.length > 0 && (
@@ -2833,12 +2844,12 @@ export function SceneTime({
         };
       })
     : [];
-  // A rest everyone has answered waits for no one (#1505): its item leaves; an open sheet stays (restSheetFlow).
+  // A rest that has its answer waits for no one (#1505): its item leaves; an open sheet stays.
   const restItems: WaitingSourceItem[] = waitingOn
-    ? restViews.filter(restAwaitsAnswers).map((flow): WaitingSourceItem => {
+    ? waitingFlows.map((flow): WaitingSourceItem => {
         const id = `rest:${flow.group}`;
         const title = `${splitFlows ? `${groupName(flow.group)}: ` : ''}Rest is due`;
-        const words = `${restDay ? 'A rest day. ' : ''}${flow.answered} of ${flow.members.length} answered.`;
+        const words = restWaitsWords(flow);
         return {
           id,
           kind: 'rest',
@@ -2846,19 +2857,19 @@ export function SceneTime({
           words,
           // ic-4 (2026-11-14): "Answer…" with the scroll and quill (it was night-sleep), its words unchanged.
           actions: [{ id: 'answer', label: 'Answer', icon: 'scroll-quill' }],
-          onAction: () => setRestSheet(flow.group),
+          onAction: () => setRestSheet(true),
           card: (
             <section className="waiting-rest" aria-label={title}>
               <h3 className="waiting-rest__title">{title}</h3>
               <p className="waiting-rest__words">{words}</p>
-              {calledWords(flow) && <p className="waiting-rest__words">{calledWords(flow)}</p>}
-              <StackedButton icon="scroll-quill" label="Answer" aria-label={`Answer, ${title}`} variant={accentOn(id) ? 'primary' : 'secondary'} onClick={() => setRestSheet(flow.group)} />
+              <StackedButton icon="scroll-quill" label="Answer" aria-label={`Answer, ${title}`} variant={accentOn(id) ? 'primary' : 'secondary'} onClick={() => setRestSheet(true)} />
             </section>
           ),
         };
       })
     : [];
-  const restSheetFlow = waitingOn && restSheet !== null ? (restViews.find((f) => f.group === restSheet) ?? null) : null;
+  // A split party's notices are those of the group on the page (SB2).
+  const restNoticesAll = gm && !compact ? restNotices(flows, rests) : [];
   // The hit: today's hit panel, whole, as the first encounter item (it is what the check just brought). One encounter,
   // one card (sf-4; page 44, F5 a): a hit that queued an encounter has that encounter's card alone, which carries
   // "Reveal…" and "Message…"; the hit's own item (and, where no panel shows, its card) stands only for a hit that queues
@@ -3260,16 +3271,12 @@ export function SceneTime({
   // The players' page (la-7; LA6; 79-12; the driver's ruling on #902): its left column takes the facts as tiles, and
   // says so (`claim`), so the band shows no row of them there. Where no players' page takes them (a wilderness day,
   // between expeditions), the band keeps its row. Folded (sf-11), the facts' tiles go with the band's fold.
-  // Rest on the turn tile (sl-2; 81-1 R): only while the rules say the player's group must rest (the Rest fact due);
-  // the page draws `restButton(group, true)` there, never under the marching order.
-  const restDue = !gm && myFlows.length > 0 && bandRest?.state === 'due';
   const pageFacts = !gm && tableView && expedition && mode && topShown
     ? {
         time: sessionNow === 'none' ? null : { label: mode.name, figure: stepFigure(stepOfLine(title, mode.name), mode.name) },
         facts: bandFacts,
         onOpen: openFact,
         claim: setFactsInPage,
-        restDue,
         slotAccent,
       }
     : null;
@@ -3289,7 +3296,7 @@ export function SceneTime({
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
       {weatherOpen && <WeatherSheet db={db} user={user} view={weather.view} over={[bandDate.words, bandDate.season].filter(Boolean).join(', ')} onChanged={weather.reload} onClose={() => setWeatherOpen(false)} />}
       {/* A player's tap on Light, Rest or the Encounter check (P10; page 18, PL8): the state, then the rule where the
-          player's copy of the setting has its words. The Rest prompt's ⓘ opens the same Rest pop-up. */}
+          player's copy of the setting has its words. */}
       {lightAbout && (
         <LightFactSheet
           lines={lightSheetLines(lightGroups, stepWord)}
@@ -3306,7 +3313,7 @@ export function SceneTime({
         />
       )}
       {restAbout && bandRest && (
-        <FactSheet title="Rest" lines={restSheetLines(bandRest, mode?.rest ? restEveryWords(mode.rest) : null)} rule={settingRule(restWords.filter((w) => w !== REST_ANSWER_WORDS), mode?.rest?.source)} onClose={() => setRestAbout(false)} />
+        <FactSheet title="Rest" lines={restSheetLines(bandRest, mode?.rest ? restEveryWords(mode.rest) : null)} rule={settingRule(restWords, mode?.rest?.source)} onClose={() => setRestAbout(false)} />
       )}
       {asking === 'check' && bandCheck && <FactSheet title={bandCheck.label} lines={playersNone ? noneSheetLines(playersNone.placeName) : checkSheetLines(bandCheck)} rule={playersCheckRule} onClose={() => setAsking(null)} />}
     </BookFaces>
@@ -3332,22 +3339,10 @@ export function SceneTime({
           {!gm && (
             <>
               {/* B18: the prompt slot, between the time band and the marching order (space reserved), newest on top
-                  (SC-g6-4): the rest prompt, the screen's other prompts (a request, a message, No light), the weather;
+                  (SC-g6-4): the screen's prompts (a request, a message, No light), the weather;
                   what is there when the screen opens keeps that order. The calls to adventure come last, always (p7-9); a
                   find card takes their one place, one of the two at a time (K18d, p45-23). */}
               <PromptSlot after={<CallsInPromptSlot calls={playerCalls.calls} onGotIt={playerCalls.gotIt} find={findCard} />} onAccent={setSlotAccent}>
-                {restViews.map((flow) => (
-                  <RestPrompt
-                    key={`rest-${flow.group}`}
-                    promptId={`rest-${flow.group}-${flow.from}-${flow.called?.at ?? 'due'}`}
-                    lines={restLines(flow).filter((l) => mineIds.includes(l.id))}
-                    day={restDay}
-                    summary={restSummary}
-                    called={calledWords(flow)}
-                    onAnswer={(id, answer) => void answerFor([id], answer)}
-                    onRule={() => setRestAbout(true)}
-                  />
-                ))}
                 {tableView?.prompts}
                 {/* sf-7b (EN5): a revealed encounter result, under the top; the slot's own order puts a new one on top. */}
                 {revealed.cards.map((reveal) => (
@@ -3365,7 +3360,9 @@ export function SceneTime({
                   onFold={weatherFold.fold}
                 />
               </PromptSlot>
-              <PlayersSceneFactsContext.Provider value={pageFacts}>{tableView?.body(restButton, darkGroup)}</PlayersSceneFactsContext.Provider>
+              <PlayersSceneFactsContext.Provider value={pageFacts}>
+                <PlayersRestContext.Provider value={playersRest}>{tableView?.body(darkGroup)}</PlayersRestContext.Provider>
+              </PlayersSceneFactsContext.Provider>
             </>
           )}
 
@@ -3390,38 +3387,18 @@ export function SceneTime({
             />
           )}
           {waitingOn && <WaitingSource sourceKey="strip" items={[...restItems, ...lightItems, ...lineItems]} />}
-          {restSheetFlow && (
-            <Dialog label={`${splitFlows ? `${groupName(restSheetFlow.group)}: ` : ''}Rest is due`} onClose={() => setRestSheet(null)}>
-              <RestPanel
-                flow={restSheetFlow}
-                lines={restLines(restSheetFlow)}
-                group={splitFlows ? groupName(restSheetFlow.group) : null}
-                day={restDay}
-                called={calledWords(restSheetFlow)}
-                onFlip={(line) => void answerFor([line.id], flipped(line.answer))}
-                onAll={(answer) => void answerFor(restSheetFlow.members, answer)}
-                onRule={() => setRestAbout(true)}
-              />
+          <GmNoticeSource
+            source="rest"
+            notices={restNoticesAll
+              .filter((n) => (page?.group == null || n.group === page.group) && !restNoticesClosed.includes(n.id))
+              .map((n) => ({ ...n, onClose: () => setRestNoticesClosed((ids) => [...ids.filter((id) => restNoticesAll.some((now) => now.id === id)), n.id]) }))}
+          />
+          {gm && restSheet && openFlows.length > 0 && (
+            <Dialog label="Rest is due" firstRow={<GmRestFirstLine flow={openFlows[0]!} {...restAnswerParts} />} onClose={() => setRestSheet(false)}>
+              <GmRestAnswers inSheet flows={openFlows} {...restAnswerParts} onAnswer={(flow, answer) => void answerRestFor(flow, answer)} />
             </Dialog>
           )}
-          {gm &&
-            !waitingOn &&
-            !restMinimised &&
-            restViews.map((flow) => (
-              <RestPanel
-                key={flow.group}
-                flow={flow}
-                lines={restLines(flow)}
-                group={splitFlows ? groupName(flow.group) : null}
-                day={restDay}
-                called={calledWords(flow)}
-                onFlip={(line) => void answerFor([line.id], flipped(line.answer))}
-                onAll={(answer) => void answerFor(flow.members, answer)}
-                onMinimise={() => setRestMinimised(true)}
-                onRule={() => setRestAbout(true)}
-              />
-            ))}
-          {restAbout && (gm || !bandRest) && <RestRule head={bandRest ? `${bandRest.value}.${bandRest.sub && bandRest.sub !== restWords[0] ? ` ${bandRest.sub}` : ''}` : null} words={restWords} onClose={() => setRestAbout(false)} />}
+          {gm && !waitingOn && waitingFlows.length > 0 && <GmRestAnswers flows={waitingFlows} {...restAnswerParts} onAnswer={(flow, answer) => void answerRestFor(flow, answer)} />}
           {lightAbout && gm && (
             <Dialog label="Light" onClose={() => setLightAbout(false)}>
               <p className="time-strip__notes">

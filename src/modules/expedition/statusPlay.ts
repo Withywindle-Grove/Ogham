@@ -794,17 +794,14 @@ export function restNow(mode: Mode | null, units: TimeUnits, startedAt: number, 
   return { every, due, button: day ? 'Rest today' : 'Rest this turn', resting: day ? 'Resting today' : 'Resting this turn', condition: mode.rest.condition };
 }
 
-/** The rule in the pack's words for ⓘ: its note, else "Rest 1 turn every 6 turns. Pushing on marks Weary." */
+/** The rest rule: the pack's note where it has one, then "Rest 1 turn every 6 turns. Pushing on marks Weary on those who didn't rest." */
 export function restRuleWords(mode: Mode, conditionName: string | null): string[] {
   const rest = mode.rest;
   if (!rest) return [];
   const amount = (a: Amount) => plural(a.value, a.unit.replace(/s$/, ''));
   const plain = `Rest${rest.length ? ` ${amount(rest.length)}` : ''} every ${amount(rest.every)}.${conditionName ? ` Pushing on marks ${conditionName} on those who didn't rest.` : ''}`;
-  return [...(rest.note ? [rest.note] : []), plain, REST_ANSWER_WORDS];
+  return [...(rest.note ? [rest.note] : []), plain];
 }
-
-/** The app's own line on how a rest is answered, last of `restRuleWords`; a player's Rest pop-up leaves it out (PL8). */
-export const REST_ANSWER_WORDS = 'When a rest is due, answer Rest or Push on before the GM moves on: resting counts that step as rest (checks still run); pushing on, or not answering, marks the condition.';
 
 // Commands ---------------------------------------------------------------------------------------------------------
 

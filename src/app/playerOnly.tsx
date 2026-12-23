@@ -11,7 +11,7 @@ import { BlockedSheet } from '../ui/BlockedSheet.tsx';
 import { usePlayerView, type WaitingTarget } from './playerView.ts';
 import { possessive } from '../core/nameWords.ts';
 
-export type PlayerOnlyAct = 'askChange' | 'sendRequest' | 'takeBackRequest' | 'chooseCharacter' | 'takeBackChange' | 'answerOffer' | 'stayHere' | 'undoPurchase' | 'putNoticeAway' | 'callVote' | 'castBallot';
+export type PlayerOnlyAct = 'askChange' | 'sendRequest' | 'takeBackRequest' | 'chooseCharacter' | 'takeBackChange' | 'answerOffer' | 'stayHere' | 'undoPurchase' | 'putNoticeAway' | 'callVote' | 'castBallot' | 'answerRest';
 
 /** Where a pop-up's go-there button leads, by the name its words give the place. */
 export type PlayerOnlyPlace = 'Waiting for you' | 'Waiting for approval';
@@ -43,6 +43,9 @@ export function playerOnlyWords(act: PlayerOnlyAct, player: string, character: s
       return { title: 'Only the caller can call a vote', why: 'The caller’s player calls it on their own screen.', goTo: null };
     case 'castBallot':
       return { title: `Only ${player} can vote here`, why: `${player} votes on their own screen. The ballot is secret, so it doesn’t show here.`, goTo: null };
+    // The caller's answer to a rest (#1684).
+    case 'answerRest':
+      return { title: `Only ${player} can answer here`, why: 'You can answer for the party too: open Rest in ⋯ on your own Scene.', goTo: null };
   }
 }
 

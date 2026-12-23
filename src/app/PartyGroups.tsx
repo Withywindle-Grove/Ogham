@@ -53,7 +53,7 @@ import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
-import { callerOf, circleInitials } from './partyCircles.ts';
+import { callerOf, callersOf, circleInitials } from './partyCircles.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -248,7 +248,6 @@ export function PartyGroups({
   db,
   user,
   campaign,
-  restButton,
   dark,
   actor,
   lead,
@@ -261,8 +260,6 @@ export function PartyGroups({
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
-  /** The players' Rest button under a group's marching order (B5, B18), from the time strip's rest flow. */
-  restButton?: (group: number, tile?: boolean) => ReactNode;
   /** Whether a group is in darkness (no light lit in a dark mode), from the time strip: its tiles read "◑ No light". */
   dark?: (group: number) => boolean;
   /** The players' screen's own character (M5b step 3): what they may do; their activity buttons join Force march's group. */
@@ -602,7 +599,7 @@ export function PartyGroups({
     />
   );
   // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
-  const callerId = callerOf(settings, marchers.filter((m) => m.kind === 'pc' && !m.archived).map((m) => m.id));
+  const callerId = callerOf(settings, callersOf(marchers));
   const callerRow = marchers.find((m) => m.id === callerId);
   const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
   const callerInitials = circleInitials(callerPeopleRows);
@@ -857,13 +854,11 @@ export function PartyGroups({
         card={
           <>
             {placeCard}
-            {/* The time, with Rest while due (sl-2; 81-1 R), for the player's own group. */}
-            <PlayersSceneFacts view={pageFacts} rest={pageFacts?.restDue ? restButton?.(mine[0]?.number ?? n, true) : null} turn={turnActions} />
-            {/* A day's travel, its activities and its camp (M5b steps 1, 4), the day's Rest, and what we know (S4-4). */}
+            <PlayersSceneFacts view={pageFacts} turn={turnActions} />
+            {/* A day's travel, its activities and its camp (M5b steps 1, 4), and what we know (S4-4). */}
             {travel && (
               <div className="players-page__across groups__group">
                 {controlsOf(n)}
-                {restButton?.(n)}
                 <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} storeUser={storeUser} />
               </div>
             )}
