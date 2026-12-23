@@ -7,8 +7,6 @@
 -- So are a player's read of the setting rules and the log's "is it masked?", which ask the same function. A line already
 -- stored stays as it is.
 --
--- A mark that a patch in play puts in such a list counts too, as in the app; a mark that a patch takes away still hides.
---
 -- Read narrowly, for speed, as private.down_at is (#1347): each rules set is cut to the four keys read here. A list under
 -- a key that is on takes the place of the set's own list, as a merge would give it.
 --
@@ -16,6 +14,9 @@
 -- rules set marks it, also one that another copy of the same id replaces in the stack, or one an update dropped and the
 -- pack keeps (as before). With two keys on at once each one's list counts, since the stored set no longer has the file's
 -- order. Where the database can't tell whether a key is on, its list counts beside the others.
+-- A patch in play that changes such a list, or a `byOption`: each mark it puts there counts, whichever entry it matches
+-- and whether its key is on or not, and a mark it takes away still hides. So does each mark in a list written as a
+-- section with choices of its own (`{ default, byOption }`).
 --
 -- Same signature, security settings and grants. One bump of the seen stamp of each campaign whose answer changes, so a
 -- device that holds the setting rules reads them again. Drops, renames and deletes no data; no stored line changes.
@@ -33,106 +34,164 @@ language sql immutable set search_path = '' as $$
 $$;
 revoke execute on function private.option_spec_text(jsonb) from public, anon, authenticated;
 
--- Whether a `byOption` key is on, as the app's byOptionKeyOn reads it: one choice, or several between commas and any of
--- them the campaign's (of-12); a key with a part that names no choice is never on. Null when the database can't tell
--- (private.option_spec_on), and also when the pack's own choices, which the app lays over the campaign's for its rules
--- sets, give another answer than that function.
-create function private.option_key_on(campaign uuid, key text, choices jsonb) returns boolean
-language plpgsql stable security definer set search_path = '' as $$
-declare
-  is_on boolean;
-  own_on boolean;
-begin
-  if exists (
-    select 1 from unnest(string_to_array(option_key_on.key, ',')) part
-    where private.stock_trim(part) not in ('', '=', ':') and private.stock_trim(part) !~ '[=:].'
-  ) then
-    return false;
-  end if;
-  is_on := private.option_spec_on(option_key_on.campaign, option_key_on.key);
-  -- The pack's own reading: null when it holds no choice for any option the key names.
-  select bool_or(option_key_on.choices ->> private.stock_trim(words[1]) = private.stock_trim(words[2])) into own_on
-  from unnest(string_to_array(option_key_on.key, ',')) part
-  cross join lateral regexp_match(part, '^([^=:]*)[=:](.*)$') words;
-  return case when own_on is null or own_on = is_on then is_on end;
-end;
-$$;
-revoke execute on function private.option_key_on(uuid, text, jsonb) from public, anon, authenticated;
-
+-- In plpgsql, so that it is planned once for all the rows of a read (#1726).
 create or replace function private.unidentified_categories(campaign uuid) returns text[]
-language sql stable security definer set search_path = '' as $$
-  select coalesce(array_agg(distinct marked.id), '{}') from (
-  select c ->> 'id' as id
-  from public.campaign_packs cp
-  join private.campaign_choices(campaign) ch on ch.pack_id = cp.pack_id
-  join public.library_entries r on r.pack_id = cp.pack_id and r.kind = 'rulesSet'
-  left join public.library_entry_secrets hidden on hidden.id = r.id
-  -- The keys read, in one pass over the entry (a real rules set is large), the hidden part's over the readable part's.
-  cross join lateral (
-    select coalesce(h."itemCategories", v."itemCategories") as categories, coalesce(h."byOption", v."byOption") as by_option,
-      coalesce(h.option, v.option) as option, coalesce(h."onlyWithOption", v."onlyWithOption") as only_with_option
-    from jsonb_to_record(r.data) as v("itemCategories" jsonb, "byOption" jsonb, option jsonb, "onlyWithOption" jsonb)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  return (
+  -- The rules sets' keys read, in one pass over the entry (a real rules set is large), the hidden part's over the
+  -- readable part's.
+  with sets as materialized (
+    select r.id, cp.pack_id, coalesce(h."itemCategories", v."itemCategories") as categories,
+      case when jsonb_typeof(coalesce(h."byOption", v."byOption")) = 'object' then coalesce(h."byOption", v."byOption") else '{}'::jsonb end as by_option,
+      -- The option the rules set needs, as the app's specText has it: words, or a list of them (any of them).
+      coalesce(nullif(private.option_spec_text(coalesce(h.option, v.option)), ''), private.option_spec_text(coalesce(h."onlyWithOption", v."onlyWithOption"))) as needs
+    from public.campaign_packs cp
+    join public.library_entries r on r.pack_id = cp.pack_id and r.kind = 'rulesSet'
+    left join public.library_entry_secrets hidden on hidden.id = r.id
+    cross join jsonb_to_record(r.data) as v("itemCategories" jsonb, "byOption" jsonb, option jsonb, "onlyWithOption" jsonb)
     cross join jsonb_to_record(coalesce(hidden.data, '{}'::jsonb)) as h("itemCategories" jsonb, "byOption" jsonb, option jsonb, "onlyWithOption" jsonb)
-  ) w
-  cross join lateral (
-    with keyed as materialized (
-      select o.value -> 'itemCategories' as categories, private.option_key_on(campaign, o.key, ch.choices) as is_on
-      from jsonb_each(case when jsonb_typeof(w.by_option) = 'object' then w.by_option else '{}'::jsonb end) o
-      where jsonb_typeof(o.value) = 'object' and o.value ? 'itemCategories'
-    )
-    select k.categories from keyed k where k.is_on is distinct from false
-    union all
-    select w.categories where not exists (select 1 from keyed k where k.is_on)
-  ) played
-  cross join lateral jsonb_array_elements(case when jsonb_typeof(played.categories) = 'array' then played.categories else '[]'::jsonb end) c
-  -- The option the rules set needs, as the app's specText has it: words, or a list of them (any of them).
-  cross join lateral (
-    select coalesce(nullif(private.option_spec_text(w.option), ''), private.option_spec_text(w.only_with_option)) as spec
-  ) gate
-  where cp.campaign_id = campaign and jsonb_typeof(c) = 'object' and (c -> 'unidentified') = 'true'::jsonb
-    and jsonb_typeof(c -> 'id') = 'string'
-    -- Off only when the database is sure (false): when it can't tell (null), the category still hides.
-    and case when gate.spec = '' then true else private.option_spec_on(campaign, gate.spec) is distinct from false end
-  union all
-  -- The marks a patch in play puts in a rules set's list: in the value it sets or adds, or on the one category its path
-  -- names, by id or by name.
-  select marks.id
-  from public.campaign_packs cp
-  join private.campaign_choices(campaign) ch on ch.pack_id = cp.pack_id
-  join public.library_entries p on p.pack_id = cp.pack_id and p.kind = 'patch'
-  left join public.library_entry_secrets hidden on hidden.id = p.id
-  cross join lateral (
-    select coalesce(hidden.data -> 'match', p.data -> 'match') ->> 'kind' as kind, coalesce(hidden.data ->> 'byOption', p.data ->> 'byOption') as by_option,
-      coalesce(hidden.data -> 'change', p.data -> 'change') as change
-  ) w
-  cross join lateral jsonb_each(case when jsonb_typeof(w.change) = 'object' then w.change else '{}'::jsonb end) t(path, value)
-  cross join lateral (
-    select m #>> '{}' as id from jsonb_path_query(t.value, '$.** ? (@.unidentified == true).id') m where jsonb_typeof(m) = 'string'
-    union all
-    select named.id
-    from (select regexp_match(t.path, '\[\s*(id|name)\s*=\s*([^\]]*?)\s*\]') as step) s
+    where cp.campaign_id = campaign
+  ), changes as materialized (
+    -- What a patch changes in a rules set's list, or in its `byOption`.
+    select cp.pack_id, w.by_option, t.path, t.value
+    from public.campaign_packs cp
+    join public.library_entries p on p.pack_id = cp.pack_id and p.kind = 'patch'
+    left join public.library_entry_secrets hidden on hidden.id = p.id
     cross join lateral (
-      select s.step[2] as id where s.step[1] = 'id'
+      select coalesce(hidden.data -> 'match', p.data -> 'match') ->> 'kind' as kind, coalesce(hidden.data ->> 'byOption', p.data ->> 'byOption') as by_option,
+        coalesce(hidden.data -> 'change', p.data -> 'change') as change
+    ) w
+    cross join lateral jsonb_each(case when jsonb_typeof(w.change) = 'object' then w.change else '{}'::jsonb end) t(path, value)
+    where cp.campaign_id = campaign and private.stock_trim(w.kind) = 'rulesSet'
+      and private.stock_trim(split_part(split_part(t.path, '.', 1), '[', 1)) in ('itemCategories', 'byOption')
+  ), asked as materialized (
+    -- Each choice asked about: a `byOption` key (a patch's too), or an option that a rules set needs.
+    select s.pack_id, o.key as spec, true as is_key from sets s cross join lateral jsonb_each(s.by_option) o
+    where jsonb_typeof(o.value) = 'object' and (o.value ? 'itemCategories' or o.value ? 'byOption')
+    union
+    select t.pack_id, t.by_option, true from changes t where t.by_option is not null
+    union
+    select s.pack_id, s.needs, false from sets s where s.needs <> ''
+  ), chosen as materialized (
+    select c.pack_id, c.choices from private.campaign_choices(campaign) c where exists (select 1 from asked)
+  ), options as materialized (
+    -- The campaign's options, each with its choice, and whether the database can't tell it: the rule of
+    -- private.option_spec_on, worked out once for all the questions.
+    select o.pack_entry_id as id, max(c.choices ->> o.pack_entry_id) as choice,
+      count(*) > 1 or not coalesce(bool_and(not o.data ?| array['requires', 'extends', 'part']
+        and (c.choices ->> o.pack_entry_id is null or o.data -> 'choices' @> jsonb_build_array(jsonb_build_object('id', c.choices ->> o.pack_entry_id)))), true) as unsure
+    from chosen c join public.library_entries o on o.pack_id = c.pack_id and o.kind = 'option'
+    group by o.pack_entry_id
+  ), answers as materialized (
+    -- Whether each is on; null when the database can't tell. One choice, or several between commas and any of them the
+    -- campaign's (of-12). A `byOption` key with a part that names no choice is never on, as in the app's byOptionKeyOn
+    -- (null for another pack's option with none); and the app lays the pack's own choices over the campaign's for a
+    -- rules set's keys, so where the two give different answers for a part the database can't tell. Nor can it for a
+    -- need that names no option.
+    select a.pack_id, a.spec, a.is_key,
+      case
+        when a.is_key and bool_or(p.names_none) then false
+        when a.is_key and bool_or(p.blank_choice or (p.own_on is not null and p.own_on is distinct from p.is_on)) then null
+        when not a.is_key and not bool_or(p.names_option) then null
+        when bool_or(p.is_on) then true
+        when bool_or(p.unsure) then null
+        else false
+      end as is_on
+    from asked a
+    join chosen c on c.pack_id = a.pack_id
+    cross join lateral (
+      select private.stock_trim(part) not in ('', '=', ':') and private.stock_trim(part) !~ '[=:].' as names_none,
+        c.choices ->> private.stock_trim(w.words[1]) = private.stock_trim(w.words[2]) as own_on,
+        w.other_pack and private.stock_trim(part) ~ '=$' as blank_choice,
+        w.other_pack or private.stock_trim(w.words[1]) <> '' as names_option,
+        w.other_pack or coalesce(o.unsure, false) as unsure,
+        not w.other_pack and not coalesce(o.unsure, false) and coalesce(o.choice = coalesce(nullif(private.stock_trim(w.words[2]), ''), 'on'), false) as is_on
+      from unnest(string_to_array(a.spec, ',')) part
+      cross join lateral (select regexp_match(part, '^([^=:]*)[=:]?(.*)$') as words, part ~ '^[^=]*:.*=' as other_pack) w
+      left join options o on o.id = private.stock_trim(w.words[1])
+    ) p
+    group by a.pack_id, a.spec, a.is_key
+  ), names as materialized (
+    -- Each category's name with its id, for a patch that names one so: as a rules set or a patch writes it.
+    select private.stock_trim(c ->> 'name') as name, c -> 'id' as id
+    from (select jsonb_build_array(s.categories, s.by_option) as written from sets s union all select t.value from changes t) w
+    cross join lateral jsonb_path_query(w.written, '$.** ? (@.id != null)') c
+    where jsonb_typeof(c) = 'object' and c ? 'name' and exists (select 1 from changes t where t.path like '%[%=%')
+    union
+    select private.stock_trim(t.value #>> '{}'), to_jsonb(private.stock_trim(step[1]))
+    from changes t
+    cross join lateral regexp_match(t.path, '\[\s*id\s*=([^\]]*)\]\s*\.\s*name\s*$') step
+    where jsonb_typeof(t.value) = 'string'
+  ), marked as (
+    -- 1. The rules sets' own lists.
+    select c -> 'id' as id
+    from sets s
+    cross join lateral (
+      with keyed as materialized (
+        select o.key, o.value as override, a.is_on
+        from jsonb_each(s.by_option) o
+        join answers a on a.pack_id = s.pack_id and a.spec = o.key and a.is_key
+        where jsonb_typeof(o.value) = 'object' and a.is_on is distinct from false
+      )
+      select k.override -> 'itemCategories' as categories from keyed k
       union all
-      select l ->> 'id'
-      from public.campaign_packs op
-      join public.library_entries o on o.pack_id = op.pack_id and o.kind = 'rulesSet'
-      cross join lateral jsonb_path_query(private.entry_whole(o.id), '$.**.itemCategories[*]') l
-      where s.step[1] = 'name' and op.campaign_id = campaign and private.stock_trim(l ->> 'name') = s.step[2]
+      select jsonb_build_object('byOption', k.override -> 'byOption') from keyed k where k.override ? 'byOption'
+      union all
+      -- The set's own list, unless a key that is surely on takes its place and no patch may take that key's list away.
+      select s.categories
+      where not exists (
+        select 1 from keyed k
+        where k.is_on and jsonb_typeof(k.override -> 'itemCategories') = 'array'
+          and not exists (
+            select 1 from changes t
+            where t.path ~ '^\s*byOption' and (t.value = 'null'::jsonb or t.path !~ 'itemCategories')
+              and (t.path !~ '\.' or strpos(t.path, private.stock_trim(k.key)) > 0)
+          )
+      )
+    ) played
+    cross join lateral (
+      select e from jsonb_array_elements(case when jsonb_typeof(played.categories) = 'array' then played.categories else '[]'::jsonb end) e
+      union all
+      -- A list written as a section with choices of its own: each mark in it counts.
+      select e from jsonb_path_query(case when jsonb_typeof(played.categories) = 'object' then played.categories else '{}'::jsonb end, '$.** ? (@.unidentified == true)') e
+    ) m(c)
+    where jsonb_typeof(c) = 'object' and (c -> 'unidentified') = 'true'::jsonb
+      -- Off only when the database is sure (false): when it can't tell (null), the category still hides.
+      and not exists (select 1 from answers a where a.pack_id = s.pack_id and a.spec = s.needs and not a.is_key and a.is_on is false)
+    union all
+    -- 2. The marks in a value that a patch in play sets or adds.
+    select e -> 'id'
+    from changes t
+    cross join lateral jsonb_path_query(t.value, '$.** ? (@.unidentified == true)') e
+    where jsonb_typeof(e) = 'object'
+      and exists (select 1 from answers a where a.pack_id = t.pack_id and a.spec = t.by_option and a.is_key and a.is_on is distinct from false)
+    union all
+    -- 3. The one category that a patch's path names, by id or by name, when it is marked there; and its new id, when the
+    -- patch gives it one.
+    select named.id
+    from changes t
+    cross join lateral regexp_match(t.path, '\[([^=\]]*)=([^\]]*)\]\s*(\.\s*(unidentified|id)\s*)?$') step
+    cross join lateral (
+      select to_jsonb(private.stock_trim(step[2])) as id where step[4] is distinct from 'id' and private.stock_trim(step[1]) = 'id'
+      union all
+      select n.id from names n
+      where step[4] is distinct from 'id' and private.stock_trim(step[1]) = 'name' and n.name = private.stock_trim(step[2])
+      union all
+      select t.value where step[4] = 'id'
     ) named
-    where t.value = 'true'::jsonb and private.stock_trim(split_part(t.path, '].', 2)) = 'unidentified'
-      or (t.value -> 'unidentified') = 'true'::jsonb
-  ) marks
-  where cp.campaign_id = campaign and private.stock_trim(w.kind) = 'rulesSet'
-    and private.stock_trim(split_part(split_part(t.path, '.', 1), '[', 1)) = 'itemCategories'
-    and private.option_key_on(campaign, w.by_option, ch.choices) is distinct from false
-  ) marked
-  where marked.id is not null;
+    where (step[4] = 'id' or (step[4] = 'unidentified' and t.value = 'true'::jsonb) or (step[4] is null and (t.value -> 'unidentified') = 'true'::jsonb))
+      and exists (select 1 from answers a where a.pack_id = t.pack_id and a.spec = t.by_option and a.is_key and a.is_on is distinct from false)
+  )
+  select coalesce(array_agg(distinct m.id #>> '{}'), '{}') from marked m where jsonb_typeof(m.id) = 'string'
+  );
+end;
 $$;
 revoke execute on function private.unidentified_categories(uuid) from public, anon;
 grant execute on function private.unidentified_categories(uuid) to authenticated, service_role;
 
--- realtime-ok: only the campaigns whose answer changes (a rules set with such a list under an option, or kept for the GM), once.
+-- realtime-ok: only the campaigns whose answer changes (a list under an option, kept for the GM or marked by a patch, or
+-- a rules set whose own option is off), once.
 select private.bump_seen_revs(array(
   select b.id from categories_before b where b.ids is distinct from private.unidentified_categories(b.id)
 ));

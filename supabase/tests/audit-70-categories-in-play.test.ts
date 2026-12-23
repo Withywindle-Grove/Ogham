@@ -13,7 +13,11 @@
 //   As a player, not allowed: a category marked under a key of several choices, while any one of them is in play (the
 //     Fen resin); with none of them, it is not marked.
 //   As a player, not allowed: a category that a patch in play marks, by the category's id, by its name, or by adding it
-//     (the wax, the ink, the moss); with the patch not in play, it is not marked.
+//     (the wax, the ink, the moss and the salt); with the patch not in play, it is not marked. A category added with no
+//     mark of its own (the reed) is not marked.
+//   As a player, not allowed: a category marked in a list that has choices of its own (the bone); one whose open list a
+//     patch takes away (the horn); one marked by a name that another patch gave it (the dye); one under a key of two
+//     choices that the pack and the campaign answer differently (the silt).
 //   As a player, not allowed: a category under a key on another pack's option, while the rules set's own pack holds an
 //     old choice that says otherwise (the Tide shell); with no such old choice, the key decides.
 //   A rules set that needs an option marks its category (the Ferry token's) only while that option is on.
@@ -54,6 +58,12 @@ const ITEMS = [
   { id: 'crane-wax', name: 'Crane wax', category: 'wax', appearsAs: 'Yellow lump', description: 'It keeps feathers dry.' },
   { id: 'eel-ink', name: 'Eel ink', category: 'ink', appearsAs: 'Black vial', description: 'It fades at dawn.' },
   { id: 'lamp-moss', name: 'Lamp moss', category: 'moss', appearsAs: 'Damp tuft', description: 'It glows near gold.' },
+  { id: 'cut-reed', name: 'Cut reed', category: 'reed', appearsAs: 'Dry stalk', description: 'It floats.' },
+  { id: 'marsh-salt', name: 'Marsh salt', category: 'salt', appearsAs: 'White dust', description: 'It keeps leeches away.' },
+  { id: 'heron-bone', name: 'Heron bone', category: 'bone', appearsAs: 'Thin stick', description: 'It points north.' },
+  { id: 'elk-horn', name: 'Elk horn', category: 'horn', appearsAs: 'Curved thing', description: 'It calls the ferry.' },
+  { id: 'red-dye', name: 'Red dye', category: 'dye', appearsAs: 'Stained rag', description: 'It never washes out.' },
+  { id: 'old-silt', name: 'Old silt', category: 'silt', appearsAs: 'Brown jar', description: 'It sets like stone.' },
 ];
 const RESIN_TRUTH = /Fen resin|burns under water/;
 const DRAUGHT_TRUTH = /Mire draught|walks on mud/;
@@ -87,7 +97,9 @@ beforeAll(async () => {
       format: 'tabletop-pack',
       formatVersion: 2,
       meta: { name: 'Mirefen Sundries' },
-      options: [{ id: 'sealed-goods', name: 'Sealed goods', default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'strict', name: 'Strict' }, { id: 'off', name: 'Off' }] }],
+      options: [{ id: 'sealed-goods', name: 'Sealed goods', default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'strict', name: 'Strict' }, { id: 'off', name: 'Off' }] },
+        { id: 'fen-lock', name: 'Fen lock', default: 'open', choices: [{ id: 'open', name: 'Open' }, { id: 'shut', name: 'Shut' }], requires: { 'sealed-goods': 'off' } },
+      ],
       rulesSets: [
         {
           id: 'sundries-rules',
@@ -118,14 +130,46 @@ beforeAll(async () => {
           itemCategories: [{ id: 'shell', name: 'Shells', singular: 'Shell', unidentified: true }],
           byOption: { 'fen-tide=high': { itemCategories: [{ id: 'shell', name: 'Shells', singular: 'Shell' }] } },
         },
-        { id: 'wax-rules', name: 'Wax rules', itemCategories: [{ id: 'wax', name: 'Waxes', singular: 'Wax' }, { id: 'ink', name: 'Inks', singular: 'Ink' }] },
+        {
+          id: 'wax-rules',
+          name: 'Wax rules',
+          itemCategories: [{ id: 'twine', name: 'Twines', singular: 'Twine' }],
+          byOption: { 'sealed-goods=on': { itemCategories: [{ id: 'wax', name: 'Waxes', singular: 'Wax' }, { id: 'ink', name: 'Inks', singular: 'Ink' }, { id: 'dye', name: 'Colours', singular: 'Colour' }] } },
+        },
+        // Its mark is taken off by the option, and a patch takes that list away again.
+        {
+          id: 'horn-rules',
+          name: 'Horn rules',
+          itemCategories: [{ id: 'horn', name: 'Horns', singular: 'Horn', unidentified: true }],
+          byOption: { 'sealed-goods:on': { itemCategories: [{ id: 'horn', name: 'Horns', singular: 'Horn' }] } },
+        },
+        // A key of two choices: this pack's option, which has an old choice and a need that is not met, and another pack's.
+        {
+          id: 'silt-rules',
+          name: 'Silt rules',
+          itemCategories: [{ id: 'silt', name: 'Silts', singular: 'Silt', unidentified: true }],
+          byOption: { 'fen-lock=shut,fen-tide=high': { itemCategories: [{ id: 'silt', name: 'Silts', singular: 'Silt' }] } },
+        },
+        // A list written as a section with choices of its own (07: byOption may sit inside any section).
+        {
+          id: 'bone-rules',
+          name: 'Bone rules',
+          itemCategories: {
+            default: [{ id: 'bone', name: 'Bones', singular: 'Bone' }],
+            byOption: { 'sealed-goods=on': [{ id: 'bone', name: 'Bones', singular: 'Bone', unidentified: true }] },
+          },
+        },
         { id: 'token-rules', name: 'Token rules', option: 'sealed-goods', itemCategories: [{ id: 'token', name: 'Tokens', singular: 'Token', unidentified: true }] },
         { id: 'kept-rules', name: 'Kept rules', itemCategories: [{ id: 'salve', name: 'Salves', singular: 'Salve', unidentified: true }], gmOnly: ['itemCategories'] },
       ],
       patches: [
-        { id: 'wax-shut', name: 'Shut waxes', byOption: 'sealed-goods=on', match: { kind: 'rulesSet' }, change: { 'itemCategories[id=wax].unidentified': true } },
-        { id: 'ink-shut', name: 'Shut inks', byOption: 'sealed-goods=on', match: { kind: 'rulesSet' }, change: { 'itemCategories[name=Inks].unidentified': true } },
-        { id: 'moss-shut', name: 'Shut mosses', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { itemCategories: { append: [{ id: 'moss', name: 'Mosses', singular: 'Moss', unidentified: true }] } } },
+        { id: 'wax-shut', name: 'Shut waxes', byOption: 'sealed-goods=on', match: { kind: 'rulesSet' }, change: { 'byOption.sealed-goods=on.itemCategories[id=wax].unidentified': true } },
+        { id: 'ink-shut', name: 'Shut inks', byOption: 'sealed-goods=on', match: { kind: 'rulesSet' }, change: { 'byOption.sealed-goods=on.itemCategories[name=Inks] .unidentified': true } },
+        { id: 'moss-shut', name: 'Shut mosses', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { 'byOption.sealed-goods=on.itemCategories': { append: [{ id: 'moss', name: 'Mosses', singular: 'Moss', unidentified: true }, { id: 'reed', name: 'Reeds', singular: 'Reed' }] } } },
+        { id: 'horn-shut', name: 'Shut horns', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['horn-rules'] }, change: { 'byOption.sealed-goods:on.itemCategories': null } },
+        { id: 'dye-named', name: 'Named dyes', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { 'byOption.sealed-goods=on.itemCategories[id=dye].name': 'Dyes' } },
+        { id: 'dye-shut', name: 'Shut dyes', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { 'byOption.sealed-goods=on.itemCategories[name=Dyes].unidentified': true } },
+        { id: 'salt-shut',name: 'Shut salts', byOption: 'sealed-goods=on', match: { kind: 'rulesSet', ids: ['wax-rules'] }, change: { itemCategories: { append: [{ id: 'salt', name: 'Salts', singular: 'Salt', unidentified: true }] } } },
       ],
       items: ITEMS,
     }),
@@ -187,7 +231,8 @@ describe('the categories that start unidentified, as the campaign plays its rule
     await choose('on');
     const library = (await loadCampaignEntries(asDb(world.gm), world.campaignId, [packId])) ?? [];
     expect(library.filter((e) => e.kind === 'item').map((e) => e.name).sort()).toEqual([
-      'Crane wax', 'Eel ink', 'Fen resin', 'Ferry token', 'Glass salve', 'Heron charm', 'Lamp moss', 'Mire draught', 'Tide shell',
+      'Crane wax', 'Cut reed', 'Eel ink', 'Elk horn', 'Fen resin', 'Ferry token', 'Glass salve', 'Heron bone', 'Heron charm', 'Lamp moss', 'Marsh salt', 'Mire draught',
+      'Old silt', 'Red dye', 'Tide shell',
     ]);
   });
 
@@ -195,6 +240,7 @@ describe('the categories that start unidentified, as the campaign plays its rule
     ['crane-wax', 'Yellow lump', /Crane wax|feathers dry/, 'Crane wax'],
     ['eel-ink', 'Black vial', /Eel ink|fades at dawn/, 'Eel ink'],
     ['lamp-moss', 'Damp tuft', /Lamp moss|near gold/, 'Lamp moss'],
+    ['marsh-salt', 'White dust', /Marsh salt|leeches away/, 'Marsh salt'],
   ])('a category a patch in play marks (%s): a player reads the face only, and the name once the patch is not in play', async (key, face, truth, name) => {
     await choose('on');
     const shut = await playerReads(world.playerB, key, (await handOut(key)).id);
@@ -202,6 +248,35 @@ describe('the categories that start unidentified, as the campaign plays its rule
     expect(shut.all).not.toMatch(truth);
     await choose('off');
     expect((await playerReads(world.playerB, key, (await handOut(key)).id)).line).toMatchObject({ name, identified: true });
+  });
+
+  it.each([
+    ['whose open list a patch takes away', 'elk-horn', 'Curved thing', /Elk horn|calls the ferry/],
+    ['that a patch marks by the name another patch gave it', 'red-dye', 'Stained rag', /Red dye|washes out/],
+  ])('a category %s: a player reads the face only', async (_how, key, face, truth) => {
+    await choose('on');
+    const shut = await playerReads(world.playerB, key, (await handOut(key)).id);
+    expect(shut.line).toMatchObject({ name: face, identified: false });
+    expect(shut.all).not.toMatch(truth);
+  });
+
+  it('a key of two choices that the two readings answer differently, each for one: a player reads the face only', async () => {
+    await choose('on', { 'fen-lock': 'shut', 'fen-tide': 'low' });
+    const shut = await playerReads(world.playerB, 'old-silt', (await handOut('old-silt')).id);
+    expect(shut.line).toMatchObject({ name: 'Brown jar', identified: false });
+    expect(shut.all).not.toMatch(/Old silt|like stone/);
+  });
+
+  it('a category that a patch adds beside a marked one, with no mark of its own: the item is stored identified', async () => {
+    await choose('on');
+    expect((await playerReads(world.playerA, 'cut-reed', (await handOut('cut-reed')).id)).line).toMatchObject({ name: 'Cut reed', identified: true });
+  });
+
+  it('a category marked in a list that has choices of its own: a player reads the face only', async () => {
+    await choose('on');
+    const shut = await playerReads(world.playerB, 'heron-bone', (await handOut('heron-bone')).id);
+    expect(shut.line).toMatchObject({ name: 'Thin stick', identified: false });
+    expect(shut.all).not.toMatch(/Heron bone|points north/);
   });
 
   it("a key on another pack's option, where this pack holds an old choice of its own: a player reads the face only", async () => {

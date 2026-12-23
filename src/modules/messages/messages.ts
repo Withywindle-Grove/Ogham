@@ -78,7 +78,7 @@ export async function loadMessages(db: Db, campaignId: string): Promise<Message[
     if (unread.some((read) => read.error)) return null;
     const held = new Set(rows.map((row) => row.id));
     rows.push(...unread.flatMap((read) => read.data ?? []).filter((row) => !held.has(row.id)));
-    rows.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    rows.sort((a, b) => (a.created_at === b.created_at ? 0 : a.created_at < b.created_at ? 1 : -1));
   }
   return rows.reverse().map((row) => toMessage(row as Record<string, unknown>));
 }
