@@ -2939,59 +2939,14 @@ export function createFakeDb(): FakeWorld {
       for (const row of rows) changeRow('shop_stock', row, { answer: 'undecided', updated_at: new Date(Date.now() + nextId).toISOString() }, tag);
       return { data: rows.length, error: null };
     },
-    // The players' reader works the answer in force out itself: each item for sale in the campaign (its winning version,
-    // as private.items_open_in orders them), the day's live row, else the default with the town's size unknown, read
-    // from the item's whole entry (its GM-only part included, for sale and availability; only ids come back). `offered`
-    // only narrows, at most 2000 ids. A pack's shop (a `place:` key; sh-1 a, migration 20261115150000): only the GM's
-    // stored "in" answers for the day on things for sale, no default, `offered` ignored.
-    shop_stock_in: ({ campaign, service, on_day, offered }) => {
-      if (Array.isArray(offered) && offered.length > 2000) return plain("That's too many things at once.");
-      if (!tables.members.some((m) => m.campaign_id === campaign && m.user_id === me())) return { data: [], error: null };
-      const packShop = typeof service === 'string' && service.startsWith('place:');
-      const narrow = !packShop && Array.isArray(offered) ? new Set(offered.filter((o): o is string => typeof o === 'string')) : null;
-      const attached = tables.campaign_packs.filter((cp) => cp.campaign_id === campaign);
-      const rank = (e: Row): [number, number, number, string] => {
-        const cp = attached.find((c) => c.pack_id === e.pack_id)!;
-        const overrides = (tables.campaign_pack_secrets.find((s) => s.id === cp.id)?.overrides ?? {}) as Row;
-        const homebrew = tables.packs.find((p) => p.id === e.pack_id)?.kind === 'homebrew';
-        return [Object.hasOwn(overrides, `item:${String(e.pack_entry_id)}`) ? 1 : 0, homebrew ? 1 : 0, Number(cp.priority ?? 0), String(e.pack_id)];
-      };
-      const winners = new Map<string, Row>();
-      for (const e of tables.library_entries.filter((e) => e.kind === 'item' && attached.some((cp) => cp.pack_id === e.pack_id))) {
-        const id = String(e.pack_entry_id);
-        if (narrow && !narrow.has(id)) continue;
-        const was = winners.get(id);
-        if (!was) {
-          winners.set(id, e);
-          continue;
-        }
-        const [a, b] = [rank(e), rank(was)];
-        const better = a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3] < b[3] ? 1 : a[3] > b[3] ? -1 : 0);
-        if (better > 0) winners.set(id, e);
-      }
-      const live = tables.shop_stock.filter((r) => r.campaign_id === campaign && r.service_id === service && r.day === on_day && !r.undone);
-      // The whole entry: its GM-only part (library_entry_secrets) merged over the readable part, for sale and availability.
-      const wholeOf = (e: Row): Row => ({ ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === e.id)?.data ?? {}) as Row) });
-      const ids = [...winners.entries()]
-        .filter(([, e]) => {
-          const data = wholeOf(e);
-          return typeof data.forSale === 'boolean' ? data.forSale : !/(^|-)magic(-|$)/.test(typeof data.category === 'string' ? data.category : '');
-        })
-        .filter(([id, e]) => {
-          const stored = live.find((r) => r.item_id === id)?.answer;
-          return (packShop ? stored : (stored ?? stockDefault(wholeOf(e).availability, null))) === 'in';
-        })
-        .map(([id]) => id)
-        .sort();
-      return { data: ids.map((item_id) => ({ item_id })), error: null };
-    },
     // Ask for… answered at once (TC12), like supabase/migrations/20261125180000_dec16_tc12_ask_answered_at_once.sql and
     // its review fixes (20261126100000_dec16_tc12_ask_only_offered_shop.sql): only at a shop offered where the asker's
     // group is (its town's list has it shown and open; a pack's shop also its place live, one level under that town),
     // what the day's stock says of the thing (as private.stock_answer_for: the winning entry for sale, a stored answer,
     // else the default for a setting's shop; a pack's shop its stored answers alone), never a day before the newest day
     // with a live row; "in" with the entry's own price (never the device's), or "out", makes the request already
-    // answered; else it waits for the GM as send_request's does.
+    // answered; else it waits for the GM as send_request's does. A price is written only for a thing open in the campaign,
+    // or one the shop has in stock today (20261225180000_audit_6_75_83_shop_readers.sql).
     ask_for_thing: ({ campaign, actor, body, on_day, prompt }, tag) => {
       const made = madeBy('requests', tag);
       if (made) return copy(tables.requests.find((r) => r.id === made.target_id));
@@ -3019,10 +2974,11 @@ export function createFakeDb(): FakeWorld {
       const answer = decided === 'in' && price ? { kind: 'buy', result: 'inStock', price, note: '' } : decided === 'out' ? { kind: 'buy', result: 'notHere', price: '', note: '' } : null;
       stockAnswer = answer ? { campaign: String(campaign), actor: String(actor), item, answer } : null;
       // Review fix, round 2 (…_dec16_tc12_ask_prompt_server_price.sql): the prompt stored, and so logged, is the buy
-      // prompt's own fields as sent with the server's price: the entry's (waiting or not), '' with no thing named.
+      // prompt's own fields as sent with the server's price: the entry's (waiting or not), '' with no thing named, or one
+      // neither open in the campaign nor in stock at this shop today.
       const winner = item ? winningItem(campaign, item) : undefined;
       const stored: Row = Object.fromEntries(Object.entries(asked).filter(([key]) => ['serviceId', 'shop', 'itemId', 'item'].includes(key)));
-      stored.price = winner ? stockPriceOf(campaign, wholeEntry(winner)) : '';
+      stored.price = winner && (decided === 'in' || itemOpenIn(campaign, item)) ? stockPriceOf(campaign, wholeEntry(winner)) : '';
       try {
         return groupRpcs.send_request!({ campaign, actor, kind: 'buy', body: words, cost_text: '', prompt: stored }, tag);
       } finally {
@@ -3242,7 +3198,8 @@ export function createFakeDb(): FakeWorld {
       tables.places.some((p) => p.campaign_id === campaign && !p.undone && p.pack_id === town.pack_id && p.pack_parent_id === town.pack_entry_id && p.pack_entry_id === service.slice(6))
     );
   }
-  // The item's winning version in the campaign (as private.items_open_in orders them), its whole entry (the GM-only
+  // The item's winning version in the campaign (as private.items_open_in orders them, the live copies alone: one its pack
+  // no longer has, kept marked removed (#316), is offered nowhere), its whole entry (the GM-only
   // part merged over the readable part), whether a shop sells it (private.for_sale), its readable part
   // (private.visible_part) and a value's words (private.price_words, the device's priceText).
   function winningItem(campaign: unknown, item: string): Row | undefined {
@@ -3254,7 +3211,7 @@ export function createFakeDb(): FakeWorld {
       return [Object.hasOwn(overrides, `item:${String(e.pack_entry_id)}`) ? 1 : 0, homebrew ? 1 : 0, Number(cp.priority ?? 0), String(e.pack_id)];
     };
     let best: Row | undefined;
-    for (const e of tables.library_entries.filter((x) => x.kind === 'item' && x.pack_entry_id === item && attached.some((cp) => cp.pack_id === x.pack_id))) {
+    for (const e of tables.library_entries.filter((x) => x.kind === 'item' && x.pack_entry_id === item && !x.removed && attached.some((cp) => cp.pack_id === x.pack_id))) {
       if (!best) {
         best = e;
         continue;
@@ -3297,9 +3254,26 @@ export function createFakeDb(): FakeWorld {
         }),
       );
   };
+  // Like private.item_open_in (…_dec_hd2_ways_on_read.sql): the campaign has opened the item to its players: known to
+  // the party, for sale by its readable part, listed in a starting kit, or named as a patron's holy garb.
+  // mirrors: private.item_open_in from 20261111190000_dec_hd2_ways_on_read.sql
+  const itemOpenIn = (campaign: unknown, item: string): boolean => {
+    if (tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === item)) return true;
+    const winner = winningItem(campaign, item);
+    if (winner && entryForSale((winner.data ?? {}) as Row)) return true;
+    const rows = (value: unknown): Row[] => (Array.isArray(value) ? value.filter((v): v is Row => typeof v === 'object' && v !== null) : []);
+    const names = (value: unknown) => rows(value).some((v) => v.itemId === item);
+    return tables.library_entries
+      .filter((e) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === e.pack_id))
+      .some((e) => {
+        const data = (e.data ?? {}) as Row;
+        if (e.kind === 'startingKit') return names(data.items) || rows(data.rolls).some((roll) => rows(roll.rows).some((row) => names(row.items)));
+        return e.kind === 'patron' && rows(data.holyGarb).some((garb) => Array.isArray(garb.itemIds) && garb.itemIds.includes(item));
+      });
+  };
   // Like private.stock_price_for (…_pp1_value_off_face.sql, pp-3): the winning version's readable price in words; none
   // for a thing that starts unidentified in the campaign (its value is the GM's until its name is told).
-  // mirrors: private.stock_price_for from 20261205210000_pp1_value_off_face.sql
+  // mirrors: private.stock_price_for from 20261225180000_audit_6_75_83_shop_readers.sql
   const stockPriceOf = (campaign: unknown, whole: Row): string => (startsUnidentifiedIn(campaign, whole) ? '' : priceWords(visiblePart(whole).value));
   // A group's town (M5b step 6e): its current visit's place in the newest expedition, when marked Safe or Hostile.
   function townPlaceOf(campaign: unknown, group: number): Row | undefined {
