@@ -75,6 +75,11 @@ export interface Route {
    */
   locked?: RouteLock;
   /**
+   * A door the book calls stuck (07 `stuck`, G-314; pts-18, #1791): present, and true, only when a door's or a secret
+   * way's route writes `stuck: true`. A door with neither this nor `locked` is open (`doorIs`). The GM's alone.
+   */
+  stuck?: true;
+  /**
    * A way that waits for the GM to open it (07 `onlyAfter`, G-177, EB1): the pack's words for what opens it ('' when
    * none). Absent: as built (`hidden`, `opensAfter`). Closed until opened (`routeOpen`); the opening is EB8's.
    */
@@ -161,6 +166,7 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
     ...(opensAfter ? { opensAfter } : {}),
     ...(data.added === true ? { added: true as const } : {}),
     ...(locked ? { locked } : {}),
+    ...(data.stuck === true && (data.type === 'door' || data.type === 'secret') ? { stuck: true as const } : {}),
     ...(onlyAfter ? { onlyAfter } : {}),
     ...(door ? { door } : {}),
     ...(fromSquare ? { fromSquare } : {}),
