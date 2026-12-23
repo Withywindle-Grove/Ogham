@@ -1,0 +1,1 @@
+- 2026-12-23 — [packs] A printed paragraph is never split to show its look alone: a line that mixes in a secret stays whole, with no eye (Francis, "Keep whole"; `11` G-324) — a split would change the book's words
