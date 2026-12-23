@@ -190,7 +190,7 @@ describe('what is hidden here (82-3)', () => {
 
   // Purpose (#1962, B7): a way whose hidden mark and type the pack keeps for the GM is a secret door to the GM, never
   // missing, and one tap shows it to the players.
-  it.fails('lists a way whose hidden mark the pack keeps for the GM, and shows it', async () => {
+  it('lists a way whose hidden mark the pack keeps for the GM, and shows it', async () => {
     // As the database keeps a `gmOnly` field: in the entry's hidden part, and not in its readable one.
     world.tables.library_entries.find((e) => e.pack_entry_id === 'gate-store')!.data = { id: 'gate-store', name: 'gate-store', from: 'gate', to: 'store', notes: 'north wall of 1', travel: { value: 1, unit: 'turn' } };
     world.tables.library_entry_secrets.push({ id: 'entry-route-gate-store', pack_id: 'pack-gull', data: { gmOnly: ['hidden', 'type'], hidden: true, type: 'secret' } });
@@ -203,7 +203,7 @@ describe('what is hidden here (82-3)', () => {
 
   // Purpose (#1962, B7): the place a hidden way leads to is named with its number to the GM, though the pack keeps the
   // number from the players.
-  it.fails('names the far place whole when the pack keeps its number for the GM', async () => {
+  it('names the far place whole when the pack keeps its number for the GM', async () => {
     world.tables.library_entries.find((e) => e.pack_entry_id === 'store')!.data = { id: 'store', name: 'Hidden store' };
     world.tables.library_entry_secrets.push({ id: 'entry-location-store', pack_id: 'pack-gull', data: { gmOnly: ['key'], key: '5' } });
     const sheet = await draw();
@@ -263,7 +263,7 @@ describe('Hidden here outside a dungeon (#1669)', () => {
   });
 
   // Purpose (#1962, B7): a place whose one hidden way has its mark kept for the GM still brings the button.
-  it.fails('stands where the pack keeps the way’s hidden mark for the GM', async () => {
+  it('stands where the pack keeps the way’s hidden mark for the GM', async () => {
     world.tables.library_entries.find((e) => e.pack_entry_id === 'gate-store')!.data = { id: 'gate-store', name: 'gate-store', from: 'gate', to: 'store', type: 'secret', travel: { value: 1, unit: 'turn' } };
     world.tables.library_entry_secrets.push({ id: 'entry-route-gate-store', pack_id: 'pack-gull', data: { gmOnly: ['hidden'], hidden: true } });
     world.tables.library_entries.find((e) => e.pack_entry_id === 'gate')!.data = { id: 'gate', name: 'Gate hall', key: '1', hazards: [] };

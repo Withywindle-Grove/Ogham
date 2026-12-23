@@ -72,7 +72,7 @@ const lineIsAbove = () => !!(screen.getByText(EYES_UNREAD).compareDocumentPositi
 describe('the eyes when what the players were shown can’t be read', () => {
   // Purpose (B8): a row the players are reading never looks hidden to the GM: after a failed first read there is no eye
   // to misread or to tap, and the line says why above the words, which still show.
-  it.fails('draws no eye after a failed first read, and says so above the words', async () => {
+  it('draws no eye after a failed first read, and says so above the words', async () => {
     linkDown(true);
     render(card());
     expect(await screen.findByText(EYES_UNREAD)).toBeTruthy();
@@ -94,7 +94,7 @@ describe('the eyes when what the players were shown can’t be read', () => {
 
   // Purpose: a read that fails after a good one takes no eye away: the last good read still stands, and the line says
   // above the words that it may be old.
-  it.fails('keeps the eyes of the last good read when a later one fails', async () => {
+  it('keeps the eyes of the last good read when a later one fails', async () => {
     render(card());
     await waitFor(() => expect(eyes()).toEqual(AS_STORED));
     linkDown(true);
@@ -106,7 +106,7 @@ describe('the eyes when what the players were shown can’t be read', () => {
   });
 
   // Purpose: one group's good read says nothing of another's: a failed first read for the other group draws no eye.
-  it.fails('draws no eye for another group whose own read fails', async () => {
+  it('draws no eye for another group whose own read fails', async () => {
     const { rerender } = render(card());
     await waitFor(() => expect(eyes()).toEqual(AS_STORED));
     linkDown(true);

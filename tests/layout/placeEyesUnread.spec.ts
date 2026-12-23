@@ -31,7 +31,7 @@ for (const size of [
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       // Purpose (B8): the GM sees no shut eye that may be wrong, reads why before the words, and the card still fits.
-      test.fails('draws no eye, says so above the words, and keeps their room', async ({ page }) => {
+      test('draws no eye, says so above the words, and keeps their room', async ({ page }) => {
         await openCard(page);
         await expect(page.locator('.book-rows .eye-toggle').first()).toBeVisible();
         const withEyes = await wordWidths(page);
