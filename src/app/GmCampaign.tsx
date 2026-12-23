@@ -79,7 +79,7 @@ import { characterFigures } from './fromSetting.ts';
 import { hasSpells } from './MagicTab.tsx';
 import type { PlayerTab } from './navTabs.ts';
 import { PlayerScreen } from './PlayerScreen.tsx';
-import { PlayerViewContext, type WaitingTarget } from './playerView.ts';
+import { PlayerViewContext, type PlayerView, type WaitingTarget } from './playerView.ts';
 import { PartyGroups } from './PartyGroups.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
@@ -201,8 +201,9 @@ export function GmCampaign({
   const [fieldsFocus, setFieldsFocus] = useState(0);
   // The full sheet: View sheet on a character with no Player tab yet (waiting, sent back, a draft; d5-22).
   const [sheetFor, setSheetFor] = useState<string | null>(null);
-  // The GM's view as the player (tfg-1; page 32): a row's View sheet, Pack, Magic or Scene opens it on that tab.
-  const [viewing, setViewing] = useState<{ id: string; name: string; tab: ViewTab } | null>(null);
+  // The GM's view as the player (tfg-1; page 32): a row's View sheet, Pack, Magic or Scene opens it on that tab,
+  // and a circle of the Scene's marching order on the Player tab (gms-2); its way back leads `from` where it opened.
+  const [viewing, setViewing] = useState<{ id: string; name: string; tab: ViewTab; from: NonNullable<PlayerView['back']> } | null>(null);
   // "Go to Waiting for you" from the view's player-only pop-ups (pg32-5, pg32-6): where it opens, counted so a second
   // tap at the same request opens it again.
   const [waitingAt, setWaitingAt] = useState<{ at: WaitingTarget; n: number } | null>(null);
@@ -303,7 +304,7 @@ export function GmCampaign({
         aria-label={label}
         onClick={() => {
           setWaitingAt(null);
-          setViewing({ id: character.id, name: character.name, tab });
+          setViewing({ id: character.id, name: character.name, tab, from: 'Players' });
         }}
       >
         {words}
@@ -485,6 +486,7 @@ export function GmCampaign({
           characterId={viewing.id}
           name={viewing.name}
           startTab={viewing.tab}
+          back={viewing.from}
           fieldDefs={fieldDefs}
           wide={wide}
           bar={bar}
@@ -687,6 +689,12 @@ export function GmCampaign({
                   user={user}
                   campaign={campaign}
                   lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={bar ? setSceneTop : undefined} />}
+                  // A hireling has no Player tab, and the view has none to show for a character on no one's list (it would
+                  // close at once, pg32-7b): their tap keeps the details, with + Status.
+                  openTab={(marcher) => {
+                    const listed = !Array.isArray(players) || !gmRead || whoseIs(marcher.id, players, gmCharacters) !== 'gone';
+                    return marcher.kind === 'pc' && listed ? () => setViewing({ id: marcher.id, name: marcher.name, tab: 'player', from: 'Scene' }) : null;
+                  }}
                 />
                 </GmScenePageProvider>
                 </SceneLightProvider>
@@ -927,6 +935,7 @@ function CharacterView({
   characterId,
   name,
   startTab,
+  back,
   fieldDefs,
   wide,
   bar,
@@ -944,6 +953,8 @@ function CharacterView({
   /** The character's name from its row, until the character has read. */
   name: string;
   startTab: ViewTab;
+  /** Where its way back leads ("‹ Players", "‹ Scene"). */
+  back: NonNullable<PlayerView['back']>;
   fieldDefs: FieldDefinition[];
   wide: boolean;
   /** A tablet or a PC: the Menu bar, while the sheet loads or can't be read too (mpd-1). */
@@ -994,6 +1005,7 @@ function CharacterView({
       value={{
         player: owner.player,
         character: shownName,
+        back,
         goToWaiting: onGoToWaiting,
         flag: <SwitchedOffLines db={db} user={user} campaign={campaign} characterId={characterId} flags={flags} onChanged={onFlagChanged} top />,
       }}
@@ -1034,13 +1046,13 @@ function CharacterView({
                   sections: null,
                   notices: (
                     <button type="button" className="button-quiet top-row__back" onClick={onBack}>
-                      ‹ Players
+                      ‹ {back}
                     </button>
                   ),
                 }}
               />
             ) : (
-              <TopRow back="Players" named onBack={onBack} menuLabel="Character options" title={shownName} logTab standard />
+              <TopRow back={back} named onBack={onBack} menuLabel="Character options" title={shownName} logTab standard />
             )}
             {character === 'error' ? (
               <div className="gm__view-error">

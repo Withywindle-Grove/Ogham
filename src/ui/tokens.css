@@ -175,6 +175,7 @@
      On the Player tab a pop-up fits its content between the two. */
   --popup-width-min: 440px;
   --popup-width-max: 720px;
+  --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
   /* The widest centred card (the picture pop-up, mc-43). */
   --card-widest: 1120px;
   /* A place in town's left column in two columns (the picture, then the keeper's box; page 19 TW2), scaled with the

@@ -4,7 +4,7 @@
 //   1. The bar holds ≡ then Notices on the left, the name and title in the middle, the "!" then Messages on the right
 //      (notices-for-the-gm, 92-11); no tab column, no tab row, no Log and no ⋯ in the bar.
 //   2. ≡ opens the drawer: Sections first (Player marked, Scene, Pack, Log), then This campaign.
-//   3. The head is the portrait and the rings, each ring over its name, with no time words drawn.
+//   3. The head is the portrait and the rings alone, with no names and no time words drawn (SB25, gms-1).
 //   4. "No light" is no longer a strip in the head (notices-for-the-gm, 92-11): the head holds the rings alone, the
 //      bar's Notices does not count it, and the "!" is on; lit from the "!", the "!" goes quiet.
 //   4b. A long-worded "No light" (a light with a long name): still no strip, and its item wraps inside the Urgent pop-up.
@@ -57,9 +57,9 @@ for (const size of SIZES) {
         await expect(bar(page).locator('.top-row__title')).toHaveText(/^Brannoch Fenward, the [^,]+(, .+)?$/);
         await expect(bar(page).getByRole('button', { name: 'Log' })).toHaveCount(0);
         await expect(bar(page).getByRole('button', { name: /^(More|Character options)$/ })).toHaveCount(0);
-        // 3. Rings over their names, no time words drawn.
-        await expect(page.locator('.player-head .status-ring--named').first()).toBeVisible();
-        await expect(page.locator('.player-head .status-ring__words')).toHaveCount(0);
+        // 3. The rings alone: no names and no time words drawn (SB25, gms-1).
+        await expect(page.locator('.player-head .status-ring--head').first()).toBeVisible();
+        await expect(page.locator('.player-head').locator('.status-ring__name, .status-ring__words')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/mpa2-${size.frame}-bar-${size.name}-${scheme}.png` });

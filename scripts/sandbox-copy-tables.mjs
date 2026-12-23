@@ -56,6 +56,11 @@ export const COPY_TABLES = [
   'place_row_shows',
   // M5 of the Scene build (#1659): what was destroyed at a place stays destroyed in the copy.
   'place_units_gone',
+  // M2 of the Scene build (#1665): which magic item is which, then its rows the GM has shown.
+  'magic_items',
+  'magic_row_shows',
+  // M3 of the Scene build (#1664): a creature's or a person's picture shown, with its copy (an asset, copied above).
+  'picture_shows',
   'travel_groups',
   'travel_group_secrets',
   'expedition_places',
@@ -141,6 +146,8 @@ export const SKIP_TABLES = [
   // player into one account, so theirs would meet; and a mark names its send by an id the copy changes.
   'player_marks',
   'player_notes',
+  // M3 (#1664): the pictures each player put away, one of a kind for each player too.
+  'picture_put_aways',
   // M8 of the Scene build (#1660): votes and secret ballots. The copy folds every player into one account, which would
   // then read each player's ballot; and a vote without its ballots says nothing.
   'scene_votes',

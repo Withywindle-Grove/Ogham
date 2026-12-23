@@ -220,6 +220,17 @@ describe('places in plain words (M5 step 11)', () => {
     expect(sayP(changed('place.hideRow', false))).toBe('Priya hid a row of a place’s book text from players.');
   });
 
+  // Purpose (#1665): an eye on a row of a magic item says the name or a property, and calls the item what players call
+  // it; the row's own words and the real name are in no line. A line that only changed the record says what it is.
+  it('a row of a magic item shown or hidden says which kind of row, under the name players use', () => {
+    const made = (row: string) => event('item.showRow', { targetTable: 'magic_row_shows', targetId: 'magic-show-1', before: null, after: { row_id: row, face: 'A green glass dagger', lead: 'Keen', words: 'Sliver of the Slate Mere', shown: true } });
+    expect(sayP(made(''))).toBe('Priya showed players the real name of “A green glass dagger”.');
+    expect(sayP(made('sl-keen'))).toBe('Priya showed players a property of “A green glass dagger”.');
+    const changed = (type: string, shown: boolean) => event(type, { targetTable: 'magic_row_shows', targetId: 'magic-show-1', before: { shown: !shown }, after: { shown } });
+    expect(sayP(changed('item.showRow', true))).toBe('Priya showed players a row of a magic item.');
+    expect(sayP(changed('item.hideRow', false))).toBe('Priya hid a row of a magic item from players.');
+  });
+
   // Purpose: the GM's log names the place a map was added to (hidden) or taken off, in plain words.
   it("a place's map (dec-7 5m-2): added (hidden) and taken off name the place", () => {
     const say = (e: LogEvent) => describeEntry(groupEntries([e])[0]!, withPlaces, registry);

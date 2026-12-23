@@ -219,6 +219,16 @@ export async function loadGroupViews(db: Db, campaignId: string): Promise<GroupV
   return (data ?? []).map((r) => ({ gridId: String(r.grid_id), group: Number(r.group_number), assetId: typeof r.asset_id === 'string' ? r.asset_id : null }));
 }
 
+/**
+ * The assets of the campaign's copies the database holds back from players (HO-1; M11, #1791), as the GM reads them: a
+ * copy that may show something they may not see waits until a GM's device sends it again. Some are of no use any more
+ * (a map replaced, a copy taken off): `loadGroupViews` has the live ones. Null when they couldn't be read.
+ */
+export async function loadHeldAssets(db: Db, campaignId: string): Promise<Set<string> | null> {
+  const { data, error } = await db.from('assets').select('id').eq('campaign_id', campaignId).eq('kind', 'mapView').eq('visibility', 'gm');
+  return error ? null : new Set((data ?? []).map((a) => String(a.id)));
+}
+
 /** Whether players know a level at all (a group explored on it, or something is revealed): only then is a copy made. Pure. */
 export const copyWanted = (cleared: readonly Square[]) => cleared.length > 0;
 

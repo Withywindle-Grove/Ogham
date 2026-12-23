@@ -7,8 +7,8 @@
 // drags at once for both). Without a drag: "Edit marching order", a list with up and down (MarchingOrderList.tsx), whose
 // button here shows only with the keyboard's focus and to a screen reader; on the players' Scene it is the ⋯ menu's one
 // item instead (#1683; 97-P3), put in the top row (`menuPlace`).
-// A tap: a player's own circle opens their Player tab (`openTab`); any other opens the overview, the GM's too: it holds
-// the GM's + Status until that has another place (#1656's open question).
+// A tap: a player's own circle opens their Player tab, and the GM's tap opens the character's (`openTab`; gms-2, SB25);
+// any other opens the overview, a hireling's for the GM too: it holds the GM's + Status for one with no Player tab.
 // Every move is shown at once and logged, its Undo in the log (92-7); one made from an old copy is refused, said, and the
 // latest shown. Per party group (DG14): one group's order (`group`; 1 is the party), with only its characters; in a split
 // party a player's own group has one line naming who is elsewhere, never where (`ownGroup`; PL6).
