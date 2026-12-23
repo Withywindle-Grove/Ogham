@@ -116,6 +116,11 @@
   align-self: center;
 }
 
+/* With no notice the box takes no room in the card's column. */
+.scene-page .players-notices:empty {
+  margin-block-end: calc(-1 * var(--space-3));
+}
+
 /* A row's origin in the menu: a line each, as on the tile. */
 .notifications__origin {
   display: block;
