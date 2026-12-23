@@ -26,7 +26,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DungeonMap } from './DungeonMap.tsx';
-import { COPY_WAIT_MS, type CopyMaker } from './DungeonMapReveal.tsx';
+import { COPY_WAIT_MS, forgetCopies, type CopyMaker } from './DungeonMapReveal.tsx';
 import { registry } from './services.ts';
 
 vi.mock('./services.ts', async () => {
@@ -66,6 +66,8 @@ for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) ROOM_1.push([x, y]);
 
 beforeEach(async () => {
   forgetCampaignSetting();
+  // Senders take turns on a device (#1910): a copy one test leaves unmade must not hold up the next test's.
+  forgetCopies();
   localStorage.clear();
   world = createFakeDb();
   gmId = world.addPerson('priya@gull.example', 'Priya');

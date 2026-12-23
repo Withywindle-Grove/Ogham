@@ -4,13 +4,14 @@
 //     level with a grid; whether each is shown now (a live reveal of the same squares); the whole
 //     level leaves out what only an unfound secret door leads to (#1785, pts-22; `levelReach.ts`);
 //   * the squares the players' copy of a level's picture keeps clear (sb-1): every square a group explored, and every
-//     square revealed; the rest is painted dark on the GM's device (`paintMask`) and the copy uploaded; a secret door
+//     square revealed; the rest is painted dark on the GM's device (`copyMask.ts`) and the copy uploaded; a secret door
 //     not found yet is painted over with the wall beside it, so a mark the picture prints there never shows (#1593);
 //     on a level shown whole, what is left out is painted with the map's own rock, not dark (#1816, `rockCover.ts`);
 //   * the players' levels (DM6): the levels they know that have a copy, named by the copy, and where their marker is.
 // Every example is invented ("The Gull Tower").
 import type { Db } from '../../core/supabase.ts';
-import { dimRuns, type BigMapLevel, type BigMapLevels, type DimRun, type GridMoveRow } from './bigMap.ts';
+import { dimRuns, type BigMapLevel, type BigMapLevels, type GridMoveRow } from './bigMap.ts';
+import { copyScale, paintMask } from './copyMask.ts';
 import { loadLevelForPlayers, loadLevelsForPlayers, type PlayersLevel, type Square } from './dungeonMaps.ts';
 import type { LevelRoom } from './levelMap.ts';
 import { openSquares, REVEAL_MOST_SQUARES } from './levelReach.ts';
@@ -233,6 +234,16 @@ export async function loadGroupViews(db: Db, campaignId: string): Promise<GroupV
   return (data ?? []).map((r) => ({ gridId: String(r.grid_id), group: Number(r.group_number), assetId: typeof r.asset_id === 'string' ? r.asset_id : null }));
 }
 
+/**
+ * The assets of the campaign's copies the database holds back from players (HO-1; M11, #1791), as the GM reads them: a
+ * copy that may show something they may not see waits until a GM's device sends it again. Some are of no use any more
+ * (a map replaced, a copy taken off): `loadGroupViews` has the live ones. Null when they couldn't be read.
+ */
+export async function loadHeldAssets(db: Db, campaignId: string): Promise<Set<string> | null> {
+  const { data, error } = await db.from('assets').select('id').eq('campaign_id', campaignId).eq('kind', 'mapView').eq('visibility', 'gm');
+  return error ? null : new Set((data ?? []).map((a) => String(a.id)));
+}
+
 /** Whether players know a level at all (a group explored on it, or something is revealed): only then is a copy made. Pure. */
 export const copyWanted = (cleared: readonly Square[]) => cleared.length > 0;
 
@@ -253,37 +264,6 @@ export function copyKey(cleared: readonly Square[], width: number, height: numbe
 
 /** Whether a secret door that was found is not found any more: sent at once, as a square taken back is. Pure. */
 export const doorsTakenBack = (before: ReadonlySet<number>, now: ReadonlySet<number>): boolean => [...now].some((door) => !before.has(door));
-
-/** The part of a canvas the mask paints on. */
-export interface MaskPainter {
-  fillStyle: string | CanvasGradient | CanvasPattern;
-  fillRect(x: number, y: number, w: number, h: number): void;
-}
-
-/**
- * A square's size in the copy's picture, each way (review of PR 972, finding 4a): the grid keeps a whole number of
- * pixels a square, rounded when the picture was made smaller, so across a wide map the rounding adds up. When the
- * picture spans the grid's squares (to the nearest square) a square is the picture's size over the squares; a picture
- * wider than its grid keeps the grid's own size. Pure.
- */
-export function copyScale(image: { width: number; height: number }, grid: { width: number; height: number; pixels: number }): { x: number; y: number } {
-  const along = (size: number, squares: number) => (Math.round(size / grid.pixels) === squares ? size / squares : grid.pixels);
-  return { x: along(image.width, grid.width), y: along(image.height, grid.height) };
-}
-
-/**
- * Paints every dark run over the picture in the fog's colour, at `scale` pixels a square (a number for both ways),
- * each run rounded outward to whole pixels: a pixel a dark square touches is dark. Pure but for the painter.
- */
-export function paintMask(painter: MaskPainter, runs: readonly DimRun[], scale: number | { x: number; y: number }, fill: string): void {
-  const { x: sx, y: sy } = typeof scale === 'number' ? { x: scale, y: scale } : scale;
-  painter.fillStyle = fill;
-  for (const r of runs) {
-    const x0 = Math.floor(r.x * sx);
-    const y0 = Math.floor(r.y * sy);
-    painter.fillRect(x0, y0, Math.ceil((r.x + r.length) * sx) - x0, Math.ceil((r.y + 1) * sy) - y0);
-  }
-}
 
 /**
  * The players' copy (sb-1): the level's picture with every secret door in `unfound` (indexes of the grid's doors) painted over with wall (#1593) and

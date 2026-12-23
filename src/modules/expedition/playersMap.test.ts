@@ -15,9 +15,9 @@ import type { Db } from '../../core/supabase.ts';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import { dimRuns, type BigMapLevel, type GridMoveRow } from './bigMap.ts';
+import { copyScale, paintMask } from './copyMask.ts';
 import { sendLevelView, setLevelView, type Square } from './dungeonMaps.ts';
-import { andList, copyCleared, copyGroups, copyKey, copyWanted, loadPlayersDungeons, paintMask, playersReadKey, REVEAL_WORDS, revealChoices, roomSquares, wholeRooms, type RevealRow } from './playersMap.ts';
-import * as playersMapModule from './playersMap.ts';
+import { andList, copyCleared, copyGroups, copyKey, copyWanted, doorsTakenBack, loadPlayersDungeons, playersReadKey, REVEAL_WORDS, revealChoices, roomSquares, wholeRooms, type RevealRow } from './playersMap.ts';
 import { wallPatches } from './wallPatches.ts';
 
 const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
@@ -279,7 +279,6 @@ describe("the players' copy (sb-1, story 31)", () => {
 
   it('sends at once when a found door is hidden again, and not when one is found', () => {
     // Purpose (#1593): like a square taken back, a door taken back does not wait.
-    const { doorsTakenBack } = playersMapModule as unknown as { doorsTakenBack: (before: ReadonlySet<number>, now: ReadonlySet<number>) => boolean };
     expect(doorsTakenBack(new Set([1]), new Set([1, 3]))).toBe(true);
     expect(doorsTakenBack(new Set([1, 3]), new Set([1]))).toBe(false);
     expect(doorsTakenBack(new Set([1]), new Set([1]))).toBe(false);
@@ -308,7 +307,6 @@ describe("the players' copy (sb-1, story 31)", () => {
     // square, though the grid keeps 55; the mask follows the picture, so no part of an unexplored square shows far
     // across the map, and a dark square covers every pixel it touches. A picture wider than its grid keeps the
     // grid's own size a square.
-    const { copyScale } = playersMapModule as unknown as { copyScale: (image: { width: number; height: number }, grid: { width: number; height: number; pixels: number }) => { x: number; y: number } };
     expect(copyScale({ width: 2400, height: 1636 }, { width: 44, height: 30, pixels: 55 })).toEqual({ x: 2400 / 44, y: 1636 / 30 });
     expect(copyScale({ width: 1200, height: 600 }, { width: 8, height: 6, pixels: 100 })).toEqual({ x: 100, y: 100 });
     const rects: number[][] = [];

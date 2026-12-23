@@ -74,6 +74,7 @@ import { levelsAt } from '../modules/expedition/placeLevels.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { DungeonMap, useBigMapHere } from './DungeonMap.tsx';
 import { markAtRoom } from './DungeonMapWays.tsx';
+import { HeldPictures } from './HeldPictures.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
 import { useHoards } from './HoardSheet.tsx';
 import { usePersonThings } from './PersonSheet.tsx';
@@ -515,7 +516,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const inDungeon = dungeon !== null && !between && inTheDark;
   const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables, ...(inDungeon ? { label: meetWords(meetables) } : {}) });
   // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
-  const bigHere = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId);
+  const { opens: bigHere, doorsSent } = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId);
   const [bigOpen, setBigOpen] = useState(false);
   const [mapEyeSlot, setMapEyeSlot] = useState<HTMLElement | null>(null);
 
@@ -974,6 +975,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           }}
         />
       )}
+      {/* The players' pictures held back are made from here too (#1910); while the big map is open, it makes them. */}
+      {doorsSent && !bigOpen && <HeldPictures key={`${doorsSent.dungeon.packId}:${doorsSent.dungeon.levels[0]?.entryId}`} db={db} user={user} campaignId={campaign.id} {...doorsSent} />}
       {/* A trap on entering (DT5, #951): the GM's card for this visit, once Move on and Where now? have closed. */}
       {expeditionId && row && !moveOpen && !elsewhere && <GmTrapCard db={db} user={user} campaignId={campaign.id} row={row} groupLabel={groupLabel} onChanged={changed} />}
       {elsewhere && (

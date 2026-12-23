@@ -127,7 +127,8 @@ export const setLevelView = defineCommand({
 export const sendLevelView = defineCommand({
   name: 'map.sendView',
   log: 'none',
-  target: (input: { campaignId: string; gridId: string; viewAssetId: string | null; name: string; image: Blob }) => ({ campaignId: input.campaignId }),
+  // `wanted`: asked once the file is up, before players are shown it; false: it is not shown (#1910).
+  target: (input: { campaignId: string; gridId: string; viewAssetId: string | null; name: string; image: Blob; wanted?: () => boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     let assetId = input.viewAssetId;
@@ -140,6 +141,7 @@ export const sendLevelView = defineCommand({
     }
     const upload = await db.storage.from(FILES_BUCKET).upload(assetPath(input.campaignId, assetId), input.image, { upsert: true, contentType: 'image/png' });
     if (upload.error) return failed("Couldn't send the players' map. Check your connection and try again.");
+    if (input.wanted && !input.wanted()) return failed('That map has changed since.');
     // A copy sent over the tied one is shown to players again (HO-1: a take-back held it back, in the database). A new
     // copy is made shown, and map.setView ties it.
     if (input.viewAssetId) {
