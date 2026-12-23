@@ -19,7 +19,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
-import { copyItemDetails, setsInForce } from './fakeDb/inventory.ts';
+import { chargesHiddenIn, copyItemDetails, isObject, setsInForce } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
@@ -1019,6 +1019,18 @@ export function createFakeDb(): FakeWorld {
       if (!row || Object.keys(after).some((key) => JSON.stringify(row[key]) !== JSON.stringify(after[key]))) {
         return refused("That's changed since. Undo the later change first.");
       }
+      // Like private.refuse_rolled_untell (…_fix_1995_face_charges.sql): the Undo of a tell waits for the Undo of a count
+      // rolled since, which would else stay on the hidden line with its item's dice.
+      if (change.target_table === 'inventory_lines') {
+        const back: Row = { ...row, ...((change.before as Row) ?? {}) };
+        const block = (back.item_data as Row | undefined)?.charges;
+        if (
+          back.identified === false && back.charges_hidden === true && row.charges_hidden !== true && isObject(block) && Object.keys(block).length === 0 &&
+          ((back.charges_left ?? null) !== null || (back.last_roll ?? null) !== null)
+        ) {
+          return refused("That's changed since. Undo the later change first.");
+        }
+      }
       // A request's answer goes back only while nothing later stands on it, such as the player's reply (TC13 piece B:
       // the GM's Undo refused once the player replied). Modelled on the later-change rule of private.undo_check_made
       // (20261124140000_account_deletion_keeps_calls.sql), which the database applies to made rows only; for a
@@ -1399,6 +1411,7 @@ export function createFakeDb(): FakeWorld {
       | 'hook_sends'
       | 'shop_stock'
       | 'purses'
+      | 'inventory_line_secrets'
       | 'party_xp_lines',
     row: Row,
     patch: Row,
@@ -3912,6 +3925,12 @@ export function createFakeDb(): FakeWorld {
       let told = asked.includes('everything') ? hidden : hidden.filter((h) => asked.includes(h));
       if (told.length === 0) return { data: 0, error: null };
       if (hidden.includes('magic') && !told.includes('magic')) told = ['magic', ...told];
+      // …_fix_1995_face_charges.sql: where the setting shows charges, the true name tells the count too, set or not.
+      const kept = tables.inventory_line_secrets.find((s) => s.id === l.id);
+      const total = kept?.charges_total ?? null;
+      const shownCharges = whole && isObject(visiblePart(whole).charges) ? (whole.charges as Row) : null;
+      const chargesOpen = shownCharges !== null && !chargesHiddenIn(tables, l.campaign_id);
+      if (chargesOpen && told.includes('name') && hidden.includes('charges') && !told.includes('charges')) told = [...told, 'charges'];
       const data: Row = { ...((l.item_data as Row) ?? {}) };
       const patch: Row = {};
       if (told.includes('name')) {
@@ -3941,17 +3960,19 @@ export function createFakeDb(): FakeWorld {
       }
       for (const t of told.filter((x) => x.startsWith('fields.'))) data.fields = { ...((data.fields as Row) ?? {}), [t.slice(7)]: (whole?.fields as Row)[t.slice(7)] };
       if (told.includes('charges')) {
-        const total = tables.inventory_line_secrets.find((s) => s.id === l.id)?.charges_total;
-        if (total === null || total === undefined) return raised('Set its charges first, then tell them.');
-        Object.assign(patch, { charges_hidden: false, charges_left: Math.max(0, Number(total) - Number(l.charges_used ?? 0)), spent_shown: false });
+        if (total === null && !chargesOpen) return raised('Set its charges first, then tell them.');
+        Object.assign(patch, { charges_hidden: false, charges_left: total === null ? null : Math.max(0, Number(total) - Number(l.charges_used ?? 0)), spent_shown: false });
+        // An entry that is gone: the line's own charges, kept for the GM, come back.
+        if (!whole && isObject(kept?.charges)) data.charges = kept.charges;
       }
-      // dec5-gaps D (…_dec5_d_face_unit.sql, dg-7): a tell of the charges, or of the true name while the line's copy
-      // keeps its charges, brings the count's unit back from the entry.
+      // …_fix_1995_face_charges.sql: a tell of the charges, or of the true name, brings the entry's charges back whole;
+      // where the pack keeps them the GM's, a tell of the charges brings the count's unit alone.
       const wholeCharges = whole?.charges;
-      const ownCharges = data.charges && typeof data.charges === 'object' ? (data.charges as Row) : undefined;
-      if (wholeCharges && typeof wholeCharges === 'object' && (told.includes('charges') || (told.includes('name') && ownCharges))) {
-        const unit = Object.fromEntries(['unit', 'units'].filter((k) => (wholeCharges as Row)[k] != null).map((k) => [k, (wholeCharges as Row)[k]]));
-        if (Object.keys(unit).length > 0) data.charges = { ...(ownCharges ?? {}), ...unit };
+      if (shownCharges) {
+        if (told.includes('charges') || told.includes('name')) data.charges = shownCharges;
+      } else if (isObject(wholeCharges) && told.includes('charges')) {
+        const unit = Object.fromEntries(['unit', 'units'].filter((k) => wholeCharges[k] != null).map((k) => [k, wholeCharges[k]]));
+        if (Object.keys(unit).length > 0) data.charges = { ...(isObject(data.charges) ? data.charges : {}), ...unit };
       }
       const revealed = [...((l.revealed_fields as string[] | undefined) ?? []), ...told.filter((t) => !((l.revealed_fields as string[] | undefined) ?? []).includes(t))];
       const after = { ...l, ...patch, item_data: data, revealed_fields: revealed };
@@ -3972,7 +3993,7 @@ export function createFakeDb(): FakeWorld {
       changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, String(l.category ?? '')) } : {}) }, tag);
       return { data: null, error: null };
     },
-    // Like public.untell_item (MG-1, B3; MG-1b, B5; newest body …_pack10b_1066_hidden_facts_both_rules.sql), in short: the GM takes told facts
+    // Like public.untell_item (MG-1, B3; MG-1b, B5; newest body …_fix_1995_face_charges.sql), in short: the GM takes told facts
     // off the line ("everything": every told one; "magic": only the spark), and what each tell laid on the copy comes off it again (the
     // stand-in has no item face, so a key comes off unless the entry's visible part holds it). Not told: nothing changes.
     untell_item: (args, tag) => {
@@ -3986,6 +4007,8 @@ export function createFakeDb(): FakeWorld {
       const entry = entryOfLine(l);
       if (!entry) return raised("Its setting rules are gone, so what was told can't be hidden again.");
       const visible = (entry.data as Row) ?? {};
+      // …_fix_1995_face_charges.sql: where the setting shows charges, the count came with the true name, and goes with it.
+      if (hiding.includes('name') && told.includes('charges') && !hiding.includes('charges') && isObject(visible.charges) && !chargesHiddenIn(tables, l.campaign_id)) hiding.push('charges');
       const data: Row = { ...((l.item_data as Row) ?? {}) };
       const back = (key: string) => (key in visible ? (data[key] = visible[key]) : delete data[key]);
       const patch: Row = {};
@@ -4010,12 +4033,33 @@ export function createFakeDb(): FakeWorld {
         if ((data.abilities as unknown[]).length === 0) delete data.abilities;
       }
       for (const h of hiding.filter((x) => x.startsWith('fields.'))) if (data.fields && typeof data.fields === 'object') delete (data.fields as Row)[h.slice(7)];
-      if (hiding.includes('charges')) {
-        const total = tables.inventory_line_secrets.find((s) => s.id === l.id)?.charges_total;
-        Object.assign(patch, { charges_hidden: true, charges_left: null, ...(total != null && l.charges_left != null ? { charges_used: Math.max(0, Number(total) - Number(l.charges_left)) } : {}) });
-      }
       ['description', 'source', 'notes'].forEach(back);
       const revealedAfter = told.filter((f) => !hiding.includes(f));
+      // …_fix_1995_face_charges.sql: the charges go once neither they nor the true name are told; the block stays, empty.
+      // The count goes with them, and a count or a roll's words that only the line held are kept for the GM.
+      const wasFace = l.identified === false || told.includes('name');
+      const chargesOff = isObject(data.charges) && (hiding.includes('charges') || hiding.includes('name')) && !revealedAfter.includes('charges') && !revealedAfter.includes('name');
+      if (chargesOff && !isObject(visible.charges)) delete data.charges;
+      else if (chargesOff && wasFace) data.charges = {};
+      const rollOff = chargesOff && (patch.identified ?? l.identified) === false;
+      const countBack = hiding.includes('charges') || (rollOff && (l.charges_left ?? null) === null);
+      let kept = tables.inventory_line_secrets.find((s) => s.id === l.id);
+      if (countBack) {
+        const total = kept?.charges_total ?? l.charges_left ?? null;
+        Object.assign(patch, { charges_hidden: true, charges_left: null, ...(l.charges_left != null ? { charges_used: Math.max(0, Number(total) - Number(l.charges_left)) } : {}) });
+      }
+      if (rollOff) {
+        patch.last_roll = null;
+        // private.hide_charge_roll: the roll itself becomes the GM's, found by its words.
+        for (const r of tables.rolls) if (r.campaign_id === l.campaign_id && r.purpose === 'charges' && l.last_roll === `${String(r.expression)} → ${String(r.result)}`) r.gm_only = true;
+      }
+      if ((countBack && l.charges_left != null && kept?.charges_total == null) || (rollOff && l.last_roll != null)) {
+        if (!kept) tables.inventory_line_secrets.push((kept = { id: l.id, campaign_id: l.campaign_id, charges_total: null, spent: false, last_roll: null }));
+        changeRow('inventory_line_secrets', kept, {
+          ...(countBack ? { charges_total: kept.charges_total ?? l.charges_left ?? null } : {}),
+          ...(rollOff ? { last_roll: l.last_roll ?? kept.last_roll ?? null } : {}),
+        }, tag);
+      }
       // MG-4 ⚑ 1 (#1034): "magic" hidden again puts the face's category back.
       const category = shownCategory(data, trueCategory, lineFacts({ ...l, ...patch, item_data: data, revealed_fields: revealedAfter }, wholeOfEntry(entry)));
       // …_pack10b_fix3_1034_face_word_and_hidden_lines.sql: with no "appears as", the hidden name is the word of the

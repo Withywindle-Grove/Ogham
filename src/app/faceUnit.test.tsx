@@ -1,17 +1,24 @@
 // @vitest-environment jsdom
 // An unidentified item hides its count's unit (piece D of docs/specs/dec5-gaps.md, #191; dg-7, hard rule 5), on the
 // holder's Player screen through the real app on the stand-in database. The face the database gives an unidentified
-// line carries no unit (…_dec5_d_face_unit.sql; seam 4 tests that part); a tell brings it back. Invented names only
-// (hard rule 2). Purposes:
-//   The holder's At hand row says "2 of 3 charges" on an unidentified flask whose pack names its unit "dose".
+// line keeps `charges` as an empty block (…_fix_1995_face_charges.sql; supabase/tests tests that part); a tell brings them
+// back. Invented names only (hard rule 2). Purposes:
+//   The holder's At hand row says "2 charges left", never the full count, on an unidentified flask whose pack names its
+//     unit "dose".
 //   After the GM tells its true name, the holder's row says "2 of 3 doses".
 //   An unidentified flask whose count is hidden reads "Charges: ?"; after the GM tells its charges, "2 of 3 doses".
+//   In a setting that shows charges, a flask's count not set yet (#1995): the holder can't roll it and is told no dice; the
+//     GM's sheet and the prompt on handing out ask for it from the GM's copy, and keep it for the GM; the true name then
+//     shows it to the holder.
+//   With its entry gone, the GM rolls from the charges the line keeps for the GM.
+//   A pack's own empty charges block, on an identified item, still takes its category's dice.
 //   The GM's own screens read the GM's copy's unit on that flask (#197's review P3; piece C): the eye row "Its doses",
 //   the GM's line "…, 2 doses left.", and the roll prompts "Doses".
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
+import { chargesOf } from '../modules/inventory/charges.ts';
 import { tellItem } from '../modules/inventory/inventory.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
@@ -65,12 +72,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The flask as the database stores it unidentified: its face, whose charges carry no unit. */
+/** The flask as the database stores it unidentified: its face, whose charges are an empty block (#1995). */
 function flaskLine(extra: Record<string, unknown> = {}) {
   world.tables.inventory_lines.push({
     id: 'line-flask', campaign_id: campaign, actor_id: wren, location_id: null, library_entry_id: 'entry-salt-sleep', name: 'Grey flask',
     category: 'draught', weight_coin: 10, slots: null, stack: 1, qty: 1, container_line_id: null, equipped: false, how_got: 'found', cost: '', notes: '',
-    item_data: { id: 'salt-sleep', category: 'draught', charges: { initial: 3 } }, source_pack_id: 'pack-fen', source_entry_id: 'salt-sleep',
+    item_data: { id: 'salt-sleep', category: 'draught', charges: {} }, source_pack_id: 'pack-fen', source_entry_id: 'salt-sleep',
     charges_left: 2, charges_hidden: false, charges_used: 1, spent_shown: false, last_roll: null, pinned: true, at_hand_hidden: false,
     approval: 'approved', per_units: 1, version: 1, identified: false, appears_as: 'Grey flask', noticed: '', revealed_fields: [],
     created_at: '2026-11-18T10:00:00Z', ...extra,
@@ -98,10 +105,10 @@ async function atHandAsSam() {
 }
 
 describe('an unidentified item hides its unit (dec5-gaps D, dg-7)', () => {
-  it('the holder reads "charges" until the true name is told, then the unit', async () => {
+  it('the holder reads "charges" and no full count until the true name is told, then the unit', async () => {
     flaskLine();
     let atHand = await atHandAsSam();
-    expect(await atHand.findByText('2 of 3 charges')).toBeTruthy();
+    expect(await atHand.findByText('2 charges left')).toBeTruthy();
     expect(screen.queryByText(/dose/)).toBeNull();
     cleanup();
     await tell('name');
@@ -144,6 +151,56 @@ async function outsideAsGm() {
   await user.click(within(await screen.findByRole('group', { name: 'Whose pack' })).getByRole('button', { name: 'Wren' }));
   return user;
 }
+
+describe('a count not set yet on an unidentified item is the GM’s (#1995)', () => {
+  it('the holder is told no dice and gets no roll prompt', async () => {
+    flaskLine({ charges_left: null, charges_used: 0 });
+    const user = userEvent.setup();
+    const atHand = await atHandAsSam();
+    await user.click(await atHand.findByRole('button', { name: /^Grey flask/ }));
+    expect(await screen.findByText('Not set')).toBeTruthy();
+    expect(screen.queryByText(/enter the roll/)).toBeNull();
+    expect(screen.queryByText(/dose/i)).toBeNull();
+  });
+
+  it('the GM’s own sheet asks for it and keeps it for the GM; the true name then shows it', async () => {
+    flaskLine({ charges_left: null, charges_used: 0 });
+    const user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
+    await user.type(await screen.findByLabelText('Doses (3): enter the roll'), '3{Enter}');
+    await waitFor(() => expect(world.tables.inventory_line_secrets[0]).toMatchObject({ id: 'line-flask', charges_total: 3 }));
+    expect(world.tables.inventory_lines[0]).toMatchObject({ charges_hidden: true, charges_left: null });
+    cleanup();
+    await tell('name');
+    const atHand = await atHandAsSam();
+    expect(await atHand.findByText('3 of 3 doses')).toBeTruthy();
+  });
+
+  it('with the entry gone, the GM rolls from the charges the line keeps for the GM', async () => {
+    flaskLine({ charges_left: null, charges_used: 0, library_entry_id: null, source_entry_id: 'gone' });
+    world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: null, spent: false, charges: { initial: '2d7' } });
+    const user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
+    expect(await screen.findByText('Charges (2d7): enter the roll')).toBeTruthy();
+  });
+
+  it('the prompt on handing out rolls the GM’s copy’s dice, for the GM alone', async () => {
+    const line = { id: 'line-flask', name: 'Grey flask', category: 'draught', details: { charges: {} }, chargesHidden: false, identified: false } as unknown as InventoryLine;
+    const entry = { packId: 'pack-fen', packEntryId: 'salt-sleep', kind: 'item', name: FLASK.name, data: FLASK } as unknown as ResolvedEntry;
+    const props = { db: world.db, user: { id: gm, roles: { [campaign]: 'gm' } }, line, entry, rules: { dice: {}, hidden: false }, campaignId: campaign, carrier: { campaignId: campaign, actorId: wren, locationId: null, ownerUserId: sam, archived: false, name: 'Wren' }, busy: false, run: async () => null, onDone: () => undefined } as const;
+    render(<ChargesDialog {...(props as unknown as Parameters<typeof ChargesDialog>[0])} />);
+    expect(await screen.findByText('Doses (3): enter the roll')).toBeTruthy();
+    expect(screen.getByText('Only you see this count.')).toBeTruthy();
+  });
+
+  it('an empty block withholds the charges only on an item that is unidentified', () => {
+    const wand = { category: 'wand', details: { charges: {} } };
+    const rules = { dice: { wand: '2d7' }, hidden: false, rechargeable: null };
+    expect(chargesOf(wand, rules)?.dice).toBe('2d7');
+    expect(chargesOf({ ...wand, identified: false }, rules)?.dice).toBeNull();
+    expect(chargesOf({ ...wand, identified: true }, rules)?.dice).toBe('2d7');
+  });
+});
 
 describe('the GM reads the unit from the GM’s copy (dec5-gaps C; #197’s review P3)', () => {
   // Purpose: on an unidentified flask whose line's copy has no unit, the GM's eye row says "Its doses", from the GM's

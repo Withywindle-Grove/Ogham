@@ -207,8 +207,13 @@ describe('the triggers on inventory lines', () => {
       { name: 'copy_item_details', timing: 'before' },
       { name: 'guard_charges', timing: 'before' },
       { name: 'guard_lines_from_players', timing: 'before' },
+      // #1995: an unidentified item's count is the GM's; after copy_item_details (which makes the face) and guard_charges
+      // (which sets a player's own add shown where the setting shows charges).
+      { name: 'hide_face_charges', timing: 'before' },
       { name: 'keep_campaign', timing: 'before' },
       { name: 'note_fizzle', timing: 'before' },
+      // #1995: the Undo of a tell waits for the Undo of a count rolled since.
+      { name: 'refuse_rolled_untell', timing: 'before' },
       { name: 'refuse_when_retired', timing: 'before' },
       { name: 'stamp', timing: 'before' },
       { name: 'unpin_when_handed_on', timing: 'before' },

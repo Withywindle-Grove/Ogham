@@ -998,8 +998,8 @@ async function lineNow(db: Db, lineId: string): Promise<CommandResult<InventoryL
   return ok((await withTrueCategories(db, line.campaignId, [line]))[0] ?? line);
 }
 
-/** A line whose copy may carry a face's category (MG-4 ⚑ 1, #1034): not identified, or its true name told. */
-const mayCarryFace = (line: InventoryLine) => line.identified === false || (line.revealedFields ?? []).includes('name');
+/** A line whose copy may carry a face's category (MG-4 ⚑ 1, #1034) or charges (#1995): not identified, or its true name told. */
+const mayCarryFace = (line: Pick<InventoryLine, 'identified' | 'revealedFields'>) => line.identified === false || (line.revealedFields ?? []).includes('name');
 
 /**
  * The GM's own read of the true category (public.line_true_categories; MG-4 ⚑ 1, #1034): while "That it's magic" is

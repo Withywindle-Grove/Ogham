@@ -2852,6 +2852,7 @@ export type Database = {
       inventory_line_secrets: {
         Row: {
           campaign_id: string
+          charges: Json | null
           charges_total: number | null
           id: string
           last_roll: string | null
@@ -2860,6 +2861,7 @@ export type Database = {
         }
         Insert: {
           campaign_id: string
+          charges?: Json | null
           charges_total?: number | null
           id: string
           last_roll?: string | null
@@ -2868,6 +2870,7 @@ export type Database = {
         }
         Update: {
           campaign_id?: string
+          charges?: Json | null
           charges_total?: number | null
           id?: string
           last_roll?: string | null
