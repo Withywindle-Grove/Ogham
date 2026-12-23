@@ -248,7 +248,7 @@ describe('one being written twice under two names, with --stack (#2026)', () => 
   // Purpose: with --stack, a person's plain id and a contents entry's `statBlockRef` that find one stat block in the
   // app's own reader are noted, under the stack's heading, naming the pack; the adventure's own stat block of that id
   // wins, so that pair is two stat blocks and earns none; a pair the file's own check notes is not noted again.
-  it.fails('notes a pair that only the stack shows to be one stat block, once', () => {
+  it('notes a pair that only the stack shows to be one stat block, once', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pack-place-twice-'));
     try {
       const appearance = 'A hunched figure in a reed cloak';
@@ -285,7 +285,7 @@ describe('the stat block a name finds, for one being written twice with --stack 
 
   // Purpose: when two other packs have the plain id, the person's stat block is the higher one's, whichever is named
   // later; a homebrew pack is above every other pack, wherever it is named, as in the app.
-  it.fails("reads a plain id in the app's stack order", () => {
+  it("reads a plain id in the app's stack order", () => {
     const refs = ['fen-rules:reed-cutter', 'marsh-rules:reed-cutter'];
     expect(beingTwiceStackNotes([fen, marsh, mill(refs)])).toEqual([expect.stringContaining('as contents[1] ("marsh-rules:reed-cutter")')]);
     expect(beingTwiceStackNotes([marsh, fen, mill(refs)])).toEqual([expect.stringContaining('as contents[0] ("fen-rules:reed-cutter")')]);
@@ -295,7 +295,7 @@ describe('the stat block a name finds, for one being written twice with --stack 
 
   // Purpose: the adventure's own stat block of the plain id comes before a higher pack's, a homebrew pack's too, so the
   // entry that names the higher pack's is another stat block and earns no note.
-  it.fails("reads a plain id in the adventure's own pack before a higher pack", () => {
+  it("reads a plain id in the adventure's own pack before a higher pack", () => {
     const own = mill(['marsh-rules:reed-cutter'], { statBlocks: [CUTTER] });
     expect(beingTwiceStackNotes([own, marsh])).toEqual([]);
     expect(beingTwiceStackNotes([own, rules('marsh-rules', CUTTER, { kind: 'homebrew' })])).toEqual([]);
@@ -304,7 +304,7 @@ describe('the stat block a name finds, for one being written twice with --stack 
 
   // Purpose: an old id (`replaces`) finds its entry when no pack has the id, and gives way to any pack that still has it,
   // even a lower one, as in the app.
-  it.fails('reads an old id only when no pack of the stack has it as its own', () => {
+  it('reads an old id only when no pack of the stack has it as its own', () => {
     const renamed = rules('marsh-rules', { id: 'marsh-cutter', name: 'Marsh cutter', replaces: ['reed-cutter'] });
     const refs = ['fen-rules:reed-cutter', 'marsh-rules:marsh-cutter'];
     expect(beingTwiceStackNotes([renamed, mill(refs)])).toEqual([expect.stringContaining('as contents[1] ("marsh-rules:marsh-cutter")')]);
@@ -313,7 +313,7 @@ describe('the stat block a name finds, for one being written twice with --stack 
 
   // Purpose: a pack with no `meta.id` is named by its short name, else its name, as in the app; a Markdown pack (no JSON
   // file, only entries) is read too; a malformed `meta` or ref never throws.
-  it.fails('names a pack with no id by its short name or its name, a Markdown pack too', () => {
+  it('names a pack with no id by its short name or its name, a Markdown pack too', () => {
     const refs = ['fen:reed-cutter', 'fen-rules:reed-cutter', ':x', 'fen-rules:'];
     const short = stacked('Fen rules', { meta: { name: 'Fen rules', shortName: 'Fen' }, statBlocks: [CUTTER] });
     expect(beingTwiceStackNotes([short, stacked('odd', { meta: 3 }), mill(refs)])).toEqual([expect.stringContaining('as contents[0] ("fen:reed-cutter")')]);

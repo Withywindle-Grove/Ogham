@@ -53,7 +53,7 @@ describe('a person who can join, and a pet without its stats', () => {
 describe("a pet whose stat block is a required pack's", () => {
   // Purpose: a pet that names its stat block by `statBlockRef` (07, ZS-T9) has one, so it earns no note; a pet whose ref
   // names no entry ("mill-rules:") has none and keeps the note.
-  it.fails('says nothing of a pet with a statBlockRef, and notes one whose ref names nothing', () => {
+  it('says nothing of a pet with a statBlockRef, and notes one whose ref names nothing', () => {
     const npcs = [
       { id: 'sm-tansy', name: 'Tansy the otter', canJoin: 'pet', statBlockRef: 'mill-rules:otter' },
       { id: 'sm-pell', name: 'A ferret named Pell', canJoin: 'pet', statBlockRef: 'mill-rules:' },
@@ -62,7 +62,7 @@ describe("a pet whose stat block is a required pack's", () => {
   });
 
   // Purpose: a ref the app can't read hides a good `statBlockId` beside it, so the note names the ref, not the id.
-  it.fails('names a statBlockRef that is not "<pack id>:<id>", even beside a statBlockId', () => {
+  it('names a statBlockRef that is not "<pack id>:<id>", even beside a statBlockId', () => {
     const npcs = [{ id: 'sm-bram', name: 'Bram the goose', canJoin: 'pet', statBlockRef: 'mill-rules:', statBlockId: 'otter' }];
     expect(adventureMarkNotes(pack({ npcs }))).toEqual(['npcs: "sm-bram": canJoin is "pet" but its statBlockRef "mill-rules:" names no stat block (write "<pack id>:<id>"); a pet needs its stat block.']);
   });
