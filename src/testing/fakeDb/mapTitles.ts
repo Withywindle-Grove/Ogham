@@ -17,12 +17,14 @@ export interface MapTitleParts {
   readersGroups(campaign: unknown, asPlayer: unknown): number[];
   placeShown(campaign: unknown, group: number, place: unknown): boolean;
   visits(campaign: unknown, group: number, place: unknown): Row[];
+  /** private.known_entry_name: what the group reads as the name of a pack's place, or null while it does not know it. */
+  knownName(campaign: unknown, group: number, pack: unknown, entry: Row): string | null;
   plain(value: string): string;
 }
 
 const trimmed = (value: unknown): string => String(value ?? '').trim();
 
-export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[]; library_entries: Row[] }, of: MapTitleParts) {
+export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[]; library_entries: Row[]; campaign_packs: Row[] }, of: MapTitleParts) {
   /** private.place_known: one of the groups came to the place on a visit that stands, or something of it is shown to it. */
   const isKnown = (campaign: unknown, groups: readonly number[], place: unknown): boolean => groups.some((n) => of.visits(campaign, n, place).length > 0 || of.placeShown(campaign, n, place));
   /** private.told_title: the map's title as these groups may read it; `here`, the place they are at. '' for none. */
@@ -40,16 +42,23 @@ export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[]
         lastAt: groups.flatMap((n) => of.visits(campaign, n, p.id).map((v) => String(v.created_at))).sort().at(-1) ?? '',
       }));
     const holds = (name: string) => name !== '' && title.toLowerCase().includes(name.toLowerCase());
-    const packs = live.filter((p) => ofIt.some((o) => o.id === p.id)).map((p) => p.pack_id);
+    const same = (one: unknown, other: unknown) => trimmed(one).toLowerCase() === trimmed(other).toLowerCase();
+    const renamed = (own: unknown, told: unknown) => trimmed(told) !== '' && !same(own, told);
+    const packs = [...live.filter((p) => ofIt.some((o) => o.id === p.id)), ...tables.campaign_packs.filter((cp) => cp.campaign_id === campaign)].map((p) => p.pack_id);
     const madeFrom = (entry: Row) => live.some((m) => !m.undone && m.pack_id === entry.pack_id && m.pack_entry_id === entry.pack_entry_id);
-    const playersNameOf = (entry: Row) => trimmed((((entry.data ?? {}) as Row).playerView as Row | undefined)?.name);
-    // The places whose name is the whole title: told when they know one of them.
-    const named = live.filter((p) => trimmed(p.name).toLowerCase() === trimmed(title).toLowerCase());
+    const playersNameOf = (entry: Row) => (((entry.data ?? {}) as Row).playerView as Row | undefined)?.name;
+    // The places of those packs that the GM has not made and whose name the title holds.
+    const unmade = tables.library_entries.filter((e) => e.kind === 'location' && packs.includes(e.pack_id) && holds(trimmed(e.name)) && !madeFrom(e));
+    // The places whose name is the whole title, each with whether they know it: the title is told when they know one.
+    const named = [
+      ...live.filter((p) => same(p.name, title)).map((p) => p.id === here || isKnown(campaign, groups, p.id)),
+      ...unmade.filter((e) => same(e.name, title)).map((e) => groups.some((n) => of.knownName(campaign, n, e.pack_id, e) !== null)),
+    ];
     const hidden =
-      ofIt.some((p) => holds(p.own) && (p.told !== '' || !(p.atIt || p.known))) ||
-      live.some((p) => trimmed(p.players_name) !== '' && holds(trimmed(p.name))) ||
-      tables.library_entries.some((e) => e.kind === 'location' && packs.includes(e.pack_id) && holds(trimmed(e.name)) && playersNameOf(e) !== '' && !madeFrom(e)) ||
-      (named.length > 0 && !named.some((p) => p.id === here || isKnown(campaign, groups, p.id)));
+      ofIt.some((p) => holds(p.own) && (renamed(p.own, p.told) || !(p.atIt || p.known))) ||
+      live.some((p) => renamed(p.name, p.players_name) && holds(trimmed(p.name))) ||
+      unmade.some((e) => renamed(e.name, playersNameOf(e))) ||
+      (named.length > 0 && !named.includes(true));
     if (!hidden) return of.plain(title);
     const [known] = ofIt.filter((p) => p.atIt || p.known).sort((a, b) => Number(b.atIt) - Number(a.atIt) || b.lastAt.localeCompare(a.lastAt) || a.id.localeCompare(b.id));
     return of.plain(known ? known.told || known.own : '');

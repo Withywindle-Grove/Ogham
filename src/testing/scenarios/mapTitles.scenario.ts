@@ -25,6 +25,29 @@ const secretsIn = (value: unknown) => SECRETS.filter((words) => readText(value).
 
 export const scenarios: Scenario[] = [
   {
+    says: "a title that names a place of the campaign's pack that the GM has not made follows the rule too, also with the map tied to nothing: the pack's name for players hides the other one, and a name alone is told once they know the place; a name for players that is the same name hides nothing",
+    mirrors,
+    async run(ctx) {
+      const h = await atTheHeron(ctx);
+      const file = async (name: string) => (await ctx.build.file(h.campaign, { visibility: 'all', kind: 'map', name })).id;
+      await file('Under the drowned shrine');
+      await file('The Grey Fen');
+      await file('The Eel Hut');
+      const cellar = await h.place('cellar', { players_name: 'The bell cellar', map_asset_id: await file('The Bell Cellar') });
+      const gate = await h.place('gate');
+      const open = (names: string[]) => names.map((name) => [name, true]);
+      expect(await shownTo(ctx, h, 'playerA'), `before they came anywhere (${ctx.side})`).toEqual(open(['A map', 'A map', 'A map', 'A map']));
+      expect(await rowsOf(ctx, h, 'playerA'), `the rows, before (${ctx.side})`).toEqual([]);
+
+      // The gate is in the shrine, and the shrine in the fen: once they are shown the gate, they know both. Not the hut.
+      await arrive(ctx, cellar);
+      await arrive(ctx, gate);
+      await show(ctx, h, gate, 'posts');
+      expect(await shownTo(ctx, h, 'playerA'), `once they know the fen (${ctx.side})`).toEqual(open(['A map', 'The Grey Fen', 'A map', 'The Bell Cellar']));
+      expect(namesOf(await rowsOf(ctx, h, 'playerA')), `the rows, then (${ctx.side})`).toEqual(['The Grey Fen', 'The Bell Cellar']);
+    },
+  },
+  {
     says: "a map's title that names a place it is not tied to keeps the same rule: a name the GM or the pack gives players another for is not told, nor the name of a place they never came to, also once its map is taken off; a name is told once they came to a place that has it",
     mirrors,
     async run(ctx) {

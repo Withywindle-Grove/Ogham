@@ -2010,6 +2010,7 @@ export function createFakeDb(): FakeWorld {
     readersGroups: (campaign, asPlayer) => [...new Set(activeIn(campaign).map((a) => groupNumberOf(a.id)))].filter((group) => readsGroup(campaign, group, asPlayer)),
     placeShown: (campaign, group, place) => placeShown(campaign, group, place),
     visits: visitsOf,
+    knownName: fakeKnownEntryName,
     plain: plainText,
   });
   // The last place shown to a group, on the expedition under way (mc-39b).

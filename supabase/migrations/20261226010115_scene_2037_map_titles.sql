@@ -30,11 +30,10 @@ revoke execute on function private.place_known(uuid, integer[], uuid) from publi
 
 -- What these groups read as the map's title; `here`: the place they are at, where the read is about one. Its own title, as
 -- its plain words, unless that holds a name they may not read:
---   * the GM's name of a place it belongs to, when that has a players' name or they do not know the place;
---   * the GM's name of any other place that has a players' name, or the pack's of a place the GM has not made, in the pack
---     of a place it belongs to, that the pack names otherwise for players;
+--   * the GM's name of a place it belongs to, when players have another name for it or they do not know the place;
+--   * the GM's name of any other place that players have another name for, or the pack's of such a place the GM has not made;
 --   * a title that is the name of a place they do not know (its map taken off since, or the place undone), unless they know
---     a place of that same name.
+--     a place of that same name; a pack's place that the GM has not made counts (private.known_entry_name).
 -- Then what they call the place they are at, else the place of it they came to last; '' for none.
 create function private.told_title(campaign uuid, asset uuid, groups integer[], here uuid default null) returns text
 language sql stable security definer set search_path = '' as $$
@@ -48,25 +47,42 @@ language sql stable security definer set search_path = '' as $$
       (select max(gp.created_at) from unnest(groups) n cross join lateral private.group_visits(campaign, n, p.id) gp) as last_at
     from public.places p
     where p.campaign_id = campaign and not p.undone and (p.id = here or p.map_asset_id = asset)
+  ),
+  -- The places of the campaign's packs, and of its places' packs, that the GM has not made and whose name the title holds.
+  -- The names are searched as the pack has them, with plain blanks off: this runs for each map a player may see.
+  unmade as (
+    select e.pack_id, e.pack_entry_id, btrim(e.name, E' \t\n\r') as own, private.stock_trim(coalesce(e.data #>> '{playerView,name}', '')) as told
+    from map a
+    join public.library_entries e on e.kind = 'location' and btrim(e.name, E' \t\n\r') <> ''
+      and strpos(lower(a.name), lower(btrim(e.name, E' \t\n\r'))) > 0
+      and (e.pack_id in (select cp.pack_id from public.campaign_packs cp where cp.campaign_id = campaign) or e.pack_id in (select o.pack_id from of_it o))
+    where not exists (
+      select 1 from public.places m
+      where m.campaign_id = campaign and not m.undone and m.pack_id = e.pack_id and m.pack_entry_id = e.pack_entry_id
+    )
   )
   select private.plain_link_text(case
     when exists (
       select 1 from of_it o
-      where o.own <> '' and strpos(lower(a.name), lower(o.own)) > 0 and (o.told <> '' or not (o.at_it or o.known))
+      where o.own <> '' and strpos(lower(a.name), lower(o.own)) > 0 and ((o.told <> '' and lower(o.told) <> lower(o.own)) or not (o.at_it or o.known))
     ) or exists (
       select 1 from public.places p
       where p.campaign_id = campaign and private.stock_trim(p.name) <> '' and private.stock_trim(coalesce(p.players_name, '')) <> ''
+        and lower(private.stock_trim(p.players_name)) <> lower(private.stock_trim(p.name))
         and strpos(lower(a.name), lower(private.stock_trim(p.name))) > 0
     ) or exists (
-      select 1 from public.library_entries e
-      where e.pack_id in (select o.pack_id from of_it o) and e.kind = 'location'
-        and private.stock_trim(e.name) <> '' and strpos(lower(a.name), lower(private.stock_trim(e.name))) > 0
-        and private.stock_trim(coalesce(e.data #>> '{playerView,name}', '')) <> ''
-        and not exists (select 1 from public.places m where m.campaign_id = campaign and not m.undone and m.pack_id = e.pack_id and m.pack_entry_id = e.pack_entry_id)
+      select 1 from unmade u where u.told <> '' and lower(u.told) <> lower(u.own)
     ) or (
-      select count(*) > 0 and not bool_or(p.id is not distinct from here or private.place_known(campaign, groups, p.id))
-      from public.places p
-      where p.campaign_id = campaign and lower(private.stock_trim(p.name)) = lower(private.stock_trim(a.name))
+      select count(*) > 0 and not bool_or(named.known)
+      from (
+        select p.id is not distinct from here or private.place_known(campaign, groups, p.id) as known
+        from public.places p
+        where p.campaign_id = campaign and lower(private.stock_trim(p.name)) = lower(private.stock_trim(a.name))
+        union all
+        select exists (select 1 from unnest(groups) n where private.known_entry_name(campaign, n, u.pack_id, u.pack_entry_id) is not null)
+        from unmade u
+        where lower(u.own) = lower(private.stock_trim(a.name))
+      ) named
     ) then coalesce((select coalesce(nullif(o.told, ''), o.own) from of_it o where o.at_it or o.known order by o.at_it desc, o.last_at desc nulls last, o.id limit 1), '')
     else a.name end)
   from map a;
