@@ -97,8 +97,8 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'a timer and a vote last whole minutes from 1 to 60, and a new vote length counts from the next vote',
-    mirrors: mirrors('public.start_timer, public.set_vote_minutes and private.scene_vote_seconds'),
+    says: 'a timer and a vote last whole minutes from 1 to 60, and a new vote length counts from the next vote; each vote keeps the length it was called with',
+    mirrors: mirrors('public.start_timer, public.set_vote_minutes, private.scene_vote_seconds, public.call_scene_vote and public.scene_votes_now'),
     async run(ctx) {
       const t = await atTheTable(ctx);
       const campaignId = t.campaign.id;
@@ -121,8 +121,16 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', setVoteLength, { campaignId, minutes: 60 });
       expect((await timer(ctx, 'playerA', t))!.voteMinutes).toBe(60);
       about((await newest(ctx, 'playerA', t)).secondsLeft, 180);
+      // A vote keeps the length it was called with: through a new length, a pause and its end.
+      const lengths = async () => [await newest(ctx, 'playerA', t), await newest(ctx, 'gm', t)].map((v) => v.lengthSeconds);
+      expect(await lengths(), `after a new length (${ctx.side})`).toEqual([180, 180]);
+      await pause(ctx, t, running);
+      expect(await lengths(), `paused (${ctx.side})`).toEqual([180, 180]);
+      await goOn(ctx, t, running);
       await cast(ctx, 'playerB', running, 'nay');
+      expect(await lengths(), `ended (${ctx.side})`).toEqual([180, 180]);
       await call(ctx, t);
+      expect(await lengths(), `the next vote (${ctx.side})`).toEqual([3600, 3600]);
       about((await newest(ctx, 'playerA', t)).secondsLeft, 3600);
     },
   },

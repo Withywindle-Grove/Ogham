@@ -297,7 +297,7 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
       updated_at: at,
     }),
   },
-  scene_votes: { prefix: 'scene-vote', fill: (at) => ({ group_number: 1, called_by: null, paused_seconds: null, state: 'open', result: null, undone: false, created_at: at, updated_at: at }) },
+  scene_votes: { prefix: 'scene-vote', fill: (at) => ({ group_number: 1, called_by: null, paused_seconds: null, length_seconds: 180, state: 'open', result: null, undone: false, created_at: at, updated_at: at }) },
   exploration_choices: { prefix: 'exploration-choice', fill: (at) => ({ way: null, over_mark: false, undone: false, created_by: null, created_at: at, updated_at: at }) },
   scene_ballots: { prefix: 'scene-ballot', fill: (at) => ({ choice: null, created_at: at, updated_at: at }) },
   assets: { prefix: 'asset', fill: (at) => ({ name: '', visibility: 'gm', visible_to: [], revealed_at: null, uploaded_by: null, created_by: null, created_at: at }) },

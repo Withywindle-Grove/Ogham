@@ -95,7 +95,8 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
       if (open.some((v) => !timeOver(v))) return raised('A vote is open already.');
       for (const v of open) finish(v);
       const at = new Date().toISOString();
-      const vote: Row = { id: parts.newId(), campaign_id: campaign, group_number: group, called_by: parts.me(), ends_at: new Date(Date.now() + sceneVoteSeconds(tables, campaign) * 1000).toISOString(), paused_seconds: null, state: 'open', result: null, undone: false, created_at: at, updated_at: at };
+      const seconds = sceneVoteSeconds(tables, campaign);
+      const vote: Row = { id: parts.newId(), campaign_id: campaign, group_number: group, called_by: parts.me(), ends_at: new Date(Date.now() + seconds * 1000).toISOString(), length_seconds: seconds, paused_seconds: null, state: 'open', result: null, undone: false, created_at: at, updated_at: at };
       tables.scene_votes.push(vote);
       parts.logCall(vote, tag);
       for (const voter of voters) {
@@ -134,6 +135,7 @@ export function sceneVoteRpcs<Tag>(tables: SceneVoteTables, parts: SceneVotePart
         ends_at: v.ends_at,
         seconds_left: v.state === 'open' ? secondsLeft(v) : 0,
         my_choice: ballotsOf(tables, v.id).find((b) => b.player_user_id === parts.me())?.choice ?? null,
+        length_seconds: v.length_seconds,
       }));
       return { data, error: null };
     },

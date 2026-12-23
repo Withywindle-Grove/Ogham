@@ -12,6 +12,9 @@
 //   6. In a retired campaign the GM changes nothing, and the timer is still read.
 //   7. No timer command can be undone, by the toast's door or the log's.
 //   8. A timer's change and a vote's pause tell the campaign's devices to read again.
+//   9. The votes' read, dropped and made again for a vote's length, keeps its limits: nobody signed out calls it, a member
+//      with no ballot in the vote and an outsider read nothing, and the GM reads no ballot. Nobody changes a length.
+import { createClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../src/core/commands.ts';
@@ -150,6 +153,23 @@ describe("the GM's timer and a vote's pause, in the database", () => {
       expect((await world.gm.db.rpc('undo_request', { event_id: line.id })).error, type).not.toBeNull();
       expect([await stored('campaign_timers'), await stored('scene_votes')], type).toEqual(before);
     }
+  });
+
+  it("keeps the limits of the votes' read, and a vote's length as it was called", async () => {
+    const vote = await openVote();
+    const now = async (db: { rpc: Person['db']['rpc'] }) => db.rpc('scene_votes_now', { campaign: c });
+    const signedOut = createClient(world.project.url, world.project.publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    expect((await now(signedOut as unknown as Person['db'])).error?.code).toBe('42501');
+    expect(must(await now(world.outsider.db))).toEqual([]);
+    must(await world.admin.from('members').insert({ campaign_id: c, user_id: world.outsider.id, base_role: 'player' }).select('user_id'));
+    try {
+      expect(must(await now(world.outsider.db)), 'a member with no ballot in it').toEqual([]);
+    } finally {
+      must(await world.admin.from('members').delete().eq('campaign_id', c).eq('user_id', world.outsider.id).select('user_id'));
+    }
+    expect(must(await now(world.gm.db))).toMatchObject([{ vote_id: vote.id, length_seconds: 180, my_choice: null }]);
+    expect(must(await now(world.playerA.db))).toMatchObject([{ vote_id: vote.id, length_seconds: 180, my_choice: 'yay' }]);
+    expect((await world.admin.from('scene_votes').update({ length_seconds: 600 }).eq('id', vote.id).select('id')).error?.message).toBe("That can't be changed.");
   });
 
   it("moves the campaign's tick for a timer and for a vote's pause", async () => {

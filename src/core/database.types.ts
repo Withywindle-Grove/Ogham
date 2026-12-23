@@ -6282,6 +6282,7 @@ export type Database = {
           ends_at: string | null
           group_number: number
           id: string
+          length_seconds: number
           paused_seconds: number | null
           result: string | null
           state: string
@@ -6295,6 +6296,7 @@ export type Database = {
           ends_at?: string | null
           group_number?: number
           id?: string
+          length_seconds?: number
           paused_seconds?: number | null
           result?: string | null
           state?: string
@@ -6308,6 +6310,7 @@ export type Database = {
           ends_at?: string | null
           group_number?: number
           id?: string
+          length_seconds?: number
           paused_seconds?: number | null
           result?: string | null
           state?: string
@@ -7848,6 +7851,7 @@ export type Database = {
           ends_at: string | null
           group_number: number
           id: string
+          length_seconds: number
           paused_seconds: number | null
           result: string | null
           state: string
@@ -7870,6 +7874,7 @@ export type Database = {
           ends_at: string | null
           group_number: number
           id: string
+          length_seconds: number
           paused_seconds: number | null
           result: string | null
           state: string
@@ -7916,6 +7921,7 @@ export type Database = {
           ends_at: string | null
           group_number: number
           id: string
+          length_seconds: number
           paused_seconds: number | null
           result: string | null
           state: string
@@ -8052,6 +8058,7 @@ export type Database = {
           called_by: string
           ends_at: string
           group_number: number
+          length_seconds: number
           my_choice: string
           result: string
           seconds_left: number

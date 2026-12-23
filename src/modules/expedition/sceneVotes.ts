@@ -101,6 +101,8 @@ export interface SceneVoteNow extends SceneVote {
   calledBy: string | null;
   /** By the database's clock when it was read; it stands still while the vote is paused, and is 0 once it is over. */
   secondsLeft: number;
+  /** The whole length it was called with; a pause does not change it. */
+  lengthSeconds: number;
   /** The reader's own ballot; null before it is given, and always for the GM. */
   myChoice: SceneVoteChoice | null;
 }
@@ -114,6 +116,7 @@ export async function loadSceneVotes(db: Db, campaignId: string): Promise<SceneV
     ...toVote({ ...row, id: row.vote_id, campaign_id: campaignId, ends_at: row.ends_at as string | null }),
     calledBy: row.called_by,
     secondsLeft: row.seconds_left,
+    lengthSeconds: row.length_seconds,
     myChoice: row.my_choice as SceneVoteChoice | null,
   }));
 }

@@ -11,12 +11,14 @@
 -- What it adds:
 --   1. public.campaign_timers, at most one row for each campaign, written by the functions below alone.
 --   2. public.scene_votes.paused_seconds. A vote holds its end time or this, never both, so `ends_at` may now be empty.
+--      And public.scene_votes.length_seconds: how long the vote was called for, which never changes.
 --   3. public.start_timer (timer.start), public.stop_timer (timer.stop), public.set_vote_minutes (timer.setVoteLength);
 --      timer.pause and timer.goOn: public.pause_timer and public.go_on_timer, public.pause_scene_vote and
 --      public.go_on_scene_vote. And public.campaign_timer_now, the read.
 -- What it replaces, each from 20261223041000_m8v_1660_votes.sql:
 --   4. private.scene_vote_seconds, private.scene_vote_rules, public.call_scene_vote, public.end_scene_vote,
---      public.scene_votes_now, and the condition of the trigger log_change on public.scene_votes.
+--      public.scene_votes_now (dropped and made again: it gives one field more), and the condition of the trigger
+--      log_change on public.scene_votes.
 --      public.cast_scene_ballot stays as it is: it refuses a vote whose end time has passed, and a paused one has none.
 -- Drops, renames and deletes no data.
 
@@ -64,6 +66,9 @@ insert into public.logged_commands (name, level, gm_only) values
 
 alter table public.scene_votes add column paused_seconds integer check (paused_seconds between 1 and 3600);
 alter table public.scene_votes alter column ends_at drop not null;
+-- The whole length, for the runes that go dark each after its share of the time (SB15): the end time moves with a pause,
+-- and the GM's length is the next vote's. A vote called before this had 3 minutes.
+alter table public.scene_votes add column length_seconds integer not null default 180 check (length_seconds between 60 and 3600);
 -- A vote that its last ballot ended while it was paused keeps the seconds.
 alter table public.scene_votes add constraint scene_votes_end_or_pause check (num_nonnulls(ends_at, paused_seconds) = 1);
 
@@ -113,6 +118,7 @@ declare
   made uuid;
   other public.scene_votes;
   called public.scene_votes;
+  seconds integer := private.scene_vote_seconds(campaign);
 begin
   select coalesce(m.group_number, 1) into group_no
   from public.campaigns c
@@ -141,8 +147,8 @@ begin
     end if;
     perform private.finish_scene_vote(other.id);
   end loop;
-  insert into public.scene_votes (campaign_id, group_number, called_by, ends_at)
-  values (campaign, group_no, who, clock_timestamp() + make_interval(secs => private.scene_vote_seconds(campaign)))
+  insert into public.scene_votes (campaign_id, group_number, called_by, ends_at, length_seconds)
+  values (campaign, group_no, who, clock_timestamp() + make_interval(secs => seconds), seconds)
   returning * into called;
   insert into public.scene_ballots (vote_id, campaign_id, player_user_id, choice)
   select called.id, campaign, v.voter, case when v.voter = who then 'yay' end from unnest(voters) v(voter);
@@ -186,17 +192,22 @@ begin
 end;
 $$;
 
--- As built; `ends_at` is empty for a paused vote, whose `seconds_left` stand still.
-create or replace function public.scene_votes_now(campaign uuid)
-returns table (vote_id uuid, group_number integer, called_by uuid, state text, result text, ends_at timestamptz, seconds_left integer, my_choice text)
+-- As built, with the vote's whole length; `ends_at` is empty for a paused vote, whose `seconds_left` stand still. Made
+-- again, for a function's answer can't gain a field in place; still run as the reader, with the same grants.
+drop function public.scene_votes_now(uuid);
+create function public.scene_votes_now(campaign uuid)
+returns table (vote_id uuid, group_number integer, called_by uuid, state text, result text, ends_at timestamptz, seconds_left integer, my_choice text, length_seconds integer)
 language sql stable security invoker set search_path = '' as $$
   select distinct on (v.group_number) v.id, v.group_number, v.called_by, v.state, v.result, v.ends_at,
     case when v.state = 'open' then coalesce(v.paused_seconds, greatest(0, ceil(extract(epoch from v.ends_at - now())))::integer) else 0 end,
-    (select b.choice from public.scene_ballots b where b.vote_id = v.id and b.player_user_id = (select auth.uid()))
+    (select b.choice from public.scene_ballots b where b.vote_id = v.id and b.player_user_id = (select auth.uid())),
+    v.length_seconds
   from public.scene_votes v
   where v.campaign_id = campaign and not v.undone
   order by v.group_number, v.created_at desc, v.id;
 $$;
+revoke execute on function public.scene_votes_now(uuid) from public, anon;
+grant execute on function public.scene_votes_now(uuid) to authenticated, service_role;
 
 -- 4. The GM's commands -----------------------------------------------------------------------------------------------------
 
