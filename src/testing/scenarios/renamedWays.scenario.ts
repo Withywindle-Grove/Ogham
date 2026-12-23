@@ -15,6 +15,7 @@ import { loadScene } from '../../modules/expedition/play.ts';
 import { loadCampaignEntries } from '../../modules/library/campaignPacks.ts';
 import { readEntries, rowsOf } from '../../modules/library/entryRead.ts';
 import { updatePack } from '../../modules/library/library.ts';
+import { entryByRef } from '../../modules/library/stack.ts';
 import { loadWaysOn } from '../../modules/library/waysOn.ts';
 import { keepMap, PLACES, sendTies, STORE_DOOR, tower, towerPack, walkIn, type Entry, type Tower } from './gullTower.ts';
 import type { PlaceHandle } from './sceneBuilder.ts';
@@ -52,7 +53,7 @@ async function inTheHall(ctx: ScenarioContext, routes: Entry[]): Promise<Hall> {
 
 /** The campaign's place of one of the pack's. */
 async function placeOf(ctx: ScenarioContext, t: Tower, id: string): Promise<{ id: string }> {
-  const entry = (await ctx.read('gm', (db) => loadCampaignEntries(db, t.campaign.id, undefined, async () => {})))!.find((e) => e.kind === 'location' && e.packEntryId === id);
+  const entry = entryByRef(await ctx.read('gm', (db) => loadCampaignEntries(db, t.campaign.id, undefined, async () => {})), 'location', id);
   return ctx.as('gm', placeFromPack, { campaignId: t.campaign.id, entry: entry! });
 }
 
