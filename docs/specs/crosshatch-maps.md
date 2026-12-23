@@ -1,5 +1,5 @@
 ---
-status: tickets filed; CM1 built (#1859, PR 1898), the rest open (written 2026-12-22 by /to-spec, which Francis typed in the design's thread)
+status: tickets filed; CM1 built (#1859, PR 1898); CM2's step 1 and CM4's walls and doors built (#1860, PR 1908); CM2's step 2, the picture, being built (#1861); the rest open (written 2026-12-22 by /to-spec, which Francis typed in the design's thread)
 loop: maps the app draws (crosshatch), a loop of its own
 rulings: docs/design/rulings/crosshatch-maps-2026-12-22.md (chm-1 to chm-6). Read with them: pts-7 to pts-35 (the dungeon map of the new Scene), dxa-10 (what a move clears)
 intent: docs/intents/2026-12-22-crosshatch-maps.md
@@ -90,23 +90,24 @@ New optional fields in a level's `vtt` block (07, Adventure packs §2). Every po
   "rooms": [ { "key": "1", "squares": [[1, 8, 6, 13]] },
              { "key": "4", "squares": [[17, 9, 23, 12]], "shape": "cave" },
              { "key": "6", "squares": [[7, 12, 11, 16]], "shape": "round" } ],
-  "corridors": [[6, 10, 17, 11], [11, 6, 12, 10]],
-  "doors": [ { "x": 6, "y": 10.5 }, { "x": 17, "y": 10.5, "opening": true } ],
+  "corridors": [[6, 10, 17, 11], [11, 6, 12, 10], [8, 11, 9, 12]],
+  "doors": [ { "x": 6, "y": 10.5 }, { "x": 17, "y": 10.5, "opening": true },
+             { "x": 8.5, "y": 12, "opening": true } ],
   "stairs": [ { "squares": [1, 13, 2, 15], "down": "south" } ],
-  "features": [ { "kind": "pillar", "at": [10, 2], "seen": true },
-                { "kind": "pit", "squares": [19, 2.5, 21, 4] } ],
+  "features": [ { "kind": "pillar", "at": [3, 10], "seen": true },
+                { "kind": "pit", "squares": [19, 9.5, 21, 11] } ],
   "draw": true
 }
 ```
 
 - **`file` becomes optional.** A level with no `file` counts as a level when it has `columns`, `rows` and at least one room. Every reader of a level's `vtt` is checked for this: the level reader, the level's file on the place page, the levels' order, the export, the routes' levels, and the checker.
 - **`corridors`:** rectangles of whole squares. **`shape`:** `cave` or `round`; a round room is one rectangle. A cave and a round room keep whole squares for the marker, the light and the feet.
-- **`doors`:** the middle of each place where a room's edge can be passed. One of the two numbers is whole, because a door stands on a line of the grid. **`opening: true`** is a gap with no door. A door may also stand between two squares of a corridor. A secret door is in this list too; its route names it, as today (`door`, 07 §3).
-- **`stairs`:** the rectangle of the steps and the side where they go down (`north`, `east`, `south`, `west`). A way with a square on this level and no `stairs` entry gets steps on that one square, with no direction.
+- **`doors`:** the middle of each place where a room's edge can be passed. A door is the middle of one square's edge: one number is whole, the line of the grid that it stands on, and the other ends in .5. Any other point names no one edge, and is left out with a note. **`opening: true`** is a gap with no door. A door may also stand between two squares of a corridor. A secret door is in this list too; its route names it, as today (`door`, 07 §3).
+- **`stairs`:** the rectangle of the steps and the side where they go down (`north`, `east`, `south`, `west`). A way with a square on this level and no `stairs` entry gets steps on that one square, with no direction. Steps lie in a room or a corridor, or stand against one as floor of their own (98-1). Steps on no part that stand between a room and another part lead nowhere until a door or an opening in `doors` says where: open to both, they would lead round the wall (`stepsOpenTo`, `src/modules/expedition/levelSquares.ts`).
 - **`features`:** `pillar`, `water`, `pit` or `well`, with `at` or `squares`; halves are allowed. **`seen: true`** lets players see it; without it the feature is the GM's alone (the ruling file, "How it is drawn").
 - **`draw: true`** is the mark of chm-5. It needs the pack's own squares.
-- **Complete** means: `columns`, `rows`, `rooms` and `doors` are there, and each room can be reached from another part. Only a complete level is drawn from the pack.
-- **The checker** notes: a level with neither `file` nor complete squares; `draw` on a level that is not complete; a door that is not on a line of the grid, or that touches no floor; a room or a corridor that nothing reaches; two parts that lie on each other; a round room of two rectangles; a feature outside every room and corridor; a stair that no way uses; an unknown `kind` or `shape`; a hidden way with no door. Notes only, as today. Nothing stops an import.
+- **Complete** means: `columns`, `rows`, `rooms` and `doors` are there, and each room can be reached from another part: through a door or an opening; through a hidden way's `door`, in the list or not; or by a way from off the level whose steps lie in the room, stand against it alone or have a door to it. A door to the outside does not count. A level of one part needs no way in. Only a complete level is drawn from the pack (`lackingToDraw`, `levelSquares.ts`).
+- **The checker** notes: a level with neither `file` nor complete squares; `draw` on a level that is not complete; a door that is not on a line of the grid, or that touches no floor; a room or a corridor that nothing reaches; two parts that lie on each other; a round room of two rectangles; a feature outside every room and corridor; a stair that no way uses; an unknown `kind` or `shape`; a hidden way with no door. Also: an entry that the app can't read; a room with no squares; an entry outside the grid; a yes that is not written `true`; a hidden way's door that can't be placed; steps between a room and another part, or against none, with no door onto them; a `seen` feature that touches a square with no floor. "Nothing reaches it" is noted only once `doors` or `corridors` is written, so a pack with rooms only gets no new note. Notes only, as today. Nothing stops an import (`scripts/pack-drawn-maps.mjs`; each note: `docs/pack-checker.md`).
 - `docs/07-content-packs.md` gets the fields, and the pack-creation skill gets a line on when to fill them.
 
 ### CM2: the drawing
@@ -116,11 +117,15 @@ One new module in expedition, with two steps. Both are pure. No network, no new 
 - **Step 1, the known part.** In: the level's stored grid (its walls and doors), the rooms with their shapes, the stairs, the features, the squares that the viewer knows (all of them for the GM), and the doors and ways that are hidden from the viewer. Out: a **drawing**, a small plain object that holds only what the viewer may know:
   - the known floor, in runs of squares;
   - the wall lines that touch it. A hidden door or a hidden opening is a wall like the others;
+  - no door: where the viewer knows a door, the wall has a gap, and the map draws the door there (CM5);
   - which known rooms are caves or round;
   - the open ends, where the floor goes on into a part that the viewer does not know. A way behind a hidden door never gives one;
-  - the stairs and the features on the known floor that the viewer may see. For players: `seen` features only, and no stair of a hidden way.
+  - the stairs and the features on the known floor that the viewer may see. For players: `seen` features only, and steps only where a way that they may know uses them.
+- **Known whole.** Players get a feature, a flight of steps or a round room only when they know every square that it touches: half of one tells how far the unknown part goes. So a feature on a room's wall line never shows to them, and a round room known in part has straight walls. The GM gets a feature or steps wherever some of it lies on the floor.
+- **A wall inside a square** (a map file's). Players get the parts of it in a straight line of sight from the middle of a known square, the wall's own square or one beside it (`src/modules/expedition/wallsInSight.ts`). A hidden room's wall that starts in a known square, behind its wall, is not sent. A part behind an inner wall can be missing, up to most of a square.
+- Step 1 is built: `levelDrawing` gives a `LevelDrawing` (`src/modules/expedition/levelDrawing.ts`).
 - **Step 2, the picture.** In: a drawing, the theme, the ground (GM or players) and the scale. Out: the map on the screen, under the doors, numbers, marker, plan and lights that the dungeon map draws today.
-- **The floor** is the squares that can be reached from the rooms without crossing a wall, through every door. It comes from the stored grid and not from the pack, so the drawing and the marker always agree (Claude's).
+- **The floor** is the squares that can be reached from the rooms, the corridors and the ways' own squares without crossing a wall, through every door. It comes from the stored grid and not from the pack, so the drawing and the marker always agree (Claude's).
 - **The hatch** is one fixed field of patches over the whole level. A patch depends on its place alone. It shows when it is near a known floor. So a new room adds patches and moves none, and the same drawing gives the same hatch on every device. No random number.
 - **The strokes:** three to five to a patch, each patch turned another way, about one square deep with a ragged edge. Under 22 pixels a square, the patches are larger and have three strokes (98-P1, 98-P2).
 - **The dots** stand at each open end (98-2).
@@ -161,7 +166,9 @@ It starts from the functions as #1790 and #1791 (M10 and M11) leave them.
 ### CM4: the GM's map
 
 - When the GM's device reads a dungeon and one of its levels is complete in the pack and has no grid, it calls `place.drawGrid` for that level. It does this for every level of the dungeon, so that the level buttons and the stairs work.
-- The walls and doors are made from the pack's squares. A wall stands along each edge between a floor and what is not floor, and between a room and any other part, but not at a door or an opening. Two corridor squares side by side are open. A hidden way whose door is not in the list adds a hidden door there. A hidden way that names an opening makes it a hidden door (hide too much, never too little).
+- The walls and doors are made from the pack's squares. A wall stands along each edge between a floor and what is not floor, and between a room and any other part, but not at a door or an opening. Two corridor squares side by side are open. A hidden way whose door is not in the list adds a hidden door there. A hidden way that names an opening makes it a hidden door (hide too much, never too little). Built: `packGrid` (`src/modules/expedition/packGrid.ts`); it gives nothing for a level that is not complete.
+  - **To the outside,** where the level has no floor: a door keeps the wall behind it, so nobody walks into the rock; an opening is a wall.
+  - **Steps on no part.** Those that no way uses are rock. Those whose every way is hidden stand behind secret doors. Open steps that would lead round a secret door are walled off there, until the pack writes an opening onto them.
 - The dungeon map of the new Scene shows the drawing in the place of the picture (98-1, 98-P1). Page 97's sheet, key, eyes, doors, plan and foot do not change.
 - **Players' view** draws from the same known part that is sent to the players, on the players' ground.
 - **The map tile** (98-4) shows the part round the group's marker at about 24 pixels a square.

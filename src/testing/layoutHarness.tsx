@@ -35,6 +35,8 @@
 //   ?playersMap=plain|long  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|past|split|long|large|nogrid  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
 //               82-2 D, 82-2 K, 82-12), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
+//               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?stepperLimit=camp|activity  a player's camp card or activity buttons alone, for their steppers' limits (#1474; src/testing/stepperLimitScenes.tsx)
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
@@ -4522,6 +4524,7 @@ const trap = new URLSearchParams(window.location.search).get('trap');
 // #1133 C, group f: five sheets no other scene opens, drawn alone (src/testing/la1133cScenes.tsx).
 const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
+const crosshatch = new URLSearchParams(window.location.search).get('crosshatch');
 const playersMap = new URLSearchParams(window.location.search).get('playersMap');
 if (playersMap) {
   // The players' map in a dungeon (#959; frame 82-6): its card on an empty page, the party's copy of the ground floor
@@ -4677,6 +4680,15 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <MapPartsLayoutPage state={mapParts} open={new URLSearchParams(window.location.search).get('open') === '1'} />
+    </StrictMode>,
+  );
+} else if (crosshatch) {
+  // A level that the app draws, alone (crosshatch-maps CM2, #1861): no screen draws one until #1864.
+  const { CrosshatchLayoutPage } = await import('../gallery/CrosshatchSpecimens.tsx');
+  await import('../gallery/Gallery.css');
+  createRoot(root).render(
+    <StrictMode>
+      <CrosshatchLayoutPage scene={crosshatch} phone={new URLSearchParams(window.location.search).get('phone') === '1'} />
     </StrictMode>,
   );
 } else if (knowledge) {
