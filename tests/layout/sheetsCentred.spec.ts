@@ -1,7 +1,7 @@
 // Every sheet opens in the middle (FX3-3, ticket #813; ruling fx3-7; frame 77-E1 of
 // docs/design/mockups/december/77-fixes-loop-3-sitting-a.html, approved 2026-12-09), in a real browser on the layout
-// page. Each pop-up that opened as the Side panel at the right until this ticket is opened here: Give and its steps
-// (the find, Send, Send to), a person's sheet, Who do they meet?, a place in town on the GM's screen and on the players'.
+// page. Each pop-up that opened as the Side panel at the right until this ticket is opened here: Give and its sheets
+// (Treasure here, an item, the Give sheet; #1672), a person's sheet, Who do they meet?, a place in town on the GM's screen and on the players'.
 // What it checks, in plain words:
 //   * at 1,180 × 820 and the PC (1,440 × 900) each is the centred card: its middle is the screen's middle, it is
 //     440 to 720 px wide (a place in town the Wide card, 720 px, so a shop's stock table keeps TW3's one row), and the
@@ -75,18 +75,18 @@ async function expectCentred(page: Page, card: Locator, size: Size, scheme: stri
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`every sheet in the middle (${size.name}, ${scheme})`, () => {
-      // Purpose (user story 11): Give on the Strongbox, then Send all, then To a character: each step opens in the
-      // middle on a tablet and the PC, and from the foot on a phone.
-      test('Give and its steps', async ({ page }) => {
+      // Purpose (user story 11): the Strongbox's box opens Treasure here, a row's words its item, its hand the Give
+      // sheet (#1672): each opens in the middle on a tablet and the PC, and from the foot on a phone.
+      test('Treasure here and the sheets over it', async ({ page }) => {
         await openCampaign(page, size, scheme, 'as=gm&placePage=wreck&session=running&sf8=sent');
         await page.getByRole('button', { name: 'Open the treasure: Strongbox' }).click();
-        await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
-        await expectCentred(page, page.getByRole('dialog').last(), size, scheme, 'give');
-        await page.getByRole('button', { name: 'Send all' }).click();
-        await expect(page.getByRole('dialog', { name: /Send$/ })).toBeVisible();
-        await expectCentred(page, page.getByRole('dialog', { name: /Send$/ }), size, scheme, 'give-send');
-        await page.getByRole('dialog', { name: /Send$/ }).getByText('To a character').click();
-        await expectCentred(page, page.getByRole('dialog', { name: 'Send to' }), size, scheme, 'give-send-to');
+        const list = page.getByRole('dialog', { name: 'Treasure here' });
+        await expect(list.getByRole('button', { name: 'Send all to party stash' })).toBeVisible();
+        await expectCentred(page, list, size, scheme, 'give');
+        await list.getByRole('button', { name: /^Hooded lantern/ }).click();
+        await expectCentred(page, page.getByRole('dialog', { name: 'Hooded lantern' }), size, scheme, 'give-item');
+        await page.getByRole('dialog', { name: 'Hooded lantern' }).getByRole('button', { name: 'Give' }).click();
+        await expectCentred(page, page.getByRole('dialog', { name: 'Give the hooded lantern' }), size, scheme, 'give-to');
       });
 
       // Purpose (user story 12): a person's sheet (Mother Sedge at the wreck) opens in the middle.

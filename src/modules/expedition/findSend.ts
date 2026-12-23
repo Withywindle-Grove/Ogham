@@ -251,7 +251,7 @@ export function sentHeld(events: readonly LogEvent[]): Map<string, { to: string 
 }
 
 /** The sends the GM reads the place of, oldest first, leaving out any that was undone (any of its lines reversed). */
-function liveSends(events: readonly LogEvent[]): { to: string | null; placeId: string; rows: string[]; units: RowUnits[]; eventId: string; seq: number }[] {
+export function liveSends(events: readonly LogEvent[]): { to: string | null; placeId: string; rows: string[]; units: RowUnits[]; eventId: string; seq: number }[] {
   const reverted = new Set(events.map((e) => e.revertsEventId).filter((id): id is string => !!id));
   const sends = new Map<string, LogEvent[]>();
   for (const e of events) {

@@ -13,18 +13,15 @@
 import { describe, expect, it } from 'vitest';
 import type { LogEvent } from '../../core/events.ts';
 import { heldOfKey, sentHeld } from './findSend.ts';
+import { leftOf } from './hoardUnits.ts';
+import { heldAllSentWords, heldCoinSentWords, heldCount, heldGivable, heldGiveTitle, heldSendAllWords, heldSendOf } from './personGive.ts';
 import {
   carriesAnything,
   carriesUnreadWords,
   carriesWords,
-  heldCoinSentWords,
   heldCoinWords,
   heldSentWords,
   heldStates,
-  heldAllSentWords,
-  heldGivable,
-  heldSendAllWords,
-  heldSendOf,
   heldTakenBackWords,
   heldTreasureOf,
   heldThingWords,
@@ -390,6 +387,19 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
     const gone = new Map([['held:mother-sedge:holds-1', sentTo(null)]]);
     expect(carriesWords(heldStates(onlyCoin, gone, HERONS), nameOf)).toEqual({ lead: 'Carries', rest: 'nothing now.' });
     expect(heldStates(onlyCoin, gone, HERONS)).toEqual([]);
+  });
+
+  // Purpose (#1672): with part of a row gone, her row counts what is left and stays hers to give; the last of it given
+  // outside the party (no send names it), the row leaves her list; the last of it sent, the row says where it went.
+  it('counts what is left of a row, and drops one that left the party’s hands', () => {
+    const rows = (gone: Record<string, number>, sent = new Map<string, ReturnType<typeof sentTo>>()) =>
+      heldStates(holds(), sent, HERONS, leftOf({ units: new Map(Object.entries(gone)), whole: new Set() }));
+    const coin = rows({ 'held:mother-sedge:holds-3:heron': 40 })[2]!;
+    expect([coin.name, heldCount(coin), heldGiveTitle(coin, 12, HERONS), heldGiveTitle(coin, 200, HERONS)]).toEqual(['200 herons', 200, 'Give 12 herons', 'Give 200 herons']);
+    expect(rows({ 'held:mother-sedge:iron-key': 1 }).map((r) => r.name)).toEqual(['Warden’s lantern', '240 herons', 'A string of rings']);
+    const key = rows({ 'held:mother-sedge:iron-key': 1 }, new Map([['held:mother-sedge:iron-key', sentTo('actor-wren')]]))[1]!;
+    expect([key.name, key.sent?.to]).toEqual(['Iron key', 'actor-wren']);
+    expect(heldStates(holds(), new Map(), HERONS).map((r) => heldGiveTitle(r, 1, HERONS)).filter((_, n) => n !== 2)).toEqual(['Give the Warden’s lantern', 'Give the Iron key', 'Give a string of rings']);
   });
 
   // Purpose: messy coin: 999,999 with its comma, 0 kept as written, a coin the setting doesn't list named as written and

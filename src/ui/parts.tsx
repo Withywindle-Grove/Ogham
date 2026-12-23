@@ -1332,10 +1332,12 @@ export function Toast({
  * The phone's sticky bottom bar for the one primary action (top right on tablet). `phone` keeps the phone look at any
  * width. Variant `stacked` (the stacked foot; page 96, frames 96-1B and 96-P1, approved 2026-12-21): on every width, the
  * pop-up's own sticky foot (`.dialog__actions`), its buttons stacked, full width and one height, in code order (Not now,
- * then the accent). It must be the pop-up's last child, so it stays in view while the rest scrolls (the Give, Move and
- * Drop sheets, `MoveSheet`).
+ * then the accent). It must be the pop-up's last child, so it stays in view while the rest scrolls (the Move and Drop
+ * sheets, `MoveSheet`). Variant `pair` (page 97, 97-G27; #1672): the same foot with its buttons side by side, stacked on
+ * a phone (the Give sheet; one button alone takes the whole width, Treasure here).
  */
-export function ActionBar({ children, phone = false, stacked = false }: { children: ReactNode; phone?: boolean; stacked?: boolean }) {
+export function ActionBar({ children, phone = false, stacked = false, pair = false }: { children: ReactNode; phone?: boolean; stacked?: boolean; pair?: boolean }) {
+  if (pair) return <div className="dialog__actions action-bar--stacked action-bar--pair">{children}</div>;
   if (stacked) return <div className="dialog__actions action-bar--stacked">{children}</div>;
   return <div className={`action-bar${phone ? ' action-bar--phone' : ''}`}>{children}</div>;
 }

@@ -8,14 +8,15 @@
 //   2. Her sheet: the place over her name, the piece's words, "Carries", a row a thing with its note, a sent row saying
 //      where, the quiet line for a thing not in the packs (no id, finding 6), "Sent before", "Edit the piece's words"
 //      last; no "Send all" and no accent (finding 1). A thing's own sheet has no edit row.
-//   3. On the old rows: her words open her sheet; a thing's row opens its sheet; To a character sends it to Wren with
-//      the toast "Warden’s lantern sent to Wren." and Undo; her sheet and her line say so; Take it back returns it.
+//   3. On the old rows: her words open her sheet; a thing's row opens the one Give sheet (#1672); Wren, then Give sends
+//      it with the toast "Warden’s lantern sent to Wren." and Undo; her sheet and her line say so; Take it back returns it.
+//      Part of a stack leaves the rest with her; a thing given to someone outside the party leaves her list.
 //   4. A failed read of the GM's log (#197's review S1): a read that worked before keeps its sends, so nothing is offered
 //      twice; with none read before, her piece says plain words, naming her (dgc-14), and opens no sheet.
 //   5. Piece Q (#228; dgc-5, dgc-6, sb4-12, sb4-13): a "Sent before" line opens that thing's sheet, which says where it
 //      went ("Sent to Wren at 4. The Customs Shed, turn 3."); Take it back there returns it to her, her line and her sheet
 //      follow, with no toast (page 92 part 2); a refused Take it back gives the error toast.
-//   6. FX3-11 (#869; fx3-12, fx3-14, elb-8; 77-I2): Send all, her sheet's one accent, opens the Send step and sends all
+//   6. FX3-11 (#869; fx3-12, fx3-14, elb-8; 77-I2): Send all, her sheet's one accent, opens the Give sheet and sends all
 //      she can give, coin included, in one send with one Undo; one thing at a time still works; her piece keeps its arrow.
 //      A row she can give ends with the give icon; every other row keeps the arrow. (Part 2's preview has no Send all:
 //      it is drawn without one.)
@@ -32,7 +33,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { OldPieces } from '../testing/oldPieces.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
-import { FoundThingSheet } from './HoardSheet.tsx';
+import { SentSheet } from './HoardSheet.tsx';
 import { CarriesLine, PersonSheetView } from './PersonSheet.tsx';
 import { PieceRow } from './PlaceCard.tsx';
 
@@ -120,26 +121,19 @@ describe('2. her sheet, and a thing’s sheet (page 50, findings 1 and 6)', () =
     expect(onThing).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'key' }));
   });
 
-  // Purpose: a thing's own sheet (TR1's one thing) has no edit row: her sheet has it.
-  it('draws a thing’s sheet with no edit row', () => {
-    render(<FoundThingSheet hoard={{ name: 'Warden’s lantern', words: 'A lantern on a pole.', rows: [] }} over="Mother Sedge" went={null} onCharacter={() => {}} onStash={() => {}} onTakeBack={() => {}} onClose={() => {}} preview />);
-    const sheet = screen.getByRole('group', { name: 'Warden’s lantern (preview)' });
-    expect(within(sheet).getByText('To a character')).toBeTruthy();
-    expect(within(sheet).getByText('To the party stash')).toBeTruthy();
-    expect(within(sheet).queryByText(/Edit the piece/)).toBeNull();
-  });
-
   // Purpose (sitting C of loop 4, C9; 50-1): once sent, the thing's own sheet says where it went in plain type, its
-  // tick kept, never the bold a row's "Sent to …" has.
-  it('says where a sent thing went in plain type on its own sheet', () => {
-    render(<FoundThingSheet hoard={{ name: 'Warden’s lantern', words: 'A lantern on a pole.', rows: [] }} over="Mother Sedge" went="Sent to Wren, turn 6." onCharacter={() => {}} onStash={() => {}} onTakeBack={() => {}} onClose={() => {}} preview />);
-    const line = within(screen.getByRole('group', { name: 'Warden’s lantern (preview)' })).getByText('Sent to Wren, turn 6.');
+  // tick kept, never the bold a row's "Sent to …" has; it has no edit row, which her sheet has.
+  it('says where a sent thing went in plain type on its own sheet, with no edit row', () => {
+    render(<SentSheet title="Warden’s lantern" words="A lantern on a pole" over="Mother Sedge" went="Sent to Wren, turn 6." onTakeBack={() => {}} onClose={() => {}} />);
+    const sheet = screen.getByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
+    const line = within(sheet).getByText('Sent to Wren, turn 6.');
     expect(line.className).toBe('hoard-sent hoard-sent--plain');
     expect(line.querySelector('svg')).not.toBeNull();
+    expect(within(sheet).queryByText(/Edit the piece/)).toBeNull();
   });
 });
 
-describe('3. on the GM’s place page, through the stand-in database', () => {
+describe('3. from the old rows, through the stand-in database', () => {
   const registry = createAppRegistry();
   let world: FakeWorld;
   let gmId: string;
@@ -204,6 +198,14 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     );
   }
 
+  /** On the Give sheet named so: chooses who gets it and taps Give. */
+  async function giveTo(title: string, who: string) {
+    const sheet = await screen.findByRole('dialog', { name: title });
+    await userEvent.click(within(sheet).getByRole('radio', { name: who }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Give' }));
+  }
+  const toStash = async (title: string) => userEvent.click(within(await screen.findByRole('dialog', { name: title })).getByRole('button', { name: 'Send to party stash' }));
+
   // Purpose: her piece says what she carries; Old Harl, who carries nothing, is as today.
   it('shows her Carries line, and leaves a person who carries nothing as today', async () => {
     const { row } =await atShed();
@@ -217,7 +219,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(screen.queryByText(/moon-bell/)).toBeNull();
   });
 
-  // Purpose: her words open her sheet; a thing's row opens its sheet; To a character sends it to Wren with the toast and
+  // Purpose: her words open her sheet; a thing's row opens the Give sheet; Wren, then Give sends it with the toast and
   // Undo; her sheet and her line say where it went; Take it back returns it, with no toast (page 92 part 2). Her piece carries no Give…
   // (fxl-1, ⚑ 5 A: a person who carries things stays as built).
   it('sends a thing she carries to Wren, and takes it back', async () => {
@@ -230,10 +232,8 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     const sheet = await screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
     expect(within(sheet).getByText('One thing Mother Sedge carries isn’t in your packs.')).toBeTruthy();
     await user.click(within(sheet).getByText('Warden’s lantern'));
-    const one = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
-    expect(within(one).getByText('A lantern on a pole.')).toBeTruthy();
-    await user.click(within(one).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(within(await screen.findByRole('dialog', { name: 'Give the Warden’s lantern' })).getByText('A lantern on a pole')).toBeTruthy();
+    await giveTo('Give the Warden’s lantern', 'Wren');
     expect(await screen.findByText('Warden’s lantern sent to Wren.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Undo/ })).toBeTruthy();
     const back = await screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
@@ -248,9 +248,54 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(document.querySelector('.toast')).toBeNull();
   });
 
-  // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, her sheet, a thing's sheet and Send to open as the centred
-  // card, never the Side panel at the right.
-  it('opens her sheet and its steps as the centred card on a tablet', async () => {
+  // Purpose (#1672, #1659): of a stack she gives two; the toast counts them, her sheet and her line name what is left, and
+  // the toast's Undo puts the two back with her.
+  it('gives part of a stack, and the rest stays with her', async () => {
+    const user = userEvent.setup();
+    entry('item', 'oil-flask', 'Oil flask', {});
+    (world.tables.library_entries.find((e) => e.id === 'entry-mother-sedge')!.data as { holds: unknown[] }).holds = [{ itemId: 'oil-flask', qty: 5 }];
+    const { row } = await atShed();
+    const view = page(row);
+    const line = () => view.container.querySelector('.person-carries')?.textContent;
+    await waitFor(() => expect(line()).toBe('Carries: Oil flask ×5.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('Oil flask ×5'));
+    const sheet = await screen.findByRole('dialog', { name: 'Give Oil flask ×5' });
+    for (let n = 0; n < 3; n += 1) await user.click(within(sheet).getByRole('button', { name: 'Lower How many' }));
+    await giveTo('Give Oil flask ×2', 'Wren');
+    expect(await screen.findByText('Oil flask ×2 sent to Wren.')).toBeTruthy();
+    await waitFor(() => expect(line()).toBe('Carries: Oil flask ×3.'));
+    expect(within(await shedSheet()).getByText('Oil flask ×3')).toBeTruthy();
+    expect(world.tables.inventory_lines.filter((l) => l.name === 'Oil flask').map((l) => l.qty)).toEqual([2]);
+    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(line()).toBe('Carries: Oil flask ×5.'));
+  });
+
+  // Purpose (#1732): a thing given to someone outside the party leaves her list, since the app tracks it no further; no
+  // one's pack gets it; the toast names who has it, and its Undo gives it back to her.
+  it('gives a thing to someone outside the party, and Undo gives it back', async () => {
+    const user = userEvent.setup();
+    const { row } = await atShed();
+    const view = page(row);
+    const line = () => view.container.querySelector('.person-carries')?.textContent;
+    await waitFor(() => expect(line()).toBe('Carries: Warden’s lantern, Iron key.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('Iron key'));
+    const sheet = await screen.findByRole('dialog', { name: 'Give the Iron key' });
+    await user.click(within(sheet).getByRole('radio', { name: 'Someone else' }));
+    await user.type(within(sheet).getByLabelText('Who or what gets it'), 'Old Marrow');
+    await user.click(within(sheet).getByRole('button', { name: 'Give' }));
+    expect(await screen.findByText('Gave Iron key away to Old Marrow.')).toBeTruthy();
+    await waitFor(() => expect(line()).toBe('Carries: Warden’s lantern.'));
+    expect(within(await shedSheet()).queryByText('Iron key')).toBeNull();
+    expect(world.tables.inventory_lines.filter((l) => l.name === 'Iron key')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(line()).toBe('Carries: Warden’s lantern, Iron key.'));
+  });
+
+  // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, her sheet and the Give sheet open as the centred card, never
+  // the Side panel at the right.
+  it('opens her sheet and the Give sheet as the centred card on a tablet', async () => {
     const user = userEvent.setup();
     const { row } =await atShed();
     page(row);
@@ -263,10 +308,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     const sheet = await screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
     centred(sheet);
     await user.click(within(sheet).getByText('Warden’s lantern'));
-    const one = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
-    centred(one);
-    await user.click(within(one).getByText('To a character'));
-    centred(await screen.findByRole('dialog', { name: 'Send to' }));
+    centred(await screen.findByRole('dialog', { name: 'Give the Warden’s lantern' }));
   });
 
   /** The GM's log reads fail from now on while `down` is true (offline, a blip); every other read is as before. */
@@ -344,8 +386,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(screen.queryByText('Taken back from Wren: Warden’s lantern.')).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
     // Her sheet follows: the lantern a row of hers again, and no line says it was sent before.
-    await user.click(within(screen.getByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    expect(screen.queryByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).toBeNull();
     const again = await herSheet();
     expect(within(again).getByText('Warden’s lantern', { exact: true })).toBeTruthy();
     expect(within(again).queryByText(BEFORE)).toBeNull();
@@ -412,7 +453,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(within(sheet).getByText('In a purse at her belt')).toBeTruthy();
     expect(within(sheet).getByText('Worth about 160 herons')).toBeTruthy();
     await user.click(within(sheet).getByText('240 herons'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 240 herons' })).getByText('To the party stash'));
+    await toStash('Give 240 herons');
     expect(await screen.findByText('Put in the party stash: 240 herons.')).toBeTruthy();
     const back = await shedSheet();
     await waitFor(() => expect(within(back).queryByText('240 herons')).toBeNull());
@@ -436,8 +477,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await waitFor(() => expect(view.container.querySelector('.person-carries')).not.toBeNull());
     await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
     await user.click(within(await shedSheet()).getByText('A string of rings'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A string of rings' })).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    await giveTo('Give a string of rings', 'Wren');
     expect(await screen.findByText('A string of rings sent to Wren.')).toBeTruthy();
     const back = await shedSheet();
     expect(await within(back).findByText('Sent to Wren.')).toBeTruthy();
@@ -462,8 +502,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 240 herons.'));
     await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
     await user.click(within(await shedSheet()).getByText('240 herons'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 240 herons' })).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    await giveTo('Give 240 herons', 'Wren');
     expect(await screen.findByText('Sent to Wren: 240 herons.')).toBeTruthy();
     const back = await shedSheet();
     expect(await within(back).findByText('Nothing now.')).toBeTruthy();
@@ -482,8 +521,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
     await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
     await user.click(within(await shedSheet()).getByText('2 herons, 7 zz'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 2 herons, 7 zz' })).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    await giveTo('Give 2 herons', 'Wren');
     expect(await screen.findByText('Sent to Wren: 2 herons.')).toBeTruthy();
     const back = await shedSheet();
     expect(await within(back).findByText('7 zz')).toBeTruthy();
@@ -505,15 +543,13 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
     await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
     await user.click(within(await shedSheet()).getByText('2 herons, 7 zz'));
-    const whole = await screen.findByRole('dialog', { name: 'Mother Sedge: 2 herons, 7 zz' });
-    expect(within(whole).queryByText(/so it can’t be sent/)).toBeNull();
-    await user.click(within(whole).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(within(await screen.findByRole('dialog', { name: 'Give 2 herons' })).queryByText(/so it can’t be sent/)).toBeNull();
+    await giveTo('Give 2 herons', 'Wren');
     expect(await screen.findByText('Sent to Wren: 2 herons.')).toBeTruthy();
     await user.click(within(await shedSheet()).getByText('7 zz'));
     const left = await screen.findByRole('dialog', { name: 'Mother Sedge: 7 zz' });
     expect(within(left).getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
-    expect(within(left).queryByText(/To a character|To the party stash|Take it back/)).toBeNull();
+    expect(within(left).queryByText(/^Give$|Send to party stash|Take it back/)).toBeNull();
   });
 
   // Purpose (the same ruling): a purse of nothing but a coin the setting doesn't list offers no send from the start.
@@ -527,14 +563,14 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await user.click(within(await shedSheet()).getByText('7 zz'));
     const sheet = await screen.findByRole('dialog', { name: 'Mother Sedge: 7 zz' });
     expect(within(sheet).getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
-    expect(within(sheet).queryByText(/To a character|To the party stash/)).toBeNull();
+    expect(within(sheet).queryByText(/^Give$|Send to party stash/)).toBeNull();
   });
 
   // FX3-11 (#869; fx3-12, fx3-14; page 77, 77-I2). Send all and the give icon.
   const herWords = () => screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) });
 
-  // Purpose (fx3-12, 77-I2): Send all, her sheet's one accent, opens the built Send step (To a character, To the party
-  // stash) naming everything she carries; To a character, then Wren, sends it all in one send with one toast; her sheet
+  // Purpose (fx3-12, 77-I2; #1672): Send all, her sheet's one accent, opens the Give sheet naming everything she carries,
+  // with no Someone else (a gift outside is one thing at a time); Wren, then Give sends it all with one toast; her sheet
   // closes, her line says she carries nothing now, and her piece keeps its arrow (no Give…) and still opens her sheet,
   // which has no Send all left. The toast's Undo puts everything back on her.
   it('sends everything she carries to Wren with Send all, and Undo puts it back', async () => {
@@ -548,11 +584,11 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(all.className).toContain('button-primary');
     expect(sheet.querySelectorAll('.button-primary, .stacked-button--primary')).toHaveLength(1);
     await user.click(all);
-    const step = await screen.findByRole('dialog', { name: 'Mother Sedge: Send' });
+    const step = await screen.findByRole('dialog', { name: 'Give everything' });
     expect(within(step).getByText('Warden’s lantern, Iron key.')).toBeTruthy();
-    expect(within(step).getByRole('button', { name: 'To the party stash' })).toBeTruthy();
-    await user.click(within(step).getByRole('button', { name: 'To a character' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(within(step).getByRole('button', { name: 'Send to party stash' })).toBeTruthy();
+    expect(within(step).queryByRole('radio', { name: 'Someone else' })).toBeNull();
+    await giveTo('Give everything', 'Wren');
     expect(await screen.findByText('Sent to Wren: Warden’s lantern, Iron key.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
@@ -565,15 +601,14 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     // Sent all again: her sheet then has no Send all.
     await user.click(herWords());
     await user.click(within(await shedSheet()).getByRole('button', { name: 'Send all' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Send' })).getByRole('button', { name: 'To a character' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    await giveTo('Give everything', 'Wren');
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
     await user.click(herWords());
     expect(within(await shedSheet()).queryByRole('button', { name: 'Send all' })).toBeNull();
   });
 
   // Purpose (fx3-12, elb-8): Send all to the party stash takes her coin with her things, in the one send; a lump goes
-  // as a thing; Back from the Send step returns to her sheet.
+  // as a thing; Close on the Give sheet returns to her sheet.
   it('sends her coin with her things when Send all goes to the party stash', async () => {
     const user = userEvent.setup();
     carrying([{ itemId: 'wardens-lantern', note: 'A lantern on a pole' }, COIN, RINGS]);
@@ -582,11 +617,11 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, 240 herons, a string of rings.'));
     await user.click(herWords());
     await user.click(within(await shedSheet()).getByRole('button', { name: 'Send all' }));
-    const step = await screen.findByRole('dialog', { name: 'Mother Sedge: Send' });
+    const step = await screen.findByRole('dialog', { name: 'Give everything' });
     expect(within(step).getByText('Warden’s lantern, 240 herons, A string of rings.')).toBeTruthy();
-    await user.click(within(step).getByRole('button', { name: 'Back' }));
+    await user.click(within(step).getByRole('button', { name: 'Close' }));
     await user.click(within(await shedSheet()).getByRole('button', { name: 'Send all' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Send' })).getByRole('button', { name: 'To the party stash' }));
+    await toStash('Give everything');
     expect(await screen.findByText('Put in the party stash: Warden’s lantern, 240 herons, A string of rings.')).toBeTruthy();
     expect(stashCoins()?.heron).toBe(240);
     await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
@@ -600,10 +635,11 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     await screen.findByText('Warden’s lantern, Iron key.', { exact: false });
     await user.click(herWords());
     await user.click(within(await shedSheet()).getByText('Warden’s lantern'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByText('To the party stash'));
+    await toStash('Give the Warden’s lantern');
     await screen.findByText('Warden’s lantern sent to the party stash.');
+    await waitFor(async () => expect(within(await shedSheet()).getByText('Sent to the party stash.')).toBeTruthy());
     await user.click(within(await shedSheet()).getByRole('button', { name: 'Send all' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Send' })).getByText('Iron key.')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Give everything' })).getByText('Iron key.')).toBeTruthy();
   });
 });
 

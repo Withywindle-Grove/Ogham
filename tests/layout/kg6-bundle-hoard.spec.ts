@@ -3,9 +3,9 @@
 // 1024 px and 375 px, light and dark. A test picture for sitting C: it saves the screen under
 // test-results/layout-screens/kg6-bundle-hoard-*.png, to be set beside page 44's count sheet (TR1 C). Purpose, in plain
 // words:
-//   A. The Quiver holds one row, one bundle of ten arrows. As that row sends ten pieces, its box opens the count
-//      sheet ("Send all"), not the "One thing" sheet ("To a character", "To the party stash"). Nothing scrolls
-//      sideways, no tap target under 44 px, no text under 14 px (layoutProblems).
+//   A. The Quiver holds one row, one bundle of ten arrows. On Treasure here (#1672) it is one box in the pack's words, and
+//      as it sends ten pieces its Give asks how many, ten at first. Nothing scrolls sideways, no tap target under 44 px,
+//      no text under 14 px (layoutProblems).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -15,7 +15,7 @@ const SIZES = [
   { name: 'phone', width: 375, height: 812 },
 ] as const;
 
-/** The Quiver's box on the place card, the door to its find sheet (#1671). */
+/** The Quiver's box on the place card, the door to Treasure here (#1671, #1672). */
 const quiver = (page: Page) => page.getByRole('button', { name: 'Open the treasure: Quiver' });
 
 async function openCard(page: Page, scheme: 'light' | 'dark') {
@@ -33,14 +33,13 @@ for (const size of SIZES) {
     test.describe(`KG-6 bundle hoard (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      // Purpose: A, a single bundled row opens the count sheet.
-      test('A: the Quiver’s one bundled row opens the count sheet', async ({ page }) => {
+      // Purpose: A, giving a single bundled row asks how many of its ten pieces.
+      test('A: giving the Quiver’s one bundled row asks how many of ten', async ({ page }) => {
         await openCard(page, scheme);
         await quiver(page).click();
-        const sheet = page.getByRole('dialog');
-        await expect(sheet.getByText('A quiver of reed arrows', { exact: false }).first()).toBeVisible();
-        await expect(sheet.getByRole('button', { name: /^Send all/ })).toBeVisible();
-        await expect(sheet.getByRole('button', { name: 'To a character' })).toHaveCount(0);
+        await page.getByRole('dialog', { name: 'Treasure here' }).getByRole('button', { name: 'Give a quiver of reed arrows' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Give 10 from a quiver of reed arrows' });
+        await expect(sheet.getByRole('textbox', { name: 'How many' })).toHaveValue('10');
         // A sheet from the foot rises into place: the picture waits until it stands.
         await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))));
         expect(await layoutProblems(page)).toEqual([]);

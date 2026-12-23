@@ -1,7 +1,7 @@
 // The GM's old rows of a place, one a piece, with the sheets behind them: a find's, a person's and Edit piece, for those
 // sheets' own tests. The Scene's card draws the book's words instead (#1671) and opens the same sheets from a box's tap
-// (gmPlacePage.test.tsx, "a box's tap"), so here the pieces stay the sheets' door until #1672 to #1674 rebuild the sheets
-// and #1693 takes the pieces out.
+// (gmPlacePage.test.tsx, "a box's tap"), so here the pieces stay the sheets' door until #1693 takes
+// the pieces out. Since #1672 a find's sheet is Treasure here.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AddPiece, PieceRow, usePieceNames, type DroppedWords } from '../app/PlaceCard.tsx';
 import { numberedName } from '../app/GmPlacePage.tsx';
@@ -49,9 +49,9 @@ export function OldPieces({ db, user, campaign, row, turns = null, onChanged = n
     setEditing(piece);
   };
   const placeName = place ? numberedName(packId !== null && entryId !== null ? (placeOf(places, packId, entryId)?.key ?? null) : null, place.name) : '';
-  const sheets = { db, user, campaign, row, placeName, turns, onEdit: edit, onChanged };
+  const sheets = { db, user, campaign, row, turns, onEdit: edit, onChanged };
   const hoards = useHoards({ ...sheets, place: data });
-  const person = usePersonThings({ ...sheets, pieces, placePack: packId, keyOf: (pack, id) => placeOf(places, pack, id)?.key ?? null });
+  const person = usePersonThings({ ...sheets, placeName, pieces, placePack: packId, keyOf: (pack, id) => placeOf(places, pack, id)?.key ?? null });
   const names = usePieceNames(db, campaign.id, pieces, packId);
   const linesPlace = useMemo(() => (packId !== null && entryId !== null ? { packId, entryId, data: data ?? {} } : null), [packId, entryId, data]);
   const lines = useCardLines(db, campaign.id, pieces, linesPlace);

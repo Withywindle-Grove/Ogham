@@ -87,7 +87,7 @@ afterEach(cleanup);
 
 describe('Edit piece behind the arrow (sf-16)', () => {
   // Purpose: a tap on any piece's words never opens the form: the description's words do nothing, and a Treasure
-  // piece's words do nothing either (fxl-1); its Give… opens its find sheet.
+  // piece's words do nothing either (fxl-1); its Give opens Treasure here.
   it("a tap on a piece's words never opens the form", async () => {
     await page();
     await userEvent.click(piece(SAYS).querySelector<HTMLElement>('.place-page__piece-words')!);
@@ -97,7 +97,7 @@ describe('Edit piece behind the arrow (sf-16)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'To the party stash' })).toBeTruthy();
+    expect(within(screen.getByRole('dialog', { name: 'Treasure here' })).getByRole('button', { name: 'Give bronze ring' })).toBeTruthy();
   });
 
   // Purpose: on a piece with nothing to send, the arrow opens Edit piece at once: the words first, Kind, Remove this
