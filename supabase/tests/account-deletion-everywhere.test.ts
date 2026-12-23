@@ -77,6 +77,15 @@ beforeAll(async () => {
   // A row of the place's book text shown (#1657): no signed-in person may insert one, so the secret key does, as the GM's.
   const bookRow = { campaign_id: c, place_id: place, group_number: 1, row_id: 'arrive', words: { blocks: [{ p: 'Water on the stair.' }] }, book_order: 1, created_by: world.gm.id };
   gmRows.place_row_shows = { id: (must(await world.admin.from('place_row_shows').insert(bookRow).select('id').single()) as { id: string }).id, link: 'created_by' };
+  // The GM's way of exploring for the place (#1663): made through its function alone, so the secret key does it here too.
+  const chosen = { campaign_id: c, place_id: place, way: 'waterborne', created_by: world.gm.id };
+  gmRows.exploration_choices = { id: (must(await world.admin.from('exploration_choices').insert(chosen).select('id').single()) as { id: string }).id, link: 'created_by' };
+  // The party's plan on a level's map (#1790), with the marker it was drawn from: made through its functions alone too.
+  const insert = async (table: string, row: Record<string, unknown>) => (must(await world.admin.from(table).insert({ campaign_id: c, ...row }).select('id').single()) as { id: string }).id;
+  const plan = await insert('assets', { kind: 'map', name: 'The Drowned Stair, a plan', visibility: 'gm' });
+  const grid = await insert('level_grids', { place_id: place, asset_id: plan, width: 5, height: 5, feet: 5, pixels: 70, walls: [], doors: [] });
+  const marker = await insert('grid_moves', { group_number: 1, grid_id: grid, kind: 'place', path: [[1, 1]], at_col: 1, at_row: 1, feet: 0, clock_seconds: 0, explored: [[1, 1]] });
+  gmRows.group_plans = { id: await insert('group_plans', { group_number: 1, grid_id: grid, from_move_id: marker, visit_id: visit, path: [[2, 1]], created_by: world.gm.id }), link: 'created_by' };
   question = await make('requests', 'created_by', { kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
   // The party's request: the GM asks everyone, no player and no character.
   partyAsk = (must(await gm.from('requests').insert({ campaign_id: c, kind: 'escapeRoll', direction: 'gmAsks', text: 'Everyone: swim for it.' }).select('id').single()) as { id: string }).id;
@@ -98,6 +107,9 @@ beforeAll(async () => {
   // A vote Player A called and voted in, still open (#1660).
   const vote = (must(await world.admin.from('scene_votes').insert({ campaign_id: c, called_by: world.playerA.id, ends_at: new Date(Date.now() + 180_000).toISOString() }).select('id').single()) as { id: string }).id;
   must(await world.admin.from('scene_ballots').insert({ vote_id: vote, campaign_id: c, player_user_id: world.playerA.id, choice: 'nay' }).select('id'));
+  // A suggestion Player A sent and passed on, and their own mark of putting it away (#1661).
+  const suggestion = (must(await world.admin.from('scene_suggestions').insert({ campaign_id: c, player_user_id: world.playerA.id, actor_id: world.wrenId, kind: 'wait', wait_for: 'dusk', to_gm: true, passed_by: world.playerA.id, passed_at: new Date().toISOString() }).select('id').single()) as { id: string }).id;
+  must(await world.admin.from('scene_suggestions_put_away').insert({ campaign_id: c, suggestion_id: suggestion, by_user_id: world.playerA.id, by_gm: false }).select('id'));
 }, 300_000);
 
 afterAll(async () => {
@@ -137,6 +149,8 @@ describe('deleting an account keeps every row it is linked to', () => {
     expect(await own('player_notes', 'body, player_user_id')).toEqual([{ body: 'The eels know the stair.', player_user_id: null }]);
     expect(await own('scene_votes', 'called_by, state')).toEqual([{ called_by: null, state: 'open' }]);
     expect(await own('scene_ballots', 'choice, player_user_id')).toEqual([{ choice: 'nay', player_user_id: null }]);
+    expect(await own('scene_suggestions', 'wait_for, player_user_id, passed_by')).toEqual([{ wait_for: 'dusk', player_user_id: null, passed_by: null }]);
+    expect(await own('scene_suggestions_put_away', 'by_gm, by_user_id')).toEqual([{ by_gm: false, by_user_id: null }]);
   });
 
   it("after that player's deletion, the GM's Undo of an earlier change to their character still works", async () => {

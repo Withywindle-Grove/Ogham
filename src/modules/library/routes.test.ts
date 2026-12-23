@@ -3,9 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '../../brand.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
+import { MODES_READ, MODES_WRITTEN } from '../../testing/wayModeCases.ts';
 import { packFile } from './exportPack.ts';
 import { comparePacks, PLAYER_FACING, readPackJson } from './packFile.ts';
 import { obstacleOf, readBarrier, readRoute, ROUTE_UNITS, routeOpen, routeWays } from './routes.ts';
+import { readWaysOn } from './waysOn.ts';
 
 const jettyIslet = {
   id: 'mt-jetty-islet', from: 'mt-jetty', to: 'mt-islet', type: 'river', hidden: false, oneWay: false,
@@ -231,6 +233,16 @@ describe('a route that opens after a visit, and ways only some can use (F5, F6; 
       { by: 'fly', name: 'Flying', value: 1, unit: 'turn', requires: 'wings' },
       { by: 'climb', name: 'Climbing', value: 3, unit: 'turn' },
     ]);
+  });
+});
+
+describe('the mode a way’s time is for (pf G-308; #1661)', () => {
+  // Purpose: one of the three words, written exactly so, is kept, and anything else is left out: by the GM's read of the
+  // pack's route, and by the players' read of what the database sends (src/testing/wayModeCases.ts; the scenario of the
+  // suggestions holds the database to the same cases).
+  it('is kept by both readers for the three words alone', () => {
+    expect(routeWays(MODES_WRITTEN)).toEqual(MODES_READ);
+    expect(readWaysOn([{ group_number: 1, route_id: 'route-mill', to_place_id: null, to_name: null, ways: MODES_WRITTEN }])[0]?.ways).toEqual(MODES_READ);
   });
 });
 

@@ -24,9 +24,11 @@ import {
   noCampHere,
   noEncountersWords,
   oldIdsOf,
+  ownCheckOf,
   placeCheckOf,
   placeRulesOf,
   readPlaceRules,
+  regionAllows,
   rollsItsTable,
   switchOf,
   tablesOf,
@@ -129,6 +131,32 @@ describe("a place's own check (rg-4, pf-12b, rg-5)", () => {
     expect(found?.check.chance).toEqual({ die: 'd6', on: [1] });
     expect(placeCheckOf(chain, [sw('drowned-harbour', 'encounterCheck', 'inForce', false)])?.inForce).toBe(false);
     expect(placeCheckOf(chain, [sw('drowned-harbour', 'encounterCheck', 'inForce', true)])?.inForce).toBe(true);
+  });
+
+  // Purpose (#1663; SB8): the Region's Encounters and Resting switches are read nearest first, either way round, and each
+  // is its own; none set is on. The answer says whose switch it was.
+  it("reads a Region's switch from the narrowest place that sets it", () => {
+    const chain = chainOf(ALL, 'pack-reed', 'the-jetty');
+    const region = (entryId: string, which: 'encounters' | 'resting', value: boolean) => sw(entryId, which, which, value);
+    const read = (switches: RuleSwitch[], which: 'encounters' | 'resting' = 'encounters') => {
+      const { on, owner } = regionAllows(chain, switches, which);
+      return [on, owner?.entryId ?? null];
+    };
+    expect(read([])).toEqual([true, null]);
+    expect(read([region('drowned-harbour', 'encounters', false)])).toEqual([false, 'drowned-harbour']);
+    expect(read([region('drowned-harbour', 'encounters', false), region('the-jetty', 'encounters', true)])).toEqual([true, 'the-jetty']);
+    expect(read([region('the-jetty', 'encounters', false), region('drowned-harbour', 'encounters', true)])).toEqual([false, 'the-jetty']);
+    expect(read([region('drowned-harbour', 'encounters', false)], 'resting')).toEqual([true, null]);
+  });
+
+  // Purpose (#1663; SB8): with encounters off the check in force is a "none" of the place whose switch it is, so nothing
+  // comes due; the card's own toggle still reads the place's own check.
+  it('is a "none" in force where encounters are off; the place\'s own check stays for its toggle', () => {
+    const chain = chainOf(ALL, 'pack-reed', 'the-jetty');
+    const offHere = [sw('the-jetty', 'encounters', 'encounters', false)];
+    expect(placeCheckOf(chain, offHere)).toMatchObject({ none: true, inForce: true, replaces: true, switchedOff: true, owner: { entryId: 'the-jetty' } });
+    expect(ownCheckOf(chain, offHere)).toEqual(placeCheckOf(chain, []));
+    expect(placeCheckOf([jetty], offHere), 'a place with no check of its own').toMatchObject({ none: true, inForce: true });
   });
 
   // Purpose (review of #726): the nearest place's check decides, so a spot with its own plain check under a region

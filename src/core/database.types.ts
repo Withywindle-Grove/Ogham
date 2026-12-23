@@ -2321,6 +2321,64 @@ export type Database = {
           },
         ]
       }
+      exploration_choices: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          over_mark: boolean
+          place_id: string
+          undone: boolean
+          updated_at: string
+          way: string | null
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          over_mark?: boolean
+          place_id: string
+          undone?: boolean
+          updated_at?: string
+          way?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          over_mark?: boolean
+          place_id?: string
+          undone?: boolean
+          updated_at?: string
+          way?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exploration_choices_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exploration_choices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exploration_choices_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       field_definitions: {
         Row: {
           applies_to: string
@@ -2759,6 +2817,87 @@ export type Database = {
             columns: ["place_id"]
             isOneToOne: false
             referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_plans: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_move_id: string
+          grid_id: string
+          group_number: number
+          id: string
+          path: Json
+          undone: boolean
+          updated_at: string
+          visit_id: string
+          way: string | null
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          from_move_id: string
+          grid_id: string
+          group_number: number
+          id?: string
+          path: Json
+          undone?: boolean
+          updated_at?: string
+          visit_id: string
+          way?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          from_move_id?: string
+          grid_id?: string
+          group_number?: number
+          id?: string
+          path?: Json
+          undone?: boolean
+          updated_at?: string
+          visit_id?: string
+          way?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_plans_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_plans_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_plans_from_move_id_fkey"
+            columns: ["from_move_id"]
+            isOneToOne: false
+            referencedRelation: "grid_moves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_plans_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_plans_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "group_places"
             referencedColumns: ["id"]
           },
         ]
@@ -5406,6 +5545,166 @@ export type Database = {
           },
         ]
       }
+      scene_suggestions: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          doors: Json | null
+          ended_at: string | null
+          ended_by: string | null
+          feet: number | null
+          grid_id: string | null
+          id: string
+          kind: string
+          passed_at: string | null
+          passed_by: string | null
+          path: Json | null
+          player_user_id: string | null
+          rest_length: string | null
+          route_id: string | null
+          to_gm: boolean
+          undone: boolean
+          updated_at: string
+          wait_for: string | null
+          way_by: string | null
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          doors?: Json | null
+          ended_at?: string | null
+          ended_by?: string | null
+          feet?: number | null
+          grid_id?: string | null
+          id?: string
+          kind: string
+          passed_at?: string | null
+          passed_by?: string | null
+          path?: Json | null
+          player_user_id?: string | null
+          rest_length?: string | null
+          route_id?: string | null
+          to_gm?: boolean
+          undone?: boolean
+          updated_at?: string
+          wait_for?: string | null
+          way_by?: string | null
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          doors?: Json | null
+          ended_at?: string | null
+          ended_by?: string | null
+          feet?: number | null
+          grid_id?: string | null
+          id?: string
+          kind?: string
+          passed_at?: string | null
+          passed_by?: string | null
+          path?: Json | null
+          player_user_id?: string | null
+          rest_length?: string | null
+          route_id?: string | null
+          to_gm?: boolean
+          undone?: boolean
+          updated_at?: string
+          wait_for?: string | null
+          way_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_suggestions_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_passed_by_fkey"
+            columns: ["passed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      scene_suggestions_put_away: {
+        Row: {
+          by_gm: boolean
+          by_user_id: string | null
+          campaign_id: string
+          created_at: string
+          id: string
+          suggestion_id: string
+          undone: boolean
+        }
+        Insert: {
+          by_gm: boolean
+          by_user_id?: string | null
+          campaign_id: string
+          created_at?: string
+          id?: string
+          suggestion_id: string
+          undone?: boolean
+        }
+        Update: {
+          by_gm?: boolean
+          by_user_id?: string | null
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          suggestion_id?: string
+          undone?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scene_suggestions_put_away_by_user_id_fkey"
+            columns: ["by_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_put_away_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scene_suggestions_put_away_suggestion_id_fkey"
+            columns: ["suggestion_id"]
+            isOneToOne: false
+            referencedRelation: "scene_suggestions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       scene_votes: {
         Row: {
           called_by: string | null
@@ -6987,6 +7286,123 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      scene_suggestions_now: {
+        Args: { campaign: string }
+        Returns: {
+          actor_id: string
+          doors: Json
+          feet: number
+          grid_id: string
+          group_number: number
+          kind: string
+          mine: boolean
+          passed: boolean
+          path: Json
+          rest_length: string
+          route_id: string
+          said_at: string
+          suggestion_id: string
+          to_gm: boolean
+          wait_for: string
+          way_by: string
+        }[]
+      }
+      pass_on_scene_suggestion: {
+        Args: { suggestion: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          doors: Json | null
+          ended_at: string | null
+          ended_by: string | null
+          feet: number | null
+          grid_id: string | null
+          id: string
+          kind: string
+          passed_at: string | null
+          passed_by: string | null
+          path: Json | null
+          player_user_id: string | null
+          rest_length: string | null
+          route_id: string | null
+          to_gm: boolean
+          undone: boolean
+          updated_at: string
+          wait_for: string | null
+          way_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "scene_suggestions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      put_away_scene_suggestion: {
+        Args: { suggestion: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          doors: Json | null
+          ended_at: string | null
+          ended_by: string | null
+          feet: number | null
+          grid_id: string | null
+          id: string
+          kind: string
+          passed_at: string | null
+          passed_by: string | null
+          path: Json | null
+          player_user_id: string | null
+          rest_length: string | null
+          route_id: string | null
+          to_gm: boolean
+          undone: boolean
+          updated_at: string
+          wait_for: string | null
+          way_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "scene_suggestions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      send_scene_suggestion: {
+        Args: { actor: string; what: Json }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          doors: Json | null
+          ended_at: string | null
+          ended_by: string | null
+          feet: number | null
+          grid_id: string | null
+          id: string
+          kind: string
+          passed_at: string | null
+          passed_by: string | null
+          path: Json | null
+          player_user_id: string | null
+          rest_length: string | null
+          route_id: string | null
+          to_gm: boolean
+          undone: boolean
+          updated_at: string
+          wait_for: string | null
+          way_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "scene_suggestions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       scene_votes_now: {
         Args: { campaign: string }
         Returns: {
@@ -6998,6 +7414,41 @@ export type Database = {
           seconds_left: number
           state: string
           vote_id: string
+        }[]
+      }
+      choose_exploration: {
+        Args: { place: string; way: string }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          over_mark: boolean
+          place_id: string
+          undone: boolean
+          updated_at: string
+          way: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "exploration_choices"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      group_exploration: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          group_number: number
+          way: string
+        }[]
+      }
+      visited_place_names: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          group_number: number
+          place_id: string
+          place_name: string
         }[]
       }
       scene_place_rows: {
@@ -7476,6 +7927,31 @@ export type Database = {
           to: "encounter_answers"
           isOneToOne: true
           isSetofReturn: false
+        }
+      }
+      answer_group_rest: {
+        Args: { answer: string; campaign: string; group_no: number }
+        Returns: {
+          actor_id: string
+          called_at: number | null
+          called_by: string | null
+          campaign_id: string
+          chosen_at: number | null
+          created_at: string
+          id: string
+          next_due: Json | null
+          period_from: number | null
+          pushed_on_at: number | null
+          pushing_at: number | null
+          rested_at: number | null
+          updated_at: string
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "character_rests"
+          isOneToOne: false
+          isSetofReturn: true
         }
       }
       answer_invitation: {
@@ -8092,6 +8568,29 @@ export type Database = {
         }
       }
       close_message: { Args: { message: string }; Returns: number }
+      clear_group_plan: {
+        Args: { campaign: string; party_group: number }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_move_id: string
+          grid_id: string
+          group_number: number
+          id: string
+          path: Json
+          undone: boolean
+          updated_at: string
+          visit_id: string
+          way: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "group_plans"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       clear_turn_action: {
         Args: { actor: string }
         Returns: {
@@ -8833,6 +9332,15 @@ export type Database = {
       give_xp: {
         Args: { campaign: string; gives: Json }
         Returns: string[]
+      }
+      group_plans_now: {
+        Args: { campaign: string }
+        Returns: {
+          grid_id: string
+          group_number: number
+          path: Json
+          way: string
+        }[]
       }
       groups_meeting: {
         Args: { campaign: string }
@@ -10457,6 +10965,35 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_group_plan: {
+        Args: {
+          campaign: string
+          grid: string
+          party_group: number
+          path: Json
+          way?: string
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          from_move_id: string
+          grid_id: string
+          group_number: number
+          id: string
+          path: Json
+          undone: boolean
+          updated_at: string
+          visit_id: string
+          way: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "group_plans"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_knowledge_share: {
         Args: {
           campaign: string
@@ -11287,6 +11824,30 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "sheet_changes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      take_turn: {
+        Args: {
+          by_seconds: number
+          campaign: string
+          days?: Json
+          plans: Json
+          rest?: Json
+          seen_version: number
+        }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          id: string
+          seconds: number
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "campaign_clocks"
           isOneToOne: true
           isSetofReturn: false
         }

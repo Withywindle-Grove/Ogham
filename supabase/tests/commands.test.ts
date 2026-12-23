@@ -326,6 +326,17 @@ beforeAll(async () => {
       const view = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'all' }).select('id').single()).id as string;
       return { campaignId: world.campaignId, gridId: (made.data as { id: string }).id, viewAssetId: view };
     },
+    async freshMarker(drawn = false) {
+      // M10 (#1790): the party on an expedition, set down at 1,1 of a fresh grid, its plan (when asked for) drawn by the GM.
+      await this.party('together');
+      await this.freshPlace();
+      const { campaignId, gridId } = await this.freshLevelGrid();
+      const put = await world.gm.db.rpc('place_party', { campaign: campaignId, party_group: 1, grid: gridId, x: 1, y: 1 });
+      if (put.error) throw put.error;
+      const plan = drawn ? await world.gm.db.rpc('set_group_plan', { campaign: campaignId, party_group: 1, grid: gridId, path: [[2, 1], [3, 1]] }) : null;
+      if (plan?.error) throw plan.error;
+      return { campaignId, gridId };
+    },
     async freshGridReveal() {
       // DM6: a room of a fresh grid revealed to the players by the GM.
       const { campaignId, gridId } = await this.freshLevelGrid();
@@ -803,6 +814,13 @@ beforeAll(async () => {
       const ballot = (player: string, choice: string | null) => ({ vote_id: id, campaign_id: caller.campaignId, player_user_id: player, choice });
       must(await world.admin.from('scene_ballots').insert([ballot(world.playerA.id, 'yay'), ballot(world.playerB.id, null)]).select('id'));
       return { id, campaignId: caller.campaignId };
+    },
+    async freshSceneSuggestion() {
+      // #1661: Player B's own, sent as the app sends it, so it is with the caller.
+      const { caller, other } = await this.freshCaller();
+      const sent = await world.playerB.db.rpc('send_scene_suggestion', { actor: other.id, what: { kind: 'wait', wait: 'dusk' } });
+      if (sent.error) throw sent.error;
+      return { id: (sent.data as { id: string }).id, campaignId: caller.campaignId, caller };
     },
     async freshWeather(rolledBy) {
       const campaignId = await this.freshPlayersCampaign();

@@ -4,13 +4,15 @@
 // each character answers Rest or Push on (or is still waiting); the GM's Next turn applies the answers in the same
 // request as the clock's move (resting counts as rest; Push on and unanswered get the pack's condition, stacked),
 // restarts the countdown and writes one log line. A character who pushed on keeps "Rest due · you pushed on" on their
-// strip until they rest. The pure part (who is in which flow, the marker's words, what Next turn sends) and the two
-// commands (answer, call) live here.
-import { defineCommand, fromError, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+// strip until they rest. The pure part (who is in which flow, the marker's words, what Next turn sends) and the three
+// commands (answer, call, answer for the whole group) live here.
+import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { mayChangeStatus, restStoreChange, toCharacterRest, type CharacterRest, type Condition } from './statusPlay.ts';
+import type { CharacterRef } from '../characters/commands.ts';
 import { dueStep } from './clock.ts';
 import { answerRestSentence, callRestSentence } from './clockLog.ts';
+import { playsAs } from './sceneSuggestions.ts';
 
 /** What a character answered for the rest under way. */
 export type RestAnswer = 'resting' | 'pushing' | 'waiting';
@@ -56,6 +58,8 @@ export interface RestFlow {
   stepsLeft: number;
   /** How many have answered (while open). */
   answered: number;
+  /** Resting is switched off here: only a called rest opens it. */
+  restingOff?: true;
 }
 
 /** Every group's flow: `groups` in play (each with its members), the rest rows, and the mode's rule on the clock. */
@@ -70,21 +74,23 @@ export function restFlows(input: {
   step: number;
   /** The groups that forced the march today and are in camp tonight (camp's Sleep step: "Rest due (forced march)"). */
   forcedGroups?: ReadonlySet<number>;
+  /** Resting is switched off where the party is (`regionAllows`, SB8): nothing falls due; a rest a person calls still opens. */
+  restingOff?: boolean;
 }): RestFlow[] {
   const { rests, startedAt, now, every } = input;
   const step = input.step > 0 ? input.step : every;
   return input.groups.map(({ number, members }) => {
     const rows = members.map((id) => rests.find((r) => r.actorId === id));
     const from = Math.max(startedAt, ...rows.map((r) => r?.periodFrom ?? startedAt));
-    const due = every > 0 && now - from >= every;
+    const due = !input.restingOff && every > 0 && now - from >= every;
     const caller = rows.find((r) => r && r.calledAt !== null && r.calledAt >= from);
     const called = caller ? { at: caller.calledAt!, by: caller.calledBy } : null;
-    const forced = input.forcedGroups?.has(number) ?? false;
+    const forced = !input.restingOff && (input.forcedGroups?.has(number) ?? false);
     const open = due || called !== null || forced;
     const stepsLeft = open ? 0 : Math.max(1, Math.ceil((from + every - now) / step));
     // An answer from before the countdown started (an earlier expedition's, never applied) counts for nothing (#1505).
     const answered = open ? rows.filter((r) => answeredSince(r, from)).length : 0;
-    return { group: number, members: [...members], from, due, called, forced, open, stepsLeft, answered };
+    return { group: number, members: [...members], from, due, called, forced, open, stepsLeft, answered, ...(input.restingOff ? { restingOff: true as const } : {}) };
   });
 }
 
@@ -123,7 +129,7 @@ export function forcedWithoutCamp(
 
 /** The flows with these groups' rest open too (Next day's forced rest without a camp, unanswered). */
 export const withForcedOpen = (flows: readonly RestFlow[], groups: ReadonlySet<number>): RestFlow[] =>
-  groups.size === 0 ? [...flows] : flows.map((f) => (groups.has(f.group) && !f.open ? { ...f, forced: true, open: true, stepsLeft: 0 } : f));
+  groups.size === 0 ? [...flows] : flows.map((f) => (groups.has(f.group) && !f.open && !f.restingOff ? { ...f, forced: true, open: true, stepsLeft: 0 } : f));
 
 /** Whether a character pushed on during this expedition and hasn't rested since. */
 export const pushedOn = (rest: CharacterRest | undefined, startedAt: number): boolean => !!rest && rest.pushedOnAt !== null && rest.pushedOnAt >= startedAt;
@@ -224,7 +230,29 @@ export const callRest = defineCommand({
   run: (db, _user, input) => restRows(db.rpc('call_rest', { actor: input.character.id })),
 });
 
+/** Whose rest one answer is for: a group, and the caller's character (null: the group has none, or the GM answers). */
+export interface GroupRestTarget {
+  campaignId: string;
+  group: number;
+  caller: CharacterRef | null;
+}
+
+/**
+ * Rest or Push on for everyone in the group, in one answer (#1662; docs/specs/scene-build.md, SB11): the caller's player,
+ * or the GM. The database checks that they play the caller of that group now, and that an expedition is open. Each
+ * character's own rest is written, so the log line is the answer's own. Answers the rests it changed.
+ */
+export const answerGroupRest = defineCommand({
+  name: 'rest.answerGroup',
+  describe: answerRestSentence,
+  log: 'verbose',
+  target: (input: { target: GroupRestTarget; answer: 'rest' | 'push' }) => input.target,
+  allowed: (user: CurrentUser, { campaignId, caller }: GroupRestTarget) => isGm(user, campaignId) || playsAs(user, campaignId, caller),
+  wrote: (_input, rests: CharacterRest[]): ChangeTarget | null => (rests[0] ? { table: 'character_rests', id: rests[0].id } : null),
+  run: (db, _user, input) => restRows(db.rpc('answer_group_rest', { campaign: input.target.campaignId, group_no: input.target.group, answer: input.answer })),
+});
+
 /** The rest payload as the database takes it. */
 export const restArg = (rest: RestApply): Json => rest as unknown as Json;
 
-export const REST_COMMANDS = [answerRest, callRest] as const;
+export const REST_COMMANDS = [answerRest, callRest, answerGroupRest] as const;

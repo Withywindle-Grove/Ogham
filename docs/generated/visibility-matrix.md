@@ -36,6 +36,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `events` | read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `expeditions` | members read | the GM starts one | the GM changes one | — |
+| `exploration_choices` | the GM reads | — | an undo by the GM | — |
 | `field_definitions` | members read | GM adds | GM edits | GM deletes unused |
 | `finds_seen` | the character's player and the GM read | — | — | — |
 | `given_levels` | the GM and the character's owner read | — | an undo by the GM | — |
@@ -45,6 +46,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `group_lost` | the GM, and players for their own group while Getting lost is Open | the GM marks it | the GM resolves it | — |
 | `group_place_signals` | the GM, and the group's players | — | — | — |
 | `group_places` | the GM, and players their group's shown place | the GM keeps them | the GM keeps them, again | — |
+| `group_plans` | the GM reads | — | an undo by the GM | — |
 | `hook_send_ends` | the GM, and whoever reads the send | — | — | — |
 | `hook_send_givers` | whoever reads the send | — | — | — |
 | `hook_send_places` | the GM reads | — | — | — |
@@ -89,6 +91,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `requests` | the GM, the requester, and everyone for the party's | a player sends their own, the GM asks | the GM answers, the requester withdraws or enters | — |
 | `rolls` | read, GM-only ones by the GM | members enter their own; GM-only ones the GM | — | — |
 | `scene_ballots` | their own player reads | — | — | — |
+| `scene_suggestions` | their writer, the caller and the GM read | — | an undo by their writer or the caller | — |
+| `scene_suggestions_put_away` | who did and the GM read | — | an undo by who did | — |
 | `scene_votes` | who votes in it and the GM read | — | an undo by the caller | — |
 | `sessions` | members read | the GM starts one | the GM changes one | — |
 | `sheet_changes` | the GM and the character's player | — | an undo by the GM or the change's player | — |

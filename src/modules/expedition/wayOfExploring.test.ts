@@ -1,19 +1,43 @@
 // The way of exploring (spec scene-build, SB1; scn-2, scn-12; #1655): the one reader's order, by pairs of cases that give
 // another answer when the order is wrong. Every place and mode is invented.
 import { describe, expect, it } from 'vitest';
+import { WAY_CASES } from '../../testing/wayOfExploringCases.ts';
 import type { ChainPlace } from './areas.ts';
 import { pointToPoint, readMode } from './modes.ts';
-import { explorationMark, wayOfExploring, wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
+import { explorationMark, wayOfExploring, wayOfMethod, type WayChoice, type WayOfExploring } from './wayOfExploring.ts';
 
 const creep = readMode({ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' } })!;
 const roam = readMode({ id: 'roam', name: 'Roaming', step: { value: 1, unit: 'day' } })!;
 
 const place = (entryId: string, data: Record<string, unknown> = {}): ChainPlace => ({ entryId, name: entryId, data: { type: 'location', ...data } });
 const area = (mode: string | null, data: Record<string, unknown> = {}) => place('mill', { type: 'area', ...(mode ? { mode } : {}), ...data });
-const gm = (...said: [string, WayOfExploring][]) => new Map(said);
-const wayAt = (chain: ChainPlace[], choices?: ReadonlyMap<string, WayOfExploring>, method = roam) => wayOfExploring({ chain, choices, method });
+/** The GM's overrides of a mark, newest first. */
+const gm = (...said: [string, WayOfExploring][]): WayChoice[] => said.map(([entryId, way]) => ({ entryId, way, overMark: true }));
+const wayAt = (chain: ChainPlace[], choices?: readonly WayChoice[], method = roam) => wayOfExploring({ chain, choices, method });
 
 describe('the way of exploring', () => {
+  // Purpose: the app's copy of the order gives the way each case of the shared table says (the database's copy runs the
+  // same table, src/testing/scenarios/exploration.scenario.ts).
+  it.each(WAY_CASES.map((c) => [c.what, c] as const))('%s', (_what, { chain, way }) => {
+    const places = chain.map(({ type = 'location', mark, mode }, i) => place(`p${i}`, { type, ...(mark ? { exploration: mark } : {}), ...(mode ? { mode } : {}) }));
+    const choices = chain.flatMap(({ choice }, i) => (choice ? [{ entryId: `p${i}`, ...choice }] : []));
+    expect(wayAt(places, choices, creep)).toBe(way);
+  });
+
+  // Purpose: the database's answer for the group is taken as it is; where it doesn't say, the method answers.
+  it('takes what the database worked out, else the method', () => {
+    expect(wayOfExploring({ chain: [], known: 'waterborne', method: creep })).toBe('waterborne');
+    expect([null, undefined].map((known) => wayOfExploring({ chain: [], known, method: creep }))).toEqual(['dungeon', 'dungeon']);
+  });
+
+  // Purpose: a choice kept under the id a place had before its pack renamed it still counts; of two, the newest.
+  it("finds a choice under the place's old id, the newest first", () => {
+    const renamed = [{ ...place('cellar'), oldIds: ['vault'] }];
+    expect(wayAt(renamed, gm(['vault', 'waterborne']))).toBe('waterborne');
+    expect(wayAt(renamed, gm(['cellar', 'dungeon'], ['vault', 'waterborne']))).toBe('dungeon');
+    expect(wayAt([place('cellar')], gm(['vault', 'waterborne']))).toBe('wilderness');
+  });
+
   // Purpose: each of the three words a pack may write is read; any other value, or none, is no mark.
   it("reads a place's own mark, and nothing from another value", () => {
     expect((['dungeon', 'wilderness', 'waterborne'] as const).map((exploration) => explorationMark({ exploration }))).toEqual(['dungeon', 'wilderness', 'waterborne']);

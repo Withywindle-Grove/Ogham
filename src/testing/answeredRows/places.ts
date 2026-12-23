@@ -2,16 +2,18 @@
 // answeredRows.ts). A visit (Where now?, Move on) answers the group's visit; a piece made, changed or removed its own
 // row; an eye on a piece the piece's show on that visit (a place's, or a place in town's); Hide all one of the shows it
 // hid; the picture its piece (the one taken off, when it is taken off); the map its place, and its share the map's copy;
-// a rule's switch its switch row; a section's share its share row; a town's list the town's row; the town switches the
-// campaign's row; Open the way the way's row; a magic item's truth the piece's show; an eye on a row of a place's book
-// text the row's record for the group (#1657); Destroy, and a gift to someone outside the party, the record of the
-// units gone (#1659, #1732). Every name is invented (hard rule 2).
+// a rule's switch its switch row (a Region's too, #1663); a way of exploring the choice's row (#1663); a section's share
+// its share row; a town's list the town's row; the town switches the campaign's row; Open the way the way's row; a magic
+// item's truth the piece's show; an eye on a row of a place's book text the row's record for the group (#1657); Destroy,
+// and a gift to someone outside the party, the record of the units gone (#1659, #1732). Every name is invented (hard
+// rule 2).
 import { setKnowledgeShare } from '../../modules/expedition/placeKnowledge.ts';
 import { setPlaceMap, shareMap } from '../../modules/expedition/placeMap.ts';
 import { moveOn, openWay } from '../../modules/expedition/placeMove.ts';
 import { setPlacePicture } from '../../modules/expedition/placePicture.ts';
 import { addPiece, editPiece, hideAllPieces, hidePiece, removePiece, setPlace, showPiece, toPlace } from '../../modules/expedition/placePlay.ts';
-import { setCheckInForce, setRuleEye } from '../../modules/expedition/placeRules.ts';
+import { chooseExploration } from '../../modules/expedition/exploration.ts';
+import { setCheckInForce, setRegionSwitch, setRuleEye } from '../../modules/expedition/placeRules.ts';
 import { destroyTreasure, giveOutside } from '../../modules/expedition/hoardUnits.ts';
 import { showItemTruth } from '../../modules/expedition/itemTruth.ts';
 import { toClock } from '../../modules/expedition/play.ts';
@@ -171,6 +173,8 @@ export const PLACE_ROW_CASES: RowCase[] = [
   }, { table: 'assets' }),
   rowCase("the GM opens a place's rule to the players", setRuleEye, 'gm', (w) => ({ ...packWith(w, { rules: [{ id: 'eel-toll', name: 'The eel toll', text: 'Pay or swim.' }] }), ruleId: 'eel-toll', open: true }), { table: 'place_rule_switches' }),
   rowCase("the GM turns a place's own check off", setCheckInForce, 'gm', (w) => ({ ...packWith(w, { encounterCheck: { name: 'Lock check', every: 2, chance: 1 } }), on: false }), { table: 'place_rule_switches' }),
+  rowCase("the GM turns a place's encounters off", setRegionSwitch, 'gm', (w) => ({ ...packWith(w, {}), which: 'encounters' as const, on: false }), { table: 'place_rule_switches' }),
+  rowCase('the GM chooses how a place is explored', chooseExploration, 'gm', (w) => ({ place: { id: String(placeOf(w, 'place-mill').id), campaignId: w.campaignId }, way: 'waterborne' as const }), { table: 'exploration_choices' }),
   rowCase("the GM shares a section of a place's knowledge", setKnowledgeShare, 'gm', (w) => ({
     ...packWith(w, { gm: { sections: [{ heading: 'The keeper', text: 'Sleeps by day.' }] } }), group: 1, sectionAt: 0, share: true,
   }), { table: 'knowledge_shares' }),

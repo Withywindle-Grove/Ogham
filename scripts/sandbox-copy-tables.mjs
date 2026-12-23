@@ -47,6 +47,8 @@ export const COPY_TABLES = [
   'place_notes',
   'place_pieces',
   'place_rule_switches',
+  // M4 of the Scene build (#1663): the GM's way of exploring for a place.
+  'exploration_choices',
   'group_places',
   'piece_shows',
   'town_piece_shows',
@@ -70,6 +72,8 @@ export const COPY_TABLES = [
   // the squares revealed; after places and assets, which a grid points at.
   'level_grids',
   'grid_moves',
+  // M10 of the Scene build (#1790): each group's plan, after the level, the move and the visit it was drawn from.
+  'group_plans',
   'grid_reveals',
   // HO-2: each group's players' copy of a level, after the grid and the asset it points at.
   'level_grid_views',
@@ -136,6 +140,10 @@ export const SKIP_TABLES = [
   // then read each player's ballot; and a vote without its ballots says nothing.
   'scene_votes',
   'scene_ballots',
+  // M8 part 2 of the Scene build (#1661): suggestions, which end at the party's next move. The copy folds every player
+  // into one account, which may have one at a time and would read every player's.
+  'scene_suggestions',
+  'scene_suggestions_put_away',
 ];
 
 /**

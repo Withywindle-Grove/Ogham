@@ -179,13 +179,14 @@ describe('the stand-in mirrors check', () => {
     expect(problems).toEqual([]);
   });
 
-  // Purpose: all 65 markers are found (39 of #1546, 3 of the review of PR 1629, E1, the six of #1657, the four of #1658,
-  // the four of #1659, the six of #1660, #1732's one and the two of #1728), so the real-stand-in test above is not
-  // passing on fewer; a marker added or taken away changes this count on purpose.
-  it('finds all 65 of the real stand-in\'s markers', () => {
+  // Purpose: all 90 markers are found (39 of #1546, 3 of the review of PR 1629, E1, the six of #1657, the four of #1658,
+  // the four of #1659, the six of #1660, the nine of #1661, the three of #1662, the six of #1663, #1732's one, the two of
+  // #1728 and the seven of #1790), so the real-stand-in test above is not passing on fewer; a marker added or taken away
+  // changes this count on purpose.
+  it('finds all 90 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
     expect(found.filter((m) => m.bad)).toEqual([]);
-    expect(found).toHaveLength(65);
+    expect(found).toHaveLength(90);
   });
 });

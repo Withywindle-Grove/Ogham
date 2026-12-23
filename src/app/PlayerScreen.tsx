@@ -181,7 +181,7 @@ export function PlayerScreen({
   }, [onStore, shared, storeTime, storeRetry]);
   const storedDark = useMemo((): StoredDark | null | undefined => {
     if (!onStore) return undefined;
-    return shared && storeTime ? { scene: storeTime.scene, lights: shared.lights, members: storeTime.members } : null;
+    return shared && storeTime ? { scene: storeTime.scene, lights: shared.lights, members: storeTime.members, exploring: storeTime.exploring } : null;
   }, [onStore, shared, storeTime]);
   // The Player tab's own parts (perf P4, #728): its character's sheet, the campaign's fields and companies, the sheet
   // changes and the Carrying treasure switches, in one read beside the Scene's, while the Player tab (or Magic, whose
