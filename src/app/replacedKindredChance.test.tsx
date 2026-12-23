@@ -90,7 +90,7 @@ async function harkRow(classRef: string) {
 }
 
 describe('a kindred’s chance, and a class that replaces its traits (cs-4)', () => {
-  it.fails('gives such a class its own chance in the party’s figures', async () => {
+  it('gives such a class its own chance in the party’s figures', async () => {
     const { gm, campaign, add } = fen();
     world.signInAs(gm);
     const party = [add('Sedge', 'reed-hand'), add('Dig', 'mire-digger'), add('Lis', 'mire-listener'), add('Gad', 'mire-guide')];
@@ -108,11 +108,11 @@ describe('a kindred’s chance, and a class that replaces its traits (cs-4)', ()
     expect(await harkRow(classRef)).toMatch(/Hark.*(race|kindred).*2-in-8/i);
   });
 
-  it.fails('gives such a class the base chance in the Skills list', async () => {
+  it('gives such a class the base chance in the Skills list', async () => {
     expect(await harkRow('mire-digger')).toMatch(/1-in-8/);
   });
 
-  it.fails('never says a class’s own chance is the kindred’s', async () => {
+  it('never says a class’s own chance is the kindred’s', async () => {
     const row = await harkRow('mire-listener');
     expect(row).toMatch(/2-in-8/);
     expect(row).not.toMatch(/race|kindred/i);
