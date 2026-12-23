@@ -70,24 +70,28 @@ describe('the name of a line made from an item', () => {
     const mark = `scene-2075 hold ${crypto.randomUUID()}`;
     const other = runSqlLater(
       sqlTarget(),
-      `do $$ begin /* ${mark} */ perform private.lock_treasure('${world.campaignId}'); perform pg_sleep(6); delete from public.library_entries where id = '${stick}'; end $$`,
+      // It deletes the item once a session waits for its lock: the send has found the item by then. No clock decides it,
+      // so a slow machine gives the same order; with nobody waiting for 40 s it fails.
+      `do $$ begin /* ${mark} */
+        perform private.lock_treasure('${world.campaignId}');
+        for tries in 1..800 loop
+          if exists (select 1 from pg_locks w where not w.granted and pg_backend_pid() = any (pg_blocking_pids(w.pid))) then
+            delete from public.library_entries where id = '${stick}';
+            return;
+          end if;
+          perform pg_sleep(0.05);
+        end loop;
+        raise exception 'No send waited for the lock.';
+      end $$`,
     );
-    /** Waits until the other session sleeps with the lock and `what` is so of it. */
-    const until = async (what: string) => {
-      for (let tries = 0; ; tries += 1) {
-        const [seen] = JSON.parse(runSql(sqlTarget(), `select ${what} as yes from pg_stat_activity h where h.wait_event = 'PgSleep' and h.query like '%${mark}%'`)) as { yes: boolean }[];
-        if (seen?.yes) return;
-        if (tries > 20) throw new Error(`Never so: ${what}`);
-        // Lets the requests already asked for go out: runSql holds this process while it asks.
-        await new Promise((next) => setTimeout(next, 50));
-      }
-    };
-    await until('true');
-    const asked = run(world.gm, giveFind, send(stick, { name: 'Stick of the drowned' }));
-    // The send has found the item and waits: only then is the item deleted.
-    await until('exists (select 1 from pg_stat_activity w where h.pid = any (pg_blocking_pids(w.pid)))');
+    // A failure of its own is told by the await below, not as an unhandled one while the send is still asked.
+    other.catch(() => undefined);
+    const held = () => runSql(sqlTarget(), `select 1 as yes from pg_stat_activity h join pg_locks l on l.pid = h.pid and l.locktype = 'advisory' and l.granted where h.query like '%${mark}%' and h.pid <> pg_backend_pid()`);
+    for (let tries = 0; (JSON.parse(held()) as unknown[]).length === 0; tries += 1) {
+      if (tries > 20) throw new Error('The other session never held the lock.');
+    }
+    const sent = await run(world.gm, giveFind, send(stick, { name: 'Stick of the drowned' }));
     await other;
-    const sent = await asked;
     expect(sent).toMatchObject({ ok: false, message: "That item isn't in this campaign's setting rules." });
     expect(await wrens()).toEqual([]);
     expect(must(await world.admin.from('events').select('id').eq('campaign_id', world.campaignId).eq('type', 'find.give'))).toEqual([]);
