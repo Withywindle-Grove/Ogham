@@ -9,7 +9,8 @@
 //   Someone else: the name field and the foot are both in view once it is chosen.
 //   97-G28. Every treasure at the place in a box, its hand 44 px or more at the right; the title in the accent; Send all
 //        to party stash the one accent. Something of 999 and long words wrap inside their box.
-//   97-G30. A treasure's own sheet: no title (Francis, 2026-12-22, #1745), its words beside the ✕, Give at the foot.
+//   97-G30. A treasure's own sheet: no title (Francis, 2026-12-22, #1745), its words beside the ✕, Destroy and Give at
+//        the foot.
 //   What was sent: a line under the boxes, with the send's toast over the page.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 // Pictures: test-results/layout-screens/give1672-<frame>-<width>-<scheme>.png, to be set beside the frames.
@@ -208,7 +209,8 @@ for (const size of SIZES) {
         await drawn(page, '97-G28', size.width, scheme);
       });
 
-      // Purpose: 97-G30, a treasure's own sheet without a title: its words and the ✕ share the first row; Give is under.
+      // Purpose: 97-G30, a treasure's own sheet without a title: its words and the ✕ share the first row; Destroy (#1674)
+      // and Give are under.
       test('97-G30: a treasure’s own sheet has no title', async ({ page }) => {
         const list = await openWreck(page, scheme);
         await list.getByRole('button', { name: /^Hooded lantern/ }).click();
@@ -220,7 +222,7 @@ for (const size of SIZES) {
         expect(close.x).toBeGreaterThanOrEqual(words.x + words.width);
         expect(close.y).toBeLessThan(words.y + words.height);
         expect(close.width).toBeGreaterThanOrEqual(44);
-        await expectFoot(page, sheet, ['Give'], phone);
+        await expectFoot(page, sheet, ['Destroy', 'Give'], phone);
         await drawn(page, '97-G30', size.width, scheme);
       });
 

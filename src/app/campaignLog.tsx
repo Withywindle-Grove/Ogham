@@ -45,16 +45,18 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // nothing for any other line. `levelScene`: the level's tile on the Scene, which leaves the clock's own moves out, so
 // Next turn reads nothing for it. `notices`: a player's put-away marks, and the hooks and rumours sent (#1689). `bookRow`: what
 // the eyes of a place's book text read (#1671): a row shown or hidden, an Undo of either, and a character moved to
-// another group (the group's record is carried or put aside).
+// another group (the group's record is carried or put aside). `magicRow`: a magic item's row shown or hidden, or an Undo
+// of it (#1674); the GM's log alone has these lines.
 const TABLE_VERSIONS = {
   xp: PARTY_XP_TABLES,
   level: new Set(LEVEL_TABLES),
   levelScene: new Set(LEVEL_TABLES.filter((table) => table !== 'campaign_clocks')),
   notices: new Set(['player_marks', 'hook_sends', 'calls_seen']),
   bookRow: new Set(['place_row_shows', 'party_group_members']),
+  magicRow: new Set(['magic_row_shows']),
 } as const;
 type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
-const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, bookRow: 0 };
+const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, bookRow: 0, magicRow: 0 };
 const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];
 
 /** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
@@ -152,7 +154,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
-      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, bookRow: v.bookRow + 1 }));
+      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, bookRow: v.bookRow + 1, magicRow: v.magicRow + 1 }));
     };
     const stop = listenAcrossReturns(listen, back);
     return () => {
@@ -185,6 +187,11 @@ export function usePartyXpVersion(): number {
 /** Goes up by one after a log line about a place's shown book rows or a group's members (from any device), or on coming back. */
 export function useBookRowVersion(): number {
   return useHeldWhileHidden(useContext(Context)?.tableVersions.bookRow ?? 0);
+}
+
+/** Goes up by one after a log line about a magic item's shown rows (from any device of the GM's), or on coming back. */
+export function useMagicRowVersion(): number {
+  return useHeldWhileHidden(useContext(Context)?.tableVersions.magicRow ?? 0);
 }
 
 /**
