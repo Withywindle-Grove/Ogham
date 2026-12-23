@@ -2,7 +2,8 @@
 // invented names (Odo, the Heron Mother, a heron lamp). In plain words: the player's device reads the campaign's setting
 // rules, finds the garb their patron still names by its old id, and sends it with the level; the level is taken and the
 // item is on the character. An item this device isn't given (renamed, and not for sale) is left out, and the level is
-// still taken.
+// still taken. The level's preview is written by hand here (its garb line alone), and the pack has no class, so the
+// database doesn't judge the tier: fix-1356-confirm-level-checks.test.ts does.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { levelGarbOf } from '../../src/app/levelUpConfirm.ts';

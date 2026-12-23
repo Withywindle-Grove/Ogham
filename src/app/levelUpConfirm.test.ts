@@ -91,7 +91,7 @@ describe('the garb a level sends (lu-27; #1329)', () => {
 
   // Purpose (#1646, in place of review of #1049 delta 2, nit 1): a tier with an item under the id the patron names and
   // one an Update renamed (its new entry `replaces` the old id) sends both, in the tier's order.
-  it('sends an item by the id the patron names, and one an Update renamed with it', () => {
+  it('sends an item by the id the patron names, and with it one an Update renamed', () => {
     const items = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
     expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle', 'e-cord']);
   });
@@ -101,6 +101,13 @@ describe('the garb a level sends (lu-27; #1329)', () => {
   it('sends the entry of an item an Update renamed, and leaves out one this device can’t find', () => {
     const items = [item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
     expect(levelGarbOf(garbPreview, items)).toEqual(['e-cord']);
+  });
+
+  // Purpose (review of PR 1893, finding 1): for the try after the database refused the garb, only the items under the
+  // ids the patron names are sent, so a rename the database can't settle never costs the level.
+  it('leaves the renamed items out of the second try', () => {
+    const items = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
+    expect(levelGarbOf(garbPreview, items, true)).toEqual(['e-mantle']);
   });
 
   // Purpose (hard rule 5; delta 2, Important 1; #1378): the gain's words name the garb by its patron and tier, not its
