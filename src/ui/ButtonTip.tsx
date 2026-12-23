@@ -17,10 +17,13 @@ interface Box {
   right: number;
 }
 
+/** What the point needs before the tip's edge, in px: half a turned 16 px square (12) and the round corner (8). */
+const POINT_ROOM = 20;
+
 /**
  * Where the pop-up stands: above the button when the tip fits between the screen's top margin and the button, else
  * below it; its left edge at the button's, kept inside the margins; `point` is where its pointer stands from its left
- * edge, aimed at the button's middle.
+ * edge, aimed at the button's middle, or at the tip's own where that middle is past the tip (or on its round corner).
  */
 export function tipPlace({
   button,
@@ -38,8 +41,9 @@ export function tipPlace({
   const above = button.top - gap - tip.height >= margin;
   const top = above ? button.top - gap - tip.height : button.bottom + gap;
   const left = Math.max(margin, Math.min(button.left, view.width - margin - tip.width));
-  // A button wider than the tip (a place's box of words, #1671) is aimed at under the tip's own middle.
-  const point = button.left + Math.min(button.width, tip.width) / 2 - left;
+  const middle = button.left + button.width / 2 - left;
+  // A wide button's middle (a place's box of words, #1671) can be past the tip: then the point stands at the tip's own.
+  const point = button.width > tip.width && middle > tip.width - POINT_ROOM ? tip.width / 2 : middle;
   return { side: above ? 'above' : 'below', top, left, point };
 }
 

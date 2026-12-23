@@ -16,6 +16,7 @@ export const WAITING = {
   'book-rows': 'new section (scene-build, #1671; 97-G1, 97-H2): the labelled CI run draws its four pictures',
   'players-vote': 'new section (scene-build, #1686; 97-P24, 97-P28): the labelled CI run draws its four pictures',
   'notice-tiles': 'new section (scene-build, #1689; 97-P1): the labelled CI run draws its four pictures',
+  'trap-pop-up': 'new section (scene-build, #1697; 97-G70 to 97-G75): the labelled CI run draws its four pictures',
 };
 
 /** The four views each gallery section is drawn in. */

@@ -1,4 +1,5 @@
-/* Phone (under 600px): bottom tabs, icon over the name, fixed to the bottom of the screen. */
+/* A phone, upright or on its side: bottom tabs, icon over the name, fixed to the bottom of the screen (ruled
+   2026-10-24). From 600 px a tablet and a PC draw no tab bar: their tabs are the ≡ drawer's Sections (mpd-1). */
 .section-nav {
   position: fixed;
   left: 0;
@@ -23,6 +24,7 @@
   gap: var(--space-1);
   padding: var(--space-2) var(--space-1);
   border: none;
+  border-radius: 0;
   background: none;
   color: var(--muted);
   font: inherit;
@@ -125,72 +127,4 @@
 /* The quiet count: words, not a coloured dot (06: no badges competing for attention). */
 .section-nav__count {
   font-weight: 400;
-}
-
-/* Tablet portrait: tabs at the top, in the page's flow, icon beside the name. */
-@media (min-width: 600px) {
-  .section-nav {
-    position: static;
-    justify-content: flex-start;
-    /* 8 px between tabs, upright and in the landscape column (plan dec-14 row 1, frame 38-1). */
-    gap: var(--space-2);
-    padding: var(--pad) 0 0;
-    border-top: var(--divider);
-    background: transparent;
-  }
-
-  .section-nav__tab {
-    flex: 0 0 auto;
-    max-width: none;
-    flex-direction: row;
-    gap: var(--space-2);
-    padding: 0 var(--space-4);
-    border-radius: 6px;
-    font-size: var(--text-body);
-  }
-
-  .section-nav__tab[aria-current='page'] {
-    box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
-  }
-}
-
-/* Tablet landscape: the left column, one section per line. */
-@media (min-width: 1024px) {
-  .section-nav {
-    flex-direction: column;
-    border-top: none;
-    padding: 0;
-  }
-
-  .section-nav__tab {
-    justify-content: flex-start;
-    text-align: left;
-    padding: var(--space-2) var(--space-4);
-  }
-}
-
-/* A phone in landscape (wide but short) keeps the bottom tabs (ruled 2026-10-24). */
-@media (min-width: 600px) and (max-width: 1023px) and (max-height: 500px) {
-  .section-nav {
-    position: fixed;
-    justify-content: center;
-    gap: 0;
-    padding: 0 0 env(safe-area-inset-bottom);
-    border-top: 1px solid var(--rule);
-    background: var(--page);
-  }
-
-  .section-nav__tab {
-    flex: 1;
-    max-width: 280px;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-2) var(--space-1);
-    border-radius: 0;
-    font-size: var(--text-meta);
-  }
-
-  .section-nav__tab[aria-current='page'] {
-    box-shadow: inset 0 var(--line-selected) 0 var(--selected-edge);
-  }
 }

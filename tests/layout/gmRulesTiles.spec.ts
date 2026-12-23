@@ -100,8 +100,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       });
 
       // Purpose (rgs-1, rgs-2): the short facts stand under the place's name, before the first heading, at the reading size;
-      // each heading has its eye on its own line, all at one right edge inside the sheet; a tap opens the eye there and
-      // then, and moves nothing.
+      // each heading has its eye on its own line, all at one right edge inside the sheet, read aloud as "Shown to the
+      // players" (a shared section is everyone's, #1924); a tap opens the eye there and then, and moves nothing.
       test('Region: the short facts first, and an eye at each heading', async ({ page }) => {
         await openScene(page);
         const sheet = await openRegion(page);
@@ -116,14 +116,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         const card = await box(sheet);
         const eyes: number[] = [];
         for (const heading of ['Where is this place?', 'What is here?', 'Who is here?']) {
-          const [title, eye] = [await box(sheet.getByRole('heading', { name: heading })), await box(sheet.getByRole('switch', { name: `Shown to the party: ${heading}` }))];
+          const [title, eye] = [await box(sheet.getByRole('heading', { name: heading })), await box(sheet.getByRole('switch', { name: `Shown to the players: ${heading}` }))];
           expect(Math.abs(middle(title) - middle(eye))).toBeLessThanOrEqual(2);
           expect(eye.x).toBeGreaterThanOrEqual(title.x + title.width);
           eyes.push(Math.round(eye.x + eye.width));
         }
         expect(new Set(eyes).size).toBe(1);
         expect(eyes[0]!).toBeLessThanOrEqual(card.x + card.width);
-        const what = sheet.getByRole('switch', { name: 'Shown to the party: What is here?' });
+        const what = sheet.getByRole('switch', { name: 'Shown to the players: What is here?' });
         await expect(what).toHaveAttribute('aria-checked', 'false');
         const before = await box(sheet.getByRole('heading', { name: 'Who is here?' }));
         await what.click();

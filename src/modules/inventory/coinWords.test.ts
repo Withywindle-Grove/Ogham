@@ -2,7 +2,7 @@
 // Invented coins only: crowns, herons, bits.
 import { describe, expect, it } from 'vitest';
 import { coinsOf } from '../characters/startingGear.ts';
-import { amountWords, coinLine, denominationsOf, type Denomination } from './coinWords.ts';
+import { amountWords, coinLine, denominationsOf, priceText, type Denomination } from './coinWords.ts';
 
 const crowns: Denomination = { key: 'cr', label: 'crowns' };
 const herons: Denomination = { key: 'he', label: 'herons' };
@@ -126,6 +126,28 @@ describe('an amount’s words', () => {
     expect(amountWords(herons, Number.NaN)).toBeNull();
     expect(amountWords(herons, Infinity)).toBeNull();
     expect(amountWords(herons, 0)).toBe('0 herons');
+  });
+});
+
+describe('a price as the pack writes it', () => {
+  // Purpose (#571): a price of 1,000 or more prints its thousands with a comma, in each coin it names, as other figures do.
+  it('prints a price’s thousands with a comma', () => {
+    expect(priceText({ gp: 12500 })).toBe('12,500 gp');
+    expect(priceText({ crowns: 1000, bits: 2500 })).toBe('1,000 crowns 2,500 bits');
+  });
+
+  // Purpose: an amount a pack writes that isn't whole is printed as written, never rounded to another price.
+  it('prints an amount that is not whole as written', () => {
+    expect(priceText({ gp: 0.0625 })).toBe('0.0625 gp');
+    expect(priceText({ gp: 1250.0625, sp: 1000 })).toBe('1250.0625 gp 1,000 sp');
+  });
+
+  // Purpose: a price under 1,000 reads as it did, a part that is no number is left out, and no price reads as nothing.
+  it('leaves a smaller price as it is, and says nothing for no price', () => {
+    expect(priceText({ gp: 999, sp: 5 })).toBe('999 gp 5 sp');
+    expect(priceText({ gp: 0, sp: 'five' })).toBe('0 gp');
+    expect(priceText(null)).toBe('');
+    expect(priceText([12500])).toBe('');
   });
 });
 

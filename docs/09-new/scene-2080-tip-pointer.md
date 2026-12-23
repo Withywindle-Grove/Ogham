@@ -1,0 +1,1 @@
+- 2026-12-23 — [ui] The small pop-up beside a button points at the button's middle while that middle is under the pop-up; only past it (a place's box of words, #1671) does it point from its own middle — built so (Claude, #2080): `docs/06` (Pop-up from the button) says "a pointer at the button's middle", and #1671's rule moved it for every button wider than the pop-up
