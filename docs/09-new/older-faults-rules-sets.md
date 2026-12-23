@@ -1,0 +1,1 @@
+- 2026-12-23 — [packs] #1972, technical: a rules set is read like every other entry: its own `byOption` first (top level and each section), then the packs' patches; a patch written on a path inside a `byOption`, or on the `default` beside one, still changes that first — 07 puts a patch after the entry's own `byOption`, and the app laid the rules set's own over the patch

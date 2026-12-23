@@ -16,7 +16,7 @@ import { attachedPacksOf, ruleSourcesOf, type AttachedPacks } from './attachedPa
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { isAllowedKey, partKey, pickKey } from './campaignAllowed.ts';
 import { fieldsFor, fieldsOff, optionGate, withAbilitiesInPlay, type FieldFor } from './optionGate.ts';
-import { resolveRules } from './options.ts';
+import { rulesInPlay } from './rulesSetRead.ts';
 import { applyPatches, patchesInPlay, readPatches, type Patch } from './patches.ts';
 import { ruleGroupsOf, type RuleGroup, type RuleSource } from './ruleGroups.ts';
 import { withClassReach } from './raceReach.ts';
@@ -235,10 +235,20 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
   const ownChoices = (pack: CampaignPack) =>
     Object.fromEntries(Object.entries(pack.optionChoices).filter(([id]) => !isAllowedKey(id) && !stacked.some((e) => e.kind === 'option' && e.packEntryId === id && e.packId === pack.packId)));
   const bottomUp = [...stackOrder(packs)].reverse();
+  // Each rules set from the copy its pack wrote: its own byOption first, then the patches (07; #1972).
+  const rulesBySet = new Map(
+    bottomUp.flatMap((pack) => {
+      const own = { ...choices, ...ownChoices(pack) };
+      return entries
+        .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId)
+        .map((e) => [ownKey(e), titledData(rulesInPlay(e, patches, own), titlesOf.get(pack.packId) ?? {})] as const);
+    }),
+  );
+  const rulesOf = (e: CampaignEntry) => rulesBySet.get(ownKey(e)) ?? {};
   const sets = bottomUp.flatMap((pack) =>
     resolved
       .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e))
-      .map((e) => ({ pack, optionOff: e.optionOff, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
+      .map((e) => ({ pack, optionOff: e.optionOff, rules: rulesOf(e) })),
   );
   // The burden reads every pack's rules set, a copy another pack's rules set of the same id hides in the stack too
   // (FX2-5, #746, item 5): each through its own pack's choices and the patches in play, lowest first, so a higher
@@ -247,7 +257,7 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
   const burdenSets = bottomUp.flatMap((pack) =>
     entries
       .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !e.removed && !keptOut(e))
-      .map((e) => ({ pack, rules: resolveRules(inPlayOf({ ...e, alsoIn: [], preferred: false }).data, { ...choices, ...ownChoices(pack) }) })),
+      .map((e) => ({ pack, rules: rulesOf(e) })),
   );
   const sections = burdenSets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
   const giving = sections.filter((s) => s.section && typeof s.section === 'object');
