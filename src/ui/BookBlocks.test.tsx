@@ -63,7 +63,7 @@ describe('an ability in blocks, in the book format (72-B2)', () => {
       ['It fails.', 'It fails. In a dead calm.'],
     ]);
     expect(words(container.querySelectorAll('ol.book-list li'))).toEqual(['Kneel at the water.', 'Listen for ten breaths.']);
-    expect(container.querySelector('.book-box')?.textContent).toBe('Old sayingThe reed bends first.');
+    expect(container.querySelector('.book-box')?.textContent).toBe('Old sayingThe reed bends before the sunken bell rings.');
     const signs = screen.getByRole('table', { name: 'Reed signs' });
     expect(signs.className).toContain('book-table');
     expect(signs.textContent).toContain('Something without a boat.');
@@ -102,6 +102,14 @@ describe('an ability in blocks, in the book format (72-B2)', () => {
     expect(words(sheet.querySelectorAll('.book-paragraph'))).toEqual(['Lifts a storm lantern against the dark.']);
     expect(within(sheet).getByRole('link', { name: /storm lantern/ })).toBeTruthy();
     expect(sheet.querySelector('.book-subhead, .book-list, .book-table')).toBeNull();
+  });
+
+  // Purpose 3 (review of #750, nit 1): outside the book format, as on the full sheet, a plain text's link is its label.
+  it('shows a link in plain words as its label outside the book format, never its mark', () => {
+    render(<EntryPanel name="Quell the drowned" lead="Lifts a [[item:storm-lantern|storm lantern]] against the dark." headings={[]} onClose={() => undefined} asSheet />);
+    const sheet = screen.getByRole('dialog', { name: 'Quell the drowned' });
+    expect(sheet.textContent).toContain('Lifts a storm lantern against the dark.');
+    expect(sheet.textContent).not.toContain('[[');
   });
 
   // Purpose 5: a table the setting lacks draws nothing, nor a box that held only it.

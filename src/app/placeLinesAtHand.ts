@@ -266,16 +266,26 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
 }
 
 /**
+ * Whether an item's row is its face: the database takes the item's own `name` off the data it sends (private.item_face_data),
+ * and every other item's data keeps it. A row with neither is read as a face, so a doubt hides rather than shows.
+ */
+const isFace = (row: { kind: string; data: Record<string, unknown> }): boolean => row.kind === 'item' && text(row.data.name) === '';
+
+/**
  * The book entry a link mark names (pw-5, the Link in text), as the detail pop-up shows it: a creature, a named
  * character or a thing, found in the pack the link names (`home`, the text's own pack, for a link with no pack); null
- * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…).
+ * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…). Null too for an item
+ * this person's read sends as its face (unidentified or cursed; hard rule 5): the link's words name what the face hides,
+ * so opening it would tell them which thing they hold.
  */
 export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead): BookDetail | null {
   const pack = link.packId || home;
   if (!pack || !link.id) return null;
   const { byRef, lineOf } = bookReader(read, pack);
   const ref = `${link.kind}/${link.id}`;
-  return byRef(ref)?.packId === pack ? (lineOf(ref)?.detail ?? null) : null;
+  const found = byRef(ref);
+  if (found?.packId !== pack || isFace(found)) return null;
+  return lineOf(ref)?.detail ?? null;
 }
 
 /**

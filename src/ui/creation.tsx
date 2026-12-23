@@ -28,6 +28,7 @@ import { MenuItem } from './MoreMenu.tsx';
 import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StackedButton, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { useRefusal } from './refusal.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { nameFromWords } from '../modules/library/namesakes.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
 import type { TableOf } from '../modules/expedition/placeRules.ts';
@@ -1174,7 +1175,7 @@ export function EntryPanel({
           <p className="entry-panel__lead">{closed.note}</p>
         </div>
       )}
-      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{lead}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
+      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{plainLinks(lead)}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
       {description?.map((paragraph, n) => (
         <p key={n} className="entry-panel__lead entry-panel__description">
           {paragraph}

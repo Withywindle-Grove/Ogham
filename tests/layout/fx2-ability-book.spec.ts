@@ -9,7 +9,8 @@
 //   4. The messy case: a 48-letter name, a table of 40 rows with a long last cell, 999 uses with one left: the table
 //      wraps its words and never runs past the pop-up; the name, ✕ and Got it can be reached.
 //   5. The full sheet, which keeps its own form, has the same Uses line, and a picked trait's power has one too.
-//   6. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
+//   6. Not pinned, as the frame draws it, the pop-up has no "Order in At hand" row.
+//   7. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { HERON_CALL, LONG_QUELL, QUELL, REED_SENSE } from '../../src/testing/layoutP1Ability.ts';
@@ -88,6 +89,21 @@ for (const size of SIZES) {
       await expect(lantern).toBeVisible();
       await sound(page);
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-link-${size.name}-${scheme}.png` });
+    });
+
+    test(`72-B2, as the frame draws it: not pinned, so no Order in At hand (${size.name}, ${scheme})`, async ({ page }) => {
+      const pinned = await openAbility(page, 'abilitybook', QUELL, size, scheme);
+      await expect(pinned.getByText('Order in At hand')).toBeVisible();
+      // Unpinned, the trait moves to another list, so its pop-up closes; it is opened again from there.
+      await pinned.getByRole('button', { name: 'Unpin' }).click();
+      await expect(pinned).toHaveCount(0);
+      await page.getByRole('region', { name: 'Abilities and traits' }).getByRole('button', { name: new RegExp(`^${QUELL}`) }).click();
+      const dialog = page.getByRole('dialog', { name: QUELL });
+      await expect(dialog.getByRole('button', { name: 'Pin to top' })).toBeVisible();
+      await expect(dialog.getByText('Order in At hand')).toHaveCount(0);
+      await expect(dialog.locator('.book-line').first()).toHaveText('Uses 1 of 3 left today');
+      await sound(page);
+      await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-unpinned-${size.name}-${scheme}.png` });
     });
 
     test(`72-B2: labelled lines, a numbered list, a box and the setting's table (${size.name}, ${scheme})`, async ({ page }) => {

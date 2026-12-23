@@ -17,6 +17,7 @@
 //   P3-8. A pinned one moves by keyboard too: its hidden slider's arrow keys (the review's finding 2 on #23).
 //   P3-9. Once the stored order arrives the move shown at once gives way to it: when the pins come back to how they
 //         were (an Undo from the log), the old order never shows again (the review's finding 4 on #23).
+//   P3-10. The pop-up of an ability with uses and no words says so in the app's quiet words (review of #750).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useState } from 'react';
@@ -260,6 +261,15 @@ describe('PlayerTraits, the right column’s list (row P3, page 28)', () => {
     expect(screen.getByRole('button', { name: /^Lantern tally, pinned, 999 of 999 left, back each day$/ })).toBeTruthy();
     expect(second!.querySelectorAll('.embers--plain .embers__ember')).toHaveLength(5);
     expect(second!.querySelector('.embers')!.textContent).toBe('');
+  });
+
+  // Purpose P3-10 (review of #750): with no words from the pack, the pop-up says so in the app's quiet words.
+  it('says quietly that the setting doesn’t describe an ability with uses and no words', async () => {
+    traits(figuresOf([{ name: 'Horn charge', uses: 5, refill: 'day', note: '' }]), playOf([]));
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Horn charge/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Horn charge' });
+    expect(within(sheet).getByText("Your setting doesn't describe this ability.").className).toBe('auth__meta');
+    expect(sheet.textContent).toContain('5 of 5 left');
   });
 
   // Purpose P3-8: a pinned one moves by keyboard too, with its hidden slider's arrow keys.

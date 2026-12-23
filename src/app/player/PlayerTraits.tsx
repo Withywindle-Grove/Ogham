@@ -153,7 +153,8 @@ export function PlayerTraits({
   figures: ReturnType<typeof characterFigures>;
   play: CharacterPlay;
   onChanged: () => void;
-  source: (from: 'class' | 'race') => string | null;
+  /** The source line of an ability: the class's or the kindred's pack, and the ability's own page. */
+  source: (from: 'class' | 'race', page: string) => string | null;
   /** The pack the class or the kindred is from: a link or a table its abilities name is looked for there first (72-B2). */
   packOf?: (from: 'class' | 'race') => string | null;
   /** The setting's entries, for a table an ability names by id (pp-9). */
@@ -321,7 +322,9 @@ export function PlayerTraits({
       home={home}
       tableOf={tablesOf(tables, home)}
       name={shown.a.name}
-      lead={shown.a.noteBlocks ?? (shown.a.note || "Your setting doesn't describe this ability.")}
+      lead={shown.a.noteBlocks ?? shown.a.note}
+      // The app's own words, not the book's: quiet, as before.
+      {...(shown.a.noteBlocks || shown.a.note ? {} : { description: [<span key="none" className="auth__meta">{"Your setting doesn't describe this ability."}</span>] })}
       headings={[
         ...(shown.a.roll ? [{ label: 'Roll', content: <AbilityRollWords roll={shown.a.roll} />, lineClass: ABILITY_ROLL_LINE }] : []),
         {
@@ -330,7 +333,7 @@ export function PlayerTraits({
           after: <UseDots name={shown.a.name} uses={shown.a.uses} spent={spentOf(shown.a)} onChange={(spent) => void mark(shown.a.name, spent, shown.a.uses)} />,
         },
       ]}
-      source={ofBook ? [source(ofBook), shown.a.page].filter(Boolean).join(', ') : ''}
+      source={(ofBook && source(ofBook, shown.a.page ?? '')) || ''}
       extra={<PinMoves name={shown.a.name} live={shownOrder} onMove={(from, to) => void move(from, to)} />}
       headAction={<PinStar pinned={pinnedNow(shown.a.name)} onToggle={() => void pin(shown.a.name, !pinnedNow(shown.a.name))} />}
       onClose={() => setOpen(null)}

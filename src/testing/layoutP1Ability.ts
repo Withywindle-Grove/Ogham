@@ -4,7 +4,8 @@
 // kind of block (labelled lines, a numbered list, a box, a table the setting holds); and Heron call, the power of an
 // omen picked from a list, its uses back each rest. `?p1=abilitybookmessy`: Quell named
 // at 48 letters, its table 40 rows long with a wide last row, its uses 999 a day with 998 spent. All invented (hard
-// rule 2). A link to a thing the setting holds (the storm lantern) opens its entry; one to a rule stays its label.
+// rule 2). A link to a thing the setting holds (the storm lantern) opens its entry; one to a rule, or to a thing this
+// player's read lacks (the sunken bell), stays its label.
 
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -56,7 +57,7 @@ export const reedSense = (): Data => ({
       { lead: 'It fails.', text: 'In a dead calm.' },
       { p: 'Bog folk read the reeds as others read a road.' },
       { list: ['Kneel at the water.', 'Listen for ten breaths.'], numbered: true },
-      { box: [{ p: 'The reed bends first.' }], title: 'Old saying' },
+      { box: [{ p: 'The reed bends before the [[item:sunken-bell|sunken bell]] rings.' }], title: 'Old saying' },
       { tableRef: REED_TABLE.id },
       { source: 'After a song of the deep fen.' },
     ],

@@ -70,6 +70,7 @@ import { usePartyXp } from './usePartyXp.ts';
 import { useLastShare } from './useLastShare.ts';
 import { useLevelNotice } from './LevelNotice.tsx';
 import { useXpGivenToast } from './ShareXp.tsx';
+import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 
 type Tab = Exclude<PlayerTab, 'log'>;
@@ -737,9 +738,10 @@ export function PlayerScreen({
   });
   // At hand's weapon figures and what the activity buttons need (moved to player/playerFigures.ts, dec-13 C1).
   const { weaponLine, weaponParts, weaponRolls: weaponRollsOf, actorFacts } = playerFigures({ setting, character, figures, targetLabel: attack.label, damageReason, skills, carried });
-  const sourceOf = (kind: string, ref: string | null) => {
+  const sourceOf = (kind: string, ref: string | null, page: string) => {
     const entry = ref ? entryByRef(setting?.all, kind, ref) : undefined;
-    return entry ? (setting?.packs.find((p) => p.packId === entry.packId)?.shortName ?? null) : null;
+    const pack = entry && setting?.packs.find((p) => p.packId === entry.packId);
+    return pack ? packAndPage(pack.shortName, page, pack.sourceTitles) : null;
   };
   // The head's words (dec-13 C2, ps-3, ps-5): the name, "the" kindred, the title. For race-as-class the kindred is the
   // one the class names (ruled 2026-10-29). The class and level are the level block's (C3). Without a class, the card
@@ -787,7 +789,7 @@ export function PlayerScreen({
     figures,
     play,
     onChanged: () => playChanged(),
-    source: (from: 'class' | 'race') => (from === 'class' ? sourceOf('class', character.classRef) : sourceOf('race', character.raceRef)),
+    source: (from: 'class' | 'race', page: string) => (from === 'class' ? sourceOf('class', character.classRef, page) : sourceOf('race', character.raceRef, page)),
     packOf: (from: 'class' | 'race') => entryByRef(setting?.all, from, from === 'class' ? character.classRef : character.raceRef)?.packId ?? null,
     tables: setting?.all ?? [],
     more: [...traitPowers, ...itemPowers],

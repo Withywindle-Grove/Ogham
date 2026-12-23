@@ -9,6 +9,7 @@
 //   A4. The same ability opened from the full sheet, which keeps its own form, says the same words and Uses line.
 //   A5. An ability without uses, opened from its pinned row, draws the table its setting holds and no Uses line.
 //   A6. A picked trait's power, on the full sheet, says what is left of its uses and when they come back.
+//   A7. A link to a thing this player's read of the setting lacks is its label, with nothing to tap.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,7 +105,7 @@ describe('an ability in book format on the Player tab (72-B2)', () => {
     expect(screen.getByRole('dialog', { name: QUELL })).toBeTruthy();
   });
 
-  // Purpose A5: no uses, no Uses line; the table is the setting's own entry.
+  // Purposes A5 and A7: no uses, no Uses line; the table is the setting's own entry; the link to a thing it lacks is words.
   it('draws the setting’s table and no Uses line for an ability without uses', async () => {
     const user = await openPlayer();
     const list = await screen.findByRole('region', { name: 'Abilities and traits' });
@@ -113,6 +114,9 @@ describe('an ability in book format on the Player tab (72-B2)', () => {
     expect(within(sheet).getByRole('table', { name: 'Reed signs' }).textContent).toContain('Something without a boat.');
     expect(lines(sheet).slice(0, 2)).toEqual(['Range As far as the reeds stand.', 'It fails. In a dead calm.']);
     expect(lines(sheet).filter((l) => l?.startsWith('Uses'))).toEqual([]);
+    // A7: the sunken bell is no entry of this player's read.
+    expect(sheet.textContent).toContain('before the sunken bell rings');
+    expect(within(sheet).queryAllByRole('link')).toEqual([]);
   });
 });
 
