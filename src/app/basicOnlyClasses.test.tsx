@@ -292,10 +292,8 @@ describe('a draft that already holds a hidden class (fxb-4, FX7 d)', () => {
   });
 
   // Purpose: the same when the other pick ends these steps (Pick → Who they are): that pick's Undo brings the held class
-  // back. It fails today: that Undo belongs to the caller (Characters.tsx), which reopens the Class step with nothing
-  // picked (ct-1's `unpick`) and no word of the class held before, so the held class has no row. Marked as failing and
-  // listed as a departure in #669's pr-text; the fix needs Characters.tsx, one of the magic loop's files.
-  it.fails('another pick that ends the steps: its Undo brings the held class back', async () => {
+  // back, picked and flagged as before (#683). That Undo is the caller's (Characters.tsx), not the Class step's own.
+  it('another pick that ends the steps: its Undo brings the held class back', async () => {
     const { me, campaign } = fenWorld();
     const user = openApp();
     await continueKept(user, me, campaign, { method: 'point-buy', klass: { id: 'marsh-chaplain', name: 'Marsh Chaplain' } });
@@ -305,6 +303,42 @@ describe('a draft that already holds a hidden class (fxb-4, FX7 d)', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await screen.findByRole('heading', { name: 'Class' });
     expect(isPicked('Marsh Chaplain')).toBe(true);
+    expect(isPicked('Mothwing Lamplighter')).toBe(false);
+    expect(rowNamed('Marsh Chaplain')?.[1]).toBe(true);
+    expect(rowOf('Marsh Chaplain').textContent).toContain('Not with Point buy');
+    expect(rowOf('Marsh Chaplain').textContent).toContain("Needs the GM's special approval");
+  });
+
+  // Purpose (#683): that Undo puts back the draft as the pick found it, whatever class was held: the Lantern Warden is
+  // picked again and the trade made for it still stands on Adjust scores.
+  it('another pick that ends the steps: its Undo keeps the trades made for the class held before', async () => {
+    const { me, campaign } = fenWorld();
+    const user = openApp();
+    await continueKept(user, me, campaign, { method: 'rolled', typed: { WIT: '13' }, klass: { id: 'lantern-warden', name: 'Lantern Warden' }, trades: [{ kind: 'lower', key: 'WIT' }] });
+    await screen.findByRole('heading', { name: 'Class' });
+    await pick(user, 'Mothwing Lamplighter');
+    await screen.findByRole('heading', { name: 'Who they are' });
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await screen.findByRole('heading', { name: 'Class' });
+    expect(isPicked('Lantern Warden')).toBe(true);
+    await next(user);
+    await screen.findByRole('heading', { name: 'Adjust scores' });
+    expect(screen.getByRole('button', { name: 'Undo the trade WIT −2' })).toBeTruthy();
+  });
+
+  // Purpose (#1392): one tap on Next runs one step's Next: the class step's opens Who they are, which says nothing about
+  // the missing name until its own Next is tapped, and then once.
+  it('the Next that opens Who they are does not run the Next of Who they are', async () => {
+    const { me, campaign } = fenWorld();
+    const user = openApp();
+    await continueKept(user, me, campaign, { method: 'point-buy', klass: { id: 'marsh-chaplain', name: 'Marsh Chaplain' } });
+    await screen.findByRole('heading', { name: 'Class' });
+    const said = () => screen.queryAllByText('Give your character a name.', { selector: '.toast *' }).length;
+    await next(user);
+    await screen.findByRole('heading', { name: 'Who they are' });
+    expect(said()).toBe(0);
+    await next(user);
+    expect(said()).toBe(1);
   });
 
   // Purpose (FX7 d, "Leave as built"): taken off by its Picked ✓, the held class leaves the list with no toast.

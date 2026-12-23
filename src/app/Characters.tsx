@@ -444,7 +444,7 @@ function CreateCharacterSteps({
   const [tableRowOpen, setTableRowOpen] = useState<{ key: string; at: number } | null>(null);
   // Going back into the guided steps from "Who are they?" (Back: the adjustments; Change: the class), with what was chosen.
   const [resumeAt, setResumeAt] = useState<GuidedStep | null>(null);
-  // The Undo of a class Pick that moved on to "Who are they?" (ct-1): the class step again with nothing picked.
+  // The Undo of a first class Pick that moved on to "Who are they?" (ct-1): the class step again with nothing picked.
   const [resumeUnpick, setResumeUnpick] = useState(false);
   // What the setting filled into linked fields last, so a value the player changed is kept (and marked edited).
   const [filledInputs, setFilledInputs] = useState<Record<string, string>>({});
@@ -539,7 +539,7 @@ function CreateCharacterSteps({
     setFieldInputs(fieldInputsFrom(fieldDefs, found.fields));
     if (typeof creation.startingMoney === 'number') setMoney(String(creation.startingMoney));
     setStepPicks({ weaponSkills: weaponSkillsOf(found.weaponSkills), expertise: readExpertise(found.expertise), details: detailsOf(found.fields) });
-    const plan = firstSpellsPlan(klass, found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting), pickedListOf(found.creation));
+    const plan = firstSpellsPlan(klass, found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting, found), pickedListOf(found.creation));
     if (plan) setSpellPicks(picksFromBook(plan, spellBookOf(found.spellBook)));
     setPath('form');
   }
@@ -794,7 +794,7 @@ function CreateCharacterSteps({
             lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'),
             tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'),
             choices: campaignChoices(setting),
-          }, raceAsPlayed(choice.race, choice.klass), patronsFor(setting.all.filter((e) => e.kind === 'patron'), choice.klass.packEntryId).find((o) => o.patron.id === choice.patron?.id)?.patron ?? null, classListOf(setting), list)
+          }, raceAsPlayed(choice.race, choice.klass), patronsFor(setting.all.filter((e) => e.kind === 'patron'), choice.klass.packEntryId).find((o) => o.patron.id === choice.patron?.id)?.patron ?? null, classListOf(setting, { classRef: choice.klass.packEntryId, creation: withSpellList({}, list) }), list)
         : null;
     const expand = (steps: readonly GuideStep[]): string[] => steps.flatMap((s) => (s === 'traits' ? traits.map((t) => `trait:${t.id}`) : [s]));
     // Details (cs-1): optional, always last before the review, when the kindred (as played) has tables or dice for it.
@@ -1965,13 +1965,15 @@ function CreateCharacterSteps({
           setResumeAt(null);
           setResumeUnpick(false);
           setChosen(choice);
-          // The class's Pick moved on (ct-1): say so, with Undo back to the class step, nothing picked.
+          // The class's Pick moved on (ct-1): say so, with Undo back to the class step as that Pick found it: the class
+          // held before is picked again (#683; one its method hides has no other way back), else nothing is.
           if (picked)
             toast({
               text: `${choice.klass.name} picked${choice.special?.some((s) => s.step === 'class') ? ': needs the GM’s special approval' : ''}`,
               onUndo: () => {
+                if (picked.before) setChosen(picked.before);
                 setResumeAt('class');
-                setResumeUnpick(true);
+                setResumeUnpick(!picked.before);
                 setPath('guided');
               },
             });
@@ -2153,8 +2155,9 @@ function CreateCharacterSteps({
         hint={sendFailed ?? check.hint}
         stop={!!sendFailed}
         busy={busy}
-        // Kept as a toast (not the pop-up from Next): in the tests this Next also runs on the class step's Next tap that
-        // opens Who they are, and a pop-up there would take the next tap (the Name field's). Reported for its own ticket.
+        // Still a toast, not the pop-up from Next (page 92 part 2): a class's Pick opens this step at once (ct-1), so a Next
+        // tapped straight after it lands here, and a pop-up would take the tap after that (the Name field's). It is a tap
+        // of its own, not the class step's Next run twice (#1392).
         onNext={() => (check.problem ? toast({ text: check.problem }) : void send())}
       >
         <CharacterFields

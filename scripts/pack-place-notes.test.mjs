@@ -154,6 +154,28 @@ describe('one being written twice', () => {
     expect(beingTwiceNotes(withContents({ statBlockId: 'drowned-acolyte', appearance: 'A hunched figure in a reed cloak' }))).toEqual([]);
   });
 
+  // Purpose: a person and a contents entry that name a required pack's stat block by `statBlockRef` (07, ZS-T9) are noted
+  // as two with `statBlockId` are, the note giving the ref as written; a ref that names the file's own pack is the same
+  // stat block as its plain id, on either side.
+  it('notes a pair that names the stat block by statBlockRef', () => {
+    const look = 'A hunched figure in a reed cloak';
+    const { statBlockId, ...bare } = OSWY;
+    const at = (npc, entry) => beingTwiceNotes(pack([{ ...HALL, contents: [{ appearance: look, ...entry }] }], { npcs: [{ ...bare, ...npc }] }));
+    expect(at({ statBlockRef: 'mill-rules:reed-cutter' }, { statBlockRef: 'mill-rules:reed-cutter' })).toEqual([expect.stringContaining('as contents[0] ("mill-rules:reed-cutter")')]);
+    expect(at({ statBlockId }, { statBlockRef: 'sunken-mill:reed-cutter' })).toHaveLength(1);
+    expect(at({ statBlockRef: 'sunken-mill:reed-cutter' }, { statBlockId })).toHaveLength(1);
+  });
+
+  // Purpose: one id in two packs is two stat blocks: of three entries with the person's look, only the one of the
+  // person's own pack is noted, not another pack's nor the adventure's own of the same id.
+  it("tells two packs' stat blocks with one id apart", () => {
+    const appearance = 'A hunched figure in a reed cloak';
+    const { statBlockId, ...bare } = OSWY;
+    const contents = [{ statBlockRef: 'fen-rules:reed-cutter', appearance }, { statBlockId, appearance }, { statBlockRef: 'mill-rules:reed-cutter', appearance }];
+    const notes = beingTwiceNotes(pack([{ ...HALL, contents }], { npcs: [{ ...bare, statBlockRef: 'mill-rules:reed-cutter' }] }));
+    expect(notes).toEqual([expect.stringContaining('as contents[2] ("mill-rules:reed-cutter")')]);
+  });
+
   // Purpose: a person with no stat block (no npcId, an npc missing, or an npc without one) earns no note.
   it('says nothing of a person with no stat block', () => {
     const entry = { statBlockId: 'reed-cutter', appearance: 'A hunched figure in a reed cloak' };
