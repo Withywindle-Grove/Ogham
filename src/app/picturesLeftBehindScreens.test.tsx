@@ -129,7 +129,8 @@ describe("the Rules library: Pictures left behind, at the import's card's top (B
     const user = await importFile(packFile());
     await user.upload(within(await doneCard()).getByLabelText("Choose The Sunken Mill's .zip"), await zipOf(['wheel-room', 'grain-loft', 'sluice-gate']));
     const panel = await screen.findByRole('dialog', { name: 'Imported: The Sunken Mill' });
-    await within(panel).findByText('1 picture missing: images/cellar.png');
+    await within(panel).findByText('Not in the .zip: images/cellar.png');
+    expect(within(panel).getByText('Map of cellar')).toBeTruthy();
     expect(within(panel).getByText('the-sunken-mill.zip')).toBeTruthy();
     expect(within(panel).getByText('3 maps: Map of wheel-room, Map of grain-loft, Map of sluice-gate.')).toBeTruthy();
     expect(within(panel).getByRole('button', { name: 'Add it' })).toBeTruthy();
@@ -308,7 +309,7 @@ describe("the Update's Undo at the import's card's top (fxl-12, B3)", () => {
   it('IM1b after an Update has the same Undo, no toast after it', async () => {
     const user = await updateFrom(['wheel-room'], await zipOf(['wheel-room', 'grain-loft', 'sluice-gate'], mill(MAPS, { version: '2' })));
     const panel = await screen.findByRole('dialog', { name: 'Updated: The Sunken Mill' });
-    expect(within(panel).getByText('1 picture missing: images/cellar.png')).toBeTruthy();
+    expect(within(panel).getByText('Not in the .zip: images/cellar.png')).toBeTruthy();
     const undo = within(panel).getByRole('button', { name: 'Undo' });
     expect(undo.className).toContain('button-secondary--small');
     expect(undo.parentElement!.className).toContain('sheet-foot--split');
@@ -376,14 +377,15 @@ describe('New campaign: the row under the pack', () => {
     expect(screen.queryByText(/did not come with this file/)).toBeNull();
   });
 
-  // Purpose (SB-3): a .zip of the pack read there keeps its pictures with the pack and takes the row away; a picture it
-  // lacks is left for its place, as a bundle's is on this screen.
+  // Purpose (SB-3): a .zip of the pack read there keeps its pictures with the pack and takes the row away; the pictures
+  // it lacks are counted in the row of those that did not go in (#2015).
   it('a .zip of the pack read there takes the row away', async () => {
     const user = await importThere(packFile());
     await user.upload(within(row()).getByLabelText("Choose The Sunken Mill's .zip"), await zipOf(['wheel-room', 'cellar']));
     await waitFor(() => expect(screen.queryByText(/did not come with this file/)).toBeNull());
     expect(kept()).toEqual(['cellar', 'wheel-room']);
     expect(world.tables.packs.filter((p) => p.name === 'The Sunken Mill')).toHaveLength(1);
+    expect(within(row()).getByText('2 pictures did not go in.')).toBeTruthy();
   });
 
   // Purpose: another pack's .zip is refused in plain words, and the row stays.

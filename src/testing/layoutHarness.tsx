@@ -4375,6 +4375,7 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
+//   &lost=<ids>    the pack pictures with these ids fail to upload while `window.harnessLost` names them (#2015).
 //   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
 //                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
 // With none of them, the database itself, untouched.
@@ -4459,6 +4460,27 @@ function actorsFail(db: typeof world.db) {
   };
 }
 
+/**
+ * `&lost=<id>,<id>` (above): a pack's pictures with these ids don't reach Storage (#2015), answered at once with no
+ * second try, while `window.harnessLost` names them; `hold` there leaves every one on its way.
+ */
+function picturesLost(db: typeof world.db, first: string) {
+  const w = window as unknown as { harnessLost: string };
+  w.harnessLost = first;
+  const from = db.storage.from.bind(db.storage);
+  db.storage.from = (bucket) => {
+    const files = from(bucket);
+    const upload = files.upload.bind(files);
+    return Object.assign(files, {
+      upload: (...sent: Parameters<typeof upload>) => {
+        if (w.harnessLost === 'hold') return new Promise<never>(() => undefined);
+        const lost = w.harnessLost.split(',').includes(sent[0].split('/').pop()!);
+        return lost ? Promise.resolve({ data: null, error: { message: 'Bad Request', status: 400 } }) : upload(...sent);
+      },
+    });
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
@@ -4487,6 +4509,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (params.get('actors') === 'live') actorsFail(db);
+  if (params.get('lost')) picturesLost(db, params.get('lost')!);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);
