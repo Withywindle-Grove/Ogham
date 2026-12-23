@@ -152,10 +152,17 @@ for (const size of SIZES) {
         await tap(page, /^1\. /);
         const who = page.getByRole('dialog', { name: 'Who hears it?' });
         await tap(page, 'End it for the party');
+        // The pointer on the message holds it for as long as the checks take.
+        await page.locator('.toast').hover();
         await expect(who.getByText('Ended', { exact: true })).toBeVisible();
         await expect(who.getByRole('list', { name: 'Who has it already' })).toBeFocused();
         const undo = page.getByRole('button', { name: 'Undo' });
         await expect(undo).toBeInViewport({ ratio: 1 });
+        // The message never stands over the row it speaks of, nor over Tell.
+        await settled(page);
+        const boxes = await Promise.all([page.locator('.toast'), who.getByRole('list', { name: 'Who has it already' }), who.locator('.button-primary')].map((part) => part.boundingBox()));
+        const [toast, told, tell] = boxes.map((box) => ({ top: box!.y, bottom: box!.y + box!.height }));
+        for (const part of [told!, tell!]) expect(toast!.bottom <= part.top || toast!.top >= part.bottom).toBe(true);
         await drawn(page, '97-G44-ended', size.width, scheme);
         await undo.click();
         await expect(who.getByRole('button', { name: 'End it for the party' })).toBeVisible();
@@ -165,6 +172,7 @@ for (const size of SIZES) {
       test('a failed read', async ({ page }) => {
         await open(page, 'unread', scheme);
         await expect(page.getByRole('dialog').getByText(/^Couldn’t read the hooks and rumours/)).toBeVisible();
+        await expect(page.getByText(/^No adventure/)).toHaveCount(0);
         await expect(page.getByRole('dialog').getByRole('button', { name: 'Try again' })).toBeInViewport({ ratio: 1 });
         await drawn(page, '97-G41-unread', size.width, scheme);
       });

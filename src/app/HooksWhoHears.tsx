@@ -152,6 +152,15 @@ export function WhoHears({
     endedBefore.current = endedHere;
     if (document.activeElement === document.body) told.current?.focus({ preventScroll: true });
   }, [endedHere]);
+  // Why an End was refused, said once the read after it is drawn: a hook ended on another device has no End now, and a
+  // pop-up from that button would go with it.
+  const refused = useRef<string | null>(null);
+  useEffect(() => {
+    const why = refused.current;
+    if (busy || why === null) return;
+    refused.current = null;
+    refusal.failed(why);
+  }, [busy, refusal]);
   const initials = circleInitials(read.hearers);
   const name = hearerName(picked, read.hearers);
 
@@ -172,8 +181,7 @@ export function WhoHears({
     if (busy) return;
     setBusy(true);
     const result = await runCommand(registry, db, user, endHook, { send: { id: sendId, campaignId } });
-    if (!result.ok) refusal.failed(result.message);
-    else
+    if (result.ok)
       show({
         text: 'Ended the call to adventure',
         onUndo: () =>
@@ -185,6 +193,7 @@ export function WhoHears({
       });
     // End stays busy until the row reads "Ended": a second tap would only be told that it has ended already.
     await onChanged();
+    if (!result.ok) refused.current = result.message;
     setBusy(false);
   }
 
@@ -192,7 +201,7 @@ export function WhoHears({
     <>
       <div className="hooks-sheet__quote">{subject.words}</div>
       {subject.told.length > 0 && (
-        <ul ref={told} tabIndex={-1} className="hooks-sheet__told" aria-label="Who has it already">
+        <ul ref={told} tabIndex={-1} className="hooks-sheet__told" aria-label="Who has it already" data-toast-above>
           {subject.told.map((t) => {
             const who = hearerName(t.actorId, read.hearers);
             const place = read.places.get(t.id)?.placeName;
@@ -228,7 +237,7 @@ export function WhoHears({
         ))}
       </PersonRows>
       <ActionBar pair>
-        <button type="button" className="button-primary" aria-busy={busy} onClick={() => void tell()}>
+        <button type="button" className="button-primary" aria-busy={busy} data-toast-clear onClick={() => void tell()}>
           <Icon name={subject.icon} size={24} />
           {`Tell ${name}`}
         </button>

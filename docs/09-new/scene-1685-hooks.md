@@ -3,3 +3,4 @@
 - 2026-12-23 — [ui] "Who hears it?" lists who has the hook or the rumour already, with place and day, and a hook's row there has End — built so (Claude, #1685): scn-16 lets the GM end a hook, and no frame draws where; ⚑ for sitting C
 - 2026-12-23 — [ui] A partly true rumour has P, in the colour of T; after a telling there is no toast — built so (Claude, #1685): the frame has only T and F; the wireframe drew a toast, and rule 92-7 (no toast where the row says it) is the one for every sheet
 - 2026-12-23 — [ui] "Edit before sending" is not in the new sheet; the older Calls to adventure keeps it — built so (Claude, #1685): the approved frames have no such button
+- 2026-12-23 — [ui] End has a toast with Undo, although its row reads "Ended" — built so (Claude, #1685): players see at once that the hook ended, so a wrong tap needs an Undo at hand, and #1728 left one for it; an exception to 92-7, ⚑ for sitting C

@@ -170,6 +170,7 @@ describe('the list (97-G41)', () => {
     world.failTable('hook_sends', 'offline');
     show();
     expect(await screen.findByText(/Couldn’t read the hooks and rumours/)).toBeTruthy();
+    expect(screen.queryByText(/^No adventure/)).toBeNull();
     world.failTable('hook_sends', null);
     await tap('Try again');
     expect(await button('The Reed Marches')).toBeTruthy();
@@ -346,7 +347,8 @@ describe("an adventure's hooks (97-G42)", () => {
     expect(world.tables.hook_send_ends).toHaveLength(1);
   });
 
-  // Purpose: an end the database refuses (ended meanwhile on another device) is said in its own words.
+  // Purpose: an end the database refuses (ended meanwhile on another device) is said in its own words, which stay when the
+  // row reads "Ended" and its End has gone.
   it('says why a hook could not be ended', async () => {
     adventures();
     await openHooks();
@@ -357,6 +359,12 @@ describe("an adventure's hooks (97-G42)", () => {
     world.tables.hook_send_ends.push({ id: 'end-elsewhere', campaign_id: campaign, send_id: world.tables.hook_sends[0]!.id, undone: false, created_at: '', updated_at: '' });
     await tap('End it for the party');
     expect(await screen.findByText(/has already ended\. Nothing changed\./)).toBeTruthy();
+    await screen.findByText('Ended');
+    // Any later change of the page makes a pop-up whose button has gone shut itself (ButtonTip).
+    const later = document.body.appendChild(document.createElement('i'));
+    await settle();
+    later.remove();
+    expect(screen.getByText(/has already ended\. Nothing changed\./)).toBeTruthy();
   });
 
   // Purpose: a hook with no words the players can read is refused before it is sent, with where to mend it.
