@@ -139,6 +139,7 @@ import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { breakNight, endNight, putNightAway, startNight } from '../modules/expedition/groupNights.ts';
 import { hitByRule } from '../modules/expedition/ruleHits.ts';
+import { disarmTrap, rearmTrap, springTrap } from '../modules/expedition/trapState.ts';
 import { clearGroupPlan, setGroupPlan } from '../modules/expedition/groupPlans.ts';
 import { sendDoors } from '../modules/expedition/levelDoors.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
@@ -392,6 +393,8 @@ export interface CaseWorld {
   freshNight(where: 'players' | 'gm', open?: boolean): Promise<{ campaignId: string; nightId: string; group: number }>;
   /** A place of the campaign from an attached pack, with a rule of its own open to players (M14, #1911), and group 1. */
   freshPlaceRule(): Promise<{ campaignId: string; group: number; placeId: string; entryId: string; ruleId: string }>;
+  /** A trap of a place of the campaign from an attached pack, armed or already sprung on nobody (M12, #1796). */
+  freshTrap(state: 'armed' | 'sprung'): Promise<{ campaignId: string; placeId: string; rowId: string }>;
   /** A room of a fresh grid revealed to the players (DM6), not hidden. */
   freshGridReveal(): Promise<{ campaignId: string; revealId: string }>;
   /** As freshCaller, with a live 10 by 8 grid in that campaign (DM8, the caller's path). */
@@ -1588,6 +1591,16 @@ export const permissionCases: PermissionCase[] = [
   rule("the GM can say who a place's rule caught", 'gm', hitByRule, async (w) => ({ ...(await w.freshPlaceRule()), people: [{ characterId: w.wren.id, damage: 0 }] }), true),
   rule("a player can't say who a place's rule caught, their own character neither", 'playerA', hitByRule, async (w) => ({ ...(await w.freshPlaceRule()), people: [{ characterId: w.wren.id, damage: 1 }] }), false),
   rule("an outsider can't say who a place's rule caught", 'outsider', hitByRule, async (w) => ({ ...(await w.freshPlaceRule()), people: [{ characterId: w.wren.id, damage: 1 }] }), false),
+  // A trap (M12 of the Scene build, #1796): the GM alone springs, disarms and re-arms it.
+  rule('the GM can spring a trap on somebody', 'gm', springTrap, async (w) => ({ ...(await w.freshTrap('armed')), people: [{ characterId: w.wren.id, damage: 0 }] }), true),
+  rule("a player can't spring a trap, on their own character neither", 'playerA', springTrap, async (w) => ({ ...(await w.freshTrap('armed')), people: [{ characterId: w.wren.id, damage: 1 }] }), false),
+  rule("an outsider can't spring a trap", 'outsider', springTrap, async (w) => ({ ...(await w.freshTrap('armed')), people: [] }), false),
+  rule('the GM can disarm a trap', 'gm', disarmTrap, (w) => w.freshTrap('armed'), true),
+  rule("a player can't disarm a trap", 'playerA', disarmTrap, (w) => w.freshTrap('armed'), false),
+  rule("an outsider can't disarm a trap", 'outsider', disarmTrap, (w) => w.freshTrap('armed'), false),
+  rule('the GM can arm a sprung trap again', 'gm', rearmTrap, (w) => w.freshTrap('sprung'), true),
+  rule("a player can't arm a trap again", 'playerA', rearmTrap, (w) => w.freshTrap('sprung'), false),
+  rule("an outsider can't arm a trap again", 'outsider', rearmTrap, (w) => w.freshTrap('sprung'), false),
   // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the
   // GM for any character (Set for); never another player, never an outsider (sb-2: every player reads every line, and
   // writes only their own).
