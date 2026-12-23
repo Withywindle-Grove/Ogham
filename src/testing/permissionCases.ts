@@ -138,6 +138,7 @@ import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { breakNight, endNight, putNightAway, startNight } from '../modules/expedition/groupNights.ts';
+import { hitByRule } from '../modules/expedition/ruleHits.ts';
 import { clearGroupPlan, setGroupPlan } from '../modules/expedition/groupPlans.ts';
 import { sendDoors } from '../modules/expedition/levelDoors.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
@@ -386,6 +387,8 @@ export interface CaseWorld {
    * no other case reads. Not `open`: the party out, and no night.
    */
   freshNight(where: 'players' | 'gm', open?: boolean): Promise<{ campaignId: string; nightId: string; group: number }>;
+  /** A place of the campaign from an attached pack, with a rule of its own open to players (M14, #1911), and group 1. */
+  freshPlaceRule(): Promise<{ campaignId: string; group: number; placeId: string; entryId: string; ruleId: string }>;
   /** A room of a fresh grid revealed to the players (DM6), not hidden. */
   freshGridReveal(): Promise<{ campaignId: string; revealId: string }>;
   /** As freshCaller, with a live 10 by 8 grid in that campaign (DM8, the caller's path). */
@@ -1577,6 +1580,11 @@ export const permissionCases: PermissionCase[] = [
   }, true),
   rule("a player can't end their group's night", 'playerA', endNight, async (w) => ({ ...(await w.freshNight('players')), clock: await w.clockOf(w.campaignId), results: [] }), false),
   rule("an outsider can't end a group's night", 'outsider', endNight, async (w) => ({ ...(await w.freshNight('players')), clock: await w.clockOf(w.campaignId), results: [] }), false),
+  // "Who slipped?" (M14 of the Scene build, #1911): the GM alone says who a place's rule caught, an open rule's too. The
+  // GM's takes no hit points here: what it does to people is in the shared scenarios.
+  rule("the GM can say who a place's rule caught", 'gm', hitByRule, async (w) => ({ ...(await w.freshPlaceRule()), people: [{ characterId: w.wren.id, damage: 0 }] }), true),
+  rule("a player can't say who a place's rule caught, their own character neither", 'playerA', hitByRule, async (w) => ({ ...(await w.freshPlaceRule()), people: [{ characterId: w.wren.id, damage: 1 }] }), false),
+  rule("an outsider can't say who a place's rule caught", 'outsider', hitByRule, async (w) => ({ ...(await w.freshPlaceRule()), people: [{ characterId: w.wren.id, damage: 1 }] }), false),
   // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the
   // GM for any character (Set for); never another player, never an outsider (sb-2: every player reads every line, and
   // writes only their own).

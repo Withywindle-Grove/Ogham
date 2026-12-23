@@ -225,7 +225,10 @@ export const placeParty = defineCommand({
   },
 });
 
-/** map.reveal: a room's outline, or what is open of the whole level (`openSquares`), as squares, to every player. */
+/**
+ * map.reveal: a room's outline, or what is open of the whole level (`openSquares`), as squares, to every player.
+ * `whole`: the whole level, a found map (#1816): players are told that, and not which squares it leaves out.
+ */
 export const revealGrid = defineCommand({
   name: 'map.reveal',
   // A reveal makes a row (DM-C, #955); Undo marks it undone, the reveal hidden; the database lists it in public.undoable_makings.
@@ -237,7 +240,7 @@ export const revealGrid = defineCommand({
     return by(`revealed ${what} to players`);
   },
   log: 'simple',
-  target: (input: { campaignId: string; gridId: string; label: string; squares: readonly Square[] }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; gridId: string; label: string; squares: readonly Square[]; whole?: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, row: { id: string }) => ({ table: 'grid_reveals', id: row.id }),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
@@ -246,6 +249,7 @@ export const revealGrid = defineCommand({
       grid: input.gridId,
       ...(label ? { label } : {}),
       squares: asJson(input.squares),
+      ...(input.whole ? { whole: true } : {}),
     });
     return error ? fromError(error) : rowId(data);
   },
@@ -300,6 +304,10 @@ export interface PlayersLevel {
   held: boolean;
   /** Each of the reader's groups' own copy (HO-2): the group, its copy (null while held back) and whether it is held. */
   views: { group: number; viewAssetId: string | null; held: boolean }[];
+  /** Shown whole, a found map (#1816): `squares` and `walls` are empty, and nothing says that a part is left out. */
+  found: boolean;
+  /** When the reader last saw new ground here: the copy's link is made again with it. Null with no ground seen. */
+  fresh: string | null;
   squares: Square[];
   walls: GridWall[];
   /** The doors as the map file has them; none that players may not know of. */
@@ -331,6 +339,8 @@ export function readPlayersLevel(data: unknown): PlayersLevel | null {
     viewAssetId: typeof data.view === 'string' ? data.view : null,
     held: data.held === true,
     views: pieces(data.views).map((v) => ({ group: Number(v.group), viewAssetId: typeof v.view === 'string' ? v.view : null, held: v.held === true })),
+    found: data.found === true,
+    fresh: typeof data.fresh === 'string' ? data.fresh : null,
     squares: squaresOf(data.squares),
     walls: pieces(data.walls).map((w) => ({ line: lineOf(w.line), squares: squaresOf(w.squares) })),
     doors: pieces(data.doors).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), closed: d.closed !== false })),
