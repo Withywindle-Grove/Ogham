@@ -4,17 +4,15 @@
 // words, at 375 px and on a tablet (1180 × 820), light and dark, with a long harbour name too (&name=long):
 //   * the GM's band has no Encounter check tile during an expedition (gpp-5, #1385; until then it read "None here"
 //     with "Its own rule.", finding 1, which the players' tile below still checks);
-//   * the card holds no check switch (pp93-1); the Rules sheet reads "No encounters here." with its switch on, then
-//     whose rule it is, the pack's sentence not on the sheet but behind an ⓘ at the line's right, inside the card
-//     (gpp-15), which opens it word for word in gpp-7's pop-up;
-//   * a tap on the switch reads "Encounters as usual here." with the switch off, the ⓘ still there;
+//   * neither the card (pp93-1) nor Region's Rules (#1742) holds the check's switch: it comes back in the Encounter
+//     tile's step 1 (#1680);
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem.
 // And a player's side (G-27 piece B, #190; page 48, 48-2 B), at 375 px, light and dark, with a long name too
 // (`?as=player&placePage=spots&check=quiet`, the party at the harbour, shown): the Encounter check, a line of the time
 // tile there since #902 (la-7), "None here", "Its own rule.", whole, a 44 px tap; its pop-up says whose rule it is.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { regionTile, stepTile } from './gmTiles.ts';
+import { openRegion, stepTile } from './gmTiles.ts';
 import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
@@ -35,38 +33,17 @@ for (const size of [
         test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
         // Purpose (dg-3, dg-17 findings 2 and 4; pp93-1, gpp-5): the GM's band has no Encounter check tile during an
-        // expedition (it left with the facts row, #1385; 93-18C); the card holds no "No encounters here." switch, and
-        // the Rules sheet does, with whose rule it is and the pack's sentence behind an ⓘ that opens it in a pop-up
-        // (gpp-15), and switched off, encounters as usual.
-        test('no band tile, and the Rules sheet says No encounters here, its sentence behind an ⓘ', async ({ page }) => {
+        // expedition (it left with the facts row, #1385; 93-18C); neither the card nor Region's Rules (#1742) holds a
+        // "No encounters here." switch.
+        test('no band tile, and no switch on the card or in Region', async ({ page }) => {
           await openQuiet(page, name);
           await expect(page.getByRole('button', { name: /^Encounter check:/ })).toHaveCount(0);
+          const sheet = await openRegion(page, 'Rules');
+          await expect(sheet.getByText('Falling into the harbour')).toBeVisible();
           await expect(page.getByRole('switch', { name: 'No encounters here.' })).toHaveCount(0);
-          // Rules is the Region tile's (#1669), not the place card's.
-          await (await regionTile(page, 'Rules')).click();
-          const sheet = page.getByRole('dialog', { name: /Rules/ });
-          const toggle = sheet.getByRole('switch', { name: 'No encounters here.' });
-          await expect(toggle).toHaveAttribute('aria-checked', 'true');
-          await expect(sheet.getByText(/^.+’s? own rule\.$/)).toBeVisible();
-          await expect(sheet.getByText(/harbour watch/)).toHaveCount(0);
-          const about = sheet.locator('.place-rules__stand-in').getByRole('button', { name: 'About No encounters here' });
-          await expect(about).toBeVisible();
           await page.screenshot({ path: `test-results/layout-screens/no-encounters-${size.width}-${scheme}${name ? '-long' : ''}.png`, fullPage: true });
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);
-          await about.click();
-          const popUp = page.getByRole('dialog', { name: 'No encounters here', exact: true });
-          await expect(popUp.locator('.place-rules__check-sentence')).toHaveText('The harbour watch keeps the quay quiet.');
-          await page.screenshot({ path: `test-results/layout-screens/no-encounters-sentence-${size.width}-${scheme}${name ? '-long' : ''}.png`, fullPage: true });
-          expect(await layoutProblems(page)).toEqual([]);
-          expect(await accessibilityProblems(page)).toEqual([]);
-          await page.keyboard.press('Escape');
-          await expect(popUp).toHaveCount(0);
-          await toggle.click();
-          await expect(sheet.getByRole('switch', { name: 'Encounters as usual here.' })).toHaveAttribute('aria-checked', 'false');
-          await expect(about).toBeVisible();
-          await page.screenshot({ path: `test-results/layout-screens/no-encounters-off-${size.width}-${scheme}${name ? '-long' : ''}.png`, fullPage: true });
-          expect(await layoutProblems(page)).toEqual([]);
         });
       });
     }

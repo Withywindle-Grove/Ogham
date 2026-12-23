@@ -130,6 +130,18 @@
   box-shadow: var(--shadow-raised);
 }
 
+/* The track as a sheet's tabs (page 97, 97-G68; #1742): round ends, the chosen one filled in the accent. */
+.button-group--tabs,
+.button-group--tabs > * {
+  border-radius: var(--radius-pill);
+}
+
+.button-group.button-group--track.button-group--tabs > [aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+
 /* A track where several can be chosen: a ✓ after each chosen one's words, kept out of its spoken name (its pressed
    state says it); the first line is for an engine that doesn't take the alternative text. */
 .button-group--several > [aria-pressed='true']::after {

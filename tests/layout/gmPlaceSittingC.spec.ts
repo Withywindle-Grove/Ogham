@@ -2,20 +2,20 @@
 // 14:48 UTC; #1416; no mockup: approved from these pictures), in a real browser on the layout page's invented harbour
 // (`?as=gm&placePage=spot|spots`, `&session=running` or none yet; src/testing/layoutHarness.tsx). gpp-9's turn tile
 // across the card is checked in dungeonPlacePage.spec.ts. What it checks, in plain words:
-//   1. gpp-7: on the GM's Rules sheet the place's check sentence stands behind an ⓘ under the check's switch, inside
-//      its card; the ⓘ opens the pack's sentence word for word in a pop-up.
-//   2. gpp-12: during an expedition the band's ⋯ holds Procedure (and Weather or Rest where the setting has them), each
+//   (gpp-7, the check's sentence behind an ⓘ under its switch, left the GM's page with its Rules sheet, #1742; the
+//   switch comes back with #1680.)
+//   1. gpp-12: during an expedition the band's ⋯ holds Procedure (and Weather or Rest where the setting has them), each
 //      a 44 px row with its icon at the left of its words; Procedure opens the place's strip in a pop-up, a step with
 //      words opening them over it.
-//   3. gpp-13: before the first session the Menu bar (on a phone, the band's top line) has no session line, not the
+//   2. gpp-13: before the first session the Menu bar (on a phone, the band's top line) has no session line, not the
 //      campaign's name again; once a session starts, "Session 1." is back.
-//   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
+//   3. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820 and 375 px, light and dark.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { regionTile, stepTile } from './gmTiles.ts';
+import { stepTile } from './gmTiles.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -46,28 +46,7 @@ for (const size of SIZES) {
     test.describe(`the GM place page's sitting C answers (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose 1 (gpp-7).
-      test("gpp-7: the check's sentence behind an ⓘ under its switch on the Rules sheet", async ({ page }) => {
-        await open(page, '/layout.html?as=gm&placePage=spot&session=running');
-        await expect(page.locator('.place-page__name')).toBeVisible();
-        await (await regionTile(page, 'Rules')).click();
-        const sheet = page.getByRole('dialog', { name: 'Rules' });
-        const toggle = sheet.getByRole('switch', { name: 'Encounter check' });
-        await expect(toggle).toBeVisible();
-        const about = sheet.getByRole('button', { name: 'About Encounter check' });
-        await expect(about).toBeVisible();
-        // Under the switch, inside the check's card.
-        expect((await box(about)).y).toBeGreaterThanOrEqual((await box(toggle)).y + (await box(toggle)).height - 1);
-        await expect(sheet.locator('.place-rules__stand-in').getByRole('button', { name: 'About Encounter check' })).toHaveCount(1);
-        await expect(sheet.getByText('Roll d6 for an encounter each time the party rows to a new Location.')).toHaveCount(0);
-        await checked(page, `gpp-7-rules-sheet-${size.name}-${scheme}`);
-        await about.click();
-        const popUp = page.getByRole('dialog', { name: 'Encounter check' });
-        await expect(popUp).toContainText('Roll d6 for an encounter each time the party rows to a new Location.');
-        await checked(page, `gpp-7-check-sentence-${size.name}-${scheme}`);
-      });
-
-      // Purpose 2 (gpp-12).
+      // Purpose 1 (gpp-12).
       test("gpp-12: the band's ⋯ holds Procedure, which opens the place's strip in a pop-up", async ({ page }) => {
         await open(page, '/layout.html?as=gm&placePage=spots&session=running&strip=long');
         await expect(await stepTile(page)).toBeVisible();
@@ -92,7 +71,7 @@ for (const size of SIZES) {
         await expect(page.getByRole('dialog', { name: 'Moor or cast off' })).toContainText('Tie off at the posts');
       });
 
-      // Purpose 3 (gpp-13).
+      // Purpose 2 (gpp-13).
       test('gpp-13: no session line before the first session; it returns once one starts', async ({ page }) => {
         await open(page, '/layout.html?as=gm&placePage=spots');
         await expect(page.getByRole('heading', { name: 'No session yet' })).toBeVisible();

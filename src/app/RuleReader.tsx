@@ -1,0 +1,99 @@
+// The rule reader (scene-build SB17, "Adventure"; pts-5; page 97, frames 97-P12 and 97-G69, approved 2026-12-22; #1742):
+// the parts the packs mark `rulesFor: "adventuring"` (`adventuringChapter`), the source's words and layout whole. The
+// GM's Adventure tile opens it; the players' tile opens the same one (#1691).
+//   - Tablet and PC: the headings at the left, a rule line, the open one's page at the right, its own heading on the ✕'s
+//     line. No title says "Adventure" again (Francis, 2026-12-22); that is the pop-up's spoken name.
+//   - Phone: the sheet from the foot, one step at a time: the headings, then the page with Back.
+//   - With several packs the setting's headings come first; the line under a page says whose it is.
+//   - A section the pack keeps for the GM never reaches a player; the GM reads it with "Only you" (hard rule 5).
+//   - With no part marked it says so; so it does while the rules load, and when they cannot be loaded.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Db } from '../core/supabase.ts';
+import { adventuringChapter } from '../modules/library/gearRules.ts';
+import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
+import { GmMark } from '../ui/GmLine.tsx';
+import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
+import { chapterFor, RuleEntries, sourceWords, type ChapterSetting } from './RuleChapter.tsx';
+import { CREATION_SPLIT, useMedia } from './useWide.ts';
+import './RuleReader.css';
+
+/** Where the sheet comes up from the foot (Dialog's SHEET_PHONE): one step at a time. */
+const ONE_STEP = `not all and ${CREATION_SPLIT}`;
+
+/** The reader on a campaign's own setting rules, which the page has read already, so it opens at once. */
+export function CampaignRuleReader({ db, userId, campaignId, gm, onClose }: { db: Db; userId: string; campaignId: string; gm: boolean; onClose: () => void }) {
+  const [setting, setSetting] = useState<ChapterSetting | null>();
+  const epoch = useRulesEpoch(campaignId);
+  useEffect(() => {
+    let current = true;
+    void loadCampaignSetting(db, userId, campaignId).then((found) => current && setSetting(found));
+    return () => {
+      current = false;
+    };
+  }, [db, userId, campaignId, epoch]);
+  return <RuleReader setting={setting} gm={gm} onClose={onClose} />;
+}
+
+/** `setting` is undefined while it loads, null when it could not be loaded. */
+export function RuleReader({ setting, gm, onClose }: { setting: ChapterSetting | null | undefined; gm: boolean; onClose: () => void }) {
+  const all = useMemo(
+    () => (setting ? chapterFor(adventuringChapter, setting, gm) : []).flatMap((pack) => pack.sections.map((section) => ({ pack, section, key: `${pack.packId}:${section.key}` }))),
+    [setting, gm],
+  );
+  const oneStep = useMedia(ONE_STEP);
+  const [at, setAt] = useState<string | null>(null);
+  const picked = all.find((s) => s.key === at);
+  // Beside the headings a page is always open, the first until one is picked; on a phone the headings come first.
+  const shown = picked ?? (oneStep ? undefined : all[0]);
+  const body = useRef<HTMLDivElement>(null);
+
+  // Another page starts at its top. On a phone the button just tapped goes with its step, so focus goes to the sheet.
+  const turnTo = (key: string | null) => {
+    const card = body.current?.closest<HTMLElement>('[role="dialog"]');
+    setAt(key);
+    if (!card) return;
+    card.scrollTop = 0;
+    if (oneStep) card.focus({ preventScroll: true });
+  };
+  const pageAlone = oneStep && picked !== undefined;
+  const back = pageAlone ? () => turnTo(null) : undefined;
+
+  const heading = shown && (
+    <h2 className="dialog__title dialog__title--large rule-reader__title">
+      {shown.section.title}
+      {shown.section.gmOnly && <GmMark />}
+    </h2>
+  );
+
+  return (
+    <BookFacesScope.Provider value>
+      <SheetScope.Provider value>
+        <Dialog label="Adventure" table firstRow={heading ?? null} onBack={back} onEscape={back} onClose={onClose}>
+          <div ref={body} className="rule-reader">
+            {all.length === 0 && (
+              <p className="rule-reader__none" role="status">
+                {setting === undefined ? 'Loading the rules…' : setting === null ? 'Couldn’t load the rules. Close this and try again.' : 'These setting rules have no adventuring rules yet.'}
+              </p>
+            )}
+            {all.length > 0 && !pageAlone && (
+              <nav className="rule-reader__contents" aria-label="Contents">
+                {all.map(({ key, section }) => (
+                  <button key={key} type="button" className="rule-reader__heading" aria-current={key === shown?.key ? 'true' : undefined} onClick={() => turnTo(key)}>
+                    <span>{section.title}</span>
+                    {section.gmOnly && <GmMark />}
+                  </button>
+                ))}
+              </nav>
+            )}
+            {setting && shown && (
+              <article className="rule-reader__page" aria-label={shown.section.title}>
+                <RuleEntries setting={setting} packId={shown.pack.packId} section={shown.section} />
+                <p className="auth__meta rule-reader__source">{sourceWords(shown.section, shown.pack.name, shown.section.chapter)}</p>
+              </article>
+            )}
+          </div>
+        </Dialog>
+      </SheetScope.Provider>
+    </BookFacesScope.Provider>
+  );
+}

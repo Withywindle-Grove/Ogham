@@ -61,7 +61,8 @@
 // rows, and each shorter order is a sequence of its own). A step the database refuses (an Undo once a line changed
 // since, say) ends its sequence there; its prefix is checked as its own sequence. A fact told on any line of a sequence
 // is that sequence's: the lines of one item share its canaries. The level's garb runs before the expedition starts, the
-// homebrew, the update and the two patches after the side-by-side ones, and the trap last, as it ends the expedition and starts Downtime.
+// homebrew, the update and the two patches after the side-by-side ones, then the trap, as it ends the expedition and
+// starts Downtime, and the plan last, on an expedition of its own.
 //
 // Adding a secret or an action: add one row to ITEM_ACTIONS or STATUS_ACTIONS (its step and its check), or one
 // canary to CANARIES with its told test (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
@@ -850,8 +851,8 @@ beforeAll(async () => {
   const ownBegun = Date.now();
   outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runTrap(started.value));
   seconds.own = (seconds.own + Date.now() - ownBegun) / 1000;
-  // The trap's sequence ends the expedition, and the players' read of plans answers for the running one alone, so the
-  // plan is drawn last, on an expedition of its own.
+  // The trap's sequence moves the party, and a plan stands only for the visit it was drawn on (the GM's read,
+  // group_plans_now), so the plan is drawn last, on an expedition of its own.
   const planned = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
   if (!planned.ok) throw new Error(planned.message);
   await planOnTheMap();

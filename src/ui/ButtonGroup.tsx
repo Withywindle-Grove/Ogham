@@ -78,9 +78,10 @@ export function ButtonGroup({ children, note, className, variant, several, rowsO
   className?: string;
   /**
    * `track` is J2 (pt-38; page 85, 85-J): a choice drawn as a tinted track, the chosen button (`aria-pressed="true"`)
-   * raised out of it, its words in the accent. Without it the group keeps la-4's look.
+   * raised out of it, its words in the accent. `tabs` is the track as a sheet's own first row (page 97, 97-G68, #1742):
+   * round ends, the chosen one filled in the accent. Without it the group keeps la-4's look.
    */
-  variant?: 'track';
+  variant?: 'track' | 'tabs';
   /** A track where several can be chosen: each chosen button takes a ✓ after its words (pt-38). */
   several?: boolean;
   /**
@@ -96,7 +97,7 @@ export function ButtonGroup({ children, note, className, variant, several, rowsO
   evenRows?: boolean;
 }) {
   const [ref, list] = useGroupList();
-  const track = variant === 'track' ? ` button-group--track${several ? ' button-group--several' : ''}` : '';
+  const track = variant ? ` button-group--track${variant === 'tabs' ? ' button-group--tabs' : ''}${several ? ' button-group--several' : ''}` : '';
   const group = (
     <div ref={ref} className={`button-group${track}${rowsOfThree ? ' button-group--threes' : ''}${evenRows ? ' button-group--even' : ''}${list ? ' button-group--list' : ''}${className && !note ? ` ${className}` : ''}`}>
       {children}
