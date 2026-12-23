@@ -17,7 +17,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       test.use({ viewport: { width, height: width === 820 ? 1180 : width === 375 ? 812 : 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       // Purpose: the wide table is under its rule's words, whole, and only its own box ever scrolls sideways.
-      test.fails('Getting lost: the table under the words', async ({ page }) => {
+      test('Getting lost: the table under the words', async ({ page }) => {
         await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
         await page.goto('/layout.html?as=gm&session=running&placePage=spot&map=added&caller=1&check=none&dungeon=1&region=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();

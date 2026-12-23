@@ -81,7 +81,7 @@ describe('the rule reader (97-G69)', () => {
   // Purpose (#1947): a rule whose table the pack names beside its words (`tableId`) shows that table whole under them,
   // whether the words are plain or in blocks, before the book's source line; once, where the words draw it themselves;
   // and a table this reader does not have adds nothing.
-  it.fails('shows the table a rule names, under its words', () => {
+  it('shows the table a rule names, under its words', () => {
     const reeds = { id: 'reeds', name: 'Reeds', die: 'd4', rows: [{ min: 1, max: 3, result: 'Wet' }, { min: 4, max: 4, result: 'Dry' }] };
     const entries = [
       { heading: 'Plain', text: 'Roll for reeds.', tableId: 'reeds' },
