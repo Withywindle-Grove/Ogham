@@ -37,6 +37,13 @@ describe('the end by this device’s clock (1)', () => {
     expect(heldVote(vote({ secondsLeft: 120 }), 3_660_000, first).clock.overAt).toBe(3_780_000);
   });
 
+  // Purpose: a clock set 4 seconds on passes the end early, and the database says that 3 seconds are left: the tile must
+  // not stand at 0:00 and refuse ballots until they are over.
+  it('takes the read when this device passed an end that the database has not', () => {
+    const first = heldVote(vote(), 0, undefined);
+    expect(heldVote(vote({ secondsLeft: 3 }), 181_000, first).clock.overAt).toBe(184_000);
+  });
+
   // Purpose: the result came with this device's own ballot; a read that began before it must not open the vote again.
   it('never takes a result back', () => {
     const ended = held({ result: 'yays' });
@@ -59,9 +66,18 @@ describe('the vote a player sees (2)', () => {
     // The groups are not read yet: an ended vote waits.
     expect(voteFor([own], null, 'brannoch', false)).toBeNull();
   });
-  it('in the GM’s view, that player’s group’s, though he reads every group’s', () => {
+  // Purpose ("everyone reads the result"): moved to group 2 while group 1's vote ran, the voter still has its result, not
+  // an older one of group 2; a new vote takes its place, and one that was undone is no longer followed.
+  it('keeps the vote this device had open once it has a result, wherever their group went', () => {
+    const [voted, older] = [held({ id: 'a', group: 1, result: 'yays' }), held({ id: 'b', group: 2, result: 'nays' })];
+    expect(voteFor([older, voted], members, 'brannoch', false, 'a')).toBe(voted);
+    expect(voteFor([older], members, 'brannoch', false, 'a')).toBe(older);
+    const next = held({ id: 'c', group: 2 });
+    expect(voteFor([voted, next], members, 'brannoch', false, 'a')).toBe(next);
+  });
+  it('in the GM’s view, that player’s group’s, though the GM reads every group’s', () => {
     const [other, own] = [held({ id: 'a', group: 1 }), held({ id: 'b', group: 2, result: 'nays' })];
-    expect(voteFor([other, own], members, 'brannoch', true)).toBe(own);
+    expect(voteFor([other, own], members, 'brannoch', true, 'a')).toBe(own);
     expect(voteFor([other], members, 'brannoch', true)).toBeNull();
   });
 });

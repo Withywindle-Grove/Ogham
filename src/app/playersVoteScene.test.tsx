@@ -321,7 +321,7 @@ describe('the GM (7)', () => {
     expect(await screen.findByRole('dialog', { name: 'Only Sam can vote here' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Got it' }));
     await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
-    expect(await screen.findByRole('dialog', { name: 'Only Sam can call this vote' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Only the caller can call a vote' })).toBeTruthy();
     expect(ballotOf(sam)).toBe('nay');
     expect(world.tables.scene_votes).toHaveLength(1);
   });

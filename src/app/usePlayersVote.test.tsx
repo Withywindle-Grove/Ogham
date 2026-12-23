@@ -5,7 +5,8 @@
 //   2. asked too early (the clocks differ), or with no answer, it reads again a little later and asks again;
 //   3. a tick of the Scene reads the votes again only while one is open, and then a pause shows;
 //   4. a tap shows at once, two taps go one after another and the last stands, and a refused one goes back with its words;
-//   5. a read that fails is tried again.
+//   5. a read that fails is tried again;
+//   6. a character who changes group while the vote runs still has its result.
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -133,7 +134,38 @@ describe('the end (1, 2)', () => {
   });
 });
 
+describe('a character who changes group (6)', () => {
+  // Purpose ("everyone reads the result"; review of #1686): Ash goes to group 2 while the vote runs; the result of the
+  // vote they had a ballot in still comes to them.
+  it('still has the result of the vote they had open', async () => {
+    await called();
+    const { result, rerender } = renderHook((props: { members: Map<string, number> }) => usePlayersVote({ db: world.db, user: as(sam), campaignId: campaign, playerId: sam, characterId: ash, active: true, party: { members: props.members, marchers: [] }, beat: 0 }), { initialProps: { members: new Map<string, number>() } });
+    await pass(0);
+    rerender({ members: new Map([[ash, 2]]) });
+    await pass(0);
+    expect(result.current.vote).not.toBeNull();
+    await pass(180_500);
+    expect(result.current.vote).toBeNull();
+    expect(result.current.result?.title).toBe('The Yays have it!');
+  });
+});
+
 describe('when it reads (3, 5)', () => {
+  // Purpose (review of #1686): tries that failed earlier must not make a later one wait half a minute.
+  it('a read that answers ends the longer waits', async () => {
+    const count = asks((name, nth) => (name === 'scene_votes_now' && (nth <= 3 || nth === 5) ? { data: null, error: { message: 'Failed to fetch' } } : undefined));
+    const { result } = open();
+    // Three fail (2, 4 and 8 seconds of wait); the fourth answers, with no vote.
+    for (const wait of [2_100, 4_100, 8_100]) await pass(wait);
+    expect(count('scene_votes_now')).toBe(4);
+    act(() => result.current.refresh());
+    await pass(0);
+    expect(count('scene_votes_now')).toBe(5);
+    // The fifth failed: two seconds again, not sixteen.
+    await pass(2_100);
+    expect(count('scene_votes_now')).toBe(6);
+  });
+
   // Purpose (the request budget): with no vote open, a tick of the Scene reads no votes; with one open each tick does,
   // and the GM's pause, which writes no line a player hears, shows as a clock that stands.
   it('reads with a tick of the Scene only while a vote is open', async () => {

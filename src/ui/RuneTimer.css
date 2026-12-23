@@ -6,13 +6,14 @@
   align-items: baseline;
   gap: var(--space-2);
   font-family: var(--font-book-text);
-  font-size: var(--text-20);
-  font-weight: var(--weight-book-name);
+  font-size: var(--text-24);
+  font-weight: var(--weight-book-text);
   line-height: var(--line-heading);
 }
 
 .timer-figure__clock {
   font-size: var(--text-30);
+  font-weight: var(--weight-book-name);
   font-variant-numeric: lining-nums tabular-nums;
 }
 

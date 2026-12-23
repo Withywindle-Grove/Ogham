@@ -21,6 +21,8 @@ interface Party {
 interface Answer extends Partial<Party> {
   whose: string;
   votes: readonly HeldVote[];
+  /** The open vote this device last had, so that its result is seen wherever the character's group goes. */
+  followed: string | null;
 }
 
 /**
@@ -60,10 +62,14 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
       if (mine !== ask.read) return;
       if (votes === null) return readLater();
       const at = Date.now();
+      const running = votes.find((v) => v.result === null)?.id;
+      // An open one's own ask for its end counts its tries (below).
+      if (!running) ask.failed = 0;
       setAnswer((last) => {
         const same = last?.whose === whose ? last : null;
         return {
           whose,
+          followed: running ?? same?.followed ?? null,
           votes: votes.map((v) => heldVote(v, at, same?.votes.find((was) => was.id === v.id))),
           ...(readsParty ? { members: members ?? same?.members ?? null, marchers: marchers ?? same?.marchers ?? [] } : {}),
         };
@@ -86,7 +92,7 @@ export function usePlayersVote({ db, user, campaignId, playerId, characterId, ac
   const { vote, group } = useMemo(() => {
     const own = active && answer?.whose === whose ? answer : null;
     const from: Party | null = party ?? (own?.marchers ? { members: own.members ?? null, marchers: own.marchers } : null);
-    return { vote: own ? voteFor(own.votes, from?.members ?? null, characterId, inView) : null, group: from };
+    return { vote: own ? voteFor(own.votes, from?.members ?? null, characterId, inView, own.followed) : null, group: from };
   }, [active, answer, whose, party, characterId, inView]);
   const open = vote && vote.result === null ? vote : null;
 

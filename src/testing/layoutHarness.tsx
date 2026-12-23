@@ -3788,7 +3788,7 @@ if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchPara
   };
 }
 
-// &vote=open|long|mine|over|paused|result (#1686; layoutPlayersVote.ts).
+// &vote=open|long|last|mine|ready|over|paused|result (#1686; layoutPlayersVote.ts).
 const voteFlag = new URLSearchParams(window.location.search).get('vote');
 if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(world, { campaign, sams: wren, flag: voteFlag });
 

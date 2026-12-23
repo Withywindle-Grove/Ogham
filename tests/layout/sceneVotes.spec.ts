@@ -112,6 +112,85 @@ for (const size of [
         await clean(page);
         await tile.getByRole('button', { name: 'Yay' }).click();
         await expect(page.getByText('That vote has ended.')).toBeVisible();
+        await shot(page, 'over-why');
+        await clean(page);
+      });
+
+      // Purpose (97-P25): the last seconds, the player's own answer given: three runes burn, on a phone two.
+      test('the last seconds', async ({ page }) => {
+        await openScene(page, '&vote=last');
+        const tile = await fits(page, 'Briar calls for a decision!');
+        await tile.getByRole('button', { name: 'Yay' }).click();
+        await expect(tile.getByRole('button', { name: 'Yay' })).toHaveAttribute('aria-pressed', 'true');
+        await expect(tile.getByRole('timer')).toHaveText('0:19');
+        await expect(tile.locator('.rune--out')).toHaveCount(phone ? 10 : 21);
+        await shot(page, 'last');
+        await clean(page);
+      });
+
+      // Purpose (SB14's "!"): the vote waits under "!" with its own words, and its Vote goes to the tile on the Scene.
+      test('under the "!"', async ({ page }) => {
+        await openScene(page, '&vote=open');
+        await page.getByRole('button', { name: /^Urgent, / }).click();
+        const urgent = page.getByRole('dialog', { name: 'Urgent' });
+        await expect(urgent.getByText('Briar calls for a decision!')).toBeVisible();
+        await shot(page, 'urgent');
+        await clean(page);
+        await urgent.getByRole('button', { name: 'Vote' }).click();
+        await expect(page.getByRole('region', { name: 'Briar calls for a decision!' })).toBeVisible();
+      });
+
+      // Purpose (Undo over confirm): the caller's tap opens the vote at once, and a toast can take it back.
+      test('the caller calls one, and a second is refused', async ({ page }) => {
+        await openScene(page, '&vote=ready');
+        const callVote = async () => {
+          await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Caller/ }).click();
+          await page.getByRole('group', { name: 'Caller' }).getByRole('button', { name: 'Vote' }).click();
+        };
+        await callVote();
+        await expect(page.getByText('You called a vote')).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Explain your proposition to the party' })).toBeVisible();
+        await shot(page, 'called');
+        await clean(page);
+        await callVote();
+        await expect(page.getByText('A vote is open already.')).toBeVisible();
+        await shot(page, 'open-already');
+        await clean(page);
+      });
+
+      // Purpose (messy data): nobody is the caller yet, and the tap says who names one.
+      test('with no caller', async ({ page }) => {
+        await openScene(page, '');
+        await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Caller/ }).click();
+        await page.getByRole('group', { name: 'Caller' }).getByRole('button', { name: 'Vote' }).click();
+        await expect(page.getByText('Only the caller can call a vote.')).toBeVisible();
+        await shot(page, 'no-caller');
+        await clean(page);
+      });
+
+      // Purpose (hard rule 5; a ballot is secret from the GM too): the GM in a player's view sees the tile with no answer
+      // chosen, and a tap says whose it is.
+      test('in the GM’s view of a player', async ({ page }) => {
+        await page.clock.setFixedTime(new Date('2026-12-23T18:00:00Z'));
+        await page.goto('/layout.html?as=gm&placePage=spot&ways=1&viewScene=1&vote=open');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await openTab(page, 'Players');
+        await page.getByRole('button', { name: 'Open Wren of the Lantern Wardens’ scene' }).click();
+        await expect(page.getByRole('note')).toHaveAttribute('aria-label', /^Sam’s view of /);
+        const tile = await fits(page, 'Briar calls for a decision!');
+        await expect(tile.locator('[aria-pressed="true"]')).toHaveCount(0);
+        await shot(page, 'gm-view');
+        await clean(page);
+        await tile.getByRole('button', { name: 'Yay' }).click();
+        await expect(page.getByRole('dialog', { name: 'Only Sam can vote here' })).toBeVisible();
+        await shot(page, 'gm-view-why');
+        await clean(page);
+        await page.getByRole('button', { name: 'Got it' }).click();
+        await page.getByRole('button', { name: /^Caller:/ }).click();
+        await page.getByRole('group', { name: 'Caller' }).getByRole('button', { name: 'Vote' }).click();
+        await expect(page.getByRole('dialog', { name: 'Only the caller can call a vote' })).toBeVisible();
+        await shot(page, 'gm-view-call');
+        await clean(page);
       });
 
       // Purpose (SB19; 97-P30's look): held by the GM, the word stands before the clock and the players still vote.

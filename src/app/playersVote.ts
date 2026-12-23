@@ -70,19 +70,21 @@ export function heldVote(vote: SceneVoteNow, at: number, last: HeldVote | undefi
   const { secondsLeft } = vote;
   if (vote.result !== null || isPaused(vote)) return { ...vote, clock: { overAt: null, secondsLeft, readAt: at } };
   const read = at + secondsLeft * 1000;
-  const before = last?.endsAt === vote.endsAt ? last.clock.overAt : null;
+  // An end that this device has passed while the database has not is wrong, however near: its clock ran ahead.
+  const before = last?.endsAt === vote.endsAt && last.clock.overAt !== null && last.clock.overAt > at ? last.clock.overAt : null;
   const overAt = before !== null && Math.abs(read - before) < CLOCK_MOVED_MS ? Math.min(read, before) : read;
   return { ...vote, clock: { overAt, secondsLeft, readAt: at } };
 }
 
 /**
  * The vote this player sees, open or ended. They read only the votes they have a ballot in, so an open one is theirs
- * wherever their group is now; an ended one is their group's newest. The GM reads every group's (`all`), so in his view
- * it is the player's group's.
+ * wherever their group is now, and so is its result: `followed` is the open one this device last had. A Scene opened
+ * after the end shows their group's newest. The GM reads every group's (`all`), so in the GM's view it is the player's
+ * group's.
  */
-export function voteFor(votes: readonly HeldVote[], members: GroupOf | null, characterId: string, all: boolean): HeldVote | null {
-  const open = all ? undefined : votes.find((v) => v.result === null);
-  if (open) return open;
+export function voteFor(votes: readonly HeldVote[], members: GroupOf | null, characterId: string, all: boolean, followed: string | null = null): HeldVote | null {
+  const theirs = all ? undefined : (votes.find((v) => v.result === null) ?? votes.find((v) => v.id === followed));
+  if (theirs) return theirs;
   return (members && votes.find((v) => v.group === groupOf(members, characterId))) ?? null;
 }
 

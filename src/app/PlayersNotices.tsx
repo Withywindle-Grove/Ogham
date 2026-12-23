@@ -20,7 +20,7 @@ const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote:
 export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   return (
     <span className={`notice-mark${kind === 'level' ? ' notice-mark--level' : ''}`} aria-hidden="true">
-      <Icon name={MARK[kind]} size={32} />
+      <Icon name={MARK[kind]} size={kind === 'vote' ? 36 : 32} />
     </span>
   );
 }
