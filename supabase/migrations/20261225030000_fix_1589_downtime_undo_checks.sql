@@ -11,18 +11,23 @@
 --   2. A new trigger on public.campaigns: an Undo can't go back into Downtime while an expedition is under way. Undo of a
 --      Start expedition that ended Downtime still works: it marks the expedition undone before it puts the mode back.
 --      Both refuse with the words "That's changed since. Undo the later change first."
---   3. private.revealed_by_downtime, which the read rules of the log and the notes ask: only a Downtime that stands
---      counts, and a check result's lines wait while the result itself is closed. private.event_readable and
---      private.event_revealed follow with no change of their own. In plpgsql, so that it is planned once (#1726).
+--   3. private.revealed_by_downtime, which the read rules of the log and the notes ask: only a Start downtime that stands
+--      counts (private.downtime_since, new), and a check result's lines wait while the result itself is closed.
+--      private.event_readable and private.event_revealed follow with no change of their own. Both in plpgsql, so that each
+--      is planned once (#1726).
 --   4. A new trigger on public.campaigns: an Undo that leaves Downtime closes each secret result which only a Downtime
 --      that no longer stands had opened. What the GM showed by hand, what an earlier Downtime opened, an open check and
 --      a result recorded in Downtime stay as they are.
---   5. private.check_result_rules: that Undo may close a result which is itself undone, so that it doesn't come back open.
+--   5. private.reveal_check_results: an Undo that goes back into Downtime (of a Start expedition, or of End downtime) opens
+--      only what a Start downtime that stands had opened. A check recorded since waits for the next Start downtime
+--      (Francis, 23 Dec 2026: "Keep them closed").
+--   6. private.check_result_rules: that Undo may close a result which is itself undone, so that it doesn't come back open.
 -- It drops, renames and deletes no data, and writes no stored row when it is applied: a result left open by a Downtime
 -- undone before this migration stays open.
 --
 -- builds on: private.expedition_rules from 20261106130000_m8b_0_safe_place_answer.sql
 -- builds on: private.revealed_by_downtime from 20261029180000_m5_reminders.sql
+-- builds on: private.reveal_check_results from 20261126140000_fix_downtime_undone_check.sql
 -- builds on: private.check_result_rules from 20261029200000_m5_check_reveal.sql
 
 -- 1. Undo of End expedition ---------------------------------------------------------------------------------------------
@@ -68,7 +73,7 @@ begin
 end;
 $$;
 
--- 2. An Undo that goes back into Downtime ---------------------------------------------------------------------------------
+-- 2. No Undo into Downtime with an expedition under way ----------------------------------------------------------------------
 
 create function private.refuse_downtime_under_way() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -87,23 +92,16 @@ create trigger refuse_downtime_under_way before update of mode on public.campaig
 
 -- 3. Whether a Downtime has opened a log line ------------------------------------------------------------------------------
 
--- As in 20261029180000_m5_reminders.sql, plus: a check result's own line waits while the result is closed (undone before
--- any Downtime, or closed again), and a Downtime counts only while it stands. An Undo can itself be undone, and so on, so a
+-- Whether the GM has started Downtime since a log line (its seq), by a change that stands. An Undo that goes back into
+-- Downtime is no new Downtime: the one it goes back to counts, or none does. An Undo can itself be undone, and so on, so a
 -- change stands when the chain of Undos on it has an even length (private.event_undone reads two links of it, no more).
-create or replace function private.revealed_by_downtime(campaign uuid, at_seq bigint) returns boolean
+create function private.downtime_since(campaign uuid, at_seq bigint) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if exists (
-    select 1
-    from public.events l
-    join public.check_results r on r.id = l.target_id
-    where l.campaign_id = campaign and l.seq = at_seq and l.target_table = 'check_results' and not r.revealed
-  ) then
-    return false;
-  end if;
   return exists (
     select 1 from public.events d
     where d.campaign_id = campaign and d.seq > at_seq and d.target_table = 'campaigns' and d.after ->> 'mode' = 'downtime'
+      and d.reverts_event_id is null
       and (
         with recursive undos as (
           select u.id from public.events u where u.reverts_event_id = d.id
@@ -112,6 +110,21 @@ begin
         )
         select count(*) % 2 = 0 from undos
       )
+  );
+end;
+$$;
+revoke execute on function private.downtime_since(uuid, bigint) from public, anon, authenticated;
+
+-- As in 20261029180000_m5_reminders.sql, plus: a check result's own line waits while the result is closed (undone before
+-- any Downtime, or closed again), and only a Downtime that stands counts (private.downtime_since).
+create or replace function private.revealed_by_downtime(campaign uuid, at_seq bigint) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  return private.downtime_since(campaign, at_seq) and not exists (
+    select 1
+    from public.events l
+    join public.check_results r on r.id = l.target_id
+    where l.campaign_id = campaign and l.seq = at_seq and l.target_table = 'check_results' and not r.revealed
   );
 end;
 $$;
@@ -133,7 +146,7 @@ begin
   where r.campaign_id = new.id and r.revealed and r.secret and not r.revealed_by_hand
     and made.campaign_id = r.campaign_id and made.target_table = 'check_results' and made.target_id = r.id
     and made.before is null and made.after ->> 'revealed' = 'false'
-    and not private.revealed_by_downtime(r.campaign_id, made.seq);
+    and not private.downtime_since(r.campaign_id, made.seq);
   perform set_config('grimoire.revealing', '', true);
   return null;
 end;
@@ -143,7 +156,30 @@ create trigger unreveal_check_results after update of mode on public.campaigns
   for each row when (old.mode = 'downtime' and new.mode is distinct from old.mode)
   execute function private.unreveal_check_results();
 
--- 5. Closing a result that is itself undone ------------------------------------------------------------------------------------
+-- 5. An Undo that goes back into Downtime --------------------------------------------------------------------------------------
+
+-- As in 20261126140000_fix_downtime_undone_check.sql, plus: an Undo opens only what a Start downtime that stands had opened.
+create or replace function private.reveal_check_results() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  reverting boolean := nullif(current_setting('grimoire.reverting', true), '') is not null;
+begin
+  perform set_config('grimoire.revealing', 'on', true);
+  if reverting then
+    update public.check_results r set revealed = true
+    from public.events made
+    where r.campaign_id = new.id and not r.revealed and not r.undone
+      and made.campaign_id = r.campaign_id and made.target_table = 'check_results' and made.target_id = r.id
+      and made.before is null and private.downtime_since(r.campaign_id, made.seq);
+  else
+    update public.check_results r set revealed = true where r.campaign_id = new.id and not r.revealed and not r.undone;
+  end if;
+  perform set_config('grimoire.revealing', '', true);
+  return null;
+end;
+$$;
+
+-- 6. Closing a result that is itself undone ------------------------------------------------------------------------------------
 
 -- As in 20261029200000_m5_check_reveal.sql, plus: the Undo of Downtime may close an undone result (and nothing else on it).
 create or replace function private.check_result_rules() returns trigger

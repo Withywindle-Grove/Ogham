@@ -20,7 +20,7 @@ import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
-import { eventReadable, hiddenTrap, inGroupThen, noteReadable, revealedByDowntime } from './fakeDb/eventsRead.ts';
+import { downtimeSince, eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
 type Row = Record<string, unknown>;
@@ -741,10 +741,17 @@ export function createFakeDb(): FakeWorld {
     }
     return { data: packId, error: null };
   };
-  // Like private.reveal_check_results: going into Downtime opens the campaign's check results so far, undone ones left out.
-  // mirrors: private.reveal_check_results from 20261126140000_fix_downtime_undone_check.sql
-  const openCheckResults = (campaignId: unknown) => {
-    for (const r of tables.check_results) if (r.campaign_id === campaignId && !r.revealed && !r.undone) r.revealed = true;
+  /** The log line of a check result's recording. */
+  const recordedBy = (result: Row) => tables.events.find((e) => e.target_table === 'check_results' && e.target_id === result.id && !e.before);
+  // Like private.reveal_check_results (#1589): going into Downtime opens the campaign's check results so far, undone ones
+  // left out; an Undo that goes back into it opens only what a Start downtime that stands had opened.
+  // mirrors: private.reveal_check_results from 20261225030000_fix_1589_downtime_undo_checks.sql
+  const openCheckResults = (campaignId: unknown, byUndo = false) => {
+    for (const r of tables.check_results) {
+      if (r.campaign_id !== campaignId || r.revealed || r.undone) continue;
+      const made = byUndo ? recordedBy(r) : undefined;
+      if (!byUndo || (made && downtimeSince(tables.events, made))) r.revealed = true;
+    }
   };
   // Like private.unreveal_check_results (#1589): an Undo that leaves Downtime closes each secret result which was recorded
   // closed, not shown by hand, and has no Downtime since that stands; an undone one too.
@@ -752,8 +759,8 @@ export function createFakeDb(): FakeWorld {
   const closeCheckResults = (campaignId: unknown) => {
     for (const r of tables.check_results) {
       if (r.campaign_id !== campaignId || !r.revealed || r.secret === false || r.revealed_by_hand) continue;
-      const made = tables.events.find((e) => e.target_table === 'check_results' && e.target_id === r.id && !e.before);
-      if ((made?.after as Row | undefined)?.revealed === false && !revealedByDowntime(tables, made!)) r.revealed = false;
+      const made = recordedBy(r);
+      if (made && (made.after as Row).revealed === false && !downtimeSince(tables.events, made)) r.revealed = false;
     }
   };
   const undo = (eventId: string, tag: { type: string; level: string; requestId: string } | null): Result => {
@@ -1140,9 +1147,9 @@ export function createFakeDb(): FakeWorld {
       if (change.target_table === 'expeditions' && row.ended_at === null && row.ended_safe != null) row.ended_safe = null;
       if (['campaign_clocks', 'sessions', 'expeditions', 'reminders', 'check_results', 'marching_orders', 'party_group_members', 'weather_rolls', 'table_pins', 'waiting_encounters', 'encounter_answers', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'purses'].includes(String(change.target_table))) row.version = Number(row.version ?? 1) + 1;
       const modeMoved = change.target_table === 'campaigns' && was.mode !== row.mode;
-      if (modeMoved && row.mode === 'downtime') openCheckResults(row.id);
       log(change.target_table as (typeof LOGGED)[number], was, structuredClone(row), tag, change);
-      // After its own log line is there: the Downtime it takes back counts as undone from here.
+      // After its own log line is there: the change it takes back counts as undone from here.
+      if (modeMoved && row.mode === 'downtime') openCheckResults(row.id, true);
       if (modeMoved && was.mode === 'downtime') closeCheckResults(row.id);
     }
     return { data: cameBack, error: null };

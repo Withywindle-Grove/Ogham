@@ -126,4 +126,24 @@ export const scenarios: Scenario[] = [
       expect(await ctx.stored('campaigns', { id: other }), `back in Downtime (${ctx.side})`).toMatchObject([{ mode: 'downtime' }]);
     },
   },
+  {
+    says: 'an Undo that goes back into Downtime, of a Start expedition or of End downtime, opens no secret check recorded since; it opens at the next Start downtime',
+    mirrors,
+    async run(ctx) {
+      const campaignId = await adventure(ctx);
+      await toDowntime(ctx, campaignId);
+      await ctx.as('gm', startExpedition, { campaignId, mode: 'dungeon' });
+      await check(ctx, campaignId);
+      await undoNewest(ctx, campaignId, 'expeditions');
+      expect(await reads(ctx, 'playerA', campaignId), `once the Start expedition is undone (${ctx.side})`).toEqual(NOTHING);
+
+      await ctx.as('gm', endDowntime, { campaignId });
+      await undoNewest(ctx, campaignId, 'campaigns');
+      expect(await reads(ctx, 'playerA', campaignId), `once End downtime is undone (${ctx.side})`).toEqual(NOTHING);
+
+      await ctx.as('gm', endDowntime, { campaignId });
+      await toDowntime(ctx, campaignId);
+      expect(await reads(ctx, 'playerA', campaignId), `at the next Start downtime (${ctx.side})`).toEqual({ ...NOTHING, results: [LISTEN], lines: 1 });
+    },
+  },
 ];

@@ -12,11 +12,14 @@
 //     opens them again, and a third Undo closes them again.
 //   - Undo of Start downtime leaves open what something else opened: the GM's hand, an earlier Downtime that stands, an
 //     open check, and a result recorded in the Downtime itself.
+//   - Undo of a Start expedition that ended Downtime opens no secret check recorded in that expedition: it waits, with its
+//     lines and notes, for the next Start downtime, and the Undo of that one closes it again.
+//   - Undo of End downtime opens no secret check recorded since, and leaves open what that Downtime had opened.
 //   - A secret check undone before Start downtime stays closed at that Downtime, with its log lines and a note on them.
 //   - A secret check undone before Start downtime and put back after it stays closed until the next Downtime.
 //   - A result opened by a Downtime, undone, and put back after that Downtime was undone comes back closed.
 //   - A result that was open and then undone keeps its log lines for the players, as before.
-//   - The function the log's read rule asks for each line kept for Downtime is planned once (plpgsql).
+//   - The two functions the log's read rule asks for each line kept for Downtime are planned once (plpgsql).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -200,6 +203,40 @@ describe('Undo of Start downtime closes what it opened (row 46)', () => {
   });
 });
 
+describe('an Undo that goes back into Downtime opens nothing new (Francis, 23 Dec 2026: "Keep them closed")', () => {
+  it('Undo of a Start expedition: a check recorded in it stays closed until the next Start downtime, whose own Undo closes it again', async () => {
+    const campaignId = await freshTable();
+    await check(campaignId, 'Before Downtime');
+    await downtime(campaignId);
+    const expedition = await setOut(campaignId);
+    const listen = await check(campaignId, 'Listen at the bell');
+    await noteOn(campaignId, await newestLine(campaignId, 'check_results', listen.id), 'The bell wardens heard them.');
+    const before = { ...NOTHING, results: ['Before Downtime'], resultLines: 1 };
+    expect(await playerReads(campaignId)).toEqual(before);
+
+    await ok(undoLine(campaignId, await newestLine(campaignId, 'expeditions', expedition.id)));
+    expect(await modeOf(campaignId)).toBe('downtime');
+    expect(await playerReads(campaignId)).toEqual(before);
+
+    await backToAdventure(campaignId);
+    await downtime(campaignId);
+    expect(await playerReads(campaignId)).toEqual({ results: ['Before Downtime', 'Listen at the bell'], resultLines: 2, notes: ['The bell wardens heard them.'], noteLines: 1 });
+    await undoMode(campaignId);
+    expect(await playerReads(campaignId)).toEqual(before);
+  });
+
+  it('Undo of End downtime: a check recorded since stays closed, and what that Downtime had opened stays open', async () => {
+    const campaignId = await freshTable();
+    await check(campaignId, 'Before Downtime');
+    await downtime(campaignId);
+    await backToAdventure(campaignId);
+    await check(campaignId, 'Listen at the bell');
+    await undoMode(campaignId);
+    expect(await modeOf(campaignId)).toBe('downtime');
+    expect(await playerReads(campaignId)).toEqual({ ...NOTHING, results: ['Before Downtime'], resultLines: 1 });
+  });
+});
+
 describe('a secret check the GM undid (row 47)', () => {
   it('undone before Start downtime, it stays closed at that Downtime, with its log lines and a note on them', async () => {
     const campaignId = await freshTable();
@@ -250,10 +287,13 @@ describe('a secret check the GM undid (row 47)', () => {
 });
 
 describe('the read rule of the log stays cheap (#1726)', () => {
-  it('private.revealed_by_downtime is planned once (plpgsql)', () => {
-    const [found] = JSON.parse(
-      runSql(sqlTarget(), "select l.lanname as language from pg_proc p join pg_language l on l.oid = p.prolang where p.pronamespace = 'private'::regnamespace and p.proname = 'revealed_by_downtime'"),
-    ) as { language: string }[];
-    expect(found).toEqual({ language: 'plpgsql' });
+  it('private.revealed_by_downtime and private.downtime_since are planned once (plpgsql)', () => {
+    const found = JSON.parse(
+      runSql(sqlTarget(), "select p.proname as name, l.lanname as language from pg_proc p join pg_language l on l.oid = p.prolang where p.pronamespace = 'private'::regnamespace and p.proname in ('revealed_by_downtime', 'downtime_since') order by p.proname"),
+    ) as { name: string; language: string }[];
+    expect(found).toEqual([
+      { name: 'downtime_since', language: 'plpgsql' },
+      { name: 'revealed_by_downtime', language: 'plpgsql' },
+    ]);
   });
 });

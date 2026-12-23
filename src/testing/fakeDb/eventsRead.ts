@@ -7,6 +7,7 @@
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
 // mirrors: private.event_readable from 20261223040000_fix_1726_log_read_cost.sql
 // Its Downtime lines (#1589), caught by src/testing/scenarios/downtimeUndo.scenario.ts:
+// mirrors: private.downtime_since from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.revealed_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
@@ -68,17 +69,20 @@ const changeStands = (events: Row[], id: unknown): boolean => {
 };
 
 /**
- * Like private.revealed_by_downtime (#1589): the campaign has gone into Downtime after the line, by a change that stands;
- * a check result's own line waits while the result itself is closed.
+ * Like private.downtime_since (#1589): the GM has started Downtime after the line, by a change that stands. An Undo that
+ * goes back into Downtime is no new Downtime.
  */
-export function revealedByDowntime(tables: Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean {
-  if (event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && !r.revealed)) return false;
-  return tables.events.some(
+export const downtimeSince = (events: Row[], line: Row): boolean =>
+  events.some(
     (d) =>
-      d.campaign_id === event.campaign_id && Number(d.seq) > Number(event.seq) && d.target_table === 'campaigns' &&
-      (d.after as Row | null)?.mode === 'downtime' && changeStands(tables.events, d.id),
+      d.campaign_id === line.campaign_id && Number(d.seq) > Number(line.seq) && d.target_table === 'campaigns' &&
+      (d.after as Row | null)?.mode === 'downtime' && d.reverts_event_id == null && changeStands(events, d.id),
   );
-}
+
+/** Like private.revealed_by_downtime (#1589): Downtime since the line; a check result's own line waits while the result is closed. */
+const revealedByDowntime = (tables: Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean =>
+  downtimeSince(tables.events, event) &&
+  !(event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && !r.revealed));
 
 /**
  * Like the database (M5 step 6; private.event_revealed): a line kept for Downtime reaches members once the campaign has
