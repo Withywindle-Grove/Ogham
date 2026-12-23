@@ -117,9 +117,27 @@
   min-inline-size: 0;
 }
 
+/* Words in it: their first line level with the ✕'s middle, as a title's is, and no margin under them (#1677). */
+.dialog__first-row > p {
+  margin: 0;
+  padding-block-start: var(--space-2);
+}
+
 /* Tabs in it are taller than the ✕: they keep the card's own edge above them, and the ✕ stands at their middle. */
 .dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs) {
   align-items: center;
+  padding-block-start: var(--pad);
+}
+
+/* Variant "Head row" (page 97, 97-G77; SB25; `Dialog`'s `headRow`): controls in the title's place, on one line with ✕. */
+.dialog__head--row {
+  align-items: center;
+  gap: var(--space-3);
+  margin-inline-end: 0;
+}
+
+/* Its fields are taller than a title, so they keep the card's whole padding over them. */
+.dialog:not(.dialog--preview) > .dialog__head--row {
   padding-block-start: var(--pad);
 }
 

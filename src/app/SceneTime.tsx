@@ -2272,7 +2272,7 @@ export function SceneTime({
   const bandWeather = () =>
     weatherFact(
       weather.view.kind === 'in'
-        ? { kind: 'in', result: weather.view.weather?.result ?? null, line: weather.view.lines[0] ?? null, icon: weatherIconOf(weather.view.weather?.tags ?? [], weather.view.now.tags) }
+        ? { kind: 'in', again: weather.view.again, result: weather.view.weather?.result ?? null, line: weather.view.lines[0] ?? null, icon: weatherIconOf(weather.view.weather?.tags ?? [], weather.view.now.tags) }
         : weather.view.kind === 'due' || weather.view.kind === 'waiting' || weather.view.kind === 'unset'
           ? // A player never gets the weather's table, not even its name (wr-1, S15).
             { kind: 'due', table: gm && weather.view.now.tableId ? (tables.get(weather.view.now.tableId)?.name ?? null) : null }

@@ -671,6 +671,11 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   grid: () => gridId,
   // A players' read asked as the reader themself: what that player reads (c15f).
   as_player: (reader) => reader.id,
+  // The GM's eye on a creature's picture (#1664): the party's group, and an entry of the item pack.
+  party_group: () => 1,
+  pack: () => packId,
+  the_kind: () => 'statBlock',
+  the_entry: () => 'bog-lurker',
 };
 
 /**

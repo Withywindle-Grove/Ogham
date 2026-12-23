@@ -68,6 +68,22 @@ export function successChance(value: unknown, scale: SkillScale): SkillChance | 
   return null;
 }
 
+/**
+ * A chance written "N in M", which succeeds on the low faces of its die (ruled 2026-12-22, #1891: "2-in-6" is a 1 or a
+ * 2): a whole number on a plain die, or the words "2-in-6". Null for any other kind, a percentage included; the caller
+ * has already set aside a skill rolled the target or higher.
+ */
+export function chanceInN(value: unknown, die: unknown): SkillChance | null {
+  const words = typeof value === 'string' ? /^(\d+)\s*-?in-?\s*(\d+)$/i.exec(value.trim()) : null;
+  const hits = words ? Number(words[1]) : value;
+  const sides = words ? Number(words[2]) : plainSides(die);
+  if (typeof hits !== 'number' || sides === null || sides === 100) return null;
+  return Number.isInteger(hits) && hits >= 1 && hits <= sides ? { hits, sides } : null;
+}
+
+/** The low faces that succeed, in words: "1", "1–2". The one writer, so two screens never name different faces (#1891). */
+export const lowFaces = (hits: number) => (hits === 1 ? '1' : `1–${hits}`);
+
 /** Which chance is higher: above 0 when `a` is, below 0 when `b` is, 0 when they're the same. */
 export const compareChance = (a: SkillChance, b: SkillChance) => a.hits * b.sides - b.hits * a.sides;
 

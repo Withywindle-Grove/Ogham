@@ -7,6 +7,7 @@
 //
 // Pure, shared by the app's importer (packFile.ts) and the pack checker (scripts/pack-pf6-pictures.mjs prints `notes`).
 import { packPicturePath } from '../../core/files.ts';
+import { ID } from './entryId.ts';
 import type { PackEntry } from './packFile.ts';
 
 /** One picture a stat block or a person names, as the import keeps it. */
@@ -59,7 +60,9 @@ export function readNamedArt(file: unknown): { art: PackArt[]; notes: string[] }
               ? 'which has no file'
               : !words(image.alt)
                 ? "which has no alt (words for someone who can't see the picture)"
-                : '';
+                : !ID.test(id)
+                  ? "which isn't a valid id (lowercase letters, digits and dashes)"
+                  : '';
       if (problem) notes.push(`${where}: imageId names "${id}", ${problem}; no picture is kept.`);
       else kept.add(id);
     }
@@ -102,12 +105,13 @@ export interface EntryPicture {
 
 /**
  * The picture of a stat block or a person in a pack (PF6's one reader): its path, alt and title, or null when the entry
- * names none the import kept (no `imageId`, or no `imageAlt` because the image was not art the players may see).
+ * names none the import kept (no `imageId`, or no `imageAlt` because the image was not art the players may see). An id that
+ * isn't in the pattern of one (a slash) is none either: the path stays in the pack's folder, as the database checks it.
  */
 export function pictureOf(entry: Pick<PackEntry, 'kind' | 'data'>, packId: string): EntryPicture | null {
   if (!NAMING_KINDS.includes(entry.kind) || !isObject(entry.data)) return null;
   const id = words(entry.data.imageId);
   const alt = words(entry.data.imageAlt);
-  if (!id || !alt) return null;
+  if (!ID.test(id) || !alt) return null;
   return { path: packPicturePath(packId, id), alt, title: words(entry.data.imageTitle) };
 }

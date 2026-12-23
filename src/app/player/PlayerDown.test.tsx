@@ -4,7 +4,7 @@
 //   At the rules' `death.at` the head shows a "Down" ring, first among the rings; it is a status, not a button.
 //   Taking damage down to `death.at` brings the ring at once; healing above it takes the ring away.
 //   With no `death.at` in the rules, 0 hit points shows no Down ring.
-//   With many statuses, Down counts among the rings in view and the "+N": three in view on a phone, four on a tablet.
+//   With many statuses, Down counts among the rings in view and the "+N": four in view, on a phone and on a tablet.
 //   No toast says "Down": the ring does (page 92 part 2).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -92,8 +92,8 @@ describe('Down in the head', () => {
     expect(row.querySelector('.status-ring')).toBe(ring);
     expect(ring.tagName).not.toBe('BUTTON');
     expect(ring.closest('button')).toBeNull();
-    // One or two rings read their name beside the ring: "Down" in words, the skull's ring in the harm tone.
-    expect(ring.textContent).toBe('Down');
+    // gms-1: no words beside a ring; "Down" is the ring's spoken name, the skull's ring in the harm tone.
+    expect(ring.textContent).toBe('');
     expect(ring.querySelector('.status-ring__mark')?.getAttribute('data-tone')).toBe('harm');
     expect(ring.querySelector('.status-ring__track--endless')).not.toBeNull();
     expect(ring.querySelector('.status-ring__arc')).toBeNull();
@@ -130,12 +130,12 @@ describe('Down in the head', () => {
     expect(downRing()).toBeNull();
   });
 
-  it('on a phone with six statuses, Down and two more in view, then "+4"', async () => {
+  it('on a phone with six statuses, Down and three more in view, then "+3"', async () => {
     await openPlayer(table({ current: 0, downAt: 0, statuses: ['Muddy boots', 'Reed-cut', 'Mist-dazed', 'Soaked', 'Watchful', 'Heartened'] }));
     expect(await within(head()).findByRole('img', { name: 'Down' })).toBeTruthy();
-    expect(ringsInView()).toBe(3);
+    expect(ringsInView()).toBe(4);
     expect(head().querySelector('.status-ring')?.getAttribute('aria-label')).toBe('Down');
-    expect(within(head()).getByRole('button', { name: '4 more: see every status' }).textContent).toBe('+4');
+    expect(within(head()).getByRole('button', { name: '3 more: see every status' }).textContent).toBe('+3');
   });
 
   it('on a tablet with six statuses, Down and three more in view, then "+3"', async () => {

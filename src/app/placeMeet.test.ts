@@ -7,7 +7,7 @@
 //   * the card made from the picked pieces has each one's Detail row with its count, and the other side's names.
 import { describe, expect, it, vi } from 'vitest';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
-import { meetablesAt, metCardParts } from './placeMeet.ts';
+import { foesToMeet, meetablesAt, metCardParts } from './placeMeet.ts';
 import type { AtHandPlace, AtHandRead } from './placeLinesAtHand.ts';
 
 // The facts reader names one creature or person a piece; a stat line of "two-blocks" stands for a piece whose facts
@@ -33,6 +33,23 @@ const place: AtHandPlace = { packId: 'pack-reed', entryId: 'the-wreck', data: {}
 
 let n = 0;
 const piece = (kind: PieceKind, statLine = ''): Piece => ({ id: `piece-${++n}`, kind, text: 'Words', shown: false, shownAt: null, gm: { value: '', trigger: '', statLine }, version: 1 });
+
+describe('who a danger box meets (#1671)', () => {
+  // Purpose: a danger box meets each creature it names, with the count the place gives it (a count in dice too); one no
+  // attached pack has is left out, so the encounter never holds a nameless creature.
+  it('gives each creature with its count, and leaves out one no pack has', () => {
+    const [ferryman, crab] = read.entries;
+    const met = foesToMeet([
+      { statBlockId: 'reed-ferryman', count: '3', entry: ferryman! },
+      { statBlockId: 'lost', count: '1', entry: null },
+      { statBlockId: 'mud-crab', count: '1d4', entry: crab! },
+    ]);
+    expect(met.map((m) => [m.name, m.count, m.meet])).toEqual([
+      ['Ferryman', '3', { statBlockId: 'reed-ferryman', count: 3 }],
+      ['Mud crab', '1d4', { statBlockId: 'mud-crab', count: '1d4' }],
+    ]);
+  });
+});
 
 describe('the piece-kind rule', () => {
   it('counts a person and a creature piece, with its count, and nothing else', () => {

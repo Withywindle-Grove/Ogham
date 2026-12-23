@@ -66,6 +66,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `library_entry_secrets` | owner or the campaign's GM read | — | the homebrew's GM changes | — |
 | `locations` | members read | — | — | — |
 | `logged_commands` | everyone signed in reads | — | — | — |
+| `magic_items` | the GM reads | — | — | — |
+| `magic_row_shows` | the GM reads | — | an undo by the GM | — |
 | `marching_orders` | members read | — | members change it, as the rules allow | — |
 | `members` | members read | — | update own row | — |
 | `mentors` | the GM reads | — | an undo by the GM | — |
@@ -78,6 +80,8 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `party_xp_counts` | members read | — | — | — |
 | `party_xp_lines` | members read | — | an undo by the GM | — |
 | `patron_standings` | the GM and the character's player read | the GM sets them | the GM sets them, again | — |
+| `picture_put_aways` | the player and the GM read | — | an undo by the player | — |
+| `picture_shows` | the GM reads | — | an undo by the GM | — |
 | `piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `place_moves` | the GM reads | — | only the GM's Undo marks one | — |
 | `place_notes` | the GM reads | the GM keeps them | the GM keeps them, again | — |

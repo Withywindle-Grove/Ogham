@@ -543,7 +543,7 @@ interface SkillRow {
   name: string;
   /** In the pack's own style: "2-in-6", "35%", or the value as the pack gives it. */
   shown: string;
-  /** Both ways ("Succeeds on 5 or 6, 2 in 6"), when the style says how it's rolled. */
+  /** Both ways ("Succeeds on 1–2, 2 in 6"), when the style says how it's rolled. */
   odds: string | null;
   /** Its chance of success, to compare it with another skill (ex-3, ga-4; skillChance.ts); null when the notation doesn't say. */
   chance: SkillChance | null;

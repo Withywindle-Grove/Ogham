@@ -84,6 +84,16 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
   return found;
 }
 
+/** Who a Danger box's tap meets (srp-2; `bookRowsOf` gives each foe with its count at the place); one no pack has is left out. */
+export function foesToMeet(foes: readonly { statBlockId: string; count: string; entry: { name: string; data: Record<string, unknown> } | null }[]): Meetable[] {
+  return foes.flatMap(({ statBlockId: id, count, entry }) => {
+    const name = entry?.name.trim() ?? '';
+    if (!entry || !name) return [];
+    const kept = keptCount(count);
+    return [{ key: `statBlock/${id}`, name, count, meet: { statBlockId: id, ...(kept !== undefined ? { count: kept } : {}) }, other: { kind: 'statBlock' as const, id, name, data: entry.data } }];
+  });
+}
+
 /**
  * The card made at a place (65-7 C): each piece picked as its Detail row (the creature's block, or the person with the
  * block they use), with its count, and each as the other side's name reads it. A piece whose entry the packs no longer

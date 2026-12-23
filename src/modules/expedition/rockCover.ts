@@ -1,5 +1,5 @@
 // The map's own rock copied over what "the whole level" leaves out (#1816; docs/specs/scene-build.md, SB20; hard rule 5;
-// Francis, 23 Dec 2026: "Copy the map's own rock"). On a map whose walls leave the rock open, a room behind a secret door
+// Francis, 22 Dec 2026: "Copy the map's own rock"). On a map whose walls leave the rock open, a room behind a secret door
 // not found yet was the only dark box on the players' map. In their copy of the picture its squares, and the rock's
 // squares beside them (the room's outline and its hatching are printed there), are painted with rock from elsewhere on
 // the same picture.

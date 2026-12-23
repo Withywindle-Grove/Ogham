@@ -45,6 +45,7 @@ Build each from the book; the shapes are 07's.
 5. **The adventuring chapter** of a setting: `rulesFor: "adventuring"` on its group, part, panel or panel entry, as `"gear"` marks gear's ([`rulesFor`](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
    **The rules on characters** of a setting or a supplement (every section on making or advancing a character): `rulesFor: "character"` with `chapter` and `place` on the same kinds of piece, each section whole in one panel. A supplement names the setting's chapter by its group's `id`. A section the players may read has no `gmOnly` ([`rulesFor`](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
 6. **A creature's picture:** where the book has one, `imageId` on the stat block, from the ID plan.
+7. **A rule's actions.** Where a rule says what a character may try and with what chance, list it in `actions` on the rule's GM reference panel or entry: name the sheet's skill by `skill`, or give the chance with `die`. Never both ([A rule's actions](../../../../docs/07-content-packs.md)). Where the book gives no chance, leave the action out.
 
 ## The Pack tab's fields
 

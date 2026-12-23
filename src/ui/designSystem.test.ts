@@ -74,6 +74,14 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(short).toEqual([]);
     });
 
+    // Purpose (scene-build #1676, 97-G35): the number of the place where the party is stands on a disc of the lamp's
+    // light, and the other places' numbers on a muted disc: each reads at 4.5:1. The number on the light has one colour
+    // for both modes, so it is read from the light block.
+    it(`${theme}: a place's number reads at 4.5:1 on its disc, the party's and any other`, () => {
+      expect(contrast({ ...colours('light'), ...c }['on-glow']!, c['light-glow']!)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c.popup!, c.muted!)).toBeGreaterThanOrEqual(4.5);
+    });
+
     // S12 (st-10, 2026-11-14): a light's ring on a party circle is a graphic on its rank's surface, inside the card's
     // sheet on the page: the lit-light glow reaches 3:1 on all three.
     it(`${theme}: the lit-light glow is at least 3:1 on page, surface and sheet (a light's ring is a graphic)`, () => {

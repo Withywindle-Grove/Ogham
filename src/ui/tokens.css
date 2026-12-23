@@ -25,6 +25,7 @@
   --bar-track: #e6e4de;
   --dark-sight: #d3e0e6;
   --light-glow: #b97f1c; /* lit-light glow (its own token); 3:1 on page, surface and sheet as a graphic (S12, st-10, 2026-11-14; was #c98a1e) */
+  --on-glow: #191714; /* words on the lit-light glow, the same in both modes (the party's number in the map's key, #1676) */
   --archivist: #1f4e79;
   --popup: #ffffff; /* pop-ups: the lightest surface in dark mode */
   --selected: #f3e7e3; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
@@ -174,6 +175,7 @@
      On the Player tab a pop-up fits its content between the two. */
   --popup-width-min: 440px;
   --popup-width-max: 720px;
+  --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
   /* The widest centred card (the picture pop-up, mc-43). */
   --card-widest: 1120px;
   /* A place in town's left column in two columns (the picture, then the keeper's box; page 19 TW2), scaled with the

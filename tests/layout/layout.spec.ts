@@ -494,11 +494,11 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Scene with the marching order, a character's overview open (M5 step 8): HP, light, + Status (no Keep lit,
-    // #1132; no moves since #1656).
+    // The GM's Scene with the marching order, a hireling's overview open (M5 step 8; a character's circle opens their
+    // Player tab since SB25): HP, light, + Status (no Keep lit, #1132; no moves since #1656).
     name: 'gm-scene-overview',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm');
+      await page.goto('/layout.html?as=gm&hireling=1');
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
@@ -511,7 +511,7 @@ const SCENES: Scene[] = [
     // The same overview with Wren's rushlight lit (`magic=1&glimmers=light`): the light and its time, no Keep lit (#1132).
     name: 'gm-scene-overview-lit',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm&magic=1&glimmers=light');
+      await page.goto('/layout.html?as=gm&magic=1&glimmers=light&hireling=1');
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
@@ -554,9 +554,9 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Scene: Ash's overview with three statuses (a long name ×12, a level, a secret timer), then + Status
-    // (M5 step 9; wide since the M5 gate, B6): the How long chip row with Until removed pressed, a family row,
-    // effects under the names, then Other… with its units and Hide time left.
+    // The GM's Scene: Ash's overview (on no one's list of characters, so with no Player tab to open) with three statuses
+    // (a long name ×12, a level, a secret timer), then the list behind + Status (SB25): the time row with Until removed
+    // pressed, a family row, effects under the names, then Turns with its number and the eye.
     name: 'gm-scene-statuses',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
@@ -572,9 +572,8 @@ const SCENES: Scene[] = [
       await expect(howLong.getByRole('button', { name: 'Until removed' })).toHaveAttribute('aria-pressed', 'true');
       await expect(add.getByRole('button', { name: 'Bog rot, 2 kinds' })).toBeVisible();
       await expect(add.getByText('Slow and sore until a proper rest.')).toBeVisible();
-      await howLong.getByRole('button', { name: 'Other' }).click();
-      await add.getByRole('group', { name: 'Timer' }).getByRole('button', { name: 'Turns' }).click();
-      await expect(add.getByRole('switch', { name: /Hide time left/ })).toBeVisible();
+      await howLong.getByRole('button', { name: 'Turns' }).click();
+      await expect(add.getByRole('switch', { name: 'Players see the time left' })).toBeVisible();
     },
   },
   {
@@ -585,26 +584,26 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
-      await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
+      await page.getByRole('button', { name: 'Add a status to Ash' }).click();
       const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
       await add.getByRole('button', { name: 'Bog rot, 2 kinds' }).click();
       await expect(add.getByRole('list', { name: 'Kinds of Bog rot' }).getByRole('button', { name: /^Add Reed cut/ })).toBeVisible();
     },
   },
   {
-    // + Status's custom status (B6): Name, What it does, How long, Stacks, and the one accent.
+    // + Status's custom form (B6; SB25): Name, What it does, the time row, Stacks, and the one accent.
     name: 'gm-scene-status-custom',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
-      await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
-      const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
-      await add.getByRole('button', { name: /Custom status/ }).click();
-      await add.getByRole('button', { name: 'Stacks' }).click();
-      await expect(add.getByRole('button', { name: 'Stacks' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(add.getByRole('button', { name: 'Add to Ash' })).toBeVisible();
+      await page.getByRole('button', { name: 'Add a status to Ash' }).click();
+      await page.getByRole('dialog', { name: 'Add a status to Ash' }).getByRole('button', { name: 'Custom' }).click();
+      const add = page.getByRole('dialog', { name: 'A custom status for Ash' });
+      await add.getByRole('switch', { name: 'Stacks' }).click();
+      await expect(add.getByRole('switch', { name: 'Stacks' })).toHaveAttribute('aria-checked', 'true');
+      await expect(add.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
     },
   },
   {
@@ -686,25 +685,27 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's place page's pieces with Edit piece open (M5b g2, B1; dec-7 5b, page 11 frame 7; sf-16, page 44 EP1):
-    // each row's arrow opens Edit piece, a 44 px button beside the bare eye (ds-2: no word), the two never overlapping;
+    // The GM's place card with Edit piece open (M5b g2, B1; sf-16, page 44 EP1; since #1671 from the find sheet's last
+    // row): the hoard's box is a button of 44 px or more beside its bare eye (92-6: no word), the two never overlapping;
     // the form filled in, with Save and Remove this piece.
     name: 'gm-place-edit-piece',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm');
-      await page.getByRole('button', { name: /The Lantern Hall/ }).click();
+      await page.goto('/layout.html?as=gm&placePage=wreck&session=running&sf8=1');
+      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await expectTab(page, 'Scene');
-      const text = page.getByRole('button', { name: 'Edit piece: A narrow stair down, to the west' });
-      const eye = page.locator('.place-page__piece').filter({ has: text }).getByRole('button', { name: 'Hide from players' });
-      const [words, button] = await Promise.all([text.boundingBox(), eye.boundingBox()]);
+      const box = page.getByRole('button', { name: 'Open the treasure: Bronze ring' });
+      const eye = page.locator('.book-rows__row').filter({ has: box }).getByRole('switch');
+      await box.scrollIntoViewIfNeeded();
+      const [words, button] = await Promise.all([box.boundingBox(), eye.boundingBox()]);
       expect(words!.height).toBeGreaterThanOrEqual(43.5);
-      // Page 11: the bare eye, 44 × 44, pressed while shown, no word.
+      // The bare eye, 44 × 44, off until it is shown, no word.
       expect(Math.round(button!.height)).toBe(44);
       expect(Math.round(button!.width)).toBe(44);
-      await expect(eye).toHaveAttribute('aria-pressed', 'true');
+      await expect(eye).toHaveAttribute('aria-checked', 'false');
       await expect(eye).toHaveText('');
       expect(words!.x + words!.width).toBeLessThanOrEqual(button!.x);
-      await text.click();
+      await box.click();
+      await page.getByRole('dialog').getByRole('button', { name: "Edit the piece's words" }).click();
       await expect(page.getByRole('heading', { name: 'Edit piece' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Remove this piece' })).toBeVisible();
     },
@@ -1449,8 +1450,8 @@ const SCENES: Scene[] = [
   },
   {
     // At a spot inside it (frames 1b, 4b, 5): the trail and the jetty's Tables (no Waiting for you since #1334). The
-    // places typed as p2p-1 names them (B2, `&kinds=p2p`): the island a Region (plain words), the harbour an Area (a
-    // tap that opens its Locations panel).
+    // places typed as p2p-1 names them (B2, `&kinds=p2p`): the island a Region, the harbour an Area (a tap on
+    // either opens its Areas or its Locations, #1676).
     name: 'gm-place-page-spot',
     open: async (page) => {
       await page.goto('/layout.html?as=gm&placePage=spot&kinds=p2p');
@@ -1460,15 +1461,14 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The jetty's book text for the GM in book mode (gt-1; page 15 BT1, home B; the whole Scene's S14; pp93-1, 93-16):
-    // its list and its boxed aside in place of the place rows, above Knowledge and Rules; the jetty with no pieces
-    // (`&bare=1`), as a place with pieces drops the book's words (fx3-10).
+    // The jetty's book text for the GM (gt-1; scene-build SB3, #1671): its list and its boxed aside are the card itself,
+    // with no book button and no switch.
     name: 'gm-place-page-book-text',
     open: async (page) => {
       await page.goto('/layout.html?as=gm&placePage=spot&bare=1');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await page.getByRole('button', { name: 'From the book', exact: true }).click();
-      await expect(page.getByRole('region', { name: 'From the book', exact: true }).getByText('If the party asks the ferrymen about the ring.')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Where the party is' }).getByText('If the party asks the ferrymen about the ring.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'From the book', exact: true })).toHaveCount(0);
     },
   },
   {
@@ -1619,9 +1619,10 @@ for (const size of SIZES) {
     // the piece leaves the view).
     if (size.width < 600) {
       test("the place page's Undo toast after Remove this piece sits above the tab bar", async ({ page }) => {
-        await page.goto('/layout.html?as=gm&placePage=spots');
+        await page.goto('/layout.html?as=gm&placePage=wreck&session=running&sf8=1');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('button', { name: /^Edit piece: / }).first().click();
+        await page.getByRole('button', { name: 'Open the treasure: Bronze ring' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: "Edit the piece's words" }).click();
         await page.getByRole('button', { name: 'Remove this piece' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         const toast = page.locator('.toast').filter({ hasText: /^Piece removed: / });

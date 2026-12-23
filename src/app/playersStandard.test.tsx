@@ -663,7 +663,7 @@ describe("the Statuses row as rings (plan m5b-creation-retest-3 F)", () => {
     expect(screen.queryByRole("group", { name: "Statuses" })).toBeNull();
   });
 
-  it("each status is a ring: its tone, its arc, its words; no end is dashed; Encumbered is not one of them", async () => {
+  it("each status is a ring alone: its tone, its arc, no words; no end is dashed; Encumbered is not one of them", async () => {
     const t = fenWorld();
     await withStatuses(t);
     render(<Root db={world.db} />);
@@ -689,13 +689,14 @@ describe("the Statuses row as rings (plan m5b-creation-retest-3 F)", () => {
       .split(" ")
       .map(Number);
     expect(drawn! / length!).toBeCloseTo(2 / 3, 3);
-    // The time left in words under the ring (64-C1, pp-16, #629).
-    expect(venom.textContent).toBe("Bog adder venom4 turns left");
+    // gms-1 (SB25): no name and no time beside the ring; its spoken name and its tap have both. A player has no +.
+    expect(venom.textContent).toBe("");
+    expect(venom.querySelector(".status-ring__mark--big")).not.toBeNull();
     // A typed status: no symbol named (the first letter), no tone (ink), no end (dashed, no arc).
     expect(boots.querySelector(".status-ring__letter")?.textContent).toBe("M");
     expect(boots.querySelector(".status-ring__track--endless")).not.toBeNull();
     expect(boots.querySelector(".status-ring__arc")).toBeNull();
-    expect(boots.textContent).toBe("MMuddy bootsuntil removed");
+    expect(boots.textContent).toBe("M");
     expect(within(row).queryByText(/Encumbered/)).toBeNull();
   });
 
@@ -777,20 +778,19 @@ describe("the head (dec-13 C2: ps-3, ps-5; frames P1, P2)", () => {
     expect(document.querySelector(".player-head__line")).toBeNull();
   });
 
-  it("six statuses on a phone: three rings in view, then \"+3\", which opens every status; a ring there opens its own", async () => {
-    // Purpose: four in view at most, the rest one tap away (ps-5); a phone keeps three so the row fits 375 px.
+  it("on a phone with six statuses, four rings and \"+2\", which opens every status; a ring there opens its own", async () => {
+    // Purpose: a phone shows as many as a tablet (ps-5; 97-H61), and the rest are one tap away.
     const t = fenWorld();
     await sixStatuses(t);
     render(<Root db={world.db} />);
     const user = userEvent.setup();
     await openPlayer(user);
     const row = await screen.findByRole("group", { name: "Statuses" });
-    expect(ringsIn(row)).toBe(3);
-    // Three or more on a phone (the rings on their own row): tiles, the name and time left under each ring (64-C1;
-    // Francis, 6 Dec, "C"; #629). A tablet held sideways keeps the ring alone.
-    expect(row.querySelectorAll(".status-ring__name").length).toBe(3);
-    const more = within(row).getByRole("button", { name: "3 more: see every status" });
-    expect(more.textContent).toBe("+3");
+    expect(ringsIn(row)).toBe(4);
+    // gms-1 (SB25): rings alone on a phone too.
+    expect(row.querySelectorAll(".status-ring__name").length).toBe(0);
+    const more = within(row).getByRole("button", { name: "2 more: see every status" });
+    expect(more.textContent).toBe("+2");
     const sheet = await opensSheet(user, more, "Statuses");
     expect(sheet.querySelectorAll(".status-ring").length).toBe(6);
     await user.click(within(sheet).getByRole("button", { name: "Watchful. Details" }));
@@ -810,8 +810,8 @@ describe("the head (dec-13 C2: ps-3, ps-5; frames P1, P2)", () => {
     expect(within(row).getByRole("button", { name: "2 more: see every status" })).toBeTruthy();
   });
 
-  it("four statuses show all four rings and no \"+N\", even on a phone", async () => {
-    // Purpose: "+N" only when there are more than four.
+  it("four statuses show all four rings and no \"+N\", on a phone and on a tablet", async () => {
+    // Purpose: "+N" only when there are more than the head holds.
     const t = fenWorld();
     world.signInAs(t.gm);
     for (const name of ["Muddy boots", "Reed-cut", "Mist-dazed", "Soaked"])
@@ -819,13 +819,20 @@ describe("the head (dec-13 C2: ps-3, ps-5; frames P1, P2)", () => {
     world.signInAs(t.me);
     render(<Root db={world.db} />);
     await openPlayer(userEvent.setup());
-    const row = await screen.findByRole("group", { name: "Statuses" });
+    let row = await screen.findByRole("group", { name: "Statuses" });
+    expect(ringsIn(row)).toBe(4);
+    expect(row.querySelector(".status-ring-more")).toBeNull();
+    cleanup();
+    windowOf(1366);
+    render(<Root db={world.db} />);
+    await openPlayer(userEvent.setup());
+    row = await screen.findByRole("group", { name: "Statuses" });
     expect(ringsIn(row)).toBe(4);
     expect(row.querySelector(".status-ring-more")).toBeNull();
   });
 
-  it("one status: its name and time in words beside the ring", async () => {
-    // Purpose: frame P2, with one or two rings the words sit beside the ring.
+  it("one status: the ring alone, its name and time in its spoken name", async () => {
+    // Purpose: gms-1 (SB25): one or two rings have no words beside them either.
     const t = fenWorld();
     world.signInAs(t.gm);
     await world.db.rpc("add_status", { campaign: t.campaign, actors: [t.wren!], status_name: "Muddy boots" });
@@ -833,8 +840,9 @@ describe("the head (dec-13 C2: ps-3, ps-5; frames P1, P2)", () => {
     render(<Root db={world.db} />);
     await openPlayer(userEvent.setup());
     const ring = (await screen.findByRole("group", { name: "Statuses" })).querySelector(".status-ring")!;
-    expect(ring.classList.contains("status-ring--beside")).toBe(true);
-    expect(ring.querySelector(".status-ring__beside")?.textContent).toBe("Muddy bootsuntil removed");
+    expect(ring.classList.contains("status-ring--head")).toBe(true);
+    expect(ring.textContent).toBe("M");
+    expect(ring.getAttribute("aria-label")).toBe("Muddy boots. Details");
   });
 });
 

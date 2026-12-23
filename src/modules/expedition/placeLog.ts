@@ -201,6 +201,19 @@ export const bookRowSentence =
   };
 
 /**
+ * A row of a magic item shown or hidden (M2 of the Scene build, SB4): the GM's lines alone. It calls the item what
+ * players call it, never its real name, and never quotes the row; a change of the record may not say which item.
+ */
+export const magicRowSentence =
+  (show: boolean): LogSentence =>
+  (entry, { by }) => {
+    const after = entry.events.find((e) => e.targetTable === 'magic_row_shows')?.after ?? {};
+    const item = typeof after.face === 'string' && after.face ? `“${after.face}”` : 'a magic item';
+    const row = after.row_id === '' ? 'the real name' : typeof after.row_id === 'string' ? 'a property' : 'a row';
+    return by(show ? `showed players ${row} of ${item}` : `hid ${row} of ${item} from players`);
+  };
+
+/**
  * A place's rules (December dec-7 piece 3; mc-51, rg-5): the GM's lines alone; the rule and the place by the names the
  * pack gives them (kept on the switch's row). `eye`: placeRule.eye; else placeRule.inForce.
  */

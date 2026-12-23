@@ -7,9 +7,10 @@
 //   never gets it. + Status is the GM's (C1): a player has none, even on their own character, but removes their own
 //   statuses. A player can't change someone else's statuses (no Remove, no + Status).
 //   Rest is the shared rest flow since the M5 gate (B5): src/app/restFlow.test.tsx.
-//   M5 gate B6: the durations on one chip row (Until removed by default, never None; 1 turn; Until rest); the brief
-//   effect under every name (pop-up, overview); a family row opens the pack's kinds; a custom status (name, What it
-//   does, Stacks) is kept in the campaign's homebrew and offered next time; a custom name the setting has is refused.
+//   SB25 (gms-3): one list with a time row (a number with Turns, Hours, Days, Until rest, Until removed; Until removed
+//   first); the whole row puts a status on; the brief effect under every name; a family row opens the pack's kinds.
+//   Custom (name, What it does, the time row, Stacks) is kept in the campaign's homebrew and offered next time; a custom
+//   name the setting has is refused.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,23 +110,20 @@ describe('statuses on characters', () => {
     expect(await within(card).findByText('No statuses')).toBeTruthy();
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     let add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
-    // C2: with no duration chosen, it reads "Until removed" (never "None"); the search never takes focus (A4).
+    // C2: with no time chosen, it reads "Until removed"; the search never takes focus (A4).
     expect(within(add).getByRole('button', { name: 'Until removed' }).getAttribute('aria-pressed')).toBe('true');
-    expect(within(add).queryByRole('button', { name: 'None' })).toBeNull();
     expect(document.activeElement).not.toBe(within(add).getByRole('searchbox'));
+    // gms-3: no title and no Cancel; the search, Custom and ✕ are the head.
+    expect(within(add).queryByRole('heading')).toBeNull();
+    expect(within(add).queryByRole('button', { name: 'Cancel' })).toBeNull();
     await user.type(within(add).getByRole('searchbox'), 'Muddy boots');
-    expect(within(add).getByText('No status called “Muddy boots”. Make it a custom status below.')).toBeTruthy();
-    // #1133 C-68 (Francis, 2026-12-19): the Custom status row has no line under it; its fields say what it asks.
-    expect(within(add).queryByText('A name, what it does, how long.')).toBeNull();
-    await user.click(within(add).getByRole('button', { name: /Custom status/ }));
-    // #1133 C-25 (Francis, 2026-12-19): Add to Wren carries the plus and Cancel the cross, at the left of their words.
-    const plus = render(<Icon name="plus" size={20} />).container.querySelector('svg')!.innerHTML;
-    expect(within(add).getByRole('button', { name: 'Add to Wren' }).firstElementChild!.innerHTML).toBe(plus);
-    expect(within(add).getByRole('button', { name: 'Cancel' }).firstElementChild!.querySelector('path')!.getAttribute('d')).toBe(ICON_SET.cancel.d);
+    expect(within(add).getByText('No status called “Muddy boots”. Tap Custom to make it.')).toBeTruthy();
+    await user.click(within(add).getByRole('button', { name: 'Custom' }));
+    // SB25: the words of the search are the name already.
     expect((within(add).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Muddy boots');
     await user.type(within(add).getByRole('textbox', { name: 'What it does' }), 'Squelches with every step.');
-    await user.click(within(add).getByRole('button', { name: 'Stacks' }));
-    await user.click(within(add).getByRole('button', { name: 'Add to Wren' }));
+    await user.click(within(add).getByRole('switch', { name: 'Stacks' }));
+    await user.click(within(add).getByRole('button', { name: 'Add Muddy boots' }));
     await waitFor(() => expect(statusesOn(t.wren)).toHaveLength(1));
     expect(screen.queryByText('Added Muddy boots to Wren')).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
@@ -156,16 +154,16 @@ describe('statuses on characters', () => {
     const card = await screen.findByRole('dialog', { name: 'Wren' });
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
-    await user.click(within(add).getByRole('button', { name: /Custom status/ }));
-    await user.click(within(add).getByRole('button', { name: 'Add to Wren' }));
+    await user.click(within(add).getByRole('button', { name: 'Custom' }));
+    await user.click(within(add).getByRole('button', { name: 'Add' }));
     expect(within(add).getByRole('alert').textContent).toBe('Give the status a name.');
     await user.type(within(add).getByRole('textbox', { name: 'Name' }), 'weary');
-    await user.click(within(add).getByRole('button', { name: 'Add to Wren' }));
+    await user.click(within(add).getByRole('button', { name: 'Add weary' }));
     expect(within(add).getByRole('alert').textContent).toBe('Weary is in the list already: add it from there.');
     expect(statusesOn(t.wren)).toEqual([]);
   });
 
-  it('a family row opens the pack\'s kinds, each with its effect and Add; the duration chosen first carries over; the card shows the kind\'s name, with no toast', async () => {
+  it('a family row opens the pack\'s kinds, each with its effect, a tap adds; the time chosen first carries over; the card shows the kind\'s name, with no toast', async () => {
     // Purpose: adding a kind from a family makes no toast; the card lists it by name with its effect.
     const t = table();
     marching(t, 'gm');
@@ -176,7 +174,7 @@ describe('statuses on characters', () => {
     const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
     // The kinds aren't rows of their own on the first screen: one family row stands for them.
     expect(within(add).queryByRole('button', { name: 'Add Reed cut' })).toBeNull();
-    await user.click(within(within(add).getByRole('group', { name: 'How long' })).getByRole('button', { name: '1 turn' }));
+    await user.click(within(within(add).getByRole('group', { name: 'How long' })).getByRole('button', { name: 'Turns' }));
     await user.click(within(add).getByRole('button', { name: 'Bog rot, 2 kinds' }));
     const kinds = within(add).getByRole('list', { name: 'Kinds of Bog rot' });
     expect(within(kinds).getAllByRole('listitem')).toHaveLength(2);
@@ -213,8 +211,8 @@ describe('statuses on characters', () => {
       await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
       const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
       await user.type(within(add).getByRole('searchbox'), 'wea');
-      // B6: the brief effect under the name in the pop-up.
-      expect(within(add).getByText('Weary, stacks')).toBeTruthy();
+      // B6: the brief effect under the name in the list.
+      expect(within(add).getByText('Weary')).toBeTruthy();
       expect(within(add).getByText('Slow and sore.')).toBeTruthy();
       await user.click(within(add).getByRole('button', { name: 'Add Weary' }));
       await waitFor(() => expect(statusesOn(t.wren).map((s) => s.stacks)).toEqual([time]));
@@ -285,7 +283,7 @@ describe('statuses on characters', () => {
     const card = await screen.findByRole('dialog', { name: 'Ash' });
     await user.click(within(card).getByRole('button', { name: 'Add a status to Ash' }));
     const add = await screen.findByRole('dialog', { name: 'Add a status to Ash' });
-    expect(within(add).getByText('Dazed → Reeling → Out cold, 3 levels')).toBeTruthy();
+    expect(within(add).getByText('Dazed → Reeling → Out cold')).toBeTruthy();
     await user.click(within(add).getByRole('button', { name: 'Add Dazed' }));
     await user.click(await within(card).findByRole('button', { name: /^Dazed/ }));
     let sheet = await screen.findByRole('dialog', { name: 'Dazed' });
@@ -314,13 +312,14 @@ describe('statuses on characters', () => {
     let card = await screen.findByRole('dialog', { name: 'Wren' });
     await user.click(within(card).getByRole('button', { name: 'Add a status to Wren' }));
     const add = await screen.findByRole('dialog', { name: 'Add a status to Wren' });
-    await user.click(within(add).getByRole('button', { name: /Custom status/ }));
+    await user.click(within(add).getByRole('button', { name: 'Custom' }));
     await user.type(within(add).getByRole('textbox', { name: 'Name' }), 'Fen-sight');
-    await user.click(within(add).getByRole('button', { name: 'Other' }));
-    await user.click(within(within(add).getByRole('group', { name: 'Timer' })).getByRole('button', { name: 'Turns' }));
-    await user.type(within(add).getByRole('textbox', { name: 'How many turns' }), '3');
-    await user.click(within(add).getByRole('switch', { name: /Hide time left/ }));
-    await user.click(within(add).getByRole('button', { name: 'Add to Wren' }));
+    // SB25: with no number there is no time to hide, so no eye.
+    expect(within(add).queryByRole('switch', { name: 'Players see the time left' })).toBeNull();
+    await user.click(within(add).getByRole('button', { name: 'Turns' }));
+    for (let n = 0; n < 2; n += 1) await user.click(within(add).getByRole('button', { name: 'More turns' }));
+    await user.click(within(add).getByRole('switch', { name: 'Players see the time left' }));
+    await user.click(within(add).getByRole('button', { name: 'Add Fen-sight' }));
     expect(await within(card).findByText('3 turns left, hidden from players')).toBeTruthy();
     const made = world.tables.character_statuses[0]!;
     expect(made).toMatchObject({ secret: true, ends_at: null, total_seconds: null });

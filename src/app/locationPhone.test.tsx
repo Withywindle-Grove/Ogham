@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { addPlacePicture, setPlacePicture } from '../modules/expedition/placePicture.ts';
-import { addPiece, type Place } from '../modules/expedition/placePlay.ts';
+import { addPiece, loadGroupPlaces, showPiece, type Place } from '../modules/expedition/placePlay.ts';
 import { registry } from './services.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { mireRules } from '../modules/expedition/fixtures.ts';
@@ -157,8 +157,8 @@ describe('The empty state (bq-4, S6)', () => {
 describe('The phone sheet (bq-4, S7)', () => {
   // Purpose (5b, page 11 frame 4c, replacing bq-4's Open card for the GM): at 375 px the GM's wilderness day shows the
   // place's page in one open column, with no Open card: the name, the ground around them, no "+ Piece" or "+ Picture"
-  // (gpp-1); the tiles, Move on among them, come before the card (#1669; 97-H2); "Change place" is gone. A piece the GM
-  // adds shows at once.
+  // (gpp-1); the tiles, Move on among them, come before the card (#1669; 97-H2); "Change place" is gone. A piece typed on
+  // it before draws no row: the card holds a pack's book text alone (#1671).
   it("shows the GM's place page in one column at 375 px, the tiles before the card", async () => {
     windowOf(375);
     const { gm } = table();
@@ -175,8 +175,10 @@ describe('The phone sheet (bq-4, S7)', () => {
     const moveOn = screen.getByRole('button', { name: 'Move on' });
     expect(moveOn.compareDocumentPosition(screen.getByRole('region', { name: 'Where the party is' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    await addToLanding(gm, ['A jetty, rotten']);
-    expect(await card.findByRole('button', { name: 'Edit piece: A jetty, rotten' })).toBeTruthy();
+    // The picture's row tells when the page has read the place again.
+    await addToLanding(gm, ['A jetty, rotten'], true);
+    await screen.findByRole('button', { name: 'Show players the picture' });
+    expect(card.queryByText('A jetty, rotten')).toBeNull();
     // No count at the foot (#1133 B, G3).
     expect(card.queryByText(/of \d+ shown/)).toBeNull();
   });
@@ -212,12 +214,11 @@ describe('The phone sheet (bq-4, S7)', () => {
   it("a player's place card shows only the shown piece: no hidden piece, no hidden picture", async () => {
     windowOf(375);
     const { gm, sam } = table();
-    let user = await openScene(gm, true);
+    const user = await openScene(gm, true);
     await move(user, /Bog, 3/, 'Moss Landing');
-    const sheet = within(await screen.findByRole('region', { name: 'Where the party is' }));
+    await screen.findByRole('region', { name: 'Where the party is' });
     await addToLanding(gm, ['A jetty, rotten', 'A sunken chest under the jetty'], true);
-    for (const text of ['A jetty, rotten', 'A sunken chest under the jetty']) await sheet.findByRole('button', { name: `Edit piece: ${text}` });
-    await sheet.findByRole('button', { name: 'Show players the picture' });
+    await screen.findByRole('button', { name: 'Show players the picture' });
 
     // Nothing shown yet: the player's card names no place.
     await openScene(sam, false);
@@ -225,11 +226,12 @@ describe('The phone sheet (bq-4, S7)', () => {
     expect(await screen.findByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
     expect(screen.queryByText(/Moss Landing|jetty/)).toBeNull();
 
-    // The GM shows the jetty only.
-    user = await openScene(gm, false, true);
-    const again = within(await screen.findByRole('region', { name: 'Where the party is' }));
-    const jetty = (await again.findByRole('button', { name: 'Edit piece: A jetty, rotten' })).closest('li') as HTMLElement;
-    await user.click(within(jetty).getByRole('button', { name: 'Show players' }));
+    // The GM shows the jetty only, by the eye's command: the GM's card draws no pieces since #1671.
+    await openScene(gm, false, true);
+    const campaignId = String(world.tables.campaigns[0]!.id);
+    const row = (await loadGroupPlaces(world.db, campaignId, String(world.tables.expeditions[0]!.id)))!.get(1)!;
+    const jetty = row.pieces.find((p) => p.text === 'A jetty, rotten')!;
+    expect((await runCommand(registry, world.db, { id: gm, roles: { [campaignId]: 'gm' } }, showPiece, { campaignId, row, piece: jetty })).ok).toBe(true);
     await waitFor(() => expect(world.tables.piece_shows.some((s) => s.shown === true && !s.undone)).toBe(true));
 
     await openScene(sam, false);

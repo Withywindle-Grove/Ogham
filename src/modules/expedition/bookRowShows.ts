@@ -87,6 +87,8 @@ export interface ShownBookRow {
   /** The words, in the shape every rule text is drawn from. */
   block: RuleBlock;
   aloud: boolean;
+  /** The words name a magic item, and a row of it is shown (#1665): the spark. Left out otherwise. */
+  spark?: true;
 }
 
 /** What a group's players were shown of one place, in the book's order. */
@@ -111,11 +113,14 @@ export async function loadShownBookRows(db: Db, campaignId: string, asPlayer?: s
     if (!block) continue;
     const key = `${row.group_number}|${row.place_id}`;
     const place = places.get(key) ?? { group: row.group_number, placeId: row.place_id, placeName: row.place_name, rows: [] };
-    place.rows.push({ showId: row.show_id, block, aloud: isAloud(row.words) });
+    place.rows.push({ showId: row.show_id, block, aloud: isAloud(row.words), ...(hasSpark(row.words) ? { spark: true as const } : {}) });
     places.set(key, place);
   }
   return [...places.values()];
 }
+
+/** Whether the database says a row of a magic item these words name is shown (`spark`, private.place_words_read). */
+const hasSpark = (words: unknown): boolean => typeof words === 'object' && words !== null && 'spark' in words && words.spark === true;
 
 /** Whether the stored words are the read-aloud text (the mark the database keeps beside a `p` or a `box`). */
 function isAloud(words: unknown): boolean {

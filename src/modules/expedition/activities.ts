@@ -4,10 +4,12 @@
 // worked out in the mode's terms (steps of a turn mode as clock time, a budget, or the terrain's own number); the
 // result and table follow the terrain and the season. Who may act (`requires`) is the caller's, character by character. Pure.
 import type { Choices } from '../library/options.ts';
-import { bestSkill, type SkillChance } from '../library/skillChance.ts';
+import { bestSkill, successChance, type SkillChance } from '../library/skillChance.ts';
+import { addFaces } from './checks.ts';
 import { toSeconds, type Amount, type TimeUnits } from './clock.ts';
 import { optionOn, type Activity, type Chance, type Mode, type Terrain } from './modes.ts';
 import { bestChance, facesWords, partyReach, type PartyMember } from './partyModifiers.ts';
+import { lowOdds } from '../characters/skillOdds.ts';
 import { piecesOf } from '../characters/startingGear.ts';
 import type { Yields } from './wildPack.ts';
 import { possessive } from '../../core/nameWords.ts';
@@ -175,18 +177,25 @@ export interface ActivityModifierLine {
   sets?: Chance | null;
   /** A self modifier's character: it counts for their roll only. */
   actor?: { id: string; name: string } | null;
+  /** The number is the chance's, never the roll's (#1891): a chance on the low faces, or a skill not known here. */
+  toChance?: boolean;
+  /** The faces that succeed while it holds, for one that holds only at times: the instructions don't count it. */
+  then?: readonly number[] | null;
 }
 
 /**
- * A modifier line in words (S4-8): "+1 a whole day at it · the rules", "+1 · a Reed Witch in the party",
- * "Succeeds on 1–3 for Ash · a Mire Stalker".
+ * A modifier line in words (S4-8): "+1 a whole day at it, the rules", "+1, a Reed Witch in the party", "Succeeds on 1–3
+ * for Ash, a Mire Stalker". On a chance on the low faces (#1891): "+1 to the chance, a Reed Witch in the party", and one
+ * that holds only at times "+1 to the chance, a whole day at it, the rules, then succeeds on 1–3".
  */
 export function activityModifierWords(m: ActivityModifierLine): string {
+  const add = `${signed(m.add)}${m.toChance ? ' to the chance' : ''}`;
+  const then = !m.then ? '' : m.then.length > 0 ? `, then succeeds on ${facesWords(m.then)}` : ', then no face succeeds';
   if (m.trait) {
     const who = m.actor ? ` for ${m.actor.name}` : '';
-    return m.sets ? `Succeeds on ${facesWords(m.sets.on)}${who}, ${m.label}` : `${signed(m.add)}${who}, ${m.label}`;
+    return m.sets ? `Succeeds on ${facesWords(m.sets.on)}${who}, ${m.label}` : `${add}${who}, ${m.label}${then}`;
   }
-  return `${signed(m.add)} ${m.label}${m.when && whenWords(m.when) !== m.label ? ` (when ${whenWords(m.when)})` : ''}, ${m.source === 'party' ? 'the party' : 'the rules'}`;
+  return `${add}${m.toChance ? ',' : ''} ${m.label}${m.when && whenWords(m.when) !== m.label ? ` (when ${whenWords(m.when)})` : ''}, ${m.source === 'party' ? 'the party' : 'the rules'}${then}`;
 }
 
 /** Who is in the group and where they are, for an activity's modifiers keyed to the party (ex-2, ga-3). */
@@ -203,13 +212,31 @@ export const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 export const whenWords = (when: string | null) => (when === null || when === '' ? null : when === 'fullDay' ? 'a whole day at it' : when);
 
 export interface RollPlan {
-  /** What to roll, for this character: "Roll Hear noise (2-in-6) · Succeeds on 5 or 6 · 2 in 6", "Roll a WIS check". */
+  /** What to roll, for this character: "Roll Hear noise (2-in-6), Succeeds on 1–2, 2 in 6", "Roll a WIS check". */
   instructions: string | null;
   modifiers: ActivityModifierLine[];
-  /** Whether a higher roll is better (skills in-6 and N+) or a lower one (percent, ability checks, rolled under). */
+  /** Whether a higher roll is better (a target, "5+") or a lower one ("2-in-6", percent, ability checks, rolled under). */
   better: 'high' | 'low';
   /** The chance a party modifier set (ga-3: the most faces of several wins); null: the skill or check as usual. */
   sets: Chance | null;
+}
+
+/** A skill's figure rolled on the low side, as it is written: "2-in-6", "1-3", "35%". */
+const ROLLED_LOW = /^(\d+-in-\d+|1\s*[-–]\s*\d+|\d+%)$/;
+
+/**
+ * A chance on the low faces with its modifiers (#1891): a number raises or lowers the chance, never the roll and never
+ * past the die, so 2-in-6 with +1 is 3-in-6. `faces` counts every number that always holds for this character (null:
+ * none does); a line that holds only at times (`when`) says the faces it comes to; another character's says none.
+ */
+function raisedChance(base: Chance, modifiers: readonly ActivityModifierLine[], actorId: string | undefined): { faces: number[] | null; modifiers: ActivityModifierLine[] } {
+  const mine = (m: ActivityModifierLine) => !m.sets && (!m.actor || m.actor.id === actorId);
+  const counted = modifiers.filter((m) => mine(m) && m.when === null);
+  const sum = counted.reduce((total, m) => total + m.add, 0);
+  return {
+    faces: counted.length > 0 ? addFaces(base, sum).on : null,
+    modifiers: modifiers.map((m) => (m.sets ? m : { ...m, toChance: true, then: mine(m) && m.when !== null ? addFaces(base, sum + m.add).on : null })),
+  };
 }
 
 /**
@@ -249,20 +276,27 @@ export function rollPlan(
   if (set) {
     const die = set.chance.die ?? null;
     const better = set.chance.on.includes(1) ? 'low' : 'high';
-    return { instructions: `Roll ${die ?? 'the die'}, succeeds on ${facesWords(set.chance.on)}`, modifiers, better, sets: set.chance };
+    // With no die named, a d6, as a check's chance is read (checks.ts).
+    const raised = better === 'low' ? raisedChance({ die: die ?? 'd6', on: set.chance.on }, modifiers, actor?.id) : null;
+    return { instructions: `Roll ${die ?? 'the die'}, succeeds on ${facesWords(raised?.faces ?? set.chance.on)}`, modifiers: raised?.modifiers ?? modifiers, better, sets: set.chance };
   }
   if (!chance) return { instructions: null, modifiers, better: 'high', sets: null };
   if ('skill' in chance) {
     const { code, had } = countedSkill(chance.skill, actor);
+    // How a skill not known here is rolled can't be told, so a number is said to be the chance's: true of any skill (#1891).
+    const toChance = modifiers.map((m) => ({ ...m, toChance: true }));
     // None of a list known (the GM's request has no actor): the list as it stands.
-    if (code === null) return { instructions: `Roll ${betterOf(typeof chance.skill === 'string' ? [chance.skill] : chance.skill)}`, modifiers, better: 'high', sets: null };
+    if (code === null) return { instructions: `Roll ${betterOf(typeof chance.skill === 'string' ? [chance.skill] : chance.skill)}`, modifiers: toChance, better: 'high', sets: null };
     const known = actor?.skillShown?.get(code);
     const name = known?.name ?? code;
     const parts = [`Roll ${name}${known && known.shown !== '—' ? ` (${known.shown})` : ''}`];
-    if (known?.odds) parts.push(known.odds);
+    const low = !!known && ROLLED_LOW.test(known.shown);
+    const base = low ? (successChance(known.shown, {}) ?? known.chance ?? null) : null;
+    const raised = base && base.sides !== 100 ? raisedChance({ die: `d${base.sides}`, on: Array.from({ length: base.hits }, (_, i) => i + 1) }, modifiers, actor?.id) : null;
+    if (base && raised?.faces) parts.push(lowOdds({ hits: raised.faces.length, sides: base.sides }));
+    else if (known?.odds) parts.push(known.odds);
     if (had.length > 1) parts.push(`${betterOf(had.map((c) => actor?.skillShown?.get(c)?.name ?? c))} counts`);
-    const better = known && /%$/.test(known.shown) ? 'low' : 'high';
-    return { instructions: parts.join(', '), modifiers, better, sets: null };
+    return { instructions: parts.join(', '), modifiers: raised?.modifiers ?? (known ? modifiers : toChance), better: low ? 'low' : 'high', sets: null };
   }
   return { instructions: `Roll a ${chance.abilityCheck} check`, modifiers, better: 'low', sets: null };
 }

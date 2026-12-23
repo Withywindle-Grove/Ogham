@@ -1505,7 +1505,7 @@ describe('invites', () => {
     const skills = within(screen.getByRole('region', { name: 'Skills' }));
     await user.click(skills.getByRole('button', { name: 'Hide in reeds 2-in-6: where it comes from' }));
     const skill = within(await screen.findByRole('dialog', { name: 'Hide in reeds' }));
-    expect(skill.getByText('Succeeds on a 5+,')).toBeTruthy();
+    expect(skill.getByText('Succeeds on 1–2,')).toBeTruthy();
     expect(skill.getByText(/^From your setting: /)).toBeTruthy();
     await user.click(skill.getByRole('button', { name: 'Close' }));
     await user.click(skills.getByRole('button', { name: 'Listen at water 2-in-6: where it comes from' }));

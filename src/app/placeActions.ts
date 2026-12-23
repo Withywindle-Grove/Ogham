@@ -173,17 +173,21 @@ export function usePlaceActions({
 
   /**
    * Where now? (place.set): a typed name, unnamed, a place the campaign has, or a pack's place (made or found in the
-   * same request: one line, one Undo). A tap on a place up the trail moves at once (ruled A, 2026-11-06).
+   * same request: one line, one Undo), and Relocate while reading ahead (SB5). Answers whether the group moved.
    */
-  async function move(picked: PickedPlace, then?: (picked: PickedPlace) => Promise<{ name: string; target: ChangeTarget | null } | null>) {
-    if (busy) return;
-    if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return explain(`A place's name is at most ${PLACE_NAME_MAX} characters.`, '', tappedButton());
+  async function move(picked: PickedPlace, then?: (picked: PickedPlace) => Promise<{ name: string; target: ChangeTarget | null } | null>): Promise<boolean> {
+    if (busy) return false;
+    if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) {
+      explain(`A place's name is at most ${PLACE_NAME_MAX} characters.`, '', tappedButton());
+      return false;
+    }
     setEditing(null);
     setBusy(true);
     const entry = picked.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
     if (picked.kind === 'pack' && !entry) {
       setBusy(false);
-      return explain("That place isn't in an attached pack any more.", '');
+      explain("That place isn't in an attached pack any more.", '');
+      return false;
     }
     const result = await runCommand(registry, db, user, setPlace, {
       campaignId: campaign.id,
@@ -196,7 +200,10 @@ export function usePlaceActions({
     setBusy(false);
     onChanged();
     groupArrived({ registry, db, user, campaignId: campaign.id, group }, result, countTreasureOnArrival);
-    if (!result.ok) return show({ text: result.message, error: true });
+    if (!result.ok) {
+      show({ text: result.message, error: true });
+      return false;
+    }
     // What the caller does after the move (#960: the marker set down at the room's number on a dungeon level), taken back
     // first by the same Undo.
     const after = then ? await then(picked) : null;
@@ -217,6 +224,7 @@ export function usePlaceActions({
             await undoNewest(setPlace.name, result.target ?? null);
           })(),
       });
+    return true;
   }
 
   async function save(changes: { description?: string; playersName?: string; notes?: Partial<Record<NoteHeading, string>> }) {

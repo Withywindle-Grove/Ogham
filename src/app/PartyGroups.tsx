@@ -282,7 +282,7 @@ export function PartyGroups({
    * rows (the ways, the map) are left out and the line stands alone (P8 #731 ⚑2).
    */
   errorLine?: boolean;
-  /** What a tap on a marcher's circle opens in place of the overview (SB12): a player's own, their Player tab; null for anyone else's. */
+  /** What a tap on a marcher's circle opens in place of the overview (SB12): the GM's, that character's Player tab; a player's own, theirs; null keeps the overview. */
   openTab?: (marcher: Marcher) => (() => void) | null;
   /** The players' Scene: where the page's ⋯ stands in the top row (97-P3); null where the row has a ⋯ of its own. */
   menuPlace?: HTMLElement | null;
@@ -677,7 +677,6 @@ export function PartyGroups({
         recent={recent}
         regionalTables={regionalTables}
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
-        phone={phone}
         marching={marchingOf(n, { callerApart: true })}
         turns={turns}
         townRules={townRules}
@@ -698,8 +697,8 @@ export function PartyGroups({
     return (
       <BookFaces>
         <GmScenePage
-          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
-          bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} onRegion={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
+          top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
+          bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
           marching={marchingOf(n, { callerApart: true })}
           card={
             <>

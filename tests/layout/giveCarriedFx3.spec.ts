@@ -2,11 +2,10 @@
 // icon of 77-E1 of docs/design/mockups/december/77-fixes-loop-3-sitting-a.html, approved 2026-12-09), on the layout
 // page's wreck with Mother Sedge on it (`layout.html?as=gm&placePage=wreck&carries=1`; src/testing/layoutHarness.tsx), in
 // a real browser at 1,180 × 820 and 375 × 812, light and dark. What it checks, in plain words:
-//   77-I1. The Lantern of the Drowned, a piece that names a thing, carries Give where its arrow stood; Mother Sedge's
-//          piece keeps its arrow.
+//   (Gone with the card's old rows, #1671: 77-I1, Give on the lantern's own piece. Her box opens her sheet now.)
 //   77-I2. Her sheet: each thing she holds ends with the open-palm give icon, "Edit the piece's words" keeps its arrow,
 //          and Send all stands at the foot, the sheet's one accent; Send all opens the Send step (To a character, To the
-//          party stash); once all is sent her piece still has its arrow and no Give.
+//          party stash); once all is sent her box still opens her sheet.
 //   77-E1. The Strongbox's sheet: each thing's row ends with the give icon, the edit row with its arrow.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem in the
 // sheet. Pictures: test-results/layout-screens/fx3-11-<frame>-<width>-<scheme>.png, for sitting C beside the frames.
@@ -18,15 +17,14 @@ const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
   { name: 'phone', width: 375, height: 812 },
 ] as const;
-const SEDGE = /^A tall woman in a salt-stiff coat/;
-const LANTERN = 'Lantern of the Drowned: give its things';
+/** Her box on the place card, the door to her sheet (#1671). */
+const SEDGE = 'Open Mother Sedge';
 
 async function open(page: Page, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto('/layout.html?as=gm&placePage=wreck&session=running&carries=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.locator('.person-carries')).toBeVisible();
-  await expect(page.getByRole('button', { name: LANTERN })).toBeVisible();
+  await expect(page.getByRole('button', { name: SEDGE })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -54,22 +52,8 @@ for (const size of SIZES) {
     test.describe(`giving what a person carries (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      // Purpose: 77-I1, the Lantern's piece carries Give, her piece keeps its arrow.
-      test('77-I1: a piece that names a thing carries Give', async ({ page }) => {
-        await open(page, scheme);
-        const give = page.getByRole('button', { name: LANTERN });
-        await expect(give).toHaveText('Give');
-        await expect(page.getByRole('button', { name: /give its things/ })).toHaveCount(2);
-        await expect(page.getByRole('button', { name: /^Mother Sedge.*give/ })).toHaveCount(0);
-        await give.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-        expect(await layoutProblems(page)).toEqual([]);
-        await shot(page, '77-I1', size.width, scheme);
-        await give.click();
-        await expect(page.getByRole('dialog', { name: /Lantern of the Drowned$/ }).getByText('To the party stash')).toBeVisible();
-      });
-
       // Purpose: 77-I2, her sheet with the give icon on each thing, the edit row's arrow and Send all, the one accent;
-      // Send all opens the Send step; sent to Wren, her piece keeps its arrow.
+      // Send all opens the Send step; sent to Wren, her box still opens her sheet, which says where each thing went.
       test('77-I2: her sheet with Send all and the give icon', async ({ page }) => {
         await open(page, scheme);
         await page.getByRole('button', { name: SEDGE }).click();
@@ -92,15 +76,14 @@ for (const size of SIZES) {
         await step.getByRole('button', { name: 'To a character' }).click();
         await page.getByRole('dialog', { name: 'Send to' }).getByText('Wren of the Lantern Wardens').click();
         await expect(page.locator('.toast').filter({ hasText: 'Sent to Wren of the Lantern Wardens: Warden’s lantern, Iron key.' })).toBeVisible();
-        await expect(page.locator('.person-carries')).toHaveText('Carries nothing now.');
-        await expect(page.getByRole('button', { name: SEDGE })).toBeVisible();
-        await expect(page.getByRole('button', { name: /give its things/ })).toHaveCount(2);
+        if ((await sheet.count()) === 0) await page.getByRole('button', { name: SEDGE }).click();
+        await expect(sheet.getByText('Sent to Wren of the Lantern Wardens.')).toHaveCount(2);
       });
 
       // Purpose: 77-E1's give icon, the Strongbox's rows ending with the open palm, the edit row with its arrow.
       test('77-E1: the give icon on the hoard’s rows', async ({ page }) => {
         await open(page, scheme);
-        await page.getByRole('button', { name: 'Strongbox: give its things' }).click();
+        await page.getByRole('button', { name: 'Open the treasure: Strongbox' }).click();
         for (const words of ['240 herons', 'Moon opals ×2', 'Hooded lantern']) expect(await endOf(page, /Strongbox$/, words)).toContain('list-row__chevron--icon');
         expect(await endOf(page, /Strongbox$/, "Edit the piece's words")).toBe('list-row__chevron');
         await settled(page);
