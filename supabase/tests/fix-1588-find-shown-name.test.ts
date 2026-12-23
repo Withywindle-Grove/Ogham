@@ -127,7 +127,7 @@ afterAll(async () => {
 
 describe("an activity's find is named as the pack shows it (#1588)", () => {
   // Purpose (F1): the GM's device holds true names; what it sends must reach no player through the run or its log line.
-  it.fails("the GM's activity for a player's character finds an unidentified ring: no player reads its true name in the run or the log", async () => {
+  it("the GM's activity for a player's character finds an unidentified ring: no player reads its true name in the run or the log", async () => {
     const t = await freshTrail();
     await ok(as(world.gm, applyActivity, search(t, RING)));
     for (const player of [world.playerA, world.playerB]) {
@@ -140,7 +140,7 @@ describe("an activity's find is named as the pack shows it (#1588)", () => {
   });
 
   // Purpose (F2): the name comes from the pack line the find made, never from the device, for a player's device too.
-  it.fails("the run's name is the pack line's name, whatever the device sends: the face's word, and a plain item's own name", async () => {
+  it("the run's name is the pack line's name, whatever the device sends: the face's word, and a plain item's own name", async () => {
     const t = await freshTrail();
     const wand = await ok(as(world.gm, applyActivity, search(t, WAND)));
     expect(wand.yieldName).toBe('Wand');
@@ -153,7 +153,7 @@ describe("an activity's find is named as the pack shows it (#1588)", () => {
   });
 
   // Purpose (F3): a bundle arrives in the pack as its units, so the run says the unit's name, as the line does.
-  it.fails("a bundle's find is named as its pack line is named", async () => {
+  it("a bundle's find is named as its pack line is named", async () => {
     const t = await freshTrail();
     const run = await ok(as(world.gm, applyActivity, search(t, TORCHES)));
     expect((await linesOf(t)).map((l) => l.name)).toEqual([TORCHES.unitName]);
@@ -175,7 +175,7 @@ describe("an activity's find is named as the pack shows it (#1588)", () => {
   });
 
   // Purpose (F5): Undo finds each change by its table and request, so the new order of the changes breaks nothing.
-  it.fails("Undo takes the find out and gives the points back, and no player reads the truth in the Undo's lines", async () => {
+  it("Undo takes the find out and gives the points back, and no player reads the truth in the Undo's lines", async () => {
     const t = await freshTrail();
     const run = await ok(as(world.gm, applyActivity, search(t, RING)));
     const made = (await eventsOf(world.gm, t)).filter((e) => e.type === 'activity.apply');
@@ -192,7 +192,7 @@ describe("an activity's find is named as the pack shows it (#1588)", () => {
   });
 
   // Purpose (F6): with the entry gone there is no face to name the find by, only the GM's device's word for it.
-  it.fails('a find whose setting entry is gone is refused for the GM too, and nothing is written', async () => {
+  it('a find whose setting entry is gone is refused for the GM too, and nothing is written', async () => {
     const t = await freshTrail();
     const gone = search(t, RING);
     gone.yield!.item.libraryEntryId = crypto.randomUUID();

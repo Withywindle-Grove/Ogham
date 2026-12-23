@@ -36,6 +36,7 @@ beforeEach(() => {
   world.addMember(campaign, sam, 'player', wren);
   const pack = { pack_id: 'pack-fen', kind: 'item' };
   world.tables.library_entries.push({ id: 'entry-lichen', ...pack, pack_entry_id: 'lichen', name: 'Pale lichen', data: { category: 'forage' } });
+  world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', option_choices: {}, priority: 1 });
   const line = (name: string, qty: number, extra: Row = {}) =>
     world.tables.inventory_lines.push({ id: `line-${name}`, campaign_id: campaign, actor_id: wren, location_id: null, name, qty, approval: 'approved', container_line_id: null, item_data: {}, source_entry_id: null, version: 1, ...extra });
   line('Firewood', 3, { source_entry_id: 'firewood' });
