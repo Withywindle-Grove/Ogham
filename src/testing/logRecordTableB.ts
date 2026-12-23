@@ -162,6 +162,16 @@ export const LOG_RECORD: LogRecordRow[] = [
   row('character.harmed', sam, 'Moss has Weary again (×2). Wren lost 2 HP.',
     event('character.harmed', 'actors', 'actor-wren', { hp_current: 6 }, { hp_current: 4 }),
     event('character.harmed', 'character_statuses', 'status-1', { stacks: 1 }, { stacks: 2 })),
+  // A trap (M12 of the Scene build, #1796): Priya, the GM, reads the alert's typed words too (what a player
+  // reads is in src/testing/scenarios/trapAlert.scenario.ts). A disarming and an arming are the GM's.
+  row('trap.spring', priya, "The mud pit caught Wren. Wren lost 2 HP. Wren's alert said: “Save vs the cold”.",
+    event('character.harmed', 'actors', 'actor-wren', { hp_current: 6 }, { hp_current: 4 }),
+    event('trap.spring', 'trap_spring_lines', 'spring-1', null, { trap_name: 'The mud pit', caught: ['Wren'] }),
+    event('trap.spring', 'trap_changes', 'trap-1', null, { state: 'sprung', trap_name: 'The mud pit', caught: [{ actor: 'actor-wren', name: 'Wren', damage: 2, words: ['Save vs the cold'] }] })),
+  row('trap.disarm', priya, 'You disarmed a trap: The mud pit.',
+    event('trap.disarm', 'trap_changes', 'trap-2', null, { state: 'disarmed', trap_name: 'The mud pit' })),
+  row('trap.rearm', priya, 'You armed a trap again: The mud pit.',
+    event('trap.rearm', 'trap_changes', 'trap-3', null, { state: 'armed', trap_name: 'The mud pit' })),
   row('rest.call', priya, 'Sam called a rest for Moss’ group.',
     event('rest.call', 'character_rests', 'rest-moss', { called_by: null }, { called_by: 'actor-moss' }, bySam)),
   row('rest.answer', priya, 'Sam answered Push on for Wren.',

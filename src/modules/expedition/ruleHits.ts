@@ -83,10 +83,15 @@ const hitSentence: LogSentence = (entry, words) => {
 const undoneLine: LogSentence = (entry, words) => {
   const whose = harmUndone(entry, words);
   const people = whose.length > 0 ? words.listWords(whose) : '';
-  if (entry.main.targetTable !== 'rule_hits') return people ? words.by(`undid the harm to ${people}`) : null;
+  // A sprung trap's own line is trapState.ts's (#1796); its harm alone, as a player reads it, is said here too.
+  if (['actors', 'character_statuses'].includes(entry.main.targetTable)) return people ? words.by(`undid the harm to ${people}`) : null;
+  if (entry.main.targetTable !== 'rule_hits') return null;
   if (entry.main.after?.undone === false) return words.by("put back what a place's rule did");
   return words.by(`undid what a place's rule did${people ? ` to ${people}` : ''}`);
 };
+
+/** A condition as the database takes it (private.condition_to_put_on): its id, its time, and whether the time is hidden. */
+export const conditionSent = ({ id, timer, hidden }: RuleHitCondition) => ({ id, ...(timer ? { seconds: timer.seconds, unit: timer.unit } : {}), ...(hidden ? { hidden: true } : {}) });
 
 /** rule.hit: a place's rule caught these people. A repeat of the request changes nothing and answers the same record. */
 export const hitByRule = defineCommand({
@@ -107,7 +112,7 @@ export const hitByRule = defineCommand({
       entry_id: input.entryId,
       rule_id: input.ruleId,
       people: input.people.map(({ characterId, damage }) => ({ actor: characterId, damage })) as unknown as Json,
-      ...(condition ? { condition: { id: condition.id, ...(condition.timer ? { seconds: condition.timer.seconds, unit: condition.timer.unit } : {}), ...(condition.hidden ? { hidden: true } : {}) } } : {}),
+      ...(condition ? { condition: conditionSent(condition) } : {}),
     });
     if (error) return fromError(error);
     return isRecord(data) ? ok(toRuleHit(data)) : fromError({ code: '42501', message: '' });
