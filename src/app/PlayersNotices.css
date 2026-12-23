@@ -116,9 +116,45 @@
   align-self: center;
 }
 
-/* With no notice the box takes no room in the card's column. */
+/* The GM's (97-G39): the raised tile's own fill, as the card under it, and the mark in line with the card's words. A
+   source's own parts stand beside the words (a timer's time) and under the line (a night's buttons). */
+.notice-tile--gm {
+  flex-wrap: wrap;
+  background: var(--tile-fill);
+}
+
+.notice-tile--gm > .notice-tile__open {
+  padding-inline-start: var(--space-5);
+}
+
+.notice-tile__open--still {
+  cursor: default;
+}
+
+.notice-tile__side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.notice-tile__below {
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+}
+
+/* With no notice the box takes no room: in the card's column, and first on a phone, where it is its area's only part. */
 .scene-page .players-notices:empty {
   margin-block-end: calc(-1 * var(--space-3));
+}
+
+.scene-page__area[data-area='notices']:has(> .players-notices:empty) {
+  margin-block-end: 0;
+}
+
+.scene-page__area[data-area='notices'] > .players-notices:empty {
+  margin-block-end: 0;
 }
 
 /* A row's origin in the menu: a line each, as on the tile. */
@@ -142,6 +178,14 @@
 
   .notice-tile--line {
     padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  }
+
+  .notice-tile--gm > .notice-tile__open {
+    padding-inline-start: var(--space-4);
+  }
+
+  .notice-tile__below {
+    padding-inline: var(--space-4) var(--space-2);
   }
 
   .notice-tile__title {
