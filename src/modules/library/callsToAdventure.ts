@@ -43,6 +43,8 @@ export interface Hearer {
   name: string;
   /** Whose character it is, for the list's muted line: the player's name, or "you" for one the GM plays (SC-1). */
   player: string;
+  /** Their portrait's picture; absent without one. */
+  portraitAssetId?: string;
 }
 
 /** What the GM's calls to adventure read: the adventures, the live sends of hooks and the live gives of rumours. */
@@ -247,7 +249,7 @@ export async function sendEventId(db: Db, campaignId: string, sendId: string, ty
  */
 export async function loadHearers(db: Db, campaignId: string, userId: string): Promise<Hearer[] | null> {
   const [actors, members] = await Promise.all([
-    db.from('actors').select('id, name, kind, approval, status, owner_type, owner_user_id').eq('campaign_id', campaignId),
+    db.from('actors').select('id, name, kind, approval, status, owner_type, owner_user_id, portrait_asset_id').eq('campaign_id', campaignId),
     db.from('members').select('user_id, profiles!members_user_id_fkey(display_name)').eq('campaign_id', campaignId),
   ]);
   if (actors.error || members.error) return null;
@@ -255,7 +257,7 @@ export async function loadHearers(db: Db, campaignId: string, userId: string): P
   const names = new Map(rows.map((m) => [m.user_id, m.profiles?.display_name?.trim() || 'A player']));
   return actors.data
     .filter((a) => a.kind === 'pc' && a.approval === 'approved' && (a.status ?? 'active') === 'active' && a.owner_type === 'user' && !!a.owner_user_id)
-    .map((a) => ({ id: a.id, name: a.name, player: a.owner_user_id === userId ? 'you' : (names.get(a.owner_user_id!) ?? 'A player') }))
+    .map((a) => ({ id: a.id, name: a.name, player: a.owner_user_id === userId ? 'you' : (names.get(a.owner_user_id!) ?? 'A player'), ...(a.portrait_asset_id ? { portraitAssetId: a.portrait_asset_id } : {}) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

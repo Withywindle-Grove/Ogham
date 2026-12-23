@@ -3859,6 +3859,10 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 const voteFlag = new URLSearchParams(window.location.search).get('vote');
 if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(world, { campaign, sams: wren, flag: voteFlag });
 
+// &hooksRumours=1|messy|none|unread (#1685; layoutHooksRumours.ts).
+const hooksRumours = new URLSearchParams(window.location.search).get('hooksRumours');
+if (hooksRumours) await (await import('./layoutHooksRumours.ts')).addHooksRumours(world, { gm, campaign, wren, flag: hooksRumours });
+
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
 if (as && people[as]) world.signInAs(people[as]);

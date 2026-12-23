@@ -1,0 +1,289 @@
+/* The GM's Hooks and rumours sheet (scene-build SB13; #1685; page 97, frames 97-G41 to 97-G44, approved 2026-12-21).
+   Tokens only. */
+.hooks-sheet {
+  --rule-text-size: var(--text-20);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.hooks-sheet p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hooks-sheet__line {
+  font-size: var(--text-20);
+}
+
+/* A read that failed, with its way to try again. */
+.hooks-sheet__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-16);
+}
+
+/* "Adventure hooks", "Rumours", and the way back, which names the list it goes to: one small line in capitals. */
+.hooks-sheet__heading,
+.hooks-sheet__back {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-16);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+  text-transform: uppercase;
+}
+
+/* In the first row its line stands level with the ✕'s middle. */
+.dialog__first-row > .hooks-sheet__heading {
+  padding-block-start: var(--space-3);
+}
+
+.hooks-sheet__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--tap);
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The ring inside its edge: outside it, the sheet's top edge would cut it. */
+.hooks-sheet__back:focus-visible {
+  outline: var(--line-strong) solid var(--outline);
+  outline-offset: calc(-1 * var(--line-strong));
+}
+
+.hooks-sheet__cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* A row of the list: the Open card with a larger mark in the accent, on the book's band. */
+.open-card.open-card--icon.hooks-sheet__card {
+  min-block-size: var(--tap-hp);
+  padding-inline: var(--space-4);
+  background: var(--book-band);
+}
+
+.hooks-sheet__card .open-card__icon {
+  align-self: center;
+  padding-block-start: 0;
+  color: var(--accent);
+}
+
+.hooks-sheet__card .open-card__icon > svg {
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+}
+
+.hooks-sheet__card .open-card__summary {
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  white-space: pre-line;
+}
+
+.hooks-sheet__card .open-card__chevron {
+  color: var(--muted);
+}
+
+.hooks-sheet__roll {
+  color: var(--muted);
+}
+
+.hooks-sheet__roll .die-glyph {
+  color: var(--accent);
+}
+
+/* The rumours table. Its columns are the table's, so every row's words start at the same place whatever the die is. */
+.rumours {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
+  column-gap: var(--space-2);
+  overflow: hidden;
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+}
+
+.rumours__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-block-size: var(--tap-step);
+  padding: var(--space-2);
+  border: 0;
+  border-block-start: var(--line-hair) solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+  text-align: start;
+  cursor: pointer;
+}
+
+.rumours__row:nth-child(even) {
+  background: var(--book-band);
+}
+
+.rumours__row:active {
+  background: var(--tint);
+}
+
+.rumours__row:focus-visible {
+  outline: var(--line-strong) solid var(--outline);
+  outline-offset: calc(-1 * var(--line-strong));
+}
+
+.rumours__row--head {
+  min-block-size: var(--tap);
+  border-block-start: 0;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-14);
+  font-weight: var(--weight-heading);
+  text-transform: uppercase;
+  cursor: auto;
+}
+
+.rumours__range,
+.rumours__truth,
+.rumours__heard {
+  display: flex;
+  justify-content: center;
+}
+
+.rumours__range,
+.rumours__truth {
+  font-weight: var(--weight-bold);
+}
+
+.rumours__truth {
+  color: var(--muted);
+}
+
+.rumours__row:not(.rumours__row--head) .rumours__truth--false,
+.rumours__row:not(.rumours__row--head) .rumours__heard {
+  color: var(--accent);
+}
+
+.rumours__words {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 700px) {
+  .rumours {
+    column-gap: var(--space-4);
+  }
+
+  .rumours__row {
+    padding-inline: var(--space-4);
+    font-size: var(--text-20);
+  }
+
+  .rumours__row--head {
+    font-size: var(--text-16);
+  }
+}
+
+/* "Who hears it?": the words told, as the book's, between a side line and the band. */
+.hooks-sheet__quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: var(--line-strong) solid var(--muted);
+  background: var(--book-band);
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+}
+
+.hooks-sheet__name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.hooks-sheet__label {
+  color: var(--book-label);
+}
+
+.hooks-sheet__truth {
+  white-space: nowrap;
+}
+
+.hooks-sheet__truth--false {
+  color: var(--accent);
+}
+
+/* The "may suit" line is the GM's alone: the crossed eye stands before it. */
+.hooks-sheet__suits {
+  display: flex;
+  gap: var(--space-2);
+  color: var(--muted);
+}
+
+.hooks-sheet__suits > svg {
+  flex: none;
+  margin-block-start: var(--space-1);
+}
+
+.hooks-sheet__suits > div {
+  min-inline-size: 0;
+}
+
+/* Who has it already. */
+.hooks-sheet__told {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hooks-sheet__told > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--tap-hp);
+  padding-block: var(--space-2);
+  font-size: var(--text-16);
+  line-height: var(--line-heading);
+}
+
+.hooks-sheet__told > li + li {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.hooks-sheet__told > li > span:first-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.hooks-sheet__when {
+  display: block;
+  color: var(--muted);
+}
+
+.hooks-sheet__told > li > button,
+.hooks-sheet__ended {
+  flex: none;
+}
+
+.hooks-sheet__ended {
+  color: var(--muted);
+}

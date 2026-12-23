@@ -104,6 +104,12 @@ const FOCUS_CALLS: Record<string, number> = {
   // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
   // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
   '/src/app/RuleReader.tsx': 1,
+  // Hooks and rumours (#1685): back from a step, the row it came from; only after a tap, a button, never a field (the
+  // sheet holds none).
+  '/src/app/HooksAndRumours.tsx': 1,
+  // Its "Who hears it?": the list of who has it, when the End just tapped (or "Ended") has gone and the focus fell to the
+  // page; never on open and never a field.
+  '/src/app/HooksWhoHears.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {
