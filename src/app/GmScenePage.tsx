@@ -18,6 +18,7 @@ import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { tileIds } from './EncounterTiles.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import { LightTile } from './LightTile.tsx';
+import type { PartyMemberShown } from './PartyFigures.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import { CampaignRuleReader } from './RuleReader.tsx';
 import { factName } from './SceneBand.tsx';
@@ -118,6 +119,8 @@ export interface GmBottomTilesProps {
   db: Db;
   user: CurrentUser;
   campaignId: string;
+  /** Whose figures stand over a rule in Adventure (#1744). */
+  party: readonly PartyMemberShown[];
   /** Opens Region's sheet, or says on its tile why there is nothing to open here (a place of no pack). */
   onRegion: (tile: Element) => void;
   /** The page's one accent is Move on's now. */
@@ -134,7 +137,7 @@ export interface GmBottomTilesProps {
  * Rules, Move on. Each shows its small tiles under the row (97-G67, 97-G25), one row at a time; a second tap hides them.
  * The step leaves them open, for the next one. Rules' three places: one kept for later, Region, Adventure (pts-4).
  */
-export function GmBottomTiles({ db, user, campaignId, onRegion, accent, step, onStep, travel, onTravel }: GmBottomTilesProps) {
+export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, travel, onTravel }: GmBottomTilesProps) {
   const [open, setOpen] = useState<'rules' | 'move' | null>(null);
   const [reading, setReading] = useState(false);
   const flip = (which: 'rules' | 'move') => setOpen((was) => (was === which ? null : which));
@@ -162,7 +165,7 @@ export function GmBottomTiles({ db, user, campaignId, onRegion, accent, step, on
           <RaisedTile icon={small('leather-boot')} word={travel} onClick={() => shut(onTravel)} />
         </RaisedTiles>
       )}
-      {reading && <CampaignRuleReader db={db} userId={user.id} campaignId={campaignId} gm onClose={() => setReading(false)} />}
+      {reading && <CampaignRuleReader db={db} userId={user.id} campaignId={campaignId} gm party={party} onClose={() => setReading(false)} />}
     </div>
   );
 }

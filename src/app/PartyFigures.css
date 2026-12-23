@@ -1,0 +1,102 @@
+/* The party's figures over a rule's words (#1744; page 97, frame 97-G69, chosen 2026-12-22): one table with a hair line
+   between its rows, the characters' circles at its head. No column and no figure stands out (pts-5). */
+.party-figures {
+  container-type: inline-size;
+  margin-block-end: var(--space-5);
+  overflow-x: auto;
+}
+
+.party-figures:focus-visible {
+  outline: var(--line-selected) solid var(--selected-edge);
+  outline-offset: calc(-1 * var(--line-selected));
+}
+
+.party-figures__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+}
+
+.party-figures__table :is(th, td) {
+  padding: var(--space-3) var(--space-1);
+  border-block-end: var(--line-hair) solid var(--rule);
+  font-weight: inherit;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+/* "1–2" never parts; the die of another scale may stand under it. */
+.party-figures__faces {
+  white-space: nowrap;
+}
+
+.party-figures__table tbody:last-child > tr:last-child > * {
+  border-block-end: 0;
+}
+
+.party-figures__table thead :is(th, td) {
+  padding-block: var(--space-1);
+}
+
+/* Every character's column has one width, and the actions take the rest. */
+.party-figures__who,
+.party-figures__table:not(.party-figures__table--stacked) tbody td:not([colspan]) {
+  inline-size: calc(var(--space-7) + var(--space-2));
+}
+
+.party-figures__who .portrait {
+  border: var(--line-selected) solid var(--control);
+  color: var(--ink);
+  font-size: var(--text-20);
+}
+
+.party-figures__table :is(.party-figures__corner, .party-figures__on td, tbody th) {
+  text-align: start;
+}
+
+.party-figures__table tbody th {
+  min-inline-size: calc(2 * var(--space-8));
+}
+
+.party-figures__name,
+.party-figures__die {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.party-figures__symbol {
+  flex: none;
+  display: flex;
+  inline-size: var(--space-5);
+}
+
+/* The phone: an action's name on its own line, its figures under it, one row to the eye. */
+.party-figures__table--stacked {
+  table-layout: fixed;
+  min-inline-size: calc(var(--party-size) * (var(--space-7) + var(--space-2)));
+}
+
+/* While a wide party scrolls, the action's name and the die stay in view, whole. */
+.party-figures__table--stacked :is(.party-figures__name, .party-figures__die) {
+  position: sticky;
+  inset-inline-start: var(--space-1);
+  inline-size: fit-content;
+  max-inline-size: calc(100cqi - var(--space-2));
+}
+
+/* With the column's width, room for "100%". */
+.party-figures__table--stacked td {
+  padding-inline: 0;
+}
+
+.party-figures__table--stacked :is(.party-figures__action th, .party-figures__on td) {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+
+.party-figures__failed {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+}
