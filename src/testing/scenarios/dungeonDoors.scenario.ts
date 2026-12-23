@@ -6,10 +6,12 @@ import { loadBigMapLevels, loadGridMoves } from '../../modules/expedition/bigMap
 import { doorChanges, type DoorIs } from '../../modules/expedition/doors.ts';
 import { loadLevelForPlayers, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type GridDoor, type GridWall, type Square } from '../../modules/expedition/dungeonMaps.ts';
 import { revealWay, setDoorState } from '../../modules/expedition/dungeonTurn.ts';
+import { setGroupPlan, type TurnPart } from '../../modules/expedition/groupPlans.ts';
 import { sendDoors } from '../../modules/expedition/levelDoors.ts';
 import { levelFileGrid, loadLevelFile } from '../../modules/expedition/levelFile.ts';
 import { openSquares } from '../../modules/expedition/levelReach.ts';
-import { CISTERN_DOOR, CISTERN_WAY, keepMap, PLACES, ROAD, sendTies, SIZE, STORE_DOOR, STORE_WAY, tower, TUNNEL, upright, walkIn, WALLS, type Entry, type Tower } from './gullTower.ts';
+import { advanceTime, loadScene } from '../../modules/expedition/play.ts';
+import { CISTERN_DOOR, CISTERN_WAY, keepMap, PLACES, ROAD, sendTies, SIZE, STAIR, STORE_DOOR, STORE_WAY, tower, TUNNEL, upright, walkIn, WALLS, type Entry, type Tower } from './gullTower.ts';
 import { logRead, newestLine, readText, type Scenario, type ScenarioContext } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261223200000_m11_1791_dungeon_doors.sql';
@@ -243,6 +245,44 @@ export const scenarios: Scenario[] = [
         await ctx.undo('gm', { campaignId: t.campaign.id, eventId: await newestLine(ctx, { campaignId: t.campaign.id, table, id }, type) });
         expect(await live(), `${type} undone (${ctx.side})`).toBe(0);
       }
+    },
+  },
+  {
+    says: 'Next turn keeps what its walk and its arrival each bring into sight, refuses it where nobody walked, and its Undo takes both back',
+    mirrors: mirrors('public.take_turn and private.sight_of'),
+    async run(ctx) {
+      const t = await tower(ctx, [ROAD, STORE_WAY, STAIR]);
+      const campaignId = t.campaign.id;
+      const cellar = await ctx.build.place(t.campaign, { name: 'Cellar', pack_id: t.packId, pack_entry_id: 'gt-cellar' });
+      await ctx.build.visit(t.ground);
+      const gridId = await keepMap(ctx, t, [STORE_DOOR]);
+      const below = await keepMap(ctx, { ...t, ground: cellar }, [CISTERN_DOOR]);
+      await sendTies(ctx, t, 2);
+      await ctx.as('gm', placeParty, { campaignId, group: 1, gridId, at: [2, 0] });
+      const draw = (path: Square[], way: string | null) => ctx.as('gm', setGroupPlan, { campaignId, group: 1, gridId, path, way });
+      const turn = async (part: Omit<TurnPart, 'group'>) => ctx.as('gm', advanceTime, { campaignId, clock: (await ctx.read('gm', (db) => loadScene(db, campaignId)))!.clock!, seconds: 600, plans: [{ group: 1, ...part }] });
+      const seen = async (grid: string) => {
+        const read = await ctx.read('playerA', (db) => loadLevelForPlayers(db, grid));
+        return read && [read.looks.map((d) => d.open), read.rooms.map((r) => r.number)];
+      };
+      const store = { doors: [0], rooms: [{ number: '2', at: [3, 0] as Square }] };
+      const cistern = { doors: [0], rooms: [{ number: '3', at: [5, 0] as Square }] };
+      const down = { way: STAIR.id, placeId: cellar.id, arrives: { gridId: below, at: [5, 0] as Square, ...cistern } };
+
+      await draw([[3, 0], [2, 1]], STAIR.id);
+      await turn({ walked: [[3, 0]] });
+      expect(await seen(gridId), `nothing sent, nothing kept (${ctx.side})`).toEqual([[false], []]);
+      await draw([], STAIR.id);
+      await expect(turn({ ...store, ...down }), `nobody walked (${ctx.side})`).rejects.toThrow("That turn can't be read.");
+      await draw([[2, 1]], STAIR.id);
+      await expect(turn({ walked: [[2, 1]], doors: [1], rooms: [], ...down }), `no such door (${ctx.side})`).rejects.toThrow("Those doors aren't on this map.");
+      expect([await seen(gridId), await seen(below)], `a refused turn keeps nothing (${ctx.side})`).toEqual([[[false], []], null]);
+
+      await turn({ walked: [[2, 1]], ...store, ...down });
+      expect([await seen(gridId), await seen(below)], `the walk's and the arrival's (${ctx.side})`).toEqual([[[true], ['2']], [[true], ['3']]]);
+      const [clock] = await ctx.stored('campaign_clocks', { campaign_id: campaignId });
+      await ctx.undo('gm', { campaignId, eventId: await newestLine(ctx, { campaignId, table: 'campaign_clocks', id: String(clock?.id) }, 'time.advance') });
+      expect([await seen(gridId), await seen(below)], `the turn undone (${ctx.side})`).toEqual([[[false], []], null]);
     },
   },
   {

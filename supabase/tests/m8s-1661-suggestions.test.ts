@@ -56,7 +56,7 @@ beforeAll(async () => {
   const made = await world.gm.db.rpc('add_level_grid', { place, asset, width: 10, height: 8, feet: 5, pixels: 70 });
   if (made.error) throw made.error;
   grid = (made.data as { id: string }).id;
-  const shown = await world.gm.db.rpc('reveal_grid', { grid });
+  const shown = await world.gm.db.rpc('reveal_grid', { grid, squares: Array.from({ length: 80 }, (_, i) => [i % 10, Math.floor(i / 10)]) });
   if (shown.error) throw shown.error;
 }, 120_000);
 
