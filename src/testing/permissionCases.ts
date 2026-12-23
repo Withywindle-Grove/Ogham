@@ -144,7 +144,9 @@ import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamilia
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
 import { hideBookRow, showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { hideMagicRow, showMagicRow } from '../modules/expedition/magicItemRows.ts';
 import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
+import { addPictureCopy, hidePicture, putPictureAway, showPicture, type PicturedEntry } from '../modules/expedition/pictureShows.ts';
 import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
 import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import { callSceneVote, castSceneBallot, endSceneVote, type SceneVoteRef } from '../modules/expedition/sceneVotes.ts';
@@ -445,6 +447,16 @@ export interface CaseWorld {
    * a pack whose book text has one row, hidden or (`shown`) shown to the party. Gives back what the GM's eye sends.
    */
   freshBookRow(shown?: boolean): Promise<{ placeId: string; group: number; rowId: string }>;
+  /**
+   * A property of a magic item in a place's treasure (M2 of the Scene build, #1665), hidden or (`shown`) shown to
+   * everyone. Gives back what the GM's eye sends.
+   */
+  freshMagicRow(shown?: boolean): Promise<{ placeId: string; itemKey: string; rowId: string }>;
+  /**
+   * A creature's picture in a pack of the campaign, with the players' copy uploaded (M3 of the Scene build, #1664),
+   * hidden or (`shown`) shown to the party. Gives back what the GM's eye sends, and the copy.
+   */
+  freshPicture(shown?: boolean): Promise<{ group: number; entry: PicturedEntry; copyId: string }>;
   /**
    * A secret-activity request Wren (Player A's character) just sent, still waiting, in a fresh expedition with a
    * day started for group 1 (M5b step 3): "Scout ahead", costing 2 points.
@@ -1778,6 +1790,27 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't show a row of a place's book text", 'playerA', showBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow()) }), false),
   rule("the GM can hide a row of a place's book text", 'gm', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), true),
   rule("a player can't hide a row of a place's book text", 'playerB', hideBookRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshBookRow(true)) }), false),
+  // A row of a magic item (M2 of the Scene build, #1665): the GM shows or hides it to everyone; nobody else can.
+  rule('the GM can show players a row of a magic item', 'gm', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), true),
+  rule("a player can't show a row of a magic item", 'playerA', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), false),
+  rule("someone outside the campaign can't show a row of a magic item", 'outsider', showMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow()) }), false),
+  rule('the GM can hide a row of a magic item', 'gm', hideMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow(true)) }), true),
+  rule("a player can't hide a row of a magic item", 'playerB', hideMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow(true)) }), false),
+  rule("someone outside the campaign can't hide a row of a magic item", 'outsider', hideMagicRow, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMagicRow(true)) }), false),
+  // A creature's or a person's picture (M3 of the Scene build, #1664): the GM readies a copy, shows and hides it; a player
+  // of the group puts it away for themselves.
+  rule("the GM can ready the players' copy of a picture", 'gm', addPictureCopy, (w) => ({ campaignId: w.campaignId, image: new Blob(['art'], { type: 'image/png' }) }), true),
+  rule("a player can't ready a copy of a picture", 'playerA', addPictureCopy, (w) => ({ campaignId: w.campaignId, image: new Blob(['art'], { type: 'image/png' }) }), false),
+  rule("someone outside the campaign can't ready a copy of a picture", 'outsider', addPictureCopy, (w) => ({ campaignId: w.campaignId, image: new Blob(['art'], { type: 'image/png' }) }), false),
+  rule("the GM can show a creature's picture", 'gm', showPicture, async (w) => ({ campaignId: w.campaignId, ...(await w.freshPicture()) }), true),
+  rule("a player can't show a creature's picture", 'playerA', showPicture, async (w) => ({ campaignId: w.campaignId, ...(await w.freshPicture()) }), false),
+  rule("someone outside the campaign can't show a creature's picture", 'outsider', showPicture, async (w) => ({ campaignId: w.campaignId, ...(await w.freshPicture()) }), false),
+  rule("the GM can hide a creature's picture", 'gm', hidePicture, async (w) => ({ campaignId: w.campaignId, ...(await w.freshPicture(true)) }), true),
+  rule("a player can't hide a creature's picture", 'playerB', hidePicture, async (w) => ({ campaignId: w.campaignId, ...(await w.freshPicture(true)) }), false),
+  rule("someone outside the campaign can't hide a creature's picture", 'outsider', hidePicture, async (w) => ({ campaignId: w.campaignId, ...(await w.freshPicture(true)) }), false),
+  rule('a player can put away a picture shown to their group', 'playerA', putPictureAway, async (w) => ({ campaignId: w.campaignId, copyId: (await w.freshPicture(true)).copyId }), true),
+  rule("the GM can't put a picture away", 'gm', putPictureAway, async (w) => ({ campaignId: w.campaignId, copyId: (await w.freshPicture(true)).copyId }), false),
+  rule("someone outside the campaign can't put a picture away", 'outsider', putPictureAway, async (w) => ({ campaignId: w.campaignId, copyId: (await w.freshPicture(true)).copyId }), false),
   rule('the GM can close a place in town', 'gm', openTownPlace, async (w) => {
     const row = await w.freshPlace();
     return { campaignId: w.campaignId, place: row.place!, entry: { key: 'lodging:an inn', name: 'An inn', group: 'lodging' as const }, open: false };

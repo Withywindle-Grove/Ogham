@@ -5,7 +5,8 @@
 //   * Wren's lit rushlight keeps its ring and flame on her circle (point 1);
 //   * a player's tap on another's circle opens that character's details: the name as its title, the hit points and their
 //     bar, and the statuses (point 2); the pop-up passes the layout and accessibility checks; a tap on their own opens
-//     their own Player tab (#1656), and the GM's tap opens the details with + Status;
+//     their own Player tab (#1656), and the GM's tap opens the character's Player tab with its + (SB25; #1797); a
+//     hireling has no Player tab, so the GM's tap opens the details with + Status;
 //   * a long name shows as initials, and the screen reader and the pop-up get it whole (point 4);
 //   * the GM's place page in a dungeon draws the order as circles too (la-13; 82-1);
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
@@ -108,12 +109,13 @@ for (const size of [
 }
 
 // Purpose (la-13; 82-1): the GM's place page in a dungeon draws the order as circles only, ring and flame kept; a tap
-// opens that character's details with + Status, the GM's one way to add a status (#1656).
+// opens that character's Player tab with the + at the end of its rings (gms-2, SB25), and a hireling's their details with
+// + Status.
 test.describe("the GM's place page in a dungeon (1180, light)", () => {
   test.use({ viewport: { width: 1180, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
-  test('circles only, and a tap opens the details with + Status',async ({ page }) => {
+  test("circles only; a tap opens the Player tab with its +, a hireling's the details with + Status", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
-    await page.goto('/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=1&party=six');
+    await page.goto('/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=1&party=six&hireling=1');
     await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
     // The turn tile comes with the page's reads (the encounter check tile went with gpp-2): wait for it, as dungeonPlacePage does.
     await expect(page.locator('.gm-turn')).toContainText('120 of 120 ft left');
@@ -123,7 +125,15 @@ test.describe("the GM's place page in a dungeon (1180, light)", () => {
     expect(await layoutProblems(page)).toEqual([]);
     expect(await accessibilityProblems(page)).toEqual([]);
     await page.screenshot({ path: 'test-results/layout-screens/1128-gm-dungeon-1180-light.png', fullPage: true });
-    await card(page).getByRole('button', { name: /^Ash, .*Details$/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' })).toBeVisible();
+    const wren = 'Wren of the Lantern Wardens';
+    await card(page).getByRole('button', { name: new RegExp(`^${wren}, .*Details$`) }).click();
+    const details = page.getByRole('dialog', { name: wren });
+    await expect(details.getByRole('button', { name: `Add a status to ${wren}` })).toBeVisible();
+    await details.getByRole('button', { name: 'Close' }).click();
+    await card(page).getByRole('button', { name: /^Tam, .*Open their character$/ }).click();
+    await expect(page.locator('.player-head').getByRole('button', { name: 'Add a status to Tam' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: '‹ Scene' }).click();
+    await expect(card(page)).toBeVisible();
   });
 });

@@ -1,7 +1,7 @@
 // The GM's device tells the database which door of each level of a dungeon is which way of the pack (map.sendDoors; SB21,
 // #1791, #1802): when a map file is added, when the GM's place page stands on the level, and when the GM opens its map.
 // Until then players are sent no door and no painted copy of a level with a hidden way they have not found.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { BigMapLevels } from '../modules/expedition/bigMap.ts';
@@ -17,24 +17,28 @@ export async function sendLevelDoors(db: Db, user: CurrentUser, campaignId: stri
   return sent.every((one) => one.ok);
 }
 
-/** Sends a dungeon's doors once read, and again when a later read gives others or the last send failed. */
-export function useSentDoors(db: Db, user: CurrentUser, campaignId: string, dungeon: BigMapLevels | null): { failed: boolean } {
+/**
+ * Sends a dungeon's doors once read, and again when a later read gives others or the last send failed. `sent`: the
+ * doors of the dungeon given now are with the database (a held picture is made only then, #1910).
+ */
+export function useSentDoors(db: Db, user: CurrentUser, campaignId: string, dungeon: BigMapLevels | null): { failed: boolean; sent: boolean } {
   const last = useRef('');
   const [failed, setFailed] = useState(false);
+  const [went, setWent] = useState<string | null>(null);
   const latest = useRef(user);
   useEffect(() => {
     latest.current = user;
   });
+  const key = useMemo(() => (dungeon ? JSON.stringify(doorsToSend(campaignId, dungeon)) : null), [campaignId, dungeon]);
   useEffect(() => {
-    if (!dungeon) return;
-    const key = JSON.stringify(doorsToSend(campaignId, dungeon));
-    if (key === last.current) return;
+    if (!dungeon || key === null || key === last.current) return;
     last.current = key;
-    void sendLevelDoors(db, latest.current, campaignId, dungeon).then((went) => {
+    void sendLevelDoors(db, latest.current, campaignId, dungeon).then((ok) => {
       if (last.current !== key) return;
-      if (!went) last.current = '';
-      setFailed(!went);
+      if (!ok) last.current = '';
+      setFailed(!ok);
+      setWent(ok ? key : null);
     });
-  }, [db, campaignId, dungeon]);
-  return { failed };
+  }, [db, campaignId, dungeon, key]);
+  return { failed, sent: key !== null && went === key };
 }

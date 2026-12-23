@@ -494,11 +494,11 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Scene with the marching order, a character's overview open (M5 step 8): HP, light, + Status (no Keep lit,
-    // #1132; no moves since #1656).
+    // The GM's Scene with the marching order, a hireling's overview open (M5 step 8; a character's circle opens their
+    // Player tab since SB25): HP, light, + Status (no Keep lit, #1132; no moves since #1656).
     name: 'gm-scene-overview',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm');
+      await page.goto('/layout.html?as=gm&hireling=1');
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
@@ -511,7 +511,7 @@ const SCENES: Scene[] = [
     // The same overview with Wren's rushlight lit (`magic=1&glimmers=light`): the light and its time, no Keep lit (#1132).
     name: 'gm-scene-overview-lit',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm&magic=1&glimmers=light');
+      await page.goto('/layout.html?as=gm&magic=1&glimmers=light&hireling=1');
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
@@ -554,9 +554,9 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Scene: Ash's overview with three statuses (a long name ×12, a level, a secret timer), then + Status
-    // (M5 step 9; wide since the M5 gate, B6): the How long chip row with Until removed pressed, a family row,
-    // effects under the names, then Other… with its units and Hide time left.
+    // The GM's Scene: Ash's overview (on no one's list of characters, so with no Player tab to open) with three statuses
+    // (a long name ×12, a level, a secret timer), then the list behind + Status (SB25): the time row with Until removed
+    // pressed, a family row, effects under the names, then Turns with its number and the eye.
     name: 'gm-scene-statuses',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
@@ -572,9 +572,8 @@ const SCENES: Scene[] = [
       await expect(howLong.getByRole('button', { name: 'Until removed' })).toHaveAttribute('aria-pressed', 'true');
       await expect(add.getByRole('button', { name: 'Bog rot, 2 kinds' })).toBeVisible();
       await expect(add.getByText('Slow and sore until a proper rest.')).toBeVisible();
-      await howLong.getByRole('button', { name: 'Other' }).click();
-      await add.getByRole('group', { name: 'Timer' }).getByRole('button', { name: 'Turns' }).click();
-      await expect(add.getByRole('switch', { name: /Hide time left/ })).toBeVisible();
+      await howLong.getByRole('button', { name: 'Turns' }).click();
+      await expect(add.getByRole('switch', { name: 'Players see the time left' })).toBeVisible();
     },
   },
   {
@@ -585,26 +584,26 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
-      await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
+      await page.getByRole('button', { name: 'Add a status to Ash' }).click();
       const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
       await add.getByRole('button', { name: 'Bog rot, 2 kinds' }).click();
       await expect(add.getByRole('list', { name: 'Kinds of Bog rot' }).getByRole('button', { name: /^Add Reed cut/ })).toBeVisible();
     },
   },
   {
-    // + Status's custom status (B6): Name, What it does, How long, Stacks, and the one accent.
+    // + Status's custom form (B6; SB25): Name, What it does, the time row, Stacks, and the one accent.
     name: 'gm-scene-status-custom',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: /^Ash, .*Bog-sickness/ }).click();
-      await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: 'Add a status to Ash' }).click();
-      const add = page.getByRole('dialog', { name: 'Add a status to Ash' });
-      await add.getByRole('button', { name: /Custom status/ }).click();
-      await add.getByRole('button', { name: 'Stacks' }).click();
-      await expect(add.getByRole('button', { name: 'Stacks' })).toHaveAttribute('aria-pressed', 'true');
-      await expect(add.getByRole('button', { name: 'Add to Ash' })).toBeVisible();
+      await page.getByRole('button', { name: 'Add a status to Ash' }).click();
+      await page.getByRole('dialog', { name: 'Add a status to Ash' }).getByRole('button', { name: 'Custom' }).click();
+      const add = page.getByRole('dialog', { name: 'A custom status for Ash' });
+      await add.getByRole('switch', { name: 'Stacks' }).click();
+      await expect(add.getByRole('switch', { name: 'Stacks' })).toHaveAttribute('aria-checked', 'true');
+      await expect(add.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
     },
   },
   {

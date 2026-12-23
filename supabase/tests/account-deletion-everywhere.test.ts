@@ -7,7 +7,8 @@
 //      and the question the GM asked them), so the deletions below have something to empty.
 //   2. A link to an account that still stands can't be emptied by hand, by the GM or with the secret key.
 //   3. Deleting a player who made a character, a note and a sheet change, was asked a question, and has a put-away mark
-//      and Notes of their own (#1658), succeeds; each row stays, with its link to them emptied.
+//      and Notes of their own (#1658) and a picture put away (#1664), succeeds; each row stays, with its link to them
+//      emptied.
 //   4. After that player's deletion, the GM's Undo of an earlier change to the player's character still works (the
 //      database's own lines for the emptied links are not later changes).
 //   5. After that player's deletion, another player can't read or change the GM's question to them: a question with
@@ -112,6 +113,13 @@ beforeAll(async () => {
   // A suggestion Player A sent and passed on, and their own mark of putting it away (#1661).
   const suggestion = (must(await world.admin.from('scene_suggestions').insert({ campaign_id: c, player_user_id: world.playerA.id, actor_id: world.wrenId, kind: 'wait', wait_for: 'dusk', to_gm: true, passed_by: world.playerA.id, passed_at: new Date().toISOString() }).select('id').single()) as { id: string }).id;
   must(await world.admin.from('scene_suggestions_put_away').insert({ campaign_id: c, suggestion_id: suggestion, by_user_id: world.playerA.id, by_gm: false }).select('id'));
+  // A creature's picture shown to the party (#1664), put in as the GM's; Player A put it away.
+  const copy = (must(await world.admin.from('assets').insert({ campaign_id: c, kind: 'mapView', visibility: 'gm' }).select('id').single()) as { id: string }).id;
+  const pack = (must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: c, name: 'Reedmouth homebrew', kind: 'homebrew' }).select('id').single()) as { id: string }).id;
+  const shown = { campaign_id: c, group_number: 1, pack_id: pack, entry_kind: 'statBlock', entry_id: 'bog-lurker', entry_name: 'Bog lurker', asset_id: copy, alt: 'A pale eye.', created_by: world.gm.id };
+  gmRows.picture_shows = { id: (must(await world.admin.from('picture_shows').insert(shown).select('id').single()) as { id: string }).id, link: 'created_by' };
+  const closed = await a.rpc('put_picture_away', { campaign: c, players_copy: copy });
+  if (closed.error) throw closed.error;
 }, 300_000);
 
 afterAll(async () => {
@@ -153,6 +161,7 @@ describe('deleting an account keeps every row it is linked to', () => {
     expect(await own('scene_ballots', 'choice, player_user_id')).toEqual([{ choice: 'nay', player_user_id: null }]);
     expect(await own('scene_suggestions', 'wait_for, player_user_id, passed_by')).toEqual([{ wait_for: 'dusk', player_user_id: null, passed_by: null }]);
     expect(await own('scene_suggestions_put_away', 'by_gm, by_user_id')).toEqual([{ by_gm: false, by_user_id: null }]);
+    expect(await own('picture_put_aways', 'undone, player_user_id')).toEqual([{ undone: false, player_user_id: null }]);
   });
 
   it("after that player's deletion, the GM's Undo of an earlier change to their character still works", async () => {

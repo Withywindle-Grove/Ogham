@@ -141,44 +141,50 @@
   cursor: default;
 }
 
-/* The Player screen's head (dec-13 C2; frames P1 and P2 of december/14). Bare: the 52 px ring alone, its name and
-   time in its label and on the tap. */
-.status-ring--bare {
-  inline-size: 52px;
-  min-block-size: 52px;
+/* The Player screen's head (SB25, gms-1; page 97, 97-G76): the 84 px ring alone, its name and time in its label and on
+   the tap; "+N" and the GM's + stand on the rings' middle line. */
+.status-ring--head {
+  inline-size: 84px;
+  min-block-size: 84px;
   gap: 0;
+  border-radius: 50%;
 }
 
-/* Beside (one or two statuses, frame P2): the ring, then its name and the time left in words at its right. */
-.status-ring--beside {
-  flex-direction: row;
-  flex: 0 1 auto;
-  inline-size: auto;
-  min-inline-size: 0;
-  min-block-size: 52px;
-  gap: var(--space-2);
-  text-align: start;
+.status-ring-row:has(> :is(.status-ring--head, .status-ring-add)) > :is(.status-ring, .status-ring-more, .status-ring-add) {
+  align-self: center;
 }
 
-.status-ring__beside {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
-  gap: 0;
+/* The GM's + (gms-2): a dashed ring, as large as the others; on a phone smaller (97-H60), so it stands on the line of
+   three rings. */
+.status-ring-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 84px;
+  block-size: 84px;
+  padding: 0;
+  border: var(--line-strong) dashed var(--control);
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
 }
 
-.status-ring--beside .status-ring__name {
-  font-size: var(--text-16);
+.status-ring-add:active {
+  background: var(--tint);
 }
 
-/* Named (the Player screen's head on a tablet and a PC, mpd-4; frames 89-D1, 89-D3): the tile's ring over its name in
-   the head's 16 px, no time left (the ring and the name tell it; the tap and the label give it whole). */
-.status-ring--named {
-  min-block-size: 0;
-}
+@media (max-width: 699px) {
+  .status-ring-add {
+    inline-size: 52px;
+    block-size: 52px;
+  }
 
-.status-ring--named .status-ring__name {
-  font-size: var(--text-16);
+  .status-ring-add svg {
+    inline-size: var(--space-5);
+    block-size: var(--space-5);
+  }
 }
 
 /* "+N": the statuses not in view (frame P1), a 44 px circle with its count. */
