@@ -252,6 +252,7 @@ const ALLOWED_CORE_FILES = [
   'timeWords.ts',
   'travelWords.ts',
   'undo.ts',
+  'uploadTries.ts', // sending a file again when it was lost on the way, used by the library's pack pictures (#2015)
   'useWords.ts',
 ];
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -2272,9 +2272,10 @@ export function StackedButton({
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
-   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) beside the word.
+   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) beside the word. Variant **word alone**:
+   * `none`, only where an approved frame draws the button with no icon (Try again, page 103, 103-1A).
    */
-  icon: IconName | SetIconName | null;
+  icon: IconName | SetIconName | 'none' | null;
   label: string;
   variant?: 'primary' | 'secondary';
   onClick?: () => void;
@@ -2307,7 +2308,7 @@ export function StackedButton({
   const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
   return (
     <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} aria-busy={busy} onClick={onClick}>
-      <Icon name={icon ?? GENERIC_MARK} size={24} />
+      {icon !== 'none' && <Icon name={icon ?? GENERIC_MARK} size={24} />}
       <span>{label}</span>
     </button>
   );

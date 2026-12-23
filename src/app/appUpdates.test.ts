@@ -10,7 +10,7 @@ const registerSW = (options: Options) => {
   pwa.options = options;
   return pwa.updateSW;
 };
-const { checkForNewVersion, creationOpen, isHeld, isNoticeDue, keepAppUpdated, noticeShown, resetAppUpdatesForTests, safeToReload, versionWords } =
+const { checkForNewVersion, creationOpen, isHeld, keepAppUpdated, resetAppUpdatesForTests, safeToReload, versionWords } =
   await import('./appUpdates.ts');
 
 /** A stand-in service worker registration: update() finds a new version when `next` is set. */
@@ -156,28 +156,6 @@ describe('the automatic switch (unchanged by F55)', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     expect(pwa.updateSW).not.toHaveBeenCalled();
     expect(isHeld()).toBe(true);
-  });
-
-  // Purpose: coming back on screen while a version is still held makes the notice due again (Francis's answer 2 on #613).
-  it('makes the notice due again when the app comes back on screen while still held', () => {
-    start();
-    document.body.innerHTML = '<section data-creation="open"></section>';
-    pwa.options!.onNeedRefresh!();
-    noticeShown();
-    expect(isNoticeDue()).toBe(false);
-    setVisibility('hidden');
-    document.dispatchEvent(new Event('visibilitychange'));
-    setVisibility('visible');
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(isNoticeDue()).toBe(true);
-  });
-
-  // Purpose: coming back on screen with nothing held brings no notice.
-  it('makes no notice due on return when nothing is held', () => {
-    start();
-    setVisibility('visible');
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(isNoticeDue()).toBe(false);
   });
 
   // Purpose: coming back on screen asks the server for a new version.

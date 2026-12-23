@@ -22,10 +22,7 @@ const THEMES = ['light', 'dark'] as const;
  * Faults found when the walk was built, each with its open ticket. Any other fault fails the test. A listed fault that
  * goes away prints a note (the entry is then stale: remove it on a branch that is not a fix branch).
  */
-const KNOWN: Record<string, string> = {
-  // #870: the burden pop-up's labelled lines touch (`.breakdown-sheet p { margin: 0 }`).
-  'pack-load: "Treasure Not carrying treasure" (book-line) then "Limit 900 coins’ weight of tre" (book-line): 0.0 px apart': '#870',
-};
+const KNOWN: Record<string, string> = {};
 
 for (const size of WIDTHS) {
   for (const theme of THEMES) {

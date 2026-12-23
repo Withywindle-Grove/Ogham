@@ -3,8 +3,9 @@
 // frames IM1 and IM1b, approved 2026-11-18 with fixes). Invented pack and places only. In plain words:
 //   * every picture found: no panel; the import's card says the pack is in the library (FX2-15, 72-H2, in place of the
 //     built toast), the pack's row is in the library, and each picture is kept with the pack;
-//   * a picture missing: the pack is imported all the same, and a panel over the card names the missing picture by its
-//     path in the bundle with what it costs; "Add it" takes the file, and with none left the panel closes with the toast;
+//   * a picture missing: the pack is imported all the same, and a panel over the card names the missing picture with the
+//     reason and its path in the bundle; "Add it" takes the file, and with none left the panel closes with the toast
+//     (a picture lost on the way: picturesNotIn.test.tsx);
 //   * a pack with no pictures (a plain file) imports with the card, and nothing kept;
 //   * the card's Close lands on the new pack's row (B14 audits 1 and 3, now at the card's Close).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -70,7 +71,7 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
     await waitFor(() => expect(document.querySelector('.pack-row')?.textContent).toContain('Saltwick Island'));
   });
 
-  // Purpose (IM1b): a missing picture is named by its path with its one consequence; the pack is still imported; "Add
+  // Purpose (IM1b; 103-1): a missing picture is named with the reason and its path; the pack is still imported; "Add
   // it…" takes the file, and the panel gives way to the toast.
   it('a picture missing: the panel names it, the pack is imported, and "Add it" adds it', async () => {
     // The panel stands over the card (FX2-15); "Add it" closes it with the toast, the card stays.
@@ -80,8 +81,9 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
     expect(within(panel).getByText('saltwick-island.zip')).toBeTruthy();
     expect(within(panel).getByText('The pack: 2 places, 2 maps.')).toBeTruthy();
     expect(within(panel).getByText('1 map: The Drowned Harbour.')).toBeTruthy();
-    expect(within(panel).getByText('1 picture missing: images/map-beach.png')).toBeTruthy();
-    expect(within(panel).getByText('The Shingle Beach has no map until this picture is added.')).toBeTruthy();
+    expect(within(panel).getByText('The Shingle Beach: map')).toBeTruthy();
+    expect(within(panel).getByText('Not in the .zip: images/map-beach.png')).toBeTruthy();
+    expect(within(panel).queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(world.tables.packs.some((p) => p.name === 'Saltwick Island')).toBe(true);
     expect(kept()).toEqual([`pack-files/${packId()}/map-harbour`]);
     // One accent in the sheet, never disabled.
@@ -97,7 +99,7 @@ describe('importing a pack with its pictures in one bundled file (B14)', () => {
     const user = await importFile(await bundle({}));
     const panel = await screen.findByRole('dialog', { name: 'Imported: Saltwick Island' });
     expect(within(panel).getByRole('button', { name: 'Add them' })).toBeTruthy();
-    expect(within(panel).getByText('Picture missing: images/map-harbour.png')).toBeTruthy();
+    expect(within(panel).getByText('Not in the .zip: images/map-harbour.png')).toBeTruthy();
     await user.click(within(panel).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(world.tables.packs.some((p) => p.name === 'Saltwick Island')).toBe(true);
