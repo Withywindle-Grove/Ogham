@@ -29,8 +29,8 @@ export async function travelOn(page: Page) {
 /** Moves the party from the jetty to the wreck (the page needs `&ways=1`), so the harbour's check on every move comes due. */
 export async function moveToWreck(page: Page) {
   await travelOn(page);
-  const list = page.getByRole('dialog', { name: /where to\?$/ });
-  await list.getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' }).click();
+  const list = page.getByRole('dialog', { name: 'Travel', exact: true });
+  await list.getByRole('button', { name: /^2\. The wreck – rowing/ }).click();
   await expect(list).toHaveCount(0);
   await expect(button(page, 'Encounter: a check is due')).toBeVisible();
 }

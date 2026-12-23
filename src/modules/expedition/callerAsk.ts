@@ -4,7 +4,7 @@ import type { MoveOnPrompt } from '../requests/moveOnAsk.ts';
 import { wayKeyOf, type MoveOnRead } from './moveOnWays.ts';
 import { keyedName } from './placeTree.ts';
 
-/** The GM's row and way button an ask names (`MoveOnSheet`'s ids: the far end's pack id, and the way's key). */
+/** The GM's row and way button an ask names (`TravelRow`'s ids: the far end's pack id, and the way's key). */
 export interface AskedWay {
   destinationId: string;
   key: string;

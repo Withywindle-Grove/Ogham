@@ -4,12 +4,12 @@
 // advance's write (`advance_clock`) late or never with `window.harnessTaps = 'hold'` (src/testing/layoutHarness.tsx).
 // The page's frames draw Next day; this Scene's mode steps by the turn, so its main advance is Next turn (dc-3: "Next
 // turn the same"). Purposes, in plain words:
-//   1. C1: the tap on Next turn shows the next turn in the heading at once, with the toast and Undo, before the
-//      database answers.
+//   1. C1: the tap on Next turn shows the next turn in the heading at once, before the database answers, with no toast
+//      (pts-14, #1681: the Log holds its Undo).
 //   2. C2, P3: still waiting after a second, the heading keeps the new turn. The GM's band has no facts row during an
 //      expedition since #1385 (pp93-1, gpp-5); since gpp-12 (GP5 #1389) the Light fact's dashed "waiting" tag stands
 //      on the place page's Light tile, the one tag on the page (the harbour's mode has no rest rule).
-//   3. C3: answered, no tag shows, the heading keeps the new turn, and the step's toast keeps its Undo.
+//   3. C3: answered, no tag shows, the heading keeps the new turn, and no toast comes.
 //   4. C4: no answer: at 10 s the turn goes back, with the fade on the heading (pst-8), and the error says "Not saved:
 //      the server didn't answer." (pst-9) in the pop-up from Next turn, which is still on screen (92-8: an error back while
 //      the tapped button stands; #1342 sorted the advance's command errors there).
@@ -17,8 +17,7 @@
 //      (layoutProblems), and no serious accessibility problem.
 //   6. The frames' own case, Next day (review S4): on the invented Reed Camp's fen trek (a mode that steps by the day, a
 //      camp up, its night check answered Miss first, in Notices, where a reminder waits since #1331), C1: the new day at
-//      the tap in the heading and the date (in the Menu bar since #1385, gpp-3), with the toast in the heading's words
-//      and Undo (review ⚑ 3); C2, P3: after a second the heading keeps the new day and the camp card has no tag; the
+//      the tap in the heading and the date (in the Menu bar since #1385, gpp-3), with no toast (#1681); C2, P3: after a second the heading keeps the new day and the camp card has no tag; the
 //      Rest fact the tag stood on left the GM's band with #1385, and since gpp-12 (#1416) the tag stands beside the
 //      band's ⋯, which holds Rest, the one tag on the page (in the wild the Weather tile stands in the Light's place,
 //      #1669); C4: no answer puts the day back with the fade and the error in the pop-up from Next day. Outdoors on
@@ -96,10 +95,8 @@ for (const scheme of ['light', 'dark'] as const) {
       await advanceFromNow(page, 'hold');
       await (await stepTile(page)).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
-      const toast = page.locator('.toast');
-      // Review ⚑ 3 (Francis, 9 Dec): the toast at the tap repeats the heading's new time.
-      await expect(toast).toContainText(`${(await heading(page).textContent())?.trim()}.`);
-      await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+      // No toast after the main advance (pts-14, #1681; it takes the place of review ⚑ 3, 9 Dec).
+      await expect(page.locator('.toast')).toHaveCount(0);
       await expect(page.locator('.scene-facts .sync-tag--waiting')).toHaveCount(0);
       await checked(page, `80-C1-next-turn-at-once-tablet-${scheme}`);
       await page.waitForTimeout(1200);
@@ -116,10 +113,9 @@ for (const scheme of ['light', 'dark'] as const) {
       const before = await turnShown(page);
       await (await stepTile(page)).click();
       await expect(heading(page)).toContainText(`turn ${before + 1}`);
-      await expect(page.locator('.toast')).toContainText(`${(await heading(page).textContent())?.trim()}`);
       await page.waitForTimeout(1200);
       await expect(page.locator('.scene-facts .sync-tag--waiting')).toHaveCount(0);
-      await expect(page.locator('.toast').getByRole('button', { name: 'Undo' })).toBeVisible();
+      await expect(page.locator('.toast')).toHaveCount(0);
       await checked(page, `80-C3-next-turn-settled-tablet-${scheme}`);
     });
 
@@ -160,9 +156,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await (await stepTile(page, 'Next day')).click();
       await expect(heading(page)).toHaveText('Fen trek, day 2');
       await expect(page.locator('.scene-bar__day').first()).toHaveText('Day 2');
-      const toast = page.locator('.toast');
-      await expect(toast).toContainText('Fen trek, day 2.');
-      await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+      await expect(page.locator('.toast').filter({ hasText: 'Fen trek, day 2' })).toHaveCount(0);
       await expect(page.locator('.sync-tag--waiting')).toHaveCount(0);
       await checked(page, `80-C1-next-day-at-once-tablet-${scheme}`);
       await page.waitForTimeout(1200);

@@ -32,7 +32,7 @@ export interface BookRowsProps<E extends NamedEntry> {
   card: BookCard<E>;
   /** A table named by id, from the packs. */
   tableEntry: (tableId: string) => TableEntry | null;
-  /** Null while the eyes are being read: their column stays empty. */
+  /** Null until the eyes have been read, a failed first read too (#1962): their column stays empty. */
   eyes: BookRowEyes | null;
   onTap: (tap: BookTap<E>, button: Element) => void;
   /** A stat line's tap: the creature it names. */

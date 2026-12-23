@@ -42,9 +42,9 @@
 //   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
 //               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
 //   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list (a plain way has no step
-//               since sl-9: its tap moves), `way-crossing` with the landing's crossing line, `way-out` with End
-//               expedition, `obstacle` a way's step open on its obstacle, `locks`, `locked`, `locked-none`,
-//               `locked-messy` the locks and ways that open (EB8), `proposal` a proposed way (1 of 3), `proposal-plain`
+//               since sl-9: its tap moves), `frame` 97-G26's three rows, `asked` one glowing, `none`, `way-out` with End
+//               expedition, `obstacle` a way's step open on its obstacle, `locked`, `locked-none`,
+//               `locked-messy` a shut lock's step (EB8), `proposal` a proposed way (1 of 3), `proposal-plain`
 //               one with no obstacle (2 of 3), `players` Where to? with your proposal, `players-other` with another's,
 //               `queue` the proposals' queue worked by hand (MoveOnLayoutPage, src/gallery/MoveOnSpecimens.tsx)
 //   ?placePage=spots|spot|hand|none  the GM's place page (dec-7 piece 5b): see the block that builds it, below
@@ -2650,6 +2650,7 @@ if (p1Page && p1Head) {
 //   &dropped=1  with spots or spot (#969): the reads of the places' lines, the pack's tables and the watch's stat block
 //              fail, as on a dropped link, so the page says "Couldn’t load …" with Try again where each would show.
 //              (Not `&unread=1`: that is #844's, the hidden part never kept; gmHiddenFacts.spec.ts uses it on this page.)
+//   &bookEyes=unread  with spots or spot (#1962): every read of the book rows' eyes fails, so the card draws no eye and says so.
 //   &arrival=1  with &kinds=p2p: the breakwater is the harbour's arrival place (`arrivalId`; FX3-2, page 77's 77-D1 stand-in);
 //               with &ways=1 the party has stood there and moved on, so no one's Where to? lists it.
 //   Each spot's book text for the GM's card (#1671) is its own (`gm.text`), or its pieces' words, then a box for each
@@ -3806,6 +3807,13 @@ if (new URLSearchParams(window.location.search).get('importFails') === '1') {
     name === 'import_pack' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
 }
 
+// ?asksFail=1 (#1681, SB16): the players' suggestions can't be read, as on a dropped link, so the GM's Travel says so.
+if (new URLSearchParams(window.location.search).get('asksFail') === '1') {
+  const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+    name === 'scene_suggestions_now' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : real(name, args);
+}
+
 // &notes=fail|elsewhere (#1692): each save of a player's Notes gets no answer; or the first one finds the page written on
 // another device since.
 const notesFlag = new URLSearchParams(window.location.search).get('notes');
@@ -3844,6 +3852,8 @@ if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchPara
     return query;
   };
 }
+
+if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') world.failTable('place_row_shows', 'Failed to fetch');
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');

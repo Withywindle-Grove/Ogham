@@ -27,6 +27,7 @@ import { loadPlayersDungeons } from '../modules/expedition/playersMap.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { travelOn } from '../testing/nextStep.ts';
 import { noCaller } from '../testing/noCaller.ts';
+import { TEST_UNITS } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -180,6 +181,7 @@ function page(t: Table) {
             user={t.user}
             campaign={{ id: t.campaign, name: 'The Gull Coast', role: 'gm', line: null }}
             expeditionId={t.trip}
+            units={TEST_UNITS}
             group={1}
             groupLabel={null}
             row={t.row}
