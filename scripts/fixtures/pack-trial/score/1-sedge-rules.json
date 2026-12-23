@@ -1,0 +1,28 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 4,
+  "meta": { "id": "sedge-rules", "name": "Sedge Rules (a small right pack for the score's tests)", "version": "1.0", "pageOffset": 2 },
+  "rulesSets": [
+    { "id": "sedge", "name": "Sedge Rules", "source": "p. 1",
+      "currency": [ { "key": "coin-heron", "label": "Copper heron", "valueInBase": 7, "metal": "copper" }, { "key": "coin-eel", "label": "Silver eel", "valueInBase": 3, "metal": "silver" } ],
+      "itemCategories": [ { "id": "cat-tools", "name": "Tools", "singular": "Tool" }, { "id": "cat-lamps", "name": "Lamps", "singular": "Lamp" } ],
+      "exploration": {
+        "modes": [ { "id": "mode-creep", "name": "Creeping", "step": { "value": 1, "unit": "turn" }, "forArea": "dungeon", "checks": [ { "id": "check-creep", "name": "Something comes", "every": 3, "chance": { "die": "d10", "on": [1] }, "onHit": { "tableId": "tbl-moods" } } ] } ],
+        "playerActions": [
+          { "id": "act-ear", "name": "Put an ear to it", "group": "Doors", "text": "A 2-in-8 chance to hear what is on the other side.", "chance": { "die": "d8", "on": [1, 2] }, "source": "p. 3" },
+          { "id": "act-wedge", "name": "Wedge it", "group": "Doors", "text": "Hammer a spike under the door. No roll is needed.", "source": "p. 3" }
+        ]
+      } }
+  ],
+  "items": [
+    { "id": "itm-spikes", "name": "Iron spikes (8)", "category": "cat-tools", "weightCoin": 45, "bundle": 8, "unitName": "Iron spike", "value": { "coin-heron": 2 }, "source": "p. 2" },
+    { "id": "itm-lantern", "name": "Lantern", "category": "cat-lamps", "weightCoin": 25, "value": { "coin-eel": 4, "coin-heron": 1 }, "notes": "Burns “oil” for a long watch – no more.", "source": "p. 2" }
+  ],
+  "statBlocks": [
+    { "id": "sb-lurker", "name": "Bog lurker", "text": "A grey thing of reeds and mud. It fears a [[item:itm-lantern|lantern]].", "fields": { "Armour": "6", "Claws": 3 }, "source": "p. 5" },
+    { "id": "sb-hound", "name": "Reed hound", "text": "It hunts by ear.", "fields": { "Armour": "4", "Claws": 1 }, "source": "p. 5" }
+  ],
+  "tables": [
+    { "id": "tbl-moods", "name": "The mood of strangers", "die": "d8", "rows": [ { "min": 1, "max": 3, "result": "They draw knives" }, { "min": 4, "max": 8, "result": "They wait and watch" } ], "source": "p. 4" }
+  ]
+}

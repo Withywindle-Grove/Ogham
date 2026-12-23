@@ -7,6 +7,8 @@ import { basename, join, relative } from 'node:path';
 /** A shorter line is no evidence: an invented name also stands in the pack format's examples. */
 const FEWEST_WORDS = 4;
 const TEXT = /\.(json|md|mjs|js|html|css|txt|csv|py|svg|uvtt)$/i;
+/** Code of the key's side is no evidence either: any two programs share a line such as `for (let i = 0;`. */
+const CODE = /\.(mjs|js|css|py)$/i;
 
 const filesOf = (dir) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -47,7 +49,7 @@ export function keyTraces(folder, keyDir) {
   if (keyFiles.length === 0) throw new Error(`${keyDir} holds no file, so nothing could be found.`);
   const names = new Set(keyFiles.map((path) => basename(path).toLowerCase()));
   const hashes = new Map(keyFiles.map((path) => [hashOf(path), relative(keyDir, path)]));
-  const lines = new Set(keyFiles.filter((path) => TEXT.test(path)).flatMap(linesOf));
+  const lines = new Set(keyFiles.filter((path) => TEXT.test(path) && !CODE.test(path)).flatMap(linesOf));
   return filesOf(folder).flatMap((path) => {
     const shown = relative(folder, path).replaceAll('\\', '/');
     const found = [];

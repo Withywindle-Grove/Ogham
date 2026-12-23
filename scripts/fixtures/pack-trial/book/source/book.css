@@ -34,6 +34,38 @@ th:last-child, td:last-child { padding-right: 0; }
 .cover p { font-size: 13pt; line-height: 18pt; }
 .contents h2 { margin-bottom: 10pt; }
 .contents ul { margin: 0 0 9pt; }
-.contents li { display: flex; justify-content: space-between; border-bottom: 0.4pt dotted #8d8778; padding: 1.4pt 0; }
-.contents li.chapter { font-weight: 700; font-size: 11pt; }
+.contents li { display: flex; justify-content: space-between; border-bottom: 0.4pt dotted #8d8778; line-height: 11pt; padding: 0.7pt 0; }
+.contents li.chapter { font-weight: 700; font-size: 11pt; line-height: 12.5pt; }
 .contents li.under { padding-left: 14pt; }
+
+/* The adventure: the boxes, and the maps that maps.js draws. The walls are lighter than near-black, because the
+   skill's map reader does not read black walls. */
+.aloud { background: #e6ebe2; padding: 5pt 7pt; margin: 2pt 0 6pt; font-style: italic; color: #2f4a3c; break-inside: avoid; }
+.danger, .person { border: 1pt solid #8a3b2a; padding: 5pt 7pt; margin: 2pt 0 6pt; break-inside: avoid; }
+.person { border-color: #34453a; }
+.danger > :last-child, .person > :last-child { margin-bottom: 0; }
+.wide { margin-bottom: 8pt; }
+.level { display: block; margin: 4pt auto 8pt; }
+.legend { display: flex; flex-wrap: wrap; gap: 4pt 14pt; margin-bottom: 8pt; }
+.legend li { display: flex; align-items: center; gap: 5pt; }
+.sign { width: 24pt; height: 13pt; }
+.rock { fill: #cfc8ba; }
+.floor { fill: #ffffff; }
+.grid { stroke: #c9c3b6; stroke-width: 0.03; }
+.wall { stroke: #6b6154; stroke-width: 0.2; stroke-linecap: square; }
+.outline { fill: none; }
+.door { fill: #ffffff; stroke: #6b6154; stroke-width: 0.09; }
+.secret { fill: #ffffff; stroke: #6b6154; stroke-width: 0.06; }
+.pillar { fill: #6b6154; }
+.water { fill: #d5e3e8; }
+.wave { fill: none; stroke: #7d9caa; stroke-width: 0.05; }
+.pit { fill: #e4dfd4; stroke: #6b6154; stroke-width: 0.07; }
+.edge { stroke: #6b6154; stroke-width: 0.05; }
+.tread { stroke: #6b6154; stroke-width: 0.07; }
+.north { fill: #34453a; }
+.number, .mark { font-family: 'Heading'; font-weight: 700; text-anchor: middle; fill: #34453a; }
+.number { font-size: 1.15px; }
+.mark { font-size: 0.75px; }
+.land { display: block; width: 360pt; height: 150pt; }
+.portrait { display: block; width: 104pt; height: 122pt; }
+.facing { display: flex; gap: 14pt; align-items: center; }

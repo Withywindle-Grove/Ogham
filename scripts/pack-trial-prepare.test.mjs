@@ -197,6 +197,19 @@ describe('the answer sheet and the folder', () => {
     expect(found[0]).toContain(trace);
   });
 
+  // Purpose: a line of program code that the checker shares with a script beside the key is no trace, but that script
+  // itself, copied into the folder, is one: under its name and under another.
+  it('may share a line of code, never the script itself', () => {
+    writeFileSync(join(key, 'maps.js'), 'const count = 3;\nfor (let i = 0; i < count; i++) {}\n');
+    const spoiled = mkdtempSync(join(root, 'spoiled-'));
+    cpSync(folder, spoiled, { recursive: true });
+    appendFileSync(join(spoiled, 'tools', 'check-pack.mjs'), '\nfor (let i = 0; i < 9; i++) {}\n');
+    expect(keyTraces(spoiled, key)).toEqual([]);
+    copyFileSync(join(key, 'maps.js'), join(spoiled, 'maps.js'));
+    copyFileSync(join(key, 'maps.js'), join(spoiled, 'drawing.js'));
+    expect(keyTraces(spoiled, key).sort()).toEqual(["drawing.js: is the key's maps.js", 'maps.js: has the name of a file of the key', "maps.js: is the key's maps.js"]);
+  });
+
   // Purpose: an empty key folder is an error and never "nothing found".
   it('are not compared when the key is empty', () => {
     expect(() => keyTraces(folder, mkdtempSync(join(root, 'empty-')))).toThrow('holds no file');
