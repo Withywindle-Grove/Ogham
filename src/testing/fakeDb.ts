@@ -5562,6 +5562,7 @@ export function createFakeDb(): FakeWorld {
   const actorIsMine = (id: unknown) => tables.actors.some((x) => x.id === id && x.owner_type === 'user' && x.owner_user_id === me());
   const campRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     // activity.apply: the cost off today's budget and the yield into the finder's pack, in one request.
+    // mirrors: public.apply_activity from 20261225020000_fix_1588_find_shown_name.sql
     apply_activity: (a, tag) => {
       const done = enteredBy('activity_runs', tag);
       if (done) return done;
@@ -5583,35 +5584,41 @@ export function createFakeDb(): FakeWorld {
       if (qty > 0) {
         if (!a.finder || !actors.includes(a.finder)) return plain('The finder must be one of those acting.');
         if (!a.yield_entry || typeof a.yield_name !== 'string' || !a.yield_name.trim()) return plain("That item isn't in the setting rules.");
+        // #1588: an entry that is gone has no face to name the find by, only the device's word for it.
+        if (!tables.library_entries.some((e) => e.id === a.yield_entry)) return plain("That item isn't in the setting rules.");
       }
       const travel = spend > 0 ? travelRowOf(campaign, group) : undefined;
       if (spend > 0 && !travel) return plain('Start the day first.');
       const lineId = qty > 0 ? `line-${crypto.randomUUID()}` : null;
+      // #1588: the find first, named as the pack shows it (its face while unidentified); the run takes that name.
+      const line = lineId
+        ? copyItemDetails(
+            {
+              id: lineId, campaign_id: campaign, location_id: null, actor_id: a.finder, library_entry_id: a.yield_entry, name: String(a.yield_name).trim().slice(0, 200),
+              category: typeof a.yield_category === 'string' ? a.yield_category : '', weight_coin: a.yield_weight ?? null, slots: a.yield_slots ?? null,
+              stack: Math.max(1, Number(a.yield_stack ?? 1)), container_line_id: null, equipped: false, cost: '', notes: '', item_data: {},
+              source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false, charges_used: 0,
+              spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty, how_got: 'found',
+              created_at: stamp(), version: 1,
+            },
+            tables,
+          )
+        : null;
+      if (lineId && !line) return plain("That item isn't in this campaign's setting rules.");
+      if (line) {
+        tables.inventory_lines.push(line);
+        log('inventory_lines', null, structuredClone(line), tag);
+      }
       const run: Row = {
         id: newId('activity-run'), campaign_id: campaign, expedition_id: trip.id, group_number: group, travel_group_id: travel?.id ?? null, day: travel?.day ?? null,
         activity_id: String(a.activity_id).trim().slice(0, 200), activity_name: String(a.activity_name).trim().slice(0, 200), actor_ids: [...actors],
         rolls: Array.isArray(a.rolls) ? a.rolls : [], outcome: a.outcome, spent: spend, finder_id: lineId ? a.finder : null, yield_line_id: lineId,
-        yield_name: lineId ? String(a.yield_name).trim().slice(0, 200) : null, yield_qty: lineId ? qty : 0, created_by: me(), undone: false, version: 1,
+        yield_name: line ? line.name : null, yield_qty: lineId ? qty : 0, created_by: me(), undone: false, version: 1,
         created_at: stamp(), updated_at: stamp(),
       };
       tables.activity_runs.push(run);
       log('activity_runs', null, structuredClone(run), tag);
       if (travel) changeRow('travel_groups', travel, { spent: Math.min(100000, Number(travel.spent) + spend) }, tag);
-      if (lineId) {
-        // Like the database (a trigger on the line copies the item from the setting rules): what the entry holds.
-        const entry = tables.library_entries.find((e) => e.id === a.yield_entry);
-        const data = (entry?.data ?? {}) as Row;
-        const line: Row = {
-          id: lineId, campaign_id: campaign, location_id: null, actor_id: a.finder, library_entry_id: a.yield_entry, name: String(a.yield_name).trim().slice(0, 200),
-          category: typeof a.yield_category === 'string' ? a.yield_category : '', weight_coin: a.yield_weight ?? null, slots: a.yield_slots ?? null,
-          stack: Math.max(1, Number(a.yield_stack ?? 1)), container_line_id: null, equipped: false, cost: '', notes: '', item_data: entry ? data : {},
-          source_pack_id: entry?.pack_id ?? null, source_entry_id: entry?.pack_entry_id ?? null, charges_left: null, charges_hidden: false, charges_used: 0,
-          spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty, how_got: 'found',
-          created_at: stamp(), version: 1,
-        };
-        tables.inventory_lines.push(line);
-        log('inventory_lines', null, structuredClone(line), tag);
-      }
       return copy(run);
     },
     // activity.undo: the yield out (while untouched), the points back, the run marked undone; each linked to its change.
