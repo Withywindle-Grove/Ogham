@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-23 by /to-spec, which Francis typed; no ticket filed, nothing built
+status: tickets filed, nothing built (written 2026-12-23 by /to-spec, which Francis typed)
 loop: the pack creator, stage 1 of 6
 rulings: Francis's card answer "Measure first" (2026-12-23), in the intent. No ruling file: stage 1 has no screen and no design sitting
 intent: docs/intents/robust-pack-creator-2026-12-23.md
@@ -9,6 +9,7 @@ mockups: none: data and logic only
 migrations: none
 order: free of the Scene, the Player tab and the Pack tab. Only TB6 edits a file of the pack-creation skill
 parent: #1919
+tickets: #1929 to #1941, sub-issues of #1919 (approved by Francis on a card, 2026-12-23 12:02 UTC). By row: TB1 #1929, #1930; TB2 #1931, #1932, #1933, #1937; TB3 #1934; TB4 #1935, #1936; TB5 #1938; TB6 #1939, #1940, #1941 (its stored printed units: #1931); TB7 #1941
 ---
 
 # Spec: the pack creator's test book and its score
@@ -161,7 +162,7 @@ A test proves that nothing from the key is in the folder, by file name and by co
 - `BRIEF.md` says: build the packs from this book with the skill in this folder; read nothing outside the folder; the owner's answers are in the answers file; write any other question there, build on the suggestion and go on; send no check picture to the owner and do not wait for one; skip the Pack bench, the seeded characters and the private runbook, and say so; stop after the scripted checks, before the review.
 - The models are those of the skill's team table, and Fable, medium for the Pack Creator (`.claude/README.md`, which the folder does not hold: the brief names it). Each role's worker has its role in its `Row:` line, so that `usage:report` can sum by role; the records are read on the machine of the run. `run.json` gets the models used.
 - **The run is void** when a session's record shows that it opened the key: any tool call, the workers' included, that names the key's folder or the repository's address. `score` reads the records of Claude Code when it gets their folder. Without them the result says "not checked for reading the key".
-- **PyMuPDF.** The skill's PDF tools need it (its picture tools also need Pillow, which is on the cloud machine: version 13.0, seen 23 December), and it is not on the cloud machine. It installs from the usual package index (the download was tried). The skill says to wait for a yes before an install, so **Francis's yes is needed first** (Further Notes, question 1: what it blocks). It is not a dependency of the app or of any test.
+- **PyMuPDF.** The skill's PDF tools need it (its picture tools also need Pillow, which is on the cloud machine: version 13.0, seen 23 December), and it is not on the cloud machine. It installs from the usual package index (the download was tried). The skill says to wait for a yes before an install, so Francis was asked first, and said yes for this loop's cloud threads (Further Notes, question 1). It is not a dependency of the app or of any test.
 
 ### TB4: the score
 
@@ -207,7 +208,7 @@ The report, in this order: void or valid; leaks, each with its place; the build 
 
 ### What can be built at once
 
-TB1 is first. TB2 needs TB1. TB3 and TB4 can be built together, beside TB2, on a small invented pair of packs in their own tests. TB5 and TB6 need TB1 to TB4. TB7 is last. All of it is cloud work, and nothing needs the PC.
+TB1 is first. TB2 needs TB1. TB3 and TB4 can be built together, beside TB2, on a small invented pair of packs in their own tests. TB2's answer sheet (#1937) waits for TB3 and TB4. TB5 and TB6 need TB1 to TB4. TB7 is last. All of it is cloud work, and nothing needs the PC.
 
 ## Testing Decisions
 
@@ -254,7 +255,7 @@ Each test's purpose, first as a plain sentence:
 
 | # | Question | Blocks | Recommendation |
 |---|---|---|---|
-| 1 | May the cloud session that does the run install PyMuPDF? It is a free tool that reads PDFs. It is installed on that temporary machine only | TB2's check by hand, TB5, TB6 | Yes |
+| 1 | May the cloud session that does the run install PyMuPDF? It is a free tool that reads PDFs. It is installed on that temporary machine only | Nothing on the cloud machines: answered. A run on the PC needs its own yes, if the tool is not there | **Yes**, for this loop's cloud threads (Francis, card, 2026-12-23) |
 | 2 | How often may the trial run? | Nothing: asked with the first run's cost | Once before and once after each change to the skill, if the cost allows. Each new case in the book also needs a new first run, because results with another book stamp are not compared |
 | 3 | May stage 1 end while the skill still leans on our own documents? The plan says that each stage meets the whole standard below | The end of TB5 | Yes: stage 1 ends with the list of what it leans on, and the repair is a ticket after the first run |
 
@@ -274,4 +275,4 @@ Each test's purpose, first as a plain sentence:
 - The key is in a public repository. A later model could have seen it. If a score rises with no change to the skill, change the names and the numbers in the book.
 - The book is printed by a browser. A real book's PDF can be worse: joined letters, scanned pages, odd columns.
 
-**Departures from the plan:** two right packs in place of one; `prepare` and `score` in place of one command that also starts the AI; 7 rows in place of "about 6 tickets"; stage 1 ends without the whole "publishable" standard (question 3); TB7's rule on format tickets is stage 3's, begun early.
+**Departures from the plan:** two right packs in place of one; `prepare` and `score` in place of one command that also starts the AI; 7 rows, filed as 13 tickets, in place of "about 6 tickets"; stage 1 ends without the whole "publishable" standard (question 3); TB7's rule on format tickets is stage 3's, begun early.
