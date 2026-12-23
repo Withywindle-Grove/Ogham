@@ -20,7 +20,7 @@ import { loadRestActors } from '../modules/characters/restLoad.ts';
 import type { MetCard, WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import { modifierTablesOf } from '../modules/expedition/encounterModifiers.ts';
 import { loadEncounterAnswers, nextRun, resultsList } from '../modules/expedition/encounterResults.ts';
-import { chainAreaOf } from '../modules/expedition/areas.ts';
+import { chainAreaOf, chainInSettlement } from '../modules/expedition/areas.ts';
 import { distanceModeOf, encounterSequence, otherSideName, type EncounterPiece, type EncounterStep, type EncounterTable } from '../modules/expedition/encounterSequence.ts';
 import type { EncounterAnswer, EncounterStepKind } from '../modules/expedition/encounterSteps.ts';
 import { readExploration, type Mode } from '../modules/expedition/modes.ts';
@@ -175,7 +175,7 @@ export function EncounterLoop({
     if (!mode) return [];
     const rulesSets = setting?.rulesSets ?? [];
     const way = wayOfExploring({ chain, known, method: mode });
-    const distanceMode = distanceModeOf(mode, way, chainAreaOf(chain), readExploration(rulesSets).modes);
+    const distanceMode = distanceModeOf(mode, way, chainAreaOf(chain), readExploration(rulesSets).modes, chainInSettlement(chain));
     return encounterSequence({ rulesSets, mode: distanceMode, way, tables: encounterTablesOf(setting) });
   }, [setting, mode, chain, known]);
   const order = useMemo(() => answerOrder(steps), [steps]);
