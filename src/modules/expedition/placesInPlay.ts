@@ -7,7 +7,7 @@
 // it keeps its Area.
 import type { Db } from '../../core/supabase.ts';
 import { loadCampaignPacks, type CampaignEntry, type CampaignPack } from '../library/campaignPacks.ts';
-import { readEntries, rowsOf, type WholeEntryRow } from '../library/entryRead.ts';
+import { readEntries, rowsOf, type EntryRow, type WholeEntryRow } from '../library/entryRead.ts';
 import { bookView } from '../library/settingInPlay.ts';
 import { ancestorsOf, placeOf, type PackPlace } from './placeTree.ts';
 
@@ -20,23 +20,60 @@ export interface PlayGate {
   choices: WholeEntryRow[];
 }
 
-/** Read for every attached pack, those with no places too: another pack's option or patch may switch a place. Null when a read fails. */
-export async function loadPlayGate(db: Db, campaignId: string, packIds: readonly string[]): Promise<PlayGate | null> {
-  const [packs, choices] = await Promise.all([loadCampaignPacks(db, campaignId), readEntries(db, { packIds, kinds: ['option', 'patch'], hidden: true }).then(rowsOf)]);
+/**
+ * Read for every attached pack, those with no places too: another pack's option or patch may switch a place. A caller
+ * that has the attached packs' ids gives them, so both reads go side by side. Null when a read fails.
+ */
+export async function loadPlayGate(db: Db, campaignId: string, attached?: readonly string[]): Promise<PlayGate | null> {
+  const reading = loadCampaignPacks(db, campaignId);
+  const packIds = attached ?? (await reading)?.map((p) => p.packId);
+  if (!packIds) return null;
+  const [packs, choices] = await Promise.all([reading, readEntries(db, { packIds, kinds: ['option', 'patch'], hidden: true }).then(rowsOf)]);
   return packs && choices ? { packs, choices } : null;
 }
 
-const asEntry = (row: WholeEntryRow): CampaignEntry => ({ kind: row.kind, packId: row.packId, packEntryId: row.packEntryId, name: row.name, data: row.data, ...(row.removed ? { removed: true as const } : {}) });
+const asEntry = (row: EntryRow | WholeEntryRow): CampaignEntry => ({ kind: row.kind, packId: row.packId, packEntryId: row.packEntryId, name: row.name, data: row.data, ...(row.removed ? { removed: true as const } : {}) });
+
+const keyOf = (kind: string, packId: string, entryId: string) => `${kind}\n${packId}\n${entryId}`;
+/** The keys of those of the entries that are in play. */
+const keysInPlay = (entries: readonly CampaignEntry[], { packs, choices }: PlayGate): ReadonlySet<string> => new Set(bookView(packs, [...choices.map(asEntry), ...entries]).map((e) => keyOf(e.kind, e.packId, e.packEntryId)));
 
 /** The places with those not in play marked `off`; `rows` are the entries they were read from. */
-export function markedOff(places: readonly PackPlace[], rows: readonly WholeEntryRow[], { packs, choices }: PlayGate): PackPlace[] {
-  const inPlay = new Set(bookView(packs, [...choices, ...rows].map(asEntry)).flatMap((e) => (e.kind === 'location' ? [`${e.packId}\n${e.packEntryId}`] : [])));
-  return places.map((p) => (inPlay.has(`${p.packId}\n${p.entryId}`) ? p : { ...p, off: true as const }));
+export function markedOff(places: readonly PackPlace[], rows: readonly WholeEntryRow[], gate: PlayGate): PackPlace[] {
+  const inPlay = keysInPlay(rows.map(asEntry), gate);
+  return places.map((p) => (inPlay.has(keyOf('location', p.packId, p.entryId)) ? p : { ...p, off: true as const }));
 }
 
 /**
- * The places with those the campaign has marked `known`, read afresh for each opening of a list: a party in a dungeon
- * that is off goes on to its next room. The list itself when none is off; null when the read fails.
+ * The ways from a place that the GM is offered (#2086): each that is in play and leads to a place in play. To a place
+ * the campaign has already (`has`), a way stays though a part is off, unless its own option is off; and a party that
+ * stands in a place that is off keeps all its ways. `rows`: the place itself, the far ends and the routes, all of the
+ * place's pack. What the campaign switched on is read only where one of them names a part or an option, so Move on asks
+ * for nothing more in any other pack; a patch that takes out an entry that names neither is not seen here. Null when
+ * that read fails.
+ */
+export async function waysInPlay<T extends { route: { id: string }; farEnd: string }>(db: Db, campaignId: string, ways: readonly T[], here: { packId: string; entryId: string }, rows: readonly (EntryRow | WholeEntryRow)[], has: (entryId: string) => boolean): Promise<T[] | null> {
+  const ids = new Set([here.entryId, ...ways.flatMap((w) => [w.farEnd, w.route.id])]);
+  const gated = rows.filter((r) => ids.has(r.packEntryId) && (r.removed || r.data.part || r.data.option || r.data.onlyWithOption));
+  if (gated.length === 0) return [...ways];
+  const gate = gated.every((r) => r.removed) ? { packs: [], choices: [] } : await loadPlayGate(db, campaignId);
+  if (!gate) return null;
+  const offOf = (read: readonly CampaignEntry[]) => {
+    const inPlay = keysInPlay(read, gate);
+    const off = new Set(read.map((r) => keyOf(r.kind, r.packId, r.packEntryId)).filter((key) => !inPlay.has(key)));
+    return (kind: 'location' | 'route', id: string) => off.has(keyOf(kind, here.packId, id));
+  };
+  const entries = gated.map(asEntry);
+  const isOff = offOf(entries);
+  // Off whatever its part: by its own option, or taken out of the pack.
+  const isGone = offOf(entries.map((e) => ({ ...e, data: { ...e.data, part: undefined } })));
+  if (isOff('location', here.entryId)) return [...ways];
+  return ways.filter(({ route, farEnd }) => (has(farEnd) ? !isGone('route', route.id) : !isOff('route', route.id) && !isOff('location', farEnd)));
+}
+
+/**
+ * The places with those the campaign has marked `known`, read afresh each time the list is asked for: a party in a
+ * dungeon that is off goes on to its next room. The list itself when none is off; null when the read fails.
  */
 export async function markedKnown(db: Db, campaignId: string, places: PackPlace[]): Promise<PackPlace[] | null> {
   const packIds = [...new Set(places.flatMap((p) => (p.off ? [p.packId] : [])))];

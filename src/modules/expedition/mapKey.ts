@@ -10,8 +10,8 @@ export interface MapKeyRow {
 }
 
 /**
- * The key of the map that belongs to the place `entryId` of the pack `packId`: every place under it with a map number,
- * at any depth (a dungeon's rooms sit under its floors), in `byMapNumber` order. An Area inside it has its own map, so
+ * The key of the map that belongs to the place `entryId` of the pack `packId`: every place under it that its lists have
+ * (`listedInside`) with a map number, at any depth (a dungeon's rooms sit under its floors), in `byMapNumber` order. An Area inside it has its own map, so
  * its places are not walked; a hex is a Region's grid, not a place of the map's, so it is neither listed nor walked.
  * The number is shown once: a name that starts with its number drops it (`nameWithoutKey`, as `keyedName` reads it). Empty with no numbered place.
  */
@@ -22,15 +22,15 @@ export function mapKeyOf(places: readonly PackPlace[], packId: string, entryId: 
   const under: PackPlace[] = [];
   // A pack whose parents run in a ring still ends: each place is walked once.
   const seen = new Set<string>([owner.entryId]);
-  const walk = (parent: PackPlace) => {
+  const walk = (parentId: string) => {
     for (const p of inPack) {
-      if (p.parentId !== parent.entryId || !listedInside(p, parent) || p.hex || isArea(p) || seen.has(p.entryId)) continue;
+      if (p.parentId !== parentId || !listedInside(p, owner) || p.hex || isArea(p) || seen.has(p.entryId)) continue;
       seen.add(p.entryId);
       under.push(p);
-      walk(p);
+      walk(p.entryId);
     }
   };
-  walk(owner);
+  walk(owner.entryId);
   return byMapNumber(under, (p) => p.key).flatMap((p) => {
     const number = p.key?.trim();
     return number ? [{ number, name: nameWithoutKey(number, p.name) }] : [];

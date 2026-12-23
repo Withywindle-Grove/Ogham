@@ -5,15 +5,16 @@
 // turn (DT2's lines). A route is shown or hidden again by DT-A's `way.reveal` (`way_reveals`); a hazard by the built
 // piece eye (its `appearance` piece, place.showPiece / place.hidePiece). No screen here: src/app/HiddenHere.tsx.
 import type { Db } from '../../core/supabase.ts';
-import { readEntries, rowsOf } from '../library/entryRead.ts';
+import { readEntries, rowsOf, type EntryRow } from '../library/entryRead.ts';
 import { readRoute } from '../library/routes.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { chanceText } from './checks.ts';
 import { readHazards } from './hazards.ts';
-import { waysFrom } from './moveOnWays.ts';
+import { waysFrom, type WayFromHere } from './moveOnWays.ts';
 import type { PlayerAction } from './playerActions.ts';
 import type { Piece } from './placePlay.ts';
 import { loadPlaceChain } from './placeRules.ts';
+import { waysInPlay } from './placesInPlay.ts';
 import { keyedName } from './placeTree.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 import { loadWayReveals } from './wayStates.ts';
@@ -131,6 +132,22 @@ export function searchedLines(searches: readonly Searched[], nameOf: (actorId: s
     });
 }
 
+/** The hidden ways in play (#2086, as Move on offers them: `waysInPlay`) and the entries they lead to; null when a read fails. */
+async function inPlayFrom(db: Db, campaignId: string, here: { packId: string; entryId: string }, ways: readonly WayFromHere[], routes: readonly EntryRow[], renames: ReadonlyMap<string, string>) {
+  if (ways.length === 0) return { ways: [], fars: [] };
+  const farIds = [...new Set(ways.map((w) => w.farEnd))];
+  // A place made before its entry was renamed is stored under the old id.
+  const madeAs = [...farIds, ...[...renames].flatMap(([old, now]) => (farIds.includes(now) ? [old] : []))];
+  const [fars, made] = await Promise.all([
+    readEntries(db, { packIds: [here.packId], kinds: ['location'], entryIds: [here.entryId, ...farIds] }).then(rowsOf),
+    db.from('places').select('pack_entry_id').eq('campaign_id', campaignId).eq('pack_id', here.packId).eq('undone', false).in('pack_entry_id', madeAs),
+  ]);
+  if (!fars || made.error) return null;
+  const has = new Set((made.data ?? []).map((p) => renames.get(String(p.pack_entry_id)) ?? String(p.pack_entry_id)));
+  const inPlay = await waysInPlay(db, campaignId, ways, here, [...fars, ...routes], (id) => has.has(id));
+  return inPlay && { ways: inPlay, fars };
+}
+
 /**
  * The GM's read of what is hidden at a campaign place made from a pack's location: the hidden routes leaving it (as
  * Move on reads links, through renames), the place's hazards (with their looks, for the pieces), and the searches made
@@ -159,24 +176,14 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
     return route?.hidden ? [{ route, barrier: null }] : [];
   });
   const ways = waysFrom(hidden, hereEntry, place.entryId, renames);
-  const farIds = [...new Set(ways.map((w) => w.farEnd))];
-  const farRead =
-    farIds.length === 0
-      ? []
-      : rowsOf(
-          await readEntries(db, {
-            packIds: [place.packId],
-            kinds: ['location'],
-            entryIds: farIds,
-          }),
-        );
-  if (!farRead) return null;
+  const offered = await inPlayFrom(db, campaignId, { packId: place.packId, entryId: hereEntry }, ways, whole, renames);
+  if (!offered) return null;
   const seenRoutes = new Set<string>();
-  const routes = ways.flatMap((w): HiddenRoute[] => {
+  const routes = offered.ways.flatMap((w): HiddenRoute[] => {
     if (seenRoutes.has(w.route.id)) return [];
     seenRoutes.add(w.route.id);
     const data = dataOf.get(w.route.id) ?? {};
-    const far = ofKindByRef(farRead, 'location', w.farEnd);
+    const far = ofKindByRef(offered.fars, 'location', w.farEnd);
     const label = far ? keyedName(words(far.data.key) || null, words(far.name) || w.farEnd) : w.farEnd;
     const notes = words(data.notes);
     return [

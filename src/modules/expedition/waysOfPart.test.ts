@@ -76,14 +76,14 @@ beforeEach(async () => {
 
 describe('the ways to a switched-off part', () => {
   // Purpose: the fault itself. From a road in play, Move on offers neither the chapel's rooms, open or hidden, nor the way under an option that is off.
-  it.fails('are not in Move on, nor in Hidden here', async () => {
+  it('are not in Move on, nor in Hidden here', async () => {
     standIn('road');
     expect(await moveOn()).toEqual(['The Mill']);
     expect(await hiddenAt('road')).toEqual([]);
   });
 
   // Purpose: each switch brings its own ways, and only those.
-  it.fails('come with their own switch', async () => {
+  it('come with their own switch', async () => {
     standIn('road');
     choose({ floods: 'on' });
     expect(await moveOn()).toEqual(['The Jetty', 'The Mill']);
@@ -93,7 +93,7 @@ describe('the ways to a switched-off part', () => {
   });
 
   // Purpose: a place the campaign has already does not disappear from Move on when its part is switched off later, also under an older id; the rooms it never saw do.
-  it.fails('stay where they lead to a place the campaign has already', async () => {
+  it('stay where they lead to a place the campaign has already', async () => {
     standIn('road');
     made('old-porch');
     world.tables.library_entries.find((row) => row.pack_entry_id === 'porch')!.data = { id: 'porch', name: 'Porch', part: 'chapel', replaces: ['old-porch'] };
@@ -105,7 +105,7 @@ describe('the ways to a switched-off part', () => {
   });
 
   // Purpose: what excuses a way is the part alone. By a way whose own option is off, a place the campaign has is not offered, whether its part is on or off.
-  it.fails('are not offered by a way whose own option is off, though the campaign has the place', async () => {
+  it('are not offered by a way whose own option is off, though the campaign has the place', async () => {
     standIn('road');
     way('road', 'nave', { option: 'floods:on' });
     made('nave');
@@ -116,7 +116,7 @@ describe('the ways to a switched-off part', () => {
   });
 
   // Purpose: what the pack's newest version took out (#316) is off too: a way, and a place never visited. No choice of the campaign is asked for then.
-  it.fails('are left out with a way or a place the newest version of the pack took out', async () => {
+  it('are left out with a way or a place the newest version of the pack took out', async () => {
     const remove = (id: string, kind: string) => {
       world.tables.library_entries.find((row) => row.pack_entry_id === id && row.kind === kind)!.removed = true;
     };
@@ -133,7 +133,7 @@ describe('the ways to a switched-off part', () => {
   });
 
   // Purpose: the step in point to point is the unit of the ways that are offered: a way that is off has no say in it.
-  it.fails('have no say in the unit of a step', async () => {
+  it('have no say in the unit of a step', async () => {
     way('mill', 'jetty', { travel: { value: 2, unit: 'hour' } });
     way('mill', 'nave', { part: 'chapel' });
     world.tables.library_entries.find((row) => row.pack_entry_id === 'road-mill')!.data = { id: 'road-mill', from: 'road', to: 'mill', travel: { value: 1, unit: 'hour' } };
@@ -144,7 +144,7 @@ describe('the ways to a switched-off part', () => {
   });
 
   // Purpose: a party that stands in the chapel, switched off meanwhile, goes on: every way of its room is there. On the road the same ways are gone.
-  it.fails('are all there for a party that stands in one of its places', async () => {
+  it('are all there for a party that stands in one of its places', async () => {
     standIn('porch');
     expect(await moveOn()).toEqual(['Crypt', 'Fen Road', 'Nave']);
     expect(await hiddenAt('porch')).toEqual(['Crypt']);
@@ -153,7 +153,7 @@ describe('the ways to a switched-off part', () => {
   });
 
   // Purpose: when what is switched on can't be read, the lists say so; they never offer a place of a part that may be off.
-  it.fails('are unread, not offered, when the campaign’s choices can’t be read', async () => {
+  it('are unread, not offered, when the campaign’s choices can’t be read', async () => {
     standIn('road');
     world.failTable('campaign_packs', 'Failed to fetch');
     expect(await moveOn()).toBe('unread');
@@ -161,7 +161,7 @@ describe('the ways to a switched-off part', () => {
   });
 
   // Purpose: the same for a failed read of the pack's options, and of the places the campaign has (Hidden here).
-  it.fails('are unread when the options, or the campaign’s own places, can’t be read', async () => {
+  it('are unread when the options, or the campaign’s own places, can’t be read', async () => {
     standIn('road');
     const from = world.db.from.bind(world.db);
     const failing = (table: string, column: string, value: string) =>
@@ -184,7 +184,7 @@ describe('the ways to a switched-off part', () => {
 
 describe('the key of a map', () => {
   // Purpose: a tower of a switched-off part stands in a town, and the campaign has one of its rooms. The town's key names the tower and that room, and no room the campaign never saw; the tower's own key has them all.
-  it.fails('names a visited room of a switched-off part, not the rooms beside it', async () => {
+  it('names a visited room of a switched-off part, not the rooms beside it', async () => {
     entry('location', 'town', 'Reedmouth', {});
     entry('location', 'shop', 'Eel Shop', { parentId: 'town', key: '1' });
     entry('location', 'tower', 'Off Tower', { parentId: 'town', key: '2', part: 'chapel' });
