@@ -9,6 +9,10 @@
 // mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
 // mirrors: private.gm_only_event from 20261223040000_fix_1726_log_read_cost.sql
+// A note follows the line it is on when it is read (#1585): the policies "notes: read what you may see" and "events: read
+// what you may see" of 20261222122000_fix_1585_note_follows_line.sql, caught by src/testing/scenarios/notes.scenario.ts.
+// mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql
+// mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;
@@ -17,6 +21,7 @@ type Row = Record<string, unknown>;
 export interface EventReadTables extends StatusLineTables {
   members: Row[];
   events: Row[];
+  notes: Row[];
   check_results: Row[];
   places: Row[];
   group_places: Row[];
@@ -71,9 +76,11 @@ export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events
 /**
  * Whether this person reads the log line: the GM every line of the campaign; a member a revealed line for everyone,
  * for them as its owner, or for a group they were in, unless it is a line the GM keeps (private.gm_only_event) or a
- * line on a status that holds a part hidden from players now (private.status_line_hidden).
+ * line on a status that holds a part hidden from players now (private.status_line_hidden). A note's own line also needs
+ * the line the note is on to be read, the GM's read included.
  */
 export function eventReadable(tables: EventReadTables, event: Row, userId: string | null): boolean {
+  if (event.target_table === 'notes' && !noteLineReadable(tables, event.id, userId)) return false;
   return tables.members.some(
     (m) =>
       m.campaign_id === event.campaign_id &&
@@ -83,6 +90,48 @@ export function eventReadable(tables: EventReadTables, event: Row, userId: strin
           (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === userId) || inGroupThen(event, userId)) &&
           !gmOnlyEvent(tables.events, event) &&
           !(event.target_table === 'character_statuses' && statusLineHidden(tables, event)))),
+  );
+}
+
+/** An id no line has: what a chain of notes ends in when one of its notes is gone. */
+const NO_LINE = '00000000-0000-0000-0000-000000000000';
+
+/** Like private.note_ground: the log line at the bottom of a chain of notes; null when the chain ends in a note on no line. */
+function noteGround(tables: Pick<EventReadTables, 'events' | 'notes'>, line: unknown): unknown {
+  for (let ground = line; ; ) {
+    const own = tables.events.find((e) => e.id === ground && e.target_table === 'notes');
+    if (!own) return ground;
+    const note = tables.notes.find((n) => n.id === own.target_id);
+    if (!note) return NO_LINE;
+    if (note.annotates_event_id == null) return null;
+    ground = note.annotates_event_id;
+  }
+}
+
+/** Like private.note_line_readable: whether this person reads the line a note stands on; no line at all is no bar. */
+function noteLineReadable(tables: EventReadTables, line: unknown, userId: string | null): boolean {
+  const ground = line == null ? null : noteGround(tables, line);
+  if (ground === null) return true;
+  const event = tables.events.find((e) => e.id === ground);
+  return !!event && eventReadable(tables, event, userId);
+}
+
+/**
+ * Like the policy "notes: read what you may see": the GM every note of the campaign; a member a note for everyone, for
+ * them as its owner, or for a group they were in, once its line is revealed; and, for a note on a line, only who reads
+ * that line.
+ */
+export function noteReadable(tables: EventReadTables, note: Row, userId: string | null): boolean {
+  const line = note.annotates_event_id == null ? undefined : tables.events.find((e) => e.id === note.annotates_event_id);
+  return (
+    tables.members.some(
+      (m) =>
+        m.campaign_id === note.campaign_id &&
+        m.user_id === userId &&
+        (m.base_role === 'gm' ||
+          ((!line || revealedEvent(tables, line)) &&
+            (note.audience === 'all' || (note.audience === 'owner' && note.owner_user_id === userId) || inGroupThen(note, userId)))),
+    ) && noteLineReadable(tables, note.annotates_event_id, userId)
   );
 }
 
