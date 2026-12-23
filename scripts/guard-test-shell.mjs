@@ -47,6 +47,8 @@
 import { posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeadTestFile, isTestFile } from './guard-tests.mjs';
+import { INTERPRETER, pathOf, programOf, redirectTargets, segments, startsCommand, words, WRITES } from './guard-shell-words.mjs';
+import { shellDecide } from './guard-migrations.mjs';
 import { endingOf, groupOf, realWorld } from './guard-test-shell-world.mjs';
 
 export const MESSAGE =
@@ -57,21 +59,6 @@ export const MESSAGE =
   'fix branch) and `rm [-f] <file> …` of a test file you made that no branch holds, while no test file the last commit ' +
   'holds is deleted (commit that deletion first). A folder that holds test files counts as one. To change a test any other way, ' +
   'stop and report to the driver.';
-
-/** The words of one command segment, quotes taken off; `quoted` lists the words that were in quotes. */
-function words(segment) {
-  const out = [];
-  const quoted = new Set();
-  for (const match of segment.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)) {
-    if (match[3] === undefined) quoted.add(out.length);
-    out.push(match[1] ?? match[2] ?? match[3]);
-  }
-  out.quoted = quoted;
-  return out;
-}
-
-/** A word as a path: no redirect sign, quote or bracket round it, forward slashes, no drive letter. */
-const pathOf = (word) => word.replace(/^[<>'"({]+|['")};`]+$/g, '').replace(/\\/g, '/').replace(/^[A-Za-z]:/, '');
 
 /** Whether a word names a test file, or the folder of the layout and database tests. */
 function isTestWord(word) {
@@ -100,31 +87,6 @@ function isTestFrom(word, bases, world) {
 function testsUnder(word, bases, world) {
   const path = pathOf(word).replace(/(?:^|\/)\*+$/, '') || '.';
   return [...new Set(bases.flatMap((base) => world.filesUnder?.(resolve(base, path), bases) ?? []))].filter(isTestFile);
-}
-
-/** The segments of a command, split at `;`, `&&`, `||`, `|` and new lines, outside quotes. */
-function segments(command) {
-  const out = [];
-  let current = '';
-  let quote = '';
-  for (let i = 0; i < command.length; i++) {
-    const c = command[i];
-    if (quote) {
-      if (c === quote) quote = '';
-      current += c;
-    } else if (c === '"' || c === "'") {
-      quote = c;
-      current += c;
-    } else if (c === '|' && command[i - 1] === '>') {
-      current += c; // `>|` is a redirect, not a pipe.
-    } else if (c === ';' || c === '\n' || c === '|' || (c === '&' && command[i + 1] === '&')) {
-      out.push(current);
-      current = '';
-      if (c === '&' || (c === '|' && command[i + 1] === '|')) i += 1;
-    } else current += c;
-  }
-  out.push(current);
-  return out.filter((s) => s.trim() !== '');
 }
 
 /** Whether a word names a test file that tests only deleted code. */
@@ -222,31 +184,9 @@ function isSafeFolderMove([from, to], tests, world) {
   });
 }
 
-/** The targets of the redirects in a segment's words: `> file`, `>file`, `x>file`, `x> file`, `>| file`, `&> file`. */
-function redirectTargets(w) {
-  const targets = [];
-  for (let i = 0; i < w.length; i++) {
-    // `grep '>' a.test.ts` reads, it does not redirect; `a -> b` and `a => b` are arrows in a text.
-    if (w.quoted.has(i) || /^[-=]>$/.test(w[i])) continue;
-    const pieces = w[i].replace(/"[^"]*"|'[^']*'/g, (quote) => quote.replace(/>/g, ' ')).split('>');
-    for (const [at, piece] of pieces.entries()) {
-      if (at === 0) continue;
-      const target = piece.replace(/^[|&]/, '');
-      if (target !== '') targets.push(target);
-      else if (at === pieces.length - 1 && w[i + 1]) targets.push(w[i + 1]);
-    }
-  }
-  return targets;
-}
-
 const VERB = /^(?:sed|perl|tee|git|rm|mv|cp)$/;
-const programOf = (word) => (word.split('/').pop() ?? '').replace(/\.exe$/i, '').toLowerCase();
 /** The program a word starts after a bracket or `&`: `(rm`, `$(git`, `x=$(rm`; '' when it has none. */
 const openedProgram = (word) => (/[({&]/.test(word) ? programOf(word.replace(/^.*[({&]/, '')) : '');
-
-/** Whether the word at `verb` starts the command: only variables, wrappers, options and shell words come before it. */
-const startsCommand = (w, verb) =>
-  w.slice(0, verb).every((x) => /^(?:\w+=.*|-.*|[{(!]|sudo|env|command|builtin|exec|nohup|time|xargs|then|do|else)$/.test(x));
 
 /** Whether one segment writes to a test file. */
 function writesTest(segment, world, context) {
@@ -302,15 +242,8 @@ function verbWrites(command, w, verb, world, context) {
   return command === 'git' && tests && (sub === 'checkout' || sub === 'restore');
 }
 
-/** A program that runs a script: `node`, `python3`, `py`, `perl`, `ruby`, `bun`, `deno`, `tsx`, `ts-node`. */
-const INTERPRETER = /^(?:node|nodejs|python[\d.]*|py|perl|ruby|bun|deno|tsx|ts-node)(?:\.exe)?$/i;
-
 /** A flag whose next word is code: `node -e`, `node -p`, `node --eval`, `python -c`, `perl -e`, `perl -pe`. */
 const INLINE = /^(?:-[a-zA-Z]*[ecpE]|--eval|--print)$/;
-
-/** Code that writes, moves or deletes a file. */
-const WRITES =
-  /\b(?:writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream|renameSync|unlinkSync|rmSync|copyFileSync|cpSync|truncateSync|write_text|write_bytes|shutil|os\.remove|os\.replace|os\.rename|os\.unlink)\b|\.(?:rename|unlink|rm|copyFile|cp|truncate)\(|\bopen\([^)]*,\s*['"][wax]|\.write\(/;
 
 /** Whether a text names a test file, or a folder of tests, in any of its words. */
 function namesTest(text) {
@@ -380,7 +313,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   } catch {
     process.exit(0); // Not a tool call we understand: let it through.
   }
-  const message = decide(input);
+  // And a shell write to a migration that is on main (guard-migrations.mjs watches Edit and Write itself).
+  const message = decide(input) ?? shellDecide(input);
   if (message) {
     console.error(message);
     process.exit(2);

@@ -13,7 +13,7 @@ Why each rule below exists (the retro that led to it): `.claude/agents/driver-hi
 - Start from the handoff artifact, grimoire-notes `memory/handover-driver.md`. Who writes it, and when and how you hand over: `.claude/README.md`, Short conversations.
 - A driver session outside Projects only: re-create the hourly check: "what are the builders working on, and what is our bottleneck?" If `subscribe_pr_activity` fails on the spec's pull request, the hourly check also reads that pull request's checks and comments.
 - **A Projects build thread has no hourly check**: only a message or an event wakes it. Before it ends a turn while a CI run is in flight, it subscribes to the spec's pull request (`subscribe_pr_activity`), or sets a `send_later` for the run's end.
-- **Home One**, the PC session, is the database helper and the seat for migration tickets, nothing else; its prompt: `.claude/briefs/home-one.md`. A message from a cloud driver to a PC session needs the owner's trust card first: call `confirm_repository_trust` with the digest its refusal gives.
+- **Home One**, the PC session, is the database helper, and a seat for the migration tickets you give it, nothing else; its prompt: `.claude/briefs/home-one.md`. A message from a cloud driver to a PC session needs the owner's trust card first: call `confirm_repository_trust` with the digest its refusal gives.
 - **A loop thread briefs Home One itself:** a thread that waits on a Home One run sends the brief to Home One's thread with `message_thread`, and Home One answers that loop thread with `message_thread`, so the answer wakes it. The coordinator gets one line at the end.
 
 ## Talking to Francis
@@ -71,7 +71,7 @@ Five steps of the build loop are Francis's to start: `/to-spec`, `/to-tickets`, 
 - Give each worker only the tasks of its agent file.
 - **When two loops edit one file, a brief names the part the other loop owns** (a function, a section, a heading), never a count of lines: line numbers move at the first merge.
 - **Track each retro ticket's pull request in the handover** (one line, with its number) until it is merged into `main`; a retro ticket that lists no pull request has not been built.
-- A ticket with a migration, or whose fix may need one or a database test, goes to Home One, which runs its database tests on a local stack of its own (one slot per ticket, so two can run at once; `.claude/briefs/home-one.md`); a cloud worker has no Postgres. With no free seat there, the ticket waits: a cloud thread never writes a file under `supabase/migrations/` (`.claude/project-instructions.md`, Guards).
+- A ticket with a migration, or whose fix may need one or a database test, goes to a cloud thread or to Home One. Each runs its database tests on a local stack of its own (cloud: `docs/testing.md`, A database in a cloud thread; PC: one slot per ticket, `.claude/briefs/home-one.md`). To Home One: a ticket that needs a private pack, and everything on TEST or MAIN. Its brief names the migration's stamp and the database functions it replaces. Two tickets that replace the same function never run at once: the second starts from the first one's pushed tip.
 
 ## Brief every worker
 - A brief is a file the worker reads first. It holds, in this order: the first line `Row: <id>` (`.claude/README.md`, Measuring); the guard line, word for word; the objective; the output; the files to read; the boundaries; "if unsure, stop and ask"; the worker's scratch subfolder.
