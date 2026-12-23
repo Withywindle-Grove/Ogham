@@ -26,9 +26,10 @@ const whoOf = (g: number) => (g === 1 ? 'The party' : `Group ${g}`);
 /** What a group put down on a square clears and sees there. */
 function seenFrom(level: BigMapLevel, now: LevelNow, at: Square, radius: number | null, explored: Square[]) {
   const { rooms } = level;
+  const { grid, open } = now.light;
   return {
-    explored: fogCleared({ sight: now.open, rooms, path: [at], radius, explored }),
-    sight: { doors: doorsInSight({ level: now.grid, rooms, path: [at], radius }), rooms: roomsEntered(rooms, [at]) },
+    explored: fogCleared({ sight: open, rooms, path: [at], radius, explored }),
+    sight: { doors: doorsInSight({ level: grid, rooms, path: [at], radius }), rooms: roomsEntered(rooms, [at]) },
   };
 }
 
