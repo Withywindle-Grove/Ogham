@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { chooseSpells, firstSpellsOpen, nextReady, sameAsYesterday } from '../modules/characters/magicState.ts';
@@ -20,7 +20,7 @@ import { classListOf, patronInSetting } from './patronGarb.ts';
 import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
-import { choiceIn, choiceUnderWay, inTurn, savedChoice } from './choiceSaves.ts';
+import { choiceAtOpening, choiceIn, inTurn } from './choiceSaves.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -153,26 +153,29 @@ export function PrepareScreen({
   const [open, setOpen] = useState<{ spell: string; level: number } | null>(null);
   // What is chosen, kept here while the screen is open so quick taps build on each other; each is saved as made.
   // Opened while a save is on its way, or before its row is read again: from what that one chose, not the choice before.
-  const [chosen, setChosen] = useState<PreparedSpell[] | null>(() => (choiceUnderWay(character.id) ?? { chosen: savedChoice(character.id, play) }).chosen);
+  const choiceOwner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
+  const [opened] = useState(() => choiceAtOpening(choiceOwner, play));
+  const [chosen, setChosen] = useState<PreparedSpell[] | null>(opened.chosen);
   // The choice last known to be saved, and which save is the newest: a refused save goes back to what is saved, never
   // to what this screen held before the tap (that may be a choice that never saved, or one changed since).
-  const saved = useRef<PreparedSpell[] | null>(savedChoice(character.id, play));
+  const saved = useRef<PreparedSpell[] | null>(opened.saved);
   const newest = useRef(0);
-  // That save's end is read here too: refused, the steppers go back to what is saved, unless a tap here came first.
+  // Not sure at opening: that save's end is waited for, and the row read again, unless a tap here came first.
   useEffect(() => {
+    if (opened.sure) return;
     let here = true;
-    const underWay = choiceUnderWay(character.id);
-    void underWay?.ended.then(async (kept) => {
+    void (async () => {
+      const kept = await opened.ended;
       const fresh = kept ? null : await loadCharacterPlay(db, character.id);
+      if (kept) saved.current = opened.chosen;
       if (!here || newest.current > 0) return;
-      if (kept) saved.current = underWay.chosen;
-      else if (fresh) saved.current = choiceIn(fresh);
+      if (fresh) saved.current = choiceIn(fresh);
       setChosen(saved.current);
-    });
+    })();
     return () => {
       here = false;
     };
-  }, [db, character.id]);
+  }, [db, character.id, opened]);
   const slots = slotsOf(figures.filled);
   const { facts, swapped, candidates, emptyBook, wholeList, cantrips } = prepareSource(setting, figures, character);
   // A prepared cantrip group's room (MG1, SB-3): its level-0 choices fit up to its size; none for an always-ready one.
@@ -191,29 +194,27 @@ export function PrepareScreen({
   const who = character.name.trim() || 'This character';
 
   /**
-   * A refused save: the steppers go back to the choice as saved, read fresh (another device may have chosen since);
-   * if that read fails too, to the last choice this screen saw saved. A newer tap's save, still on its way, keeps its
-   * own steppers.
+   * Sends a tap's save in its turn. Refused or unanswered: the steppers go back to the choice as saved, read fresh
+   * (another device may have chosen since); if that read fails too, to the last choice this screen saw saved. With a
+   * newer tap's save still on its way nothing is said: that one holds this tap's choice too.
    */
-  async function backToSaved(mine: number, message: string) {
-    const fresh = await loadCharacterPlay(db, character.id);
-    if (fresh) saved.current = choiceIn(fresh);
-    if (mine === newest.current) setChosen(saved.current);
-    toast({ text: message, error: true });
-    return false;
-  }
-
-  async function save(next: PreparedSpell[] | null) {
+  async function sendSave(next: PreparedSpell[] | null, send: (signal: AbortSignal) => Promise<CommandResult<unknown>>) {
     const mine = ++newest.current;
     setChosen(next);
-    await inTurn(character.id, play, next, async () => {
-      const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers });
-      if (!result.ok) return backToSaved(mine, result.message);
+    const result = await inTurn(choiceOwner, next, send);
+    if (result.ok) {
       saved.current = next;
-      onChanged();
-      return true;
-    });
+      return onChanged();
+    }
+    if (mine !== newest.current) return;
+    const fresh = await loadCharacterPlay(db, character.id);
+    if (mine === newest.current) {
+      if (fresh) saved.current = choiceIn(fresh);
+      setChosen(saved.current);
+    }
+    toast({ text: result.message, error: true });
   }
+  const save = (next: PreparedSpell[] | null) => sendSave(next, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers }, { signal }));
 
   function more(step: PrepareStep, l: PrepareLevel) {
     const full = l.group ? fullGroup(who, l, facts.levelTitle(l.level), (n) => facts.countOf(l.level, n)) : { title: `${facts.levelTitle(l.level)} is full`, why: fullLevelWhy(who, l) };
@@ -233,15 +234,7 @@ export function PrepareScreen({
 
   async function pickYesterday() {
     if (!view.sameAsYesterday.fits) return blocked.explain('Same as yesterday', YESTERDAY_NO_LONGER_FITS);
-    const mine = ++newest.current;
-    setChosen(play.prepared);
-    await inTurn(character.id, play, play.prepared, async () => {
-      const result = await runCommand(registry, db, user, sameAsYesterday, { character });
-      if (!result.ok) return backToSaved(mine, result.message);
-      saved.current = result.value.chosen;
-      onChanged();
-      return true;
-    });
+    await sendSave(play.prepared, (signal) => runCommand(registry, db, user, sameAsYesterday, { character }, { signal }));
     // No toast (page 92 part 2, 92-7): the steppers and the foot show the pick; its Undo is in the log.
   }
 

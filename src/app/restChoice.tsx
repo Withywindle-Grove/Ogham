@@ -19,6 +19,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { EntryPanel } from '../ui/creation.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { choiceAtOpening, inTurn } from './choiceSaves.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { fullGroup } from './listLevelGroup.ts';
 import { fullLevelWhy, noneChosenTitle, noneChosenWhy, prepareSource } from './PrepareScreen.tsx';
@@ -72,7 +73,9 @@ export function useRestChoice({
   const blocked = useBlockedSheet();
   const [open, setOpen] = useState<{ spell: string; level: number } | null>(null);
   // The choice being made, from what the next rest would bring (the choice, or today's spells); saved only by the foot.
-  const [draft, setDraft] = useState<PreparedSpell[]>(() => [...nextReady(play)]);
+  // After a save whose row isn't on screen yet, from what that one chose (#1991).
+  const owner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
+  const [draft, setDraft] = useState<PreparedSpell[]>(() => [...nextReady({ prepared: play.prepared, chosen: choiceAtOpening(owner, play).chosen })]);
   // The way picked on a reversible row with nothing chosen yet, by "level:spell", for its next +.
   const [ways, setWays] = useState<ReadonlyMap<string, boolean>>(new Map());
   const busy = useRef(false);
@@ -137,7 +140,9 @@ export function useRestChoice({
   async function save(chosen: PreparedSpell[] | null, text: string) {
     if (busy.current) return;
     busy.current = true;
-    const result = await runCommand(registry, db, user, chooseSpells, { character, chosen, slots, glimmers });
+    // In its turn after any save of the choice still on its way (#1991).
+    const send = (choice: PreparedSpell[] | null) => inTurn(owner, choice, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: choice, slots, glimmers }, { signal }));
+    const result = await send(chosen);
     busy.current = false;
     if (!result.ok) return toast({ text: result.message, error: true });
     onChanged();
@@ -148,7 +153,7 @@ export function useRestChoice({
     toast({
       text,
       onUndo: () =>
-        void runCommand(registry, db, user, chooseSpells, { character, chosen: before, slots, glimmers }).then((undone) => {
+        void send(before).then((undone) => {
           if (!undone.ok) toast({ text: undone.message, error: true });
           onChanged();
         }),

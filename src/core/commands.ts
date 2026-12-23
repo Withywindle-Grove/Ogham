@@ -249,7 +249,7 @@ function campaignOf(target: unknown): string | null {
   return named(target) ?? named(from) ?? named(to);
 }
 
-type RunContext = { reason?: string; requestId?: string };
+type RunContext = { reason?: string; requestId?: string; signal?: AbortSignal };
 
 /** Runs a command: checks permission first, never throws (errors come back as a failed result). */
 export function runCommand<Input, Target, Output>(
@@ -260,7 +260,7 @@ export function runCommand<Input, Target, Output>(
   input: Input,
   /**
    * The reason for a GM ruling, if this run is one (see Command.fiat); and the request id, when this is the same
-   * command tried again (a retry keeps its first id, so the database applies it once).
+   * command tried again (a retry keeps its first id, so the database applies it once). `signal` cancels its requests.
    */
   context: RunContext = {},
 ): Promise<CommandResult<Output>> {
@@ -311,7 +311,7 @@ async function send<Input, Target, Output>(
     const log = command.log ?? 'simple';
     const fiat = command.fiat?.(user, target) ?? false;
     const tagged =
-      log === 'none' ? db : taggedDb(db, { type: command.name, level: log, fiat, reason: fiat ? context.reason : undefined, requestId }, signal);
+      log === 'none' ? db : taggedDb(db, { type: command.name, level: log, fiat, reason: fiat ? context.reason : undefined, requestId }, signal ?? context.signal);
     // Its log lines will come back over the live connection: they are this page's own (ownWrites.ts).
     if (log !== 'none') noteOwnRequest(requestId);
     let done = false;

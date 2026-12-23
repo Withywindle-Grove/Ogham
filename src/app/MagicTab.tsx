@@ -223,12 +223,10 @@ export function MagicTab({
   // Same as today turned on again (84-R1): the choice is dropped, so the next rest brings back today's spells. Logged
   // with Undo in the log, and no toast (an on/off control, 06 Toasts).
   async function sameAsToday() {
-    await inTurn(character.id, play, null, async () => {
-      const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: null, slots });
-      if (result.ok) onChanged();
-      else toast({ text: result.message, error: true });
-      return result.ok;
-    });
+    const owner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
+    const result = await inTurn(owner, null, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: null, slots }, { signal }));
+    if (result.ok) onChanged();
+    else toast({ text: result.message, error: true });
   }
 
   const blocked = useBlockedSheet();

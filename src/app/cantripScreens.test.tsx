@@ -257,14 +257,18 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
     expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
   });
 
-  /** From now on the player's read of the Scene, which brings the play row, waits until the function given back is called. */
-  function holdPlayReads(): () => void {
+  /**
+   * From now on the player's read of the Scene, which brings the play row, waits until the function given back is
+   * called; the first `past` of them still answer at once, with the rows as they stand then.
+   */
+  function holdPlayReads(past = 0): () => void {
+    let reads = 0;
     let answer: () => void = () => undefined;
     const held = new Promise<void>((done) => (answer = done));
     const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => PromiseLike<unknown>;
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args?: unknown) => {
       const request = rpc(name, args);
-      if (name === 'scene_for_players') request.then = ((done: never, fail: never) => held.then(() => rpc(name, args)).then(done, fail)) as never;
+      if (name === 'scene_for_players' && ++reads > past) request.then = ((done: never, fail: never) => held.then(() => rpc(name, args)).then(done, fail)) as never;
       return request;
     }) as never);
     return answer;
@@ -292,6 +296,59 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
     await waitFor(() => expect(stored()).toEqual([{ spell: 'spark-of-the-fen', level: 0 }, { spell: 'reed-whistle', level: 0 }]));
     answerReads();
     expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+  });
+
+  // Purpose (#1991, last review): before the first rest, a spell taken out and saved stays out when Prepare is opened again
+  // before the sheet has read the row: the row read on opening holds no spell, and that is a choice too.
+  it('before the first rest, a spell taken out does not come back when Prepare is opened again', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], prepared: [{ spell: 'spark-of-the-fen', level: 0 }], rested: false });
+    let prepare = await openPrepare(user);
+    const answerReads = holdPlayReads();
+    await user.click(prepare.getByRole('button', { name: 'Less Spark of the Fen' }));
+    await waitFor(() => expect(play().prepared).toEqual([]));
+    await new Promise((done) => setTimeout(done, 50));
+    await user.click(prepare.getByRole('button', { name: 'Close' }));
+    prepare = await openPrepare(user);
+    // Long enough for the row read on opening to have come back.
+    await new Promise((done) => setTimeout(done, 50));
+    expect(prepare.getByText('Glimmers, 3 a day. None chosen')).toBeTruthy();
+    answerReads();
+  });
+
+  // Purpose (#1991, last review): of two quick picks the first one's row can come back after the second is saved. Prepare
+  // opened then still starts from both, not from the row that holds only the first.
+  it('Prepare opened again after two quick picks starts from both, though the row on screen holds only the first', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], rested: true });
+    let prepare = await openPrepare(user);
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    const answers: (() => void)[] = [];
+    const saves = [0, 1].map(() => new Promise<void>((done) => answers.push(done)));
+    let sent = 0;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { upsert: (row: Record<string, unknown>) => { select: (columns: string) => unknown } };
+      if (table !== 'character_play') return query;
+      const upsert = query.upsert.bind(query);
+      query.upsert = (row) => {
+        const mine = saves[sent++]!;
+        return { select: (columns) => mine.then(() => upsert(row).select(columns)) };
+      };
+      return query;
+    }) as never);
+    const answerReads = holdPlayReads(1);
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    await user.click(prepare.getByRole('button', { name: 'More Reed whistle' }));
+    answers[0]!();
+    await waitFor(() => expect(sent).toBe(2));
+    // Long enough for the row that holds only the first pick to be on screen.
+    await new Promise((done) => setTimeout(done, 50));
+    answers[1]!();
+    const both = [{ spell: 'spark-of-the-fen', level: 0 }, { spell: 'reed-whistle', level: 0 }];
+    await waitFor(() => expect(play().chosen).toEqual(both));
+    await new Promise((done) => setTimeout(done, 50));
+    await user.click(prepare.getByRole('button', { name: 'Close' }));
+    prepare = await openPrepare(user);
+    expect(prepare.getByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+    answerReads();
   });
 
   // Purpose (#1991, review): Prepare opened again during a save that is then refused goes back to the choice as saved,
