@@ -396,18 +396,21 @@ export function statusEffect(status: Pick<CharacterStatus, 'conditionId' | 'note
 }
 
 /**
- * The + Status pop-up's durations, on one row (M5 gate B6, C2): 1 turn and 1 hour when the campaign has those units,
- * Until rest, Until removed, Other… (any number of rounds, turns, hours or days). "This fight" waits for fights (M6).
+ * The units of + Status's time row (gms-3): Turns, Hours and Days when the campaign's clock has them (each counted),
+ * then Until rest and Until removed.
  */
-export type DurationChoice = 'turn' | 'hour' | 'rest' | 'removed' | 'other';
-export function durationChoices(units: TimeUnits): { value: DurationChoice; label: string }[] {
+export type DurationChoice = 'turn' | 'hour' | 'day' | 'rest' | 'removed';
+export function durationChoices(units: TimeUnits): { value: DurationChoice; label: string; counted: boolean }[] {
   const have = timerUnits(units);
+  const counted = [
+    { value: 'turn' as const, label: 'Turns' },
+    { value: 'hour' as const, label: 'Hours' },
+    { value: 'day' as const, label: 'Days' },
+  ];
   return [
-    ...(have.includes('turn') ? [{ value: 'turn' as const, label: '1 turn' }] : []),
-    ...(have.includes('hour') ? [{ value: 'hour' as const, label: '1 hour' }] : []),
-    { value: 'rest', label: 'Until rest' },
-    { value: 'removed', label: 'Until removed' },
-    { value: 'other', label: 'Other' },
+    ...counted.flatMap((c) => (have.includes(c.value) ? [{ ...c, counted: true }] : [])),
+    { value: 'rest', label: 'Until rest', counted: false },
+    { value: 'removed', label: 'Until removed', counted: false },
   ];
 }
 
@@ -549,6 +552,29 @@ export function conditionLengthWords(status: Pick<CharacterStatus, 'conditionId'
   const condition = status.conditionId ? conditions.find((c) => c.id === status.conditionId) : undefined;
   const lasting = condition?.duration !== undefined ? readDuration(condition.duration, units) : null;
   return lasting?.kind === 'words' ? `Lasts ${lasting.text}${/[.!?]$/.test(lasting.text) ? '' : '.'}` : null;
+}
+
+/**
+ * The time a condition brings of its own, at the right of its row in + Status (gms-3): "3 turns", "until rest", the
+ * pack's words ("until dawn"), "1d6 turns" for one that is rolled, "by level" for one that asks a level; null when it
+ * has none, so the time row decides.
+ */
+export function ownTimeWords(condition: Pick<Condition, 'duration' | 'defaultRounds'>, units: TimeUnits): string | null {
+  const plan = lengthPlan(condition, units);
+  if (plan.kind === 'ask') {
+    if (plan.figures.length > 0) return 'by level';
+    const roll = isRecord(condition.duration) ? textOrNull(condition.duration.roll) : null;
+    const unit = durationUnit(condition.duration, units);
+    return roll && unit ? `${roll} ${unitPlural(unit)}` : 'rolled';
+  }
+  if (plan.kind === 'set') {
+    if (plan.untilRest) return 'until rest';
+    const span = plan.timer ? inUnit(plan.timer.seconds, plan.timer.unit, units) : null;
+    if (span) return plural(span.value, span.unit);
+    const lasting = readDuration(condition.duration, units);
+    return lasting?.kind === 'words' ? lasting.text : null;
+  }
+  return condition.defaultRounds && timerUnits(units).includes('round') ? plural(condition.defaultRounds, 'round') : null;
 }
 
 /**

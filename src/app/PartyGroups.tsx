@@ -282,7 +282,7 @@ export function PartyGroups({
    * rows (the ways, the map) are left out and the line stands alone (P8 #731 ⚑2).
    */
   errorLine?: boolean;
-  /** What a tap on a marcher's circle opens in place of the overview (SB12): a player's own, their Player tab; null for anyone else's. */
+  /** What a tap on a marcher's circle opens in place of the overview (SB12): the GM's, that character's Player tab; a player's own, theirs; null keeps the overview. */
   openTab?: (marcher: Marcher) => (() => void) | null;
   /** The players' Scene: where the page's ⋯ stands in the top row (97-P3); null where the row has a ⋯ of its own. */
   menuPlace?: HTMLElement | null;

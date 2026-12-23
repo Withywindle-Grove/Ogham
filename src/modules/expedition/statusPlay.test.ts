@@ -14,6 +14,7 @@ import {
   offeredConditions,
   customCondition,
   durationChoices,
+  ownTimeWords,
   readCondition,
   restNow,
   restRuleWords,
@@ -145,10 +146,22 @@ describe('the + Status pop-up (B6)', () => {
     expect(statusEffect({ conditionId: 'gone', note: null }, all)).toBeNull();
   });
 
-  it('the durations sit on one row: 1 turn and 1 hour when the campaign has them, Until rest, Until removed, Other', () => {
-    expect(durationChoices(units).map((d) => d.label)).toEqual(['1 turn', '1 hour', 'Until rest', 'Until removed', 'Other']);
-    expect(durationChoices({ minute: 60, hour: 3600, day: 86400 }).map((d) => d.label)).toEqual(['1 hour', 'Until rest', 'Until removed', 'Other']);
-    expect(durationChoices(units).some((d) => d.label === 'None')).toBe(false);
+  it('the time row has Turns, Hours and Days when the clock has them, each taking the number, then Until rest and Until removed', () => {
+    expect(durationChoices(units).map((d) => [d.label, d.counted])).toEqual([['Turns', true], ['Hours', true], ['Days', true], ['Until rest', false], ['Until removed', false]]);
+    expect(durationChoices({ minute: 60, hour: 3600, day: 86400 }).map((d) => d.label)).toEqual(['Hours', 'Days', 'Until rest', 'Until removed']);
+  });
+
+  // Purpose: a row of + Status says the time its condition brings, so the GM knows which rows the time row leaves alone.
+  it("a condition's own time in the list's words: a set time, until rest, the pack's words, a roll, a level, rounds; none when it has none", () => {
+    const words = (duration: unknown, defaultRounds: number | null = null) => ownTimeWords({ duration, defaultRounds } as Parameters<typeof ownTimeWords>[0], units);
+    expect(words({ value: 3, unit: 'turn' })).toBe('3 turns');
+    expect(words({ value: 1, unit: 'hour' })).toBe('1 hour');
+    expect(words({ value: 1, unit: 'rest' })).toBe('until rest');
+    expect(words({ formula: 'level', unit: 'day' })).toBe('by level');
+    expect(words('until dawn')).toBe('until dawn');
+    expect(words({ roll: '1d6', unit: 'turn' })).toBe('1d6 turns');
+    expect(words(null, 3)).toBe('3 rounds');
+    expect(words(null)).toBeNull();
   });
 
   it('a custom status becomes a homebrew condition: a unique id, its name, what it does and Stacks', () => {

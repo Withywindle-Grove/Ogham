@@ -587,7 +587,7 @@ export function PlayerScreen({
   };
 
   // The character's statuses (M5 step 9): symbols beside the name, each with its details; + Status for its player.
-  const statuses = useStatusBook(db, user, campaign.id, onStore ? 0 : logVersion, onStore ? storeTime : undefined);
+  const statuses = useStatusBook(db, user, campaign.id, onStore ? 0 : logVersion, onStore ? storeTime : undefined, true);
   // A status that ends on its own (pp-16, 64-C3): one toast, with no Undo, on any tab.
   // pp-17: and an effect "Which ward ends?" ended, for the wearer's player (the GM, who chose it, has the choice's toast).
   useStatusEndToast(db, statuses.book, character, { replaced: !isGm(user, campaign.id) });
@@ -693,7 +693,7 @@ export function PlayerScreen({
       const start = view ? (
         <>
           <button type="button" className="button-quiet top-row__back" onClick={onBack}>
-            ‹ Players
+            ‹ {view.back ?? 'Players'}
           </button>
           {notices}
         </>
@@ -709,7 +709,7 @@ export function PlayerScreen({
     }
     // The GM's view (page 32, M3c, M3j): "‹ Players" at the left (in ≡'s place on a phone), the same title, and the
     // GM's own Log, ✉ and Reference; the band sits under the row (its host's BelowTopRowProvider).
-    if (view) return <TopRow back="Players" named onBack={onBack} menuLabel="Character options" title={title ?? ''} logTab standard />;
+    if (view) return <TopRow back={view.back ?? 'Players'} named onBack={onBack} menuLabel="Character options" title={title ?? ''} logTab standard />;
     // Creation's standard (plan m5b-players-screens-standard A1): the title centred, ⋯ a sheet; the same bar on every tab
     // so it never jumps between them.
     // The phone's top row (and a phone on its side): the "!" before ✉, no Notices there (notices-for-the-gm, The phone).
@@ -878,7 +878,6 @@ export function PlayerScreen({
         character={character}
         line={headLine}
         fixed={bar}
-        phone={phone}
         book={statuses.book}
         onStatusesChanged={statuses.reload}
         casting={casting}
