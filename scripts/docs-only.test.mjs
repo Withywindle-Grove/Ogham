@@ -76,6 +76,8 @@ const READERS_EXEMPT = [
   'scripts/docs-only.mjs',
   'scripts/docs-only.test.mjs',
   'scripts/fold-09.mjs', // part of the docs check, which a docs-only commit runs
+  'scripts/pack-trial-prepare.mjs', // copies three docs into a run's folder and never reads their words (#1934)
+  'scripts/pack-trial-prepare.test.mjs', // checks that the three copies are there; no test rests on their words (#1934)
 ];
 
 function walk(dir) {
