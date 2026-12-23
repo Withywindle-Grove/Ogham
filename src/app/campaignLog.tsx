@@ -59,9 +59,10 @@ const TABLE_VERSIONS = {
   bookRow: new Set(['place_row_shows', 'party_group_members']),
   magicRow: new Set(['magic_row_shows']),
   pictures: new Set(['picture_shows', 'picture_put_aways', 'party_group_members', 'group_place_signals']),
+  suggestions: new Set(['scene_suggestions', 'scene_suggestions_put_away']),
 } as const;
 type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
-const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, votes: 0, bookRow: 0, magicRow: 0, pictures: 0 };
+const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, votes: 0, bookRow: 0, magicRow: 0, pictures: 0, suggestions: 0 };
 const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];
 
 /** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
@@ -163,7 +164,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
-      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, votes: v.votes + 1, bookRow: v.bookRow + 1, magicRow: v.magicRow + 1, pictures: v.pictures + 1 }));
+      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, votes: v.votes + 1, bookRow: v.bookRow + 1, magicRow: v.magicRow + 1, pictures: v.pictures + 1, suggestions: v.suggestions + 1 }));
     };
     const stop = listenAcrossReturns(listen, back);
     return () => {
@@ -206,6 +207,11 @@ export function useMagicRowVersion(): number {
 /** Goes up by one after a picture shown to a group, hidden or put away (from any device), or on coming back to the page. */
 export function usePicturesVersion(): number {
   return useHeldWhileHidden(useContext(Context)?.tableVersions.pictures ?? 0);
+}
+
+/** Goes up by one after a log line about a suggestion on the Scene (sent, passed on, put away), or on coming back to the page. */
+export function useSuggestionsVersion(): number {
+  return useHeldWhileHidden(useContext(Context)?.tableVersions.suggestions ?? 0);
 }
 
 /**

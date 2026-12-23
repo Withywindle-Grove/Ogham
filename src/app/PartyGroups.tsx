@@ -72,8 +72,11 @@ import { PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFac
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
 import { readPlayerActions } from '../modules/expedition/playerActions.ts';
 import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
-import { usePlayersWaysOn } from './PlayersWhereTo.tsx';
+import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
+import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
+import { restRuleOf, sunToday } from '../modules/expedition/suggestionRows.ts';
+import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
@@ -729,7 +732,7 @@ export function PartyGroups({
     </>
   );
 
-  const moveOnCaller = callerRow ? { id: callerRow.id, name: callerRow.name, ownerUserId: callerRow.ownerUserId } : null;
+  const suggestPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null, ownerUserId: m.ownerUserId }));
   // A group's place's own activities, then its Area's (SC4, SC5; #915): from the card's read, once something of the
   // place is shown and the read is of the place the group stands at now (matched by the place's id), else none.
   const ownActivitiesOf = (n: number) => {
@@ -808,7 +811,7 @@ export function PartyGroups({
           {playersMaps.failed ? <RefreshFailedRow words={MAP_UNREAD_WORDS} onRetry={playersMaps.retry} /> : <SkeletonRows rows={3} label="Loading the map" />}
         </PlayersSceneCard>
       );
-    return (
+    const page = (
       <PlayersScenePage
         // One group's page at a time: another group's opens nothing the first had open.
         key={n}
@@ -820,7 +823,7 @@ export function PartyGroups({
             campaignId={campaign.id}
             people={callerPeople}
             caller={callerId}
-            callerRow={moveOnCaller}
+            callerRow={callerRow ?? null}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
             ownLight={light}
@@ -835,21 +838,8 @@ export function PartyGroups({
             userId={user.id}
             campaignId={campaign.id}
             initials={callerInitials}
-            moveOn={
-              expedition && {
-                db,
-                user,
-                campaignId: campaign.id,
-                read: ways,
-                group: n,
-                here: shownHere ? card.here.name || here!.name : null,
-                caller: moveOnCaller,
-                viewing: readAs !== undefined,
-                lineAbove: errorLine,
-                // One accent a screen (review of PR 1056, finding 2): plain while the prompt slot holds one.
-                accent: pageFacts?.slotAccent !== true,
-              }
-            }
+            // One accent a screen (review of PR 1056, finding 2): plain while the prompt slot holds one.
+            accent={pageFacts?.slotAccent !== true}
           />
         }
         marching={marchingOf(n, { ownGroup: mine.length === 1, callerApart: true })}
@@ -894,6 +884,34 @@ export function PartyGroups({
         }
         map={mapCard}
       />
+    );
+    // What a player may suggest, on an expedition only (SB16, scn-8; #1690).
+    if (!expedition || !units) return page;
+    const peopleHere = suggestPeople.filter((p) => groupOf(members, p.id) === n);
+    const theirs = peopleHere.filter((p) => p.ownerUserId === me);
+    return (
+      <PlayersSuggestions
+        key={n}
+        db={db}
+        user={user}
+        campaignId={campaign.id}
+        group={n}
+        people={peopleHere}
+        // One caller for the whole party: a group they are not in has none, nor has one whose caller has no player, as
+        // the database has it.
+        caller={peopleHere.find((p) => p.id === callerId && p.ownerUserId !== null) ?? null}
+        suggestsAs={theirs.find((p) => p.id === actor?.id) ?? theirs[0] ?? null}
+        viewed={readAs}
+        read={ways}
+        mode={(tripMode && wayOfExploring({ chain: [], known: storeTime?.exploring?.get(n) ?? null, method: tripMode })) ?? 'wilderness'}
+        units={units}
+        now={now}
+        sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
+        rest={restRuleOf(tripMode)}
+        lineAbove={errorLine}
+      >
+        {page}
+      </PlayersSuggestions>
     );
   };
 

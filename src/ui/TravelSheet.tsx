@@ -17,11 +17,15 @@ export interface AskedRow {
   circle: ReactNode;
 }
 
-/** One row: its icon, the name in small capitals, then the quiet words. No tap where a button stands on it (`action`). */
-function Row({ icon, name, words, asked = null, action, onTap }: { icon: ReactNode; name: string; words?: string; asked?: AskedRow | null; action?: ReactNode; onTap?: () => void }) {
+/**
+ * One row: its icon, the name in small capitals, then the quiet words. No tap where a button stands on it (`action`).
+ * `asked`: the row glows, with who asks. `tone`: the icon's colour, the accent if none is given; the players' Wait and
+ * Travel (SuggestSheets.tsx) take the light's gold and the boot's brown (97-P15, 97-P16).
+ */
+export function TravelRowLine({ icon, name, words, asked = null, tone, action, onTap }: { icon: ReactNode; name: string; words?: string; asked?: Pick<AskedRow, 'by' | 'circle'> | null; tone?: 'gold' | 'brown'; action?: ReactNode; onTap?: () => void }) {
   const inside = (
     <>
-      <span className="travel-row__icon" aria-hidden="true">
+      <span className={`travel-row__icon${tone ? ` travel-row__icon--${tone}` : ''}`} aria-hidden="true">
         {icon}
       </span>
       <span className="travel-row__text">
@@ -95,7 +99,7 @@ export function TravelSheet({
   const list = rows.map((row) => {
     const { id, key, place, words, opens } = row;
     return (
-      <Row
+      <TravelRowLine
         key={`${id}:${key}`}
         icon={row.locked ? DOOR : <StepIcon name="travel" size={24} />}
         name={place}
@@ -107,7 +111,7 @@ export function TravelSheet({
     );
   });
   if (rows.length === 0) list.push(<p key="none" className="travel-sheet__none">No ways on from here in your packs.</p>);
-  if (onEnd) list.push(<Row key="end" icon={DOOR} name="End expedition" onTap={onEnd} />);
+  if (onEnd) list.push(<TravelRowLine key="end" icon={DOOR} name="End expedition" onTap={onEnd} />);
   const [first, ...rest] = list;
   return (
     // From the foot on a phone, as tall as its rows (scene-build, the sheets' rule).

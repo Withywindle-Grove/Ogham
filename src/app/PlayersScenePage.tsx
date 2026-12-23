@@ -22,6 +22,7 @@ import { SkeletonRows, WarningSign } from '../ui/parts.tsx';
 import { RuleSheet } from './PlaceRules.tsx';
 import { PlayersNotices } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
+import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
 import { FactTile, factName } from './SceneBand.tsx';
 import { useWide } from './useWide.ts';
@@ -39,7 +40,8 @@ export function PlayersScenePage({ group, top, bottom, marching, card, map }: { 
   const wide = useWide();
   const hasNotices = useContext(PlayersNoticesContext) !== null;
   const hasPictures = useContext(PlayersPicturesContext) !== null;
-  const notices = (hasNotices || hasPictures) && <PlayersNotices group={group} />;
+  const hasSuggestions = useContext(PlayersSuggestionsContext) !== null;
+  const notices = (hasNotices || hasPictures || hasSuggestions) && <PlayersNotices group={group} />;
   return (
     <BookFaces>
       <div className="players-page">
