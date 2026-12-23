@@ -186,9 +186,9 @@ describe("deleting an account keeps a player's requests, the messages sent to th
     const toWren = await second.gm.db.rpc('send_messages', { campaign: c, to_characters: [second.wrenId], body: 'The eels are watching you.' });
     if (toWren.error) throw toWren.error;
     thread = (must(await second.admin.from('messages').select('id').eq('campaign_id', c).eq('actor_id', second.wrenId))[0] as { id: string }).id;
-    const note = await second.gm.db.rpc('send_message', { campaign: c, body: 'A cold wind off the marsh.', kind: 'text', keep: false, burn: false, to_characters: [second.wrenId] });
-    if (note.error) throw note.error;
-    recipient = (must(await second.admin.from('message_recipients').select('id').eq('campaign_id', c).eq('actor_id', second.wrenId))[0] as { id: string }).id;
+    // A message of the older kind: no function writes one any more, but its rows stay (audit row 44).
+    const note = (must(await second.admin.from('gm_messages').insert({ campaign_id: c, body: 'A cold wind off the marsh.', everyone: false }).select('id').single()) as { id: string }).id;
+    recipient = (must(await second.admin.from('message_recipients').insert({ message_id: note, campaign_id: c, actor_id: second.wrenId, user_id: second.playerA.id }).select('id').single()) as { id: string }).id;
     // The campaign's own homebrew pack, with an entry and its link to the campaign.
     homebrew = (must(await second.admin.from('packs').insert({ owner_user_id: second.gm.id, campaign_id: c, name: 'Homebrew', kind: 'homebrew' }).select('id').single()) as { id: string }).id;
     homebrewEntry = (must(await second.admin.from('library_entries').insert({ pack_id: homebrew, kind: 'item', pack_entry_id: 'bog-lantern', name: 'Bog lantern' }).select('id').single()) as { id: string }).id;

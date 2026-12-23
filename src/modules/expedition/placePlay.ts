@@ -120,7 +120,8 @@ export const PIECE_KIND_WORDS: Record<PieceKind, string> = {
 /** The longest piece the database takes. */
 export const PIECE_TEXT_MAX = 4000;
 
-const asKind = (value: unknown): PieceKind => (PIECE_KINDS.includes(value as PieceKind) ? (value as PieceKind) : 'other');
+/** A stored kind the app knows; any other reads as 'other'. */
+export const asKind = (value: unknown): PieceKind => (PIECE_KINDS.includes(value as PieceKind) ? (value as PieceKind) : 'other');
 
 /** A piece of a place, as the GM sees it for one group's visit. */
 export interface Piece {

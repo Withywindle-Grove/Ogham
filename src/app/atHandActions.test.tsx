@@ -380,6 +380,52 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     expect(sheet.getByRole('button', { name: 'Quiver' })).toBeTruthy();
   });
 
+  // Purpose (#1964): a player who carries an unidentified stack reads nothing of its mode, or of what it inflicts, on the
+  // row, on the Quiver or on the Attack sheet; a shot spends the known arrows, then the found ones.
+  it('an unidentified stack’s mode is not named on the row, the Quiver or Attack; a shot spends the known arrows first, then the found ones', async () => {
+    const ember = { baseId: 'reed-arrows', applies: { conditionId: 'fen-sting' } };
+    const found = arrows('Grey-fletched arrows', 'ember-arrows', 2);
+    fenWorld([bow(), arrows('Reed arrows', 'reed-arrows', 3), { ...found, extra: { ...found.extra, identified: false, item_data: ember } }]);
+    const user = await openPack();
+    const secret = /ember|1d8|fen sting/i;
+    expect(row(/^Reed bow/).textContent).toContain('Quiver: Reed arrows ×5');
+    await user.click(atHand().getByRole('button', { name: 'Quiver of Reed bow' }));
+    const quiver = within(await screen.findByRole('dialog', { name: 'Quiver' }));
+    expect(quiver.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Pick Reed arrows']);
+    expect(document.body.textContent).not.toMatch(secret);
+    await user.click(quiver.getByRole('button', { name: 'Close' }));
+    const count = (name: string) => Number(line(name)?.qty ?? 0);
+    for (const left of [4, 3, 2, 1]) {
+      await user.click(atHand().getByRole('button', { name: 'Attack with Reed bow' }));
+      const sheet = within(await screen.findByRole('dialog', { name: 'Reed bow' }));
+      expect(document.body.textContent).not.toMatch(secret);
+      await user.click(sheet.getByRole('button', { name: `Fire one, ${left} left after` }));
+      await waitFor(() => expect(count('Reed arrows') + count('Grey-fletched arrows')).toBe(left));
+      expect(count('Reed arrows')).toBe(Math.max(0, left - 2));
+      await waitFor(() => expect(row(/^Reed bow/).textContent).toContain(left > 2 ? `Quiver: Reed arrows ×${left}` : 'Quiver: Grey-fletched arrows'));
+    }
+    expect(document.body.textContent).not.toMatch(secret);
+  });
+
+  // Purpose (#1964): a stored mode used up, then an unidentified stack of the same kind is found: the row and the blocked
+  // Attack read as they did before the find ("used up"), the Quiver does not offer the mode, and nothing shows its damage.
+  it('a used up mode still reads as used up when an unidentified stack of it is found', async () => {
+    const found = arrows('Grey-fletched arrows', 'ember-arrows', 2);
+    fenWorld([bow({ mode_id: 'ember' }), arrows('Reed arrows', 'reed-arrows', 3), { ...found, extra: { ...found.extra, identified: false, item_data: { baseId: 'reed-arrows' } } }]);
+    const user = await openPack();
+    expect(row(/^Reed bow/).textContent).toContain('Quiver: nothing chosen');
+    await user.click(atHand().getByRole('button', { name: 'Attack with Reed bow' }));
+    const blocked = within(await screen.findByRole('dialog', { name: 'Nothing chosen' }));
+    expect(blocked.getByText('Ember arrows used up. Choose what the Reed bow fires next.')).toBeTruthy();
+    await user.click(blocked.getByRole('button', { name: 'Quiver' }));
+    const quiver = within(await screen.findByRole('dialog', { name: 'Quiver' }));
+    expect(quiver.getAllByRole('checkbox').map((c) => c.getAttribute('aria-label'))).toEqual(['Pick Reed arrows']);
+    await user.click(quiver.getByRole('button', { name: 'Close' }));
+    await user.click(row(/^Reed bow/));
+    await screen.findByRole('dialog', { name: /Reed bow/ });
+    expect(document.body.textContent).not.toMatch(/ember|1d8/i);
+  });
+
   it('the Attack sheet names what the attack inflicts, with the condition’s brief effect', async () => {
     fenWorld([{ name: 'Sting spear', extra: { equipped: true, item_data: { slot: 'hand', applies: { conditionId: 'fen-sting', save: 'poison' }, weapon: { damage: '1d6' } } } }]);
     const user = await openPack();

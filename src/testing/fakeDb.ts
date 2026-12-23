@@ -3089,7 +3089,7 @@ export function createFakeDb(): FakeWorld {
           const stored = tables.shop_stock.find((r) => r.campaign_id === campaign && r.service_id === service && r.item_id === item && r.day === on_day && !r.undone)?.answer;
           const said = service.startsWith('place:') ? stored : (stored ?? stockDefault(whole.availability, null));
           decided = said === 'in' || said === 'out' ? said : null;
-          // The price said is the entry's readable value, in priceText's words (private.stock_price_for).
+          // The price said is the entry's readable value, in the database's words (private.stock_price_for): no comma yet (#571).
           if (decided === 'in') price = stockPriceOf(campaign, whole);
         }
       }
@@ -3328,7 +3328,7 @@ export function createFakeDb(): FakeWorld {
   // The item's winning version in the campaign (as private.items_open_in orders them, the live copies alone: one its pack
   // no longer has, kept marked removed (#316), is offered nowhere), its whole entry (the GM-only
   // part merged over the readable part), whether a shop sells it (private.for_sale), its readable part
-  // (private.visible_part) and a value's words (private.price_words, the device's priceText).
+  // (private.visible_part) and a value's words (private.price_words: the device's priceText, still with no comma, #571).
   function winningItem(campaign: unknown, item: string): Row | undefined {
     const attached = tables.campaign_packs.filter((cp) => cp.campaign_id === campaign);
     const rank = (e: Row): [number, number, number, string] => {
@@ -4604,16 +4604,6 @@ export function createFakeDb(): FakeWorld {
       tables.level_grids.push(row);
       log('level_grids', null, structuredClone(row), tag);
       return copy(row);
-    },
-    // Like public.set_level_view (DM-C): the players' copy (kind `mapView`, shown to all) tied to the grid.
-    set_level_view: ({ grid, asset }, tag) => {
-      const level = tables.level_grids.find((g) => g.id === grid);
-      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
-      if (level.replaced || level.undone) return raised('That map has changed since.');
-      if (asset !== null && asset !== undefined && !tables.assets.some((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView' && a.visibility === 'all')) return raised("That isn't the players' copy of this map.");
-      if ((level.view_asset_id ?? null) === (asset ?? null)) return copy(level);
-      changeRow('level_grids', level, { view_asset_id: asset ?? null }, tag);
-      return copy(level);
     },
     // Like public.level_take_backs (#1925): each level's take-backs, for the GM alone.
     level_take_backs: ({ campaign }) => ({

@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useState, useSyncExternalStore,
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { MenuItem, MenuItems } from '../ui/MoreMenu.tsx';
 import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
-import { THIS_BUILD, checkForNewVersion, isHeld, noticeShown, reloadIntoNewVersion, subscribeHeld, versionWords, type BuildInfo, type CheckOutcome } from './appUpdates.ts';
+import { THIS_BUILD, checkForNewVersion, isHeld, reloadIntoNewVersion, subscribeHeld, versionWords, type BuildInfo, type CheckOutcome } from './appUpdates.ts';
 import type { Notice } from './player/NoticesSheet.tsx';
 
 export const CURRENT_WORDS = "You're on the latest version.";
@@ -41,8 +41,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
 
   // Each answer replaces "Checking for a new version…" (its toast, by id): a toast answer takes its place, or is dropped
   // if another toast has taken over meanwhile (never knocking out that toast's Undo); the at-risk pop-up takes it down.
-  // Offline is a state, not an error (06, Offline and sync states): a plain toast. The pop-up has said what the notice
-  // would, so the notice waits until the app next comes back on screen (review 1 on #613).
+  // Offline is a state, not an error (06, Offline and sync states): a plain toast.
   const say = useCallback(
     (outcome: CheckOutcome, checking?: number) => {
       const answer = (toast: { text: string; error?: boolean }) => {
@@ -51,7 +50,6 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
       };
       if (outcome === 'at-risk') {
         if (checking !== undefined) take(checking);
-        noticeShown();
         setAtRisk(true);
       } else if (outcome === 'current') answer({ text: CURRENT_WORDS });
       else if (outcome === 'offline') answer({ text: OFFLINE_WORDS });
