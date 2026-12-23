@@ -126,7 +126,8 @@ describe("a hook's text reaches no player before it is sent (hard rule 5)", () =
   // too long), a hidden role. A role alone, of a person with an entry, is the database's to leave out. An export writes
   // no such mark on the hook, since the pack never had it.
   it('hides a giver who is the GM’s alone from the players, and keeps them for the GM', () => {
-    const LONG = `[[npc:ew-quill|Lamplighter ${'x'.repeat(190)}]]`;
+    // Too long for the importer as the pack writes it, but not for a send, which copies the words without the link mark.
+    const LONG = `[[npc:ew-quill|Lamplighter ${'x'.repeat(180)}]]`;
     const readWith = (person: Record<string, unknown>) => {
       const read = readPackJson(
         JSON.stringify({ ...adventure(), npcs: [{ id: 'ew-quill', name: 'Lamplighter Quill', role: 'ferry hand', ...person }], adventureHooks: [{ id: 'ew-hook', name: 'The dark ferry', text: 't', pays: 'p', giverNpcId: person.id ?? 'ew-quill' }] }),
@@ -134,9 +135,14 @@ describe("a hook's text reaches no player before it is sent (hard rule 5)", () =
       if (!read.ok) throw new Error(read.message);
       const hook = read.pack.entries.find((e) => e.kind === 'adventureHook')!;
       expect(readStoredHook(hook).giver?.role, 'the GM reads the giver').toBe('ferry hand');
+      const { file } = packFile({ name: 'The Eel Weirs', version: '1', kind: 'adventure' }, read.pack.entries);
+      expect((file.adventureHooks as Record<string, unknown>[])[0], 'the export').not.toHaveProperty('gmOnly');
       return { hides: hook.data.gmOnly, person: read.pack.entries.some((e) => e.kind === 'npc') };
     };
     expect(readWith({ gmOnly: true })).toEqual({ hides: ['giver'], person: true });
+    // A mark the importer can't read hides too: a doubt never sends a name.
+    expect(readWith({ gmOnly: 'true' })).toEqual({ hides: ['giver'], person: true });
+    expect(readWith({ gmOnly: false })).toEqual({ hides: undefined, person: true });
     expect(readWith({ gmOnly: ['name'] })).toEqual({ hides: ['giver'], person: true });
     expect(readWith({ gmOnly: ['role'] })).toEqual({ hides: undefined, person: true });
     expect(readWith({ gmOnly: ['secret'] })).toEqual({ hides: undefined, person: true });

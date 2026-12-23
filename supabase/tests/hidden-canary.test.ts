@@ -27,6 +27,8 @@
 // And one drawn plan of the party on a level's map (#1790), a turn of it carried out: what is left of it is the GM's alone.
 //   a square of the plan left      [473,306] to [476,306]         never (471 and 472 are walked, so the party's)
 //   the way at the plan's end      "stair-q7w0001"                never
+// And two hooks sent to the party, each from a giver the pack keeps for the GM (#1906), read from a pack's own file:
+//   the giver's name and role      "Q7V0001"                      never
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -92,6 +94,7 @@ import { recordCheck } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { sendHook } from '../../src/modules/library/callsToAdventure.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
@@ -152,7 +155,8 @@ const CANARIES = {
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
-} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night'; what: string; told: Told }>;
+  V: { of: 'hook', what: 'the giver of a sent hook, kept for the GM', told: 'never' },
+} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night' | 'hook'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
 const KINDS = Object.keys(CANARIES) as Kind[];
 const toldOf = (kind: Kind): Told => CANARIES[kind].told;
@@ -164,7 +168,7 @@ const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 const NIGHT_END = 480417;
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
-const FIND = new RegExp(`Q7([NPDGSTA])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDGSTAV])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -839,6 +843,23 @@ async function planOnTheMap() {
   await did(breakNight, { campaignId, nightId: night.id });
 }
 
+/**
+ * Two hooks sent to the party (#1906): one from a person the pack marks whole as the GM's, one from a person the importer
+ * refuses, whose role it hides. A third, from an open person, is the proof that a giver does come with a send.
+ */
+async function hooksFromHiddenGivers() {
+  const givers = [
+    { id: 'open-one', name: 'Mother Tallow', role: 'harbour clerk' },
+    { id: 'whole-one', name: 'The ferryman Q7V0001', role: 'Q7V0001 of the dark ferry', gmOnly: true },
+    { id: 'Refused One', name: 'The eel seller', role: 'Q7V0001 for the reeve', gmOnly: ['role'] },
+  ];
+  const hookId = (id: string) => `from-${id.toLowerCase().replace(' ', '-')}`;
+  const pack = await attachOwn(
+    ownPack('Canary Dark Ferry', '1.0.0', { npcs: givers, adventureHooks: givers.map(({ id }) => ({ id: hookId(id), name: 'The dark ferry', text: 'The ferry bell rings at night.', pays: '', giverNpcId: id })) }),
+  );
+  for (const { id } of givers) await did(world.gm, sendHook, { campaignId: world.campaignId, packId: pack, hookId: hookId(id), actorId: null, body: 'The ferry bell rings at night.', pays: '' });
+}
+
 beforeAll(async () => {
   world = await buildWorld();
   packId = await imported(itemPack(ITEM_ORDERS.length));
@@ -871,6 +892,7 @@ beforeAll(async () => {
   const planned = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
   if (!planned.ok) throw new Error(planned.message);
   await planOnTheMap();
+  await hooksFromHiddenGivers();
 
   // Every table and view `authenticated` may select in `public`, with the columns it may select (a column grant
   // narrows it), and every stable or immutable function in `public` it may run that no extension owns.
@@ -1007,6 +1029,9 @@ describe('the hidden-values canary (#1496)', () => {
     for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
       expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);
     }
+    // Of the three hooks sent, the players read all three, and one giver: the open one.
+    expect(must(await world.playerA.db.from('hook_sends').select('id').eq('campaign_id', world.campaignId))).toHaveLength(3);
+    expect(must(await world.playerA.db.from('hook_send_givers').select('name, role').eq('campaign_id', world.campaignId))).toEqual([{ name: 'Mother Tallow', role: 'harbour clerk' }]);
     const level = await loadLevelForPlayers(asDb(world.playerA), gridId);
     expect(level?.squares).toEqual([[470, 306], ...PLAN.slice(0, 2)]);
     // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).

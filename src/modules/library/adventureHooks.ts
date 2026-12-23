@@ -169,7 +169,8 @@ const npcOf = (file: Record<string, unknown>, npcId: string): Record<string, unk
 function giverIsGms(file: Record<string, unknown>, npcId: string | null): boolean {
   const npc = npcId ? npcOf(file, npcId) : undefined;
   if (!npc) return false;
-  if (!Array.isArray(npc.gmOnly)) return npc.gmOnly === true;
+  // Any mark but a list, `false` or none hides them whole: a mark that can't be read never sends a name.
+  if (!Array.isArray(npc.gmOnly)) return npc.gmOnly !== undefined && npc.gmOnly !== false;
   const hidden = npc.gmOnly.map(String);
   const refused = !ID.test(npcId!) || nameLength(words(npc.name)) > NAME_MAX;
   return hidden.includes('name') || (refused && hidden.includes('role'));

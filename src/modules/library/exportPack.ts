@@ -82,7 +82,7 @@ export function packFile(meta: ExportMeta, given: readonly Pick<PackEntry, 'kind
   const parts: Record<string, Record<string, unknown>[]> = {};
   for (const [part, kind] of Object.entries(PACK_PARTS)) {
     // A GM reference panel and a map are named by their `title` and a route by its places (07), so none gets a `name` added.
-    // A hook's `giver` and `order` are the importer's, never the file's: they aren't written back.
+    // A hook's `giver`, `gmOnly` and `order` are the importer's, never the file's: they aren't written back.
     const inPart = entries.filter((e) => e.kind === kind);
     const ofKind = (kind === 'location' ? levelsInOrder(inPart) : inPart)
       .sort((a, b) => (kind === 'npc' ? orderOf(a) - orderOf(b) : 0))

@@ -249,6 +249,8 @@ export const scenarios: Scenario[] = [
         { id: 'whole-one', name: 'Quill of the dark ferry', role: 'ferry hand', gmOnly: true },
         { id: 'unnamed-one', name: 'Rook the unsaid', role: 'bell founder', gmOnly: ['name'] },
         { id: 'Refused One', name: 'Pike the refused', role: 'eel spy', gmOnly: ['role'] },
+        // Too long with its link mark for the importer, and short enough without it for a send.
+        { id: 'long-one', name: `[[npc:open-one|Tench ${long(185)}]]`, role: 'weir breaker', gmOnly: ['role'] },
       ];
       const hookOf = (id: string) => `from-${id.toLowerCase().replace(' ', '-')}`;
       const read = readPackJson(
