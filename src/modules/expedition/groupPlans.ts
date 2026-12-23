@@ -11,7 +11,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { LogEntry } from '../../core/events.ts';
 import { groupName } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
-import type { Square } from './dungeonMaps.ts';
+import type { MoveSight, Square } from './dungeonMaps.ts';
 
 /** A group's plan that stands. */
 export interface GroupPlan {
@@ -23,8 +23,16 @@ export interface GroupPlan {
   way: string | null;
 }
 
+/** What a walk or an arrival brings into view (#1791): kept with its move, and taken back with it. */
+export interface TurnSight {
+  /** The doors in the group's sight where it stops, by number (`doorsInSight`). */
+  doors?: MoveSight['doors'];
+  /** The rooms it entered (`roomsEntered`). */
+  rooms?: MoveSight['rooms'];
+}
+
 /** What a turn does with one group. A group that does nothing has no part. */
-export interface TurnPart {
+export interface TurnPart extends TurnSight {
   group: number;
   /** The squares moved into this turn: the first of its plan. */
   walked?: readonly Square[];
@@ -35,7 +43,7 @@ export interface TurnPart {
   /** The way at its plan's end, taken this turn: once the whole path is walked, and with a `placeId`. */
   way?: string;
   /** The square it comes out on, when the far level has a map. */
-  arrives?: { gridId: string; at: Square; explored?: readonly Square[] };
+  arrives?: { gridId: string; at: Square; explored?: readonly Square[] } & TurnSight;
 }
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
@@ -108,11 +116,13 @@ export async function loadGroupPlans(db: Db, campaignId: string): Promise<Map<nu
 
 /** The parts as public.take_turn reads them: a key left out here is left out there. Pure. */
 export const turnPartsSent = (parts: readonly TurnPart[]): Json =>
-  parts.map(({ group, walked, explored, placeId, way, arrives }) => ({
+  parts.map(({ group, walked, explored, doors, rooms, placeId, way, arrives }) => ({
     group,
     walked,
     explored,
+    doors,
+    rooms,
     place: placeId,
     way,
-    arrives: arrives && { grid: arrives.gridId, at: arrives.at, explored: arrives.explored },
+    arrives: arrives && { grid: arrives.gridId, at: arrives.at, explored: arrives.explored, doors: arrives.doors, rooms: arrives.rooms },
   })) as unknown as Json;

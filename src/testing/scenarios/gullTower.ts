@@ -35,6 +35,7 @@ const travel = { value: 1, unit: 'turn' };
 export const ROAD: Entry = { id: 'gt-road', from: 'gt-moor', to: 'gt-hall', type: 'road', toSquare: { x: 0, y: 0 }, travel };
 export const STORE_WAY: Entry = { id: 'gt-store-way', from: 'gt-hall', to: 'gt-store', type: 'door', door: { x: 3, y: 0.5 }, travel };
 export const CISTERN_WAY: Entry = { id: 'gt-cistern-way', from: 'gt-store', to: 'gt-cistern', type: 'secret', hidden: true, door: { x: 6, y: 0.5 }, travel };
+export const STAIR: Entry = { id: 'gt-stair', from: 'gt-hall', to: 'gt-cellar', type: 'stairs', travel };
 /** A hidden way into the cellar alone: the ground floor has no part in it. */
 export const TUNNEL: Entry = { id: 'gt-tunnel', from: 'gt-moor', to: 'gt-cellar', type: 'secret', hidden: true, toSquare: { x: 1, y: 1 }, travel };
 
@@ -71,12 +72,12 @@ export async function walkIn(ctx: ScenarioContext, t: Tower, gridId: string, sig
   await ctx.as('gm', stepParty, { campaignId: t.campaign.id, group: 1, gridId, path: HALL_AND_STORE, ...(sight ? { sight } : {}) });
 }
 
-/** The dungeon's doors sent as the GM's device sends them when it opens the map. */
-export async function sendTies(ctx: ScenarioContext, t: Tower) {
+/** The dungeon's doors sent as the GM's device sends them when it opens the map; `levels`: how many keep a map. */
+export async function sendTies(ctx: ScenarioContext, t: Tower, levels = 1) {
   const inputs = await ctx.read('gm', async (db) => {
     const dungeon = await loadBigMapLevels(db, t.campaign.id, { pack: { packId: t.packId, entryId: 'gt-ground' } });
     return dungeon && dungeon !== 'none' ? doorsToSend(t.campaign.id, dungeon) : [];
   });
-  expect(inputs).toHaveLength(1);
-  await ctx.as('gm', sendDoors, inputs[0]!);
+  expect(inputs).toHaveLength(levels);
+  for (const input of inputs) await ctx.as('gm', sendDoors, input);
 }

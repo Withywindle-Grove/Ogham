@@ -23,6 +23,7 @@
 -- builds on: private.add_grid_move, public.step_party, public.place_party, public.reveal_grid and private.grid_reveal_rules
 -- from 20261211180000_dm_c_955_dungeon_maps.sql
 -- builds on: public.set_door_state, private.door_state_rules and public.reveal_way from 20261211130000_dt_a_944_dungeon_turn.sql
+-- builds on: public.take_turn from 20261223160000_m10_1790_group_plans.sql
 -- What it changes, plainly. Adds two tables with their policies and triggers, three columns to door_states and the
 -- functions below; replaces those named above (four are dropped and made again at once, to take one more argument).
 -- Drops, renames and deletes no data. One change of existing rows: each live reveal of a whole level with no squares is
@@ -724,6 +725,111 @@ $$;
 revoke execute on function public.place_party(uuid, integer, uuid, integer, integer, jsonb, jsonb) from public, anon;
 grant execute on function public.place_party(uuid, integer, uuid, integer, integer, jsonb, jsonb) to authenticated, service_role;
 
+-- The sight a part of a turn, or its arrival, brings: its `doors` and `rooms` as public.step_party takes them; null: none sent.
+create function private.sight_of(part jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select case when part ?| array['doors', 'rooms'] then
+    jsonb_build_object('doors', coalesce(part -> 'doors', '[]'::jsonb), 'rooms', coalesce(part -> 'rooms', '[]'::jsonb)) end;
+$$;
+revoke execute on function private.sight_of(jsonb) from public, anon;
+grant execute on function private.sight_of(jsonb) to authenticated, service_role;
+
+-- As in 20261223160000_m10_1790_group_plans.sql, plus: a part and its `arrives` also take
+--   doors   the numbers of the doors in the group's sight where that walk (or the way) ends
+--   rooms   [{ number, at }]: the rooms it entered on it
+-- each kept with the move it came with, so the turn's Undo takes it back. Nobody walked: nothing new was seen.
+create or replace function public.take_turn(campaign uuid, by_seconds bigint, plans jsonb, seen_version integer, rest jsonb default null, days jsonb default null)
+returns public.campaign_clocks
+language plpgsql security invoker set search_path = '' as $$
+declare
+  clock public.campaign_clocks;
+  turn_minutes text;
+  turn_seconds bigint;
+  part jsonb;
+  group_no integer;
+  groups_done integer[] := '{}';
+  walked jsonb;
+  steps integer;
+  plan public.group_plans;
+  left_path jsonb;
+  visit public.group_places;
+begin
+  if (select auth.uid()) is null or not private.is_gm(take_turn.campaign) then
+    raise exception 'You don''t have permission to do that.' using errcode = '42501';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('group-plans:' || take_turn.campaign::text, 0));
+  select * into clock from public.campaign_clocks c where c.campaign_id = take_turn.campaign;
+  -- Asked of the clock, which every turn moves: asked of the moves, a repeat would answer each group with the first's.
+  if private.repeated_request('campaign_clocks', clock.id) then
+    return clock;
+  end if;
+  if take_turn.seen_version is distinct from clock.version then
+    raise exception 'That''s changed since. Here''s the latest.' using errcode = 'GR409';
+  end if;
+  select c.settings #>> '{time,turnMinutes}' into turn_minutes from public.campaigns c where c.id = take_turn.campaign;
+  turn_seconds := (case when turn_minutes ~ '^[0-9]{1,6}$' and turn_minutes::integer > 0 then turn_minutes::integer else 10 end) * 60;
+  if take_turn.by_seconds is null or take_turn.by_seconds % turn_seconds <> 0 or take_turn.by_seconds / turn_seconds not between 1 and 1000 then
+    raise exception 'That time doesn''t match the turns: a turn is % minutes in this campaign.', turn_seconds / 60;
+  end if;
+  if jsonb_typeof(take_turn.plans) is distinct from 'array' then
+    raise exception 'That turn can''t be read.';
+  end if;
+
+  for part in select e from jsonb_array_elements(take_turn.plans) with ordinality t(e, i) order by i loop
+    -- Every key is one of these and is used, or the turn is refused.
+    if jsonb_typeof(part) <> 'object' or coalesce(part ->> 'group', '') !~ '^[1-9][0-9]?$'
+      or part - array['group', 'walked', 'explored', 'doors', 'rooms', 'place', 'way', 'arrives'] <> '{}'::jsonb then
+      raise exception 'That turn can''t be read.';
+    end if;
+    group_no := (part ->> 'group')::integer;
+    walked := coalesce(part -> 'walked', '[]'::jsonb);
+    if group_no = any (groups_done) or jsonb_typeof(walked) <> 'array'
+      or (walked = '[]'::jsonb and (part ?| array['explored', 'doors', 'rooms'] or not part ? 'way'))
+      or (part ? 'way' and (jsonb_typeof(part -> 'way') <> 'string' or coalesce(part ->> 'place', '') = ''))
+      or (part ? 'arrives' and (
+        not part ? 'way' or jsonb_typeof(part -> 'arrives') <> 'object'
+        or (part -> 'arrives') - array['grid', 'at', 'explored', 'doors', 'rooms'] <> '{}'::jsonb
+      )) then
+      raise exception 'That turn can''t be read.';
+    end if;
+    groups_done := groups_done || group_no;
+
+    -- The squares walked must begin the plan that stands now: a device with an old plan can't move the party.
+    plan := private.standing_plan(take_turn.campaign, group_no);
+    steps := jsonb_array_length(walked);
+    if plan.id is null
+      or walked <> coalesce((select jsonb_agg(e order by i) from jsonb_array_elements(plan.path) with ordinality t(e, i) where i <= steps), '[]'::jsonb)
+      or (part ? 'way' and (steps <> jsonb_array_length(plan.path) or part ->> 'way' is distinct from plan.way)) then
+      raise exception 'A plan has changed since, so nobody moved. Look at the map and tap Next turn again.';
+    end if;
+
+    if steps > 0 then
+      perform public.step_party(take_turn.campaign, group_no, plan.grid_id, walked, coalesce(part -> 'explored', '[]'::jsonb),
+        private.sight_of(part));
+    end if;
+    if part ? 'arrives' then
+      perform public.step_party(take_turn.campaign, group_no, (part #>> '{arrives,grid}')::uuid,
+        jsonb_build_array(part #> '{arrives,at}'), coalesce(part #> '{arrives,explored}', '[]'::jsonb),
+        private.sight_of(part -> 'arrives'));
+    end if;
+    -- A visit starts only where the group was not already.
+    if coalesce(part ->> 'place', '') <> ''
+      and (part ->> 'place')::uuid is distinct from (private.current_group_place(take_turn.campaign, group_no)).place_id then
+      visit := public.set_group_place_at(take_turn.campaign, group_no, (part ->> 'place')::uuid);
+      perform public.back_at_place(visit.id);
+    end if;
+    -- What is left waits for the next turn; a way taken ends the plan.
+    if not part ? 'way' then
+      left_path := coalesce((select jsonb_agg(e order by i) from jsonb_array_elements(plan.path) with ordinality t(e, i) where i > steps), '[]'::jsonb);
+      if left_path <> '[]'::jsonb or plan.way is not null then
+        perform private.add_group_plan(take_turn.campaign, group_no, plan.grid_id, left_path, plan.way);
+      end if;
+    end if;
+  end loop;
+
+  return public.advance_clock(take_turn.campaign, take_turn.by_seconds, take_turn.seen_version, take_turn.rest, take_turn.days);
+end;
+$$;
 
 -- 5. The whole level is a list of squares ------------------------------------------------------------------------------
 

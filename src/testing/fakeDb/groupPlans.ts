@@ -7,7 +7,7 @@
 // mirrors: public.group_plans_now from 20261223160000_m10_1790_group_plans.sql
 // mirrors: public.set_group_plan from 20261223160000_m10_1790_group_plans.sql
 // mirrors: public.clear_group_plan from 20261223160000_m10_1790_group_plans.sql
-// mirrors: public.take_turn from 20261223160000_m10_1790_group_plans.sql
+// mirrors: public.take_turn from 20261223200000_m11_1791_dungeon_doors.sql
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 type Step = [number, number];
@@ -54,7 +54,11 @@ export interface GroupPlanParts<Tag> {
 }
 
 const UNREAD = "That turn can't be read.";
-const PART_KEYS = ['group', 'walked', 'explored', 'place', 'way', 'arrives'];
+/** What a walk brings, or an arrival: nothing of it where nobody walked. */
+const SEEN_KEYS = ['explored', 'doors', 'rooms'];
+const PART_KEYS = ['group', 'walked', ...SEEN_KEYS, 'place', 'way', 'arrives'];
+/** private.sight_of: the doors and rooms a part, or its arrival, brings into sight; none sent, none given. */
+const sightOf = (part: Row) => ('doors' in part || 'rooms' in part ? { sight: { doors: part.doors ?? [], rooms: part.rooms ?? [] } } : {});
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
 const only = (value: Row, keys: readonly string[]) => Object.keys(value).every((k) => keys.includes(k));
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -96,8 +100,8 @@ export function groupPlanRpcs<Tag>(tables: GroupPlanTables, parts: GroupPlanPart
     const walked = part.walked ?? [];
     const way = 'way' in part;
     const arrives = part.arrives;
-    if (done.has(group) || !Array.isArray(walked) || (walked.length === 0 && ('explored' in part || !way)) || (way && (typeof part.way !== 'string' || !part.place))) return plain(UNREAD);
-    if ('arrives' in part && (!way || !isRow(arrives) || !only(arrives, ['grid', 'at', 'explored']))) return plain(UNREAD);
+    if (done.has(group) || !Array.isArray(walked) || (walked.length === 0 && (SEEN_KEYS.some((k) => k in part) || !way)) || (way && (typeof part.way !== 'string' || !part.place))) return plain(UNREAD);
+    if ('arrives' in part && (!way || !isRow(arrives) || !only(arrives, ['grid', 'at', ...SEEN_KEYS]))) return plain(UNREAD);
     done.add(group);
 
     const plan = standing(campaign, group);
@@ -106,11 +110,11 @@ export function groupPlanRpcs<Tag>(tables: GroupPlanTables, parts: GroupPlanPart
       return plain('A plan has changed since, so nobody moved. Look at the map and tap Next turn again.');
     }
     if (walked.length > 0) {
-      const stepped = parts.step({ campaign, party_group: group, grid: plan.grid_id, path: walked, explored: part.explored ?? [] }, tag);
+      const stepped = parts.step({ campaign, party_group: group, grid: plan.grid_id, path: walked, explored: part.explored ?? [], ...sightOf(part) }, tag);
       if (stepped.error) return stepped;
     }
     if (isRow(arrives)) {
-      const came = parts.step({ campaign, party_group: group, grid: arrives.grid, path: [arrives.at], explored: arrives.explored ?? [] }, tag);
+      const came = parts.step({ campaign, party_group: group, grid: arrives.grid, path: [arrives.at], explored: arrives.explored ?? [], ...sightOf(arrives) }, tag);
       if (came.error) return came;
     }
     if (part.place && part.place !== parts.visit(campaign, group)?.place_id) {
