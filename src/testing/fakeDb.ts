@@ -6454,7 +6454,8 @@ export function createFakeDb(): FakeWorld {
           const far = byOwnId(madeFrom(farEntry).filter((p) => shownToGroup(p.id)), farEntry);
           // mc-28a: how the way is travelled and how long it takes, the four fields alone, and the mode its time is for
           // (#1661). The route's reader also keeps a way's `icon` (pf-25), which the database does not send.
-          const ways = routeWays(whole.travel).map(({ by, name, value, unit, mode }) => ({ by, name, value, unit, ...(mode ? { mode } : {}) }));
+          // From the part players may read: a `travel` kept for the GM is not sent (#2025).
+          const ways = routeWays(((r.data ?? {}) as Row).travel).map(({ by, name, value, unit, mode }) => ({ by, name, value, unit, ...(mode ? { mode } : {}) }));
           // sf-9, sf-19: the far place as the pack has it, read here and never sent as written.
           const farLocation = tables.library_entries.find((e) => e.pack_id === here.pack_id && e.kind === 'location' && e.pack_entry_id === farEntry);
           const containerOf = (entry: Row) => end((entry.data as Row | undefined)?.parentId);

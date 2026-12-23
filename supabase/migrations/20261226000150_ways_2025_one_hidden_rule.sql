@@ -6,11 +6,14 @@
 --   1. public.campaign_ways_on: a way that private.way_hidden calls hidden is not sent, until the GM shows it (way.reveal)
 --      or opens it (`onlyAfter`), as before for `hidden: true`. A `hidden` that is neither true nor false still hides the
 --      way, as before.
+--   2. The same function: how a way goes and how long it takes (`travel`) is read from the part players may read. It was
+--      read from the whole route, so a `travel` kept for the GM was sent. Such a way now comes with no time given.
 -- Replaces one body, from its newest definition, with the same signature, return columns, security settings and grants.
 -- Changes no stored row; drops, renames and deletes nothing.
 -- builds on: public.campaign_ways_on from 20261224034000_ways_1822_renamed_ways.sql
 
--- As in 20261224034000_ways_1822_renamed_ways.sql, but which ways are hidden is private.way_hidden's answer.
+-- As in 20261224034000_ways_1822_renamed_ways.sql, but which ways are hidden is private.way_hidden's answer,
+-- and `travel` is the readable part's.
 create or replace function public.campaign_ways_on(campaign uuid, as_player uuid)
 returns table (group_number integer, route_id uuid, to_place_id uuid, to_name text, ways jsonb, to_number text, elsewhere boolean, to_area_name text)
 language sql stable security definer set search_path = '' as $$
@@ -21,7 +24,8 @@ language sql stable security definer set search_path = '' as $$
     where p.campaign_id = campaign and p.pack_id is not null and p.pack_entry_id is not null
   )
   select g.number, r.id, far.id, case when far.id is not null then private.plain_link_text(coalesce(nullif(far.players_name, ''), far.name)) end,
-    private.route_ways(w.whole -> 'travel'),
+    -- The part players may read, not the whole route: a `travel` the pack keeps for the GM is never sent (#2025).
+    private.route_ways(r.data -> 'travel'),
     case when reach.known and not far_in.container_hidden then far_in.number end,
     not reach.known,
     -- The Area's players' name (#122's ⚑ 1): only for a way that does not lead elsewhere, only for an Area or a place

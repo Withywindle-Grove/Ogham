@@ -1,6 +1,6 @@
 // What is hidden here (DT3 of docs/specs/dungeon-turn.md; #949; frame 82-3 of
 // design/mockups/december/82-dungeon-exploration-sitting-a.html, approved 2026-12-10; stories 30 to 37). The GM's
-// alone: the pack's hidden routes leaving the party's place (`hidden: true`, of any type) and the place's hazards, each
+// alone: the pack's hidden routes leaving the party's place (`packHidesWay`, of any type) and the place's hazards, each
 // with its chance and die where the pack gives one, whether the players see it now, and who searched here on which
 // turn (DT2's lines). A route is shown or hidden again by DT-A's `way.reveal` (`way_reveals`); a hazard by the built
 // piece eye (its `appearance` piece, place.showPiece / place.hidePiece). No screen here: src/app/HiddenHere.tsx.
@@ -11,6 +11,7 @@ import { ofKindByRef } from '../library/stack.ts';
 import { chanceText } from './checks.ts';
 import { readHazards } from './hazards.ts';
 import { waysFrom } from './moveOnWays.ts';
+import { packHidesWay } from './packWays.ts';
 import type { PlayerAction } from './playerActions.ts';
 import type { Piece } from './placePlay.ts';
 import { loadPlaceChain } from './placeRules.ts';
@@ -150,7 +151,7 @@ async function readHiddenWays(db: Db, place: { packId: string; entryId: string }
   const here = chain[0];
   const hidden = whole.flatMap((r) => {
     const route = readRoute(r.packEntryId, r.data);
-    return route?.hidden ? [{ route, barrier: null }] : [];
+    return route && packHidesWay(r.data) ? [{ route, barrier: null }] : [];
   });
   return { here, whole, ways: waysFrom(hidden, here?.entryId ?? place.entryId, place.entryId, renames) };
 }
