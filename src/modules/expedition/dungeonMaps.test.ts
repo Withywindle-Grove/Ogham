@@ -7,7 +7,7 @@ import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { pathAskOf, readPathAsk } from '../requests/moveOnAsk.ts';
 import { undoChange } from '../../core/undo.ts';
-import { addLevelGrid, loadLevelForPlayers, placeParty, readPlayersLevel, sendLevelView, setLevelView, stepParty } from './dungeonMaps.ts';
+import { addLevelGrid, asOfGrid, loadLevelForPlayers, loadTakeBacks, placeParty, readPlayersLevel, sendLevelView, setLevelView, stepParty } from './dungeonMaps.ts';
 
 const registry = createAppRegistry();
 const AT = '2026-12-11T18:00:00Z';
@@ -59,18 +59,22 @@ describe('the GM keeps a grid and moves the party on it (stand-in database)', ()
     expect(world.tables.grid_moves).toEqual([]);
   });
 
-  it("an Undo of a move holds the players' copy back; sending it again shows it again", async () => {
-    // Purpose: HO-1 (hard rule 5) on the stand-in, as the database's trigger: a take-back sets the tied copy to `gm`
-    // at once, and map.sendView over the tied copy shows it to players again.
+  it("an Undo of a move holds the players' copy back; one painted before it is refused, a new one is shown", async () => {
+    // Purpose: HO-1 and #1925 (hard rule 5) on the stand-in, as the database: a take-back sets the tied copy to `gm`
+    // at once; map.sendView in its place is refused as stale when painted before the take-back, and shown when painted
+    // from a fresh read. The replaced copy goes, row and file; the GM's own map stays.
     const made = await as(gm, addLevelGrid, { campaignId: campaign, ...grid });
     if (!made.ok) throw new Error(made.message);
     const gridId = made.value.id;
     const step = await as(gm, stepParty, { campaignId: campaign, group: 1, gridId, path: [[1, 1]] as const });
     if (!step.ok) throw new Error(step.message);
     const image = new Blob(['a copy'], { type: 'image/png' });
-    const sent = await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: null, name: 'x', image });
+    const asOf = async () => asOfGrid(await loadTakeBacks(world.db, campaign), gridId);
+    const before = await asOf();
+    expect(before).toBe(0);
+    const sent = await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: null, asOf: before, name: 'x', image });
     if (!sent.ok) throw new Error(sent.message);
-    await as(gm, setLevelView, { campaignId: campaign, gridId, group: 1, assetId: sent.value });
+    await as(gm, setLevelView, { campaignId: campaign, gridId, group: 1, assetId: sent.value, asOf: before });
     const copyRow = () => world.tables.assets.find((a) => a.id === sent.value)!;
     expect(copyRow().visibility).toBe('users');
     const event = world.tables.events.find((e) => e.target_table === 'grid_moves' && e.target_id === step.value.id)!;
@@ -81,10 +85,23 @@ describe('the GM keeps a grid and moves the party on it (stand-in database)', ()
     await as(gm, placeParty, { campaignId: campaign, group: 1, gridId, at: [2, 2] as const });
     world.signInAs(sam.id);
     expect(await loadLevelForPlayers(world.db, gridId)).toMatchObject({ viewAssetId: null, held: true });
-    expect((await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: sent.value, name: 'x', image })).ok).toBe(true);
-    expect(copyRow().visibility).toBe('users');
+    expect(await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: sent.value, asOf: before, name: 'x', image })).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: sent.value, asOf: null, name: 'x', image })).toMatchObject({ ok: false, reason: 'stale' });
+    expect(copyRow().visibility).toBe('gm');
+    // A player reads no count, so nothing tells them that something was taken back.
     world.signInAs(sam.id);
-    expect(await loadLevelForPlayers(world.db, gridId)).toMatchObject({ viewAssetId: sent.value, held: false });
+    expect(await loadTakeBacks(world.db, campaign)).toEqual(new Map());
+    world.signInAs(gm.id);
+    const now = await asOf();
+    expect(now).toBe(1);
+    const again = await as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: sent.value, asOf: now, name: 'x', image });
+    if (!again.ok) throw new Error(again.message);
+    expect(world.tables.assets.find((a) => a.id === again.value)!.visibility).toBe('users');
+    expect(copyRow()).toBeUndefined();
+    expect(world.files.has(`${campaign}/${sent.value}`)).toBe(false);
+    expect(world.tables.assets.some((a) => a.id === 'asset-cellar-map')).toBe(true);
+    world.signInAs(sam.id);
+    expect(await loadLevelForPlayers(world.db, gridId)).toMatchObject({ viewAssetId: again.value, held: false });
   });
 
   it("a map shown to players can't take a grid", async () => {

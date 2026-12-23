@@ -35,7 +35,7 @@ export const DUNGEON_MAP_ROW_CASES: RowCase[] = [
   }, { table: 'level_grids' }),
   rowCase("the GM sends a group a level's fogged view", setLevelView, 'gm', (w) => {
     grid(w);
-    return { campaignId: w.campaignId, gridId: 'grid-cellar', group: 1, assetId: 'asset-cellar-view' };
+    return { campaignId: w.campaignId, gridId: 'grid-cellar', group: 1, assetId: 'asset-cellar-view', asOf: 0 };
   }, { table: 'level_grid_views' }),
   rowCase('the GM moves the party along a path', stepParty, 'gm', (w) => {
     grid(w);

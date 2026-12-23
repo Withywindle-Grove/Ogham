@@ -139,23 +139,24 @@ describe("a level's grid (DM3) and its picture (sb-1)", () => {
   });
 
   it("members read the players' copy, row and file's row, never the original; only a `mapView` copy is tied", async () => {
-    // Purpose: sb-1's storage: the GM ties a copy of kind `mapView`, shown to every member; players read it, and the
+    // Purpose: sb-1's storage: the GM ties a copy of kind `mapView`, which shows it (#1925); players read it, and the
     // level's read names it; the original map's row stays unread by them.
     const t = await freshTable();
     const grid = (await keepGrid(t)).id;
     await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: '', squares: [[0, 0]] as const }));
-    const view = must(await world.gm.db.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'The Reed Stair, as players see it', visibility: 'all' }).select('id').single()).id as string;
-    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: grid, group: 1, assetId: t.map })).ok).toBe(false);
-    const tie = await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: grid, group: 1, assetId: view }));
-    expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.viewAssetId).toBe(view);
-    expect(must(await world.playerA.db.from('assets').select('id').in('id', [view, t.map]))).toEqual([{ id: view }]);
-    // The files: the GM uploads both and sends the copy again (as each change of the fog does); a player gets a link
-    // to the copy, never to the original, and can't write the copy.
+    const view = must(await world.gm.db.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'The Reed Stair, as players see it', visibility: 'gm' }).select('id').single()).id as string;
+    // The files: the GM uploads both, the copy's before it is tied; once tied, not even the GM writes over it (#1925: a
+    // change of the fog sends a copy of its own); a player gets a link to the copy, never to the original, and can't
+    // write the copy.
     const file = (assetId: string) => assetPath(t.campaignId, assetId);
     const picture = (words: string) => new Blob([words], { type: 'image/png' });
     expect((await world.gm.db.storage.from(FILES_BUCKET).upload(file(t.map), picture('the whole plan'), { upsert: true })).error).toBeNull();
     expect((await world.gm.db.storage.from(FILES_BUCKET).upload(file(view), picture('the fogged plan'), { upsert: true })).error).toBeNull();
-    expect((await world.gm.db.storage.from(FILES_BUCKET).upload(file(view), picture('the fogged plan, wider'), { upsert: true })).error).toBeNull();
+    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: grid, group: 1, assetId: t.map, asOf: 0 })).ok).toBe(false);
+    const tie = await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: grid, group: 1, assetId: view, asOf: 0 }));
+    expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.viewAssetId).toBe(view);
+    expect(must(await world.playerA.db.from('assets').select('id').in('id', [view, t.map]))).toEqual([{ id: view }]);
+    expect((await world.gm.db.storage.from(FILES_BUCKET).upload(file(view), picture('the fogged plan, wider'), { upsert: true })).error).not.toBeNull();
     forgetFileLinks();
     const links = await world.playerA.db.storage.from(FILES_BUCKET).createSignedUrls([file(view), file(t.map)], 60);
     expect((links.data ?? []).map((l) => !!l.signedUrl && !l.error)).toEqual([true, false]);

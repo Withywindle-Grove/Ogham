@@ -11,8 +11,9 @@
 //   * Players' view draws the level as players see it: the squares they don't see dark, no secret door, no room
 //     number, nothing to drag, its own foot line; it is never stored, and a reopened map has it off;
 //   * after a short wait the GM's device sends the players' copy once (a `mapView` asset tied to the grid for the
-//     group), and after a move sends it again in the same asset, with the newly explored squares clear; two groups on
-//     a level get a copy each, with their own explored squares and every revealed one (HO-2).
+//     group), and after a move sends a new one in its place, with the newly explored squares clear; two groups on a
+//     level get a copy each, with their own explored squares and every revealed one (HO-2);
+//   * a copy painted before something was taken back elsewhere is refused and painted again from a fresh read (#1925).
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +22,7 @@ import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange } from '../core/undo.ts';
 import { loadBigMapLevels } from '../modules/expedition/bigMap.ts';
-import type { Square } from '../modules/expedition/dungeonMaps.ts';
+import { hideGridReveal, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -381,10 +382,10 @@ const tiedCopy = (gridId: string, group = 1) => world.tables.level_grid_views.fi
 const noSecrets = (...grids: string[]) => world.tables.level_grids.filter((g) => grids.includes(String(g.id))).forEach((g) => (g.doors = []));
 
 describe("the players' copy (sb-1, story 31)", () => {
-  it('is sent once after a short wait, tied to the party under a neutral name, and again after a move in the same asset', async () => {
+  it('is sent once after a short wait, tied to the party under a neutral name, and again after a move as a new copy in its place', async () => {
     // Purpose: the GM's device makes the copy with the squares players see clear, sends it as a `mapView` asset (shown
     // to the group it is tied to: `users`, HO-2) and ties it to the grid for the party; after a move it sends a new
-    // copy of the same asset with the new squares clear.
+    // copy, an asset of its own (#1925), with the new squares clear.
     const made: { grid: string; cleared: Square[] | 'whole' }[] = [];
     const make: CopyMaker = async (grid, cleared) => {
       made.push({ grid: grid.id, cleared });
@@ -406,8 +407,52 @@ describe("the players' copy (sb-1, story 31)", () => {
     fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
     await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
     expect(made[1]!.cleared).toEqual(expect.arrayContaining([[7, 1], [8, 1]]));
-    expect(world.tables.assets.filter((a) => a.kind === 'mapView')).toHaveLength(1);
+    // The new copy is shown in the first one's place, and the first one is gone, row and file (#1925).
+    await waitFor(() => expect(tiedCopy('grid-ground')).not.toBe(copyId), { timeout: 4000 });
+    await waitFor(() => expect(world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => [a.id, a.visibility])).toEqual([[tiedCopy('grid-ground'), 'users']]));
+    expect([...world.files.keys()].sort()).toEqual([`${campaign}/asset-ground`, `${campaign}/${String(tiedCopy('grid-ground'))}`].sort());
   });
+
+  it('paints again from a fresh read when something was taken back elsewhere while its copy was being made', async () => {
+    // Purpose (#1925, hard rule 5): another device hides a room again after this one read the map and before it sends:
+    // the database refuses the picture with the room clear, it is never shown, and this device reads again and sends one
+    // without the room, with nothing tapped here.
+    world.tables.grid_reveals.push({ id: 'reveal-room', campaign_id: campaign, grid_id: 'grid-ground', label: '9. Well', squares: [[9, 5]], hidden: false, undone: false, version: 1 });
+    const shownNow = async () => {
+      const id = tiedCopy('grid-ground');
+      if (world.tables.assets.find((a) => a.id === id)?.visibility !== 'users') return null;
+      return world.files.get(`${campaign}/${String(id)}`)!.text();
+    };
+    let tries = 0;
+    let hidden = false;
+    const make: CopyMaker = async (_grid, cleared) => {
+      tries += 1;
+      if (tries === 2) {
+        const done = await runCommand(registry, db(), gm(), hideGridReveal, { campaignId: campaign, revealId: 'reveal-room' });
+        hidden = done.ok;
+      }
+      return new Blob([JSON.stringify(cleared)], { type: 'image/png' });
+    };
+    open(make);
+    const frame = await loaded();
+    await waitFor(async () => expect(await shownNow()).toContain('[9,5]'), { timeout: 4000 });
+    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
+    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await waitFor(() => expect(hidden).toBe(true), { timeout: 4000 });
+    // From the take-back on, whatever is shown is without the room.
+    const seen: (string | null)[] = [];
+    await waitFor(
+      async () => {
+        seen.push(await shownNow());
+        expect(seen.at(-1)).toContain('[8,1]');
+      },
+      { timeout: 9000 },
+    );
+    expect(seen.filter((words) => words?.includes('[9,5]'))).toEqual([]);
+    expect(tries).toBe(3);
+  }, 20_000);
 
   it('sends nothing new when a move is taken back inside the wait', async () => {
     // Purpose (review of PR 972, finding 1): drag by mistake, tap Undo before the copy goes: the waiting copy with the

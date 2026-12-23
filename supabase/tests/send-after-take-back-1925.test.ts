@@ -1,8 +1,15 @@
-// #1925 (hard rule 5): a picture painted before a take-back is never shown after it. TEST project or CI's local
-// database; invented places, squares and people. Each picture holds its own words, so a test reads which one a player
-// gets. In plain words:
+// #1925 (hard rule 5): a picture painted before a take-back is never shown after it
+// (supabase/migrations/20261224010000_fix_1925_send_after_take_back.sql). TEST project or CI's local database; invented
+// places, squares and people. Each picture holds its own words, so a test reads which one a player gets. In plain words:
 //   * a picture painted, then an Undo of a move, a Hide again or an Undo of a reveal, then the send: players get no
-//     picture, neither the asset's row nor the file.
+//     picture, by the level's read, the asset's row or the file; painted again from a fresh read, they get the right one;
+//   * the same for a group's first copy;
+//   * a take-back still open while the device reads (it ends later) refuses the picture too;
+//   * more explored since the read does not stop a send; a take-back on one level does not stop another level's;
+//   * a send that says nothing of what it was painted from (an app of before) is refused;
+//   * a late upload never lands on the file players read, and an older picture never takes a newer one's place;
+//   * a replaced copy is deleted, row and file; the newest copy, a tied one, a loose one and the GM's map never are;
+//   * the count of take-backs is the GM's alone.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -10,9 +17,12 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { assetPath, FILES_BUCKET } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
-import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
+import { addLevelGrid, asOfGrid, hideGridReveal, loadLevelForPlayers, loadTakeBacks, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
 import { loadGroupPlaces } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { runSqlLater } from './sqlHold.mjs';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -42,27 +52,38 @@ async function freshTable() {
   must(await world.admin.from('actors').insert({ campaign_id: campaignId, kind: 'pc', name: 'Wenna Rook', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved', status: 'active', level: 1 }).select());
   const trip = (await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', place: 'The Reed Stair' }))).id;
   const placeId = (await loadGroupPlaces(asDb(world.gm), campaignId, trip))!.get(1)!.placeId!;
-  const grid = await level(campaignId, placeId);
+  const { grid, map } = await level(campaignId, placeId);
   await ok(as(world.gm, placeParty, { campaignId, group: 1, gridId: grid, at: [1, 1] as const }));
-  return { campaignId, grid };
+  return { campaignId, grid, map };
 }
 type Table = Awaited<ReturnType<typeof freshTable>>;
 
-async function level(campaignId: string, placeId: string): Promise<string> {
+async function level(campaignId: string, placeId: string): Promise<{ grid: string; map: string }> {
   const map = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'A plan', visibility: 'gm' }).select('id').single()).id as string;
   must(await world.admin.from('places').update({ map_asset_id: map }).eq('id', placeId).select());
-  return (await ok(as(world.gm, addLevelGrid, { campaignId, placeId, assetId: map, width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] }))).id;
+  return { grid: (await ok(as(world.gm, addLevelGrid, { campaignId, placeId, assetId: map, width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] }))).id, map };
 }
 
 const picture = (words: string) => new Blob([words], { type: 'image/png' });
-const send = (t: Table, viewAssetId: string | null, words: string) =>
-  as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId, name: 'The players’ map', image: picture(words) });
+/** What the GM's device counts before it reads what it paints from. */
+const asOf = async (t: Table) => asOfGrid(await loadTakeBacks(asDb(world.gm), t.campaignId), t.grid);
+const send = (t: Table, viewAssetId: string | null, as_of: number | null, words: string) =>
+  as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId, asOf: as_of, name: 'The players’ map', image: picture(words) });
+const tie = (t: Table, assetId: string, as_of: number | null) => as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 1, assetId, asOf: as_of });
 async function firstCopy(t: Table, words: string): Promise<string> {
-  const view = await ok(send(t, null, words));
-  await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 1, assetId: view }));
+  const now = await asOf(t);
+  const view = await ok(send(t, null, now, words));
+  await ok(tie(t, view, now));
   return view;
 }
 
+const tiedNow = async (grid: string) => must(await world.admin.from('level_grid_views').select('asset_id').eq('grid_id', grid).eq('undone', false)).map((row) => row.asset_id as string)[0] ?? null;
+const rowsOf = async (ids: string[]) => must(await world.admin.from('assets').select('id').in('id', ids)).map((a) => a.id as string).sort();
+/** The words in a copy's file, as the GM reads it; null when it has none. */
+async function fileOf(t: Table, id: string): Promise<string | null> {
+  const file = await world.gm.db.storage.from(FILES_BUCKET).download(assetPath(t.campaignId, id));
+  return file.data ? file.data.text() : null;
+}
 /** Every players' copy of the campaign that Player A may read, by the words in its file: rows and files. */
 async function playerGets(t: Table): Promise<{ rows: string[]; files: string[] }> {
   const copies = must(await world.admin.from('assets').select('id').eq('campaign_id', t.campaignId).eq('kind', 'mapView')).map((a) => a.id as string);
@@ -111,15 +132,179 @@ describe('a picture painted before a take-back (#1925, hard rule 5)', () => {
   for (const { name, show, back } of TAKE_BACKS) {
     it(`${name}: a picture painted before it and sent after it never reaches players`, async () => {
       // Purpose: the leak itself. The GM's device paints with the squares clear, the take-back lands, the send comes
-      // after it: the copy stays held back, row and file.
+      // after it: the copy stays held back, row and file, and only a picture painted from a fresh read is shown.
       const t = await freshTable();
       const view = await firstCopy(t, 'one square');
       expect((await playerGets(t)).files).toEqual(['one square']);
       const shown = await show(t);
+      const painted = await asOf(t);
       await back(t, shown);
       expect(await playerGets(t)).toEqual(nothing);
-      await send(t, view, 'the squares taken back');
+      expect(await send(t, view, painted, 'the squares taken back')).toMatchObject({ ok: false, reason: 'stale' });
       expect(await playerGets(t)).toEqual(nothing);
+      expect(await tiedNow(t.grid)).toBe(view);
+      expect(await loadLevelForPlayers(asDb(world.playerA), t.grid)).toMatchObject({ viewAssetId: null, held: true });
+      const fresh = await ok(send(t, view, await asOf(t), 'one square, again'));
+      expect(await playerGets(t)).toEqual({ rows: [fresh], files: ['one square, again'] });
+      expect(await loadLevelForPlayers(asDb(world.playerA), t.grid)).toMatchObject({ viewAssetId: fresh, held: false });
+    });
+
+    it(`${name}: a group's first copy painted before it is refused, and never shown`, async () => {
+      // Purpose: the same gap at a group's first copy: uploaded, then the take-back, then the tie.
+      const t = await freshTable();
+      const shown = await show(t);
+      const painted = await asOf(t);
+      const view = await ok(send(t, null, painted, 'the squares taken back'));
+      expect(await playerGets(t)).toEqual(nothing);
+      await back(t, shown);
+      expect(await tie(t, view, painted)).toMatchObject({ ok: false, reason: 'stale' });
+      expect(await tiedNow(t.grid)).toBeNull();
+      expect(await playerGets(t)).toEqual(nothing);
+      await firstCopy(t, 'one square');
+      expect((await playerGets(t)).files).toEqual(['one square']);
     });
   }
+
+  it('a take-back still open while the device reads refuses the picture once it has ended', async () => {
+    // Purpose: why the database counts and keeps no time: the take-back begins first, the device then reads the count
+    // and the squares as they were, and the take-back ends before the send does. By the clock the read came after it.
+    const t = await freshTable();
+    const view = await firstCopy(t, 'one square');
+    const reveal = await TAKE_BACKS[1]!.show(t);
+    const mark = `1925 ${crypto.randomUUID()}`;
+    const hiding = runSqlLater(sqlTarget(), `do $$ begin /* ${mark} */ update public.grid_reveals set hidden = true where id = '${reveal}'; perform pg_sleep(8); end $$`);
+    let failed: unknown = null;
+    hiding.catch((error: unknown) => (failed = error));
+    const waiting = () => (JSON.parse(runSql(sqlTarget(), `select count(*)::int as n from pg_stat_activity where wait_event = 'PgSleep' and query like '%${mark}%'`)) as { n: number }[])[0]!.n;
+    for (let tries = 0; waiting() === 0; tries += 1) {
+      if (failed) throw failed;
+      if (tries > 4) throw new Error('The take-back never began its wait.');
+    }
+    const painted = await asOf(t);
+    expect(must(await world.gm.db.from('grid_reveals').select('hidden').eq('id', reveal).single()).hidden).toBe(false);
+    // Sent while the take-back is still open, it waits for it, and is refused.
+    expect(await send(t, view, painted, 'the room taken back')).toMatchObject({ ok: false, reason: 'stale' });
+    await hiding;
+    expect(await playerGets(t)).toEqual(nothing);
+  }, 60_000);
+
+  it('a send with nothing taken back is shown, more explored since or not, and another level’s take-back does not stop it', async () => {
+    // Purpose: only a take-back refuses: a growth since the read, or a Hide again on another level, lets the send through.
+    const t = await freshTable();
+    const place = must(await world.admin.from('places').insert({ campaign_id: t.campaignId, name: 'The Eel Cellar' }).select('id').single()).id as string;
+    const other = (await level(t.campaignId, place)).grid;
+    const view = await firstCopy(t, 'one square');
+    const painted = await asOf(t);
+    await ok(as(world.gm, stepParty, { campaignId: t.campaignId, group: 1, gridId: t.grid, path: [[2, 1]] as const }));
+    const elsewhere = await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: other, label: '', squares: [[0, 0]] as const }));
+    await ok(as(world.gm, hideGridReveal, { campaignId: t.campaignId, revealId: elsewhere.id }));
+    const next = await ok(send(t, view, painted, 'two squares'));
+    expect(await playerGets(t)).toEqual({ rows: [next], files: ['two squares'] });
+  });
+
+  it('a send that does not say what it was painted from is refused, and a copy cannot be made shown', async () => {
+    // Purpose: an app of before sends no value: the safe answer is no, and its copies, shown from their making, are refused.
+    const t = await freshTable();
+    const view = await firstCopy(t, 'one square');
+    expect(await send(t, view, null, 'who knows')).toMatchObject({ ok: false, reason: 'stale' });
+    const loose = await ok(send(t, null, null, 'who knows'));
+    expect((await world.gm.db.rpc('send_level_view', { grid: t.grid, asset: view })).error).not.toBeNull();
+    expect((await world.gm.db.rpc('set_level_group_view', { grid: t.grid, party_group: 1, asset: loose })).error?.code).toBe('GR409');
+    expect((await world.gm.db.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'Shown at once', visibility: 'users' }).select('id')).error).not.toBeNull();
+    expect((await playerGets(t)).files).toEqual(['one square']);
+  });
+
+  it('a late upload never replaces the file of a copy players see, nor of one held back', async () => {
+    // Purpose: the file is written before the database is asked, so storage itself refuses to write over a tied copy.
+    const t = await freshTable();
+    const view = await firstCopy(t, 'one square');
+    const over = () => world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, view), picture('late'), { upsert: true, contentType: 'image/png' });
+    expect((await over()).error).not.toBeNull();
+    expect((await playerGets(t)).files).toEqual(['one square']);
+    await undoOf(t, 'grid_moves', await TAKE_BACKS[0]!.show(t));
+    expect((await over()).error).not.toBeNull();
+    expect(await fileOf(t, view)).toBe('one square');
+  });
+
+  it('of two devices of the GM, the older picture never takes the newer one’s place', async () => {
+    // Purpose: both knew the same copy; the first to send wins, and the other is told to read again.
+    const t = await freshTable();
+    const view = await firstCopy(t, 'one square');
+    const older = await asOf(t);
+    await TAKE_BACKS[0]!.show(t);
+    const newer = await ok(send(t, view, await asOf(t), 'three squares'));
+    expect(await send(t, view, older, 'one square, late')).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await playerGets(t)).toEqual({ rows: [newer], files: ['three squares'] });
+    // The same at a first copy: the group has one by now.
+    const loose = await ok(send(t, null, older, 'one square, late'));
+    expect(await tie(t, loose, older)).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await playerGets(t)).toEqual({ rows: [newer], files: ['three squares'] });
+  });
+
+  it('a send writes no log line, and the Undo of the first tie still works after it', async () => {
+    // Purpose: hard rule 4: a send changes the group's copy quietly, so it must not make the tie "changed since".
+    const t = await freshTable();
+    const view = await firstCopy(t, 'one square');
+    const lines = async () => must(await world.admin.from('events').select('id').eq('campaign_id', t.campaignId)).length;
+    const before = await lines();
+    await ok(send(t, view, await asOf(t), 'one square, again'));
+    expect(await lines()).toBe(before);
+    await undoOf(t, 'level_grid_views', must(await world.admin.from('level_grid_views').select('id').eq('grid_id', t.grid).single()).id as string);
+    expect(await playerGets(t)).toEqual(nothing);
+  });
+
+  it('the count of take-backs is the GM’s alone, and a player starts no copy', async () => {
+    // Purpose: nothing a player reads says that something was taken back.
+    const t = await freshTable();
+    await TAKE_BACKS[1]!.back(t, await TAKE_BACKS[1]!.show(t));
+    expect(await asOf(t)).toBe(1);
+    expect((await world.playerA.db.rpc('level_take_backs', { campaign: t.campaignId })).data).toEqual([]);
+    expect((await world.playerA.db.rpc('start_level_copy', { grid: t.grid, copy_name: 'x' })).error?.code).toBe('42501');
+  });
+});
+
+describe("a players' copy deleted when a newer one takes its place (#1925; hard rule 4's list, 15)", () => {
+  it('goes, row and file, and one an earlier send left behind goes with the next', async () => {
+    // Purpose: Francis's ruling of 2026-12-23: replaced copies do not pile up, and a device that stopped between the
+    // send and the deletion leaves nothing for good.
+    const t = await freshTable();
+    const first = await firstCopy(t, 'one');
+    const second = await ok(send(t, first, await asOf(t), 'two'));
+    expect([await rowsOf([first, second]), await fileOf(t, first), await fileOf(t, second)]).toEqual([[second], null, 'two']);
+    // A device that sends and stops there: the copy it replaced stays, the GM's alone, until the next send.
+    const third = must(await world.gm.db.rpc('start_level_copy', { grid: t.grid, copy_name: 'The players’ map' })) as string;
+    expect((await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, third), picture('three'))).error).toBeNull();
+    expect((await world.gm.db.rpc('send_level_view', { grid: t.grid, replaces: second, asset: third, as_of: await asOf(t) })).data).toEqual([second]);
+    expect(await fileOf(t, second)).toBe('two');
+    expect(await playerGets(t)).toEqual({ rows: [third], files: ['three'] });
+    const fourth = await ok(send(t, third, await asOf(t), 'four'));
+    expect(await rowsOf([first, second, third, fourth])).toEqual([fourth]);
+    expect([await fileOf(t, second), await fileOf(t, third), await fileOf(t, fourth)]).toEqual([null, null, 'four']);
+  });
+
+  it('never the newest copy, a copy held back, a copy never shown, one whose file remains, nor the GM’s map', async () => {
+    // Purpose: the closed list allows replaced copies only: asked by name for any other, the database deletes nothing.
+    const t = await freshTable();
+    expect((await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, t.map), picture('the whole plan'))).error).toBeNull();
+    const old = await firstCopy(t, 'one');
+    const newest = must(await world.gm.db.rpc('start_level_copy', { grid: t.grid, copy_name: 'x' })) as string;
+    expect((await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, newest), picture('two'))).error).toBeNull();
+    must(await world.gm.db.rpc('send_level_view', { grid: t.grid, replaces: old, asset: newest, as_of: await asOf(t) }));
+    const loose = must(await world.gm.db.rpc('start_level_copy', { grid: t.grid, copy_name: 'x' })) as string;
+    const all = [old, newest, loose, t.map];
+    const ask = async (person: Person, copies: string[]) => person.db.rpc('delete_replaced_copies', { campaign: t.campaignId, copies });
+    // The replaced one's file is still there, so its row stays too: no file is ever left without its row.
+    expect((await ask(world.gm, all)).data).toBe(0);
+    expect(await rowsOf(all)).toEqual([...all].sort());
+    // Storage refuses to remove the file of the copy players see.
+    await world.gm.db.storage.from(FILES_BUCKET).remove([assetPath(t.campaignId, newest)]);
+    expect(await fileOf(t, newest)).toBe('two');
+    // Held back by a take-back, it is still the group's, and stays.
+    await TAKE_BACKS[1]!.back(t, await TAKE_BACKS[1]!.show(t));
+    await world.gm.db.storage.from(FILES_BUCKET).remove([assetPath(t.campaignId, newest), assetPath(t.campaignId, old)]);
+    expect((await ask(world.playerA, [old])).error?.code).toBe('42501');
+    expect((await ask(world.gm, all)).data).toBe(1);
+    expect(await rowsOf(all)).toEqual([newest, loose, t.map].sort());
+    expect([await fileOf(t, newest), await fileOf(t, t.map)]).toEqual(['two', 'the whole plan']);
+  });
 });

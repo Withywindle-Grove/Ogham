@@ -6369,6 +6369,13 @@ export type Database = {
         Args: { grid: string; party_group?: number }
         Returns: Json
       }
+      level_take_backs: {
+        Args: { campaign: string }
+        Returns: {
+          grid_id: string
+          take_backs: number
+        }[]
+      }
       levels_for_players: {
         Args: { campaign: string; party_group?: number }
         Returns: {
@@ -6428,11 +6435,16 @@ export type Database = {
         }
       }
       send_level_view: {
-        Args: { asset: string; grid: string }
-        Returns: undefined
+        Args: { as_of: number; asset: string; grid: string; replaces: string }
+        Returns: string[]
       }
       set_level_group_view: {
-        Args: { asset: string; grid: string; party_group: number }
+        Args: {
+          as_of?: number
+          asset: string
+          grid: string
+          party_group: number
+        }
         Returns: {
           asset_id: string | null
           campaign_id: string
@@ -7552,6 +7564,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      delete_replaced_copies: {
+        Args: { campaign: string; copies: string[] }
+        Returns: number
       }
       dismiss_check: {
         Args: { campaign: string; check_key: string; name: string }
@@ -10384,6 +10400,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      start_level_copy: {
+        Args: { copy_name: string; grid: string }
+        Returns: string
       }
       start_session: {
         Args: { campaign: string }

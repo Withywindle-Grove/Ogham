@@ -2,7 +2,8 @@
 // the turn's familiar mark and the radius of each lit light the group carries, read again after each change.
 import type { Db } from '../core/supabase.ts';
 import { loadBigMapLevels, loadGridMoves, type BigMapLevels, type GridMoveRow } from '../modules/expedition/bigMap.ts';
-import { loadGroupViews, type GroupViewRow } from '../modules/expedition/playersMap.ts';
+import { loadTakeBacks, type TakeBacks } from '../modules/expedition/dungeonMaps.ts';
+import { loadGroupViews, loadLiveReveals, type GroupViewRow, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
 import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
@@ -12,6 +13,10 @@ import { loadCampaignSetting } from './campaignSetting.ts';
 export interface MapRead {
   levels: BigMapLevels;
   moves: GridMoveRow[];
+  /** The live reveals (Reveal's rows, the players' copy); null when they couldn't be read. */
+  reveals: RevealRow[] | null;
+  /** The take-backs counted before any of this was read (#1925): what a players' picture painted from it is "as of". */
+  asOf: TakeBacks | null;
   familiar: boolean;
   /** The radius text of each lit light the group carries. */
   radii: (string | null)[];
@@ -23,7 +28,9 @@ export interface MapRead {
 
 /** Reads the dungeon's levels, the moves, the turn's familiar mark and the group's lights; null when any failed. */
 export async function loadMapRead(db: Db, userId: string, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }, group: number): Promise<MapRead | 'none' | null> {
-  const [levels, moves, familiar, lights, members, setting, views] = await Promise.all([
+  // First and alone (hard rule 5): counted beside the reads, a take-back between the two would pass unseen.
+  const asOf = await loadTakeBacks(db, campaignId);
+  const [levels, moves, familiar, lights, members, setting, views, reveals] = await Promise.all([
     loadBigMapLevels(db, campaignId, place),
     loadGridMoves(db, campaignId),
     loadTurnFamiliar(db, campaignId, group),
@@ -31,6 +38,7 @@ export async function loadMapRead(db: Db, userId: string, campaignId: string, pl
     loadGroupMembers(db, campaignId),
     loadCampaignSetting(db, userId, campaignId),
     loadGroupViews(db, campaignId),
+    loadLiveReveals(db, campaignId),
   ]);
   if (levels === 'none') return 'none';
   if (!levels || !moves || !views) return null;
@@ -42,6 +50,6 @@ export async function loadMapRead(db: Db, userId: string, campaignId: string, pl
       return typeof radius === 'string' || typeof radius === 'number' ? String(radius) : null;
     });
   const groups = [...new Set([1, ...(members?.values() ?? [])])].sort((a, b) => a - b);
-  return { levels, moves, familiar: familiar === true, radii, views, groups };
+  return { levels, moves, reveals, asOf, familiar: familiar === true, radii, views, groups };
 }
 
