@@ -137,7 +137,7 @@ export function harmSteps<Tag>(tables: Pick<RuleHitTables, 'actors' | 'character
       ...(icon ? { icon } : {}), ...(levels ? { levels } : {}), ...(note ? { note: note.slice(0, 2000) } : {}),
       ...(typeof condition.seconds === 'number' ? { seconds: condition.seconds } : {}), ...(typeof condition.unit === 'string' ? { unit: condition.unit } : {}),
       // No secret place for it (#1274), so a secret one is left out.
-      ...(condition.untilRest === true && condition.hidden !== true && !kept.includes('duration') ? { untilRest: true } : {}),
+      ...(condition.untilRest === true && condition.hidden !== true && !kept.includes('duration') && open.durationHidden !== true ? { untilRest: true } : {}),
     };
   };
 

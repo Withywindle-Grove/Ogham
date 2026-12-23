@@ -9,7 +9,7 @@ import type { RuleHit } from '../../modules/expedition/ruleHits.ts';
 import { addStatus, readCondition } from '../../modules/expedition/statusPlay.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
 import { readText, type Scenario, type Who } from './scenario.ts';
-import { atTheCellar, CHILLED, hit, hitOf, HUSH, kept, mirrors, newest, SINGED, SOAKED, statusesOf, targetOf, undoEvent } from './ruleHits.scenario.ts';
+import { ACHE, atTheCellar, CHILLED, hit, hitOf, HUSH, kept, mirrors, newest, SINGED, SOAKED, statusesOf, targetOf, undoEvent } from './ruleHits.scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261226010112_m14_1954_until_rest.sql';
 
@@ -69,12 +69,12 @@ export const scenarios: Scenario[] = [
         (await db.from('events').select('*').eq('campaign_id', t.campaign.id).in('type', ['rule.hit', 'character.harmed'])).data,
       ]));
       const told = /"until_rest": ?true/;
-      for (const [who, condition] of [[t.wren, { id: HUSH.id, untilRest: true }], [t.ash, { id: SOAKED.id, untilRest: true, hidden: true }]] as const) {
+      for (const [who, condition] of [[t.wren, { id: HUSH.id, untilRest: true }], [t.heron, { id: ACHE.id, untilRest: true }], [t.ash, { id: SOAKED.id, untilRest: true, hidden: true }]] as const) {
         const done = await hit(ctx, hitOf(t, [[who, 0]], { condition }));
         expect(done.condition, `${condition.id} (${ctx.side})`).toMatchObject({ id: condition.id, untilRest: false });
         expect((await statusesOf(ctx, who)).map((s) => [s.name, s.until_rest, s.ends_at]), `${condition.id} (${ctx.side})`).toEqual([[done.condition!.name, false, null]]);
       }
-      expect((await ctx.stored('rule_hits', campaign)).map((h) => Object.keys(h.condition as object).sort()), ctx.side).toEqual([['id', 'name'], ['id', 'name']]);
+      expect((await ctx.stored('rule_hits', campaign)).map((h) => Object.keys(h.condition as object).sort()), ctx.side).toEqual(Array(3).fill(['id', 'name']));
       for (const who of ['playerA', 'playerB'] as Who[]) expect(await read(who), `${who} (${ctx.side})`).not.toMatch(told);
       // The sweep finds it where it is told: an open length.
       await hit(ctx, hitOf(t, [[t.moss, 0]], { condition: { id: SOAKED.id, untilRest: true } }));
