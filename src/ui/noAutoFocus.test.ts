@@ -73,9 +73,9 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/app/SceneTime.tsx': 2,
   // After a notice is put away (#1689): the next tile's "Got it" or ✕, else the bar's Notices; buttons, never a field.
   '/src/app/PlayersNotices.tsx': 1,
-  // After a send that leaves things (Francis picked A, 24 Nov), the hoard's first row not sent, a button, never a field.
-  // (Back to the hoard's piece as its sheet closes is the Dialog's own rule now.)
-  '/src/app/HoardSheet.tsx': 1,
+  // After a give that leaves things (Francis picked A, 24 Nov; #1672), the hand that took the given row's place, a
+  // button, never a field. (Back to the hoard's box as its sheet closes is the Dialog's own rule now.)
+  '/src/app/TreasureHere.tsx': 1,
   // After a person's coin leaves her list (EB4, #801; page 74, finding 11): the row after it, else "Edit the piece's
   // words"; both buttons, never a field.
   '/src/app/PersonSheetView.tsx': 1,

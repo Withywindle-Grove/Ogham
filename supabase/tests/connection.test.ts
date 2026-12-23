@@ -42,6 +42,17 @@ describe('test project connection', () => {
     ).toThrow(/nothing after it/);
   });
 
+  // Purpose: a cloud thread tests only on a throwaway database on its own machine, never on the shared test project.
+  it('refuses the hosted test project in a cloud thread, and takes it elsewhere', () => {
+    const hosted = {
+      VITE_SUPABASE_URL: 'https://inventedref.supabase.co',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'invented-key',
+      SUPABASE_SECRET_KEY: 'invented-secret',
+    };
+    expect(() => readTestProject(hosted, true)).toThrow(/cloud thread/);
+    expect(readTestProject(hosted, false).url).toBe('https://inventedref.supabase.co');
+  });
+
   it('accepts a throwaway local Supabase (as CI uses)', () => {
     expect(
       readTestProject({

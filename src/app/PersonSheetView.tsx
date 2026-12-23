@@ -5,7 +5,8 @@
 // the piece's words" (page 74, finding 11). FX3-11 (#869; fx3-12, fx3-14; 77-I2): Send all at its foot, the sheet's one
 // accent, while anything can still be given; each such row ends with the give icon.
 import { useEffect, useRef } from 'react';
-import { heldGivable, heldThingWords, sentHereWords, worthWords, type HeldState } from '../modules/expedition/personHolds.ts';
+import { heldGivable } from '../modules/expedition/personGive.ts';
+import { heldThingWords, sentHereWords, worthWords, type HeldState } from '../modules/expedition/personHolds.ts';
 import type { Denomination } from '../modules/inventory/coinWords.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -66,14 +67,17 @@ export function PersonSheetView({
   preview?: boolean;
 }) {
   const body = useRef<HTMLDivElement>(null);
-  // Runs after the Dialog's own opening focus (a child's effect runs first), once, as the sheet opens (HoardSheetView's way).
+  // After a give over this sheet, focus goes to `focus`, the row that followed the one that left (page 74, finding 11).
+  // Read once the rows are as they now stand: focus that fell to the page as its row went is the one moved.
+  const keys = rows.map((s) => s.key).join(' ');
   useEffect(() => {
     if (focus === null || preview) return;
+    if (document.activeElement && document.activeElement !== document.body) return;
     const targets = body.current?.querySelectorAll<HTMLElement>('.list-row__body');
     const at = focus === 'edit' ? -1 : rows.findIndex((s) => s.key === focus);
     (at < 0 ? targets?.[targets.length - 1] : targets?.[at])?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [focus, keys, preview]);
   return (
     <Dialog label={name} over={over} onClose={onClose} preview={preview}>
       <div className="hoard-sheet person-sheet" ref={body} data-toast-above>

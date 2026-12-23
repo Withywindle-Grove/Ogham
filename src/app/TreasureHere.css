@@ -1,0 +1,117 @@
+/* Treasure here and a treasure's own sheet (page 97, 97-G28, 97-G30; #1672). Tokens only. */
+
+/* 97-G28 draws this title in the accent; the Large title is ink everywhere else. */
+.dialog:has(> .treasure-here) > .dialog__head .dialog__title {
+  color: var(--accent);
+}
+
+.treasure-here {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.treasure-here__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A box a treasure: its words open it, the hand at its right gives it. */
+.treasure-row,
+.treasure-item {
+  margin: 0;
+  border: var(--line-hair) solid var(--control);
+  border-radius: var(--radius-card);
+}
+
+.treasure-row {
+  display: flex;
+  align-items: stretch;
+  background: var(--surface);
+}
+
+.treasure-row > button {
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.treasure-row > button:active {
+  background: var(--tint);
+}
+
+.treasure-row > button:focus-visible {
+  outline: var(--line-strong) solid var(--outline);
+  outline-offset: calc(-1 * var(--line-strong));
+}
+
+.treasure-row__body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--tap-hp);
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  text-align: start;
+}
+
+.treasure-row__body > svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.treasure-row__give {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--space-7);
+  min-block-size: var(--tap);
+}
+
+.treasure-row__words {
+  min-inline-size: 0;
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.treasure-row__name {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  letter-spacing: var(--tracking-book-bar);
+  text-transform: uppercase;
+}
+
+.treasure-item {
+  padding: var(--space-3);
+}
+
+/* The box keeps its own padding on the ✕'s line, and stands as far under the card's top as a title's words do; the
+   first row's rule for plain words (Dialog.css) would take the box's top padding. */
+.dialog__first-row > .treasure-item {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-3);
+}
+
+.treasure-item__more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.treasure-item__more:empty {
+  display: none;
+}
+
+.treasure-item__more > p {
+  margin: 0;
+}

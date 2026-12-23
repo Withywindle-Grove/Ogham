@@ -5,7 +5,7 @@
 //   (Gone with the card's old rows, #1671: her "Carries: …" line on the card. What she carries is on her sheet.)
 //   50-1, 50-2 B. Her box opens her sheet: the place over her name, "Carries", a row a thing with its note, the edit
 //        row; Send all, its one accent (fx3-12, 77-I2, #869: it replaces page 50's finding 1, "no Send all").
-//   50-2 C. A thing's row opens its sheet: To a character, To the party stash, no edit row.
+//   50-2 C. A thing's row opens the one Give sheet (#1672), with no edit row.
 //   50-2 D. After a send to Wren, her row on the sheet says "Sent to Wren.".
 //   50-3 A. Sent at another place: her sheet lists it under "Sent before".
 //   50-3, 50-1 (piece Q, #228; dgc-5, sb4-12, sb4-13): the "Sent before" line is a row of 44 px or more that opens the
@@ -76,8 +76,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: SEDGE }).click();
       const lantern = 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay';
       await page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText(lantern).click();
-      await page.getByRole('dialog', { name: new RegExp(`${lantern}$`) }).getByText('To a character').click();
-      await page.getByRole('dialog', { name: 'Send to' }).getByText(WREN).click();
+      const give = page.getByRole('dialog', { name: `Give ${lantern}` });
+      await give.getByRole('radio', { name: WREN }).click();
+      await give.getByRole('button', { name: 'Give', exact: true }).click();
       const toast = page.locator('.toast').filter({ hasText: `${lantern} sent to ${WREN}.` });
       await expect(toast).toBeVisible();
       const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
@@ -101,7 +102,7 @@ for (const size of SIZES) {
 
       // Purpose: 50-1 and 50-2 B and C, her sheet and a thing's sheet; since fx3-12 (77-I2, #869, replacing page 50's
       // finding 1) her sheet has Send all, its one accent.
-      test('her sheet lists her things; a thing’s sheet sends it', async ({ page }) => {
+      test('her sheet lists her things; a thing’s row opens the Give sheet', async ({ page }) => {
         await open(page, scheme, '1');
         await page.getByRole('button', { name: SEDGE }).click();
         const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
@@ -113,8 +114,8 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'sheet', size.width, scheme);
         await sheet.getByText('Warden’s lantern', { exact: true }).click();
-        const one = page.getByRole('dialog', { name: /Warden’s lantern$/ });
-        await expect(one.getByText('To the party stash')).toBeVisible();
+        const one = page.getByRole('dialog', { name: 'Give the Warden’s lantern' });
+        await expect(one.getByRole('button', { name: 'Send to party stash' })).toBeVisible();
         await expect(one.getByText(/Edit the piece/)).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, 'thing', size.width, scheme);
@@ -156,7 +157,7 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'before-thing', size.width, scheme);
         await one.getByRole('button', { name: 'Take it back' }).click();
-        await expect(page.getByRole('dialog').getByRole('button', { name: /^(To the party stash|Warden’s lantern)/ }).first()).toBeVisible();
+        await expect(page.getByRole('dialog').getByRole('button', { name: /^Warden’s lantern/ }).first()).toBeVisible();
         await expect(page.getByRole('dialog').getByRole('button', { name: 'Take it back' })).toHaveCount(0);
         await expect(page.locator('.toast')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
