@@ -45,4 +45,4 @@ flowchart TD
   loot --> explore
 ```
 
-Hidden means hidden throughout: foe HP, morale scores, GM-only foe notes and GM-only results never reach players' devices. A Down or dead character's pack and purse open to the other players (built for the purse only): `docs/03-roles-permissions.md`. The other named exceptions: `docs/09-decisions-log.md`, Standing rulings.
+Hidden means hidden throughout: foe HP, morale scores, GM-only foe notes and GM-only results never reach players' devices. A Down or dead character's purse is open to the other players, never the pack, and that ends too (pkb-28, not built): `docs/03-roles-permissions.md`, Down or dead. The other named exceptions: `docs/09-decisions-log.md`, Standing rulings.
