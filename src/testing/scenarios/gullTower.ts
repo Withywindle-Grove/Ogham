@@ -1,13 +1,19 @@
-// "The Gull Tower", the invented dungeon the door scenarios play in (dungeonDoors.scenario.ts, #1791): its pack, its
-// ground floor's map, and the steps a scenario starts from. It meets the database only through the ScenarioContext.
+// "The Gull Tower", the invented dungeon the door and way scenarios play in (dungeonDoors.scenario.ts, #1791;
+// renamedWays.scenario.ts, #1822; hiddenWays.scenario.ts, #2025): its pack, its ground floor's map, and the steps a scenario starts from. It meets the database only through the ScenarioContext.
 import { expect } from 'vitest';
 import { loadBigMapLevels } from '../../modules/expedition/bigMap.ts';
 import { addLevelGrid, placeParty, sendLevelView, setLevelView, stepParty, type GridDoor, type GridWall, type MoveSight, type Square } from '../../modules/expedition/dungeonMaps.ts';
+import { revealWay } from '../../modules/expedition/dungeonTurn.ts';
 import { doorsToSend, sendDoors } from '../../modules/expedition/levelDoors.ts';
+import { placeFromPack } from '../../modules/expedition/placeFromPack.ts';
+import { loadGroupPlaces, showPiece } from '../../modules/expedition/placePlay.ts';
 import { asOfGrid, loadTakeBacks } from '../../modules/expedition/takeBacks.ts';
-import { attachPack } from '../../modules/library/campaignPacks.ts';
+import { attachPack, loadCampaignEntries } from '../../modules/library/campaignPacks.ts';
+import { readEntries, rowsOf } from '../../modules/library/entryRead.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
+import { entryByRef } from '../../modules/library/stack.ts';
+import { loadWaysOn } from '../../modules/library/waysOn.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle } from './sceneBuilder.ts';
 import type { ScenarioContext } from './scenario.ts';
 
@@ -86,6 +92,46 @@ export async function sendCopy(ctx: ScenarioContext, campaignId: string, gridId:
   const copy = await ctx.as('gm', sendLevelView, { campaignId, gridId, viewAssetId: replaces, asOf, name: 'Map', image });
   if (!replaces) await ctx.as('gm', setLevelView, { campaignId, gridId, group: 1, assetId: copy, asOf });
   return copy;
+}
+
+/** The tower's places, the hall and the store with a look to show: players are sent no way on until one is shown. */
+export const PLACES_WITH_LOOKS = PLACES.map((p) => (p.id === 'gt-hall' || p.id === 'gt-store' ? { ...p, playerView: { text: 'Nets on hooks.' } } : p));
+
+export interface Hall extends Tower {
+  hall: PlaceHandle;
+  gridId: string;
+  expeditionId: string;
+}
+
+/** The party in the hall, something of it shown to them (without that, players are sent no way on), the map kept. */
+export async function inTheHall(ctx: ScenarioContext, routes: Entry[]): Promise<Hall> {
+  const t = await tower(ctx, routes, { places: PLACES_WITH_LOOKS });
+  const campaignId = t.campaign.id;
+  const hall = { ...(await placeOf(ctx, t, 'gt-hall')), campaignId, name: 'Gate hall' };
+  const gridId = await keepMap(ctx, t, [STORE_DOOR]);
+  await ctx.build.visit(hall);
+  const [trip] = await ctx.stored('expeditions', { campaign_id: campaignId });
+  const expeditionId = String(trip!.id);
+  const visit = (await ctx.read('gm', (db) => loadGroupPlaces(db, campaignId, expeditionId)))!.get(1)!;
+  await ctx.as('gm', showPiece, { campaignId, row: visit, piece: visit.pieces[0]! });
+  return { ...t, hall, gridId, expeditionId };
+}
+
+/** The campaign's place of one of the pack's. */
+export async function placeOf(ctx: ScenarioContext, t: Tower, id: string): Promise<{ id: string }> {
+  const entry = entryByRef(await ctx.read('gm', (db) => loadCampaignEntries(db, t.campaign.id, undefined, async () => {})), 'location', id);
+  return ctx.as('gm', placeFromPack, { campaignId: t.campaign.id, entry: entry! });
+}
+
+/** The GM shows a way to the players, or hides it again. */
+export const reveal = (ctx: ScenarioContext, t: Tower, route: string, shown: boolean) => ctx.as('gm', revealWay, { campaignId: t.campaign.id, packId: t.packId, route, label: '2. Store', shown });
+
+/** The pack ids of the ways Player A is sent. */
+export async function sent(ctx: ScenarioContext, t: Tower): Promise<string[]> {
+  const ways = await ctx.read('playerA', (db) => loadWaysOn(db, t.campaign.id));
+  const routes = await ctx.read('gm', async (db) => rowsOf(await readEntries(db, { packIds: [t.packId], kinds: ['route'] })));
+  if (!ways || !routes) throw new Error(`The ways could not be read (${ctx.side})`);
+  return ways.map((w) => routes.find((r) => r.id === w.routeId)?.packEntryId ?? 'a way of no route').sort();
 }
 
 /** The dungeon's doors sent as the GM's device sends them when it opens the map; `levels`: how many keep a map. */

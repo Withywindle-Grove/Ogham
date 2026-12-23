@@ -355,6 +355,26 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: 'the door of a hidden way that only ends on the level is sent to no player until the GM shows the way',
+    mirrors: mirrors('public.level_for_players and private.hidden_doors'),
+    async run(ctx) {
+      // From the moor the way's point is on this level; from the cellar it is on the cellar's, where the same squares hold
+      // the store's door, so the cistern's is held back as the one door that no plain way names (#1961).
+      for (const way of [{ ...CISTERN_WAY, from: 'gt-moor' }, { ...CISTERN_WAY, from: 'gt-cellar', door: STORE_WAY.door }]) {
+        const t = await tower(ctx, [ROAD, STORE_WAY, way]);
+        const gridId = await keepMap(ctx, t, [STORE_DOOR, CISTERN_DOOR]);
+        const sight = { doors: [0, 1], rooms: [] };
+        await walkIn(ctx, t, gridId, sight);
+        const doors = async () => linesOf((await level(ctx, gridId)).doors);
+        expect(await doors(), `from ${way.from}, before the GM opens the map`).not.toContain(JSON.stringify(CISTERN_DOOR.line));
+        await sendTies(ctx, t);
+        expect(await doors(), `from ${way.from}, once the doors are sent`).toEqual(linesOf([STORE_DOOR]));
+        await ctx.as('gm', revealWay, { campaignId: t.campaign.id, packId: t.packId, route: 'gt-cistern-way', label: '3. Cistern', shown: true, sights: [{ group: 1, grid: gridId, doors: [0, 1] }] });
+        expect(await doors(), `from ${way.from}, once the way is shown`).toEqual(linesOf([STORE_DOOR, CISTERN_DOOR]));
+      }
+    },
+  },
+  {
     says: 'a door that no way of the pack names keeps a state of its own, by its number on the map',
     mirrors: mirrors('public.set_door_state and private.door_open'),
     async run(ctx) {

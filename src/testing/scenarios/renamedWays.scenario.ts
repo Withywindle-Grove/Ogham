@@ -4,72 +4,28 @@
 import { expect } from 'vitest';
 import { loadBigMapLevels } from '../../modules/expedition/bigMap.ts';
 import { loadLevelForPlayers } from '../../modules/expedition/dungeonMaps.ts';
-import { revealWay, setDoorState } from '../../modules/expedition/dungeonTurn.ts';
+import { setDoorState } from '../../modules/expedition/dungeonTurn.ts';
 import { loadWayOut } from '../../modules/expedition/dungeonWayOut.ts';
 import { loadHiddenHere } from '../../modules/expedition/hiddenHere.ts';
 import { loadMoveOn } from '../../modules/expedition/moveOnWays.ts';
-import { placeFromPack } from '../../modules/expedition/placeFromPack.ts';
 import { moveOn, openWay } from '../../modules/expedition/placeMove.ts';
-import { loadGroupPlaces, showPiece } from '../../modules/expedition/placePlay.ts';
 import { loadScene } from '../../modules/expedition/play.ts';
-import { loadCampaignEntries } from '../../modules/library/campaignPacks.ts';
-import { readEntries, rowsOf } from '../../modules/library/entryRead.ts';
 import { updatePack } from '../../modules/library/library.ts';
-import { entryByRef } from '../../modules/library/stack.ts';
-import { loadWaysOn } from '../../modules/library/waysOn.ts';
-import { keepMap, PLACES, sendCopy, sendTies, STORE_DOOR, tower, towerPack, walkIn, type Entry, type Tower } from './gullTower.ts';
-import type { PlaceHandle } from './sceneBuilder.ts';
+import { inTheHall, placeOf, PLACES_WITH_LOOKS, reveal, sendCopy, sendTies, sent, towerPack, walkIn, type Entry, type Hall, type Tower } from './gullTower.ts';
 import { newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261224034000_ways_1822_renamed_ways.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
-const places = PLACES.map((p) => (p.id === 'gt-hall' || p.id === 'gt-store' ? { ...p, playerView: { text: 'Nets on hooks.' } } : p));
 const travel = [{ by: 'walk', name: 'Walk', value: 1, unit: 'turn' }];
 /** A hidden way from the hall to the store, behind the store's door on the map. */
 const net = (id: string, replaces?: string[]): Entry => ({ id, from: 'gt-hall', to: 'gt-store', type: 'secret', hidden: true, door: { x: 3, y: 0.5 }, travel, ...(replaces ? { replaces } : {}) });
 /** A hidden way out of the tower, from the hall. */
 const hatch = (id: string, replaces?: string[]): Entry => ({ id, from: 'gt-hall', to: 'gt-moor', type: 'path', hidden: true, travel, ...(replaces ? { replaces } : {}) });
 
-interface Hall extends Tower {
-  hall: PlaceHandle;
-  gridId: string;
-  expeditionId: string;
-}
-
-/** The party in the hall, something of it shown to them (without that, players are sent no way on), the map kept. */
-async function inTheHall(ctx: ScenarioContext, routes: Entry[]): Promise<Hall> {
-  const t = await tower(ctx, routes, { places });
-  const campaignId = t.campaign.id;
-  const hall = { ...(await placeOf(ctx, t, 'gt-hall')), campaignId, name: 'Gate hall' };
-  const gridId = await keepMap(ctx, t, [STORE_DOOR]);
-  await ctx.build.visit(hall);
-  const [trip] = await ctx.stored('expeditions', { campaign_id: campaignId });
-  const expeditionId = String(trip!.id);
-  const visit = (await ctx.read('gm', (db) => loadGroupPlaces(db, campaignId, expeditionId)))!.get(1)!;
-  await ctx.as('gm', showPiece, { campaignId, row: visit, piece: visit.pieces[0]! });
-  return { ...t, hall, gridId, expeditionId };
-}
-
-/** The campaign's place of one of the pack's. */
-async function placeOf(ctx: ScenarioContext, t: Tower, id: string): Promise<{ id: string }> {
-  const entry = entryByRef(await ctx.read('gm', (db) => loadCampaignEntries(db, t.campaign.id, undefined, async () => {})), 'location', id);
-  return ctx.as('gm', placeFromPack, { campaignId: t.campaign.id, entry: entry! });
-}
-
 let version = 0;
 /** The GM's update of the pack: its routes are now these. */
-const update = (ctx: ScenarioContext, t: Tower, routes: Entry[]) => ctx.as('gm', updatePack, { packId: t.packId, ownerUserId: ctx.who('gm').userId, pack: towerPack(routes, places, `1.0.${(version += 1)}`) });
-
-const reveal = (ctx: ScenarioContext, t: Tower, route: string, shown: boolean) => ctx.as('gm', revealWay, { campaignId: t.campaign.id, packId: t.packId, route, label: '2. Store', shown });
-
-/** The pack ids of the ways Player A is sent. */
-async function sent(ctx: ScenarioContext, t: Tower): Promise<string[]> {
-  const ways = await ctx.read('playerA', (db) => loadWaysOn(db, t.campaign.id));
-  const routes = await ctx.read('gm', async (db) => rowsOf(await readEntries(db, { packIds: [t.packId], kinds: ['route'] })));
-  if (!ways || !routes) throw new Error(`The ways could not be read (${ctx.side})`);
-  return ways.map((w) => routes.find((r) => r.id === w.routeId)?.packEntryId ?? 'a way of no route').sort();
-}
+const update = (ctx: ScenarioContext, t: Tower, routes: Entry[]) => ctx.as('gm', updatePack, { packId: t.packId, ownerUserId: ctx.who('gm').userId, pack: towerPack(routes, PLACES_WITH_LOOKS, `1.0.${(version += 1)}`) });
 
 /** Whether a way behind the store's door is shown, as the players are sent it and as each of the GM's screens says it. */
 async function shownBy(ctx: ScenarioContext, t: Hall, route: string) {
