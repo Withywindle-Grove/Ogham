@@ -300,7 +300,7 @@ export const scenarios: Scenario[] = [
       expect(record!.condition, ctx.side).toEqual({ id: FEVER.id, name: FEVER.name, seconds: 4217, unit: 'turn', hidden: true });
       const [status] = await statusesOf(ctx, t.wren);
       const read = (who: Who) => ctx.read(who, async (db) => readText({
-        statuses: (await db.from('character_statuses').select('*').eq('actor_id', t.wren.id)).data,
+        statuses: (await db.from('character_statuses').select('*').eq('campaign_id', t.campaign.id)).data,
         times: (await db.from('status_secrets').select('*').eq('campaign_id', t.campaign.id)).data,
         hidden: (await db.from('status_hidden_parts').select('*').eq('campaign_id', t.campaign.id)).data,
         events: (await db.from('events').select('*').eq('campaign_id', t.campaign.id).in('type', ['rule.hit', 'character.harmed'])).data,
@@ -311,6 +311,19 @@ export const scenarios: Scenario[] = [
         expect((await newest(ctx, who, t)).says, `${who} (${ctx.side})`).toBe(`${t.wren.name} lost 1 HP and has ${FEVER.appearsAs}.`);
       }
       expect(status!.name, ctx.side).toBe(FEVER.appearsAs);
+
+      // Each on its own: the secret condition with no word of the device's that anything is hidden, and an open one whose
+      // time alone is.
+      const secrets = [...FEVER_SECRETS, '4217', '5317'];
+      for (const [who, condition, named] of [[t.ash, { id: FEVER.id }, ['Shivers', FEVER.appearsAs]], [t.heron, { id: SOAKED.id, timer: { seconds: 5317, unit: 'turn' }, hidden: true }, [SOAKED.name, SOAKED.name]]] as const) {
+        await hit(ctx, hitOf(t, [[who, 1]], { ...KEPT_AT, condition }));
+        expect((await newest(ctx, 'gm', t)).says, ctx.side).toContain(`${who.name} lost 1 HP and has ${named[0]}.`);
+        for (const reader of ['playerA', 'playerB'] as Who[]) {
+          expect((await newest(ctx, reader, t)).says, `${reader} (${ctx.side})`).toBe(`${who.name} lost 1 HP and has ${named[1]}.`);
+          expect(leaksIn(await read(reader), secrets), `${reader}, ${condition.id} (${ctx.side})`).toEqual([]);
+        }
+      }
+      expect(leaksIn(await read('gm'), secrets), `the GM reads it all (${ctx.side})`).toEqual(secrets);
 
       // The same row as + Status writes, but for the words of what it does, which this one copies from the setting.
       const same = ({ name, condition_id, icon, stacking, stacks, levels, level, source, secret, ends_at, total_seconds, unit, until_rest }: Row) => ({ name, condition_id, icon, stacking, stacks, levels, level, source, secret, ends_at, total_seconds, unit, until_rest });
