@@ -202,8 +202,8 @@ for (const size of [
       });
 
       // Purpose (sf-3, ⚑ 4; page 44, PS2 C; pp93-1, #1385): nothing stands between the GM's band and the place's page,
-      // also after a turn that brought nothing (no "<title>, nothing due" line: the toast says it, and no encounter
-      // tables' row); "Encounter tables" is the ⋯ menu's first item and opens the tables.
+      // also after a turn that brought nothing (no "<title>, nothing due" line, in a toast or on the page: pts-14,
+      // #1681; and no encounter tables' row); "Encounter tables" is the ⋯ menu's first item and opens the tables.
       test('nothing between the band and the page', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -212,8 +212,7 @@ for (const size of [
         // to give it that time.
         await expect(page.locator('.place-page__name')).toBeVisible();
         await (await stepTile(page)).click();
-        await expect(page.locator('.toast').filter({ hasText: /, nothing due\./ })).toHaveCount(1);
-        await expect(page.getByText(/, nothing due$/)).toHaveCount(0);
+        await expect(page.getByText(/nothing due/)).toHaveCount(0);
         await expect(page.locator('.place-page__name')).toBeVisible();
         const between = await page.evaluate(() => {
           const band = document.querySelector('.scene-band')!;

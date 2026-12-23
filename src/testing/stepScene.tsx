@@ -30,6 +30,18 @@ export async function openScene(world: FakeWorld, table: StepTable): Promise<Ope
 /** The band (the time strip), whole or compact. */
 export const band = () => within(screen.getByRole('region', { name: 'Time' }));
 
+/** Advance by 1 day, from Time options: a step whose toast keeps its Undo. The record holds the step alone. */
+export async function advanceADay({ user, record }: OpenScene): Promise<void> {
+  await user.click(screen.getByRole('button', { name: 'Time options' }));
+  await user.click(screen.getByRole('button', { name: 'Advance by' }));
+  const by = within(screen.getByRole('dialog', { name: 'Advance by…' }));
+  await user.type(by.getByLabelText('How much'), '1');
+  await user.click(by.getByRole('button', { name: 'days' }));
+  record.lines.length = 0;
+  await user.click(by.getByRole('button', { name: 'Advance 1 day' }));
+  await record.quiet();
+}
+
 /** The toast's Undo. */
 export const toastUndo = () => within(document.querySelector<HTMLElement>('.toast')!).getByRole('button', { name: 'Undo' });
 
@@ -47,6 +59,36 @@ export async function undoStep({ user, record }: OpenScene): Promise<void> {
   await record.quiet();
 }
 
+/**
+ * Undoes the newest step of the clock as the GM does where it has no toast (Next turn, Next day; pts-14): the Menu, the
+ * Log, Verbose, the step's line, its Undo; then the Log is closed. `said` is what the Log answers (a refusal's words);
+ * `ready` runs just before the Undo is tapped.
+ */
+export async function undoClockInLog(user: UserEvent, said = 'Undone.', ready: () => Promise<void> = async () => undefined): Promise<void> {
+  await user.click(screen.getByRole('button', { name: 'Menu' }));
+  await user.click(await screen.findByRole('button', { name: 'Log' }));
+  const log = within(await screen.findByRole('dialog', { name: 'Log' }));
+  await user.click(log.getByRole('checkbox', { name: /^Verbose/ }));
+  await user.click((await log.findAllByRole('button', { name: /^You moved the clock on/ }))[0]!);
+  const undo = await log.findByRole('button', { name: /^Undo: You moved the clock on/ });
+  await ready();
+  await user.click(undo);
+  await screen.findByText(said);
+  await user.click(log.getByRole('button', { name: /^Close/ }));
+}
+
+/** `undoClockInLog` under the recorder: the record then holds the Undo's part alone. */
+export async function undoInLog({ user, record }: OpenScene): Promise<void> {
+  await undoClockInLog(user, 'Undone.', async () => {
+    await record.quiet();
+    record.lines.length = 0;
+  });
+  await record.quiet();
+}
+
+/** What the record shows, the Log's own toast left out: what the Undo changed on the Scene, and what was sent. */
+export const shownButLog = ({ record }: OpenScene): string[] => record.shown().filter((l) => !l.startsWith('toast '));
+
 /** The card's lines now, by title, as they wait behind the GM's two doors (Urgent, then Notices). */
 export async function cardLines(user: UserEvent): Promise<string[]> {
   const titles: string[] = [];
@@ -63,5 +105,5 @@ export async function cardLines(user: UserEvent): Promise<string[]> {
 /** Opens Travel's list, behind the page's Move on tile. */
 export async function openMoveOn() {
   await travelOn();
-  return within(await screen.findByRole('dialog', { name: /where to\?/ }));
+  return within(await screen.findByRole('dialog', { name: 'Travel' }));
 }

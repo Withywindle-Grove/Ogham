@@ -17,6 +17,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { LogSheet, useLevelVersion, useLogVersion, usePartyXpVersion, useSceneLevelVersion } from './campaignLog.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
+import { useLinesAsShown } from './shownMagicRows.tsx';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { hasSpells, MagicTab } from './MagicTab.tsx';
 import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
@@ -48,7 +49,11 @@ import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrge
 import { restWaitsFor } from './player/underWay.ts';
 import { NotificationsPopUps, type NotificationsAt } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
+import { PlayersPicturesContext } from './playersPictures.ts';
 import { usePlayersNotices } from './usePlayersNotices.tsx';
+import { usePlayersPictures } from './usePlayersPictures.tsx';
+import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
+import { usePlayersVote } from './usePlayersVote.tsx';
 import { useWeatherNotice, type HeldRoll } from './WeatherCard.tsx';
 import { useStatusBook, useStatusEndToast } from './Statuses.tsx';
 import { MessageCard, useMessaging } from './Messages.tsx';
@@ -171,7 +176,14 @@ export function PlayerScreen({
   const onStore = !view && !isGm(user, campaign.id);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
   const storeValue = onStore ? fromStore.value : null;
-  const shared = storeValue?.shared ?? null;
+  // The lines carry what the player was shown of a magic item (#1674), so every tab says the same name.
+  const sharedRead = storeValue?.shared ?? null;
+  const itemsTab = onStore && (tab === 'player' || tab === 'pack' || tab === 'magic') ? tab : null;
+  const linesShown = useLinesAsShown(db, campaign.id, itemsTab, sharedRead?.inventory?.lines ?? null);
+  const shared = useMemo(
+    () => (sharedRead?.inventory && linesShown && linesShown !== sharedRead.inventory.lines ? { ...sharedRead, inventory: { ...sharedRead.inventory, lines: linesShown } } : sharedRead),
+    [sharedRead, linesShown],
+  );
   const storeTime = storeValue?.time ?? null;
   const storeRetry = fromStore.retry;
   // The campaign's lines from the store (null until its first read); undefined off the store, where each reads its own.
@@ -522,19 +534,33 @@ export function PlayerScreen({
         action: <AskedRollForm db={db} user={user} request={request} onSent={storeRetry} />,
       }))
     : [];
+  // The Scene's notices (#1689): the player's own, and in the GM's view that player's. None for the GM's own character:
+  // the GM sent the hooks, and can put none away.
+  const onScene = tab === 'scene' && (view ? view.player !== null : !isGm(user, campaign.id));
+  // The vote (#1686): a player's own on every tab, for the "!"; in the GM's view of a player, on the Scene.
+  const party = useMemo(() => (storeTime ? { members: storeTime.members, marchers: storeTime.marchers } : null), [storeTime]);
+  const playersVote = usePlayersVote({
+    db,
+    user,
+    campaignId: campaign.id,
+    playerId: view ? (character.ownerUserId ?? user.id) : user.id,
+    characterId: character.id,
+    active: onStore || onScene,
+    party: onStore ? party : undefined,
+    beat: onStore ? storeValue : logVersion,
+  });
+  const openVote = playersVote.vote;
+  const goToScene = () => {
+    setLogOpen(false);
+    setTab('scene');
+  };
   const urgentItems = playerUrgentItems({
     view: lightView,
     noLight,
     roll: weatherAsk?.act ? weatherAsk : null,
     asks,
-    rest: restWaitsFor(user.id, storeTime, setting, lightView.units)
-      ? {
-          goTo: () => {
-            setLogOpen(false);
-            setTab('scene');
-          },
-        }
-      : null,
+    vote: !view && openVote && openVote.choice === null ? { title: PLAYERS_VOTE_WORDS.calls(openVote.caller), goTo: goToScene } : null,
+    rest: restWaitsFor(user.id, storeTime, setting, lightView.units) ? { goTo: goToScene } : null,
     step: stepOf(storeTime?.scene ?? null, setting, lightView.units),
   });
   // The player's own screen only: the GM's view of a player keeps the GM's bar words (page 32).
@@ -555,9 +581,6 @@ export function PlayerScreen({
   // On the Scene, where it is a tile (#1689), a move of the clock alone reads nothing.
   const levelVersion = useLevelVersion();
   const sceneLevelVersion = useSceneLevelVersion();
-  // The Scene's notices (#1689): the player's own, and in the GM's view that player's. None for the GM's own character:
-  // the GM sent the hooks, and can put none away.
-  const onScene = tab === 'scene' && (view ? view.player !== null : !isGm(user, campaign.id));
   const level = useLevelNotice({
     db,
     user,
@@ -576,9 +599,12 @@ export function PlayerScreen({
     playerId: view ? (character.ownerUserId ?? user.id) : user.id,
     active: onScene,
     stored: onStore ? (storeTime?.calls ?? null) : undefined,
+    vote: playersVote.result,
     level: level.tile,
     units: lightView.units,
   });
+  // The pictures shown to the player's group (#1673): the same player's.
+  const scenePictures = usePlayersPictures({ db, user, campaignId: campaign.id, playerId: view ? (character.ownerUserId ?? user.id) : user.id, active: onScene });
   const [notificationsAt, setNotificationsAt] = useState<NotificationsAt>(null);
   // The Player tab, its Notices sheet open.
   const openPlayerNotices = () => {
@@ -938,6 +964,7 @@ export function PlayerScreen({
             <NotificationsPopUps view={sceneNotices} at={notificationsAt} setAt={setNotificationsAt} others={otherNotices} onOthers={openPlayerNotices} />
             {level.popUp}
             {sceneNotices.sheet}
+            {scenePictures.sheet}
           </TabPopUps>
         </SheetScope.Provider>
       )}
@@ -1072,24 +1099,28 @@ export function PlayerScreen({
                 a message from the GM: the silent card, B3; No light; the weather), the marching order as tiles with
                 Rest under it (their own group's after a split), then the place; then its few recent log lines. In the
                 GM's view (C15f, pg32-5; M3i) it is the player's Scene: their group, their requests, their Rest. */}
-            <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
-              <SceneTime
-                db={db}
-                user={user}
-                campaign={campaign}
-                player={scenePlayer}
-                onOpenPack={openPackAtNew}
-                tableView={{
-                  prompts: [
-                    <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
-                    <MessageCard key="message" />,
-                    <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
-                  ],
-                  light: lightView,
-                  body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
-                }}
-              />
-            </PlayersNoticesContext.Provider>
+            <PlayersVoteContext.Provider value={onScene ? playersVote : null}>
+              <PlayersPicturesContext.Provider value={onScene ? scenePictures.view : null}>
+                <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
+                  <SceneTime
+                    db={db}
+                    user={user}
+                    campaign={campaign}
+                    player={scenePlayer}
+                    onOpenPack={openPackAtNew}
+                    tableView={{
+                      prompts: [
+                        <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
+                        <MessageCard key="message" />,
+                        <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
+                      ],
+                      light: lightView,
+                      body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
+                    }}
+                  />
+                </PlayersNoticesContext.Provider>
+              </PlayersPicturesContext.Provider>
+            </PlayersVoteContext.Provider>
             {/* In the GM's view of a player's Scene, no Recently lines: they would be his own log (⚑ 52, ruled 2026-11-24).
                 The view of his own character keeps them, as his own Scene does. */}
             {!view?.player && <LogView db={db} user={user} campaignId={character.campaignId} recent={RECENT_LINES} />}

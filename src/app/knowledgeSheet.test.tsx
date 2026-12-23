@@ -277,7 +277,6 @@ describe('the Knowledge sheet at a room on a floor in an Area (fxl-3; FX4; frame
       user: { id: gmId, roles: { [campaign]: 'gm' } } as unknown as CurrentUser,
       campaignId: campaign,
       group: 1,
-      groupLabel: null,
       place: { packId: 'pack-mill', entryId: LOFT.entryId },
       area: parts.area ? { entryId: parts.area.entryId, name: parts.area.name } : null,
       reach: parts.reach,

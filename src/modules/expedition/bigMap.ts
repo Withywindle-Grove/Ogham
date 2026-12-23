@@ -6,7 +6,7 @@
 //   * the live moves (party.step, party.place): each group's marker (its newest move), the squares each group has
 //     explored, the feet spent this turn (turnFeet); the revealed squares (map.reveal);
 //   * which door is which way of the pack, and which are still to be found (`doorTies.ts`; way.reveal);
-//   * the foot line's words (DM4) and the dim the GM sees over squares players don't (DM5, story 33).
+//   * the dim the GM sees over squares players don't (DM5, story 33). The words are bigMapWords.ts's.
 // The GM's alone: every read here is the GM's (level_grids, grid_moves and grid_reveals are read by the GM only).
 // Every example is invented ("The Gull Tower").
 import type { Db } from '../../core/supabase.ts';
@@ -14,9 +14,8 @@ import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { readArea } from './areas.ts';
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import { doorTies, hiddenWays, unfoundDoors, type DoorTie } from './doorTies.ts';
-import type { TurnFeet } from './gridFeet.ts';
 import { inLevelOrder, levelOf } from './levelFile.ts';
-import { readRoute } from '../library/routes.ts';
+import { readRoute, type RouteLock } from '../library/routes.ts';
 import { levelFinder, levelLinks, type DungeonPlace, type LevelLink } from './levelLinks.ts';
 import { inRoom, readLevelMap, type LevelRoom } from './levelMap.ts';
 import { idNow, keptAsHidden, ROUTE_FIELDS, withEndsNow } from './packWays.ts';
@@ -86,6 +85,13 @@ export interface BigMapLevels {
   links: LevelLink[];
   /** Every hidden way of the pack, with its door point (`hiddenWays`): sent with the ties (map.sendDoors). */
   hiddenWays: Record<string, unknown>;
+  /** The lock or the stuck mark that the pack gives a way, by its id: what a door is until the GM changes it. */
+  packDoors: ReadonlyMap<string, PackDoor>;
+}
+
+export interface PackDoor {
+  locked?: RouteLock;
+  stuck?: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -118,7 +124,7 @@ export function readGridRow(row: unknown): LevelGridRow | null {
 export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }): Promise<BigMapLevels | 'none' | null> {
   if (!place.pack) return 'none';
   const { packId } = place.pack;
-  const routeRead = readEntries(db, { packIds: [packId], kinds: ['route'], fields: [...ROUTE_FIELDS, 'replaces'], hidden: true }).then(rowsOf);
+  const routeRead = readEntries(db, { packIds: [packId], kinds: ['route'], fields: [...ROUTE_FIELDS, 'locked', 'stuck', 'replaces'], hidden: true }).then(rowsOf);
   const [locations, wholeRoutes, openRoutes, reveals, versions] = await Promise.all([
     readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'key', 'order', 'type', 'arrivalId', 'replaces'], hidden: true }).then(rowsOf),
     routeRead,
@@ -177,7 +183,13 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     return [{ routeId: route.id, from: { level: from, square: [route.fromSquare.x, route.fromSquare.y] }, to: { level: to, square: [route.toSquare.x, route.toSquare.y] }, oneWay: route.oneWay }];
   });
   const links = levelLinks(routes, levels, levelFinder(ids, level.parentId, byId), reveals);
-  return { packId, entryId, dungeon: area?.name ?? '', links, hiddenWays: hiddenWays(routes), levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
+  const packDoors = new Map(
+    routes.flatMap((row): [string, PackDoor][] => {
+      const route = readRoute(row.packEntryId, row.data);
+      return route && (route.locked || route.stuck) ? [[route.id, { locked: route.locked, stuck: route.stuck }]] : [];
+    }),
+  );
+  return { packId, entryId, dungeon: area?.name ?? '', links, packDoors, hiddenWays: hiddenWays(routes), levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
 }
 
 /** A way to take from a square (DM7; 82-5): the far level, the square there, and whether it goes up or down. */
@@ -322,53 +334,4 @@ export function roomMiddle(room: Pick<LevelRoom, 'squares'>): SquarePoint | null
 export function roomAt(rooms: readonly BigMapRoom[], square: Square): BigMapRoom | null {
   const key = inRoom({ rooms: [...rooms] }, { x: square[0], y: square[1] });
   return key === null ? null : (rooms.find((r) => r.key === key) ?? null);
-}
-
-/** The foot line's words (DM4; 82-2, 82-2 W), a comma for the drawn middle dot (words rule 11). */
-export const BIG_MAP_WORDS = {
-  /** Within the turn's distance. */
-  moved: (spent: number, left: number, distance: number, unit: string) => `Moved ${spent} ${unit}, ${left} of ${distance} ${unit} left this turn`,
-  /** Past it: a warning, never a block (story 13). */
-  past: (spent: number, over: number, unit: string) => `Moved ${spent} ${unit}, ${over} ${unit} past this turn. Tap Next turn when the party stops.`,
-  /** No distance for the turn (no speed, or the pack's words). */
-  movedOnly: (spent: number, unit: string) => `Moved ${spent} ${unit} this turn`,
-  /** 82-12: no light. */
-  noLight: 'No light: the party sees only its own squares',
-  /** No marker of this group on this level yet: a tap on a square sets it down there (#960, party.place). */
-  noMarker: 'The party has no marker on this level yet. Tap a square to put it there.',
-  /** A level that keeps no grid yet. */
-  noGrid: 'This level has no map file yet. Add it on the level’s place page.',
-  /** The toast after a move (an effect out of view, `redraw-17-dec`). */
-  stepped: (feet: number, unit: string, room: string | null) => (room ? `Moved ${feet} ${unit} to ${room}` : `Moved ${feet} ${unit}`),
-  /** No open path to the square. */
-  noPath: 'No open way there on this map.',
-  /** Too far for one move. */
-  tooLong: 'That is too far for one move. Move in two steps.',
-  /** Take the stairs? (DM7; 82-5): the pop-up and its buttons. */
-  stairsTitle: 'Take the stairs?',
-  way: (direction: 'up' | 'down', level: string) => (direction === 'up' ? `Up to ${level}` : `Down to ${level}`),
-  /** A level with no map file has no square to stand on: the button stays and says so. */
-  wayNoGrid: (level: string) => `${level} has no map file yet. Add it on the level’s place page, then take the way.`,
-  /** The toast after a way between levels (82-5): who, and where they stand now. */
-  tookWay: (who: string, direction: 'up' | 'down', where: string) => `${who} went ${direction} to ${where}`,
-  /** The toast after the GM put a group anywhere (82-9): where, then what did not happen. */
-  placed: (who: string, where: string) => `${who} is in ${where}`,
-  placedDetail: 'Put there by the GM. No time passed; nothing was checked.',
-  /** The ways list from the big map (Move on's sheet: Somewhere else, the ways, Leave). */
-  waysOn: 'Move on',
-  /** The legend (DM9). */
-  legendDim: 'Players don’t see',
-  legendSecret: 'Secret, not found',
-} as const;
-
-/** The foot line for a group's feet this turn against the turn's distance (null: none). */
-export function footLine(feet: TurnFeet, distance: number | null, unit: string): { words: string; past: boolean } {
-  if (distance === null || feet.left === null) return { words: BIG_MAP_WORDS.movedOnly(feet.spent, unit), past: false };
-  if (feet.over > 0) return { words: BIG_MAP_WORDS.past(feet.spent, feet.over, unit), past: true };
-  return { words: BIG_MAP_WORDS.moved(feet.spent, feet.left, distance, unit), past: false };
-}
-
-/** The turn tile's figure in a dungeon (DT1 as the dungeon-maps spec changes it): "<left> of <distance> ft left". */
-export function leftFigure(spent: number, distance: number, unit: string): string {
-  return `${Math.max(0, distance - spent)} of ${distance} ${unit} left`;
 }

@@ -215,7 +215,7 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
   // The GM's turn tile (DT1, DT6): read only in a mode whose turn has a distance.
   const turnMode = expedition && setting ? modeById(readExploration(setting.rulesSets).modes, expedition.mode) : null;
   const turnTravellers =
-    gm && turnMode?.forArea === 'dungeon' && turnMode.perStep && setting && settings && members && marchers ? await loadTurnTravellers(db, campaignId, setting, settings, members, marchers, { userId: me, gm }) : new Map<number, Traveller[]>();
+    gm && turnMode?.perStep && setting && settings && members && marchers ? await loadTurnTravellers(db, campaignId, setting, settings, members, marchers, { userId: me, gm }) : new Map<number, Traveller[]>();
   const camps = !travel ? new Map<number, { camp: CampRow; entries: CampEntry[] }>() : stored ? campsOn(stored.camps, travel.day) : await loadCamps(db, campaignId, travel.expeditionId, travel.day);
   return scene && places && meeting && shown && camps && lastPlaces
     ? {
@@ -653,8 +653,7 @@ export function PartyGroups({
             nameOf: (id) => marchers.find((m) => m.id === id)?.name ?? null,
           }
         : null;
-    // The turn's parts (DT6, #952; 82-1), which the page draws in a Dungeon (`wayOfExploring`, SB1). The distance tile
-    // keeps to a mode the pack marks for dungeons: only there are the travellers' speeds read.
+    // The turn's parts (DT6, #952; 82-1), which the page draws in a Dungeon (`wayOfExploring`, SB1).
     const dungeon: DungeonTurnParts | null =
       searching && expedition && tripMode && units
         ? {
@@ -662,8 +661,9 @@ export function PartyGroups({
             modeName: tripMode.name,
             step: stepNowOf(tripMode, expedition, now, units),
             turnAt: now,
-            perStep: tripMode.forArea === 'dungeon' ? tripMode.perStep : null,
+            perStep: tripMode.perStep,
             members: turnTravellers.get(n) ?? [],
+            membersOf: (other) => turnTravellers.get(other) ?? [],
             party: turnPartyOf(marchers, members, me, campaign.id).party,
             placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
           }
@@ -690,6 +690,7 @@ export function PartyGroups({
         dungeon={dungeon}
         searching={searching}
         mode={expedition ? tripMode : null}
+        units={units}
         callerNow={callerNow}
         onChanged={() => setVersion((v) => v + 1)}
       />
@@ -815,6 +816,7 @@ export function PartyGroups({
       <PlayersScenePage
         // One group's page at a time: another group's opens nothing the first had open.
         key={n}
+        group={n}
         top={
           <PlayersTopTiles
             db={db}
@@ -822,6 +824,7 @@ export function PartyGroups({
             campaignId={campaign.id}
             people={callerPeople}
             caller={callerId}
+            callerRow={moveOnCaller}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
             ownLight={light}

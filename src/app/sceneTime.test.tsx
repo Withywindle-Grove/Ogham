@@ -30,6 +30,7 @@ import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { departModes, startExpedition } from '../testing/depart.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { undoClockInLog } from '../testing/stepScene.tsx';
 import fenTrek from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 
 vi.mock('./services.ts', async () => {
@@ -196,10 +197,10 @@ describe('the time strip (M5 step 5)', () => {
     expect(screen.queryByRole('button', { name: 'Resume session' })).toBeNull();
   });
 
-  // Purpose: Start expedition is one tap plus a mode, with who went kept; the band then follows Next turn and its
-  // Undo, which stands in the step's toast alone, and no "nothing due" line stands on the Scene. (The clock and the log:
+  // Purpose: Start expedition is one tap plus a mode, with who went kept; the band then follows Next turn, which has no
+  // toast (pts-14), and its Undo in the Log; no "nothing due" line stands on the Scene. (The clock and the log:
   // src/modules/expedition/stepAdvance.test.ts.)
-  it('Start expedition is one tap plus a mode; the band follows Next turn and the Undo in its toast', async () => {
+  it('Start expedition is one tap plus a mode; the band follows Next turn, with no toast, and its Undo in the Log', async () => {
     const { gm, wren } = table();
     const user = await openGmScene(gm);
     // Next turn and its count need a running session (st-1, st-2), and so does Depart (p2p-4).
@@ -215,13 +216,12 @@ describe('the time strip (M5 step 5)', () => {
 
     await user.click(await nextStep());
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
-    // Nothing falls due in a fallback mode: the step's toast says so; no line stands on the Scene (sf-3, ⚑ 4).
-    expect(screen.queryByText('Next turn, nothing due')).toBeNull();
+    // Nothing falls due in a fallback mode: no toast says so, and no line stands on the Scene (sf-3, ⚑ 4).
+    expect(screen.queryByText(/nothing due/)).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
 
-    // The strip has no Undo of its own (st-1): the toast of the step reached carries it.
-    await user.click(await toastUndo('The Mustering Field, turn 2, nothing due.'));
+    await undoClockInLog(user);
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   // A6 (M5 gate): tapping Next turn again is how several turns pass; there's no long press and no +N.
@@ -552,8 +552,8 @@ describe('the time strip (M5 step 5)', () => {
     return release;
   }
 
-  // Purpose (dc-3, DC4 #887; 80-C1, C2): the GM's Next turn shows the new turn in the heading and its toast with Undo
-  // at the tap, before the database answers; the move is saved when it answers, and the heading stays.
+  // Purpose (dc-3, DC4 #887; 80-C1, C2): the GM's Next turn shows the new turn in the heading at the tap,
+  // before the database answers, with no toast (pts-14); the move is saved when it answers, and the heading stays.
   it("shows Next turn's new time at the tap, before the database answers", async () => {
     const { gm, clock } = table();
     const user = await openGmScene(gm);
@@ -563,42 +563,18 @@ describe('the time strip (M5 step 5)', () => {
     const release = holdRpc('advance_clock');
     await user.click(await nextStep());
     expect(screen.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
-    // Review ⚑ 3 (Francis, 9 Dec): the toast at the tap repeats the heading's new time.
-    expect(await toastUndo('The Mustering Field, turn 2.')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(clock().seconds).toBe(0);
     release();
     await waitFor(() => expect(clock().seconds).toBe(600));
-    expect(await toastUndo('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
     vi.restoreAllMocks();
   });
 
-  // Purpose (dc-3, DC4 #887): Undo of Next turn shows the turn before at once, before the database answers the Undo,
-  // and the clock is put back when it does; the band says it, with no "Put the clock back" toast (92-T; #1342).
-  it("shows Next turn's Undo at once, and the clock goes back when the database answers, with no toast", async () => {
-    const { gm, clock } = table();
-    const user = await openGmScene(gm);
-    await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await startExpedition(user);
-    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-    await user.click(await nextStep());
-    const undo = await toastUndo('The Mustering Field, turn 2, nothing due.');
-    await waitFor(() => expect(clock().seconds).toBe(600));
-    const release = holdRpc('undo_request_said');
-    await user.click(undo);
-    expect(screen.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
-    expect(clock().seconds).toBe(600);
-    release();
-    await waitFor(() => expect(clock().seconds).toBe(0));
-    expect(screen.queryByText('Put the clock back')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
-    vi.restoreAllMocks();
-  });
-
   // Purpose (dc-3, DC4 #887; review S4; 80-C1, C2): in a mode that steps by the day, with a camp up and its night
-  // check answered, Next day shows the new day at the tap (the heading, the date line, and the toast in the heading's
-  // words) after one read of the night checks and before the database answers, and the new day stays once it has. (The
-  // camp closed and the travel day started with the clock: src/modules/expedition/stepBrings.test.ts.)
+  // check answered, Next day shows the new day at the tap (the heading and the date line, with no toast)
+  // after one read of the night checks and before the database answers, and the new day stays once it has. (The camp closed and the travel day started with the clock: src/modules/expedition/stepBrings.test.ts.)
   it("shows Next day's new day at the tap, before the database answers, and keeps it", async () => {
     const { gm, campaign, clock } = table();
     const pack = JSON.parse(fenTrek) as Record<string, Record<string, unknown>[]>;
@@ -630,7 +606,7 @@ describe('the time strip (M5 step 5)', () => {
     await user.click(await nextStep('Next day'));
     expect(await screen.findByRole('heading', { name: /^Fen trek, day 2/ })).toBeTruthy();
     expect(screen.getByText('Day 2')).toBeTruthy();
-    expect(await toastUndo('The Mustering Field, day 2.')).toBeTruthy();
+    expect(screen.queryByText('The Mustering Field, day 2.')).toBeNull();
     expect(screen.queryByText('The night check first, then Next day again')).toBeNull();
     expect(reads.filter((t) => t === 'check_results')).toHaveLength(1);
     expect(clock().seconds).toBe(0);
@@ -818,9 +794,10 @@ it('after End expedition, and after a town Next turn, the card shows no "nothing
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-  // The first turn brings nothing: its toast says so, and no line stands on the Scene (sf-3, ⚑ 4).
+  // The first turn brings nothing: it has no toast (pts-14), and no line stands on the Scene (sf-3, ⚑ 4).
   await user.click(await nextStep());
-  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+  await waitFor(() => expect(clock().seconds).toBe(600));
+  expect(await screen.findByRole('heading', { name: /, turn 2$/ })).toBeTruthy();
   expect(screen.queryByText(/, nothing due$/)).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
@@ -890,10 +867,10 @@ it("after End expedition after a turn that brought nothing, a new expedition bef
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-  // Nothing falls due in a fallback mode: the step's toast says so (sf-3, ⚑ 4: no line stands on the Scene).
+  // Nothing falls due in a fallback mode (sf-3, ⚑ 4: no line stands on the Scene; pts-14: no toast).
   await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /, turn 2$/ })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -1001,10 +978,10 @@ it("after Undo of End expedition after a turn that brought nothing, the Scene sh
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-  // Nothing falls due in a fallback mode: the step's toast says so (sf-3, ⚑ 4: no line stands on the Scene).
+  // Nothing falls due in a fallback mode (sf-3, ⚑ 4: no line stands on the Scene; pts-14: no toast).
   await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /, turn 2$/ })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -1022,10 +999,10 @@ it('End expedition undone from the log after a turn that brought nothing: no not
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-  // A turn that brings nothing: its toast says so (sf-3, ⚑ 4).
+  // A turn that brings nothing.
   await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /, turn 2$/ })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   await screen.findByText('Expedition ended');
@@ -1200,14 +1177,14 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Summer' }));
     // Next day lands on day 12 of the clock: that is 1 Highsun, so the start is eleven days earlier, 20 Reedmonth.
     await waitFor(() => expect(settingsOf(campaign).calendarStart).toEqual({ month: 2, day: 20 }));
-    // The step's toast says the start first ("Today is 1 Highsun (summer). …"), so its Undo stays reachable (#807 review).
-    const said = await screen.findByText(/^Today is 1 Highsun \(summer\)\./);
     // After the advance the Menu bar's date reads the season's first day, not its second.
     expect(await screen.findByText(barWords('Day 12, 1 Highsun'))).toBeTruthy();
-    // Its one Undo takes back both: the step, then the calendar start.
-    await user.click(within(said.closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(settingsOf(campaign)?.calendarStart).toBeUndefined());
+    // In the Log the step and the calendar start are a line each, with an Undo each (Next day has no toast: pts-14).
+    const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
+    expect((await undoNewestFromLog(world, asGm, campaign, 'time.advance')).ok).toBe(true);
     expect(clock().seconds).toBe(10 * 86400);
+    expect((await undoNewestFromLog(world, asGm, campaign, 'campaign.update')).ok).toBe(true);
+    expect(settingsOf(campaign)?.calendarStart).toBeUndefined();
   });
 
   it('"Not now" holds on every GM device until the next session, and is logged Verbose; the next session asks again (ruled 2026-10-30)', async () => {

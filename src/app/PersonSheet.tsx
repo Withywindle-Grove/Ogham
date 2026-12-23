@@ -14,6 +14,9 @@
 // she can still give, coin included (elb-8); one send, one Undo. Her piece keeps its arrow throughout.
 // EB4 (#801; sdq-1, sitting B): her coin is a row sent as coin by the built send, and leaves her list once sent; a
 // priced lump is a thing by its words and stays as sent. The drawn sheet and line are in `PersonSheetView.tsx`.
+// #1673 (scene-build SB4; page 97, 97-G29): her box in the place's words opens the sheet, whether she carries anything or
+// not and with or without a piece, at a place read ahead too (there Give, Send all and Fight say that the party isn't
+// here). It shows the pack's box, then Carries, then Fight and Send all. Hire waits for its own approved picture.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { capitalised } from '../core/chargeUnit.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -23,7 +26,6 @@ import { giveFind, goneUnits, loadClockChanges, loadSentPlaces, sentHeld, second
 import { giveOutside, leftOf, loadDestroyed, taken, type DestroyedUnits, type Take } from '../modules/expedition/hoardUnits.ts';
 import { CANNOT_SEND_COIN_WORDS, heldAllSentWords, heldCoinSentWords, heldCount, heldGivable, heldGiveTitle, heldSendAllWords, heldSendOf, heldSomeWords } from '../modules/expedition/personGive.ts';
 import {
-  carriesAnything,
   carriesUnreadWords,
   carriesWords,
   heldCoinUnits,
@@ -32,23 +34,20 @@ import {
   heldStates,
   heldThingWords,
   missingWords,
-  personHolds,
-  personOf,
   sentBeforeWords,
   sentThereWords,
   type HeldSend,
   type HeldState,
-  type PersonHolds,
 } from '../modules/expedition/personHolds.ts';
 import { idsInFacts } from '../modules/expedition/pieceNames.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
-import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
-import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
 import { useToast } from '../ui/ToastHost.tsx';
-import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
+import type { EntrySheetAt } from './EntrySheet.tsx';
+import type { EntryWords } from './entryWords.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
@@ -56,6 +55,7 @@ import { useGiveToasts } from './giveToasts.tsx';
 import { SentSheet, sentPieceWords } from './HoardSheet.tsx';
 import { registry } from './services.ts';
 import { CarriesLine, PersonSheetView } from './PersonSheetView.tsx';
+import { usePersonSetting } from './usePersonSetting.tsx';
 import './PersonSheet.css';
 
 export { CarriesLine, PersonSheetView };
@@ -63,12 +63,20 @@ export { CarriesLine, PersonSheetView };
 /** The person a piece names ("NPC: <id>"), or null for any other piece. */
 export const personIdOf = (piece: Piece): string | null => (piece.kind === 'person' ? (idsInFacts(piece.gm).find((w) => w.kind === 'npc')?.id ?? null) : null);
 
+/** Who the sheet is of: the pack's words, the piece that names her here (none: nothing to edit), and Fight. */
+export interface OpenedPerson {
+  words: EntryWords;
+  piece: Piece | null;
+  at: EntrySheetAt;
+  onFight: (button: Element) => void;
+}
+
 /**
  * Her sheet open; over it a row's sheet (`key`: Give while she holds it, else where it went) or Send all's Give (`all`).
  * `focus`, as her sheet opens again after coin's row left her list (page 74, finding 11): the row that followed it, or
  * 'edit' for "Edit the piece's words".
  */
-type Open = { piece: Piece; key?: string; all?: boolean; focus?: string | null } | null;
+type Open = { who: OpenedPerson; key?: string; all?: boolean; focus?: string | null } | null;
 
 /**
  * Her things on the GM's place page (page 50). `placePack`: the place's own pack, searched first for her; `keyOf` the
@@ -82,7 +90,6 @@ export function usePersonThings({
   row,
   pieces,
   placePack,
-  placeName,
   turns = null,
   keyOf,
   onEdit,
@@ -94,7 +101,6 @@ export function usePersonThings({
   row: GroupPlace | null;
   pieces: readonly Piece[];
   placePack: string | null;
-  placeName: string;
   turns?: TurnClock | null;
   keyOf: (packId: string, entryId: string) => string | null;
   onEdit: (piece: Piece) => void;
@@ -103,7 +109,6 @@ export function usePersonThings({
   const show = useToast();
   const userId = useLogUserId();
   const version = useLogVersion();
-  const [setting, setSetting] = useState<{ holds: Map<string, { name: string; holds: PersonHolds }>; carriers: NamedCarrier[]; coins: Denomination[] } | null>(null);
   // The GM's sends; 'unread' when the log couldn't be read and nothing was read before. A failed read keeps the last good
   // one, as HoardSheet does, so a blip never reads as "nothing was sent" and offers a thing twice (#197's review S1).
   const [events, setEvents] = useState<LogEvent[] | 'unread' | null>(null);
@@ -115,38 +120,9 @@ export function usePersonThings({
   const [open, setOpen] = useState<Open>(null);
   const [busy, setBusy] = useState(false);
   const placeId = row?.place?.id ?? null;
-  const people = [...new Set(pieces.flatMap((p) => personIdOf(p) ?? []))].sort().join(' ');
+  const opened = open?.who.words.entry ?? null;
 
-  // Her entry and the items, read on this device as the pieces' names are (the kept copy, so offline too), and who can
-  // take a thing. Only where a piece names a person.
-  useEffect(() => {
-    if (!people) return;
-    let live = true;
-    // A failed read of her entry keeps what was last read (no Carries line before a first good one); a failed read of
-    // who can take a thing keeps the last list.
-    const settle = (rows: Awaited<ReturnType<typeof loadCampaignPacksAndEntries>>, carriers: NamedCarrier[] | null) => {
-      if (!live || !rows) return;
-      const entries = rows.entries;
-      const order = rows.packs.map((p) => p.packId);
-      const holds = new Map<string, { name: string; holds: PersonHolds }>();
-      for (const id of people.split(' ')) {
-        const person = personOf(entries, id, order, placePack);
-        const found = person ? personHolds(person, entries, order) : null;
-        // Her coin and priced lumps count as carried (EB4): a person who carries only coin opens her sheet too.
-        if (person && found && carriesAnything(found)) holds.set(id, { name: person.name.trim() || 'Someone', holds: found });
-      }
-      // The setting's coins, for coin's words and what a send may hand out (the hoard's own reading, `hoardSettingOf`).
-      const coins = denominationsOf(entries.filter((e) => e.kind === 'rulesSet' && !e.removed).map((e) => e.data as Record<string, unknown>));
-      setSetting((was) => ({ holds, carriers: carriers ?? was?.carriers ?? [], coins }));
-    };
-    void Promise.all([loadCampaignPacksAndEntries(db, userId, campaign.id), loadCarriers(db, campaign.id)]).then(
-      ([rows, carriers]) => settle(rows, carriers),
-      () => settle(null, null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [db, userId, campaign.id, people, placePack, version]);
+  const { setting, openedKey, known, failed: settingFailed, retry } = usePersonSetting({ db, userId, campaignId: campaign.id, here: pieces.flatMap((p) => personIdOf(p) ?? []), opened, placePack, version });
 
   const carrying = !!setting && setting.holds.size > 0;
   /** The held keys (`heldKey`) of all these people carry: the sends whose turn is told here. */
@@ -204,16 +180,12 @@ export function usePersonThings({
   const toasts = useGiveToasts({ db, user, campaignId: campaign.id, refresh });
   const close = () => setOpen(null);
   /** Her things and where each went; null while her entry or the log is still being read (no line flashes "held"). */
-  const statesOf = (piece: Piece): HeldState[] | null => {
-    const id = personIdOf(piece);
+  const statesOf = (id: string | null): HeldState[] | null => {
     const held = id && setting ? setting.holds.get(id) : undefined;
     return held && read ? heldStates(held.holds, sent, setting?.coins ?? [], left) : null;
   };
   /** Her log couldn't be read and nothing was read before: her piece says so in plain words, and offers no send. */
-  const unreadOf = (piece: Piece): boolean => {
-    const id = personIdOf(piece);
-    return events === 'unread' && !!id && !!setting?.holds.has(id);
-  };
+  const unreadOf = (id: string | null): boolean => events === 'unread' && !!id && !!setting?.holds.has(id);
   const sentStep = (seq: number): string | null => {
     if (!clock) return null;
     const seconds = secondsAtSend(seq, clock);
@@ -223,9 +195,9 @@ export function usePersonThings({
   /** Back to her sheet after a give; focus goes to the row that followed one that left her list (page 74, finding 11). */
   function given(thing: HeldState, qty: number, outside: boolean) {
     if (!open) return;
-    const rows = statesOf(open.piece)?.filter((s) => s.sent === null || s.sent.placeId === placeId) ?? [];
+    const rows = statesOf(openedKey)?.filter((s) => s.sent === null) ?? [];
     const gone = qty >= heldCount(thing) && (outside || (thing.treasure === 'coin' && !thing.left));
-    setOpen({ piece: open.piece, focus: gone ? (rows[rows.findIndex((s) => s.key === thing.key) + 1]?.key ?? 'edit') : thing.key });
+    setOpen({ who: open.who, focus: gone ? (rows[rows.findIndex((s) => s.key === thing.key) + 1]?.key ?? 'edit') : thing.key });
     refresh();
   }
 
@@ -285,43 +257,66 @@ export function usePersonThings({
     setBusy(false);
     if (!undone.ok) return show({ text: undone.message, error: true });
     // No toast (page 92 part 2, nfg-7g, 92-7): her sheet shows the thing back with her.
-    setOpen((was) => was && { piece: was.piece, focus: thing.key });
+    setOpen((was) => was && { who: was.who, focus: thing.key });
     refresh();
   }
 
-  const states = open ? statesOf(open.piece) : null;
-  const held = open && setting ? setting.holds.get(personIdOf(open.piece) ?? '') : undefined;
-  const personName = held?.name ?? '';
+  const states = open ? statesOf(openedKey) : null;
+  const piece = open?.who.piece ?? null;
+  const held = openedKey && setting ? setting.holds.get(openedKey) : undefined;
+  const personName = open?.who.words.name ?? '';
   const thing = open && states && open.key ? (states.find((s) => s.key === open.key) ?? null) : null;
-  const here = states ? states.filter((s) => s.sent === null || s.sent.placeId === placeId) : [];
-  const before = states ? states.flatMap((s) => (s.sent !== null && s.sent.placeId !== placeId ? [{ thing: s, went: s.sent }] : [])) : [];
+  // Read ahead, nothing was sent from here: each line says at which place.
+  const away = open?.who.at.held ?? null;
+  const fromHere = (went: HeldSend) => away === null && went.placeId === placeId;
+  const here = states ? states.filter((s) => s.sent === null || fromHere(s.sent)) : [];
+  const before = states ? states.flatMap((s) => (s.sent !== null && !fromHere(s.sent) ? [{ thing: s, went: s.sent }] : [])) : [];
   /** Where a sent thing went, on its own sheet: "Sent to Wren, turn 3." from here; from another place, that place too (sb4-13). */
   const wentWords = (went: HeldSend): string =>
     went.placeId === placeId ? sentPieceWords(went.to, nameOf, sentStep(went.seq)) : sentThereWords(went.to, nameOf, placeNameOf(went.placeId), sentStep(went.seq));
   // What Send all sends: every row here she can still give (fx3-12).
   const givable = here.filter(heldGivable);
-  const back = () => open && setOpen({ piece: open.piece });
+  const back = () => open && setOpen({ who: open.who });
   const giveProps = { db, campaignId: campaign.id, busy, onClose: () => void back() };
   const carriers = setting?.carriers ?? [];
   const sheets =
-    open && states ? (
+    open ? (
       <>
         <PersonSheetView
-          name={personName}
-          over={placeName || undefined}
-          words={open.piece.text}
-          rows={here}
-          before={before.map(({ thing: s, went }) => ({ thing: s, line: sentBeforeWords(s, went.to, nameOf, placeNameOf(went.placeId)) }))}
-          missing={missingWords(held?.holds.missing ?? 0, personName)}
+          at={open.who.at}
+          words={open.who.words}
+          onFight={open.who.onFight}
+          carries={
+            states
+              ? {
+                  rows: here,
+                  before: before.map(({ thing: s, went }) => ({ thing: s, line: sentBeforeWords(s, went.to, nameOf, placeNameOf(went.placeId)) })),
+                  missing: missingWords(held?.holds.missing ?? 0, personName),
+                }
+              : unreadOf(openedKey) || (settingFailed && !known)
+                ? 'unread'
+                : known && !held
+                  ? null
+                  : 'reading'
+          }
+          onRetry={() => {
+            retry();
+            setTick((n) => n + 1);
+          }}
+          infoOf={(s) => (s.libraryEntryId ? setting?.info.get(s.libraryEntryId) : undefined)}
           nameOf={nameOf}
           coins={setting?.coins ?? []}
           focus={open.focus ?? null}
-          onThing={(s) => setOpen({ piece: open.piece, key: s.key })}
-          onSendAll={givable.length > 0 ? () => setOpen({ piece: open.piece, all: true }) : null}
-          onEdit={() => {
-            setOpen(null);
-            onEdit(open.piece);
-          }}
+          onThing={(s) => (away && s.sent === null ? away(tappedButton()) : setOpen({ who: open.who, key: s.key }))}
+          onSendAll={givable.length > 0 ? () => (away ? away(tappedButton()) : setOpen({ who: open.who, all: true })) : null}
+          onEdit={
+            piece
+              ? () => {
+                  setOpen(null);
+                  onEdit(piece);
+                }
+              : null
+          }
           onClose={close}
         />
         {open.all && givable.length > 0 && (
@@ -364,13 +359,14 @@ export function usePersonThings({
     ) : null;
 
   return {
-    /** Whether her piece's words and arrow open her sheet: she holds something an attached pack has (page 50). */
-    opens: (piece: Piece): boolean => statesOf(piece) !== null,
-    open: (piece: Piece) => setOpen({ piece }),
+    /** Whether what she carries is known: she holds something an attached pack has (page 50). */
+    opens: (piece: Piece): boolean => statesOf(personIdOf(piece)) !== null,
+    open: (who: OpenedPerson) => setOpen({ who }),
+    close,
     /** Her Carries line, or null: a piece that names no one who carries anything, or still loading, is as today. */
     carriesOf: (piece: Piece): ReactNode => {
-      if (unreadOf(piece)) return <span className="person-carries">{carriesUnreadWords(setting?.holds.get(personIdOf(piece) ?? '')?.name ?? 'Someone')}</span>;
-      const found = statesOf(piece);
+      if (unreadOf(personIdOf(piece))) return <span className="person-carries">{carriesUnreadWords(setting?.holds.get(personIdOf(piece) ?? '')?.name ?? 'Someone')}</span>;
+      const found = statesOf(personIdOf(piece));
       return found ? <CarriesLine {...carriesWords(found, nameOf)} /> : null;
     },
     /** Whether her sheet is open (Move on plain behind it, as TR1). */

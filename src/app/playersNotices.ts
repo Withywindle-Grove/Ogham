@@ -1,6 +1,6 @@
 // The players' notices on the new Scene (scene-build SB14, "Notifications"; #1689; page 97, 97-P1, 97-P23, 97-Q4,
-// approved 2026-12-21): what can wait for the player, a hook, a rumour, a level. Each is a tile above the place's card
-// until it is put away, for this player on all their devices (`notice.putAway`, M7, #1658); then a row of the
+// approved 2026-12-21): what can wait for the player, a hook, a rumour, a level, a vote's result. Each is a tile
+// above the place's card until it is put away, for this player on all their devices (`notice.putAway`, M7, #1658); then a row of the
 // Notifications menu, which counts it. The hook is usePlayersNotices.tsx;
 // PlayersNotices.tsx draws them.
 //
@@ -22,8 +22,8 @@ export interface ToldWords {
   origin: readonly string[];
 }
 
-/** One notice: a hook or a rumour with its words, or a level with the pop-up its tap opens. */
-export type PlayersNotice = { ref: NoticeRef; title: string } & ({ kind: 'hook' | 'rumour'; told: ToldWords } | { kind: 'level'; open: () => void });
+/** One notice: a hook or a rumour with its words, a level with the pop-up its tap opens, or a vote's result (#1686). */
+export type PlayersNotice = { ref: NoticeRef; title: string } & ({ kind: 'hook' | 'rumour'; told: ToldWords } | { kind: 'level'; open: () => void } | { kind: 'vote' });
 
 /** The level's notice as the Scene's tile (`useLevelNotice`): its own key, its words, and what its tap opens. */
 export interface LevelTile {
@@ -32,8 +32,14 @@ export interface LevelTile {
   open: () => void;
 }
 
+/** A vote whose result is in, as its notice's tile (97-P8). */
+export interface VoteTold {
+  about: string;
+  title: string;
+}
+
 export interface PlayersNoticesView {
-  /** The tiles, in the order drawn: the newest hook or rumour first, the level last. */
+  /** The tiles, in the order drawn: a vote's result, then the newest hook or rumour first, the level last. */
   open: readonly PlayersNotice[];
   /** Put away: the menu's rows, in the same order. */
   closed: readonly PlayersNotice[];
@@ -67,15 +73,16 @@ export interface PlayersCalls {
 }
 
 /**
- * The player's notices, open and put away, each list the newest hook or rumour first and the level last. `marks` null:
- * they couldn't be read, and nothing is taken for put away. `tapped`: this device's own taps not yet read back, by
- * notice, over the marks.
+ * The player's notices, open and put away, each list the vote's result, the newest hook or rumour, the level last. `marks`:
+ * read, always: without them an old notice can't be told from an open one, so nothing is drawn (usePlayersNotices.tsx).
+ * `tapped`: this device's own taps not yet read back, by notice, over the marks.
  */
 export function noticesOf({
   calls,
   playerId,
   marks,
   places,
+  vote = null,
   givers,
   level,
   units,
@@ -83,15 +90,16 @@ export function noticesOf({
 }: {
   calls: PlayersCalls | null;
   playerId: string;
-  marks: PlayerMarks | null;
+  marks: PlayerMarks;
   places: ReadonlyMap<string, SendPlace> | null;
+  vote?: VoteTold | null;
   givers: ReadonlyMap<string, SendGiver> | null;
   level: LevelTile | null;
   units: TimeUnits;
   tapped: ReadonlyMap<string, boolean>;
 }): { open: PlayersNotice[]; closed: PlayersNotice[] } {
   const told = theirs(calls, playerId)
-    .filter((s) => !marks?.archived.has(s.id))
+    .filter((s) => !marks.archived.has(s.id))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
     .map(
       (s): PlayersNotice => ({
@@ -102,10 +110,14 @@ export function noticesOf({
         told: { words: s.body, pays: s.kind === 'hook' ? s.pays.trim() : '', origin: originOf(givers?.get(s.id), places?.get(s.id), units) },
       }),
     );
-  const all: PlayersNotice[] = level ? [...told, { ref: { kind: 'level', about: level.about }, kind: 'level', title: level.title, open: level.open }] : told;
+  const all: PlayersNotice[] = [
+    ...(vote ? [{ ref: { kind: 'vote', about: vote.about }, kind: 'vote', title: vote.title } satisfies PlayersNotice] : []),
+    ...told,
+    ...(level ? [{ ref: { kind: 'level', about: level.about }, kind: 'level', title: level.title, open: level.open } satisfies PlayersNotice] : []),
+  ];
   const isAway = ({ ref }: PlayersNotice): boolean => {
     const key = noticeKey(ref);
-    return tapped.get(key) ?? (marks?.putAway.has(key) || (ref.kind !== 'level' && calls?.seen.has(ref.about)) || false);
+    return tapped.get(key) ?? (marks.putAway.has(key) || (ref.kind !== 'level' && calls?.seen.has(ref.about)) || false);
   };
   return { open: all.filter((n) => !isAway(n)), closed: all.filter(isAway) };
 }

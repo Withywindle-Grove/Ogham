@@ -18,6 +18,7 @@ import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expediti
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
 import { regionTile } from '../testing/regionTile.ts';
+import { TEST_UNITS } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -106,7 +107,7 @@ const DUNGEON: DungeonTurnParts = {
 function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTurnParts; around?: (children: ReactNode) => ReactNode } = {}) {
   const open = { id: t.campaign, name: 'The Ash Barrows', role: 'gm' as const, line: null };
   const drawn = (
-    <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={t.row} checks={[CHECK]} recent={[]} mode={DELVE} dungeon={opts.dungeon ?? DUNGEON} callerNow={noCaller} onChanged={() => undefined} />
+    <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={t.row} checks={[CHECK]} recent={[]} mode={DELVE} dungeon={opts.dungeon ?? DUNGEON} units={TEST_UNITS} callerNow={noCaller} onChanged={() => undefined} />
   );
   render(
     <ToastHost>

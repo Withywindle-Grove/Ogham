@@ -4,7 +4,7 @@
 // mirrors: private.harm_part_ok from 20261223233000_m14_1911_rule_hits.sql
 // mirrors: private.harm_people from 20261223233000_m14_1911_rule_hits.sql
 // mirrors: private.condition_to_put_on from 20261223233000_m14_1911_rule_hits.sql
-// mirrors: private.keep_rule_hit from 20261223233000_m14_1911_rule_hits.sql
+// mirrors: private.keep_rule_hit from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: public.hit_by_rule from 20261223233000_m14_1911_rule_hits.sql
 import { bonusHpNow, shownHp, splitHpChange, type BonusHpColumns } from '../../modules/characters/hp.ts';
 
@@ -35,9 +35,9 @@ export interface RuleHitParts<Tag> {
   named(tag: Tag, type: string): Tag;
   addStatus(args: Row, tag: Tag): Result;
   clock(campaign: unknown): number;
-  /** private.condition_whole_in; private.place_chain; an entry with its GM-only part laid over; private.plain_link_text. */
+  /** private.condition_whole_in; private.place_chain_whole; an entry with its GM-only part laid over; private.plain_link_text. */
   condition(campaign: unknown, id: string): Row | null;
-  chain(pack: unknown, entryId: unknown): Row[];
+  chain(pack: unknown, entryId: unknown, whole: true): Row[];
   whole(entry: Row): Row;
   plain(text: string): string;
   /** Runs it whole: a refusal puts every row back as it was, as the database's transaction does. */
@@ -151,7 +151,7 @@ export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>
     if (!here) return plain("That place isn't there any more.");
     const attached = tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === here.pack_id);
     const asked = trimmed(rule_id);
-    const owner = attached ? parts.chain(here.pack_id, here.pack_entry_id).find((e) => e.pack_entry_id === entry_id) : undefined;
+    const owner = attached ? parts.chain(here.pack_id, here.pack_entry_id, true).find((e) => e.pack_entry_id === entry_id) : undefined;
     const rules = owner ? parts.whole(owner).rules : undefined;
     const rule = (Array.isArray(rules) ? (rules as unknown[]) : []).find((r): r is Row => isRow(r) && typeof r.id === 'string' && asked !== '' && r.id.trim() === asked && parts.plain(trimmed(r.name)).trim() !== '');
     if (!owner || !rule) return plain("That rule isn't in that place.");

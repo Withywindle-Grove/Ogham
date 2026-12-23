@@ -5,6 +5,7 @@
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { loadPlayerNotes, writePlayerNotes, type PlayerNotes } from '../../modules/expedition/playerNotes.ts';
+import type { Unsaved } from '../pageWriter.ts';
 import { registry } from '../services.ts';
 
 /** The pause in typing after which the page is saved. */
@@ -31,8 +32,13 @@ export interface NotesWriter {
   /** The sheet opens: the page is read again, unless words typed here wait to be saved; those are sent. */
   open: () => void;
   type: (body: string) => void;
-  /** Save now: the sheet closes, or the app goes to the background. */
+  /** Save now: the app goes to the background, or Try again. */
   flush: () => void;
+  /**
+   * The sheet closes: save now, and `tell` if a save fails from here on, since no sheet says it: 'failed', or 'changed'
+   * when the page was written somewhere else since. Until the sheet opens again.
+   */
+  leave: (tell: Unsaved) => void;
   /** The page changed on another device: this one replaces it, or it is taken in this one's place. */
   keepMine: () => void;
   takeOther: () => void;
@@ -46,10 +52,16 @@ export function notesWriter(db: Db, user: CurrentUser, campaignId: string): Note
   let timer: ReturnType<typeof setTimeout> | null = null;
   // The newest read: an older one that answers late is dropped.
   let reading = 0;
+  // Set while no sheet shows the page.
+  let tell: Unsaved | null = null;
   const listeners = new Set<() => void>();
   const put = (next: Partial<NotesNow>) => {
     now = { ...now, ...next };
     for (const l of listeners) l();
+  };
+  const notSaved = (why: 'failed' | 'changed') => {
+    put({ status: why });
+    tell?.(why);
   };
   const unsaved = () => now.status === 'waiting' || now.status === 'failed' || now.status === 'changed';
 
@@ -81,9 +93,9 @@ export function notesWriter(db: Db, user: CurrentUser, campaignId: string): Note
       if (!timer) void save();
       return;
     }
-    if (result.reason !== 'stale') return put({ status: 'failed' });
+    if (result.reason !== 'stale') return notSaved('failed');
     other = await loadPlayerNotes(db, campaignId, user.id);
-    put({ status: other ? 'changed' : 'failed' });
+    notSaved(other ? 'changed' : 'failed');
   }
 
   return {
@@ -93,6 +105,7 @@ export function notesWriter(db: Db, user: CurrentUser, campaignId: string): Note
       return () => listeners.delete(changed);
     },
     open: () => {
+      tell = null;
       if (sending || unsaved()) void save();
       else void read();
     },
@@ -103,6 +116,10 @@ export function notesWriter(db: Db, user: CurrentUser, campaignId: string): Note
       timer = setTimeout(() => void save(), NOTES_PAUSE_MS);
     },
     flush: () => void save(),
+    leave: (says) => {
+      tell = says;
+      void save();
+    },
     keepMine: () => {
       if (!other) return;
       kept = other;
