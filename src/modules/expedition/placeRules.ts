@@ -1,7 +1,7 @@
 // A place's own check and a place's rules (December dec-7 piece 3; docs/plans/dec-7-linked-spots-screens.md; rulings
 // rg-4, rg-5, rg-5a, pf-12b in docs/design/rulings/dec-pack-formats-2026-11-11.md and dec-mockup-rulings-2026-11-12.md;
 // mc-39b, mc-51, pf-12d in dec-mockup-rulings-set2-2026-11-12.md; supabase/migrations/…_dec_7_3_place_check_and_rules.sql).
-//   A location (a region or a place in it) may carry `rules: [{ id, name, text, tableId?, button?, gmOnly? }]` and an
+//   A location (a region or a place in it) may carry `rules: [{ id, name, text, tableId?, button?, gmOnly?, hits? }]` and an
 //   `encounterCheck` that may say `replacesScheduled: true` and `when: "eachMove"`. Both cover the places inside it: the
 //   party at a spot reads its own and those of every place it sits in, nearest first.
 //   The check: the nearest place in the chain with an encounter check decides. When that check says
@@ -28,6 +28,7 @@ import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../librar
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
 import { pickColumns, readTable, resultOf, rowLabel, rowText, type ReadTable } from './tables.ts';
+import { readRuleHits, type RuleHits } from './ruleHitField.ts';
 import { placeRuleSentence, regionSwitchSentence } from './placeLog.ts';
 
 /**
@@ -58,6 +59,8 @@ export interface PlaceRule {
   button: RuleButton | null;
   /** The book keeps it from the players (pf-12d). */
   gmOnly: boolean;
+  /** What it does to whoever it catches (#1912), the GM's alone; absent when the pack gives nothing the app can read. */
+  hits?: RuleHits;
 }
 
 /** A location in the chain the party is in: the place itself first, then each place it sits in. */
@@ -268,7 +271,8 @@ export function readPlaceRules(data: Record<string, unknown>): PlaceRule[] {
     const id = typeof value.id === 'string' ? value.id.trim() : '';
     const name = words(value.name);
     if (!id || !name) return [];
-    return [{ id, name, blocks: ruleBlocks(value.text), button: ruleButtonOf(value.button), gmOnly: value.gmOnly === true }];
+    const hits = readRuleHits(value.hits);
+    return [{ id, name, blocks: ruleBlocks(value.text), button: ruleButtonOf(value.button), gmOnly: value.gmOnly === true, ...(hits ? { hits } : {}) }];
   });
 }
 
@@ -547,7 +551,7 @@ export async function loadPlaceChain(db: Db, packId: string, entryId: string, ol
     const { row } = read;
     const entry: ChainEntry = { packId, entryId: row.packEntryId, name: row.name, data: withPlaceType(row.data, version) };
     chain.push(entry);
-    next = typeof entry.data.parentId === 'string' ? entry.data.parentId : '';
+    next = typeof entry.data.parentId === 'string' ? entry.data.parentId.trim() : '';
   }
   // The old ids each place now goes by, judged across the whole pack as the players' reads judge them (ticket #469): a
   // place outside the chain may still have an old id, or claim it too. Read only when a place of the chain lists one.

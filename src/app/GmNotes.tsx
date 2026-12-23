@@ -2,7 +2,7 @@
 // from the Caller tile's Notes; it saves as the GM types into the place's own notes, which only the GM reads. And
 // `GmNotesList`, "GM notes" in the app menu: every place with notes, the newest first; a tap opens that place's box, and
 // Back returns to the list. No titles: what was tapped already said it (Francis, 2026-12-22).
-import { useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { GM_NOTES_FULL, loadNotedPlaces, loadPlacePage, splitNotes, type NotedPlace } from '../modules/expedition/gmNotes.ts';
@@ -10,6 +10,7 @@ import { editPlace, type Place } from '../modules/expedition/placePlay.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ListRow, RowList, SkeletonRows } from '../ui/parts.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { pageWriter, type PageNow, type PageWriter } from './pageWriter.ts';
 import { registry } from './services.ts';
@@ -79,10 +80,18 @@ function placeWriter(db: Db, user: CurrentUser, place: Place): PageWriter {
 /** Give it a `key` of the place's id: the writer is one place's. */
 export function PlaceNotesSheet({ db, user, place, onBack, onClose }: { db: Db; user: CurrentUser; place: Place; onBack?: () => void; onClose: () => void }) {
   const fresh = useMemo(() => placeWriter(db, user, place), [db, user, place]);
-  // Kept past the sheet: a page typed and closed goes on saving, and one that failed is here when it opens again.
-  const [writer] = useSticky(`gmNotes:${place.id}`, fresh);
+  // Kept past the sheet: a page typed and closed goes on saving, and one that failed is here when it opens again; only
+  // for who typed it, since what is kept outlives a sign-out (hard rule 5).
+  const [writer] = useSticky(`gmNotes:${user.id}:${place.id}`, fresh);
   const now = useSyncExternalStore(writer.subscribe, writer.now);
   const state = useId();
+  const show = useToast();
+  const name = nameOf(place);
+  // A new name is not a reason to leave the page and open it again.
+  const nameNow = useRef(name);
+  useEffect(() => {
+    nameNow.current = name;
+  }, [name]);
   useEffect(() => {
     writer.open();
     const away = () => {
@@ -91,9 +100,10 @@ export function PlaceNotesSheet({ db, user, place, onBack, onClose }: { db: Db; 
     document.addEventListener('visibilitychange', away);
     return () => {
       document.removeEventListener('visibilitychange', away);
-      writer.flush();
+      // Changed somewhere else: no Try again, which could only be refused again. The sheet, opened again, asks.
+      writer.leave((why) => show({ text: `Notes on ${nameNow.current} weren't saved`, error: true, ...(why === 'failed' ? { action: { label: 'Try again', run: writer.flush } } : {}) }));
     };
-  }, [writer]);
+  }, [writer, show]);
   return (
     <SheetScope.Provider value>
       <Dialog
@@ -115,7 +125,7 @@ export function PlaceNotesSheet({ db, user, place, onBack, onClose }: { db: Db; 
           <div className="gm-notes">
             <textarea
               className="field__input field__textarea gm-notes__page"
-              aria-label={`Your notes on ${nameOf(place)}`}
+              aria-label={`Your notes on ${name}`}
               aria-describedby={state}
               maxLength={GM_NOTES_FULL}
               value={now.body}

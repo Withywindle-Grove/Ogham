@@ -1,8 +1,8 @@
 // Region, the GM's sheet of what the book says about where the party is (scene-build SB17; pts-4; page 97, frame 97-G68,
 // approved 2026-12-22, its Rules tab's words as 97-G24, approved 2026-12-21; #1742). It reads the levels the party is in
 // (`levelsAt`), narrowest first, the book's words and layout whole.
-//   - No title: the two tabs, Knowledge and Rules, stand on the ✕'s line. It opens on Knowledge, or on
-//     Rules from a rule's box in the place's book text (#1671).
+//   - No title: the two tabs, Knowledge and Rules, stand on the ✕'s line. It opens on
+//     Knowledge.
 //   - A level with nothing of its own is left out; of several encounter rules only the narrowest shows.
 //   - A level's short facts stand first under its name on Knowledge, with no heading and no eye (rgs-1).
 //   - The eye at the right end of each heading, on both tabs, shows that piece to the players (rgs-2, `useRegionEyes`): no
@@ -21,13 +21,13 @@ import type { PieceEye, RegionEyes } from './regionEyes.tsx';
 import './RegionSheet.css';
 
 const TABS = ['Knowledge', 'Rules'] as const;
-export type RegionTab = (typeof TABS)[number];
+type RegionTab = (typeof TABS)[number];
 
 /** The line over a tab whose eyes could not be read. */
 export const EYES_UNREAD = 'Couldn’t read what the players see. Close this and try again.';
 
-export function RegionSheet({ opensOn = 'Knowledge', levels, eyes, links, onClose }: { opensOn?: RegionTab; levels: readonly Level[]; eyes: RegionEyes; links?: FactLinks | undefined; onClose: () => void }) {
-  const [tab, setTab] = useState(opensOn);
+export function RegionSheet({ levels, eyes, links, onClose }: { levels: readonly Level[]; eyes: RegionEyes; links?: FactLinks | undefined; onClose: () => void }) {
+  const [tab, setTab] = useState<RegionTab>('Knowledge');
   const body = useRef<HTMLDivElement>(null);
   const turnTo = (next: RegionTab) => {
     setTab(next);
