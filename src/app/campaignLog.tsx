@@ -51,7 +51,7 @@ const TABLE_VERSIONS = {
   xp: PARTY_XP_TABLES,
   level: new Set(LEVEL_TABLES),
   levelScene: new Set(LEVEL_TABLES.filter((table) => table !== 'campaign_clocks')),
-  notices: new Set(['player_marks', 'hook_sends', 'calls_seen']),
+  notices: new Set(['player_marks', 'hook_sends', 'calls_seen', 'hook_send_ends']),
   votes: new Set(['scene_votes']),
   bookRow: new Set(['place_row_shows', 'party_group_members']),
 } as const;

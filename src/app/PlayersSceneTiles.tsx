@@ -1,20 +1,21 @@
 // The players' Scene's two rows of tiles (scene-build SB14, "The same frame"; #1683; page 97, 97-P1, 97-P3, 97-Q1, 97-Q2,
-// approved 2026-12-21; phone frames by Claude). Each tile opens what exists today; one with nothing behind it is not drawn:
+// approved 2026-12-21; phone frames by Claude). A tile stands only where it can open something; Adventure always:
 //   PlayersTopTiles: Caller, Weather, Light; under them, Caller open, Vote and Notes (97-P5; #1686, #1692).
-//   PlayersBottomTiles: Adventure, Move on. Quest has nothing behind it until its own ticket (#1691), so it isn't here.
+//   PlayersBottomTiles: Quest, Adventure (SB17; #1691), Move on.
 // The tiles left in a row share its width: with one missing the last takes its place.
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { callSceneVote, ONLY_THE_CALLER } from '../modules/expedition/sceneVotes.ts';
 import { Icon, StatusIcon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
-import { CommonActivities, type PlayersSceneFactsView } from './PlayersScenePage.tsx';
+import { OwnCharacterContext } from './ownChances.ts';
+import { PlayersNoticesContext } from './playersNotices.ts';
+import type { PlayersSceneFactsView } from './PlayersScenePage.tsx';
 import { PLAYERS_MOVE_ON_WORDS, PlayersMoveOn, type MoveOnCaller, type PlayersMoveOnProps } from './PlayersWhereTo.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
@@ -23,8 +24,9 @@ import { factName } from './SceneBand.tsx';
 import type { CharacterLightView } from './LightSection.tsx';
 import { lightState, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import { PlayerNotesSheet } from './player/PlayerNotesSheet.tsx';
+import { QuestSheet } from './QuestSheet.tsx';
+import { CampaignRuleReader } from './RuleReader.tsx';
 import { registry } from './services.ts';
-import { useCampaignRules } from './shellMenu.tsx';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import './PlayersSceneTiles.css';
@@ -175,21 +177,36 @@ export function PlayersTopTiles({
 }
 
 /**
- * Adventure, Move on. Adventure opens the setting's common activities ("What anyone can do anywhere"), or, where the
- * setting has none, the campaign's rules; where neither can open there is no tile. `moveOn`: on an expedition only.
+ * Quest, Adventure, Move on. Quest opens the hooks and the rumours this player was given; it stands where the Scene has the
+ * player's notices (their own, or the GM's view of it). Adventure opens the packs' rules for adventuring, with the
+ * player's own chances over a rule. `moveOn`: on an expedition only.
  */
-export function PlayersBottomTiles({ common, moveOn }: { common: readonly PlayerAction[]; moveOn: PlayersMoveOnProps | null }) {
-  const [open, setOpen] = useState(false);
-  const rules = useCampaignRules();
-  const adventure = common.length > 0 ? () => setOpen(true) : rules;
-  if (!adventure && !moveOn) return null;
+/** `initials`: the letters of each circle on the page (two where the first clash, mc-5), for the player's own over a rule. */
+export function PlayersBottomTiles({ db, userId, campaignId, initials, moveOn }: { db: Db; userId: string; campaignId: string; initials: ReadonlyMap<string, string>; moveOn: PlayersMoveOnProps | null }) {
+  const [open, setOpen] = useState<'quest' | 'adventure' | null>(null);
+  const quest = useContext(PlayersNoticesContext)?.quest;
+  const own = useContext(OwnCharacterContext);
+  const close = () => setOpen(null);
+  const count = 1 + (quest ? 1 : 0) + (moveOn ? 1 : 0);
   return (
     <>
-      <RaisedTiles columns={adventure && moveOn ? 3 : 2} label="What you can do">
-        {adventure && <RaisedTile icon={<Icon name="mountain-climbing" size={TILE_ICON} />} tone="info" word="Adventure" wide={!moveOn} onClick={adventure} />}
+      <RaisedTiles columns={count === 3 ? 3 : 2} label="What you can do">
+        {quest && (
+          <RaisedTile
+            icon={<Icon name="stabbed-note" size={TILE_ICON} />}
+            tone="accent"
+            word="Quest"
+            onClick={() => {
+              quest.open();
+              setOpen('quest');
+            }}
+          />
+        )}
+        <RaisedTile icon={<Icon name="mountain-climbing" size={TILE_ICON} />} tone="info" word="Adventure" wide={count === 1} onClick={() => setOpen('adventure')} />
         {moveOn && <PlayersMoveOn {...moveOn} />}
       </RaisedTiles>
-      {open && <CommonActivities actions={common} onClose={() => setOpen(false)} />}
+      {open === 'quest' && quest && <QuestSheet quest={quest} onClose={close} />}
+      {open === 'adventure' && <CampaignRuleReader db={db} userId={userId} campaignId={campaignId} gm={false} own={own && { ...own, initials: initials.get(own.id) ?? own.initials }} onClose={close} />}
     </>
   );
 }

@@ -1,0 +1,90 @@
+/* A player's own chances over a rule's words (#1691; page 97, frame 97-P35, approved 2026-12-22): a hair line between the
+   rows, the figures in one line at the right. Set in from the words on both sides, whose measure is `--reading-width`, as
+   the frame has it. Tokens only. */
+.own-chances {
+  margin-block-end: var(--space-5);
+  margin-inline: var(--space-4) 0;
+  max-inline-size: calc(var(--reading-width) - var(--space-5));
+  line-height: var(--line-heading);
+}
+
+.own-chances__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding-block-end: var(--space-2);
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+  overflow-wrap: anywhere;
+}
+
+.own-chances__who .portrait {
+  flex: none;
+  border: var(--line-selected) solid var(--accent);
+  color: var(--ink);
+}
+
+.own-chances__list {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-20);
+  list-style: none;
+}
+
+.own-chances__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--tap-hp);
+  padding-block: var(--space-2);
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.own-chances__symbol {
+  flex: none;
+  display: flex;
+  inline-size: var(--space-5);
+}
+
+/* What makes it theirs stands beside the action, or under it where both don't fit. */
+.own-chances__words {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-inline-size: 0;
+}
+
+.own-chances__words > * {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.own-chances__why,
+.own-chances__cannot {
+  color: var(--muted);
+  font-size: var(--text-16);
+}
+
+.own-chances__cannot {
+  font-size: inherit;
+}
+
+.own-chances__figure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-inline-size: 50%;
+  font-weight: var(--weight-bold);
+  text-align: end;
+}
+
+@media (max-width: 699px) {
+  .own-chances {
+    max-inline-size: none;
+    margin-inline: 0;
+  }
+}

@@ -47,6 +47,8 @@ import { Darkness, useNoLight, type StoredDark } from './Darkness.tsx';
 import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrgent.tsx';
 import { restWaitsFor } from './player/underWay.ts';
 import { NotificationsPopUps, type NotificationsAt } from './PlayersNotices.tsx';
+import { OwnCharacterContext, type OwnCharacter } from './ownChances.ts';
+import { circleInitials } from './partyCircles.ts';
 import { PlayersNoticesContext } from './playersNotices.ts';
 import { usePlayersNotices } from './usePlayersNotices.tsx';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
@@ -827,6 +829,15 @@ export function PlayerScreen({
   const downAt = downAtOf(setting?.rulesSets ?? []);
   // In the GM's view the Scene is its player's (C15f, pg32-5): whose group, requests and Rest it shows.
   const scenePlayer = view ? (character.ownerUserId ?? user.id) : undefined;
+  // Whose chances stand over a rule in their Adventure (97-P35, #1691): these figures, so the Player tab's own.
+  const ownCharacter: OwnCharacter = {
+    id: character.id,
+    name: character.name,
+    initials: circleInitials([character]).get(character.id) ?? '?',
+    portraitAssetId: character.portraitAssetId,
+    figures: { level: character.level, classRef: character.classRef, raceRef: figures.chanceRaceRef, klass: figures.klass, race: figures.race, filled: figures.filled, bests: figures.bests },
+    abilityName: (key) => figures.abilityName(key).long,
+  };
   // The drawer's Sections (mpd-2; frame 89-D2): the tabs, the open one marked, the Pack's count in its words.
   const sections = <DrawerSections tabs={playerTabs(magic, packNew)} current={current} onSelect={select} />;
   const top = topRow(bar || (wide && current === 'player') ? nameKindredTitle(character.name, figures.shownRace, title) : character.name, sections);
@@ -1088,6 +1099,7 @@ export function PlayerScreen({
                 GM's view (C15f, pg32-5; M3i) it is the player's Scene: their group, their requests, their Rest. */}
             <PlayersVoteContext.Provider value={onScene ? playersVote : null}>
             <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
+            <OwnCharacterContext.Provider value={ownCharacter}>
               <SceneTime
                 db={db}
                 user={user}
@@ -1104,6 +1116,7 @@ export function PlayerScreen({
                   body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
                 }}
               />
+            </OwnCharacterContext.Provider>
             </PlayersNoticesContext.Provider>
             </PlayersVoteContext.Provider>
             {/* In the GM's view of a player's Scene, no Recently lines: they would be his own log (⚑ 52, ruled 2026-11-24).

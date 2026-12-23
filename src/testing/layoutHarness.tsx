@@ -2380,6 +2380,10 @@ if (p1Page && p1Head) {
   if (noticesFlag === '1' || noticesFlag === 'many') {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
     await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag });
+    // &quest=1|many|unread beside it (#1691; layoutPlayersQuest.ts).
+    const questFlag = new URLSearchParams(window.location.search).get('quest');
+    if (questFlag === '1' || questFlag === 'many' || questFlag === 'unread') (await import('./layoutPlayersQuest.ts')).addPlayersQuest(world, { gm, player: sam, campaign: p1Campaign, character: p1Id, flag: questFlag === 'many' ? 'many' : '1' });
+    if (questFlag === 'unread') world.failTable('hook_send_ends', 'Failed to fetch');
   }
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {

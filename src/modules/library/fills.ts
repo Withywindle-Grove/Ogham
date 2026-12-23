@@ -316,8 +316,9 @@ function skillNumber(value: unknown, scale: { die?: unknown; rollMode?: unknown 
  * skill's own `fill.races` / `fill.classes`; with `fill.best`, the better of that and the class's own skill (`best`,
  * ga-4). `filled` is what the hooks gave, before the rules' own fills. A rule's action with a chance of its own is
  * read here too (characters/actionFigures.ts); it has no id, so nothing filled under a skill's name counts for it.
+ * `from`: whose chance `value` is before `fill.best`; null for everyone's own `default`, which wins a tie.
  */
-export function skillFigure(skill: Record<string, unknown>, character: SkillsFor, filled: Filled): { value: number | null; best: BestFill | null } {
+export function skillFigure(skill: Record<string, unknown>, character: SkillsFor, filled: Filled): { value: number | null; best: BestFill | null; from: 'race' | 'class' | null } {
   const id = typeof skill.id === 'string' ? skill.id : '';
   const raceTargets = isRecord(character.race?.skillTargets) ? character.race.skillTargets : {};
   const lowerIsBetter = skill.rollMode === 'equal-or-over';
@@ -326,12 +327,15 @@ export function skillFigure(skill: Record<string, unknown>, character: SkillsFor
   const own = (value: unknown) => skillNumber(value, scale, character.level);
   const byRace = isRecord(fill.races) && character.raceRef ? own(fill.races[character.raceRef]) : null;
   const byClass = isRecord(fill.classes) && character.classRef ? own(fill.classes[character.classRef]) : null;
-  const byId = id ? [whole(filled[`skills.${id}`]), whole(raceTargets[id])] : [];
-  const candidates = [own(skill.default), ...byId, byRace, byClass].filter((n): n is number => n !== null);
+  const ofRace = [byRace, id ? whole(raceTargets[id]) : null];
+  const ofClass = [byClass, id ? whole(filled[`skills.${id}`]) : null];
+  const everyones = own(skill.default);
+  const candidates = [everyones, ...ofRace, ...ofClass].filter((n): n is number => n !== null);
   const base = candidates.length === 0 ? null : lowerIsBetter ? Math.min(...candidates) : Math.max(...candidates);
+  const from = base === null || base === everyones ? null : ofRace.includes(base) ? 'race' : 'class';
   // A class's own skill standing in (ga-4): the better of the two counts.
   const best = bestFill(skill, base, character.klass, (code) => filled[`skills.${code}`]);
-  return { value: best ? best.value : base, best };
+  return { value: best ? best.value : base, best, from };
 }
 
 /** Each rules set skill's figure for a character (`skillFigure`; ruleFills, below). */

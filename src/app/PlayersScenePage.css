@@ -214,21 +214,6 @@
   min-width: 0;
 }
 
-/* The common activities' pop-up (81-5): a group's name over its rows, as the pop-up's own small line over its title. */
-.players-common__group + .players-common__group {
-  margin-block-start: var(--space-4);
-}
-
-.players-common__group-name {
-  margin: 0 0 var(--space-1);
-  color: var(--muted);
-  font-size: var(--text-14);
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-}
-
 .players-activities__button {
   max-inline-size: 100%;
   /* The small size (81-1): wrapped, the words keep the air a one-line button has above and below them. */

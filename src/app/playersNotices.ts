@@ -5,12 +5,13 @@
 // PlayersNotices.tsx draws them.
 //
 // A hook or a rumour given "Got it" before the marks came (`calls_seen`) counts as put away too. A hook the player
-// archived has left both: it is in the Quest sheet's archive (#1691).
+// archived, or the GM ended, has left both: it is in the Quest sheet's fold (#1691; playersQuest.ts).
 import { createContext, type ReactNode } from 'react';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import { noticeKey, type NoticeRef, type PlayerMarks, type SendPlace } from '../modules/expedition/playerMarks.ts';
 import { callHeading, type CallSend } from '../modules/library/callCards.ts';
-import type { SendGiver } from '../modules/library/sentHooks.ts';
+import type { SendGiver, SentHooks } from '../modules/library/sentHooks.ts';
+import type { QuestView } from './playersQuest.ts';
 
 /**
  * What was told to the player: the words, what it pays (empty for none), and its origin, a line each: who gave it, then
@@ -44,6 +45,8 @@ export interface PlayersNoticesView {
   /** Put away: the menu's rows, in the same order. */
   closed: readonly PlayersNotice[];
   putAway: (notice: PlayersNotice) => void;
+  /** The Quest tile's sheet (#1691). */
+  quest: QuestView;
   /** The pop-up of a blocked tap (the GM's view of a player's Scene); drawn once by the screen. */
   sheet: ReactNode;
 }
@@ -56,7 +59,7 @@ export const PlayersNoticesContext = createContext<PlayersNoticesView | null>(nu
  * "The harbour office, Day 1": the place where the reader may know it, and the day. Two lines, where the frame has one
  * with middle dots: with commas alone the name, the role and the place run together (docs/06, words rule 11).
  */
-function originOf(giver: SendGiver | undefined, place: SendPlace | undefined, units: TimeUnits): string[] {
+export function originOf(giver: SendGiver | undefined, place: SendPlace | undefined, units: TimeUnits): string[] {
   const lines: string[] = [];
   if (giver) lines.push(giver.role ? `${giver.name}, ${giver.role}` : giver.name);
   if (place) {
@@ -72,9 +75,18 @@ export interface PlayersCalls {
   seen: ReadonlyMap<string, string>;
 }
 
+/** What a hook pays; a rumour never does (p7-5). */
+export const paysOf = (send: CallSend): string => (send.kind === 'hook' ? send.pays.trim() : '');
+
+export const newestFirst = (a: CallSend, b: CallSend): number => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+
+/** An archive tapped on this device, in `tapped`, until it is read back. */
+export const archiveKey = (sendId: string): string => `archived|${sendId}`;
+export const isArchived = (sendId: string, marks: PlayerMarks | null, tapped: ReadonlyMap<string, boolean>): boolean => tapped.get(archiveKey(sendId)) ?? marks?.archived.has(sendId) ?? false;
+
 /**
  * The player's notices, open and put away, each list the vote's result, the newest hook or rumour, the level last.
- * `marks` null: * they couldn't be read, and nothing is taken for put away. `tapped`: this device's own taps not yet read back, by
+ * `marks` null: they couldn't be read, and nothing is taken for put away. `tapped`: this device's own taps not yet read back, by
  * notice, over the marks.
  */
 export function noticesOf({
@@ -83,7 +95,7 @@ export function noticesOf({
   marks,
   places,
   vote = null,
-  givers,
+  sent,
   level,
   units,
   tapped,
@@ -93,21 +105,20 @@ export function noticesOf({
   marks: PlayerMarks | null;
   places: ReadonlyMap<string, SendPlace> | null;
   vote?: VoteTold | null;
-  givers: ReadonlyMap<string, SendGiver> | null;
+  sent: SentHooks | null;
   level: LevelTile | null;
   units: TimeUnits;
   tapped: ReadonlyMap<string, boolean>;
 }): { open: PlayersNotice[]; closed: PlayersNotice[] } {
   const told = theirs(calls, playerId)
-    .filter((s) => !marks?.archived.has(s.id))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+    .filter((s) => !isArchived(s.id, marks, tapped) && !sent?.ended.has(s.id))
+    .sort(newestFirst)
     .map(
       (s): PlayersNotice => ({
         ref: { kind: s.kind, about: s.id },
         kind: s.kind,
         title: callHeading(s),
-        // A rumour never pays (p7-5).
-        told: { words: s.body, pays: s.kind === 'hook' ? s.pays.trim() : '', origin: originOf(givers?.get(s.id), places?.get(s.id), units) },
+        told: { words: s.body, pays: paysOf(s), origin: originOf(sent?.givers.get(s.id), places?.get(s.id), units) },
       }),
     );
   const all: PlayersNotice[] = [

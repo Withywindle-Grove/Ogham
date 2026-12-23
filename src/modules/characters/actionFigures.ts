@@ -8,6 +8,7 @@
 import { skillFigure, type BestFill, type Filled } from '../library/fills.ts';
 import { abilityColumnOf, actionScale, type RuleAction } from '../library/ruleActions.ts';
 import { lowFaces, onScale, successChance, type SkillChance } from '../library/skillChance.ts';
+import { signed } from './explain.ts';
 import { columnKinds } from './modifierColumns.ts';
 import { everySkill, skillOdds, skillsOf } from './play.ts';
 
@@ -45,35 +46,93 @@ function figureOf(chance: SkillChance | null, packed: string): ActionFigure | nu
   return { shown: lowFaces(hits), said: hits === 1 ? '1' : `1 to ${hits}`, sides };
 }
 
-/** An action's own chance for a character, on its own scale; null where nothing can be read. */
-function ownValue(own: Record<string, unknown>, character: ActionCharacter, rulesSets: readonly Record<string, unknown>[]): number | null {
-  const { value } = skillFigure(own, character, character.filled);
-  const ability = abilityColumnOf(own);
-  if (!ability) return value;
-  const row = character.filled[`abilityModifiers.${ability.from}`];
-  if (!isRecord(row)) return null;
-  const cell = row[ability.column];
-  const lowerIsBetter = own.rollMode === 'equal-or-over';
-  if (typeof cell === 'number' && columnKinds(rulesSets)[ability.column] !== 'value') return value === null ? null : lowerIsBetter ? value - cell : value + cell;
-  const chance = typeof cell === 'string' ? successChance(cell, actionScale(own)) : null;
-  const byScore = typeof cell === 'number' ? cell : chance && onScale(chance, actionScale(own));
-  if (byScore === null || value === null) return byScore ?? value;
-  return lowerIsBetter ? Math.min(value, byScore) : Math.max(value, byScore);
+/** What a figure comes from, beyond the chance everyone has: the score it reads and what that adds (null: it is the figure). */
+interface Origin {
+  from: 'race' | 'class' | null;
+  /** The class's own skill that counted, by its name. */
+  classSkill: string | null;
+  score: { key: string; adds: number | null } | null;
 }
 
-/** A character's figure for an action; null for none (they can't, or the pack doesn't say). */
-export function actionFigure(action: RuleAction, character: ActionCharacter, rulesSets: readonly Record<string, unknown>[]): ActionFigure | null {
+const EVERYONES: Origin = { from: null, classSkill: null, score: null };
+
+/** An action's own chance for a character, on its own scale; `unread` where the score's row is not known. */
+function ownValue(own: Record<string, unknown>, character: ActionCharacter, rulesSets: readonly Record<string, unknown>[]): { value: number | null; unread: boolean; origin: Origin } {
+  const { value, best, from } = skillFigure(own, character, character.filled);
+  const classSkill = best?.classSkills.find((s) => s.code === best.classCounted)?.name ?? null;
+  const origin: Origin = { from: classSkill ? null : from, classSkill, score: null };
+  const ability = abilityColumnOf(own);
+  if (!ability) return { value, unread: false, origin };
+  const row = character.filled[`abilityModifiers.${ability.from}`];
+  if (!isRecord(row)) return { value: null, unread: true, origin };
+  const cell = row[ability.column];
+  const lowerIsBetter = own.rollMode === 'equal-or-over';
+  if (typeof cell === 'number' && columnKinds(rulesSets)[ability.column] !== 'value') {
+    return { value: value === null ? null : lowerIsBetter ? value - cell : value + cell, unread: false, origin: { ...origin, score: cell === 0 ? null : { key: ability.from, adds: cell } } };
+  }
+  const chance = typeof cell === 'string' ? successChance(cell, actionScale(own)) : null;
+  const byScore = typeof cell === 'number' ? cell : chance && onScale(chance, actionScale(own));
+  if (byScore === null || (value !== null && (lowerIsBetter ? value <= byScore : value >= byScore))) return { value, unread: false, origin };
+  return { value: byScore, unread: false, origin: { ...EVERYONES, score: { key: ability.from, adds: null } } };
+}
+
+/** The figure, why there is none, and what it comes from. */
+interface FigureRead {
+  figure: ActionFigure | null;
+  /** No chance at all: `skill` for the want of the skill it names. Null with a figure, or where nobody can say. */
+  cannot: 'skill' | 'nought' | null;
+  origin: Origin;
+}
+
+function readFigure(action: RuleAction, character: ActionCharacter, rulesSets: readonly Record<string, unknown>[]): FigureRead {
   if (action.own) {
     const scale = actionScale(action.own);
-    const value = ownValue(action.own, character, rulesSets);
+    const { value, unread, origin } = ownValue(action.own, character, rulesSets);
     const chance = value === null ? null : successChance(Math.max(0, value), scale);
     // Written again from the chance, so a bonus never takes a figure past its die.
     const kept = chance && onScale(chance, scale);
-    return kept === null ? null : figureOf(chance, skillOdds(kept, scale.die, scale.rollMode).shown);
+    const figure = kept === null ? null : figureOf(chance, skillOdds(kept, scale.die, scale.rollMode).shown);
+    return { figure, cannot: !unread && (value === null || chance?.hits === 0) ? 'nought' : null, origin };
   }
   const skills = skillsOf(character.filled, character.klass, {}, rulesSets, { race: character.race, raceRef: character.raceRef, bests: character.bests });
   const skill = everySkill(skills).find((s) => s.code === action.skill);
-  return skill ? figureOf(skill.chance, skill.shown) : null;
+  if (!skill) return { figure: null, cannot: 'skill', origin: EVERYONES };
+  const figure = figureOf(skill.chance, skill.shown);
+  const listed = Object.assign({}, ...rulesSets) as { skills?: unknown };
+  const def = skill.group === 'everyone' && Array.isArray(listed.skills) ? listed.skills.find((s: unknown): s is Record<string, unknown> => isRecord(s) && s.id === skill.code) : undefined;
+  const classSkill = skill.fromClass?.name ?? null;
+  const from = classSkill ? null : def ? skillFigure(def, character, character.filled).from : 'class';
+  return { figure, cannot: !figure && skill.chance?.hits === 0 ? 'nought' : null, origin: { from, classSkill, score: null } };
+}
+
+/** A character's figure for an action; null for none (they can't, or the pack doesn't say). */
+export const actionFigure = (action: RuleAction, character: ActionCharacter, rulesSets: readonly Record<string, unknown>[]): ActionFigure | null => readFigure(action, character, rulesSets).figure;
+
+/** One action as its own player reads it (97-P35): the figure, or that they cannot, and what makes it theirs. */
+export interface OwnChance {
+  action: RuleAction;
+  figure: ActionFigure | null;
+  /** They have no chance at all; without it and without a figure, nobody can say (a score not known). */
+  cannot: boolean;
+  /** What changes it, in the pack's words: a class's skill, the class, the kindred, "Might +1"; empty for everyone's chance. */
+  why: string[];
+}
+
+const nameOf = (data: Record<string, unknown> | null) => (data && typeof data.name === 'string' ? data.name.trim() : '');
+
+/**
+ * A character's own chances at a rule's actions, in the pack's order, by the same reading as the party's figures. Empty
+ * when nothing can be said of any: the rule then shows its words alone. `abilityName`: a score's name on the sheet.
+ */
+export function ownChances(actions: readonly RuleAction[], character: ActionCharacter, rulesSets: readonly Record<string, unknown>[], abilityName: (key: string) => string): OwnChance[] {
+  const rows = actions.map((action): OwnChance => {
+    const { figure, cannot, origin } = readFigure(action, character, rulesSets);
+    if (cannot === 'skill') return { action, figure, cannot: true, why: ['Needs the skill'] };
+    const { from, classSkill, score } = origin;
+    const why = [classSkill ?? (from === 'race' ? nameOf(character.race) : from === 'class' ? nameOf(character.klass) : ''), score ? `${abilityName(score.key)}${score.adds === null ? '' : ` ${signed(score.adds)}`}` : ''];
+    return { action, figure, cannot: cannot !== null, why: figure || cannot ? why.filter(Boolean) : [] };
+  });
+  return rows.some((r) => r.figure || r.cannot) ? rows : [];
 }
 
 /** One action's row: its figures in the characters' order. */
