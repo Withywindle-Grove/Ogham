@@ -269,8 +269,23 @@
   min-inline-size: 0;
 }
 
-/* The GM's key (FX3-6, fx3-6; frame 77-C1): a column at the right of the picture, its rows scrolling inside it when
-   they don't fit; words only, 16 px with hair rules. */
+/* The zoom over the picture's foot (97-G38), on the pop-up's own colour, let through a little. */
+.map-popup__over {
+  position: absolute;
+  inset-block-end: var(--space-3);
+  inset-inline-end: var(--space-3);
+  padding: var(--space-1);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--popup) 88%, transparent);
+}
+
+/* The GM's key (FX3-6): a column at the right of the picture (97-G38), its rows scrolling inside it when they don't
+   fit; words only. */
+.map-popup__body > .map-key {
+  inline-size: min(var(--sheet-side-column), 40%);
+}
+
+/* The big map's key keeps 77-C1's look: 16 px with hair rules. */
 .map-key {
   flex: none;
   inline-size: var(--fact-tile);
@@ -305,12 +320,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A phone (77-C1, 375): the key under the map, scrolling with it; the map takes the top at its fitted size, and the
-   foot's zoom stays pinned under them. */
+/* A phone (97-H8): a sheet from the foot, the map at its fitted size, no taller than about half the screen, and the
+   key scrolling under it. */
 @media (max-width: 599px) {
+  .dialog__backdrop:has(> .dialog--picture > .map-popup__body--whole) {
+    align-items: flex-end;
+  }
+
+  .dialog--picture:not(.dialog--preview):has(> .map-popup__body--whole) {
+    height: 90dvh;
+    padding-top: var(--pad);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+
   .map-popup__body--keyed {
     flex-direction: column;
-    overflow-y: auto;
   }
 
   .map-popup__body--keyed > .map-popup__stage {
@@ -319,27 +343,21 @@
 
   .map-popup__body--keyed .map-picture {
     aspect-ratio: var(--map-shape, 4 / 3);
-    max-block-size: 70dvh;
+    max-block-size: 45dvh;
   }
 
   .map-popup__body--keyed > .map-key {
+    flex: 1;
     inline-size: auto;
-    overflow-y: visible;
+    min-block-size: 0;
   }
 }
 
-/* The foot: a quiet line at the left, then the figure, the two magnifiers and Fit (mc-43a: the figure left of them). */
+/* The big map's foot. */
 .map-popup__foot {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.map-popup__say {
-  flex: 1;
-  min-inline-size: 0;
-  color: var(--muted);
-  font-size: var(--text-14);
 }
 
 .map-popup__zoom {

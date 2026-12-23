@@ -3067,7 +3067,24 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   }
   const nameOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.kind === kind && e.pack_entry_id === id)?.name as string | undefined;
   for (const spot of spots) if (!(bookRowsFlag && spot === spots[0])) markPlace(spot, nameOf);
-  for (const data of [island, harbour, ...spots]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+  // &areas=1 with &kinds=p2p (#1676; page 97, 97-G35, 97-G36): four more Areas beside the harbour, lettered as its map is,
+  // the first with two Locations; in the harbour the numbers 10 and 999 and a Location with none. Invented.
+  const more =
+    new URLSearchParams(window.location.search).get('areas') === '1'
+      ? [
+          { id: 'saltmarsh', key: 'E', name: 'Saltmarsh', type: 'area', parentId: 'saltwick-island' },
+          { id: 'old-lighthouse', key: 'D', name: 'The Old Lighthouse', type: 'area', parentId: 'saltwick-island' },
+          { id: 'smugglers-caves', key: 'C', name: 'Smugglers’ Caves', type: 'area', parentId: 'saltwick-island' },
+          { id: 'gull-cliffs', key: 'B', name: 'Gull Cliffs', type: 'area', parentId: 'saltwick-island' },
+          { id: 'cliff-ledge', key: '2', name: 'The ledge', type: 'location', parentId: 'gull-cliffs' },
+          { id: 'cliff-foot', key: '1', name: 'The cliff foot', type: 'location', parentId: 'gull-cliffs' },
+          { id: 'far-buoy', key: '999', name: 'The far buoy', type: 'location', parentId: 'drowned-harbour' },
+          { id: 'sunken-bell', key: '10', name: 'Sunken bell', type: 'location', parentId: 'drowned-harbour' },
+          { id: 'eel-pool', name: 'Eel pool', type: 'location', parentId: 'drowned-harbour' },
+        ]
+      : [];
+  if (more.length > 0) Object.assign(harbour, { key: 'A' });
+  for (const data of [island, harbour, ...spots, ...more]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   for (const t of [
     { id: 'tide-left', name: 'What the tide left', die: 'd6', rows: [{ min: 1, max: 6, result: 'A drowned lantern' }] },
     { id: 'on-the-water', name: 'On the water', die: 'd8', description: 'The harbour’s encounters.', rows: [{ min: 1, max: 8, result: 'Bog lurkers' }] },

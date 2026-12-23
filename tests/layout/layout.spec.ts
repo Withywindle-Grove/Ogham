@@ -1451,8 +1451,8 @@ const SCENES: Scene[] = [
   },
   {
     // At a spot inside it (frames 1b, 4b, 5): the trail and the jetty's Tables (no Waiting for you since #1334). The
-    // places typed as p2p-1 names them (B2, `&kinds=p2p`): the island a Region (plain words), the harbour an Area (a
-    // tap that opens its Locations panel).
+    // places typed as p2p-1 names them (B2, `&kinds=p2p`): the island a Region, the harbour an Area (a tap on
+    // either opens its Areas or its Locations, #1676).
     name: 'gm-place-page-spot',
     open: async (page) => {
       await page.goto('/layout.html?as=gm&placePage=spot&kinds=p2p');

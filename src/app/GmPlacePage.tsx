@@ -6,17 +6,14 @@
 // The Location's card redrawn (plan scene-point-to-point B3; rulings p2p-10 to p2p-12, p2p-14, p2p-15; page 23,
 // `23-locations-and-reading-ahead.html` on design-p2p-reading-ahead, frames LA1, LA3, LA4, approved 2026-11-18,
 // replacing page 11's frame 1b in these parts).
-// The trail and reading ahead (plan scene-point-to-point B2; rulings p2p-8, p2p-9; page 23, LA1 to LA4, approved
-// 2026-11-18; the driver's ruling "A", 2026-11-19): the trail reads and never moves the party. A tap on a place up it
-// (an Area, or any place that is not a Region) opens the Locations panel: that place first, the party's own row marked
-// "The party is here." with no tap, then each place in it, by key. A Region is plain words until its panel (LA2b) is
-// approved. A row opens that place to read ahead: its own card, with the line "Reading ahead. The party is at …" and
-// "Back to the party"; the tiles, the map and what stands under the card stay the party's. The eyes are drawn,
+// The trail and reading ahead (scene-build SB5, #1676; page 97, 97-G35 to 97-G37; FindPlace.tsx): a place up the trail
+// opens its Areas or Locations, and a row there reads that place ahead: its own card, under "Back to the Scene" and
+// "Relocate party"; the tiles, the map and what stands under the card stay the party's. The eyes are drawn (B2),
 // and a tap on one (or on any change to the place) explains in a pop-up that the party isn't there: nothing is written
 // while reading ahead, but for the eye on the Knowledge of the Area the party is in (ppf-2, 2026-11-20), on its own
 // sheet or under another of its Locations (sitting C of loop 4, ⚑ 7).
 // The page is otherwise the place the party is in. Every part of today's place card has its place:
-//   the card (#1671; srp-1): the trail (each place up it a tap that opens its Locations panel), the name numbered as the
+//   the card (#1671; srp-1): the trail (FindPlace.tsx), the name numbered as the
 //   key writes it, Hidden here, then the book's own words alone (PlaceBook.tsx): the read-aloud text, the rows with their
 //   eyes, the boxes and tables, the page at the foot. No piece the app rewrote, no book mode, no Notes (they come with
 //   the Caller tile, #1677). A box's tap opens what stands behind it today, until #1673 to #1675 and #1678. Under the
@@ -48,17 +45,15 @@ import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/
 import { couldNotRead, isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
 import { loadPlaceChain, oldIdsOf, type ChainEntry } from '../modules/expedition/placeRules.ts';
-import { ancestorsOf, childrenOf, isLocation, keyedName, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { ancestorsOf, keyedName, placeOf, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
 import type { BookTap } from '../modules/expedition/bookRows.ts';
 import { mapKeyOf } from '../modules/expedition/mapKey.ts';
 import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
-import { Dialog } from '../ui/Dialog.tsx';
-import { Icon } from '../ui/icons.tsx';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
-import { ListRow, RowList, SkeletonRows } from '../ui/parts.tsx';
+import { SkeletonRows } from '../ui/parts.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { CallsLine, type CallsAt } from './CallsToAdventure.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
@@ -66,6 +61,7 @@ import { TableListItem } from './EncounterTables.tsx';
 import { KnowledgeSheet, useKnowledgeSharing, type KnowledgeFrom } from './KnowledgeSheet.tsx';
 import { knowledgeParts, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
+import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
 import { DungeonMap, useBigMapHere } from './DungeonMap.tsx';
 import { markAtRoom } from './DungeonMapWays.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
@@ -79,7 +75,7 @@ import { bookReader, useCardLines } from './placeLinesAtHand.ts';
 import { foesToMeet, meetablesAt } from './placeMeet.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
-import { PlacePicker } from './PlacePicker.tsx';
+import { PlacePicker, type PickedPlace } from './PlacePicker.tsx';
 import { GmTrapCard } from './TrapCard.tsx';
 import { PlaceRulesSheet } from './PlaceRules.tsx';
 import { usePlaceActions } from './placeActions.ts';
@@ -187,27 +183,6 @@ export function numberedName(key: string | null, name: string): string {
   return keyedName(key, name);
 }
 
-/**
- * The spots that are not Locations (`spotsOf`) in the order of the map's key ("1", "2", … "10"), those without a key after them in the pack's order:
- * the pack's rows come back in no set order, and the key is the order the GM reads the map in.
- */
-export function byKey<T extends { key: string | null }>(places: readonly T[]): T[] {
-  return places
-    .map((p, at) => ({ p, at }))
-    .sort((a, b) => (a.p.key && b.p.key ? a.p.key.localeCompare(b.p.key, undefined, { numeric: true }) : a.p.key ? -1 : b.p.key ? 1 : 0) || a.at - b.at)
-    .map(({ p }) => p);
-}
-
-/**
- * A place's own places as the GM's lists show them: the Locations (and hexes) in `childrenOf`'s order, by map number
- * (Q1, F1 a, ruled 2026-11-25); the other kinds first and still by the key, as before (Q1: rooms are unchanged).
- */
-function spotsOf(places: readonly PackPlace[], of: PackPlace): PackPlace[] {
-  const inside = childrenOf(places, of);
-  const numbered = (p: PackPlace) => isLocation(p) || !!p.hex;
-  return [...byKey(inside.filter((p) => !numbered(p))), ...inside.filter(numbered)];
-}
-
 const NO_CHAIN: ChainEntry[] = [];
 const NO_FACTS: PlaceFacts ={ identity: '', facts: [], sections: [], tableIds: [], watch: null, text: null };
 
@@ -225,6 +200,8 @@ export const NOT_HERE = { title: "The party isn't here", why: "You're reading ah
 export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works once the party departs: tap Depart.' } as const;
 /** The Encounter tile's tap between expeditions: no check runs. */
 const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: tap Depart to set out.';
+/** Relocate's tap between expeditions. */
+const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: tap Depart to set out.';
 /** A Danger box's tap between expeditions. */
 const NO_ENCOUNTERS_BETWEEN = 'Encounters start during an expedition: tap Depart to set out.';
 /** A box that names what no attached pack has, and a hoard with nothing to hand out. */
@@ -241,9 +218,6 @@ export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown t
 
 /** The same place of the same pack. */
 const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, b: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined): boolean => !!a && !!b && a.packId === b.packId && a.entryId === b.entryId;
-
-/** A trail's place opens the Locations panel unless it is a Region (LA2b, the Region's own panel, is a proposal). */
-export const opensPanel = (place: Pick<PackPlace, 'type'>): boolean => place.type !== 'region';
 
 /** The pieces in the book's order (p2p-10): the description once, first (a long one the pack split keeps its parts in order), then the rest as they stand. */
 const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) => p.kind === 'description'), ...pieces.filter((p) => p.kind !== 'description')];
@@ -265,18 +239,22 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     };
   }, [db, campaign.id, fromPack]);
   const current = place?.pack && packPlaces ? (placeOf(packPlaces, place.pack.packId, place.pack.entryId) ?? null) : null;
-  const spots = current && packPlaces ? spotsOf(packPlaces, current) : [];
+  const spots = current && packPlaces ? placesInside(packPlaces, current) : [];
 
-  // The trail's Locations panel, and the place read ahead (B2; p2p-8, p2p-9). Reading ahead holds while the party stays
-  // where it was when the GM opened it: the party moving (here or on another device) brings the page back to the party.
-  const [panelOf, setPanelOf] = useState<PackPlace | null>(null);
+  // The place whose Areas or Locations are open, and the place read ahead (SB5). Reading ahead holds while the party stays
+  // where it was when the GM opened it: the party moving (here or on another device) ends it, and an Undo that takes the
+  // party back does not open it again.
+  const [finding, setFinding] = useState<PackPlace | null>(null);
   const [aheadAt, setAheadAt] = useState<{ at: PackPlace; from: string } | null>(null);
+  if (aheadAt && place && aheadAt.from !== place.id) setAheadAt(null);
+  const relocating = useRef(false);
   const reading = aheadAt && current && place && aheadAt.from === place.id && !samePlace(aheadAt.at, current) ? aheadAt.at : null;
   // The card's own place: the one read ahead, else the party's.
   const shown = reading ?? current;
   const trail = shown && packPlaces ? ancestorsOf(packPlaces, shown).reverse() : [];
   const readAhead = (at: PackPlace) => {
-    setPanelOf(null);
+    setFinding(null);
+    relocating.current = false;
     if (place) setAheadAt(samePlace(at, current) ? null : { at, from: place.id });
   };
   const blocked = useBlockedSheet();
@@ -305,22 +283,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   }, [db, campaign.id, aheadKey, aheadTry]);
   const aheadNow = reading && ahead?.key === `${aheadKey}#${aheadTry}` ? ahead : null;
 
-  // Each row's one line in the Locations panel: the place's own and those of the places in it.
-  const panelIds = panelOf && packPlaces ? [panelOf.entryId, ...childrenOf(packPlaces, panelOf).map((p) => p.entryId)] : [];
   // A read of the pack's lines, tables or watch that failed says so with Try again (#969): each try reads them again.
   const [packTry, setPackTry] = useState(0);
   const retryPack = () => setPackTry((n) => n + 1);
-  const panelKey = panelOf ? `${panelOf.packId}:${panelIds.join(',')}#${packTry}` : '';
-  const [panelLines, setPanelLines] = useState<{ key: string; lines: Map<string, string> | CouldNotRead } | null>(null);
-  useEffect(() => {
-    if (!panelKey || !panelOf) return;
-    let live = true;
-    void loadPlaceLines(db, panelOf.packId, panelIds).then((found) => live && setPanelLines({ key: panelKey, lines: found }));
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack, the places and the try
-  }, [db, panelKey]);
   // The map (S13): a spot no map names shows the map of the place it is in, named over the pop-up's title.
   const upTrail = (entryId: string) => {
     const at = packPlaces && current ? placeOf(packPlaces, current.packId, entryId) : undefined;
@@ -328,7 +293,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   };
   const nameOf = (entryId: string) => (packPlaces && current ? (placeOf(packPlaces, current.packId, entryId)?.name ?? null) : null);
   // The GM's map key (FX3-6): the numbered places under the map's own place, by the GM's names.
-  const keyOf = (entryId: string) => (packPlaces && current ? mapKeyOf(packPlaces, current.packId, entryId) : []);
+  const keyOf = (entryId: string) => (packPlaces && current ? mapKeyOf(packPlaces, current.packId, entryId, current) : []);
 
   // The pack's entry: the place's line, its Knowledge, its tables, its page.
   const packKey = place?.pack ? `${place.pack.packId}/${place.pack.entryId}` : '';
@@ -596,31 +561,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </section>
   );
 
-  // The trail reads and never moves the party (p2p-8): a place up it opens its Locations panel; a Region is plain words
-  // until its own panel is approved (LA2b).
   const head = (
     <>
-      {trail.length > 0 && shown && (
-        <nav className="place-page__trail" aria-label="Where it sits">
-          <ol>
-            {trail.map((p) => (
-              <li key={p.entryId}>
-                {opensPanel(p) ? (
-                  <button type="button" className="button-quiet place-page__trail-link" aria-haspopup="dialog" onClick={() => setPanelOf(p)}>
-                    {numberedName(p.key, p.name)}
-                  </button>
-                ) : (
-                  <span className="place-page__trail-words">{numberedName(p.key, p.name)}</span>
-                )}
-                <Icon name="chevron" size={16} />
-              </li>
-            ))}
-            <li aria-current="location" className="place-page__trail-here">
-              {cardName}
-            </li>
-          </ol>
-        </nav>
-      )}
+      <PlaceTrail up={trail} onOpen={setFinding} />
       <div className="place-page__title-row">
         <div className="place-page__title-words">
           {/* No line under the name (p2p-10; the description is the first piece, shown once). */}
@@ -631,24 +574,22 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </>
   );
 
-  // Reading ahead (p2p-9; LA3, LA4): one line at the very top of the card, on the wash, with "Back to the party" at its
-  // right.
-  const backToParty = (
-    <button type="button" className="button-secondary place-page__back" onClick={() => setAheadAt(null)}>
-      <Icon name="players" size={20} />
-      Back to the party
-    </button>
-  );
-  const aheadLine = reading && (
-    <div className="place-page__ahead">
-      <p className="place-page__ahead-words" role="status">
-        <strong>Reading ahead.</strong>
-        {` The party is at ${name}.`}
-      </p>
-      {backToParty}
-    </div>
-  );
+  // After a move onto a dungeon level with a grid, the marker stands at the room's number (#960; 82-9).
+  const markRoom = (p: PickedPlace) => {
+    const pack = p.kind === 'pack' ? { packId: p.place.packId, entryId: p.place.entryId } : p.kind === 'place' ? p.place.pack : null;
+    return pack ? markAtRoom(db, user, campaign.id, group, pack) : Promise.resolve(null);
+  };
 
+  // Reading ahead (97-G37): the way back, and Relocate, the GM's quickest way to put the party anywhere, out of a dungeon
+  // too. It is Where now?'s own move: at once, no time passes, the arrival step runs, and its Undo is the log's.
+  const relocate = async () => {
+    if (!reading || relocating.current) return;
+    if (between) return blocked.explain(NOT_UNDER_WAY.title, NO_RELOCATE_BETWEEN);
+    // Held until the page reads the party's new place, which ends the reading.
+    relocating.current = true;
+    const moved = await actions.move({ kind: 'pack', place: reading }, markRoom);
+    if (!moved) relocating.current = false;
+  };
   // The Region tile's two (#1669; 97-G22), of the card's own place, at a place from a pack or one read ahead.
   const openKnowledge = (tile: Element) => (knowledgeFacts ? setKnowledgeOpen(true) : blocked.explain(knowledgeUnread ? 'Still reading the pack…' : "This place isn't in an attached pack any more.", '', tile));
   // Start encounter at the card's foot until the Encounter tile's own sheet holds it (#1678).
@@ -861,7 +802,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // what stands under the card stay the party's.
   const card = (
     <section className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
-      {aheadLine}
+      {reading && <ReadAheadBar partyAt={name} relocate={`Relocate ${groupLabel ?? 'party'}`} onBack={() => setAheadAt(null)} onRelocate={() => void relocate()} />}
       {head}
       {hiddenHere}
       {reading ? aheadPart : bookPart}
@@ -908,9 +849,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         }
         map={mapPart}
       />
-      {panelOf && packPlaces && (
-        <LocationsPanel of={panelOf} places={packPlaces} partyAt={current} lines={panelLines?.key === panelKey ? panelLines.lines : null} onRead={readAhead} onRetry={retryPack} onClose={() => setPanelOf(null)} />
-      )}
+      {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={readAhead} onClose={() => setFinding(null)} />}
       {blocked.sheet}
       {meeting.sheet}
       {editSheet}
@@ -989,72 +928,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           allowUnnamed
           onPick={(picked) => {
             setElsewhere(false);
-            // On a dungeon level with a grid, the marker stands at the room's number (#960; 82-9).
-            void actions.move(picked, (p) => {
-              const pack = p.kind === 'pack' ? { packId: p.place.packId, entryId: p.place.entryId } : p.kind === 'place' ? p.place.pack : null;
-              return pack ? markAtRoom(db, user, campaign.id, group, pack) : Promise.resolve(null);
-            });
+            void actions.move(picked, markRoom);
           }}
           onClose={() => setElsewhere(false)}
         />
       )}
     </BookFaces>
-  );
-}
-
-/**
- * The Locations panel (B2; p2p-8; page 23, LA2, approved 2026-11-18): the standing pop-up titled "Locations", the
- * place's name over it, closed by its ✕. Its first row is the place itself (its name and one quiet line), which opens
- * it to read; then the party's own row, marked and washed, "The party is here.", which is no tap; then every place in
- * it, by key, each opening that place to read ahead. A row's line is cut to one line; a long name wraps. Nothing in it
- * moves the party.
- */
-export function LocationsPanel({
-  of,
-  places,
-  partyAt,
-  lines,
-  onRead,
-  onRetry,
-  onClose,
-}: {
-  of: PackPlace;
-  places: readonly PackPlace[];
-  /** The party's place (its row is marked and not a tap), or null. */
-  partyAt: PackPlace | null;
-  /** Each place's one line, by its pack id; null while they load; "could not read" when they couldn't be read (#969). */
-  lines: ReadonlyMap<string, string> | CouldNotRead | null;
-  onRead: (place: PackPlace) => void;
-  /** Reads the lines again, after a read that failed. */
-  onRetry: () => void;
-  onClose: () => void;
-}) {
-  const inIt = spotsOf(places, of);
-  const here = inIt.find((p) => samePlace(p, partyAt));
-  const read = couldNotRead(lines) ? null : lines;
-  const row = (p: PackPlace) => <ListRow key={p.entryId} title={numberedName(p.key, p.name)} sub={read?.get(p.entryId)} onOpen={() => onRead(p)} />;
-  return (
-    <Dialog label="Locations" over={numberedName(of.key, of.name)} onClose={onClose}>
-      <div className="place-page__panel">
-        <RowList dotted>
-          {row(of)}
-          {here && (
-            <div className="place-page__panel-here">
-              <ListRow
-                lead={
-                  <span className="place-page__panel-mark" aria-hidden="true">
-                    <Icon name="players" size={16} />
-                  </span>
-                }
-                title={numberedName(here.key, here.name)}
-                sub="The party is here."
-              />
-            </div>
-          )}
-          {inIt.filter((p) => p !== here).map(row)}
-        </RowList>
-        {couldNotRead(lines) && <PictureFailed words={LINES_UNREAD} onRetry={onRetry} />}
-      </div>
-    </Dialog>
   );
 }

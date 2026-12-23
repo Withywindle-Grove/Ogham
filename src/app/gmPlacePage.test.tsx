@@ -4,8 +4,8 @@
 //   * at a place that holds spots, the page names the place with no line under it (B3), and lists the spots numbered
 //     as the key writes them with their own lines, as plain rows: no eye and no count (frame 8); Knowledge and Rules are
 //     behind the Region tile (#1669; 97-G22); the Move on tile is the accent, with the footprints (⚑ 2); no foot line;
-//   * at a spot, the trail names the place it sits in, and never moves the party (B2: a Region is plain words; an Area
-//     opens its Locations panel, below); there is no spots list; the page has no "Waiting for you" (at a place that
+//   * at a spot, the trail names the place it sits in, and never moves the party (a tap opens its Areas or Locations,
+//     below); there is no spots list; the page has no "Waiting for you" (at a place that
 //     holds spots too; notices-for-the-gm, #1334); no "Checks here" on the card (pp93-1: the check's switch is in Rules);
 //   * the card is the book's own words (#1671; srp-1; page 97; the rows, eyes and boxes: placeBook.test.tsx): no piece
 //     the app rewrote, no book button, no Notes and no rule icon; no calls line (p2p-15);
@@ -39,14 +39,20 @@ import { Icon, StepIcon } from '../ui/icons.tsx';
 import { ProposalsWaiting } from '../ui/MoveOnParts.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
-import { byKey, GmPlacePage, NO_REGION, numberedName } from './GmPlacePage.tsx';
+import { GmPlacePage, NO_REGION, numberedName } from './GmPlacePage.tsx';
 import { NO_BOOK_TEXT } from './PlaceBook.tsx';
+import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { WaitingForYou, WaitingPanel } from './WaitingForYou.tsx';
 import { accentOwner, SceneWaitingProvider, useStripPaused, useWaitingPanel, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
   return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+// The arrival's treasure count, watched: it runs as it does.
+vi.mock('./partyXpFeed.ts', async (original) => {
+  const real = await original<typeof import('./partyXpFeed.ts')>();
+  return { ...real, countTreasureOnArrival: vi.fn(real.countTreasureOnArrival) };
 });
 
 const registry = createAppRegistry();
@@ -239,9 +245,9 @@ describe('the GM’s place page', () => {
     expect(screen.queryByText('Nothing waits.')).toBeNull();
   });
 
-  // Purpose (Q1, F1 a): where a place's spots include Locations, those come after the other kinds (still by the key), the
-  // unnumbered Location first, then by number, so Spots here can't go back to the key's order for Locations.
-  it('Spots here lists its Locations in map-number order after the other kinds', async () => {
+  // Purpose (#1676, #821): the list under the card has the sheets' order whatever a place's kind: by map number as a
+  // number, then those with no number.
+  it('the Locations list under the card is by map number, then those with none', async () => {
     const MUD = { id: 'mud-flat', name: 'The mud flat', type: 'location', parentId: 'drowned-harbour', identity: 'Grey mud to the knee.' };
     const SLUICE = { id: 'sluice', key: '10', name: 'The sluice', type: 'location', parentId: 'drowned-harbour', identity: 'A gate the sea forgot.' };
     for (const data of [SLUICE, MUD]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
@@ -249,11 +255,11 @@ describe('the GM’s place page', () => {
     page(trip, row);
     const spots = await screen.findByRole('region', { name: 'Locations' });
     await within(spots).findByText('10. The sluice');
-    expect([...spots.querySelectorAll('.place-page__spot-name')].map((n) => n.textContent)).toEqual(['1. The jetty', '2. The wreck', 'The mud flat', '10. The sluice']);
+    expect([...spots.querySelectorAll('.place-page__spot-name')].map((n) => n.textContent)).toEqual(['1. The jetty', '2. The wreck', '10. The sluice', 'The mud flat']);
   });
   // Purpose (pp93-1; 93-22; story 15): the card holds no Checks here, though the harbour's check stands in here: its
   // switch is in the Rules sheet only.
-  it('at a spot: a Region in the trail is plain words that move nobody; no spots list; no Waiting for you; no Checks here', async () => {
+  it('at a spot: a Region in the trail opens its Areas and moves nobody; no spots list; no Waiting for you; no Checks here', async () => {
     const { trip, row } = await at('jetty');
     const { onChanged } = page(trip, row);
     expect(await screen.findByRole('heading', { name: '1. The jetty', level: 2 })).toBeTruthy();
@@ -267,11 +273,11 @@ describe('the GM’s place page', () => {
     await userEvent.click(await regionTile('Rules'));
     expect(await within(await screen.findByRole('dialog', { name: /Rules/ })).findByRole('switch', { name: /Encounter check/ })).toBeTruthy();
     await userEvent.click(within(screen.getByRole('dialog', { name: /Rules/ })).getByRole('button', { name: /Close/ }));
-    // B2 (p2p-8): the trail never moves the party. The harbour is a Region in this pack, so it is plain words until the
-    // Region's own panel (LA2b) is approved: nothing to tap, nothing written.
+    // The trail never moves the party (p2p-8). The harbour is a Region in this pack, so it opens Areas (SB5).
     const trail = screen.getByRole('navigation', { name: 'Where it sits' });
-    expect(within(trail).getByText('The Drowned Harbour')).toBeTruthy();
-    expect(within(trail).queryAllByRole('button')).toHaveLength(0);
+    await userEvent.click(within(trail).getByRole('button', { name: 'The Drowned Harbour' }));
+    const areas = await screen.findByRole('dialog', { name: 'The Drowned Harbour: Areas' });
+    expect(within(areas).getByRole('button', { name: '1 The jetty Party here' })).toBeTruthy();
     expect(onChanged).not.toHaveBeenCalled();
   });
 
@@ -774,13 +780,14 @@ describe('the map on the GM’s place page (S13, 5m-3)', () => {
     expect(screen.queryByRole('switch', { name: 'The map shown to the players' })).toBeNull();
   });
 
-  it('a tap on the map opens it whole: the place’s name over The map, the eye beside the ✕', async () => {
+  it('a tap on the map opens it whole: no title, the eye beside the ✕', async () => {
     mapEntry();
     const { trip, row } = await at('jetty');
     await added(row);
     page(trip, row);
     const popup = await openMap();
-    expect(within(popup).getByText('The Drowned Harbour')).toBeTruthy();
+    expect(popup.getAttribute('aria-label')).toBe('The Drowned Harbour: The map');
+    expect(within(popup).queryAllByRole('heading')).toHaveLength(0);
     expect(within(popup).getByRole('switch', { name: 'The map shown to the players' })).toBeTruthy();
     expect(within(popup).getByRole('button', { name: 'Close' })).toBeTruthy();
   });
@@ -842,16 +849,12 @@ describe('the page’s words', () => {
     expect(numberedName('1', '1')).toBe('1');
     expect(numberedName(null, 'Fenwick Hole')).toBe('Fenwick Hole');
   });
-  it('orders spots by the key, numbers as numbers, those without one last', () => {
-    const keyed = (key: string | null, name: string) => ({ key, name });
-    expect(byKey([keyed('10', 'j'), keyed(null, 'x'), keyed('2', 'b'), keyed('1', 'a')]).map((p) => p.name)).toEqual(['a', 'b', 'j', 'x']);
-  });
 });
 
-// The trail and reading ahead (plan scene-point-to-point B2; p2p-8, p2p-9; page 23, LA1 to LA4, approved 2026-11-18;
-// the driver's ruling "A", 2026-11-19: no working eyes while reading ahead, a pop-up instead, and no migration). An
-// invented cove typed as the rulings name the kinds: a Region, an Area in it, and Locations in the Area.
-describe('the trail and reading ahead (B2)', () => {
+// The trail, Areas and Locations, and reading ahead (scene-build SB5, #1676; page 97, 97-G35 to 97-G37; the driver's
+// ruling "A", 2026-11-19: no working eyes while reading ahead, a pop-up instead). An invented cove typed as the rulings
+// name the kinds: a Region, an Area in it, and Locations in the Area.
+describe('the trail and reading ahead (SB5)', () => {
   const LONG = '9. The Harbourmaster’s Landing Stage below the Old Lantern Tower, Seaward Side';
   const LONG_LINE = 'Worn steps down into the water, a bell rope hanging, and a smell of tar that the wind does not shift.';
   const ISLE = { id: 'saltwick', name: 'Saltwick Island', type: 'region' };
@@ -915,85 +918,103 @@ describe('the trail and reading ahead (B2)', () => {
     return { trip: id, row: (await loadGroupPlaces(world.db, campaign, id))!.get(1)! };
   }
 
-  /** Opens the cove's panel from the trail, then reads `name` ahead from it. */
-  async function readAheadAt(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Where it sits' })).findByRole('button', { name: 'The Drowned Cove' }));
-    const panel = await screen.findByRole('dialog', { name: 'The Drowned Cove: Locations' });
-    await user.click(within(panel).getByRole('button', { name }));
-    return panel;
+  /** Opens one of the trail's sheets by its place's name. */
+  async function openSheet(user: ReturnType<typeof userEvent.setup>, place: string, title: 'Areas' | 'Locations') {
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Where it sits' })).findByRole('button', { name: place }));
+    return screen.findByRole('dialog', { name: `${place}: ${title}` });
   }
 
-  // Purpose (p2p-8; LA2): a tap on the Area in the trail opens the Locations panel, the Area's name over its title; the
-  // Area's own row comes first, then the party's own row, marked "The party is here." and not a tap, then every other
-  // Location in map-number order (Q1) with its one line. The Region stays plain words. Nothing moves the party.
-  it('a tap on the Area opens its Locations: the Area, the party’s row with no tap, then each Location by map number; nobody moves', async () => {
-    const user = userEvent.setup();
-    const { trip, row } = await partyAt(ANCHORAGE);
-    const visits = world.tables.group_places.length;
-    const { onChanged } = page(trip, row);
-    const trail = await screen.findByRole('navigation', { name: 'Where it sits' });
-    await within(trail).findByRole('button', { name: 'The Drowned Cove' });
-    // The Region is plain words (LA2b, its own panel, is a proposal).
-    expect(within(trail).getByText('Saltwick Island').tagName).toBe('SPAN');
-    expect(within(trail).queryByRole('button', { name: 'Saltwick Island' })).toBeNull();
-    await user.click(within(trail).getByRole('button', { name: 'The Drowned Cove' }));
-    const panel = await screen.findByRole('dialog', { name: 'The Drowned Cove: Locations' });
-    expect(within(panel).getByText('The Drowned Cove', { selector: '.dialog__over, .dialog__over *' })).toBeTruthy();
-    await within(panel).findByText(LONG_LINE);
-    const titles = [...panel.querySelectorAll('.list-row__title')].map((t) => t.textContent);
-    expect(titles).toEqual(['The Drowned Cove', 'The Anchorage', '1. The Jetty', '3. The Breakwater', LONG]);
-    expect(within(panel).getByText('A silted cove: black water, a dry bar.')).toBeTruthy();
-    // The party's row: marked, washed, its words, and no tap.
-    const here = panel.querySelector('.place-page__panel-here') as HTMLElement;
-    expect(within(here).getByText('The party is here.')).toBeTruthy();
-    expect(within(here).queryAllByRole('button')).toHaveLength(0);
-    expect(within(panel).getAllByRole('button', { name: /^(The Drowned Cove|1\. The Jetty|3\. The Breakwater|9\. )/ })).toHaveLength(4);
-    // Nothing moved: no new visit, no change reported.
-    expect(world.tables.group_places.length).toBe(visits);
-    expect(onChanged).not.toHaveBeenCalled();
-    await user.click(within(panel).getByRole('button', { name: /Close/ }));
-    expect(screen.queryByRole('dialog', { name: 'The Drowned Cove: Locations' })).toBeNull();
-  });
+  /** Reads `name` ahead from the cove's Locations. */
+  async function readAheadAt(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+    const sheet = await openSheet(user, 'The Drowned Cove', 'Locations');
+    await user.click(within(sheet).getByRole('button', { name }));
+    return sheet;
+  }
 
-  // Purpose (Q1, F1 a, ruled 2026-11-25): in the Locations panel a Location with no map number comes before the numbered
-  // ones, and "10" after "9", so the list can't go back to the key's order (numbered first, the unnumbered last).
-  it('the Locations panel lists the unnumbered Locations first, then by number', async () => {
-    const SHOAL = { id: 'shoal', name: 'The Shoal', type: 'location', parentId: 'drowned-cove', identity: 'Sand under a hand of water.' };
+  /** A sheet's rows as a screen reader says them, top to bottom, its ✕ left out. */
+  const rowsOf = (sheet: HTMLElement) => [...sheet.querySelectorAll('.place-row')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim());
+
+  // Purpose (SB5; #821): the Area in the trail opens its Locations, by map number as a number ("10" after "9"), then
+  // those with none by name; the party's row says "Party here"; the Area has no row of its own, for nobody can stand at
+  // it. Nothing moves the party.
+  it('the Area in the trail opens its Locations by map number, then by name, the party’s marked; nobody moves', async () => {
+    const SHOAL = { id: 'shoal', name: 'A Shoal', type: 'location', parentId: 'drowned-cove', identity: 'Sand under a hand of water.' };
     const SLUICE = { id: 'sluice', key: '10', name: 'The Sluice', type: 'location', parentId: 'drowned-cove', identity: 'A gate the sea forgot.' };
     for (const data of [SLUICE, SHOAL]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
-    page(trip, row);
-    await user.click(await within(await screen.findByRole('navigation', { name: 'Where it sits' })).findByRole('button', { name: 'The Drowned Cove' }));
-    const panel = await screen.findByRole('dialog', { name: 'The Drowned Cove: Locations' });
-    await within(panel).findByText(LONG_LINE);
-    const titles = [...panel.querySelectorAll('.list-row__title')].map((t) => t.textContent);
-    expect(titles).toEqual(['The Drowned Cove', 'The Anchorage', 'The Shoal', '1. The Jetty', '3. The Breakwater', LONG, '10. The Sluice']);
+    const visits = world.tables.group_places.length;
+    const { onChanged } = page(trip, row);
+    const sheet = await openSheet(user, 'The Drowned Cove', 'Locations');
+    expect(rowsOf(sheet)).toEqual(['1 The Jetty', '3 The Breakwater', LONG.replace('9.', '9'), '10 The Sluice', 'A Shoal', 'The Anchorage Party here']);
+    expect(world.tables.group_places.length).toBe(visits);
+    expect(onChanged).not.toHaveBeenCalled();
+    // The party's row is the way back to its own card: nothing is read ahead.
+    await user.click(within(sheet).getByRole('button', { name: 'The Anchorage Party here' }));
+    expect(screen.queryByRole('dialog', { name: 'The Drowned Cove: Locations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to the Scene' })).toBeNull();
   });
 
-  // Purpose (p2p-9; LA3; #1671): a Location opened from the panel is read ahead: the card is its own (its name, its
-  // book's words, not the party's place's, every eye closed), headed by the line "Reading ahead. The party is at The
-  // Anchorage." with "Back to the party"; the tiles and the Tables stay the party's, Move on with them (#1669), but
-  // Knowledge and Rules read the place the card shows. Nothing is written: no place is made for it, no visit, no show.
-  it('a Location from the panel is read ahead: its own card, the line with Back to the party, the rest the party’s', async () => {
+  // Purpose (SB5): the Region in the trail opens its Areas; a tap on an Area opens its Locations under it, in the same
+  // sheet, one Area at a time; a tap on a Location there reads it ahead. The Area the party is in says "Party here" too.
+  it('the Region in the trail opens its Areas; an Area opens its Locations in the sheet, one at a time; a Location there reads ahead', async () => {
+    const CLIFFS = { id: 'gull-cliffs', key: 'B', name: 'Gull Cliffs', type: 'area', parentId: 'saltwick' };
+    const LEDGE = { id: 'the-ledge', key: '1', name: 'The Ledge', type: 'location', parentId: 'gull-cliffs' };
+    for (const data of [CLIFFS, LEDGE]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    page(trip, row);
+    const sheet = await openSheet(user, 'Saltwick Island', 'Areas');
+    expect(rowsOf(sheet)).toEqual(['B Gull Cliffs', 'The Drowned Cove Party here']);
+    await user.click(within(sheet).getByRole('button', { name: /^The Drowned Cove/ }));
+    expect(rowsOf(sheet)).toEqual(['B Gull Cliffs', 'The Drowned Cove Party here', '1 The Jetty', '3 The Breakwater', LONG.replace('9.', '9'), 'The Anchorage Party here']);
+    await user.click(within(sheet).getByRole('button', { name: 'B Gull Cliffs' }));
+    expect(rowsOf(sheet)).toEqual(['B Gull Cliffs', '1 The Ledge', 'The Drowned Cove Party here']);
+    expect(within(sheet).getByRole('button', { name: 'B Gull Cliffs' }).getAttribute('aria-expanded')).toBe('true');
+    await user.click(within(sheet).getByRole('button', { name: '1 The Ledge' }));
+    expect(await screen.findByRole('region', { name: 'Reading ahead: 1. The Ledge' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Saltwick Island: Areas' })).toBeNull();
+  });
+
+  // Purpose (SB5): a place that holds places and where the party can stand itself (a floor with rooms) is the first row
+  // of its own places, so it can be read ahead too.
+  it('a floor with rooms is the first of its own places', async () => {
+    const FLOOR = { id: 'cellar', key: '2', name: 'The Cellar', type: 'floor', parentId: 'drowned-cove' };
+    const ROOM = { id: 'cistern', key: '7', name: 'The Cistern', type: 'room', parentId: 'cellar' };
+    for (const data of [FLOOR, ROOM]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ROOM);
+    page(trip, row);
+    const sheet = await openSheet(user, 'The Cellar', 'Locations');
+    expect(rowsOf(sheet)).toEqual(['2 The Cellar', '7 The Cistern Party here']);
+    await user.click(within(sheet).getByRole('button', { name: '2 The Cellar' }));
+    expect(await screen.findByRole('region', { name: 'Reading ahead: 2. The Cellar' })).toBeTruthy();
+  });
+
+  // Purpose (SB5; #1671): a Location opened from the sheet is read ahead: the card is its own (its name, its book's
+  // words, not the party's place's, every eye closed), under "Back to the Scene" and "Relocate party", where the party is
+  // said to a screen reader; the tiles and the Tables stay the party's, Move on with them (#1669), but Knowledge and
+  // Rules read the place the card shows. Nothing is written: no place is made for it, no visit, no show.
+  it('a Location from the sheet is read ahead: its own card under the two buttons, the rest the party’s', async () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     const count = () => ({ places: world.tables.places.length, visits: world.tables.group_places.length, shows: (world.tables.place_row_shows ?? []).length });
     const before = count();
     page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     expect(await screen.findByRole('heading', { name: '3. The Breakwater', level: 2 })).toBeTruthy();
     const card = screen.getByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
     expect(within(card).getByRole('status').textContent).toBe('Reading ahead. The party is at The Anchorage.');
-    expect(within(card).getByRole('button', { name: 'Back to the party' })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Back to the Scene' })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Relocate party' })).toBeTruthy();
     expect(within(card).queryByRole('button', { name: 'Move on' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Move on' })).toBeTruthy();
     expect(await within(card).findByText(BREAKWATER_BOOK)).toBeTruthy();
     // One shut eye, and no other switch: the check's is in Rules.
     expect(within(card).getAllByRole('switch').map((eye) => [eye.getAttribute('aria-label'), eye.getAttribute('aria-checked')])).toEqual([['Show players: The gap silts a little more…', 'false']]);
-    // The trail is the read place's, and its Area still opens the panel.
+    // The trail is the read place's: the places up from it, each a link.
     const trail = within(card).getByRole('navigation', { name: 'Where it sits' });
-    expect(within(trail).getByText('3. The Breakwater')).toBeTruthy();
+    expect(within(trail).getAllByRole('button').map((b) => b.textContent)).toEqual(['Saltwick Island', 'The Drowned Cove']);
     // What stands under the card stays the party's: the Anchorage's table, which the Breakwater doesn't name.
     expect(await within(await screen.findByRole('region', { name: 'Tables' })).findByText('What the tide left')).toBeTruthy();
     // Knowledge is the read place's.
@@ -1011,7 +1032,7 @@ describe('the trail and reading ahead (B2)', () => {
     const count = () => ({ places: world.tables.places.length, shows: (world.tables.place_row_shows ?? []).length, lines: world.tables.events.length });
     const before = count();
     page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     const card = await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
     const eye = await within(card).findByRole('switch', { name: /^Show players: The gap silts/ });
     for (const tap of [eye, within(card).getByRole('button', { name: 'Start the encounter: Danger' }), within(card).getByRole('button', { name: 'Open the treasure: Tin box' })]) {
@@ -1025,32 +1046,13 @@ describe('the trail and reading ahead (B2)', () => {
     expect(count()).toEqual(before);
   });
 
-  // Purpose (ppf-2, 2026-11-20): reading ahead the Area the party is in, the eye on its Knowledge works, the one thing
-  // written there: a tap shares the Area's section with the group at once; nothing else is written.
-  it("reading ahead the party's Area, Knowledge's eye shares its section with the group", async () => {
-    const user = userEvent.setup();
-    const { trip, row } = await partyAt(ANCHORAGE);
-    const before = { places: world.tables.places.length, shows: world.tables.piece_shows.length };
-    page(trip, row);
-    await readAheadAt(user, /^The Drowned Cove/);
-    await screen.findByRole('region', { name: 'Reading ahead: The Drowned Cove' });
-    await user.click(await regionTile('Knowledge'));
-    const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
-    expect(await within(sheet).findByText('0 of 1 section shared.')).toBeTruthy();
-    await user.click(within(sheet).getByRole('switch', { name: 'Share with the party: What the cove knows' }));
-    expect(await within(sheet).findByText('1 of 1 section shared.')).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: "The party isn't here" })).toBeNull();
-    expect(world.tables.knowledge_shares.filter((k) => k.shared === true && !k.undone).map((k) => [k.group_number, k.entry_id])).toEqual([[1, 'drowned-cove']]);
-    expect({ places: world.tables.places.length, shows: world.tables.piece_shows.length }).toEqual(before);
-  });
-
   // Purpose (B2's pop-up stays for a place's own; sf-13 adds the Area's under it): reading ahead another Location, the
   // eye on its own section explains in the pop-up and shares nothing; its Area's knowledge stands under its own.
   it("reading ahead another Location, Knowledge's eye on its own section explains and shares nothing", async () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
     await user.click(await regionTile('Knowledge'));
     const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
@@ -1092,7 +1094,7 @@ describe('the trail and reading ahead (B2)', () => {
     await user.click(within(sheet).getByRole('button', { name: /Close/ }));
     // From another Location of the Cove, the same section reads as shared under the Area's name (its lone section open,
     // its eye open: one share).
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
     await user.click(await regionTile('Knowledge'));
     sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
@@ -1127,7 +1129,7 @@ describe('the trail and reading ahead (B2)', () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
     await user.click(await regionTile('Knowledge'));
     const sheet = await screen.findByRole('dialog', { name: /Knowledge/ });
@@ -1149,7 +1151,7 @@ describe('the trail and reading ahead (B2)', () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
     await user.click(await regionTile('Rules'));
     const sheet = await screen.findByRole('dialog', { name: /Rules/ });
@@ -1170,7 +1172,7 @@ describe('the trail and reading ahead (B2)', () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     await user.click(await screen.findByRole('button', { name: /^Calls to adventure/ }));
     await user.click(await screen.findByRole('button', { name: /^The bell rope/ }));
     const hook = await screen.findByRole('dialog', { name: 'The bell rope' });
@@ -1186,7 +1188,7 @@ describe('the trail and reading ahead (B2)', () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     await user.click(await screen.findByRole('button', { name: /^Calls to adventure/ }));
     await user.click(await screen.findByRole('button', { name: /^What they say on the bar/ }));
     const table = await screen.findByRole('dialog', { name: 'Rumours' });
@@ -1196,29 +1198,104 @@ describe('the trail and reading ahead (B2)', () => {
     expect(world.tables.hook_sends).toHaveLength(0);
   });
 
-  // Purpose (p2p-9): "Back to the party" brings the party's own card back, with Move on.
-  it('Back to the party returns to the party’s own card', async () => {
+  // Purpose (SB5): "Back to the Scene" brings the party's own card back, with Move on.
+  it('Back to the Scene returns to the party’s own card', async () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
-    await user.click(await screen.findByRole('button', { name: 'Back to the party' }));
+    await readAheadAt(user, /^3 The Breakwater/);
+    await user.click(await screen.findByRole('button', { name: 'Back to the Scene' }));
     expect(await screen.findByRole('heading', { name: 'The Anchorage', level: 2 })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Where the party is' })).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.getByRole('button', { name: 'Move on' })).toBeTruthy();
   });
 
-  // Purpose (p2p-8; LA2): the Area's own row opens the Area itself, to read.
-  it('the Area’s own row reads the Area', async () => {
+  // Purpose: a Location with no book text says so when it is read ahead.
+  it('a Location with no book text says so, read ahead', async () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     page(trip, row);
-    await readAheadAt(user, /^The Drowned Cove/);
-    expect(await screen.findByRole('heading', { name: 'The Drowned Cove', level: 2 })).toBeTruthy();
-    // The cove's pack entry has no book text.
+    await readAheadAt(user, /^1 The Jetty/);
+    expect(await screen.findByRole('heading', { name: '1. The Jetty', level: 2 })).toBeTruthy();
     expect(await screen.findByText(NO_BOOK_TEXT)).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('Reading ahead. The party is at The Anchorage.');
+  });
+
+  /** The cove's page as the Scene holds it: a move, or the log's Undo, reads the party's place again. */
+  function LivePage({ trip, first, between = false, groupLabel = null }: { trip: string; first: GroupPlace; between?: boolean; groupLabel?: string | null }) {
+    const [row, setRow] = useState(first);
+    const again = () => void loadGroupPlaces(world.db, campaign, trip).then((rows) => setRow(rows!.get(1)!));
+    return (
+      <ToastHost>
+        <SceneWaitingProvider>
+          <button type="button" onClick={again}>
+            Read again
+          </button>
+          <GmPlacePage
+            db={world.db}
+            user={gm()}
+            campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }}
+            expeditionId={between ? null : trip}
+            group={1}
+            groupLabel={groupLabel}
+            row={row}
+            checks={[SETTING_CHECK]}
+            recent={[]}
+            callerNow={noCaller}
+            onChanged={again}
+          />
+        </SceneWaitingProvider>
+      </ToastHost>
+    );
+  }
+
+  // Purpose (SB5): Relocate moves the party to the place read ahead at once, in one move however fast it is tapped twice;
+  // no time passes; no toast (92-7). The log's Undo puts the party back, and the place is not read ahead again.
+  it('Relocate party moves the party there at once with no time passing; the log’s Undo takes it back', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    const clock = () => [world.tables.campaign_clocks, world.tables.expeditions].map((t) => JSON.stringify(t));
+    const before = clock();
+    const visits = world.tables.group_places.length;
+    vi.mocked(countTreasureOnArrival).mockClear();
+    render(<LivePage trip={trip} first={row} />);
+    await readAheadAt(user, /^3 The Breakwater/);
+    await user.dblClick(await screen.findByRole('button', { name: 'Relocate party' }));
+    const card = await screen.findByRole('region', { name: 'Where the party is' });
+    expect(await within(card).findByRole('heading', { name: '3. The Breakwater', level: 2 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to the Scene' })).toBeNull();
+    expect(world.tables.group_places).toHaveLength(visits + 1);
+    expect(clock()).toEqual(before);
+    expect(document.querySelector('.toast')).toBeNull();
+    const newest = world.tables.group_places.at(-1)!;
+    // It counts as an arrival, once.
+    expect(vi.mocked(countTreasureOnArrival).mock.calls.map(([, , , input]) => input)).toEqual([{ campaignId: campaign, placeId: newest.place_id, group: 1 }]);
+    expect(await logUndoOf('group_places', newest.id)).toMatchObject({ ok: true });
+    await user.click(screen.getByRole('button', { name: 'Read again' }));
+    expect(await screen.findByRole('heading', { name: 'The Anchorage', level: 2 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to the Scene' })).toBeNull();
+  });
+
+  // Purpose (hard rule 10): with no expedition under way Relocate says why in a pop-up and moves nobody.
+  it('between expeditions Relocate explains and moves nobody', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    const visits = world.tables.group_places.length;
+    render(<LivePage trip={trip} first={row} between />);
+    await readAheadAt(user, /^3 The Breakwater/);
+    await user.click(await screen.findByRole('button', { name: 'Relocate party' }));
+    expect(await screen.findByRole('dialog', { name: 'No expedition under way' })).toBeTruthy();
+    expect(world.tables.group_places).toHaveLength(visits);
+  });
+
+  // Purpose: with the party split, the button names the group it moves.
+  it('names the group when the party is split', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    render(<LivePage trip={trip} first={row} groupLabel="Group 2" />);
+    await readAheadAt(user, /^3 The Breakwater/);
+    expect(await screen.findByRole('button', { name: 'Relocate Group 2' })).toBeTruthy();
   });
 
   // Purpose: at a Location the party was at before, every eye is closed while it is read ahead, even one of a row shown on
@@ -1230,7 +1307,7 @@ describe('the trail and reading ahead (B2)', () => {
     if (!shown.ok) throw new Error(shown.message);
     const { trip, row } = await partyAt(ANCHORAGE, first.trip);
     page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     expect((await screen.findByRole('switch', { name: /^Show players: The gap silts/ })).getAttribute('aria-checked')).toBe('false');
   });
 
@@ -1239,7 +1316,7 @@ describe('the trail and reading ahead (B2)', () => {
     const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
     const view = page(trip, row);
-    await readAheadAt(user, /^3\. The Breakwater/);
+    await readAheadAt(user, /^3 The Breakwater/);
     await screen.findByRole('heading', { name: '3. The Breakwater', level: 2 });
     const moved = await partyAt(JETTY_TOO, trip);
     view.rerender(

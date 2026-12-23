@@ -5,7 +5,7 @@
 // neighbours); the packs' counts; and which places are never a row to pick (p2p-2: an Area or a Region that holds
 // Locations), with every other place left as it was.
 import { describe, expect, it } from 'vitest';
-import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeOf, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, inPlaceOrder, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeOf, placesInside, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
 import { PLACE_TYPE_CASES } from '../../testing/placeTypeCases.ts';
 
 const fen = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({
@@ -118,6 +118,27 @@ describe('the tree', () => {
       expect(byMapNumber(HARBOUR.filter(isLocation), (p) => p.key).map((p) => p.entryId)).toEqual(['anchorage', 'steps', 'breakwater', 'jetty', 'wreck', 'twin', 'quay', 'cove', 'pier', 'shed', 'far']);
       expect(byMapNumber([], () => null)).toEqual([]);
       expect(byMapNumber(['b', 'a'], () => null)).toEqual(['b', 'a']);
+    });
+
+    // Purpose (#1676, #821; "numerically then alphabetically", Francis 2026-12-22): the places the party can go to are by
+    // number as numbers, 0 first and 2 before 10, two with one number by name; then those with no number by name, the
+    // number a name repeats at its front left out; the list given is left as it was.
+    it('inPlaceOrder: by number, then name, those with no number last', () => {
+      const given = [...HARBOUR.filter(isLocation), loc('ferry', '4', 'harbour')];
+      const before = [...given];
+      expect(inPlaceOrder(given).map((p) => p.entryId)).toEqual(['breakwater', 'jetty', 'twin', 'wreck', 'ferry', 'quay', 'cove', 'pier', 'shed', 'far', 'anchorage', 'steps']);
+      expect(given).toEqual(before);
+      expect(inPlaceOrder([{ key: '2', name: '2. Weir' }, { key: '2', name: 'Alder' }]).map((p) => p.name)).toEqual(['Alder', '2. Weir']);
+      expect(inPlaceOrder([])).toEqual([]);
+    });
+
+    // Purpose (#1676): a place's own places are one level of its own pack's tree, a room among the Locations, its hexes
+    // after the rest.
+    it('placesInside: one level, every kind in one order, the hexes last', () => {
+      const other = { ...loc('jetty', '1'), packId: 'pack-other' };
+      const deeper = loc('steps-foot', '3', 'cellar');
+      expect(placesInside([...HARBOUR, other, deeper], HARBOUR[0]!).map((p) => p.entryId)).toEqual(['breakwater', 'jetty', 'twin', 'wreck', 'quay', 'cove', 'pier', 'shed', 'far', 'anchorage', 'cellar', 'steps', 'hex-0102']);
+      expect(placesInside(HARBOUR, HARBOUR[1]!)).toEqual([]);
     });
 
     // Purpose: "0" is a number and reads "0. Name".
