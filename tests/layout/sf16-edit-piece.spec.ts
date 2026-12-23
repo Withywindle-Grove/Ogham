@@ -20,7 +20,7 @@ const SIZES = [
 const LONG =
   'A plain band of old bronze, on a hook by the cabin door, green where the sea air has reached it and bright on the inside, as if it had been worn every day until the day it was hung up here and left.';
 
-/** The ring's box on the place card, the door to its find sheet (#1671). */
+/** The ring's box on the place card, the door to Treasure here (#1671, #1672). */
 const RING = 'Open the treasure: Bronze ring';
 
 async function openCard(page: Page, scheme: 'light' | 'dark') {
@@ -52,7 +52,7 @@ for (const size of SIZES) {
     test.describe(`sf-16 (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      // Purpose: A, the find sheet's last row opens the form with the piece's words; Save alone at the foot's right.
+      // Purpose: A, the last row of Treasure here opens the form with the piece's words; Save alone at the foot's right.
       test('A: the sheet’s last row opens Edit piece; Save alone at the foot’s right', async ({ page }) => {
         await openCard(page, scheme);
         await ringForm(page);

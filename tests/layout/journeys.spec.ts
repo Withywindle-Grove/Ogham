@@ -182,25 +182,25 @@ for (const size of [
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Chalk/ }));
       await journey.tap(page.getByRole('button', { name: 'Give to' }));
-      // The Party Stash is first and chosen (ruled 2026-10-23), so choosing the person is already done.
-      await journey.tap(page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: 'Give to Party Stash' }));
+      // The Party Stash has its own button (97-G27, #1672), so nobody needs choosing.
+      await journey.tap(page.getByRole('dialog', { name: 'Give the Chalk' }).getByRole('button', { name: 'Send to party stash' }));
       // It's left the pack; the Pack's Party Stash tile (K11; LR-6) counts one more.
       await expect(page.getByRole('button', { name: /^Chalk/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Party Stash: 2 things/ })).toBeVisible();
       journey.expectWithin({ taps: 4, screens: 1 });
     });
 
-    test('6b. Give part of a stack (player): 5 taps, 1 screen change', async ({ page }) => {
+    test('6b. Give part of a stack to someone (player): 5 taps, 1 screen change', async ({ page }) => {
       await pack(page);
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Reed arrows/ }));
       await journey.tap(page.getByRole('button', { name: 'Give to' }));
-      const give = page.getByRole('dialog', { name: 'Give Reed arrows' });
-      await journey.tap(give.getByRole('button', { name: 'Less how many' }));
-      await journey.tap(give.getByRole('radio', { name: /^Party Stash/ }));
-      await journey.tap(give.getByRole('button', { name: 'Give 17 to Party Stash' }));
-      await expect(page.getByText('Gave Reed arrows ×17 to Party Stash')).toBeVisible();
+      const give = page.getByRole('dialog', { name: /^Give Reed arrows/ });
+      await journey.tap(give.getByRole('button', { name: 'Lower How many' }));
+      await journey.tap(give.getByRole('radio', { name: 'Ash' }));
+      await journey.tap(give.getByRole('button', { name: 'Give', exact: true }));
+      await expect(page.getByText('Gave Reed arrows ×17 to Ash')).toBeVisible();
       journey.expectWithin({ taps: 5, screens: 1 });
     });
 

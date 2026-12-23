@@ -20,7 +20,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { encounterTile, nextStep } from '../testing/nextStep.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { closePopUp, notWaiting, openDue, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -592,8 +592,9 @@ describe('the time strip (M5 step 5)', () => {
     const quick = async (name: string) => within(await screen.findByRole('group', { name: 'Quick actions' })).getByRole('button', { name });
     await user.click(await quick('Make camp'));
     await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
-    await user.click(await encounterTile());
-    await user.click((await openDue(user, /^Prowlers/)).getByRole('button', { name: 'Miss, Prowlers, now' }));
+    // The first tap brings the night's check, which goes first (nc-3); the GM answers it.
+    await user.click(await nextStep('Next day'));
+    await user.click((await openDue(user, /^Prowlers/)).getByRole('button', { name: /^Miss, Prowlers/ }));
     await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
     const from = world.db.from.bind(world.db) as (table: string) => unknown;
     const reads: string[] = [];

@@ -1,6 +1,6 @@
 // The character overview (docs/06 "The character overview", Components; ruled M5-6, 2026-10-25): one popup for any
-// character, opened by a tap in the marching order (and later the party, cards and combat), showing only what this
-// viewer may see. HP (per "Show each other's HP"; always to the GM and the character's own player) with its bar and
+// character, opened by the GM's tap in the marching order on his own Scene (a player's opens `CharacterSummary`, #1692),
+// showing only what this viewer may see. HP (per "Show each other's HP"; always to the GM and the character's own player) with its bar and
 // any bonus hit points held (#1128: the marching order's circles no longer show them; the bar keeps the app's rule,
 // as the circle's small bar did), load and
 // speed, the light and its time left (Keep lit went, #1132), and what's at

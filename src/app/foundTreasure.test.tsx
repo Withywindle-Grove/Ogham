@@ -2,16 +2,14 @@
 // sf-8 (plan dec-scene-feedback; page 44, TR1 and TR2, approved 2026-11-26): found treasure on the GM's old rows of
 // a place (`OldPieces`; the Scene's card draws the book's words since #1671), on the stand-in database. Invented places
 // and things only. In plain words:
-//   * fxl-1 (page 67, 67-2 A): a Treasure piece with something left to give carries "Give" where its arrow stood,
-//     which opens its find sheet, a single thing too; its words open nothing; with everything sent its arrow is back
-//     and opens where the thing went, with "Take it back"; with nothing to send its arrow opens Edit piece;
-//   * one thing: its words, then "To a character" and "To the party stash", at once; "Edit the piece's words" last;
-//   * a count: a row a thing, the edit row, then "Send all" at the foot, the sheet's one accent, sending every row left;
-//   * a sent piece's sheet says where it went, with "Take it back" (no arrow), which runs the send's Undo once with a
-//     toast; refused, the error toast gives the reason;
-//   * a magic item goes under its plain name.
-//   * FX3-11 (#869; fx3-12, fx3-14; 77-E1, 77-I1): a hoard's rows end with the give icon until sent; a magic item's own
-//     piece carries Give for its thing, one send with its Treasure piece's.
+//   * fxl-1 (page 67, 67-2 A): a Treasure piece with something left to give carries "Give" where its arrow stood; its
+//     words open nothing; with everything sent its arrow is back; with nothing to send its arrow opens Edit piece;
+//   * #1672 (97-G28): either opens Treasure here, one list of every treasure at the place with what is left of each: a
+//     row's words open the item (#1543), its hand opens the one Give sheet; Send all to party stash is one send with one
+//     Undo; what went is listed under it, each with "Take it back" (no arrow), which runs the send's Undo once;
+//   * part of a stack leaves the rest; someone outside the party can be given it (#1732); a receiver past their limit is
+//     still given to, and the toast says so;
+//   * a magic item goes under its plain name; its own piece carries Give too (FX3-11, 77-I1).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -90,8 +88,16 @@ async function drawn(row: GroupPlace,turns: TurnClock | null) {
 
 /** A piece's row on the card, by the words it starts with. */
 const piece = (words: string): HTMLElement => [...document.querySelectorAll<HTMLElement>('.place-page__piece')].find((li) => li.textContent?.startsWith(words))!;
-const sheet = (): HTMLElement => screen.getByRole('dialog');
-/** A Treasure piece's Give (fxl-1), by the name its sheet heads with. */
+const sheet = (name: string | RegExp = 'Treasure here'): HTMLElement => screen.getByRole('dialog', { name });
+/** A row's hand on Treasure here, by the treasure's words. */
+const hand = (words: string): HTMLElement => within(sheet()).getByRole('button', { name: `Give ${words}` });
+/** Every treasure on the list, as its row names it. */
+const listed = (): (string | null)[] => [...sheet().querySelectorAll('.treasure-row__name')].map((n) => n.textContent);
+const toStash = async (name: string) => userEvent.click(within(sheet(name)).getByRole('button', { name: 'Send to party stash' }));
+const undo = async () => userEvent.click(screen.getByRole('button', { name: /Undo/ }));
+/** Everything in play, by name and count: what an Undo must put back. */
+const held = () => world.tables.inventory_lines.map((l) => [l.name, l.qty]);
+/** A Treasure piece's Give (fxl-1), by the piece's name. */
 const give = (name: string, words = name): HTMLElement => within(piece(words)).getByRole('button', { name: `${name}: give its things` });
 /** A sent Treasure piece's arrow (fxl-1): it opens where the thing went. */
 const sentArrow = (name: string, words = name): HTMLElement => within(piece(words)).getByRole('button', { name: `${name}: sent. Open it` });
@@ -106,14 +112,135 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('found treasure (sf-8)', () => {
-  // Purpose: a single thing's Give opens its find sheet: where it goes, then the edit row last.
-  it("a single thing's Give opens its sheet: To a character, To the party stash, the edit row last", async () => {
+  // Purpose (97-G28): any piece's Give opens every treasure at the place, in the pack's order, each with its count, its
+  // own hand and what it does; the edit row stands under them; Send all to party stash is the one accent.
+  it('lists all treasure here, each with Give, and one accent', async () => {
     await page();
     await userEvent.click(give('Bronze ring'));
-    const rows = within(sheet()).getAllByRole('button').map((b) => b.textContent);
-    expect(within(sheet()).getByRole('heading', { name: 'Bronze ring' })).toBeTruthy();
-    expect(rows.filter((t) => t && /To a character|To the party stash|Edit the piece's words/.test(t))).toEqual(['To a character', 'To the party stash', "Edit the piece's words"]);
-    expect(within(sheet()).queryByRole('button', { name: 'Send all' })).toBeNull();
+    expect(listed()).toEqual(['Bronze ring', '8 lamp oil', '2 moon opal', '999 iron nail']);
+    expect([...sheet().querySelectorAll('.treasure-row')].every((row) => row.querySelectorAll('button').length === 2)).toBe(true);
+    expect(sheet().querySelector('.treasure-row')?.textContent).toBe('Bronze ring – Its wearer is steadier against harm.');
+    expect(within(sheet()).getByRole('button', { name: "Edit the piece's words" })).toBeTruthy();
+    expect([...sheet().querySelectorAll('.button-primary, .stacked-button--primary')].map((b) => b.textContent)).toEqual(['Send all to party stash']);
+  });
+
+  // Purpose (#1543): a row's words open the item itself: its name and its words, and Give, which opens the Give sheet; ✕
+  // on either goes back to the list.
+  it('a row opens its item, which can be given from there', async () => {
+    await page();
+    await userEvent.click(give('Bronze ring'));
+    await userEvent.click(within(sheet()).getByRole('button', { name: /^Bronze ring/ }));
+    const item = sheet('Bronze ring');
+    expect(within(item).getByText('Its wearer is steadier against harm.')).toBeTruthy();
+    // No title: it would repeat what was tapped (Francis, 2026-12-22, #1745).
+    expect(within(item).queryByRole('heading')).toBeNull();
+    await userEvent.click(within(item).getByRole('button', { name: 'Give' }));
+    await userEvent.click(within(sheet('Give the bronze ring')).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(sheet('Bronze ring')).getByRole('button', { name: 'Close' }));
+    expect(listed()).toHaveLength(4);
+    expect(held()).toEqual([]);
+  });
+
+  // Purpose (#1659): part of a stack goes; the list and the next Give count what is left; the toast's Undo and the log's
+  // leave the same: nobody has it, and all eight are back.
+  it('gives part of a stack, and counts what is left', async () => {
+    const wren = world.addCharacter(campaign, 'Wren', {});
+    await page();
+    const start = held();
+    for (const way of ['toast', 'take back'] as const) {
+      await userEvent.click(give('Crate'));
+      await userEvent.click(hand('8 lamp oil'));
+      const box = within(sheet('Give 8 lamp oil')).getByLabelText('How many');
+      await userEvent.clear(box);
+      await userEvent.type(box, '5');
+      await userEvent.click(within(sheet('Give 5 lamp oil')).getByRole('radio', { name: 'Wren' }));
+      await userEvent.click(within(sheet('Give 5 lamp oil')).getByRole('button', { name: 'Give' }));
+      expect(await screen.findByText('Sent to Wren: 5 lamp oil.')).toBeTruthy();
+      expect(world.tables.inventory_lines.map((l) => [l.name, l.qty, l.actor_id])).toEqual([['Lamp oil', 5, wren]]);
+      await waitFor(() => expect(listed()).toContain('3 lamp oil'));
+      if (way === 'toast') await undo();
+      else {
+        await userEvent.click(within(sheet()).getByRole('button', { name: /^5 lamp oil/ }));
+        await userEvent.click(within(sheet('5 lamp oil')).getByRole('button', { name: 'Take it back' }));
+      }
+      await waitFor(() => expect(listed()).toContain('8 lamp oil'));
+      expect(held()).toEqual(start);
+      await userEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
+    }
+  });
+
+  // Purpose (#1732): treasure given to someone outside the party leaves the place and is in nobody's pack; the piece says
+  // only that nothing is left; the toast's Undo puts it back on the list.
+  it('gives a treasure to someone outside the party, with Undo', async () => {
+    await page();
+    await userEvent.click(give('Bronze ring'));
+    await userEvent.click(hand('bronze ring'));
+    await userEvent.click(within(sheet('Give the bronze ring')).getByRole('radio', { name: 'Someone else' }));
+    await userEvent.type(within(sheet('Give the bronze ring')).getByLabelText('Who or what gets it'), 'Old Marrow');
+    await userEvent.click(within(sheet('Give the bronze ring')).getByRole('button', { name: 'Give' }));
+    expect(await screen.findByText('Gave bronze ring away to Old Marrow.')).toBeTruthy();
+    await waitFor(() => expect(listed()).toEqual(['8 lamp oil', '2 moon opal', '999 iron nail']));
+    expect(held()).toEqual([]);
+    await waitFor(() => expect(within(piece('Bronze ring')).getByText('Nothing left here.')).toBeTruthy());
+    await undo();
+    await waitFor(() => expect(listed()).toHaveLength(4));
+    expect(within(piece('Bronze ring')).queryByText('Nothing left here.')).toBeNull();
+  });
+
+  // Purpose: a receiver past their limit is still given to, and the send's toast says so, as the Pack's own does; within
+  // the limit it says nothing.
+  it('gives past the receiver’s limit, with the warning in the toast', async () => {
+    const wren = world.addCharacter(campaign, 'Wren', {});
+    world.addCharacter(campaign, 'Ash', {});
+    Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'coin' } } });
+    world.tables.packs.push({ id: 'pack-fen', owner_user_id: gmId, campaign_id: null, name: 'Fen Rules', kind: 'setting', version: '1', format_version: 4, source: '', notes: '', extra_meta: {}, updated_at: '2026-10-18T12:00:00Z' });
+    world.tables.campaign_packs.push({ id: 'cp-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, priority: 2 });
+    const encumbrance = { mode: 'coin', coin: { maxLoadCoin: 1000, tiers: [{ label: 'Loaded', max: 1000, effect: 'Slower' }], overMax: 'Stuck' } };
+    world.tables.library_entries.push({ id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: { id: 'fen-rules', name: 'Fen rules', encumbrance } });
+    await page();
+    world.tables.inventory_lines.push({
+      id: 'line-anvil', campaign_id: campaign, actor_id: wren, location_id: null, library_entry_id: null, name: 'Small anvil', category: 'gear', weight_coin: 1100, slots: null, stack: 1, qty: 1,
+      container_line_id: null, equipped: false, how_got: 'found', cost: '', notes: '', item_data: {}, source_pack_id: null, source_entry_id: null, charges_left: null, charges_hidden: false, charges_used: 0,
+      spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, version: 1, created_at: '2026-10-23T10:00:00Z',
+    });
+    await userEvent.click(give('Bronze ring'));
+    for (const who of ['Ash', 'Wren'] as const) {
+      const [words, title] = who === 'Ash' ? ['2 moon opal', 'Give 2 moon opal'] : ['bronze ring', 'Give the bronze ring'];
+      await userEvent.click(hand(words));
+      await userEvent.click(within(sheet(title)).getByRole('radio', { name: who }));
+      await userEvent.click(within(sheet(title)).getByRole('button', { name: 'Give' }));
+      expect(await screen.findByText(`Sent to ${who}: ${words}.`)).toBeTruthy();
+      if (who === 'Ash') await new Promise((done) => setTimeout(done, 200));
+      else await waitFor(() => expect(document.querySelector('.toast__warning')?.textContent).toBe('Over the limit: 1,100 of 1,000.'));
+      expect(document.querySelectorAll('.toast__warning')).toHaveLength(who === 'Ash' ? 0 : 1);
+    }
+    expect(world.tables.inventory_lines.some((l) => l.name === 'Bronze ring' && l.actor_id === wren)).toBe(true);
+  });
+
+  // Purpose: Send all to party stash sends what is left of everything in one change: one toast, and its one Undo puts
+  // everything back, a part given before it staying given. With nothing left the list closes, and focus is on a piece's
+  // arrow, never lost on the page (the first piece's: every piece's Give turned to its arrow at once).
+  it('sends all that is left to the party stash as one change with one Undo', async () => {
+    world.addCharacter(campaign, 'Wren', {});
+    await page();
+    await userEvent.click(give('Crate'));
+    await userEvent.click(hand('2 moon opal'));
+    await userEvent.click(within(sheet('Give 2 moon opal')).getByRole('button', { name: 'Lower How many' }));
+    await userEvent.click(within(sheet('Give 1 moon opal')).getByRole('radio', { name: 'Wren' }));
+    await userEvent.click(within(sheet('Give 1 moon opal')).getByRole('button', { name: 'Give' }));
+    await waitFor(() => expect(listed()).toContain('1 moon opal'));
+    const before = held();
+    const sends = () => new Set(world.tables.events.filter((e) => e.type === 'find.give').map((e) => e.request_id)).size;
+    expect(sends()).toBe(1);
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Send all to party stash' }));
+    expect(await screen.findByText('Put in the party stash: bronze ring, 8 lamp oil, 1 moon opal, 999 iron nail.')).toBeTruthy();
+    expect(sends()).toBe(2);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement?.className).toContain('place-page__opens'));
+    expect(within(piece('Sea chest')).getByText('All sent: Wren, the party stash')).toBeTruthy();
+    await undo();
+    await waitFor(() => expect(give('Crate')).toBeTruthy());
+    expect(held()).toEqual(before);
   });
 
   // Purpose (fxl-1): a Treasure piece with a thing unsent carries Give (the Stacked button with the open palm, its
@@ -134,26 +261,31 @@ describe('found treasure (sf-8)', () => {
     expect(order).toEqual(['place-page__piece-words', 'button-secondary', 'place-page__eye']);
   });
 
-  // Purpose: a sent piece's sheet says where it went and offers "Take it back", with no arrow; a tap runs the send's
-  // Undo once with no toast (page 92 part 2, 92-7: the sheet shows the thing back), and the sheet offers where to send
-  // it again. The thing went under its plain name. The send keeps its toast.
-  // fxl-1: once sent the piece's arrow is back in Give's place and opens that sheet; taken back, Give is back.
+  // Purpose: what was sent is listed under the treasure left, with where it went; its sheet offers "Take it back", with no
+  // arrow; a tap runs the send's Undo once with no toast (page 92 part 2, 92-7: the list shows the thing back). The thing
+  // went under its plain name. The send keeps its toast.
+  // fxl-1: once sent the piece's arrow is back in Give's place and opens the list; taken back, Give is back.
   it('a sent piece says where it went; Take it back undoes the send once, with no toast', async () => {
     await page();
     await userEvent.click(give('Bronze ring'));
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
+    await userEvent.click(hand('bronze ring'));
+    await toStash('Give the bronze ring');
     await screen.findByText('Put in the party stash: bronze ring.');
     expect(world.tables.inventory_lines.map((l) => l.name)).toEqual(['Bronze ring']);
     await waitFor(() => expect(within(piece('Bronze ring')).getByText('In the party stash')).toBeTruthy());
     expect(within(piece('Bronze ring')).queryByRole('button', { name: 'Bronze ring: give its things' })).toBeNull();
 
+    // Still open over the piece, with focus on the hand that took the ring's place, never lost on the page.
+    expect(listed()).not.toContain('Bronze ring');
+    await waitFor(() => expect(document.activeElement).toBe(hand('8 lamp oil')));
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
     await userEvent.click(sentArrow('Bronze ring'));
-    expect(within(sheet()).getByText('In the party stash.')).toBeTruthy();
-    const back = within(sheet()).getByRole('button', { name: 'Take it back' });
+    await userEvent.click(within(sheet()).getByRole('button', { name: /^Bronze ring/ }));
+    expect(within(sheet('Bronze ring')).getByText('In the party stash.')).toBeTruthy();
+    const back = within(sheet('Bronze ring')).getByRole('button', { name: 'Take it back' });
     expect(back.querySelector('.list-row__chevron, svg[data-chevron]')).toBeNull();
-    expect(within(sheet()).queryByRole('button', { name: 'To the party stash' })).toBeNull();
     await userEvent.click(back);
-    await waitFor(() => expect(within(sheet()).getByRole('button', { name: 'To the party stash' })).toBeTruthy());
+    await waitFor(() => expect(listed()).toContain('Bronze ring'));
     expect(world.tables.inventory_lines).toHaveLength(0);
     expect(world.tables.events.filter((e) => e.reverts_event_id).length).toBeGreaterThan(0);
     expect(screen.queryByText('Taken back from the party stash: bronze ring.')).toBeNull();
@@ -169,7 +301,8 @@ describe('found treasure (sf-8)', () => {
     world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds = 1200;
     await page(TURNS);
     await userEvent.click(give('Bronze ring'));
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
+    await userEvent.click(hand('bronze ring'));
+    await toStash('Give the bronze ring');
     await screen.findByText('Put in the party stash: bronze ring.');
     await waitFor(() => expect(within(piece('Bronze ring')).getByText('In the party stash')).toBeTruthy());
     // The clock moves on two turns after the send: the line still names the turn it was sent in, read from the clock's
@@ -207,62 +340,40 @@ describe('found treasure (sf-8)', () => {
   it('Take it back refused: the error toast gives the reason, no pop-up', async () => {
     await page();
     await userEvent.click(give('Bronze ring'));
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
+    await userEvent.click(hand('bronze ring'));
+    await toStash('Give the bronze ring');
     await screen.findByText('Put in the party stash: bronze ring.');
     world.tables.inventory_lines = [];
     await waitFor(() => expect(within(piece('Bronze ring')).getByText('In the party stash')).toBeTruthy());
-    await userEvent.click(sentArrow('Bronze ring'));
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'Take it back' }));
+    await userEvent.click(within(sheet()).getByRole('button', { name: /^Bronze ring/ }));
+    await userEvent.click(within(sheet('Bronze ring')).getByRole('button', { name: 'Take it back' }));
     expect(await screen.findByText("That's changed since. Undo the later change first.")).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: "Can't take it back" })).toBeNull();
   });
 
-  // Purpose: a count's sheet lists a row a thing, then the edit row, then "Send all" at the foot, the sheet's one
-  // accent, which sends every row left.
-  it('a count: the rows, the edit row, then Send all at the foot, the one accent', async () => {
+  // Purpose: with everything sent, the list opened from the arrow has no treasure and no Send all (never a disabled
+  // button), only what was sent and the edit row.
+  it('with everything sent, the list has no Send all', async () => {
     await page();
     await userEvent.click(give('Crate'));
-    const all = within(sheet()).getByRole('button', { name: 'Send all' });
-    const edit = within(sheet()).getByRole('button', { name: "Edit the piece's words" });
-    expect(within(sheet()).getByText('Lamp oil ×8')).toBeTruthy();
-    expect(edit.compareDocumentPosition(all) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // One list: the edit row stands in the rows' own list, so no second rule (TR1; the local review of #120, finding 4).
-    expect(sheet().querySelectorAll('.row-list')).toHaveLength(1);
-    expect(edit.closest('.row-list')).toBe(within(sheet()).getByText('Lamp oil ×8').closest('.row-list'));
-    expect(all.closest('.dialog__actions')).not.toBeNull();
-    expect(sheet().querySelectorAll('.stacked-button--primary, .button-primary')).toHaveLength(1);
-    await userEvent.click(all);
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
-    await screen.findByText('Put in the party stash: 8 lamp oil.');
-    expect(world.tables.inventory_lines.map((l) => [l.name, l.qty])).toEqual([['Lamp oil', 8]]);
-    // Nothing left (a hoard of 0 left): the arrow is back, and it opens the sheet as it stands once sent.
+    await userEvent.click(within(sheet()).getByRole('button', { name: 'Send all to party stash' }));
     await waitFor(() => expect(sentArrow('Crate')).toBeTruthy());
     expect(within(piece('Crate')).queryByRole('button', { name: 'Crate: give its things' })).toBeNull();
     await userEvent.click(sentArrow('Crate'));
-    expect(within(sheet()).getByRole('heading', { name: 'Crate' })).toBeTruthy();
-    expect(within(sheet()).queryByRole('button', { name: 'Send all' })).toBeNull();
+    expect(listed()).toEqual([]);
+    expect(within(sheet()).queryByRole('button', { name: 'Send all to party stash' })).toBeNull();
+    expect(within(sheet()).getAllByText('In the party stash.')).toHaveLength(1);
+    expect(within(sheet()).getByRole('button', { name: "Edit the piece's words" })).toBeTruthy();
   });
 
-  // Purpose (fxl-1, ⚑ 4 A; fx3-14, 77-E1): a hoard partly sent keeps Give, and inside its sheet each thing's row ends
-  // with the give icon where its arrow stood, not a button of its own; once sent, that row keeps its arrow, and so does
-  // "Edit the piece's words"; a row of 999 reads "×999".
-  it('a hoard partly sent keeps Give, and its rows end with the give icon', async () => {
+  // Purpose (fxl-1, ⚑ 4 A): a hoard partly sent keeps Give, and its line counts the rows that went.
+  it('a hoard partly sent keeps Give', async () => {
     await page();
     await userEvent.click(give('Sea chest'));
-    const rows = () => within(sheet()).getAllByRole('button').filter((b) => /×/.test(b.textContent ?? ''));
-    expect(rows().map((b) => b.textContent)).toEqual(['Moon opal ×2', 'Iron nail ×999']);
-    for (const row of rows()) {
-      expect(row.querySelector('.list-row__chevron--icon svg')?.getAttribute('viewBox')).toBe('0 0 512 512');
-      expect(row.querySelector('.stacked-button')).toBeNull();
-    }
-    expect(within(sheet()).getByRole('button', { name: "Edit the piece's words" }).querySelector('.list-row__chevron')?.className).toBe('list-row__chevron');
-    expect(within(sheet()).queryByRole('button', { name: /give its things/ })).toBeNull();
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'Moon opal ×2' }));
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
-    await screen.findByText(/^Put in the party stash: 2 moon opal/);
+    await userEvent.click(hand('2 moon opal'));
+    await toStash('Give 2 moon opal');
+    await screen.findByText('Put in the party stash: 2 moon opal.');
     await waitFor(() => expect(within(piece('Sea chest')).getByText('1 of 2 sent')).toBeTruthy());
-    await waitFor(() => expect(within(sheet()).getByText('Moon opal ×2').closest('button')?.querySelector('.list-row__chevron')?.className).toBe('list-row__chevron'));
-    expect(within(sheet()).getByText('Iron nail ×999').closest('button')?.querySelector('.list-row__chevron--icon')).not.toBeNull();
     await userEvent.click(within(sheet()).getByRole('button', { name: /Close/ }));
     expect(give('Sea chest')).toBeTruthy();
     expect(piece('Sea chest').querySelector('.place-page__opens')).toBeNull();
@@ -284,17 +395,14 @@ describe('a piece that names a thing carries Give (FX3-11, #869; fx3-12; page 77
   const giveRing = () => give(LEAD);
 
   // Purpose (fx3-12, 77-I1): the magic item's own piece (the ring's truth, led by its real name) carries Give where its
-  // arrow stood, as a Treasure piece does; it opens the find's Give flow for that thing, headed by the real name, the
-  // edit row last; To the party stash sends it, the toast with Undo. Both the ring's pieces then show the arrow, as the
-  // send is one row; the toast's Undo brings Give back on both.
+  // arrow stood, as a Treasure piece does; it opens the same list. Both the ring's pieces then show the arrow, as the send
+  // is one row; the toast's Undo brings Give back on both.
   it("the magic item's piece gives its thing, one send with the Treasure piece's", async () => {
     await page();
     expect(giveRing().textContent).toBe('Give');
     await userEvent.click(giveRing());
-    expect(within(sheet()).getByRole('heading', { name: 'Ring of the Drowned Bell' })).toBeTruthy();
-    const rows = within(sheet()).getAllByRole('button').map((b) => b.textContent);
-    expect(rows.filter((t) => t && /To a character|To the party stash|Edit the piece's words/.test(t))).toEqual(['To a character', 'To the party stash', "Edit the piece's words"]);
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'To the party stash' }));
+    await userEvent.click(hand('bronze ring'));
+    await toStash('Give the bronze ring');
     await screen.findByText(/^Put in the party stash: bronze ring\./);
     expect(world.tables.inventory_lines.map((l) => [l.name, l.qty])).toEqual([['Bronze ring', 1]]);
     await waitFor(() => expect(sentArrow(LEAD)).toBeTruthy());
@@ -308,30 +416,21 @@ describe('a piece that names a thing carries Give (FX3-11, #869; fx3-12; page 77
 
 describe('Give opens in the middle (FX3-3, #813; fx3-7; 77-E1)', () => {
   /** The pop-up open now is the centred card (`.dialog--centred`, 440 to 720 px from 700 px), never the Side panel. */
-  const centred = () => {
-    expect(sheet().className).toContain('dialog--centred');
-    expect(sheet().className).not.toContain('dialog--side');
+  const centred = (name?: string) => {
+    expect(sheet(name).className).toContain('dialog--centred');
+    expect(sheet(name).className).not.toContain('dialog--side');
     expect(document.querySelector('.dialog__backdrop--side')).toBeNull();
   };
 
-  // Purpose (fx3-7; 77-E1): on a tablet and the PC, Give and each of its steps (the find's rows, Send, Send to) open
-  // as the centred card, as every other pop-up does, never as a panel fixed at the right edge (F-018).
-  it('Give and its steps open as the centred card on a tablet', async () => {
+  // Purpose (fx3-7; 77-E1): on a tablet and the PC, Treasure here, an item's sheet and the Give sheet open as the centred
+  // card, as every other pop-up does, never as a panel fixed at the right edge (F-018).
+  it('Treasure here and the sheets over it open as the centred card on a tablet', async () => {
     await page();
     await userEvent.click(give('Crate'));
     centred();
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'Send all' }));
-    expect(within(sheet()).getByRole('button', { name: 'To a character' })).toBeTruthy();
-    centred();
-    await userEvent.click(within(sheet()).getByRole('button', { name: 'To a character' }));
-    expect(await screen.findByRole('dialog', { name: 'Send to' })).toBeTruthy();
-    centred();
-  });
-
-  // Purpose (fx3-7): a single thing's find sheet opens as the centred card too.
-  it("a single thing's sheet opens as the centred card on a tablet", async () => {
-    await page();
-    await userEvent.click(give('Bronze ring'));
-    centred();
+    await userEvent.click(within(sheet()).getByRole('button', { name: /^Bronze ring/ }));
+    centred('Bronze ring');
+    await userEvent.click(within(sheet('Bronze ring')).getByRole('button', { name: 'Give' }));
+    centred('Give the bronze ring');
   });
 });

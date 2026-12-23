@@ -10,12 +10,16 @@ import { createContext, type ReactNode } from 'react';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import { noticeKey, type NoticeRef, type PlayerMarks, type SendPlace } from '../modules/expedition/playerMarks.ts';
 import { callHeading, type CallSend } from '../modules/library/callCards.ts';
+import type { SendGiver } from '../modules/library/sentHooks.ts';
 
-/** What was told to the player: the words, what it pays (empty for none), and where and when it was given. */
+/**
+ * What was told to the player: the words, what it pays (empty for none), and its origin, a line each: who gave it, then
+ * where and when.
+ */
 export interface ToldWords {
   words: string;
   pays: string;
-  origin: string | null;
+  origin: readonly string[];
 }
 
 /** One notice: a hook or a rumour with its words, or a level with the pop-up its tap opens. */
@@ -41,11 +45,19 @@ export interface PlayersNoticesView {
 /** The player's notices round the Scene; null where the Scene shows none (the GM's own, the GM's own character's). */
 export const PlayersNoticesContext = createContext<PlayersNoticesView | null>(null);
 
-/** "The harbour office, Day 1": where the reader may know it, and the day. */
-function originOf(place: SendPlace | undefined, units: TimeUnits): string | null {
-  if (!place) return null;
-  const day = `Day ${readClock(place.clockSeconds, units).day}`;
-  return place.placeName ? `${place.placeName}, ${day}` : day;
+/**
+ * "Mother Tallow, harbour clerk" (#1906; none for a rumour, an older send, or a giver the pack keeps for the GM), then
+ * "The harbour office, Day 1": the place where the reader may know it, and the day. Two lines, where the frame has one
+ * with middle dots: with commas alone the name, the role and the place run together (docs/06, words rule 11).
+ */
+function originOf(giver: SendGiver | undefined, place: SendPlace | undefined, units: TimeUnits): string[] {
+  const lines: string[] = [];
+  if (giver) lines.push(giver.role ? `${giver.name}, ${giver.role}` : giver.name);
+  if (place) {
+    const day = `Day ${readClock(place.clockSeconds, units).day}`;
+    lines.push(place.placeName ? `${place.placeName}, ${day}` : day);
+  }
+  return lines;
 }
 
 /** The sends a player may read, and those they gave "Got it" before the marks came. */
@@ -64,6 +76,7 @@ export function noticesOf({
   playerId,
   marks,
   places,
+  givers,
   level,
   units,
   tapped,
@@ -72,6 +85,7 @@ export function noticesOf({
   playerId: string;
   marks: PlayerMarks | null;
   places: ReadonlyMap<string, SendPlace> | null;
+  givers: ReadonlyMap<string, SendGiver> | null;
   level: LevelTile | null;
   units: TimeUnits;
   tapped: ReadonlyMap<string, boolean>;
@@ -85,7 +99,7 @@ export function noticesOf({
         kind: s.kind,
         title: callHeading(s),
         // A rumour never pays (p7-5).
-        told: { words: s.body, pays: s.kind === 'hook' ? s.pays.trim() : '', origin: originOf(places?.get(s.id), units) },
+        told: { words: s.body, pays: s.kind === 'hook' ? s.pays.trim() : '', origin: originOf(givers?.get(s.id), places?.get(s.id), units) },
       }),
     );
   const all: PlayersNotice[] = level ? [...told, { ref: { kind: 'level', about: level.about }, kind: 'level', title: level.title, open: level.open }] : told;

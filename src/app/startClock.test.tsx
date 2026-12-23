@@ -3,8 +3,8 @@
 // would, against the stand-in database. Invented rules only.
 //   Where? (DG1): a typed place goes with Start expedition; the GM's strip says where it started, the log line too,
 //   and players never get it. Between expeditions it's a recent place to pick, which picks the mode it started in.
-//   Encounter check (DG3; Check now until B12; the band's icon button since S2, the hour track gone since S7): the wandering check goes on the card with Hit /
-//   Miss, logged as checking now; the schedule carries on. With no wandering check at all, a pop-up says why.
+//   Encounter check (DG3; the Encounter tile's sheet since #1678): a row of its table is logged as checking now; the
+//   schedule carries on. Opening the sheet records nothing. With no wandering check at all, the sheet says so.
 //   The Compact time strip (DG2): on Players during an expedition, the mode and step and Next turn, which moves the
 //   clock (a toast with Undo); what came due waits on the same card, one tap away on Scene. None between expeditions.
 //   Travelling in darkness (S2-7) is a switch in ⋯ in day modes, kept with the campaign, with Undo; "Sunset around
@@ -15,8 +15,8 @@
 //   shows it (d5-20), the Player tab's notices no longer either.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
-import { closePopUp, notWaiting, openDue, waitingTitles } from '../testing/openWaiting.ts';
-import { encounterTile, nextStep } from '../testing/nextStep.ts';
+import { notWaiting, openDue } from '../testing/openWaiting.ts';
+import { encounterSheet, nextStep } from '../testing/nextStep.ts';
 import { pickListedPlace, typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,9 +64,10 @@ function table() {
 
 /**
  * Invented setting rules: a creeping turn mode whose wandering check falls every 2 turns, a roaming day mode, a
- * sunset 15 minutes into the day, rushlights, and marsh folk who see in the dark.
+ * sunset 15 minutes into the day, rushlights, and marsh folk who see in the dark. With a table's id, the wandering
+ * check rolls that table.
  */
-function withSetting(campaign: string, gm: string) {
+function withSetting(campaign: string, gm: string, tableId?: string) {
   world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 4, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
   const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
@@ -79,12 +80,13 @@ function withSetting(campaign: string, gm: string) {
           name: 'Creeping',
           step: { value: 1, unit: 'turn' },
           procedure: [{ id: 'wander', name: 'Wandering things', icon: 'monster', kind: 'check', checkId: 'wander' }],
-          checks: [{ id: 'wander', name: 'Wandering things', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] } }],
+          checks: [{ id: 'wander', name: 'Wandering things', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] }, ...(tableId ? { onHit: { tableId } } : {}) }],
         },
         { id: 'roam', name: 'Roaming', step: { value: 1, unit: 'day' }, procedure: [], checks: [] },
       ],
     },
   });
+  if (tableId) entry('table', tableId, 'Shallow things', { die: 'd6', rows: [{ min: 1, max: 6, result: 'Reed wraith' }] });
   entry('lightType', 'rushlight', 'Rushlight', { duration: 6, unit: 'turn', consumed: true });
   entry('race', 'marsh-folk', 'Marsh folk', { vision: 'sees in the dark 30 ft' });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
@@ -177,19 +179,14 @@ describe('Where? (DG1)', () => {
 });
 
 describe('Encounter check (DG3; Check now until B12)', () => {
-  it('from the Encounter tile, the wandering check goes on the card; Miss is logged as checking now; the schedule carries on', async () => {
+  it("a row of the Encounter tile's table is logged as checking now; the schedule carries on", async () => {
     const { gm, campaign } = table();
-    withSetting(campaign, gm);
+    withSetting(campaign, gm, 'shallows');
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(await encounterTile());
-    // The card's lines are items of Notices on the place page (notices-for-the-gm), each opened to be read.
-    const due = await waitFor(() => openDue(user, 'Wandering things, now'));
-    await user.click(due.getByRole('button', { name: 'Miss, Wandering things, now' }));
-    expect(await screen.findByText(/^Wandering things, now: a miss/)).toBeTruthy();
-    await closePopUp(user);
-    expect(world.tables.check_results).toMatchObject([{ check_key: 'now:check:mode:wander', outcome: 'miss' }]);
+    await user.click((await encounterSheet()).getByRole('radio', { name: /Reed wraith/ }));
+    await waitFor(() => expect(world.tables.check_results).toMatchObject([{ check_key: 'now:check:mode:wander', outcome: 'hit' }]));
     expect(world.tables.events.find((e) => e.target_table === 'check_results')?.type).toBe('check.now');
     // The regular check still falls due at the end of turn 2.
     await user.click(await nextStep());
@@ -201,57 +198,37 @@ describe('Encounter check (DG3; Check now until B12)', () => {
   });
 
   // Purpose (S7, S18; page 16 draws no pips): the GM's Scene has no hour track, so no check marker on it; the GM's
-  // Encounter check is the page's Encounter tile (#1669), not a button on the band, and it puts the check on the card.
+  // Encounter check is the page's Encounter tile (#1669), not a button on the band, and it opens its sheet (#1678).
   it("the GM's Encounter check is the Encounter tile, with no hour track and no marker on one", async () => {
     const { gm, campaign } = table();
-    withSetting(campaign, gm);
+    withSetting(campaign, gm, 'shallows');
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
     expect(strip().queryByRole('button', { name: 'Encounter check' })).toBeNull();
-    await user.click(await encounterTile());
-    expect((await waitFor(() => openDue(user, 'Wandering things, now'))).getByRole('button', { name: 'Hit, Wandering things, now' })).toBeTruthy();
+    expect((await encounterSheet()).getByText(/1 in 6, every 2 turns\./)).toBeTruthy();
   });
 
-  // M5 gate fix (gate item 4): each tap added the check again (×2, ×3), with no toast, so Undo did nothing. Since the
-  // Encounter tile (#1669) the first tap puts the check on the card, so one is due; the second opens it.
-  it('tapping Encounter twice leaves one wandering check on the card, not ×2: the second tap opens it', async () => {
+  // M5 gate fix (gate item 4): each tap added the check again (×2, ×3). Since #1678 a tap only opens the sheet: opened
+  // and closed twice, it leaves no check waiting and nothing recorded.
+  it('opening the Encounter tile twice leaves no check on the card', async () => {
     const { gm, campaign } = table();
-    withSetting(campaign, gm);
+    withSetting(campaign, gm, 'shallows');
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(await encounterTile());
-    expect(await screen.findByText('Wandering check on the card')).toBeTruthy();
-    await user.click(await encounterTile());
-    await waitFor(() => expect(waitingTitles()).toEqual(['Wandering things, now']));
-    const due = await openDue(user, 'Wandering things, now');
-    expect(screen.getAllByRole('button', { name: 'Hit, Wandering things, now' })).toHaveLength(1);
-    expect(due.queryByText(/×\s*2/)).toBeNull();
-  });
-
-  it("Encounter check's toast Undo takes the check off the card", async () => {
-    const { gm, campaign } = table();
-    withSetting(campaign, gm);
-    const user = await openGm(gm);
-    await startExpedition(user);
-    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(await encounterTile());
-    await user.click(within((await screen.findByText('Wandering check on the card')).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Hit, Wandering things, now' })).toBeNull());
-    // Nothing was logged: Encounter check's line is logged only when Hit or Miss is tapped.
+    for (let i = 0; i < 2; i++) await user.click((await encounterSheet()).getByRole('button', { name: 'Close' }));
+    expect(await notWaiting(user, /^Wandering things/)).toBe(true);
     expect(world.tables.check_results).toEqual([]);
   });
 
-  it('with no wandering check at all, a pop-up says why (never a button that does nothing)', async () => {
+  it('with no wandering check at all, the sheet says that there is no table (never a button that does nothing)', async () => {
     const { gm } = table();
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-    await user.click(await encounterTile());
-    const dialog = within(await screen.findByRole('dialog', { name: 'Encounter check' }));
-    expect(dialog.getByText(/This mode has no wandering check/)).toBeTruthy();
+    expect((await encounterSheet()).getByText('No encounter table here.')).toBeTruthy();
     expect(card()).toBeNull();
   });
 });

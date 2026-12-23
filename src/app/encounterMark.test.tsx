@@ -161,17 +161,21 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
     expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
   });
 
-  // Purpose: the Encounter tile's check, answered with a miss, leaves no "Encounter check, nothing due" line on the
-  // Scene: the miss's own toast says what came of it.
-  it("after the Encounter tile's check and a miss, no 'Encounter check, nothing due' line", async () => {
+  // Purpose: a check that came due, answered with a miss, leaves no "Encounter check, nothing due" line on the Scene: the
+  // miss's own toast says what came of it.
+  it("after a due check and a miss, no 'Encounter check, nothing due' line", async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm);
     await startExpedition(user);
-    await user.click(await encounterTile());
-    const due = await openDue(user, 'Wandering things, now');
-    await user.click(due.getByRole('button', { name: 'Miss, Wandering things, now' }));
-    await waitFor(() => expect(toastTexts().some((t) => t.startsWith('Wandering things, now: a miss'))).toBe(true));
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
+    await user.click(await nextStep());
+    await screen.findByRole('heading', { name: 'Creeping, turn 2' });
+    await user.click(await nextStep());
+    await screen.findByRole('heading', { name: 'Creeping, turn 3' });
+    const due = await openDue(user, 'Wandering things');
+    await user.click(due.getByRole('button', { name: /^Miss, Wandering things/ }));
+    await waitFor(() => expect(toastTexts().some((t) => /^Wandering things.*: a miss/.test(t))).toBe(true));
     expect(screen.queryByText('Encounter check, nothing due')).toBeNull();
     expect(screen.queryByText(/, nothing due$/)).toBeNull();
   });

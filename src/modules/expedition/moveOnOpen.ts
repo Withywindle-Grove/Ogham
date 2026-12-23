@@ -33,7 +33,7 @@ export async function loadMoveOnChecked(db: Db, campaignId: string, expeditionId
   ]);
   if (!fresh) return null;
   const packId = String(fresh.herePlace.data.pack_id);
-  const statesOf = (rows: readonly Record<string, unknown>[]) => wayStatesOf(rows.filter((w) => w.pack_id === packId));
+  const statesOf = (rows: readonly Record<string, unknown>[]) => wayStatesOf(rows.filter((w) => w.pack_id === packId), []);
   const same = guess !== null && sliceStart !== null && !freshStates.error && startKey(fresh) === startKey(sliceStart) && sameStates(statesOf(freshStates.data ?? []), statesOf(from.wayStates));
   return same ? guess : loadMoveOn(db, campaignId, expeditionId);
 }
