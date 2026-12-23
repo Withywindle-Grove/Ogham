@@ -536,7 +536,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const inDungeon = dungeon !== null && !between && inTheDark;
   const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables, ...(inDungeon ? { label: meetWords(meetables) } : {}) });
   // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
-  const bigHere = useBigMapHere(db, campaign.id, place, inDungeon && !!row && !!expeditionId);
+  const bigHere = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId);
   const [bigOpen, setBigOpen] = useState(false);
   const [mapEyeSlot, setMapEyeSlot] = useState<HTMLElement | null>(null);
 

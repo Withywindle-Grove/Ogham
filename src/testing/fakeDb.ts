@@ -22,6 +22,7 @@ import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWords, shownBookRows } from './fakeDb/bookRowShows.ts';
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
+import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
@@ -116,6 +117,8 @@ export interface FakeWorld {
     | 'turn_states'
     | 'way_reveals'
     | 'door_states'
+    | 'level_door_ties'
+    | 'group_sights'
     | 'encounter_answers'
     | 'character_lights'
     | 'weather_rolls'
@@ -306,6 +309,9 @@ export function createFakeDb(): FakeWorld {
     turn_states: [],
     way_reveals: [],
     door_states: [],
+    // M11 (…_m11_1791_dungeon_doors.sql): which door is which way, and what each group saw (the GM's alone).
+    level_door_ties: [],
+    group_sights: [],
     // An encounter's answers (the encounter loop, EN2): one record a step answered in a run, the GM's alone.
     encounter_answers: [],
     // Lights (M5 step 7): one row per character, made by the database with it (here, when first read).
@@ -430,11 +436,17 @@ export function createFakeDb(): FakeWorld {
   // see on a grid (a move undone, a reveal hidden or undone, a grid replaced or undone) holds the grid's players' copy
   // back (visibility `gm`), unlogged. Every write of those rows passes through the log, so it is watched here.
   // mirrors: private.hide_players_copy from 20261218110000_ho2_dm_copy_per_group.sql
+  const hold = (asset: unknown) => {
+    const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
+    if (copyRow) copyRow.visibility = 'gm';
+  };
+  /** private.hide_level_copies: a level's painted copies held back, one group's or (null) every group's. */
+  const holdLevelCopies = (gridId: unknown, group: number | null) => {
+    const level = tables.level_grids.find((g) => g.id === gridId);
+    if (level?.view_asset_id) hold(level.view_asset_id);
+    for (const v of tables.level_grid_views) if (v.grid_id === gridId && !v.undone && v.asset_id && (group === null || Number(v.group_number) === group)) hold(v.asset_id);
+  };
   const holdCopyOnTakeBack = (table: string, before: Row, after: Row) => {
-    const hold = (asset: unknown) => {
-      const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
-      if (copyRow) copyRow.visibility = 'gm';
-    };
     // A copy untied from its grid, or from its group (HO-2: a later tie, or the tie undone), is held back too.
     if (table === 'level_grids' && before.view_asset_id && before.view_asset_id !== after.view_asset_id) hold(before.view_asset_id);
     if (table === 'level_grid_views' && before.asset_id && (before.asset_id !== after.asset_id || (after.undone === true && before.undone !== true))) hold(before.asset_id);
@@ -447,12 +459,12 @@ export function createFakeDb(): FakeWorld {
           : table === 'level_grids' && (flipped('undone') || flipped('replaced'))
             ? after.id
             : null;
+    // M11 (private.hide_copies_of_way): a way hidden again may have its door in a painted copy.
+    if (table === 'way_reveals' && before.shown === true && before.undone !== true && (after.undone === true || after.shown !== true))
+      for (const t of tables.level_door_ties) if (t.campaign_id === after.campaign_id && t.pack_id === after.pack_id && (t.ties as Row[]).some((tie) => tie.route === after.route_entry_id)) holdLevelCopies(t.grid_id, null);
     if (gridId === null || gridId === undefined) return;
-    const level = tables.level_grids.find((g) => g.id === gridId);
-    if (level?.view_asset_id) hold(level.view_asset_id);
     // HO-2: each group's copy of the grid; a move's own group's only.
-    const group = table === 'grid_moves' ? Number(after.group_number) : null;
-    for (const v of tables.level_grid_views) if (v.grid_id === gridId && !v.undone && v.asset_id && (group === null || Number(v.group_number) === group)) hold(v.asset_id);
+    holdLevelCopies(gridId, table === 'grid_moves' ? Number(after.group_number) : null);
   };
   const log: EventLog = (table, before, after, tag, reverting) => {
     if (before && after) holdCopyOnTakeBack(table, before, after);
@@ -597,6 +609,7 @@ export function createFakeDb(): FakeWorld {
             table === 'turn_states' ||
             table === 'way_reveals' ||
             table === 'door_states' ||
+            table === 'group_sights' ||
             // Like the database (EN2, enc-21): the reaction's line is the GM's alone; surprise, distance and initiative are everyone's.
             (table === 'encounter_answers' && row.kind === 'reaction') ||
             // Like the database (M5b step 1): Lost lines are the GM's (players read the state itself). So is a change
@@ -985,7 +998,7 @@ export function createFakeDb(): FakeWorld {
     // while it's as the action left it. A request sent or asked too (private.made_tables reads public.undoable_tables,
     // where …_m5_requests.sql puts requests; FX3-15, #940).
     const madeRows = lists.makings.includes(String(picked.type))
-      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
+      ? changes.filter((e) => !e.before && e.after && ['sessions', 'expeditions', 'expedition_places', 'places', 'place_notes', 'group_places', 'place_moves', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'knowledge_shares', 'reminders', 'check_results', 'weather_rolls', 'character_statuses', 'table_pins', 'table_reads', 'waiting_encounters', 'check_dismissals', 'way_states', 'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights', 'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'encounter_answers', 'messages', 'sheet_changes', 'travel_groups', 'group_lost', 'camps', 'camp_entries', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'shop_stock', 'requests', 'party_xp_lines', 'xp_shares', 'given_levels', 'trainings', 'mentors', 'level_ups'].includes(String(e.target_table)))
       : [];
     for (const change of madeRows) {
       const row = rowOf(change);
@@ -2124,7 +2137,18 @@ export function createFakeDb(): FakeWorld {
     }
     return [...keys.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   };
-  // Like private.add_grid_move (DM-C): a move on a live grid of the campaign, by the GM.
+  // A dungeon's doors (M11, #1791): what the functions below share.
+  const doorsOfLevels = dungeonDoors<Tag>(tables, {
+    me,
+    isGm: isGmOf,
+    newId: () => newId('door'),
+    madeBefore: (tag) => madeBy('door_states', tag)?.target_id,
+    repeated,
+    change: (row, patch, tag) => changeRow('door_states', row, patch, tag),
+    log: (table, row, tag) => log(table, null, row, tag),
+    holdCopies: (grid) => holdLevelCopies(grid, null),
+  });
+  // Like private.add_grid_move (DM-C; M11): a move on a live grid of the campaign, by the GM, and what comes into sight.
   const gridMove = (args: Row, kind: 'step' | 'place', path: unknown, tag: Tag): Result => {
     const made = madeBy('grid_moves', tag);
     if (made) return copy(tables.grid_moves.find((m) => m.id === made.target_id));
@@ -2146,7 +2170,8 @@ export function createFakeDb(): FakeWorld {
     };
     tables.grid_moves.push(row);
     log('grid_moves', null, structuredClone(row), tag);
-    return copy(row);
+    const unkept = isPlainObject(args.sight) ? doorsOfLevels.keepSight(level, Number(args.party_group), args.sight, tag) : null;
+    return unkept ? { data: null, error: unkept } : copy(row);
   };
   const groupRpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     choose_party_group: (args, tag) => {
@@ -4744,21 +4769,22 @@ export function createFakeDb(): FakeWorld {
     // clock's seconds and every square it cleared (the path's own included).
     step_party: (args, tag) => gridMove(args, 'step', args.path, tag),
     place_party: (args, tag) => gridMove(args, 'place', [[args.x, args.y]], tag),
-    // Like public.reveal_grid (DM-C): a room's outline or, with no squares, the whole level, shown to every player.
+    // Like public.reveal_grid (DM-C; M11): squares, always given, shown to every player, with the doors on them.
     reveal_grid: ({ grid, label, squares }, tag) => {
       const made = madeBy('grid_reveals', tag);
       if (made) return copy(tables.grid_reveals.find((r) => r.id === made.target_id));
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
       if (level.replaced || level.undone) return raised('That map has changed since.');
-      const outline = squares === undefined || squares === null ? null : gridSquares(squares, level);
-      if (outline === undefined || (outline !== null && outline.length === 0)) return raised("Those squares aren't on this map.");
-      const key = outline === null ? null : JSON.stringify(outline);
-      if (tables.grid_reveals.some((r) => r.grid_id === level.id && !r.hidden && !r.undone && (r.squares === null ? null : JSON.stringify(r.squares)) === key)) return raised(outline === null ? 'That level is shown already.' : 'That room is shown already.');
+      const outline = gridSquares(squares, level);
+      if (!outline || outline.length === 0) return raised("Those squares aren't on this map.");
+      if (tables.grid_reveals.some((r) => r.grid_id === level.id && !r.hidden && !r.undone && JSON.stringify(r.squares) === JSON.stringify(outline))) return raised('That room is shown already.');
       const words = typeof label === 'string' ? label.trim().slice(0, 200) : '';
       const row: Row = { id: newId('grid-reveal'), campaign_id: level.campaign_id, grid_id: level.id, label: words || null, squares: outline, hidden: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
       tables.grid_reveals.push(row);
       log('grid_reveals', null, structuredClone(row), tag);
+      const on = new Set(outline.map(([x, y]) => `${x},${y}`));
+      doorsOfLevels.keepSight(level, null, { doors: ((level.doors as Row[]) ?? []).flatMap((d, i) => ((d.squares as [number, number][]).some(([x, y]) => on.has(`${x},${y}`)) ? [i] : [])) }, tag);
       return copy(row);
     },
     // Like public.hide_grid_reveal (DM-C): a reveal hidden again, the GM's.
@@ -4786,14 +4812,14 @@ export function createFakeDb(): FakeWorld {
       if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
       const groups = gridReadersGroups(level.campaign_id, party_group);
       const reveals = liveReveals(level.id);
-      const whole = reveals.some((r) => r.squares === null);
       const seen = new Map<string, [number, number]>();
       const lists = [
         ...tables.grid_moves.filter((m) => m.grid_id === level.id && !m.undone && groups.includes(Number(m.group_number))).map((m) => m.explored),
         ...reveals.filter((r) => r.squares !== null).map((r) => r.squares),
       ];
       for (const list of lists) for (const s of (list as [number, number][]) ?? []) seen.set(`${s[0]},${s[1]}`, [s[0], s[1]]);
-      const touches = (piece: Row) => whole || ((piece.squares as [number, number][]) ?? []).some((s) => seen.has(`${s[0]},${s[1]}`));
+      // M11: no hidden door, and no painted copy while the GM's device has not looked at the level's hidden ways.
+      const { held, ...drawn } = doorsOfLevels.forPlayers(level, groups, new Set(seen.keys()));
       const newest = new Map<number, Row>();
       for (const m of tables.grid_moves.filter((m) => m.campaign_id === level.campaign_id && !m.undone && groups.includes(Number(m.group_number))).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))))
         newest.set(Number(m.group_number), m);
@@ -4802,7 +4828,8 @@ export function createFakeDb(): FakeWorld {
         .filter((v) => v.grid_id === level.id && !v.undone && groups.includes(Number(v.group_number)))
         .flatMap((v) => {
           const asset = tables.assets.find((a) => a.id === v.asset_id);
-          return asset ? [{ group: Number(v.group_number), view: asset.visibility !== 'gm' ? String(asset.id) : null, held: asset.visibility === 'gm' }] : [];
+          const back = held || asset?.visibility === 'gm';
+          return asset ? [{ group: Number(v.group_number), view: back ? null : String(asset.id), held: back }] : [];
         })
         .sort((a, b) => a.group - b.group);
       const shownCopy = views[0]?.view ?? null;
@@ -4817,10 +4844,8 @@ export function createFakeDb(): FakeWorld {
         view: shownCopy,
         held: views[0]?.held ?? false,
         views,
-        whole,
-        squares: whole ? [] : [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
-        walls: ((level.walls as Row[]) ?? []).filter(touches).map((w) => ({ line: w.line, squares: w.squares })),
-        doors: ((level.doors as Row[]) ?? []).filter((d) => d.secret !== true && touches(d)).map((d) => ({ line: d.line, squares: d.squares, closed: d.closed ?? true })),
+        squares: [...seen.values()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
+        ...drawn,
         markers: [...newest.values()].filter((m) => m.grid_id === level.id).sort((a, b) => Number(a.group_number) - Number(b.group_number)).map((m) => ({ group: m.group_number, col: m.at_col, row: m.at_row })),
       };
       return { data, error: null };
@@ -4878,8 +4903,8 @@ export function createFakeDb(): FakeWorld {
       log('turn_states', null, structuredClone(row), tag);
       return copy(row);
     },
-    // Like public.reveal_way (DT-A): the GM shows a `hidden` route to the players, or hides it again (`shown`).
-    reveal_way: ({ campaign, pack, route, label, shown }, tag) => {
+    // Like public.reveal_way (DT-A; M11): the GM shows a route the pack hides to the players, or hides it again (`shown`).
+    reveal_way: ({ campaign, pack, route, label, shown, sights }, tag) => {
       const made = madeBy('way_reveals', tag);
       if (made) return copy(tables.way_reveals.find((w) => w.id === made.target_id));
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
@@ -4887,45 +4912,23 @@ export function createFakeDb(): FakeWorld {
       const said = typeof route === 'string' ? route.trim() : '';
       const whole = said && said.length <= 200 ? routeWholeOf(String(pack), said) : null;
       if (!whole) return plain("That isn't a way of this adventure.");
-      if (whole.hidden !== true) return raised("That way isn't hidden.");
+      if (!doorsOfLevels.wayHidden(pack, said)) return raised("That way isn't hidden.");
       const showing = shown !== false;
       const named = typeof label === 'string' && label.trim() ? label.trim().slice(0, 200) : null;
       const standing = tables.way_reveals.find((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && !w.undone);
       if ((standing?.shown ?? false) === showing) return standing && repeated(tag, standing.id) ? copy(standing) : raised(showing ? 'That way is shown already.' : 'That way is hidden already.');
-      if (standing) {
-        changeRow('way_reveals', standing, { shown: showing, ...(named ? { label: named } : {}) }, tag);
-        return copy(standing);
+      let row = standing;
+      if (row) changeRow('way_reveals', row, { shown: showing, ...(named ? { label: named } : {}) }, tag);
+      else {
+        row = { id: newId('way-reveal'), campaign_id: campaign, pack_id: pack, route_entry_id: said, label: named, shown: true, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        tables.way_reveals.push(row);
+        log('way_reveals', null, structuredClone(row), tag);
       }
-      const row: Row = { id: newId('way-reveal'), campaign_id: campaign, pack_id: pack, route_entry_id: said, label: named, shown: true, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
-      tables.way_reveals.push(row);
-      log('way_reveals', null, structuredClone(row), tag);
-      return copy(row);
+      const unkept = doorsOfLevels.keepSights(campaign, sights, tag);
+      return unkept ? { data: null, error: unkept } : copy(row);
     },
-    // Like public.set_door_state (DT-A): the GM sets a door's state; with none recorded, it is as the pack has it.
-    set_door_state: ({ campaign, pack, route, state, label }, tag) => {
-      const made = madeBy('door_states', tag);
-      if (made) return copy(tables.door_states.find((d) => d.id === made.target_id));
-      if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
-      if (!tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === pack)) return plain("That adventure isn't in this campaign.");
-      const to = typeof state === 'string' ? state.trim() : '';
-      if (!['stuck', 'locked', 'open', 'spiked'].includes(to)) return raised('A door is stuck, locked, open or spiked.');
-      const said = typeof route === 'string' ? route.trim() : '';
-      const whole = said && said.length <= 200 ? routeWholeOf(String(pack), said) : null;
-      if (!whole) return plain("That isn't a way of this adventure.");
-      if (whole.type !== 'door' && whole.type !== 'secret') return raised("That way isn't a door.");
-      const named = typeof label === 'string' && label.trim() ? label.trim().slice(0, 200) : null;
-      const standing = tables.door_states.find((d) => d.campaign_id === campaign && d.pack_id === pack && d.route_entry_id === said && !d.undone);
-      const was = standing?.state ?? (isPlainObject(whole.locked) ? 'locked' : 'stuck');
-      if (was === to) return standing && repeated(tag, standing.id) ? copy(standing) : raised(`The door is ${to} already.`);
-      if (standing) {
-        changeRow('door_states', standing, { state: to, ...(named ? { label: named } : {}) }, tag);
-        return copy(standing);
-      }
-      const row: Row = { id: newId('door-state'), campaign_id: campaign, pack_id: pack, route_entry_id: said, label: named, state: to, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
-      tables.door_states.push(row);
-      log('door_states', null, structuredClone(row), tag);
-      return copy(row);
-    },
+    // A door's state, and which door is which way (M11).
+    ...doorsOfLevels.rpcs,
     // Like the database (G-225, EN2's public.dismiss_check): a due check dismissed, by its shown name, the GM's alone.
     dismiss_check: ({ campaign, check_key, name }, tag) => {
       const made = madeBy('check_dismissals', tag);
@@ -7424,7 +7427,7 @@ export function createFakeDb(): FakeWorld {
     isGm: isGmOf,
     isMember: isMemberOf,
     groupCopyMine: (asset) =>
-      tables.level_grid_views.some((v) => v.asset_id === asset.id && !v.undone && inMyGroup(v.campaign_id, Number(v.group_number)) && tables.level_grids.some((g) => g.id === v.grid_id && !g.replaced && !g.undone)),
+      tables.level_grid_views.some((v) => v.asset_id === asset.id && !v.undone && inMyGroup(v.campaign_id, Number(v.group_number)) && tables.level_grids.some((g) => g.id === v.grid_id && !g.replaced && !g.undone && !doorsOfLevels.unsafe(g))),
     placePictureShown: (asset) =>
       shownPlacePictures(asset.campaign_id).some((p) => p.assetId === asset.id) ||
       townPartsFor(asset.campaign_id, null).some((t) => t.piece.kind === 'picture' && t.piece.asset_id === asset.id),
@@ -8255,7 +8258,7 @@ class Query implements PromiseLike<Result> {
     // A reveal's words (sf-7a) likewise: only show_check_words and take_back_check_words write it.
     // So do where a send was given, a player's marks and their Notes (M7 of the Scene build), and the units destroyed (M5).
     // So do who gave a hook, and its end (#1728).
-    if ((SENT_HOOK_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
+    if ((SENT_HOOK_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -8461,7 +8464,7 @@ class Query implements PromiseLike<Result> {
         return this.tables.group_places.some((g) => g.place_id === row.id && g.shown === true && !g.undone && !g.moved_on && groups.includes(Number(g.group_number)));
       });
     }
-    if (this.table === 'status_secrets' || this.table === 'status_hidden_parts' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves' || this.table === 'level_grids' || this.table === 'grid_moves' || this.table === 'grid_reveals' || this.table === 'level_grid_views' || this.table === 'turn_states' || this.table === 'way_reveals' || this.table === 'door_states') rows = rows.filter((row) => this.isGm(row.campaign_id));
+    if (this.table === 'status_secrets' || this.table === 'status_hidden_parts' || this.table === 'travel_group_secrets' || this.table === 'expedition_places' || this.table === 'table_pins' || this.table === 'table_reads' || this.table === 'waiting_encounters' || this.table === 'check_dismissals' || this.table === 'way_states' || this.table === 'encounter_answers' || this.table === 'place_moves' || this.table === 'level_grids' || this.table === 'grid_moves' || this.table === 'grid_reveals' || this.table === 'level_grid_views' || this.table === 'turn_states' || this.table === 'way_reveals' || this.table === 'door_states' || DUNGEON_DOOR_TABLES.includes(this.table)) rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b step 1): the GM reads all travel and Lost rows; a player their own group's travel, and
     // its Lost only while the campaign's Getting lost is Open.
     if (this.table === 'travel_groups' || this.table === 'group_lost') {
@@ -8821,7 +8824,7 @@ const LOGGED = [
   'inventory_lines', 'inventory_line_secrets', 'carrier_loads', 'character_layouts', 'character_play', 'campaign_clocks', 'sessions', 'expeditions',
   'reminders', 'check_results', 'character_lights', 'marching_orders', 'party_group_members', 'weather_rolls', 'character_statuses', 'status_secrets', 'status_hidden_parts', 'character_rests',
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'place_rule_switches', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
-  'turn_actions', 'turn_states', 'way_reveals', 'door_states',
+  'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views',
   'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',

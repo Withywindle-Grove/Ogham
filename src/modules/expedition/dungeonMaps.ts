@@ -54,7 +54,7 @@ export interface LevelGridInput {
   doors: readonly GridDoor[];
 }
 
-const asJson = (value: unknown) => value as Json;
+export const asJson = (value: unknown) => value as Json;
 
 /** place.addGrid: the GM's alone. A new grid for the place replaces its old one; one Undo puts the old one back. */
 // The log lines (DM-C, #955; moved from core's describeEntry, nit 4 of the PR 972 review): the GM's lines alone (they
@@ -150,6 +150,19 @@ export const sendLevelView = defineCommand({
   },
 });
 
+/** The doors a group has in sight on a level where it stands (`doorsInSight`), by their numbers in the grid's doors. */
+export interface GroupDoors {
+  group: number;
+  grid: string;
+  doors: readonly number[];
+}
+
+/** What a move brings into sight where it stops, and the rooms it enters on the way (`doorSights.ts`; M11, #1791). */
+export interface MoveSight {
+  doors: readonly number[];
+  rooms: readonly { number: string; at: Square }[];
+}
+
 /** A move of a group on a level's grid. */
 export interface GridMoveBase {
   campaignId: string;
@@ -159,6 +172,8 @@ export interface GridMoveBase {
   gridId: string;
   /** Every square the move clears besides its own (the fog, DM5); the path's own squares are added by the database. */
   explored?: readonly Square[];
+  /** Kept with the move, and taken back by the same Undo; the database leaves out a door players may not know of. */
+  sight?: MoveSight;
 }
 
 /** party.step: along a path of squares, the start left out; the database logs its feet (squares × a square's feet). */
@@ -178,6 +193,7 @@ export const stepParty = defineCommand({
       grid: input.gridId,
       path: asJson(input.path),
       explored: asJson(input.explored ?? []),
+      ...(input.sight ? { sight: asJson(input.sight) } : {}),
     });
     return error ? fromError(error) : rowId(data);
   },
@@ -201,6 +217,7 @@ export const placeParty = defineCommand({
       x: input.at[0],
       y: input.at[1],
       explored: asJson(input.explored ?? []),
+      ...(input.sight ? { sight: asJson(input.sight) } : {}),
     });
     return error ? fromError(error) : rowId(data);
   },
@@ -283,7 +300,13 @@ export interface PlayersLevel {
   views: { group: number; viewAssetId: string | null; held: boolean }[];
   squares: Square[];
   walls: GridWall[];
+  /** The doors as the map file has them; none that players may not know of. */
   doors: { line: [number, number][]; squares: Square[]; closed: boolean }[];
+  /** The doors as the reader's groups last saw them, open or shut, a found secret one included (pts-24, pts-34; #1791);
+   *  none until the GM's device has sent the level's doors (map.sendDoors). */
+  looks: { line: [number, number][]; squares: Square[]; open: boolean }[];
+  /** The number of each room the reader's groups entered, and the square it stands on (pts-26). */
+  rooms: { number: string; at: Square }[];
   /** The reader's own groups' markers on this level. */
   markers: { group: number; at: Square }[];
 }
@@ -309,6 +332,8 @@ export function readPlayersLevel(data: unknown): PlayersLevel | null {
     squares: squaresOf(data.squares),
     walls: pieces(data.walls).map((w) => ({ line: lineOf(w.line), squares: squaresOf(w.squares) })),
     doors: pieces(data.doors).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), closed: d.closed !== false })),
+    looks: pieces(data.looks).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), open: d.open === true })),
+    rooms: pieces(data.rooms).flatMap((r) => squaresOf([r.at]).map((at) => ({ number: String(r.number), at }))),
     markers: pieces(data.markers).map((m) => ({ group: Number(m.group), at: [Number(m.col), Number(m.row)] as const })),
   };
 }

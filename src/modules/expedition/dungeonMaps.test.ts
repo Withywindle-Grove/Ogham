@@ -111,6 +111,8 @@ describe("the players' read of a level (DM6)", () => {
       walls: [{ line: [[0, 2], [3, 2]], squares: [[1, 1]] }],
       doors: [{ line: [[3, 2], [4, 2]], squares: [[2, 1]], closed: true }, { line: [[1, 0], [1, 1]], squares: [[1, 1]], closed: false }],
       markers: [{ group: 1, at: [2, 1] }],
+      looks: [],
+      rooms: [],
     });
     expect(readPlayersLevel(null)).toBeNull();
   });

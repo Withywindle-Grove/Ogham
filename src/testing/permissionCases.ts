@@ -136,6 +136,7 @@ import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../modules/expedition/dungeonMaps.ts';
+import { sendDoors } from '../modules/expedition/levelDoors.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
@@ -455,7 +456,8 @@ export interface CaseWorld {
  * Account-level changes (your own name) aren't campaign events, nor is a pack's own change (library.update). Nor is the
  * players' copy of a level's picture (map.sendView, log 'none', as library.addPicture): the GM's device sends it again
  * after each move or reveal, which the log already holds; its asset row's line is the table's own (`assets.insert`),
- * not the command's (fix-959-db-red). A ballot (sceneVote.cast, #1660) writes no event at all: the GM reads every event,
+ * not the command's (fix-959-db-red). Nor is which door is which way (map.sendDoors, #1791), sent again each time the GM
+ * opens the map: nothing in the game changes. A ballot (sceneVote.cast, #1660) writes no event at all: the GM reads every event,
  * and a ballot is its own player's secret.
  */
 export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
@@ -468,6 +470,7 @@ export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
   'rule.skipped',
   'library.addPicture',
   'map.sendView',
+  'map.sendDoors',
   'sceneVote.cast',
 ]);
 
@@ -1487,6 +1490,10 @@ export const permissionCases: PermissionCase[] = [
   // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
   rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
   rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
+  // map.sendDoors (#1791): which door is which way of the pack is the GM's secret, sent by the GM's device alone.
+  rule("the GM can send which door of a level is which way", 'gm', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), true),
+  rule("a player can't send which door of a level is which way", 'playerA', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), false),
+  rule("an outsider can't send which door of a level is which way", 'outsider', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), false),
   rule('the GM can move the party along a path on the map', 'gm', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1], [2, 1], [3, 2]] as const, explored: [[4, 2]] as const }), true),
   rule("a player can't move the party on the map", 'playerA', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
   rule("an outsider can't move the party on the map", 'outsider', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),

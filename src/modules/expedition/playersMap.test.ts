@@ -310,7 +310,9 @@ describe("what a player reads (DM6, stories 28-32)", () => {
     expect(ground.name).toBe('Level 1');
     expect(ground.level.squares).toEqual([[2, 0], [3, 0], [4, 0]]);
     expect(ground.level.doors.map((d) => d.closed)).toEqual([false]);
-    expect(ground.level.walls).toHaveLength(1);
+    // The wall touching their squares, and the secret door as plain wall (#1791).
+    expect(ground.level.walls.map((w) => w.line)).toEqual(expect.arrayContaining([[[5, 0], [5, 1]], [[2, 0], [3, 0]]]));
+    expect(ground.level.walls).toHaveLength(2);
     expect(ground.level.markers).toEqual([{ group: 1, at: [4, 0] }]);
     expect(party!.levels[1]!.level.squares).toEqual([[0, 0], [1, 0]]);
   });
