@@ -59,7 +59,7 @@ function within(ax: number, ay: number, bx: number, by: number, cx: number, cy: 
 }
 
 /** Whether segments p1-p2 and q1-q2 meet; touching counts (a step through a wall's end is shut). */
-function meet(p1x: number, p1y: number, p2x: number, p2y: number, q1x: number, q1y: number, q2x: number, q2y: number): boolean {
+export function segmentsMeet(p1x: number, p1y: number, p2x: number, p2y: number, q1x: number, q1y: number, q2x: number, q2y: number): boolean {
   const d1 = side(q1x, q1y, q2x, q2y, p1x, p1y);
   const d2 = side(q1x, q1y, q2x, q2y, p2x, p2y);
   const d3 = side(p1x, p1y, p2x, p2y, q1x, q1y);
@@ -100,7 +100,7 @@ export function openGrid(level: GridShape): OpenGrid {
             const nx = x + dx;
             const ny = y + dy;
             if (nx < 0 || nx >= width || ny >= height) return;
-            if (meet(x + 0.5, y + 0.5, nx + 0.5, ny + 0.5, ax, ay, bx, by)) shut[y * width + x] = shut[y * width + x]! | (1 << bit);
+            if (segmentsMeet(x + 0.5, y + 0.5, nx + 0.5, ny + 0.5, ax, ay, bx, by)) shut[y * width + x] = shut[y * width + x]! | (1 << bit);
           });
     }
   }

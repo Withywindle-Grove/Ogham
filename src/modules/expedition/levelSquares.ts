@@ -2,7 +2,7 @@
 // packs §2 `vtt`): the level's parts (its rooms and its corridors), what joins them, and what is missing. A level is
 // drawn from the pack only when nothing is. Pure. Used by the checker (scripts/pack-drawn-maps.mjs), by the level's walls
 // and doors (packGrid.ts) and by its drawing (levelDrawing.ts), so that they follow one rule.
-import { readLevelDoor, type LevelDoor, type LevelMap, type LevelStair, type SquareRect } from './levelMap.ts';
+import { readLevelDoor, type LevelDoor, type LevelFeature, type LevelMap, type LevelStair, type SquareRect } from './levelMap.ts';
 import type { SquarePoint } from './vttReader.ts';
 
 /** A room or a corridor: the room's key, or null for a corridor, and its rectangles. */
@@ -38,24 +38,38 @@ function meet(a: SquareRect, b: SquareRect): boolean {
   return across >= 0 && down >= 0 && across + down > 0;
 }
 
+/** The whole squares a feature touches, as a rectangle: a point on a line touches both sides of it. */
+export function featureSquares(feature: LevelFeature): SquareRect {
+  if ('squares' in feature) {
+    const { x0, y0, x1, y1 } = feature.squares;
+    return { x0: Math.floor(x0), y0: Math.floor(y0), x1: Math.ceil(x1), y1: Math.ceil(y1) };
+  }
+  const { x, y } = feature.at;
+  return { x0: Math.ceil(x) - 1, y0: Math.ceil(y) - 1, x1: Math.floor(x) + 1, y1: Math.floor(y) + 1 };
+}
+
 /** What the pack's routes add to a level's own squares (07 §3). */
 export interface RoutesOnLevel {
   /** The `door` of each secret or hidden way between two places of the level: a way in, listed in `doors` or not (CM4). */
   hiddenDoors: readonly SquarePoint[];
-  /** The squares on this level of the ways that lead off it. */
-  waySquares: readonly SquarePoint[];
+  waySquares: readonly WayOnLevel[];
+}
+
+/** The square on this level of a way that leads off it; hidden: a secret or hidden way. */
+export interface WayOnLevel extends SquarePoint {
+  hidden: boolean;
 }
 
 /** One flight of steps on a level: its squares, the side it goes down (null: not written), and the ways that use it. */
-export interface LevelSteps<Way extends SquarePoint> {
+export interface LevelSteps {
   squares: SquareRect;
   down: LevelStair['down'] | null;
-  ways: Way[];
+  ways: WayOnLevel[];
 }
 
 /** The level's steps: each written stair with the ways whose square is on it, then one square for each other way. */
-export function levelSteps<Way extends SquarePoint>(stairs: readonly LevelStair[], ways: readonly Way[]): LevelSteps<Way>[] {
-  const steps: LevelSteps<Way>[] = stairs.map(({ squares, down }) => ({ squares, down, ways: [] }));
+export function levelSteps(stairs: readonly LevelStair[], ways: readonly WayOnLevel[]): LevelSteps[] {
+  const steps: LevelSteps[] = stairs.map(({ squares, down }) => ({ squares, down, ways: [] }));
   for (const way of ways) {
     const on = steps.find((flight) => partHolds({ squares: [flight.squares] }, way));
     if (on) on.ways.push(way);

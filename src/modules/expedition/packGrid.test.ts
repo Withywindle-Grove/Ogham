@@ -108,7 +108,10 @@ describe('the edge of the floor', () => {
 describe('steps that stand against the floor', () => {
   // Purpose: steps are open to the one part they stand against, along their own squares, and to no rock.
   it('are open to the part they stand against', () => {
-    const grid = made({ stairs: [{ squares: [6, 1, 8, 2], down: 'east' }] }, { waySquares: [{ x: 7, y: 1 }] });
+    const stairs = [{ squares: [6, 1, 8, 2], down: 'east' }];
+    const grid = made({ stairs }, { waySquares: [{ x: 7, y: 1, hidden: false }] });
+    // A stair that no way uses is rock: the checker names it.
+    expect(steps(made({ stairs }), [5, 1], [6, 1])).toBe(false);
     expect(steps(grid, [5, 1], [6, 1])).toBe(true);
     expect(steps(grid, [6, 1], [7, 1])).toBe(true);
     expect(steps(grid, [6, 1], [6, 2])).toBe(false);
@@ -116,14 +119,48 @@ describe('steps that stand against the floor', () => {
 
   // Purpose: a way's square with no stair written is one step, open the same way.
   it('take a way’s one square', () => {
-    expect(steps(made({}, { waySquares: [{ x: 6, y: 1 }] }), [5, 1], [6, 1])).toBe(true);
+    expect(steps(made({}, { waySquares: [{ x: 6, y: 1, hidden: false }] }), [5, 1], [6, 1])).toBe(true);
+  });
+
+  // Purpose: the steps of a hidden way are behind a secret door on each edge where they would be open, also where the
+  // list has a door or an opening there; steps that an open way uses too are not hidden.
+  it('are behind a secret door when their way is hidden', () => {
+    const hidden = { x: 6, y: 1, hidden: true };
+    for (const more of [[], [{ x: 6, y: 1.5 }], [{ x: 6, y: 1.5, opening: true }]]) {
+      const grid = made({ doors: [...LEVEL.doors, ...more] }, { waySquares: [hidden] });
+      expect(doorAt(grid, 6, 1.5)).toMatchObject({ secret: true });
+      expect(steps(grid, [5, 1], [6, 1])).toBe(false);
+    }
+    expect(steps(made({}, { waySquares: [hidden, { ...hidden, hidden: false }] }), [5, 1], [6, 1])).toBe(true);
+  });
+
+  // Purpose: steps that touch one corridor on both sides of a secret door across it would lead round that door, so they
+  // are shut; with a plain door there, or an opening that says where they lead, they are not.
+  it('never lead round a secret door', () => {
+    const across = { x: 3, y: 3.5 };
+    const way = { waySquares: [{ x: 2, y: 4, hidden: false }] };
+    const level = { doors: [...LEVEL.doors, across], stairs: [{ squares: [2, 4, 4, 5], down: 'south' }] };
+    const shut = made(level, { ...way, hiddenDoors: [across] });
+    expect([steps(shut, [2, 3], [2, 4]), steps(shut, [3, 3], [3, 4])]).toEqual([false, false]);
+    expect(steps(made(level, way), [2, 3], [2, 4])).toBe(true);
+    const said = made({ ...level, doors: [...level.doors, { x: 2.5, y: 4, opening: true }] }, { ...way, hiddenDoors: [across] });
+    expect([steps(said, [2, 3], [2, 4]), steps(said, [3, 3], [3, 4])]).toEqual([true, false]);
+  });
+
+  // Purpose: two flights with a door between them, one on each side of a secret door, would lead round it together: they
+  // don't, whichever stands first.
+  it('never lead round a secret door over two flights', () => {
+    const across = { x: 3, y: 3.5 };
+    const grid = made({ doors: [...LEVEL.doors, across, { x: 3, y: 4.5 }] }, { waySquares: [{ x: 2, y: 4, hidden: false }, { x: 3, y: 4, hidden: false }], hiddenDoors: [across] });
+    expect(steps(grid, [2, 4], [3, 4])).toBe(true);
+    expect([steps(grid, [2, 3], [2, 4]), steps(grid, [3, 3], [3, 4])].filter(Boolean)).toHaveLength(1);
   });
 
   // Purpose: steps between a room and a corridor would lead round the wall between them, and round a secret door in it:
   // they are open to neither, until a door or an opening says where they lead.
   it('never lead round a wall between two parts', () => {
     const corner = { corridors: [...LEVEL.corridors, [6, 3, 7, 4]] };
-    const way = { waySquares: [{ x: 6, y: 2 }] };
+    const way = { waySquares: [{ x: 6, y: 2, hidden: false }] };
     const shut = made(corner, way);
     expect(steps(shut, [5, 2], [6, 2])).toBe(false);
     expect(steps(shut, [6, 3], [6, 2])).toBe(false);

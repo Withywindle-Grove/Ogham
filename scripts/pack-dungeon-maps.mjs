@@ -68,7 +68,10 @@ function levelNotes(level, places, routes, byId) {
   const onward = routes.filter((route) => !within.includes(route));
   notes.push(...drawnMapNotes(vtt, where, {
     hiddenDoors: within.filter(isHidden).flatMap((route) => readDoorPoint(route.door) ?? []),
-    waySquares: onward.flatMap((route) => (onLevel(route.from) ? readSquare(route.fromSquare) : onLevel(route.to) ? readSquare(route.toSquare) : null) ?? []),
+    waySquares: onward.flatMap((route) => {
+      const square = onLevel(route.from) ? readSquare(route.fromSquare) : onLevel(route.to) ? readSquare(route.toSquare) : null;
+      return square ? [{ ...square, hidden: isHidden(route) }] : [];
+    }),
   }));
   return notes;
 }

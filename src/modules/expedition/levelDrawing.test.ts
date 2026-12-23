@@ -8,9 +8,10 @@ import { describe, expect, it } from 'vitest';
 import type { BigMapLevel } from './bigMap.ts';
 import type { Square } from './dungeonMaps.ts';
 import { fogCleared, sightGrid } from './gridFog.ts';
-import { levelDrawing, type DrawnLevel, type LevelDrawing, type WayOnLevel } from './levelDrawing.ts';
+import { levelDrawing, type DrawnLevel, type LevelDrawing } from './levelDrawing.ts';
 import { readLevelMap, type LevelMap } from './levelMap.ts';
 import { openSquares } from './levelReach.ts';
+import type { WayOnLevel } from './levelSquares.ts';
 import { packGrid, type PackGrid } from './packGrid.ts';
 import type { SquarePoint } from './vttReader.ts';
 
@@ -87,7 +88,13 @@ describe('a hidden part leaves no trace in the players’ drawing (hard rule 5)'
   const hiddenStair = withVtt(PLAIN, { stairs: [...PLAIN.vtt.stairs, { squares: [14, 8, 15, 10], down: 'north' }] }, { ways: [...PLAIN.ways, { x: 14, y: 8, hidden: true }] });
   const stairInRoom = withVtt(PLAIN, { stairs: [...PLAIN.vtt.stairs, { squares: [4, 8, 6, 9], down: 'east' }] }, { ways: [...PLAIN.ways, { x: 4, y: 8, hidden: true }] });
   const stairNotWritten = withVtt(PLAIN, {}, { ways: [...PLAIN.ways, { x: 14, y: 9, hidden: true }] });
-  const strayStair = withVtt(PLAIN, { stairs: [...PLAIN.vtt.stairs, { squares: [14, 8, 15, 10], down: 'north' }] });
+  const strayStair = withVtt(PLAIN, { stairs: [...PLAIN.vtt.stairs, { squares: [4, 8, 6, 9], down: 'east' }] });
+  const doorToStair = withVtt(hiddenStair, { doors: [...PLAIN.vtt.doors, { x: 14.5, y: 10 }] });
+  // A second corridor above the first, which only the hidden steps between them reach.
+  const stairBetween = withVtt(PLAIN, { corridors: [...PLAIN.vtt.corridors, [12, 6, 17, 7]], stairs: [...PLAIN.vtt.stairs, { squares: [14, 7, 15, 10], down: 'north' }] }, { ways: [...PLAIN.ways, { x: 14, y: 8, hidden: true }] });
+  // The corridor goes on south behind a secret door, and the steps of an open way touch it on both sides of that door.
+  const bend = (more: Rect[]) => withVtt(PLAIN, { corridors: [...PLAIN.vtt.corridors, [13, 11, 14, 13], ...more], stairs: [...PLAIN.vtt.stairs, { squares: [14, 12, 15, 14], down: 'east' }] }, { ways: [...PLAIN.ways, { x: 14, y: 13, hidden: false }] });
+  const steppedRound = withVtt(bend([[13, 13, 14, 16]]), { doors: [...PLAIN.vtt.doors, { x: 13.5, y: 13 }] }, { secrets: [{ x: 13.5, y: 13 }] });
 
   // Purpose: for each hidden thing, what players get is, to the last number, the drawing of the level that never had it:
   // after a walk past it with a light, and after the whole level is shown. The GM's drawing does hold it.
@@ -100,6 +107,8 @@ describe('a hidden part leaves no trace in the players’ drawing (hard rule 5)'
     ['the stair of a hidden way, in a room', stairInRoom],
     ['the one square of a hidden way with no stair written', stairNotWritten],
     ['a stair that no way uses', strayStair],
+    ['the stair of a hidden way, with a door to it in the list', doorToStair],
+    ['a corridor beyond the steps of a hidden way', stairBetween],
   ])('%s', (_, pack) => {
     expect(forPlayers(pack, walked(pack, CORRIDOR))).toEqual(forPlayers(PLAIN, walked(PLAIN, CORRIDOR)));
     expect(forPlayers(pack, whole(pack))).toEqual(forPlayers(PLAIN, whole(PLAIN)));
@@ -117,6 +126,41 @@ describe('a hidden part leaves no trace in the players’ drawing (hard rule 5)'
     expect(drawing.ends).toEqual([]);
   });
 
+  // Purpose: the steps of an open way beside a secret door show nothing of what is behind it, walked past or shown whole.
+  it('a corridor behind a secret door that steps stand beside', () => {
+    const path = [...CORRIDOR.slice(0, 10), [13, 11], [13, 12]] as Square[];
+    for (const known of [walked(steppedRound, path), whole(steppedRound)]) {
+      expect(squaresOf(forPlayers(steppedRound, known))).toContain('13,12');
+      expect(squaresOf(forPlayers(steppedRound, known))).not.toContain('13,13');
+    }
+  });
+
+  // Purpose: on a map file's grid, in a pack that lists rooms only, a hidden way's square in a corridor leaves the floor
+  // whole for players and no steps on it; the GM sees the steps.
+  it('the square of a hidden way in a corridor of a map file', () => {
+    const map = readLevelMap({ vtt: { columns: 12, rows: 3, rooms: [{ key: '1', squares: [[0, 0, 3, 3]] }] } })!;
+    const box = (x0: number, y0: number, x1: number, y1: number) => ({ line: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]] as [number, number][] });
+    const grid = { width: 12, height: 3, walls: [{ line: [[3, 1], [11, 1], [11, 2], [3, 2]] as [number, number][] }, { line: [[3, 0], [3, 1]] as [number, number][] }, { line: [[3, 2], [3, 3]] as [number, number][] }, box(0, 0, 12, 3)], doors: [] };
+    const players = { kind: 'players' as const, known: [0, 1, 2].flatMap((y) => row(y, 0, 11)), unfound: new Set<number>() };
+    const level = { grid, map, ways: [{ x: 6, y: 1, hidden: true }] };
+    expect(levelDrawing(level, players)).toEqual(levelDrawing({ ...level, ways: [] }, players));
+    expect(levelDrawing(level, players).floor).toContainEqual([0, 1, 11]);
+    expect(levelDrawing(level, { kind: 'gm' }).stairs).toHaveLength(1);
+  });
+
+  // Purpose: in a map file whose walls stand off the grid's lines, the walls of a hidden room start inside squares that
+  // players know, behind the wall: they are not in the players' drawing. The wall itself is.
+  it('a room behind a wall of a map file that stands inside a square', () => {
+    const map = readLevelMap({ vtt: { columns: 8, rows: 8, rooms: [{ key: '1', squares: [[1, 1, 7, 4]] }] } })!;
+    const line = (...points: [number, number][]) => ({ line: points });
+    const outer = [line([1, 3.8], [1, 1], [7, 1], [7, 3.8])];
+    const known = [1, 2, 3].flatMap((y) => row(y, 1, 6));
+    const plain = levelDrawing({ grid: { width: 8, height: 8, walls: [...outer, line([1, 3.8], [7, 3.8])], doors: [] }, map, ways: [] }, { kind: 'players', known, unfound: new Set() });
+    const secret = { width: 8, height: 8, walls: [...outer, line([1, 3.8], [3, 3.8]), line([4, 3.8], [7, 3.8]), line([2.4, 3.8], [2.4, 7], [5, 7], [5, 3.8])], doors: [line([3, 3.8], [4, 3.8])] };
+    expect(levelDrawing({ grid: secret, map, ways: [] }, { kind: 'players', known, unfound: new Set([0]) })).toEqual(plain);
+    expect(plain.walls).toContainEqual([1, 3.8, 7, 3.8]);
+  });
+
   // Purpose: a secret door in a slanted wall of a map file, whose wall is cut in two around it, gives the drawing of the
   // file with one whole wall: no joint shows where the door is.
   it('a secret door in a slanted wall of a map file', () => {
@@ -127,6 +171,40 @@ describe('a hidden part leaves no trace in the players’ drawing (hard rule 5)'
     const secret = levelDrawing(file([{ line: [at(0), at(2.3)] }, { line: [at(3.1), at(5.7)] }], [{ line: [at(2.3), at(3.1)] }]), { kind: 'players', known, unfound: new Set([0]) });
     expect(secret).toEqual(levelDrawing(file([{ line: [at(0), at(5.7)] }], []), { kind: 'players', known, unfound: new Set() }));
     expect(secret.walls).toContainEqual([0, 0, 5.7, 3.99]);
+  });
+
+  // Purpose: the same where the file's numbers are rounded, so that the door is not on the wall's line to the last digit:
+  // still one wall, end to end.
+  it.each([
+    ['six decimals', (n: number) => Number(n.toFixed(6))],
+    ['four decimals', (n: number) => Number(n.toFixed(4))],
+    ['32 bits', Math.fround],
+  ])('a secret door in a slanted wall with numbers of %s', (_, round) => {
+    const map = readLevelMap({ vtt: { columns: 8, rows: 6, rooms: [{ key: '1', squares: [[0, 0, 8, 6]] }] } })!;
+    const at = (t: number): [number, number] => [round(0.6993 + t * 5.6839), round(0.3598 + t * 4.4646)];
+    const known = [0, 1, 2, 3, 4, 5].flatMap((y) => row(y, 0, 7));
+    for (let from = 0.05; from < 0.8; from += 0.0417) {
+      const walls = [{ line: [at(0), at(from)] }, { line: [at(from + 0.131), at(1)] }];
+      const drawing = levelDrawing({ grid: { width: 8, height: 6, walls, doors: [{ line: [at(from), at(from + 0.131)] }] }, map, ways: [] }, { kind: 'players', known, unfound: new Set([0]) });
+      expect(drawing.walls.filter(([x0, y0, x1, y1]) => x0 !== x1 && y0 !== y1)).toEqual([[0.7, 0.36, 6.38, 4.82]]);
+    }
+  });
+
+  // Purpose: a hidden wall that leaves the known wall at a small angle shows no sliver of its first hundredths; and a
+  // wall cut around a secret door, one end a hair off its line, is listed from the same end as the whole wall.
+  it.each([
+    ['a hidden wall at a small angle', 5.7, [[5.7, 3.97], [5.85, 4.57], [5.85, 6.87], [5.7, 6.17]]],
+    ['an end a hair off the line', 5.6996, [[5.7, 3.97], [7, 3.97], [7, 6.17], [5.7, 6.17]]],
+  ])('a secret door in a straight wall of a map file, with %s', (_, end, room) => {
+    const map = readLevelMap({ vtt: { columns: 8, rows: 9, rooms: [{ key: '1', squares: [[2, 2, 6, 8]] }] } })!;
+    const known = [2, 3, 4, 5, 6, 7].flatMap((y) => row(y, 2, 5));
+    const around = { line: [[5.7, 2.4], [2.3, 2.4], [2.3, 7.8], [5.7, 7.8]] as [number, number][] };
+    const wall = (...line: [number, number][]) => ({ line });
+    const grid = { width: 8, height: 9, walls: [around, wall([5.7, 2.4], [5.7, 4.97]), wall([5.7, 5.77], [end, 7.8]), { line: room as [number, number][] }], doors: [wall([5.7, 4.97], [5.7, 5.77])] };
+    const plain = { width: 8, height: 9, walls: [around, wall([5.7, 2.4], [5.7, 7.8])], doors: [] };
+    const drawing = levelDrawing({ grid, map, ways: [] }, { kind: 'players', known, unfound: new Set([0]) });
+    expect(drawing).toEqual(levelDrawing({ grid: plain, map, ways: [] }, { kind: 'players', known, unfound: new Set() }));
+    expect(drawing.walls).toContainEqual([5.7, 2.4, 5.7, 7.8]);
   });
 });
 
@@ -194,6 +272,40 @@ describe('what players know in part', () => {
     const empty = { floor: [], walls: [], caves: [], rounds: [], ends: [], stairs: [], features: [] };
     expect(forPlayers(PLAIN, [[0, 0], [14, 9], [-1, 10], [24, 10], [3, 99]])).toEqual(empty);
     expect(forPlayers(PLAIN, [])).toEqual(empty);
+  });
+});
+
+describe('a map file’s wall inside a square', () => {
+  // Purpose: a wall that runs through the middles of squares, corner to corner or straight, is in the players' drawing,
+  // whole, though no middle looks onto it from one side.
+  it.each([
+    ['corner to corner', [[5, 1], [1, 5]], [1, 5, 5, 1]],
+    ['through the middle of a row', [[1, 3.5], [5, 3.5]], [1, 3.5, 5, 3.5]],
+    ['in two pieces that meet at a middle', [[1, 3.5], [2.5, 3.5], [5, 3.5]], [1, 3.5, 5, 3.5]],
+  ])('shows when it runs %s', (_, line, drawn) => {
+    const map = readLevelMap({ vtt: { columns: 6, rows: 6, rooms: [{ key: '1', squares: [[1, 1, 5, 5]] }] } })!;
+    const known = [1, 2, 3, 4].flatMap((y) => row(y, 1, 4));
+    const grid = { width: 6, height: 6, walls: [{ line: line as [number, number][] }], doors: [] };
+    expect(levelDrawing({ grid, map, ways: [] }, { kind: 'players', known, unfound: new Set() }).walls).toContainEqual(drawn);
+  });
+});
+
+describe('the floor', () => {
+  // Purpose: a corridor that only its own way in reaches is floor, for the GM and for a party that walks it.
+  it('holds a corridor that no room leads to', () => {
+    const pack = withVtt(PLAIN, { corridors: [...PLAIN.vtt.corridors, [10, 2, 14, 3]] }, { ways: [...PLAIN.ways, { x: 10, y: 2, hidden: false }] });
+    expect(forGm(pack).floor).toContainEqual([10, 2, 4]);
+    expect(forPlayers(pack, walked(pack, row(2, 10, 13))).floor).toEqual([[10, 2, 4]]);
+  });
+
+  // Purpose: a room written far past the grid, a slip of the keys, is drawn up to the grid's edge.
+  it('ends at the grid’s edge', () => {
+    const pack = withVtt(PLAIN, { rooms: [{ key: '1', squares: [[1, 8, 6, 13000]] }, PLAIN.vtt.rooms[1]!, { key: '3', squares: [[7, 12, 11, 90000]], shape: 'round' }] });
+    expect(forGm(pack).floor.at(-1)).toEqual([7, 15, 4]);
+    expect(forGm(pack).rounds).toEqual([]);
+    // So large that listing its squares would run out of memory.
+    const huge = withVtt(PLAIN, { rooms: [{ key: '1', squares: [[1, 1, 90000, 90000]] }], corridors: [], doors: [], stairs: [], features: [] }, { ways: [] });
+    expect(forGm(huge).floor).toHaveLength(15);
   });
 });
 
