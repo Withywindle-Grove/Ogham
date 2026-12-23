@@ -139,21 +139,23 @@ describe("a magic item's real name stays covered, in the database", () => {
     const { place } = await placeOf('sedge-gate', [crook(CROOK, [HUM, BEND])]);
     const line = await send(place, '0:thing', { name: 'A bent staff', qty: 1 });
     const item = { campaignId: world.campaignId, placeId: place, itemKey: '0:thing' };
-    const undoLast = async (type: string) => {
-      const [last] = must(await world.admin.from('events').select('id').eq('campaign_id', world.campaignId).eq('type', type).is('reverts_event_id', null).order('seq', { ascending: false }).limit(1));
+    // The row's own newest line: the newest of the campaign may be one that is undone already.
+    const undoLast = async (type: string, rowId: string) => {
+      const show = must(await world.admin.from('magic_row_shows').select('id').eq('magic_item_id', (await keptNames(place)).id as string).eq('row_id', rowId).single());
+      const [last] = must(await world.admin.from('events').select('id').eq('campaign_id', world.campaignId).eq('type', type).eq('target_id', show.id).is('reverts_event_id', null).order('seq', { ascending: false }).limit(1));
       await ok(world.gm, undoChange, { campaignId: world.campaignId, eventId: last!.id, authorUserId: world.gm.id });
     };
     const covered = [{ lead: 'The A bent staff', text: 'A bent staff hums at dusk.' }];
     await ok(world.gm, showMagicRow, { ...item, rowId: HUM.id });
     const before = await keptNames(place);
     await ok(world.gm, hideMagicRow, { ...item, rowId: HUM.id });
-    await undoLast('item.hideRow');
+    await undoLast('item.hideRow', HUM.id);
     expect((await sentOf(line))?.properties, 'the hide undone').toEqual(covered);
     await ok(world.gm, showMagicRow, { ...item, rowId: '' });
     expect((await sentOf(line))?.properties, 'the name shown').toEqual([{ lead: HUM.lead, text: HUM.text }]);
-    await undoLast('item.showRow');
+    await undoLast('item.showRow', '');
     expect(await sentOf(line), 'the name undone').toEqual({ line_id: line, name: null, properties: covered });
-    await undoLast('item.showRow');
+    await undoLast('item.showRow', HUM.id);
     expect(await sentOf(line), 'the property undone').toBeUndefined();
     expect((await keptNames(place)).names).toEqual(before.names);
   });
