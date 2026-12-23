@@ -33,7 +33,7 @@ import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } 
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { carryPictures, copyReady, entryPicture, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
-import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
+import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
 type Row = Record<string, unknown>;
@@ -156,6 +156,7 @@ export interface FakeWorld {
     | 'scene_suggestions'
     | 'scene_suggestions_put_away'
     | 'hook_send_givers'
+    | 'trap_answer_rows'
     | 'hook_send_ends'
     | 'magic_items'
     | 'magic_row_shows'
@@ -292,6 +293,8 @@ export function createFakeDb(): FakeWorld {
     // The GM's reminders and check results (M5 step 6).
     reminders: [],
     check_results: [],
+    // The row of the book's text each trap's answer is about (#1668, …_m1b_1668_trap_told.sql).
+    trap_answer_rows: [],
     // The GM's pins for this session and rows read by hand (M5b step g3).
     table_pins: [],
     table_reads: [],
@@ -4868,6 +4871,7 @@ export function createFakeDb(): FakeWorld {
         created_at: new Date(Date.now() + nextId).toISOString(),
       };
       tables.check_results.push(row);
+      keepTrapRow(tables, row);
       log('check_results', null, structuredClone(row), tag);
       return copy(row);
     },
@@ -8606,7 +8610,7 @@ class Query implements PromiseLike<Result> {
     // So do who gave a hook, and its end (#1728).
     // And a magic item's record and its rows (M2 of the Scene build).
     // And a picture shown, or put away (M3 of the Scene build).
-    if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || SCENE_SUGGESTION_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
+    if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || this.table === 'trap_answer_rows' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || SCENE_SUGGESTION_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -8940,9 +8944,10 @@ class Query implements PromiseLike<Result> {
     }
     if (this.table === 'events') rows = rows.filter((event) => eventReadable(this.tables, event, this.me()));
     // Like the access rules (M5 step 6): members read the public reminders and the revealed check results only, never a trap's answer whose
-    // trap the GM has not shown (#1193).
+    // trap the GM has not shown them (#1193, #1668), and never which row an answer is about.
+    if (this.table === 'trap_answer_rows') rows = rows.filter((row) => this.isGm(row.campaign_id));
     if (this.table === 'reminders') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.is_public === true && !row.undone));
-    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone && !hiddenTrap(this.tables, row)));
+    if (this.table === 'check_results') rows = rows.filter((row) => this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.revealed === true && !row.undone && !hiddenTrap(this.tables, row, this.me())));
     // Like the access rules (sf-7a): the GM alone reads a reveal's row (it names the hit); players' words come from revealed_words.
     if (this.table === 'check_reveals') rows = rows.filter((row) => this.isGm(row.campaign_id));
     // Like the access rules (M5b): every member reads today's weather.

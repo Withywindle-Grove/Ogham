@@ -294,10 +294,11 @@ export const scenarios: Scenario[] = [
     mirrors: mirrors('private.condition_to_put_on'),
     async run(ctx) {
       const t = await atTheCellar(ctx);
-      await hit(ctx, hitOf(t, [[t.wren, 1]], { ...KEPT_AT, condition: { id: FEVER.id, timer: { seconds: 4217, unit: 'turn' }, hidden: true } }));
+      // The hidden times have eight digits: a random id often holds four given ones, and the sweep would call that a leak.
+      await hit(ctx, hitOf(t, [[t.wren, 1]], { ...KEPT_AT, condition: { id: FEVER.id, timer: { seconds: 42170463, unit: 'turn' }, hidden: true } }));
       expect((await newest(ctx, 'gm', t)).says, ctx.side).toBe(`${KEPT.name} (${CELLAR.name}) caught ${t.wren.name}. ${t.wren.name} lost 1 HP and has Shivers.`);
       const [record] = await ctx.stored('rule_hits', { campaign_id: t.campaign.id });
-      expect(record!.condition, ctx.side).toEqual({ id: FEVER.id, name: FEVER.name, seconds: 4217, unit: 'turn', hidden: true });
+      expect(record!.condition, ctx.side).toEqual({ id: FEVER.id, name: FEVER.name, seconds: 42170463, unit: 'turn', hidden: true });
       const [status] = await statusesOf(ctx, t.wren);
       const read = (who: Who) => ctx.read(who, async (db) => readText({
         statuses: (await db.from('character_statuses').select('*').eq('campaign_id', t.campaign.id)).data,
@@ -305,17 +306,17 @@ export const scenarios: Scenario[] = [
         hidden: (await db.from('status_hidden_parts').select('*').eq('campaign_id', t.campaign.id)).data,
         events: (await db.from('events').select('*').eq('campaign_id', t.campaign.id).in('type', ['rule.hit', 'character.harmed'])).data,
       }));
-      expect(leaksIn(await read('gm'), [...FEVER_SECRETS, '4217']), `the GM reads it all (${ctx.side})`).toEqual([...FEVER_SECRETS, '4217']);
+      expect(leaksIn(await read('gm'), [...FEVER_SECRETS, '42170463']), `the GM reads it all (${ctx.side})`).toEqual([...FEVER_SECRETS, '42170463']);
       for (const who of ['playerA', 'playerB'] as Who[]) {
-        expect(leaksIn(await read(who), [...FEVER_SECRETS, '4217']), `${who} (${ctx.side})`).toEqual([]);
+        expect(leaksIn(await read(who), [...FEVER_SECRETS, '42170463']), `${who} (${ctx.side})`).toEqual([]);
         expect((await newest(ctx, who, t)).says, `${who} (${ctx.side})`).toBe(`${t.wren.name} lost 1 HP and has ${FEVER.appearsAs}.`);
       }
       expect(status!.name, ctx.side).toBe(FEVER.appearsAs);
 
       // Each on its own: the secret condition with no word of the device's that anything is hidden, and an open one whose
       // time alone is.
-      const secrets = [...FEVER_SECRETS, '4217', '5317'];
-      for (const [who, condition, named] of [[t.ash, { id: FEVER.id }, ['Shivers', FEVER.appearsAs]], [t.heron, { id: SOAKED.id, timer: { seconds: 5317, unit: 'turn' }, hidden: true }, [SOAKED.name, SOAKED.name]]] as const) {
+      const secrets = [...FEVER_SECRETS, '42170463', '53170829'];
+      for (const [who, condition, named] of [[t.ash, { id: FEVER.id }, ['Shivers', FEVER.appearsAs]], [t.heron, { id: SOAKED.id, timer: { seconds: 53170829, unit: 'turn' }, hidden: true }, [SOAKED.name, SOAKED.name]]] as const) {
         await hit(ctx, hitOf(t, [[who, 1]], { ...KEPT_AT, condition }));
         expect((await newest(ctx, 'gm', t)).says, ctx.side).toContain(`${who.name} lost 1 HP and has ${named[0]}.`);
         for (const reader of ['playerA', 'playerB'] as Who[]) {

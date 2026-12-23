@@ -112,6 +112,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `town_piece_resets` | the GM reads | — | — | — |
 | `town_piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `trainings` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
+| `trap_answer_rows` | the GM reads | — | — | — |
 | `travel_group_secrets` | the GM reads | — | the GM keeps them | — |
 | `travel_groups` | the GM, and players for their own group | the GM starts the day | the GM moves the group | — |
 | `turn_actions` | members read | — | an undo by the GM or the player | — |
