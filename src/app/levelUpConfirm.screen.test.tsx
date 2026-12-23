@@ -11,6 +11,7 @@
 //   5. A player is refused on another player's character.
 //   6. A trait-list pick goes into the sheet field that keeps its list, after what it holds; Undo takes it off (#1352).
 //   7. A garb tier the level reaches is sent by its library entry ids and goes into the pack (#1329).
+//      Where the database refuses a renamed item, the level is taken without it (review of PR 1893).
 //   8. The preview closes when the character's level moves while it is open.
 //   9. The GM taking a level names its garb by patron and tier in the record and the toast, never by the item, as
 //      "The Heron Mother’s tier 2 garb" (#1378); a patron whose name holds ": " keeps its whole name in both.
@@ -257,6 +258,31 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(w.fake.tables.level_ups[0]!.picks).toMatchObject({ garb: [MANTLE_ID] });
     expect(w.fake.tables.inventory_lines.filter((l) => l.actor_id === w.who.id).map((l) => [l.name, l.library_entry_id, l.how_got])).toEqual([['Reed mantle', MANTLE_ID, 'found']]);
+  });
+
+  // Purpose (review of PR 1893, finding 1): two items claim the old id the patron names, and this device was given only
+  // one of them; the database refuses it, and Confirm still takes the level, with the garb it can settle, on one tap.
+  it('takes the level without a renamed item the database refuses', async () => {
+    const w = world();
+    addGarb(w);
+    const patron = { ...HERON, holyGarb: [{ atSpellLevel: 2, text: 'A reed mantle and a bell', itemIds: ['reed-mantle', 'old-bell'] }] };
+    const bell = (n: number, id: string) => ({ id: `0d5e0c1a-4b7e-4c3a-9a51-5f0e6a2b7c2${n}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name: id, data: { category: 'clothing', replaces: ['old-bell'] } });
+    const tin = bell(1, 'tin-bell');
+    w.fake.tables.library_entries.find((e) => e.id === HERON_ID)!.data = patron;
+    w.fake.tables.library_entries.push(tin, bell(2, 'horn-bell'));
+    const inSetting = {
+      ...GARB_SETTING,
+      all: GARB_SETTING.all.map((e) => (e.kind === 'patron' ? { ...e, data: patron } : e)),
+      items: [...GARB_SETTING.items, { ...entry('item', { id: 'tin-bell', name: 'Tin bell', category: 'clothing', replaces: ['old-bell'] }), entryId: tin.id }],
+    } as unknown as CampaignSetting;
+    const user = userEvent.setup();
+    const { onClose } = open(w, { inSetting, character: { ...wren, creation: { patron: { id: 'heron-mother' } } } });
+    const sheet = await makeEverything(user);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(w.hero.level).toBe(4);
+    expect(w.fake.tables.level_ups).toHaveLength(1);
+    expect(w.fake.tables.inventory_lines.filter((l) => l.actor_id === w.who.id).map((l) => l.name)).toEqual(['Reed mantle']);
   });
 
   // Purpose (hard rule 5; review of #1049 delta 2, Important 1): the GM takes a level for a player whose garb item the

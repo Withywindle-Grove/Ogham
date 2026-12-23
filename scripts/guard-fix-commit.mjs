@@ -10,11 +10,14 @@
 // It also refuses a commit, tests alone included, that removes `.fails` from a committed test and changes that test's
 // text in any other way (changedPromotedTest; retro of the clock-step loop, finding 1): the Edit guard holds that rule only for edits made
 // through Claude Code's Edit tool, and a shell edit or an unloaded settings file goes round it.
+// And (#1162) a commit without a source change that leaves a file fewer `.fails` tests and a plain test under a title
+// the last commit does not hold: a `.fails` test renamed and rewritten in one step (dropsFailsForNewTitle).
+// A test file the commit renames is compared with its text under the old name (#1579).
 // Usage (in the hook): node scripts/guard-fix-commit.mjs. Exit 1 with the message when refused, else 0.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { findCalls, isTestFile } from './guard-tests.mjs';
+import { findCalls, isTestFile, stagedRenames } from './guard-tests.mjs';
 
 export const MESSAGE =
   'On a fix branch the failing test comes first, in a commit of its own (bq-6). This commit adds a test without ' +
@@ -101,13 +104,32 @@ export const CHANGED_MESSAGE =
   'Put the test back as committed and remove only `.fails`. A test that must change goes on another branch (tg-1, ' +
   'docs/testing.md), never one you pick. Stop and report to the driver, who names the branch.';
 
+/**
+ * True when `after` holds fewer `.fails` tests than `before` and a plain test whose title `before` does not hold (#1162):
+ * a `.fails` test renamed as its mark is dropped, which `changedPromotedTest` can't pair by title. False when either
+ * text can't be read for sure: a commit without a source change goes through then, as in `changedPromotedTest`.
+ */
+export function dropsFailsForNewTitle(before, after) {
+  const old = testsOf(before);
+  const now = testsOf(after);
+  if (!old || !now) return false;
+  const total = (map) => [...map.values()].reduce((sum, count) => sum + count, 0);
+  return total(now.fails) < total(old.fails) && addsPlainTest(before, after);
+}
+
+export const RENAMED_MESSAGE =
+  'The fix removes `.fails` and changes nothing else in that test, its title included (bq-6). If the test was renamed, ' +
+  'put it back as committed and remove only `.fails`. If the plain test is a new one, take it out of this commit: a new ' +
+  'test starts with `.fails`, in a commit of its own. If the test must change, ' +
+  'do not pick a branch yourself. Stop and report to the driver, who names the branch.';
+
 /** True when the path is a file under src/ that is not a test. */
 export const isSourceFile = (path) => /^src\//.test(path) && !isTestFile(path);
 
 /**
  * The refusal message, or null to let the commit through. `branch`: the current branch; `merging`: a merge is being
- * committed; `staged`: the staged paths; `textsOf(path)`: { before, after }, the file at the last commit ('' when it
- * has none) and as staged ('' when deleted).
+ * committed; `staged`: the staged paths; `textsOf(path)`: { before, after }, the file at the last commit (under its old
+ * name when the commit renames it, '' when it has none) and as staged ('' when deleted).
  */
 export function decide({ branch, merging, staged, textsOf }) {
   if (typeof branch !== 'string' || !branch.startsWith('fix-') || merging) return null;
@@ -119,7 +141,13 @@ export function decide({ branch, merging, staged, textsOf }) {
     const changed = changedPromotedTest(before, after);
     if (changed) return `Refused: ${path} removes \`.fails\` from "${changed}" and changes the test.\n${CHANGED_MESSAGE}`;
   }
-  if (!staged.some(isSourceFile)) return null;
+  if (!staged.some(isSourceFile)) {
+    const renamed = tests.find((path) => {
+      const { before, after } = textsOf(path);
+      return dropsFailsForNewTitle(before, after);
+    });
+    return renamed ? `Refused: ${renamed} drops a \`.fails\` test and adds a plain test under a new title.\n${RENAMED_MESSAGE}` : null;
+  }
   for (const path of tests) {
     const { before, after } = textsOf(path);
     if (addsPlainTest(before, after)) return `Refused: ${path} adds a test without \`.fails\`.\n${MESSAGE}`;
@@ -148,8 +176,9 @@ function main() {
     /^merge\b/.test(process.env.GIT_REFLOG_ACTION ?? '') ||
     gitOr(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], '').trim() !== '';
   const staged = git(['diff', '--cached', '--name-only', '--diff-filter=ACMRD', '-z']).split('\0').filter(Boolean);
+  const renames = stagedRenames(git(['diff', '--cached', '-M', '--name-status', '-z']));
   const textsOf = (path) => ({
-    before: gitOr(['show', `HEAD:${path}`], ''),
+    before: gitOr(['show', `HEAD:${renames.get(path) ?? path}`], ''),
     after: gitOr(['show', `:${path}`], ''),
   });
   const message = decide({ branch, merging, staged, textsOf });

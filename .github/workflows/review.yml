@@ -159,6 +159,10 @@ jobs:
             --max-turns 40
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(gh pr view:*),Bash(gh pr diff:*)"
             --disallowedTools "Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch"
+      # The action writes the job's token into origin's address (#1620). Take it out before any later step runs.
+      - name: Take the token out of origin's address
+        if: always()
+        run: git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
       # Reads Claude's final message from the action's execution file. No JSON schema (2026-11-02): every run failed
       # with "did not return structured_output", which hid the real error. If the run ended in an error, this prints it
       # and hands the reason to the comment job (2026-11-10: the credit ran out and four days of reviews failed

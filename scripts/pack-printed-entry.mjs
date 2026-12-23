@@ -62,6 +62,10 @@ const hiddenValue = (stored, key) => (key.startsWith('fields.') && isObject(stor
 /** The hidden keys whose own words are looked for. A `provenance` is looked for by itself (sharedSecretsOf). */
 const secretKeys = (part, stored) => gmKeys(part, stored).filter((key) => !['source', 'statBlockId', 'entries', 'provenance'].includes(key));
 
+/** The book's words a patron's own open fields give players. */
+const openWords = (entry) =>
+  bare([...plain(entry, 'title', 'alignment'), ...FIELDS.patrons(entry)].filter(([key]) => !isHidden(key, gmKeys('patrons', entry))).flatMap(([, value]) => stringsIn(value)).join('\n'));
+
 /** What an entry keeps for the GM, as `[what, runs]`: its hidden fields, and the running words of a patron's stat block. */
 function secretsOf({ part, entry, stored }, file) {
   // The entry's own name is no secret.
@@ -71,17 +75,19 @@ function secretsOf({ part, entry, stored }, file) {
   if (part !== 'patrons' || !isText(entry.statBlockId)) return fields;
   const block = list(file.statBlocks).find((b) => isObject(b) && isText(b.id) && b.id.trim() === entry.statBlockId.trim());
   // Words the pack also gives players in the patron's own fields are the book's for both.
-  const open = bare([...plain(entry, 'title', 'alignment'), ...FIELDS.patrons(entry)].filter(([key]) => !isHidden(key, gmKeys(part, stored))).flatMap(([, value]) => stringsIn(value)).join('\n'));
+  const open = openWords(entry);
   return [...fields, ['its stat block', runsOf(block ?? null, BLOCK_SHORT, { leave: ['source', 'id', 'name'] }).filter((run) => !open.includes(run))]];
 }
 
+const PROVENANCE = 'its provenance';
 /** What an entry keeps for the GM in words an honest pack may share: who wrote it, and a hidden field of two or three words. */
 function sharedSecretsOf({ part, entry, stored }) {
   const name = isText(entry.name) ? bare(entry.name) : '';
-  // An initial's full stop ("A. Reed") ends no sentence.
-  const wrote = stringsIn(stored.provenance).map((s) => s.replace(/(^|[^\p{L}\p{N}])(\p{L})\./gu, '$1$2 '));
+  // An initial's full stop ("A. Reed") ends no sentence, but "appendix B." does: both readings are looked for.
+  const wrote = stringsIn(stored.provenance);
+  const joined = wrote.map((s) => s.replace(/(?<![\p{L}\p{N}])(\p{L})\./gu, '$1 '));
   return [
-    ['its provenance', runsOf(wrote, SHORT, { only: true })],
+    [PROVENANCE, [wrote, joined].flatMap((s) => runsOf(s, SHORT, { only: true }))],
     ...secretKeys(part, stored)
       .filter((key) => key !== 'cult' && runsOf(hiddenValue(stored, key), SHORT).length === 0)
       .map((key) => [`its ${key}`, runsOf(hiddenValue(stored, key), SHORT, { only: true })]),
@@ -132,11 +138,14 @@ function secretFindings(row, file) {
   const shown = (key) => (key === 'fields' && isObject(entry.fields) ? Object.fromEntries(Object.entries(entry.fields).filter(([label]) => !labels.includes(label))) : entry[key]);
   const advice = `Players read it; ${part === 'patrons' ? 'cult and statBlockId stay apart, each in its own field' : "what is the GM's stays in its own field"}.`;
   const finding = (level) => (key) => {
-    // A spread kept for the GM prints the patron's open fields too, so its words are no secret there.
-    const notSpread = ([what]) => level === 'error' || what !== 'its spread';
-    const found = secretsIn(shown(key), secrets.filter(notSpread), row);
-    // A `source` may cite the publication the provenance names.
-    const maybe = key === 'source' ? [] : quotedIn(withoutSource(shown(key)), shared.filter(notSpread));
+    // A spread kept for the GM prints the patron's open fields too: the words they give players are no secret there.
+    const kept = (list) => (level === 'error' ? list : list.map(([what, runs]) => [what, what === 'its spread' ? runs.filter((run) => !openWords(entry).includes(run)) : runs]));
+    const found = secretsIn(shown(key), kept(secrets), row);
+    // A `source` may cite the publication the provenance names, and nothing else that is the GM's.
+    const maybe = [
+      ...(key === 'source' ? [] : quotedIn(withoutSource(shown(key)), shared.filter(([what]) => what === PROVENANCE))),
+      ...quotedIn(shown(key), kept(shared.filter(([what]) => what !== PROVENANCE))),
+    ];
     return [
       ...(found.length > 0 ? [{ level, text: `${path}.${key} ${found.join(' and ')}. ${advice}` }] : []),
       ...(maybe.length > 0 ? [{ level: 'warning', text: `${path}.${key} ${maybe.join(' and ')}. Players read it; look whether it tells what only the GM may know.` }] : []),
@@ -201,7 +210,7 @@ export function printedEntryFindings(file) {
       .filter(({ entry, stored }) => entry !== stored && entry.gmOnly !== undefined)
       .map(({ path }) => ({ level: 'note', text: `${path}.gmOnly hides nothing: only the trait list's own gmOnly does.` })),
     ...entries
-      .filter(({ entry, stored }) => entry !== stored && entry.provenance !== undefined)
+      .filter(({ entry, stored }) => entry !== stored && stringsIn(entry.provenance).some(isText) && !gmKeys('traitLists', stored).includes('entries'))
       .map(({ path }) => ({ level: 'warning', text: `${path}.provenance reaches players: only the trait list's own provenance is hidden. Put it there.` })),
     ...restrictionFindings(file),
   ];

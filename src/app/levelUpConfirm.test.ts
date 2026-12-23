@@ -6,14 +6,14 @@
 //   3. An undone level's record reopens the preview with its picks (lu-31): the roll as typed, each trait pick, the
 //      spells; a record with nothing kept opens on the average, as a fresh level does.
 //   4. The toast says the level, the hit points and the gains in order; with nothing to add, the level alone.
-//   5. The garb sent is the items the patron names by their own ids (a renamed one left out), and its gain's words
-//      name the patron and tier, as "The Heron Mother’s tier 2 garb" (#1378).
+//   5. The garb sent is the items the patron names, one an Update renamed too (#1646), and its gain's words name the
+//      patron and tier, as "The Heron Mother’s tier 2 garb" (#1378).
 //   6. The toast shortens a choice made to its pick alone, never a garb's words: a patron whose name holds ": " keeps
 //      its whole name (#1378).
 import { describe, expect, it } from 'vitest';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
-import { hpChangeWords, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, type LevelUpPicks } from './levelUpConfirm.ts';
+import { hpChangeWords, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, type LevelUpPicks } from './levelUpConfirm.ts';
 
 const who = { id: 'wren', campaignId: 'camp', ownerUserId: 'player' };
 const rollRule = { dice: 'd6', modifier: null } as unknown as Extract<LevelUpPreview['hp'], { kind: 'roll' }>['rule'];
@@ -89,12 +89,47 @@ describe('the garb a level sends (lu-27; #1329)', () => {
   };
   const item = (packEntryId: string, entryId: string, data: Record<string, unknown> = {}) => ({ kind: 'item', packId: 'fen', packEntryId, name: packEntryId, data, entryId }) as unknown as ResolvedEntry;
 
-  // Purpose (review of #1049 delta 2, nit 1): only an item whose own id is the one the patron names is sent; one an
-  // Update renamed (its new entry `replaces` the old id) is left out, since the database checks the garb by that id and
-  // would refuse the whole level.
-  it('sends an item by the id the patron names, and leaves out one an Update renamed', () => {
+  // Purpose (#1646, in place of review of #1049 delta 2, nit 1): a tier with an item under the id the patron names and
+  // one an Update renamed (its new entry `replaces` the old id) sends both, in the tier's order.
+  it('sends an item by the id the patron names, and with it one an Update renamed', () => {
     const items = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
-    expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle']);
+    expect(levelGarbOf(garbPreview, items)).toEqual(['e-mantle', 'e-cord']);
+  });
+
+  // Purpose (#1646): an item an Update renamed (its new entry `replaces` the id the patron names) is sent by its own
+  // library entry, since the database follows the rename (#1356); an item this device can't find is still left out.
+  it('sends the entry of an item an Update renamed, and leaves out one this device can’t find', () => {
+    const items = [item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
+    expect(levelGarbOf(garbPreview, items)).toEqual(['e-cord']);
+  });
+
+  // Purpose (review of PR 1893, finding 1): for the try after the database refused the garb, only the items under the
+  // ids the patron names are sent, so a rename the database can't settle never costs the level.
+  it('leaves the renamed items out of the second try', () => {
+    const items = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
+    expect(levelGarbOf(garbPreview, items, true)).toEqual(['e-mantle']);
+  });
+
+  // Purpose (second review of PR 1893, nit 2): the level is sent a second time only when the database refused the garb,
+  // in either of its two ways, and a renamed item was in it; never after another refusal or a lost answer.
+  it('sends the level again only for a refused garb with a renamed item in it', async () => {
+    const own = [item('reed-mantle', 'e-mantle'), item('reed-cord', 'e-cord')];
+    const renamed = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
+    const sends = async (items: ResolvedEntry[], message: string) => {
+      const sent: (readonly string[])[] = [];
+      const done = await sendWithGarb(garbPreview, items, (garb) => {
+        sent.push(garb);
+        return Promise.resolve({ ok: false as const, message });
+      });
+      expect(done.message).toBe(message);
+      return sent;
+    };
+    const both = ['e-mantle', 'e-cord'];
+    for (const refused of ["That item isn't in this campaign's setting rules.", "The level's picks don't fit."]) {
+      expect(await sends(renamed, refused)).toEqual([both, ['e-mantle']]);
+      expect(await sends(own, refused)).toEqual([both]);
+    }
+    for (const other of ["This level's needs aren't met yet.", "Couldn't reach the server."]) expect(await sends(renamed, other)).toEqual([both]);
   });
 
   // Purpose (hard rule 5; delta 2, Important 1; #1378): the gain's words name the garb by its patron and tier, not its
