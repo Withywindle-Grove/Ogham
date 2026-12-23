@@ -111,7 +111,8 @@ for (const width of [1180, 375] as const) {
   test.describe(`a row's tap (${width} px)`, () => {
     test.use({ viewport: { width, height: 820 }, reducedMotion: 'reduce' });
 
-    // Purpose: a plain row closes the pop-up and says the row, with Undo; a row that names creatures opens the encounter.
+    // Purpose: a plain row closes the pop-up and says the row, with Undo; a row that names creatures opens the encounter's
+    // first question, Surprise (SB7, "The run"), and its panel then holds the creature and its number.
     test('a plain row says itself with Undo, a creature’s row starts the encounter', async ({ page }) => {
       await openCard(page, '1');
       const card = page.getByRole('dialog', { name: 'What rises' });
@@ -126,8 +127,12 @@ for (const width of [1180, 375] as const) {
       await page.getByRole('button', { name: 'Open the table: What rises' }).click();
       await card.getByRole('radio', { name: /Two tide crabs/ }).click();
       await expect(card).toHaveCount(0);
-      await expect(page.getByRole('dialog')).toContainText('Tide crab');
+      const surprise = page.getByRole('dialog', { name: 'Surprise' });
+      await expect(surprise).toBeVisible();
       await shot(page, `encounter-${width}-light`);
+      await surprise.getByRole('button', { name: 'Close' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page.getByRole('region', { name: /^An encounter/ })).toContainText('Tide crab ×2');
     });
   });
 }
