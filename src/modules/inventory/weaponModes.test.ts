@@ -257,16 +257,15 @@ describe('weapon modes (G-211)', () => {
     expect(modeState(modes, 'ember', [known, found], 'actor-wren')).toMatchObject({ engaged: true, left: 2, stack: { id: known.id } });
   });
 
-  // Purpose (#1964): what an unidentified weapon or stack inflicts would say what it is: left out for a player, named for
-  // the GM. Each is judged by itself: a known weapon's condition stays with an unidentified stack in use.
-  it('leaves out what an unidentified weapon or stack inflicts, but for the GM', () => {
+  // Purpose (#1964): what an unidentified stack inflicts would say what it is: left out until the stack is identified. The
+  // weapon's own condition stays with such a stack in use.
+  it('leaves out what an unidentified stack inflicts, and names it once identified', () => {
     const conditions = [{ id: 'smoulder', name: 'Smouldering', note: null }, { id: 'fen-sting', name: 'Fen sting', note: null }];
     const weapon = { applies: { conditionId: 'fen-sting' } };
     const found = line('Grey-fletched arrows', { sourceEntryId: 'ember-arrows', identified: false, details: { applies: { conditionId: 'smoulder' } } });
     const names = (...args: Parameters<typeof inflictedBy>) => inflictedBy(...args).map((c) => c.name);
     expect(names(weapon, found, conditions)).toEqual(['Fen sting']);
-    expect(names(weapon, null, conditions, { identified: false })).toEqual([]);
-    expect(names(weapon, found, conditions, { gm: true, identified: false })).toEqual(['Fen sting', 'Smouldering']);
+    expect(names(weapon, { ...found, identified: true }, conditions)).toEqual(['Fen sting', 'Smouldering']);
   });
 
   // Purpose: pp-4: a condition its option switched off is left out of "inflicts", as it is of + Status.

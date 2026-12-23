@@ -336,16 +336,15 @@ export interface InflictedCondition {
 /**
  * What an attack inflicts (ah-1; Design on #569, 2026-11-09): `applies.conditionId` (07, G-53) on the weapon, or on the
  * stack the mode in use draws, each named from the setting's conditions (an id the setting doesn't know shows as
- * written). Each once; none when neither says. What an unidentified weapon (`identified` false) or stack inflicts would
- * say what it is, so it is named for the GM alone (`gm`; #1964).
+ * written). Each once; none when neither says. What an unidentified stack inflicts would say what it is, so it is left
+ * out until the stack is identified (#1964).
  */
 export function inflictedBy(
   item: Record<string, unknown>,
   stack: Pick<InventoryLine, 'details' | 'identified'> | null,
   conditions: readonly { id: string; name: string; note: string | null; off?: boolean }[],
-  { gm = false, identified = true }: { gm?: boolean; identified?: boolean } = {},
 ): InflictedCondition[] {
-  const ids = [gm || identified ? item : {}, stack && (gm || stack.identified !== false) ? stack.details : {}].flatMap((d) => {
+  const ids = [item, stack && stack.identified !== false ? stack.details : {}].flatMap((d) => {
     const id = isRecord(d.applies) ? text(d.applies.conditionId) : null;
     return id ? [id] : [];
   });

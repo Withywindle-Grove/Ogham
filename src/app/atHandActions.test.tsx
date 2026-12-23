@@ -434,14 +434,4 @@ describe('At hand weapon actions (ah-1 … ah-4)', () => {
     const inflicts = sheet.querySelector('.at-hand-sheet__inflicts')!;
     expect(inflicts.textContent).toBe('Inflicts: Fen stingSlow for a turn');
   });
-
-  // Purpose (#1964): the same weapon, unidentified: its player's Attack sheet has no Inflicts line.
-  it('the Attack sheet of an unidentified weapon does not name what it inflicts', async () => {
-    fenWorld([{ name: 'Old spear', extra: { equipped: true, identified: false, item_data: { slot: 'hand', applies: { conditionId: 'fen-sting', save: 'poison' }, weapon: { damage: '1d6' } } } }]);
-    const user = await openPack();
-    await user.click(atHand().getByRole('button', { name: 'Attack with Old spear' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Old spear' });
-    expect(sheet.querySelector('.at-hand-sheet__inflicts')).toBeNull();
-    expect(sheet.textContent).not.toMatch(/fen sting/i);
-  });
 });
