@@ -163,9 +163,9 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await checked(page, `97-P23-again-${width}-${scheme}`, '[role="dialog"]');
       });
 
-      // Purpose (messy data): two rumours beside the hook, one with a very long text, at a long-named place: every word
-      // stays inside its tile, and "Got it" keeps its size.
-      test('long words stay inside their tile', async ({ page }) => {
+      // Purpose (messy data): two rumours beside the hook, one with a very long text, at a long-named place, the hook from
+      // a giver with a long name and role: every word stays inside its tile, and inside the menu once it is put away.
+      test('long words and a long giver stay inside their tile and the menu', async ({ page }) => {
         await openScene(page, 'many');
         await expect(page.locator('.notice-tile')).toHaveCount(4);
         const out = await page.locator('.notice-tile').evaluateAll((all) =>
@@ -176,6 +176,18 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         );
         expect(out).toEqual([]);
         await checked(page, `97-notices-many-${width}-${scheme}`);
+        const call = page.getByRole('region', { name: HOOK });
+        await expect(call.getByText(/^Brannoch Underhill-Vane of the Lantern Wardens, reeve/)).toBeVisible();
+        await call.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `test-results/layout-screens/97-notices-long-giver-${width}-${scheme}.png` });
+        await page.getByRole('button', { name: `Got it: ${HOOK}` }).click();
+        await page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
+        const menu = page.getByRole('dialog', { name: 'Notifications' });
+        const line = (await menu.getByText(/^Brannoch Underhill-Vane/).boundingBox())!;
+        const card = (await menu.boundingBox())!;
+        expect(line.x + line.width).toBeLessThanOrEqual(card.x + card.width);
+        await settled(page);
+        await checked(page, `97-P23-menu-long-giver-${width}-${scheme}`, '[role="dialog"]');
       });
     });
   }

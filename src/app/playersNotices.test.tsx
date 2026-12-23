@@ -394,7 +394,7 @@ describe('who gave a hook (11; #1906; 97-P1, 97-P23)', () => {
   /** The pack says who gives this hook, as the importer keeps it: the giver's place has its map key. */
   const givenBy = (hookId: 'bounty' | 'lantern', giver: { name: string; role: string }, giverNpcId?: string) => {
     const entry = world.tables.library_entries.find((e) => e.id === `hook-${hookId}`)!;
-    entry.data = { ...(entry.data as Record<string, unknown>), giver: { ...giver, place: '2 The Reed Market' }, ...(giverNpcId ? { giverNpcId } : {}) };
+    entry.data = { ...(entry.data as Record<string, unknown>), giver: { ...giver, place: '2 The Reed Market' }, giverNpcId: giverNpcId ?? null };
   };
   const origins = (within_: Element) => [...within_.querySelectorAll('.notice-origin')].map((line) => line.textContent);
   /** Everything the player's device was answered, by any read, as one text. */
@@ -432,6 +432,8 @@ describe('who gave a hook (11; #1906; 97-P1, 97-P23)', () => {
     await user.click(await gotIt(PARTY_HOOK));
     const row = (await openMenu(user)).getByRole('button', { name: new RegExp(PARTY_HOOK) });
     for (const line of told) expect(within(row).getByText(line)).toBeTruthy();
+    // Heard with commas between, as every row of a list.
+    expect(row.getAttribute('aria-label')).toBe([PARTY_HOOK, ...told].join(', '));
     await user.click(row);
     expect(origins(await screen.findByRole('dialog', { name: PARTY_HOOK }))).toEqual(told);
   });
@@ -464,6 +466,8 @@ describe('who gave a hook (11; #1906; 97-P1, 97-P23)', () => {
     await send('lantern', 'Only for Moss: the lantern was seen at the weir.', moss);
     givenBy('bounty', { name: 'Mother Tallow', role: 'harbour clerk' });
     await send('bounty', 'A bounty on the Bog lurker.');
+    // Moss's giver is stored, and there to leak; the hidden name never was.
+    expect(world.tables.hook_send_givers.map((g) => g.name)).toEqual(['Sedge the warden', 'Mother Tallow']);
     const heard = heardByTheDevice();
     await openScene();
     expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
@@ -486,13 +490,38 @@ describe('who gave a hook (11; #1906; 97-P1, 97-P23)', () => {
     expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
   });
 
-  // Purpose: a giver that couldn't be read keeps no hook from the player; it comes with the next read.
+  // Purpose: the GM's device reads every giver, but its view of Sam's Scene draws Sam's alone.
+  it('draws no other player’s giver in the GM’s view of a player', async () => {
+    givenBy('lantern', { name: 'Sedge the warden', role: 'weir warden' });
+    await send('lantern', 'Only for Moss: the lantern was seen at the weir.', moss, gm);
+    givenBy('bounty', { name: 'Mother Tallow', role: 'harbour clerk' });
+    await send('bounty', 'A bounty on the Bog lurker.', null, gm);
+    await openScene('gmView');
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
+    expect(titles()).toEqual([PARTY_HOOK]);
+    expect(document.querySelector('.players-notices')!.textContent).not.toContain('Sedge');
+  });
+
+  // Purpose: a giver that couldn't be read keeps no hook from the player.
   it('shows the hook without its giver when the giver can’t be read', async () => {
     givenBy('bounty', { name: 'Mother Tallow', role: 'harbour clerk' });
     await send('bounty', 'A bounty on the Bog lurker.');
     world.failTable('hook_send_givers', 'Failed to fetch');
     await openScene();
     expect(origins(await tile(PARTY_HOOK))).toEqual(['Day 1']);
+  });
+
+  // Purpose: a later read that fails takes no giver off the screen that an earlier one put there.
+  it('keeps a giver already shown when a later read fails', async () => {
+    givenBy('bounty', { name: 'Mother Tallow', role: 'harbour clerk' });
+    await send('bounty', 'A bounty on the Bog lurker.');
+    await openScene();
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
+    world.failTable('hook_send_givers', 'Failed to fetch');
+    await send('lantern', 'A Lantern Warden never came back.', brannoch);
+    await tile(`A call to adventure, for ${P1_CHARACTER}`);
+    await settle();
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
   });
 });
 

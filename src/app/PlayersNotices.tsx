@@ -42,8 +42,8 @@ function Told({ told }: { told: ToldWords }) {
 const Origin = ({ told }: { told: ToldWords }) =>
   told.origin.length > 0 ? (
     <div className="notice-origins">
-      {told.origin.map((line) => (
-        <p key={line} className="notice-origin">
+      {told.origin.map((line, at) => (
+        <p key={at} className="notice-origin">
           {line}
         </p>
       ))}
@@ -154,11 +154,13 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { vie
               title={notice.title}
               {...(notice.kind !== 'level' && notice.told.origin.length > 0
                 ? {
-                    sub: notice.told.origin.map((line) => (
-                      <span key={line} className="notifications__origin">
+                    sub: notice.told.origin.map((line, at) => (
+                      <span key={at} className="notifications__origin">
                         {line}
                       </span>
                     )),
+                    // Heard with a comma between the lines, as a row's plain words are.
+                    openLabel: [notice.title, ...notice.told.origin].join(', '),
                   }
                 : {})}
               chevron={false}

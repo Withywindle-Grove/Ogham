@@ -156,15 +156,20 @@ function placeWords(file: Record<string, unknown>, placeId: string): string {
   return place ? [words(place.key), words(place.name)].filter(Boolean).join(' ') : '';
 }
 
-/** The pack's npc of that id, with the place it is at, as words for a hook's giver. */
+/**
+ * The pack's npc of that id, with the place it is at, as words for a hook's giver. An npc whose id the importer refuses
+ * has no library entry, so nothing tells the database what the pack hides of them when a send copies the giver
+ * (private.keep_send_giver): what such an npc hides is left out here (hard rule 5; #1906).
+ */
 function giverOf(file: Record<string, unknown>, npcId: string | null): HookGiver | null {
   if (!npcId) return null;
   const listOf = (part: string) => (Array.isArray(file[part]) ? (file[part] as unknown[]).filter(isObject) : []);
   const npc = listOf('npcs').find((n) => words(n.id) === npcId);
   if (!npc) return null;
-  const name = words(npc.name);
+  const hidden = !ID.test(npcId) && Array.isArray(npc.gmOnly) ? npc.gmOnly.map(String) : [];
+  const name = hidden.includes('name') ? '' : words(npc.name);
   if (!name) return null;
-  return { name, role: words(npc.role), place: placeWords(file, words(npc.locationId)) };
+  return { name, role: hidden.includes('role') ? '' : words(npc.role), place: placeWords(file, words(npc.locationId)) };
 }
 
 /**
