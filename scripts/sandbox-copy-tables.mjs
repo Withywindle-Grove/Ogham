@@ -74,6 +74,8 @@ export const COPY_TABLES = [
   'grid_moves',
   // M10 of the Scene build (#1790): each group's plan, after the level, the move and the visit it was drawn from.
   'group_plans',
+  // M13 of the Scene build (#1804): each group's open night, after the expedition it is of.
+  'group_nights',
   'grid_reveals',
   // HO-2: each group's players' copy of a level, after the grid and the asset it points at.
   'level_grid_views',

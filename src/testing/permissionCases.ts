@@ -137,6 +137,7 @@ import { setKnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
 import { setPlaceSafety } from '../modules/expedition/placeSafety.ts';
 import { moveOn, openWay } from '../modules/expedition/placeMove.ts';
 import { addLevelGrid, hideGridReveal, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
+import { breakNight, endNight, putNightAway, startNight } from '../modules/expedition/groupNights.ts';
 import { clearGroupPlan, setGroupPlan } from '../modules/expedition/groupPlans.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
@@ -377,6 +378,11 @@ export interface CaseWorld {
   freshLevelGrid(): Promise<{ campaignId: string; gridId: string; viewAssetId: string }>;
   /** The party on an expedition, its marker at 1,1 of a fresh level's grid; with `drawn`, its plan leads to 3,1 (M10, #1790). */
   freshMarker(drawn?: boolean): Promise<{ campaignId: string; gridId: string }>;
+  /**
+   * Group 1's open night, of an hour (M13, #1804): in the players' own campaign, or in one of the GM's alone, whose clock
+   * no other case reads. Not `open`: the party out, and no night.
+   */
+  freshNight(where: 'players' | 'gm', open?: boolean): Promise<{ campaignId: string; nightId: string; group: number }>;
   /** A room of a fresh grid revealed to the players (DM6), not hidden. */
   freshGridReveal(): Promise<{ campaignId: string; revealId: string }>;
   /** As freshCaller, with a live 10 by 8 grid in that campaign (DM8, the caller's path). */
@@ -1536,6 +1542,22 @@ export const permissionCases: PermissionCase[] = [
     const { campaignId } = await w.freshMarker(true);
     return { campaignId, clock: await w.clockOf(campaignId), seconds: 600, plans: [{ group: 1, walked: [[2, 1]] as Square[] }] };
   }, false),
+  // A group's open night (M13 of the Scene build, #1804): the GM's alone to start, to mark broken, to put away and to end.
+  rule("the GM can start a group's night", 'gm', startNight, async (w) => ({ ...(await w.freshNight('gm', false)), endsAt: 3600 }), true),
+  rule("a player can't start their group's night", 'playerA', startNight, async (w) => ({ ...(await w.freshNight('players', false)), endsAt: 3600 }), false),
+  rule("an outsider can't start a group's night", 'outsider', startNight, async (w) => ({ ...(await w.freshNight('players', false)), endsAt: 3600 }), false),
+  rule("the GM can mark a group's night broken", 'gm', breakNight, async (w) => w.freshNight('gm'), true),
+  rule("a player can't mark their group's night broken", 'playerA', breakNight, async (w) => w.freshNight('players'), false),
+  rule("an outsider can't mark a group's night broken", 'outsider', breakNight, async (w) => w.freshNight('players'), false),
+  rule("the GM can put a group's night away", 'gm', putNightAway, async (w) => w.freshNight('gm'), true),
+  rule("a player can't put their group's night away", 'playerA', putNightAway, async (w) => w.freshNight('players'), false),
+  rule("an outsider can't put a group's night away", 'outsider', putNightAway, async (w) => w.freshNight('players'), false),
+  rule("the GM can end a group's night", 'gm', endNight, async (w) => {
+    const night = await w.freshNight('gm');
+    return { ...night, clock: await w.clockOf(night.campaignId), results: [] };
+  }, true),
+  rule("a player can't end their group's night", 'playerA', endNight, async (w) => ({ ...(await w.freshNight('players')), clock: await w.clockOf(w.campaignId), results: [] }), false),
+  rule("an outsider can't end a group's night", 'outsider', endNight, async (w) => ({ ...(await w.freshNight('players')), clock: await w.clockOf(w.campaignId), results: [] }), false),
   // The dungeon turn (DT-A, #944; docs/specs/dungeon-turn.md, Seam 2). A Player Action: the character's player, or the
   // GM for any character (Set for); never another player, never an outsider (sb-2: every player reads every line, and
   // writes only their own).

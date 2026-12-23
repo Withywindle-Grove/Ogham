@@ -152,6 +152,8 @@ beforeAll(async () => {
   const drawn = await gm.rpc('set_group_plan', { campaign: c, party_group: 1, grid, path: [[2, 1], [3, 2]] });
   if (drawn.error) throw drawn.error;
   expect(visit).toBe((drawn.data as { visit_id: string }).visit_id);
+  // The party's open night (#1804), broken, from the clock's time now.
+  must(await admin.from('group_nights').insert({ campaign_id: c, expedition_id: ids.expedition, group_number: 1, began_at: 3600, ends_at: 36000, broken: true }).select('id'));
 
   // Retired last (Q3 = a: the copy starts active).
   must(await admin.from('campaigns').update({ retired_at: new Date().toISOString() }).eq('id', c).select('id'));
@@ -284,6 +286,14 @@ describe('the sandbox copy (#771)', () => {
     const grid = one<{ id: string }>(await world.admin.from('level_grids').select('id').eq('campaign_id', copy).single()).id;
     const read = (db: typeof world.gm.db) => db.rpc('group_plans_now', { campaign: copy });
     expect(must(await read(world.gm.db))).toEqual([{ group_number: 1, grid_id: grid, path: [[2, 1], [3, 2]], way: null }]);
+    expect(must(await read(world.outsider.db))).toEqual([]);
+  });
+
+  // Purpose: the party's open night comes along (#1804) and still stands in the copy, broken as it was; the sandbox
+  // player reads none of it.
+  it("carries the party's open night over, for the GM alone", async () => {
+    const read = (db: typeof world.gm.db) => db.rpc('group_nights_now', { campaign: copy });
+    expect(must(await read(world.gm.db))).toMatchObject([{ group_number: 1, began_at: 3600, ends_at: 36000, broken: true }]);
     expect(must(await read(world.outsider.db))).toEqual([]);
   });
 

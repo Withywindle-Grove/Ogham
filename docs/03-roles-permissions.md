@@ -127,6 +127,8 @@ A hireling's pack is always open to their employer.
 
 **A group's plan on a dungeon map** (its squares and the way at their end; SB20 in `specs/scene-build.md`, #1790; enforced by the database): the GM alone draws, clears, reads and carries it out. No player reads it by any table, function, event or line of the log, the caller of that group neither, and no answer tells a player that there is one: only the squares a turn has walked reach them, as every step's do. The campaign's tick tells their device only that something changed.
 
+**A group's open night** (when it began and ends, and whether it is broken; SB26 in `specs/scene-build.md`, #1804; enforced by the database): the GM alone starts it, marks it broken, puts it away, ends it and reads it. No player reads it by any table, function, event or line of the log, and no answer tells a player that there is one. Every player reads that the party rested until morning, and the clock. What a character got (spells and abilities back, hit points, a condition) is a line of the log for that character's player and the GM; the character's own row shows it to whoever reads that row already.
+
 **One rest answer for the group** (SB11 in `specs/scene-build.md`, #1662; enforced by the database): on an expedition the player of the group's caller answers Rest or Push on for everyone in play in it, the hirelings and the GM's own characters included; the GM may too. The database checks who the caller is at that moment. The caller undoes only their own answer, whole, and only while they are still the caller of everyone it was for. Today's rest pop-up stays as it was: each player still answers for their own characters.
 
 ## Planned, not built
