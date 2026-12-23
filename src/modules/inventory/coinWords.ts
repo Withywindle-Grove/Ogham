@@ -102,12 +102,15 @@ export function priceWords(denominations: readonly Denomination[], value: unknow
   return line === NO_COIN ? '' : line;
 }
 
-/** An entry's price as a pack writes it ({ "gp": 40 } → "40 gp"), as the database's private.price_words says it. */
+/**
+ * An entry's price as a pack writes it: { "gp": 12500 } → "12,500 gp". The database's private.price_words says the same
+ * price, still with no comma in the thousands (#571).
+ */
 export function priceText(value: unknown): string {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
   return Object.entries(value as Record<string, unknown>)
-    .filter(([, amount]) => typeof amount === 'number')
-    .map(([coin, amount]) => `${String(amount)} ${coin}`)
+    .filter((part): part is [string, number] => typeof part[1] === 'number')
+    .map(([coin, amount]) => `${count(amount)} ${coin}`)
     .join(' ');
 }
 
