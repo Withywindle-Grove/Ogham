@@ -33,6 +33,7 @@ The tables below are the plan of early November 2026. Since 27 November the work
 | Not built: start-up straight into the last campaign | #895 |
 | Being built: the new Scene. Its pack format is built (PR 1570) | `specs/scene-build.md` (#1582), `specs/pack-format-for-the-scene.md` |
 | Planned, after the new Scene's dungeon map: maps the app draws (built: only the pack fields, CM1) | `specs/crosshatch-maps.md` |
+| Planned: print a character on the setting's own sheet; its row in ⋯ comes after the Player tab | `specs/print-sheets.md` |
 | Not built: the fight screens (below), money (M7b), titles and votes (M8) | the rows below |
 
 Table test 1 is replaced by live play sessions (`09b`, 2026-11-11); its plan is history (`archive/table-test-1.md`).
@@ -82,7 +83,7 @@ There's no scope freeze. Any new feature or change to an approved design gets a 
 
 Rules of thumb: touches foundations (data model, permissions, event log, pack format) → usually cheaper now · screen or layout only → usually fine later · changes what live play can show → lean before the next session · pushes back the next loop by more than a week → flag it and offer a smaller version · rare at the table → lean later.
 
-**Silent choices (standing rule, 2026-10-31).** Where the rulings are silent and an agent had to choose, a choice that is already built and harmless counts as ruled unless Francis objects at the gate. The agent lists each such choice in its status report (and the plan's ⚑ list says "chosen: …"), so they are reviewed in one place, not one by one.
+**Silent choices (standing rule, 2026-10-31).** Where the rulings are silent and an agent had to choose, a choice that is already built and harmless counts as ruled unless Francis objects at the loop's sitting C (until 2026-12-22: at the milestone's gate). The agent lists each such choice in its status report (and the plan's ⚑ list says "chosen: …"), so they are reviewed in one place, not one by one.
 
 Technical checks (no change to behaviour or screens) are ruled in Claude Code. Anything that would change 05, 06 or 08 goes to a `designer` session. Every ruling is logged in 09 with a "Scope:" prefix.
 
