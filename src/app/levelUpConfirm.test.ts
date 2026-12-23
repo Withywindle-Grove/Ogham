@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LevelUpPreview } from '../modules/characters/levelUpPreview.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
-import { hpChangeWords, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, type LevelUpPicks } from './levelUpConfirm.ts';
+import { hpChangeWords, levelConfirmOf, levelGains, levelGarbOf, levelToastGains, levelToastWords, picksOfRecord, sendWithGarb, type LevelUpPicks } from './levelUpConfirm.ts';
 
 const who = { id: 'wren', campaignId: 'camp', ownerUserId: 'player' };
 const rollRule = { dice: 'd6', modifier: null } as unknown as Extract<LevelUpPreview['hp'], { kind: 'roll' }>['rule'];
@@ -108,6 +108,28 @@ describe('the garb a level sends (lu-27; #1329)', () => {
   it('leaves the renamed items out of the second try', () => {
     const items = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
     expect(levelGarbOf(garbPreview, items, true)).toEqual(['e-mantle']);
+  });
+
+  // Purpose (second review of PR 1893, nit 2): the level is sent a second time only when the database refused the garb,
+  // in either of its two ways, and a renamed item was in it; never after another refusal or a lost answer.
+  it('sends the level again only for a refused garb with a renamed item in it', async () => {
+    const own = [item('reed-mantle', 'e-mantle'), item('reed-cord', 'e-cord')];
+    const renamed = [item('reed-mantle', 'e-mantle'), item('reed-cord-2', 'e-cord', { replaces: ['reed-cord'] })];
+    const sends = async (items: ResolvedEntry[], message: string) => {
+      const sent: (readonly string[])[] = [];
+      const done = await sendWithGarb(garbPreview, items, (garb) => {
+        sent.push(garb);
+        return Promise.resolve({ ok: false as const, message });
+      });
+      expect(done.message).toBe(message);
+      return sent;
+    };
+    const both = ['e-mantle', 'e-cord'];
+    for (const refused of ["That item isn't in this campaign's setting rules.", "The level's picks don't fit."]) {
+      expect(await sends(renamed, refused)).toEqual([both, ['e-mantle']]);
+      expect(await sends(own, refused)).toEqual([both]);
+    }
+    for (const other of ["This level's needs aren't met yet.", "Couldn't reach the server."]) expect(await sends(renamed, other)).toEqual([both]);
   });
 
   // Purpose (hard rule 5; delta 2, Important 1; #1378): the gain's words name the garb by its patron and tier, not its

@@ -77,17 +77,21 @@ export function levelGarbOf(preview: LevelUpPreview, items: readonly ResolvedEnt
     });
 }
 
-/** The database's words when it doesn't take an item of a level's garb for a patron's (`public.confirm_level`); nothing is written. */
-const GARB_REFUSED = "That item isn't in this campaign's setting rules.";
+/**
+ * The database's words when it refuses an item of a level's garb (`public.confirm_level`; nothing is written): it is no
+ * patron's, or not this character's patron's (words it also says of other picks, which it then refuses again).
+ */
+const GARB_REFUSED: readonly string[] = ["That item isn't in this campaign's setting rules.", "The level's picks don't fit."];
 
 /**
  * Sends the level with its garb; where the database refuses the garb and some of it was found through a rename, sends it
- * once more without those items, so a rename the database can't settle never refuses the whole level (#1646).
+ * once more without the renamed items (all of them: the answer names none), so a rename the database can't settle never
+ * refuses the whole level (#1646). Any other failure, a lost answer too, is never sent again.
  */
 export async function sendWithGarb<R extends { ok: true } | { ok: false; message: string }>(preview: LevelUpPreview, items: readonly ResolvedEntry[], send: (garb: readonly string[]) => Promise<R>): Promise<R> {
   const garb = levelGarbOf(preview, items);
   const done = await send(garb);
-  if (done.ok || done.message !== GARB_REFUSED) return done;
+  if (done.ok || !GARB_REFUSED.includes(done.message)) return done;
   const sure = levelGarbOf(preview, items, true);
   return sure.length < garb.length ? send(sure) : done;
 }

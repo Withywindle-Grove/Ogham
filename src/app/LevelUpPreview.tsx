@@ -333,7 +333,7 @@ export function LevelUpPreview({
   if (!built || to === undefined || !read || moved) return null;
   const earlier = read.undoneFor(to);
   const next = () => (step + 1 < levels.length ? setStep(step + 1) : onClose());
-  // Confirm (lu-26): one request; the sheet closes, so its toast with Undo stays (lu-32; 92-9; #1406), and an Undo
+  // Confirm (lu-26): one writing request (`sendWithGarb`); the sheet closes, so its toast with Undo stays (lu-32; 92-9; #1406), and an Undo
   // refused later keeps its error toast (92-10). Refused, the sheet stays and the reason goes to Confirm's pop-up.
   const take = taking
     ? async (picks: LevelUpPicks, made: readonly (string | null)[], foot: { rollLeft: boolean; choicesLeft: number }) => {
