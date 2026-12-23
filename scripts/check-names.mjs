@@ -17,7 +17,7 @@
 //                                                PR_BRANCH, and its text from --body FILE (or PR_BODY)). It says the file and line but never the name,
 //                                                because that log is public; --show adds the name, for a run on your
 //                                                own machine. --commits FILE lists the commits to scan, one per line
-//                                                (without it: the commits between BASE and HEAD that aren't merges).
+//                                                (without it: the commits between BASE and HEAD).
 // The list's location can be overridden with GRIMOIRE_DENYLIST=<path>. For --pr the list itself can come in
 // GRIMOIRE_NAMES (the repository secret PRIVATE_NAMES: the private lists, one name per line); with
 // GRIMOIRE_NAMES_REQUIRED=true a missing list fails the scan instead of passing it unscanned; without it, a missing
@@ -138,25 +138,30 @@ export function pictureText(file, buffer) {
 /**
  * The lines a diff adds. Reads the text of `git diff --unified=0 --no-renames` and returns one entry per added line:
  * { file, line, text } (line numbers are the new file's, starting at 1). A binary file has no lines and is skipped.
+ * A merge commit's diff has a column for each side ("@@@"): a line is the merge's own when it is new against every side.
  */
 export function addedLines(diffText) {
   const added = [];
   let file = null;
   let line = 0;
   let inHunk = false;
+  let sides = 1;
   for (const raw of diffText.split('\n')) {
-    if (raw.startsWith('diff --git ')) {
+    if (/^diff --(git|cc|combined) /.test(raw)) {
       file = null;
       inHunk = false;
     } else if (!inHunk && raw.startsWith('+++ ')) {
       // Git puts a tab after a name that holds a space; /dev/null is a deleted file, which adds nothing.
       const name = raw.slice(4).replace(/\t$/, '');
       file = name === '/dev/null' ? null : name.replace(/^b\//, '');
-    } else if (/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/.test(raw)) {
+    } else if (/^(@@+)(?: -\d+(?:,\d+)?)+ \+\d+(?:,\d+)? \1/.test(raw)) {
       inHunk = true;
+      sides = /^@+/.exec(raw)[0].length - 1;
       line = Number(/ \+(\d+)/.exec(raw)[1]);
-    } else if (inHunk && raw.startsWith('+')) {
-      if (file) added.push({ file, line, text: raw.slice(1) });
+    } else if (inHunk) {
+      const columns = raw.slice(0, sides);
+      if (columns.includes('-') || raw.startsWith('\\')) continue;
+      if (file && columns === '+'.repeat(sides)) added.push({ file, line, text: raw.slice(sides) });
       line += 1;
     }
   }
@@ -383,9 +388,9 @@ function runPullRequest(argv) {
     return text;
   };
   const diffText = diffOf('diff', [from, head], head);
-  // Each commit's own diff too: a name added in one commit and removed in a later one is still public. A merge
-  // commit shows no plain diff here; what it brings in is in the end result's diff above.
-  const shas = (commitsFile ? readFileSync(commitsFile, 'utf8') : git(['rev-list', '--no-merges', `${from}..${head}`]))
+  // Each commit's own diff too: a name added in one commit and removed in a later one is still public. A merge commit
+  // shows only the lines it has that no side had (what was typed while its conflicts were solved).
+  const shas = (commitsFile ? readFileSync(commitsFile, 'utf8') : git(['rev-list', `${from}..${head}`]))
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
@@ -393,7 +398,7 @@ function runPullRequest(argv) {
     console.error('The private-names scan was given a commit list it cannot read. Nothing was scanned, so this fails.');
     return 1;
   }
-  const commits = shas.map((sha) => ({ sha, diffText: diffOf('show', [sha], sha, sha) }));
+  const commits = shas.map((sha) => ({ sha, diffText: diffOf('show', ['-c', sha], sha, sha) }));
   const newFiles = git(['-c', 'core.quotepath=off', 'diff', '--name-only', '--no-renames', '--diff-filter=A', '-z', from, head])
     .split('\0')
     .filter(Boolean);
