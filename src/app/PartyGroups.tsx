@@ -686,6 +686,7 @@ export function PartyGroups({
         dungeon={dungeon}
         searching={searching}
         mode={expedition ? tripMode : null}
+        units={units}
         callerNow={callerNow}
         onChanged={() => setVersion((v) => v + 1)}
       />

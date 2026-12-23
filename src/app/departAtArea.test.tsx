@@ -5,7 +5,7 @@
 //   * "Where?" carries Arrive on the heading of an Area that names an arrival place, folded or open, and none on an
 //     Area without one; a tap picks the arrival place at once;
 //   * a search for the Area's name finds one row, "Arrive at 0. Arrival", counted with the places found;
-//   * the place picker that "Somewhere else…" opens carries Arrive and the search row too;
+//   * the place picker of the party's place ("Where now?") carries Arrive and the search row too;
 //   * messy data: a 44-letter Area name and an Area of 999 places keep their Arrive;
 //   * on the Depart sheet, Arrive puts "0. Arrival" in Where? with its Area under it; the method is filled in from the
 //     Area's `mode` with "Set by <the Area>." under it; the line goes once the GM picks another; the method can still
@@ -141,8 +141,8 @@ describe("a search for an Area's name (EB2, 69-3 B)", () => {
   });
 });
 
-describe('the list "Somewhere else…" opens (EB2, 69-3)', () => {
-  // Purpose: the place picker Move on's "Somewhere else…" opens carries Arrive on the Area's row and the search's Arrive row.
+describe('the picker of the party’s place (EB2, 69-3)', () => {
+  // Purpose: the place picker that sets the party's place ("Where now?") carries Arrive on the Area's row and the search's Arrive row.
   it('carries Arrive and the search row', async () => {
     const user = userEvent.setup();
     const picked: PickedPlace[] = [];

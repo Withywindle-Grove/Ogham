@@ -353,7 +353,7 @@ export const BIG_MAP_WORDS = {
   /** The toast after the GM put a group anywhere (82-9): where, then what did not happen. */
   placed: (who: string, where: string) => `${who} is in ${where}`,
   placedDetail: 'Put there by the GM. No time passed; nothing was checked.',
-  /** The ways list from the big map (Move on's sheet: Somewhere else, the ways, Leave). */
+  /** The ways list from the big map (Travel, #1681). */
   waysOn: 'Move on',
   /** The legend (DM9). */
   legendDim: 'Players don’t see',

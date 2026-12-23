@@ -109,7 +109,7 @@ for (const size of SIZES) {
     // C-19: a way's Yes and No with the tick and the cross.
     test('Move on, a way with an obstacle: Yes and No with their icons', async ({ page }) => {
       await page.goto('/layout.html?moveOn=obstacle');
-      const step = page.getByRole('dialog', { name: 'Move on: Rowing to 5. The sea cave' });
+      const step = page.getByRole('dialog', { name: 'Travel: Rowing to 5. The sea cave' });
       await iconFirst(step.getByRole('button', { name: 'Yes' }));
       await iconFirst(step.getByRole('button', { name: 'No' }));
       await settled(page, 'move on obstacle');
@@ -388,11 +388,11 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
     });
 
-    // C-60: Move on with no ways on from here: one sentence; "Somewhere else" stays its own row.
-    test('Move on with no ways on: one sentence', async ({ page }) => {
+    // C-60: Travel with no ways on from here: one sentence, and no "Somewhere else" (#1681).
+    test('Travel with no ways on: one sentence', async ({ page }) => {
       await page.goto('/layout.html?la1133c=moveon-none');
       await expect(page.getByText('No ways on from here in your packs.')).toBeVisible();
-      await expect(page.getByText(/Somewhere else takes the party anywhere/)).toHaveCount(0);
+      await expect(page.getByText(/Somewhere else/)).toHaveCount(0);
       await settled(page, 'move on none');
       await page.screenshot({ path: shot('move-on-none', size.width) });
       expect(await layoutProblems(page)).toEqual([]);

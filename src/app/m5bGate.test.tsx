@@ -27,6 +27,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
 import { startExpedition } from '../testing/depart.ts';
+import { undoClockInLog } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -263,7 +264,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
 
   // 26 (a quiet night). The GM's Next day stops first at the night check (SC-5-1, ruled B 2026-11-03): only Prowlers
   // goes on the card, the clock stays and the camp stays open; a miss. The next Next day moves the clock a day and
-  // applies the camp with the move (its line on the card), without Prowlers again. The strip's Undo takes the day back
+  // applies the camp with the move (its line on the card), without Prowlers again. The Log's Undo takes the day back
   // and the camp opens again; Next day then moves straight on (the night was answered).
   user = await open(gm, true);
   await user.click(await nextStep('Next day'));
@@ -278,9 +279,9 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await screen.findByRole('heading', { name: /^Fen trek, day 2/ });
   await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).not.toBeNull());
   expect(clock()).toBe(DAY);
-  // The strip has no Undo of its own (st-1): the last day's toast carries it, tapped while the toast stands (any tap
-  // elsewhere closes it, page 92 part 2, ⚑ 9).
-  await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
+  // Next day has no toast (pts-14): its Undo is in the Log.
+  await closePopUp(user);
+  await undoClockInLog(user);
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(live(world.tables.camps)[0]!.applied_at).toBeNull());
   expect(clock()).toBe(0);
@@ -425,7 +426,6 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   user = await open(gm, true);
   await user.click(await nextStep('Next day'));
   await screen.findByRole('heading', { name: /^Fen trek, day 3/ });
-  await toast('Day 3, Leagues 12, the party arrived at Black Mere');
   // S8b: each line is its own item of "Waiting for you", opened to be read; Prowlers is not among them, what "N more"
   // holds included.
   expect(await notWaiting(user, /^Prowlers( ×\d+)?$/)).toBe(true);
@@ -438,8 +438,8 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await user.click((await openDue(user, 'Going astray')).getByRole('button', { name: 'Miss, Going astray' }));
 
   // ── Day 3 (gate run 27 and 40) ───────────────────────────────────────────────────────────────────────────────────
-  // The day starts by paying what's owed first: the party arrives at Black Mere (5 of today's 12); its toast came
-  // with Next day (the strip reloads the rest of Scene at once since gate-bugs-7), before the Miss.
+  // The day starts by paying what's owed first: the party arrives at Black Mere (5 of today's 12); Next day has
+  // no toast (pts-14), so the travel card and the Log say it.
   await waitFor(() => expect(travelRow()).toMatchObject({ day: 2, total: 12, spent: 5, forced: 0, pending_owed: null }));
   expect(world.tables.places.some((p) => p.name === 'Black Mere')).toBe(true);
   // The Lost card: the GM's Found the way ends it.

@@ -10,7 +10,6 @@ import {
   obstacleNameOf,
   placeNameOf,
   obstacleExtraWords,
-  obstacleRowWords,
   otherSheetOpen,
   proposalAnswered,
   proposalArrives,
@@ -51,13 +50,8 @@ describe('the sheet’s words', () => {
     expect(takesWords({ value: 2, unit: 'hour' }, { extraTurns: 1 })).toBe('2 hours, and 1 turn more for the obstacle.');
   });
 
-  // Purpose: the GM's row warns of an obstacle with its extra time and, where the GM decides, "you decide"; the block's
-  // first line is the extra time alone.
-  it('says an obstacle on the GM’s row and in its block', () => {
-    expect(obstacleRowWords({ extraTurns: 2, needsApproval: true }, 'The breakwater’s gap')).toBe('An obstacle, the breakwater’s gap: 2 turns more; you decide.');
-    expect(obstacleRowWords({ extraTurns: 1, needsApproval: false })).toBe('An obstacle: 1 turn more.');
-    expect(obstacleRowWords({ extraTurns: 0, needsApproval: true })).toBe('An obstacle: you decide.');
-    expect(obstacleRowWords({ extraTurns: 0, needsApproval: false })).toBe('An obstacle.');
+  // Purpose: the block's first line is the obstacle's extra time alone, and nothing where it takes none.
+  it('says an obstacle’s extra time in its block', () => {
     expect([obstacleExtraWords({ extraTurns: 2 }), obstacleExtraWords({ extraTurns: 0 })]).toEqual(['2 turns more.', '']);
   });
 

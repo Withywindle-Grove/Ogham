@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 // What the Scene does with the answer of a step's Undo (#1639, SA3 of docs/specs/scene-advance.md); the Undo's rules are
-// tested in src/modules/expedition/clockUndo.test.ts. The GM's whole Scene on the stand-in database. In plain words:
+// tested in src/modules/expedition/clockUndo.test.ts. The step is Advance by, whose toast keeps its Undo (Next turn and
+// Next day have none: pts-14). The GM's whole Scene on the stand-in database. In plain words:
 //   1. The season set for a step stays set when the clock can't go back.
 //   2. A travel day that can't go back is said in a toast, and the clock is back.
 // Invented names only (hard rule 2).
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { nextStep } from '../testing/nextStep.ts';
-import { openScene, tapStep, undoStep } from '../testing/stepScene.tsx';
+import { advanceADay, openScene, undoStep } from '../testing/stepScene.tsx';
 import { DAY, fenRules, fenTrekRules, firstDay, stepTable, underWay } from '../testing/stepWorlds.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -46,7 +46,7 @@ describe('the answer of a step’s Undo on the Scene', () => {
     fenRules(world, t);
     await underWay(world, t, 'wade');
     const s = await openScene(world, t);
-    await s.user.click(await nextStep('Next day'));
+    await advanceADay(s);
     await s.user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Summer' }));
     await s.record.quiet();
     changedElsewhere(world.tables.campaign_clocks.find((c) => c.campaign_id === t.campaign)!, 'campaign_clocks', 'time.set', { seconds: 2 * DAY });
@@ -65,7 +65,7 @@ describe('the answer of a step’s Undo on the Scene', () => {
     await firstDay(world, t, [1]);
     const s = await openScene(world, t);
     s.record.breakNext('weather_rolls');
-    await tapStep(s, 'Next day');
+    await advanceADay(s);
     expect([t.clock(), t.travelDays()]).toEqual([DAY, ['1: 1']]);
     const started = world.tables.events.filter((e) => e.type === 'travel.dayStart' && e.target_table === 'travel_groups').at(-1)!;
     // A change since to something the day's start set, whatever that is on this trek.

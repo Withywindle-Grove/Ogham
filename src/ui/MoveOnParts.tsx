@@ -6,24 +6,22 @@
 // - `WayButton`: a way of moving, stacked: its picture where the app has one, else the generic way mark (B16; pf-25,
 //   ap-10; d5-11), the action word,
 //   its time; every one a list's size (mc-36a).
-// - `DestinationRow`: one destination, its ways as way buttons at the right; for the GM and players alike (mc-36,
-//   mc-36a). On a narrow row (a phone) the buttons take a line under the name, sharing its width (frame H4, phone).
+// - `DestinationRow`: one destination, its ways as way buttons at the right; the players' (mc-36, mc-36a); the GM's
+//   rows are TravelSheet.tsx's (#1681). On a narrow row (a phone) the buttons take a line under the name, sharing its width (frame H4, phone).
 // - `AreaRows`: rows under their Areas' names where a list mixes Areas, "Elsewhere" for players (sf-9; WT1).
 // - `ObstacleBlock`: "Obstacle: <name>", on a slightly different tone (mc-41, mc-41a), the extra time and the book's note;
 //   variant **locked** (EB8; 69-10): "Locked: <name>" with the lock, the key and who carries it, the lock's note.
-// - `MoveOnSheet`: the GM's own Move on: a tap on a way moves at once (sl-9; 81-4), and only a way whose obstacle the
-//   GM decides opens its step (frame 13; page 44, PU1 A, sf-15; elb-6, 81-4 L).
+// - `WayBody`: a way's step, for the GM's Travel (TravelSheet.tsx) and a proposal.
 // - `ProposalSheet`: a proposed way, the same sheet with who asked and the count beside the ✕ (F2, F2b; mc-42a).
 // - `CallerAskCard`: the caller's ask, open in Waiting for you (sl-1; 81-3 C): who asks, where and how, Not now and Move.
-import { Fragment, useId, useState, type ReactNode } from 'react';
-import { PLAYERS_READ_WORDS } from '../modules/expedition/moveOnRows.ts';
+import { Fragment, useId, type ReactNode } from 'react';
 import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
-import { Dialog, SheetScope } from './Dialog.tsx';
+import { Dialog } from './Dialog.tsx';
 import { DiceWords } from './dice.tsx';
 import { WAY_MARK, wayIconOf } from './iconSet.ts';
 import { Icon, StatusIcon, StepIcon } from './icons.tsx';
-import { ListRow, StackedButton, WarningLine } from './parts.tsx';
+import { StackedButton, WarningLine } from './parts.tsx';
 import './MoveOnParts.css';
 
 /** One way of moving to a destination, as its button says it. */
@@ -36,8 +34,7 @@ export interface WayChoice {
   time: string;
   /**
    * The way's short id as the pack writes it ("row"): read for its picture where the pack names no icon (pf-25). A row
-   * that passes none shows no picture: the GM's rows pass it (`destinationsOf`); the players' rows will once B13's P2
-   * wires them to `campaign_ways_on`, which sends it.
+   * that passes none shows no picture.
    */
   by?: string;
   /** The icon the pack names for this way (pf-25); the GM's read only, no player is sent one. */
@@ -80,8 +77,7 @@ export function WayButton({ way, destination, pressed, onTap }: { way: WayChoice
 export type RowProposal = { wayKey: string; by: 'you'; onCancel: () => void } | { wayKey: string; by: string };
 
 /**
- * One destination (mc-36): its map number and name at the left (the pin before them), a quiet line under the name
- * where it has one, its ways as way buttons at the right. A row with a proposal standing is washed, the proposed way
+ * One destination (mc-36): its map number and name at the left (the pin before them), its ways as way buttons at the right. A row with a proposal standing is washed, the proposed way
  * ticked, and a line under it says whose proposal waits. Variant **fixed ways** (`fixedWays`; the players' Where to?,
  * page 44, PS3; sitting C of loop 4, C8): every way button one fixed width, its word at body size, never stretched to
  * share a phone's row; the way's word stays the pack's own ("Rowing").
@@ -89,25 +85,19 @@ export type RowProposal = { wayKey: string; by: 'you'; onCancel: () => void } | 
 export function DestinationRow({
   number,
   name,
-  sub,
   ways,
   onWay,
   proposal,
   fixedWays = false,
-  action,
 }: {
   /** The spot's number on the map's key ("2"), as the key writes it; none for a place without one. */
   number?: string | null;
   name: string;
-  /** Under the name: the GM's lines (`GmDestinationLines`); a player's row has none (#1133 B, S1: its way buttons say it). */
-  sub?: ReactNode;
   ways: WayChoice[];
   onWay: (key: string) => void;
   proposal?: RowProposal | null;
   /** The players' rows (PS3): each way button one fixed width, its word at body size. */
   fixedWays?: boolean;
-  /** One more button after the ways, sized as they are (the GM's Open the way on a way not open; EB8, 69-12 B). */
-  action?: ReactNode;
 }) {
   // p2p-3: "3. The Breakwater", the number with its full stop, by the place page's own rule (`keyedName`): a name that
   // already starts with its number isn't doubled, and a name that is only its number stays as it is (no number drawn).
@@ -125,13 +115,11 @@ export function DestinationRow({
             {numbered && <span className="destination-row__number">{`${number}.`}</span>}
             {rest}
           </span>
-          {sub}
         </span>
         <span className="destination-row__ways">
           {ways.map((way) => (
             <WayButton key={way.key} way={way} destination={full} pressed={proposal ? proposal.wayKey === way.key : undefined} onTap={() => onWay(way.key)} />
           ))}
-          {action}
         </span>
       </div>
       {proposal && (
@@ -147,82 +135,10 @@ export function DestinationRow({
   );
 }
 
-/** What the players know of a destination, on the GM's row (frame 11). */
-export type ShownToPlayers = 'shown' | 'unshown' | 'hidden';
-
-/**
- * The GM's lines under a destination's name (frame 11; sf-9, WT1 A, finding 21): for a place not shown yet, the closed
- * eye and what the players read on their row ("4. Unexplored"; `players`, from `playersLineOf`), its spoken name "Not
- * shown yet. Players read: …"; a place shown has no line. The crossed eye marks a way the GM keeps hidden (ds-2: the
- * GM's alone). A way's obstacle as a warning line (`obstacleRowWords`). A shut lock ("Locked: the strongroom door.") and
- * a way not open yet ("Not open: when three lamps are lit.") each after the lock mark (EB8; 69-11 D, 69-12 B): words
- * and a shape, never colour alone.
- */
-export function GmDestinationLines({
-  shown,
-  players,
-  obstacle,
-  lock,
-  closed,
-  then,
-  changes,
-}: {
-  shown: ShownToPlayers;
-  players?: string | null;
-  obstacle?: string | null;
-  lock?: string | null;
-  closed?: string | null;
-  /** What the move puts on the card (`thenWords`: "a roll on Encounters in the fen."): "Then …" (sl-9; 81-4). */
-  then?: string | null;
-  /** A crossing's change of method (`changesWords`: "to Wilderness, as Saltmere Fen is played."): "Changes …" (elb-12). */
-  changes?: string | null;
-}) {
-  const lockLine = (words: string) => (
-    <span className="destination-row__sub destination-row__sub--lock">
-      <StatusIcon name="lock" size={16} />
-      {words}
-    </span>
-  );
-  return (
-    <>
-      {shown === 'hidden' && (
-        <span className="destination-row__sub destination-row__sub--hidden">
-          <Icon name="eye-off" size={16} />
-          Hidden from players
-        </span>
-      )}
-      {shown === 'unshown' && players && (
-        <span className="destination-row__sub destination-row__sub--unshown">
-          <span className="destination-row__eye" role="img" aria-label={PLAYERS_READ_WORDS.eye}>
-            <Icon name="eye-shut" size={16} />
-          </span>
-          {players}
-        </span>
-      )}
-      {obstacle && (
-        <span className="destination-row__sub">
-          <WarningLine>{obstacle}</WarningLine>
-        </span>
-      )}
-      {lock && lockLine(lock)}
-      {closed && lockLine(closed)}
-      {then && (
-        <span className="destination-row__sub destination-row__sub--then">
-          <DiceWords>{`Then ${unstopped(then)}`}</DiceWords>
-        </span>
-      )}
-      {changes && <span className="destination-row__sub destination-row__sub--changes">{`Changes ${unstopped(changes)}`}</span>}
-    </>
-  );
-}
-
-/** A row's line drawn without its full stop, as 81-4 draws "Then a roll on Encounters in the fen". */
-const unstopped = (words: string) => words.replace(/\.$/, '');
-
 /**
  * Rows under their Areas' headings (WT1, ⚑ 8): the rows in the order given, an Area's name (or "Elsewhere") over each
  * run of rows that carry it, in small capitals; rows with no `area` under none (one Area only: WT1 C). `level`: the
- * heading's level under its list's own heading (4 under "Where to?", 3 in the Move on sheet).
+ * heading's level under its list's own heading (4 under "Where to?").
  */
 export function AreaRows<T extends { id: string; area?: string | null }>({ rows, level, children }: { rows: readonly T[]; level: 3 | 4; children: (row: T) => ReactNode }) {
   const Heading = level === 3 ? 'h3' : 'h4';
@@ -371,7 +287,7 @@ function Answer({ decide, onAnswer }: { decide: boolean; onAnswer: (yes: boolean
  * (`onBack`; page 44, PU1 A, sf-15; sl-9 took the plain way's step and its Move away): one foot row, the standard
  * pop-up's, Back alone at the left. A proposal's: Not now alone in its foot (`foot`).
  */
-function WayBody({ move, askedBy, onAnswer, onBack, foot }: { move: WayMove; askedBy?: string; onAnswer: (yes: boolean) => void; onBack?: () => void; foot?: ReactNode }) {
+export function WayBody({ move, askedBy, onAnswer, onBack, foot }: { move: WayMove; askedBy?: string; onAnswer: (yes: boolean) => void; onBack?: () => void; foot?: ReactNode }) {
   const decide = move.obstacle?.needsApproval === true;
   return (
     <>
@@ -389,117 +305,6 @@ function WayBody({ move, askedBy, onAnswer, onBack, foot }: { move: WayMove; ask
       )}
     </>
   );
-}
-
-/** A destination on the GM's Move on list. */
-export interface GmDestination {
-  id: string;
-  number?: string | null;
-  name: string;
-  shown: ShownToPlayers;
-  /** Not shown yet: what its players read on their row ("4. Unexplored"; `playersLineOf`). */
-  players?: string | null;
-  /** The heading it stands under where the list mixes Areas (WT1 A; `destinationsOf`); none with one Area. */
-  area?: string | null;
-  /** The warning on its row when one of its ways meets an obstacle (`obstacleRowWords`). */
-  obstacle?: string | null;
-  /** A shut lock on a way to it (EB8): "Locked: the strongroom door." */
-  lock?: string | null;
-  /** A way to it not open yet (EB8): its route, the row's line ("Not open: …") and where it leads, for Open the way. */
-  closed?: { route: string; line: string; to: string } | null;
-  ways: WayChoice[];
-}
-
-/**
- * The GM's own Move on (frames 11, 13; frame 11's ways under each destination are superseded by mc-36 and mc-36a:
- * one row a destination, its ways stacked buttons at the right; page 24, WY1d; page 81, 81-4). The list: "From <here>,
- * where to?", a row for each destination, "Somewhere else", then, at a Location the pack marks a way out, "End
- * expedition" last (p2p-22, B10). No foot line (p2p-17). Each row carries, under its built lines, "Then …" where the
- * move puts a check and the crossing line where the step changes (sl-9; `moveOf` of the row's first way). A tap on a
- * way moves at once (`onMove`; sl-9, F-013: no second step; the move's toast carries Undo). Only a way whose obstacle
- * the GM decides (a shut lock, elb-6; 81-4 L) opens its step: the obstacle and "Do they get through?"; Back returns to
- * the list, and nothing moves until the answer.
- */
-export function MoveOnSheet({
-  here,
-  destinations,
-  moveOf,
-  onMove,
-  onAnswer,
-  onElsewhere,
-  onEnd,
-  onOpenWay,
-  onClose,
-  opening = null,
-  preview = false,
-}: {
-  /** Where the party is, inside a sentence ("the jetty"). */
-  here: string;
-  destinations: GmDestination[];
-  moveOf: (destinationId: string, wayKey: string) => WayMove;
-  onMove: (destinationId: string, wayKey: string) => void;
-  onAnswer: (destinationId: string, wayKey: string, yes: boolean) => void;
-  /** The free jump (the place picker), its row after the destinations. */
-  onElsewhere: () => void;
-  /**
-   * Leaving (p2p-22; page 24, WY1d): the last row, "End expedition", with the band's door and a chevron. Given only at
-   * a Location the pack marks a way out; absent, there is no such row.
-   */
-  onEnd?: () => void;
-  /** Open the way on a way not open yet (EB8, elb-7 A): the destination and the route; at once, with Undo. */
-  onOpenWay?: (destinationId: string, route: string) => void;
-  onClose: () => void;
-  /** Opens at one way's step, a way the GM decides (the gallery and the layout page). */
-  opening?: { id: string; key: string } | null;
-  /** In place, for the gallery (Dialog's preview). */
-  preview?: boolean;
-}) {
-  const [step, setStep] = useState<{ id: string; key: string } | null>(opening);
-  if (step) {
-    const move = moveOf(step.id, step.key);
-    return (
-      // A key per step: the list and each way's step are separate pop-ups to the Dialog, so its focus and Tab trap
-      // start again on each (review of #755: focus fell to the page). The step is the standard pop-up, as tall as its
-      // words (PU1 A, sf-15): centred on a tablet, a sheet from the foot on a phone (sf-28), never the wide one.
-      <SheetScope.Provider key={`${step.id}:${step.key}`} value>
-        <Dialog label={move.title} over="Move on" onClose={onClose} preview={preview}>
-          <WayBody move={move} onAnswer={(yes) => onAnswer(step.id, step.key, yes)} onBack={() => setStep(null)} />
-        </Dialog>
-      </SheetScope.Provider>
-    );
-  }
-  return (
-    <Dialog key="list" label={`From ${here}, where to?`} over="Move on" onClose={onClose} preview={preview} wide>
-      {destinations.length === 0 && <p className="move-sheet__none">No ways on from here in your packs.</p>}
-      <div className="move-sheet__rows">
-        <AreaRows rows={destinations} level={3}>
-          {(d) => {
-            const lead = d.ways[0] ? moveOf(d.id, d.ways[0].key) : null;
-            return (
-              <DestinationRow
-                key={d.id}
-                number={d.number}
-                name={d.name}
-                sub={<GmDestinationLines shown={d.shown} players={d.players} obstacle={d.obstacle} lock={d.lock} closed={d.closed?.line} then={lead?.then} changes={lead?.changes} />}
-                ways={d.ways}
-                onWay={(key) => (moveOf(d.id, key).obstacle?.needsApproval === true ? setStep({ id: d.id, key }) : onMove(d.id, key))}
-                action={d.closed ? <OpenTheWay to={d.closed.to} onOpen={() => onOpenWay?.(d.id, d.closed!.route)} /> : undefined}
-              />
-            );
-          }}
-        </AreaRows>
-      </div>
-      <div className="move-sheet__elsewhere">
-        <ListRow title="Somewhere else" onOpen={onElsewhere} />
-        {onEnd && <ListRow title="End expedition" icon={<Icon name="exit-door" size={24} />} onOpen={onEnd} />}
-      </div>
-    </Dialog>
-  );
-}
-
-/** Open the way (EB8; 69-12 B): plain, stacked as a way's button is, its spoken name says where it leads. */
-function OpenTheWay({ to, onOpen }: { to: string; onOpen: () => void }) {
-  return <StackedButton icon="exit-door" label={WAY_WORDS.openButton} aria-label={WAY_WORDS.openLabel(to)} className="destination-row__open" onClick={onOpen} />;
 }
 
 /**

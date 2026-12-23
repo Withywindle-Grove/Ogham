@@ -100,10 +100,9 @@ describe('the words (69-10 to 69-12; finding 3)', () => {
     expect(WAY_WORDS.carriers(['Ash', 'Moss', 'Wren'])).toBe('Ash, Moss and Wren carry it.');
   });
 
-  // Purpose: a shut lock's row and block name it inside the sentence; a lock with no name still reads plainly.
+  // Purpose: a shut lock's block names it inside the sentence; a lock with no name still reads plainly.
   it('says a lock is locked, with or without a name', () => {
-    expect(WAY_WORDS.lockedRow('The strongroom door')).toBe('Locked: the strongroom door.');
-    expect(WAY_WORDS.lockedRow(null)).toBe('Locked.');
+    expect(WAY_WORDS.lockedHead('The strongroom door')).toBe('Locked: the strongroom door');
     expect(WAY_WORDS.lockedHead(null)).toBe('Locked');
   });
 

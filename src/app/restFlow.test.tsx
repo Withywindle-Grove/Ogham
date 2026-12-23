@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -146,7 +147,7 @@ describe('rest as a shared flow (B5)', () => {
     expect(screen.getByRole('region', { name: 'Rest due, 1 of 4 answered' })).toBeTruthy();
   });
 
-  it('Next turn with two resting, one pushing on and one unanswered stacks Weary on exactly two and restarts the countdown; Undo reverses it', async () => {
+  it('Next turn with two resting, one pushing on and one unanswered stacks Weary on exactly two and restarts the countdown; the Log’s Undo reverses it', async () => {
     const t = await table();
     await turns(t, 3);
     world.signInAs(t.sam);
@@ -177,7 +178,8 @@ describe('rest as a shared flow (B5)', () => {
     expect(screen.queryByRole('region', { name: /^Rest due/ })).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'rest.applied' && e.target_table === 'character_rests')).toHaveLength(4);
 
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    // Next turn has no toast (pts-14): its Undo is the Log's.
+    expect((await undoNewestFromLog(world, t.users.gm, t.campaign, 'time.advance')).ok).toBe(true);
     await waitFor(() => expect(restOf(t.wren).rested_at).toBeNull());
     expect(weary(t.ash)).toEqual([]);
     expect(weary(t.moss).map((s) => s.stacks)).toEqual([1]);

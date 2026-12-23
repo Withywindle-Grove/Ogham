@@ -4,7 +4,7 @@
 //   charges  the GM's charges roll (ChargesDialog: the roll prompt's Save and Cancel)
 //   wear     the wear warning with a Stow and a Swap offer (EquipWarningCard)
 //   sendto   the hoard's Send to with no character in play (WhichCharacter)
-//   moveon-none  Move on with no ways on from here (C-60: one sentence, "Somewhere else" its own row)
+//   moveon-none  Move on with no ways on from here (C-60: one sentence)
 //   notices  the notices sheet with two notices (Next with its chevron)
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -13,7 +13,7 @@ import { ChargesDialog } from '../app/ChargesDialog.tsx';
 import { EquipWarningCard, type EquipCheck } from '../app/EquipWarning.tsx';
 import { WhichCharacter } from '../app/HoardSheet.tsx';
 import { NoticesSheet } from '../app/player/NoticesSheet.tsx';
-import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
+import { TravelSheet } from '../ui/TravelSheet.tsx';
 
 const nothing = () => undefined;
 
@@ -64,7 +64,7 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
     const none = () => {
       throw new Error('No way to move by: the sheet lists none.');
     };
-    return <MoveOnSheet here="the jetty" destinations={[]} moveOf={none} onMove={nothing} onAnswer={nothing} onElsewhere={nothing} onClose={nothing} />;
+    return <TravelSheet rows={[]} moveOf={none} onMove={nothing} onAnswer={nothing} onOpenWay={nothing} onClose={nothing} />;
   }
   if (scene === 'notices') {
     return (
