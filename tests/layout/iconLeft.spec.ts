@@ -16,7 +16,7 @@
 //   * (I2, the lit light's Use at 88 px on its tile, went with the tile's Use, lsc-4);
 //   * the screens with stacked buttons in a fixed-width place carry the icon left, nothing cut, nothing sideways: the
 //     GM's encounter card (Again and Done, before and after a reveal), Make camp's sheet, the picture pop-up's foot, the
-//     reminder card's answers, the purse's accent that wraps, Move on's Cancel and the hoard's sheet (I3);
+//     reminder card's answers, the purse's accent that wraps, and Move on's Cancel (I3; Treasure here's foot is in giveSheet1672.spec.ts);
 //   * Start downtime · Not yet, as the list, are each the row's width (nit 1).
 // The second review of #1130 (fix round 2) adds, in plain words:
 //   * widened from a phone to a tablet, Start downtime · Not yet stand side by side again (nit 4);
@@ -383,19 +383,6 @@ for (const scheme of ['light', 'dark'] as const) {
         await settle(page);
         await page.screenshot({ path: shotPath('move-on-cancel', size.width, scheme), fullPage: true });
         await expectIconLeft(way, 1);
-        await noSideways(page);
-        expect(await layoutProblems(page)).toEqual([]);
-      });
-
-      // Purpose (I3): the hoard's sheet at the wreck (the Strongbox's box): Send all, icon left.
-      test('the hoard’s sheet', async ({ page }) => {
-        await page.goto('/layout.html?as=gm&placePage=wreck&session=running');
-        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('button', { name: 'Open the treasure: Strongbox' }).click();
-        await expect(page.getByRole('button', { name: 'Send all' })).toBeVisible();
-        await settle(page);
-        await page.screenshot({ path: shotPath('hoard', size.width, scheme) });
-        await expectIconLeft(page.getByRole('dialog'), 1);
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
       });

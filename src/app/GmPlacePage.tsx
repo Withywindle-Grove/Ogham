@@ -408,8 +408,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     setKept({ ...words, pieceId });
     setEditing(piece);
   };
-  // B15 (page 30): a hoard's piece opens its hoard; a magic item's eye also names the item wherever it is held.
-  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, placeName: place ? numberedName(current?.key ?? null, place.name) : '', turns, onEdit: editPiece, onChanged });
+  // B15 (page 30; #1672): a hoard's box opens Treasure here; a magic item's eye also names the item wherever it is held.
+  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, turns, onEdit: editPiece, onChanged });
   // dec5-gaps F (#192; page 50): a person's piece opens her sheet of things; her Carries line under the piece.
   const person = usePersonThings({
     db,
@@ -451,7 +451,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   useHoldAccent(!between);
   const paused = useStripIsPaused();
   // One accent (st-2; notices-for-the-gm, "Move on", mc-27 as changed): Move on, whatever waits behind Notices and the
-  // "!" (no waiting item takes it), except while no session runs (Start or Resume session), while a find sheet or Edit
+  // "!" (no waiting item takes it), except while no session runs (Start or Resume session), while Treasure here, her sheet or Edit
   // piece is open (its own button, page 44, TR1's note), and in town between expeditions, where Move on can't act and
   // the band's Depart is the accent (piece E; TW1, ap-14's correction).
   const moveOnAccent = !between && !paused && !editing && !hoards.isOpen && !person.isOpen;

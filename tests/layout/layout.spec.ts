@@ -685,8 +685,8 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's place card with Edit piece open (M5b g2, B1; sf-16, page 44 EP1; since #1671 from the find sheet's last
-    // row): the hoard's box is a button of 44 px or more beside its bare eye (92-6: no word), the two never overlapping;
+    // The GM's place card with Edit piece open (M5b g2, B1; sf-16, page 44 EP1; since #1672 from the last row of
+    // Treasure here): the hoard's box is a button of 44 px or more beside its bare eye (92-6: no word), the two never overlapping;
     // the form filled in, with Save and Remove this piece.
     name: 'gm-place-edit-piece',
     open: async (page) => {

@@ -19,6 +19,7 @@ import { join, resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { chainDepth } from './perf-count.mjs';
 import { openTab } from '../tests/layout/playerTabs.ts';
+import { readyToGive } from './perf-give.mjs';
 import { CAMPAIGN, checkPerfProject, envFromStatus, GIVEN_ITEM, perfRunSteps, PLACE, PerfStop } from './perf-run.mjs';
 import { openStep, turnTwo } from './perf-shown.mjs';
 
@@ -195,11 +196,7 @@ try {
       // 8. The Pack player gives an item (a tap shown at once, pa-4): shown = the line gone from the list.
       await openTab(packer, 'Pack');
       await quiet('back to Pack', 'pack-1');
-      await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-      await packer.getByRole('button', { name: 'Give to', exact: true }).click();
-      const dialog = packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` });
-      const target = dialog.getByRole('button', { name: /^Give to / }).first();
-      await target.waitFor();
+      const target = await readyToGive(packer, GIVEN_ITEM);
       const giveAt = mark('give');
       await target.click();
       const goneMs = await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().waitFor({ state: 'detached', timeout: 30_000 }).then(() => Date.now() - giveAt, () => null);
