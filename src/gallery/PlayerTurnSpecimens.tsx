@@ -45,7 +45,7 @@ const USER: CurrentUser = { id: 'gallery-user', roles: { gallery: 'player' } };
 
 /** The page's top row over a view's facts; nobody is the caller and nothing is read. */
 function TopTiles({ view }: { view: PlayersSceneFactsView }) {
-  return <PlayersTopTiles db={{} as Db} user={USER} campaignId="gallery" people={[]} caller={null} gm={false} view={view} notesOf="own" onChanged={() => undefined} />;
+  return <PlayersTopTiles db={{} as Db} user={USER} campaignId="gallery" people={[]} caller={null} callerRow={null} gm={false} view={view} notesOf="own" onChanged={() => undefined} />;
 }
 
 function TurnTile({ label, glows, names }: { label: string; glows: boolean; names?: string[] }) {

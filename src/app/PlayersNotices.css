@@ -107,6 +107,11 @@
   cursor: pointer;
 }
 
+/* A vote's result opens nothing. */
+.notice-tile__open--still {
+  cursor: default;
+}
+
 .notice-tile--line > .notice-tile__away {
   align-self: center;
 }
