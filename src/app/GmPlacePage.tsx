@@ -588,8 +588,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         const piece = reading ? undefined : pieces.find((p) => personIdOf(p) === tap.id && person.opens(p));
         return piece ? person.open(piece) : lineOf('npc', tap.id);
       }
-      case 'item':
-        return lineOf('item', tap.id);
+      case 'item': {
+        // Treasure still here is given or destroyed from its own sheet (#1674); any other item is read.
+        const open = reading ? null : hoards.itemNamed(tap.entry?.packEntryId ?? tap.id);
+        return open ? open() : lineOf('item', tap.id);
+      }
       case 'rule':
         return openHits(tap.rule, button);
       case 'hoard': {

@@ -2671,6 +2671,10 @@ if (p1Page && p1Head) {
 //                bundle (its Give… opens the count sheet, as the row sends ten pieces).
 //   &fx2=messy   with wreck (fixes loop FX2, #656; page 67): also a hoard with a 44-letter name beside its Give…, of
 //                iron nails ×999.
+//   &magicItem=1|messy  with wreck (#1674; page 97, 97-G30, 97-G31): also a dagger the pack marks with four rows, a name
+//                and three properties, and a plain lantern, each in a box of the book's words; `messy`: the dagger with a
+//                name of 60 letters and twelve properties, one of them long. &magicShown=1: Wren has the dagger, and its
+//                name and first two properties are shown (with ?as=player, her player's Pack).
 //   &carries=1|sent|all|before|messy|before-messy  with wreck (dec5-gaps F, #192; page 50): Mother Sedge on the wreck, carrying a
 //                Warden's lantern and an iron key (`1`, 50-1); `sent`: the lantern sent to Wren (50-1's sheet after a
 //                send, 50-2 D); `all`: the lantern to Wren and the key to the party stash (50-4 B, D); `before`: the
@@ -2929,6 +2933,34 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       wreckData.hoards.push({ name: 'Quiver', text: 'A quiver of reed arrows, dry under an oilskin.' });
       wreckData.treasure.push({ text: 'A quiver of reed arrows', itemId: 'reed-arrow', qty: 1, hoard: 'Quiver' });
       world.tables.library_entries.push({ id: 'entry-reed-arrow', pack_id: 'pack-reed', kind: 'item', pack_entry_id: 'reed-arrow', name: 'Arrow', data: { id: 'reed-arrow', name: 'Arrow', category: 'gear', bundle: 10 } });
+    }
+    // &magicItem (#1674; page 97, 97-G30 and 97-G31): the frame's dagger with its rows, and its lantern. Invented.
+    const magicItem = new URLSearchParams(window.location.search).get('magicItem');
+    if (magicItem) {
+      const messy = magicItem === 'messy';
+      const long = 'Whoever holds it at low water hears the ferrymen of the Outer Bar call the count of the drowned, from 0 to 999, and may ask them one question before the tide turns. ';
+      const runes = Array.from({ length: 9 }, (_, at) => ({ id: `rune-${at}`, lead: `Rune ${at + 1}`, text: at === 0 ? long.repeat(2).trim() : 'It glows at the turn of the tide.' }));
+      (spots[1] as unknown as { treasure: unknown[] }).treasure.push(
+        {
+          text: messy ? 'Green glass dagger in a sharkskin sheath with a cracked bone clasp' : 'Green glass dagger',
+          itemId: 'reed-tideglass',
+          magicItem: {
+            name: messy ? 'Tideglass of the Nine Drowned Wardens and the Long Sedge Bell' : 'Tideglass dagger',
+            properties: [
+              { id: 'keen', lead: 'Keen', text: '+1 to hit and damage.' },
+              { id: 'gill-breath', lead: 'Gill-breath', text: 'Once a day, the holder breathes water for one turn.' },
+              { id: 'curse', lead: 'Curse', text: 'The holder can never swim. In deep water they sink like a stone.' },
+              ...(messy ? runes : []),
+            ],
+          },
+        },
+        { text: 'Drowned lantern', itemId: 'reed-drowned-lantern' },
+      );
+      for (const [id, name, description] of [
+        ['reed-tideglass', 'Glass dagger', 'A blade of cloudy green glass, cold to the touch.'],
+        ['reed-drowned-lantern', 'Drowned lantern', 'Burns under water for one hour a day. While lit, no one within 10 ft can drown.'],
+      ] as const)
+        world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'gear', description } });
     }
     // &fx2=messy (fixes loop FX2, #656; page 67, 67-11 B's overflow): a hoard whose name is 44 letters long beside its
     // Give…, of iron nails ×999. Invented.
@@ -3483,6 +3515,14 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         const truth = row.pieces.find((p) => p.kind === 'other' && p.lead === 'Lantern of the Drowned')!;
         await runCommand(registry, world.db, asGm, showItemTruth, { campaignId: campaign, row, piece: truth, lines: [String(lantern.id)] });
       }
+    }
+    // &magicItem=1|messy&magicShown=1 (#1674): the dagger given to Wren, its name and its first two properties shown.
+    if (new URLSearchParams(window.location.search).get('magicShown') && row?.place) {
+      const { giveFind } = await import('../modules/expedition/findSend.ts');
+      const { showMagicRow } = await import('../modules/expedition/magicItemRows.ts');
+      const entry = (wreck.treasure as { itemId?: string; text: string }[]).findIndex((t) => t.itemId === 'reed-tideglass');
+      await runCommand(registry, world.db, asGm, giveFind, { campaignId: campaign, to: wren, placeId: row.place.id, things: [{ libraryEntryId: 'entry-reed-tideglass', qty: 1 }], coins: {}, rows: [{ key: `${entry}:thing`, qty: 1, of: 1 }] });
+      for (const rowId of ['', 'keen', 'gill-breath']) await runCommand(registry, world.db, asGm, showMagicRow, { campaignId: campaign, placeId: row.place.id, itemKey: `${entry}:thing`, rowId });
     }
     if ((carries === 'sent' || carries === 'all') && row?.place) await sendHeld(row.place.id, wren, 'reed-wardens-lantern');
     if (carries === 'all' && row?.place) await sendHeld(row.place.id, null, 'reed-iron-key');

@@ -12,13 +12,11 @@ import { hideBookRow, loadBookRowEyes, showBookRow } from '../modules/expedition
 import { bookRowsOf, type BookTap } from '../modules/expedition/bookRows.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { BookRows, type BookRowEyes } from '../ui/BookRows.tsx';
-import { sayFailed, tappedButton } from '../ui/onScreen.ts';
-import { useToast } from '../ui/ToastHost.tsx';
 import { useBookRowVersion } from './campaignLog.tsx';
+import { useEyeTaps } from './eyeTaps.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
 import { registry } from './services.ts';
-import { useTapGlow } from './tapGlow.ts';
 
 /** A setting's entry, as a box's tap names it. */
 export type BookEntry = AtHandRead['entries'][number];
@@ -69,19 +67,13 @@ const shutEyes = (blocked: () => void): BookRowEyes => ({ shown: () => false, on
 
 const eyeKey = (rowId: string, tableRow: number | null) => (tableRow === null ? rowId : `${rowId}#${tableRow}`);
 
-/**
- * The eyes of one place for one group. A tap counts at once and waits for its answer in `asked`; taps on one eye go one
- * after the other, so the last tap is what stays.
- */
+/** The eyes of one place for one group, each tapped as `useEyeTaps` says. */
 function useEyes({ db, user, campaignId, at, explain }: Pick<PlaceBookProps, 'db' | 'user' | 'campaignId' | 'explain'> & { at: { placeId: string; group: number } | null }) {
-  const toast = useToast();
-  const { glow, glowClass } = useTapGlow();
+  const { asked, tap, glowClass } = useEyeTaps(explain);
   const version = useBookRowVersion();
   const [tries, setTries] = useState(0);
   // `shown` is null while no read of this place and group has succeeded.
   const [stored, setStored] = useState<{ at: string; shown: ReadonlySet<string> | null; failed: boolean } | null>(null);
-  const [asked, setAsked] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const wanted = useRef(new Map<string, boolean>());
   const here = at ? `${at.placeId}|${at.group}` : '';
   // An answer read before a tap's own answer would show the eye as it was: only the newest read counts.
   const reads = useRef(0);
@@ -104,37 +96,24 @@ function useEyes({ db, user, campaignId, at, explain }: Pick<PlaceBookProps, 'db
   const askedKey = (key: string) => `${here}|${key}`;
   const isShown = (key: string) => asked.get(askedKey(key)) ?? now?.shown?.has(key) ?? false;
 
-  async function toggle(rowId: string, tableRow: number | null) {
+  function toggle(rowId: string, tableRow: number | null) {
     if (!at) return;
-    const button = tappedButton();
     const key = eyeKey(rowId, tableRow);
-    const ask = askedKey(key);
-    const want = !(wanted.current.get(ask) ?? isShown(key));
-    const waiting = wanted.current.has(ask);
-    wanted.current.set(ask, want);
-    setAsked((had) => new Map(had).set(ask, want));
-    if (waiting) return;
-    let refused: string | null = null;
-    let sent: boolean | undefined;
-    while (refused === null && wanted.current.get(ask) !== sent) {
-      sent = wanted.current.get(ask) === true;
-      const result = await runCommand(registry, db, user, sent ? showBookRow : hideBookRow, { campaignId, placeId: at.placeId, group: at.group, rowId, ...(tableRow === null ? {} : { tableRow }) });
-      if (!result.ok) refused = result.message;
-      else {
-        const shown = sent;
+    const row = { campaignId, placeId: at.placeId, group: at.group, rowId, ...(tableRow === null ? {} : { tableRow }) };
+    void tap(
+      askedKey(key),
+      isShown(key),
+      (show) => runCommand(registry, db, user, show ? showBookRow : hideBookRow, row),
+      (shown) => {
         // A read under way was asked before this answer.
         reads.current++;
         setStored((was) => (was?.at === here && was.shown ? { ...was, shown: withKey(was.shown, key, shown) } : was));
-      }
-    }
-    wanted.current.delete(ask);
-    setAsked((had) => new Map([...had].filter(([k]) => k !== ask)));
-    if (refused !== null) return sayFailed(explain, toast, refused, button);
-    glow(ask);
+      },
+    );
   }
 
   const eyes: BookRowEyes | null = now?.shown
-    ? { shown: (rowId, tableRow) => isShown(eyeKey(rowId, tableRow)), onToggle: (rowId, tableRow) => void toggle(rowId, tableRow), glowClass: (className, rowId, tableRow) => glowClass(className, askedKey(eyeKey(rowId, tableRow))) }
+    ? { shown: (rowId, tableRow) => isShown(eyeKey(rowId, tableRow)), onToggle: toggle, glowClass: (className, rowId, tableRow) => glowClass(className, askedKey(eyeKey(rowId, tableRow))) }
     : null;
   return { eyes, failed: now?.failed ?? false, retry: () => setTries((n) => n + 1) };
 }
