@@ -23,7 +23,7 @@ function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   );
 }
 
-/** The words told, what it pays, and where and when it was given, in the tile and in the pop-up alike. */
+/** The words told and what it pays, in the tile and in the pop-up alike. */
 function Told({ told }: { told: ToldWords }) {
   return (
     <>
@@ -38,10 +38,20 @@ function Told({ told }: { told: ToldWords }) {
   );
 }
 
-const Origin = ({ told }: { told: ToldWords }) => (told.origin ? <p className="notice-origin">{told.origin}</p> : null);
+/** Who gave it, then where and when, a line each; nothing where neither is known. */
+const Origin = ({ told }: { told: ToldWords }) =>
+  told.origin.length > 0 ? (
+    <div className="notice-origins">
+      {told.origin.map((line) => (
+        <p key={line} className="notice-origin">
+          {line}
+        </p>
+      ))}
+    </div>
+  ) : null;
 
 /**
- * One tile (97-P1). A hook or a rumour: its heading, its words, where it was given, "Got it". A level: its one line,
+ * One tile (97-P1). A hook or a rumour: its heading, its words, who gave it, where and when, "Got it". A level: its one line,
  * whose tap opens its pop-up, and ✕. Got it and ✕ do the same: they put the tile away.
  */
 export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPutAway: () => void }) {
@@ -142,7 +152,15 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { vie
               key={noticeKey(notice.ref)}
               icon={<Mark kind={notice.kind} />}
               title={notice.title}
-              {...(notice.kind !== 'level' && notice.told.origin ? { sub: notice.told.origin } : {})}
+              {...(notice.kind !== 'level' && notice.told.origin.length > 0
+                ? {
+                    sub: notice.told.origin.map((line) => (
+                      <span key={line} className="notifications__origin">
+                        {line}
+                      </span>
+                    )),
+                  }
+                : {})}
               chevron={false}
               onOpen={() => {
                 if (notice.kind === 'level') {
