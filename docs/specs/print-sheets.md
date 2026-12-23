@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-23; tickets not filed
+status: written 2026-12-23; reviewed the same day (PR 1973); tickets filed; nothing built
 loop: print a character on the setting's own sheet, a loop of its own
 rulings: docs/design/rulings/print-sheets-2026-12-23.md (prs-1 to prs-5). Read with them: sr-10 (`sheetFields`), ptb-26 (the ⋯ menu)
 intent: docs/intents/2026-12-23-print-sheets.md
@@ -7,8 +7,8 @@ gaps: G-321 (docs/11-modelling-gaps.md)
 mockups: december/101-print-sheets.html. 101-1, 101-2, 101-3 and 101-5 approved 2026-12-23 (Francis, with the real sheets); 101-4 shown to him 2026-12-23, asked for in his words (prs-4); 101-6 and 101-7 not seen by Francis yet; 101-P1 to 101-P4 approved 2026-12-23 (Claude, phone)
 migrations: one, PRS3
 order: PRS1 first. PRS2 to PRS5 before the Player tab. PRS6 after #1833 and #1844
-parent: not filed
-tickets: not filed
+parent: #1974
+tickets: PRS1 #1975, PRS2 #1976, PRS3 #1977, PRS4 #1978, PRS5 #1979, PRS6 #1980, PRS7 #1981 and #1982
 ---
 
 # Spec: print a character on the setting's own sheet
@@ -20,7 +20,7 @@ A player or the GM prints a character on the printed sheet that belongs to the c
 2. A setting whose pack has no sheet shows no Print row.
 3. The paper always shows what the player knows, also when you print it as the GM.
 4. **Printing from the app on an iPad is not proven yet.** The first ticket makes a trial page for you to try. If it fails, we stop and choose another way before we build more.
-5. One database change: players may read the sheet's pages. They still cannot read a map or a picture that is the GM's.
+5. One database change: players may read the sheet's empty pages. **Today no player reads any picture of a pack (your ruling of 2026-11-22), so this needs your yes.** Every map and every other picture stays closed.
 6. The Print row waits for the new Player tab. The rest can be built before it.
 
 ## Problem Statement
@@ -31,7 +31,7 @@ A player who wants a character on paper copies each value by hand onto the setti
 
 - **Print** is a row in ⋯ on the Player tab (101-3), and on a character's page in the GM's view (101-4).
 - It opens a pop-up with a small picture of each page (101-5). While the pages are made, it says "Making the pages" (101-6). If the sheet does not load, it says so and offers "Try again" (101-7).
-- **"Print or save"** hands the finished PDF to the device: the share sheet on an iPad or a phone, the PDF itself on a PC.
+- **"Print or save"** hands the finished PDF to the device: the share sheet on an iPad or a phone, a download on a PC.
 - Long text gets smaller, and what still does not fit goes to an extra page (101-2).
 
 ## User Stories
@@ -41,7 +41,7 @@ A player who wants a character on paper copies each value by hand onto the setti
 2. As a player, I want to see the pages before I print, so that I do not waste paper.
 3. As a player, I want to save the PDF, so that I can print it later at another place.
 4. As a player with an iPad, I want the usual share sheet, so that I find my printer where I always do.
-5. As a player on a PC, I want the PDF to open or download, so that I can print it with my own program.
+5. As a player on a PC, I want the PDF to download, so that I can print it with my own program.
 6. As the GM, I want to print any character, so that I can give a sheet to a guest.
 7. As a player in a setting with no sheet, I want no Print row, so that I do not tap something that cannot work.
 8. As a player with no connection, I want to print if I printed on this device before, so that a bad connection does not stop me.
@@ -70,9 +70,10 @@ A player who wants a character on paper copies each value by hand onto the setti
 ### PRS1: the PDF, and the proof on an iPad
 
 - **One small PDF writer** (Claude's). In: finished pages as JPEG pictures, each with its paper size. Out: a PDF file with one picture a page, edge to edge. A PDF holds a JPEG as it is, so this needs no library (hard rule 9).
-- **Handing it over.** When the device can share a file (`navigator.canShare({ files })`), "Print or save" opens the share sheet. In other cases the app downloads the PDF, as `src/app/download.ts` does for the export. The share sheet opens only from a fresh tap. So the PDF is ready before the button shows.
-- **A share that the person closes** is not an error: the pop-up stays as it is.
-- **The proof.** A trial page beside the component gallery, never part of the app, draws the invented sheet of page 101 and has the button. It can be put on the Home Screen and opened as an app. Francis tries it on his iPad: the share sheet opens, Print is in it, and the paper has the sheet's own size with nothing cut off.
+- **Handing it over.** "Print or save" opens the share sheet when two things are true: the device can share a file (`navigator.canShare({ files })`), and its main pointer is a finger (`pointer: coarse`). In other cases the app downloads the PDF, as `src/app/download.ts` does for the export. The second condition is there because a browser on a PC can also say that it shares files, and its share window has no Print.
+- **The share sheet opens only from a fresh tap.** So the PDF is ready before the button shows.
+- **A share that the person closes** is not an error: the pop-up stays as it is. A share that fails for another reason downloads the PDF.
+- **The proof.** A trial page beside the component gallery, never part of the app, draws the invented sheet of page 101 and has the button. The ticket commits that sheet's empty pages, its box list and its character as test material, and #1978 uses them again. The page can be put on the Home Screen and opened as an app; it has a manifest of its own, because the app's opens the app. Francis tries it on his iPad: the share sheet opens, Print is in it, and the paper has the sheet's own size with nothing cut off.
 - **If the proof fails,** the ticket stops with what it saw. The other tickets that do not depend on it may go on. Francis then chooses between saving the file and printing it from Files, and the browser's own print.
 
 ### PRS2: the pack's fields
@@ -95,8 +96,10 @@ A character layout (`fieldTemplates`, 07) may carry **`printed`**. Players alrea
 
 - **`pages`:** the sheet's pages in order, each an image of the same pack. `paper` is `a4` (the default) or `letter`.
 - **`box`:** the left edge, the top edge, the width and the height, in tenths of a point from the page's top left corner. All are whole numbers (hard rule 8). An A4 page is 5953 by 8419. A PDF form's own fields give these numbers, but count from the bottom.
-- **`show`:** what the app writes. One of the table below, or the key of a field of this layout.
+- **`show`:** what the app writes. One of the table below, or the key of a field of this layout (an outlook, a moon sign). A field that only the GM reads prints nothing.
+- **A box with more than one thing** has a list: `"show": [ { "show": "spells", "label": "Spells in the book." }, { "show": "spellsReady", "label": "Ready today." }, { "show": "notes" } ]`. They stand one under the other, each `label` in bold (101-1).
 - **`lines`:** `one` (the default) or `many`. **`align`:** `left` (the default), `center` or `right`. **`size`:** the largest letter size in points; without it, the app takes what suits the box.
+- **`join`:** how a list is written: `lines` (the default) or `commas` (101-1: Tongues and Knacks).
 - **`usual`:** what the box prints when the app has no value (reading 3).
 - **`title`:** the heading on the extra page. Boxes that share a `show` share the title of the first one.
 - **`option`:** the box counts only while that choice is on, as on a field (of-3).
@@ -104,45 +107,58 @@ A character layout (`fieldTemplates`, 07) may carry **`printed`**. Players alrea
 
 | `show` | Writes |
 |---|---|
-| `name`, `class`, `race`, `title`, `company`, `level` | The word or the number that the Player tab shows. `class` with `with: "race"` writes both |
+| `name`, `class`, `race`, `title`, `company`, `level` | The word or the number that the Player tab shows. `class` with `with: "race"` or `with: "title"` writes both, with a comma |
 | `portrait` | The character's portrait, cut to the box |
 | `scores.<KEY>`, `abilityModifiers.<KEY>` | A score, and its modifier. A column's own figure: `abilityModifiers.<KEY>.<column>` |
 | `saves.<key>`, `skills.<code>` | The number to roll |
-| `skills`, `traits`, `languages`, `spells`, `notes` | A list. A trait has its name in bold and its text. `except` leaves out the skills that have a box of their own |
+| `skills`, `traits`, `languages`, `spells`, `spellsReady`, `notes` | A list; the notes are text. A trait has its name in bold and its text. `except` leaves out the skills that have a box of their own |
 | `hp`, `hpMax`, `ac`, `acUnarmoured`, `attack`, `attackAgainst.<ac>` | The figures of the fight. `ac` and the attack follow the campaign's way of counting armour |
 | `movement.<mode>` | The distance of that way of moving |
 | `xp`, `xpNext`, `xpBonus` | Experience |
-| `worn`, `stowed`, `small`, `weapons`, `treasure`, `magicItems` | Things, one a line. `part` is `name`, `weight` or both. A thing that has a more exact box on the sheet is not repeated in a wider one |
+| `worn` | What is worn, then what is in hand |
+| `stowed` | What is carried loose, then each container with its contents under it |
+| `small` | Things that weigh nothing |
+| `weapons`, `treasure`, `magicItems` | The things of that kind, wherever they are, as the player knows them. A thing in one of these boxes is not repeated in `worn` or `stowed` |
 | `load`, `coinLoad`, `coin.<key>` | The whole load, the coins' part of it, and the count of one coin |
 
-- **Pictures.** `images` gets `type: "sheet"`: the page with empty boxes. The import keeps it with the pack at up to 3,508 points on its long edge, which is 300 dots an inch on A4. A map keeps 2,400 and art keeps 1,600.
+- **A thing's words** are the ones that the Pack tab shows: its name, "× 3" for a stack, ", in hand" and ", lit". `part` is `name`, `weight` or both. The weight is that of the whole stack, in the unit of the campaign's way of counting load: weight or slots. A campaign that counts no single thing leaves the weight empty.
+
+- **Pictures.** `images` gets `type: "sheet"`: the page with empty boxes. The import keeps it with the pack as a JPEG of up to 3,508 pixels on its long edge, which is 300 dots an inch on A4, and under the 10 MB that the store takes. A map keeps 2,400 and art keeps 1,600. A `sheet` image needs no `alt` and no `visibility`: the app gives the page its spoken name (PRS5).
+- **Its own name in the store:** `<pack id>/sheet!<image id>`. Only the import of a `sheet` image writes a name that starts with `sheet!`. A map or an art picture whose id starts so is refused and named (PRS3 says why).
+- **Several `printed` parts** in one pack: the first layout whose option is on is used. An Update and an export keep `printed` and the pages.
 - **The import** reads old packs as before. A `printed` part that it cannot read is left out and named. It never stops an import.
-- **The checker** notes: a page with no image, or an image of another type; a box outside its page; two boxes that lie on each other; a `show` that names nothing; a page with no boxes; a list with names and no `title`. When the pack also has `sheetFields`, it notes a printed field with a home and no box.
-- **A `sheet` image that something else names,** such as a map, a person or a creature, is an error in the pack: the page would be open to players (PRS3).
+- **The checker** notes: a page with no image, or an image of another type; a box outside its page; two boxes that lie on each other; a `show` that names nothing; a page with no boxes; a list with no `title`; a page whose picture is not in the bundle, or is over the store's limit; a second `printed` part that no option tells apart.
+- **A `sheet` image that a map, a person or a creature names** gets a note: nothing shows it there.
 - `docs/07-content-packs.md`, `docs/pack-checker.md` and the pack-creation skill change in the same ticket.
 
 ### PRS3: players read the sheet's pages (one migration)
 
-Today only the pack's owner, and the GM of a campaign that uses the pack, read a pack's pictures (`private.can_read_pack_file`).
+Today only the pack's owner, and the GM of a campaign that uses the pack, read a pack's pictures (`private.can_read_pack_file`). Francis ruled on 2026-11-22 that a player never reads one (`09b`, [perm]). This row makes one exception. **It waits for his yes** (reading 5; Questions for sitting B, 3).
 
-- The function gets one more case: **a member of a campaign that uses the pack reads a page of a printed sheet, and nothing else of the pack.**
-- A picture is a page only when a layout of that pack names it in `printed.pages`, and no other entry of the pack names it. When something else names it too, it stays closed (hide too much, never too little).
-- A member is a person whom the campaign counts as one today. A person who left, or whose request to join waits, reads nothing.
-- The path keeps its two parts, the pack's id and the picture's id. Writing stays the owner's alone.
-- The ticket replaces one database function. The driver gives the stamp and checks that no other open ticket replaces that function.
+- The function gets one more case: **a member of a campaign that uses the pack reads a file whose name starts with `sheet!`, and nothing else of the pack.**
+- **Why the name decides, and not the entries.** A map's picture lies under the map's own id and no entry "names" it. A person's picture can be named in the hidden part of an entry, or in an entry that is marked removed. An old map can still lie under an id that an Update gave to something else. A rule that looks all of this up can miss one, and then a map is open. A name that only the import of a `sheet` image writes has no such gap.
+- A member is a person whom the campaign counts as one today. A person who left, or whose request to join waits, gets no new link. A link that they already have lives up to 60 minutes, as every picture's link does.
+- The path keeps its two parts. Writing stays the owner's alone.
+- The ticket replaces one database function, with the stamp 20261226010000. The driver checks that no other open ticket replaces that function.
+- 03 (the row on pack pictures), 07 (§9) and 02 (Storage) say the exception in the same ticket.
 
 ### PRS4: the filled pages
 
 One pure module in characters, with one entry: **a character's values and the layout's `printed` part in, the placed words of each page out.** A placed word has its page, its place, its size and its text. The drawing on a canvas is a thin step after it.
 
-- **The values are the player's.** They come from the same functions as the Player tab, read as the character's player reads them (prs-4, reading 1). This holds for the GM too. Nothing on the paper is worked out a second time.
-- **Also the reader's.** A value that the person who prints may not read, such as a player's private note for the GM, is left out.
-- **Left out for the GM is not enough:** when the GM prints, the module never receives what the player may not know. So a mistake in the drawing cannot show it.
+- **The values are the player's** (prs-4, reading 1). They come from the same functions as the Player tab. Nothing on the paper is worked out a second time.
+- **On the GM's device** the rows hold the GM's truths. So one step comes first, and the module gets only what it gives: **the character as its player reads it.** This step is one function with a list of what it lets through. What is not on the list prints nothing. It builds on what the GM's view has today (`useSeesAsGm`, `asPlayerSees`), and holds these rules:
+  - A thing that is not identified has its cover name and the kind that the player sees, before the things are sorted into boxes. So it is not in `magicItems`, and it is not missing from `stowed`.
+  - A thing, a condition, a trait or a layout field that the player cannot see is not there at all.
+  - `load`, armour and attack are the figures that the player's own page shows. A figure that a hidden fact changes keeps the player's number.
+  - The GM's own line on the Pack and the true time left of a condition (pg32-4, gms-2) never enter.
+- **No second migration** (Claude's). Reads "as this player" from the database would be the other way. They cost more, and the GM's view does not use them for the character's own rows today. If the leak test finds a value that this step cannot make from the GM's rows, the ticket stops and says so.
 - **One line:** the letters start at the box's size and shrink to 8 points. A name that is still too long ends with "…".
 - **Many lines:** the letters start at 11 points and shrink to 8 for the whole run. What is left goes to the extra page, whole traits and whole things only, and the last line of the box says "More on page 3". A list of things says how many: "6 more on page 3".
+- **A run of one-line boxes** (16 lines for things): each line shrinks on its own. When there are more things than boxes, the last name box says "6 more on page 3" and its weight box stays empty. The weights follow the names: the name and the weight of one thing always stand in the same line.
 - **The extra page** is plain, in the size of the sheet's paper: the character's name, the page's number, and one heading for each box that ran over (101-2). It can run on to a page after it.
 - **A setting's option** that hides a value on the Player tab empties its box.
-- **Letters:** the app's book face, EB Garamond, which the app already has. A letter that it does not have falls back to the device's own font. The font is loaded before the first page is drawn.
+- **Letters:** EB Garamond, regular and bold. The app has it in one weight today (600, for headings), so the ticket adds these two from the package that it already uses: no new dependency. They load with the pop-up, before the first page is drawn, and go into the offline copy. 02 (Fonts) names them. A letter that the face does not have falls back to the device's own font.
 - **The picture:** 300 dots an inch, one page at a time, so that an iPad does not run out of memory. The canvas is emptied after each page.
 - **Measured** in Chromium on a cloud computer: about one second for two pages, 1.3 to 3.5 MB. The ticket measures it on WebKit.
 
@@ -152,16 +168,18 @@ One pure module in characters, with one entry: **a character's values and the la
 - **It opens at once** and shows empty pages of the sheet's shape, with "Making the pages". Then the pages appear, and the button with them.
 - **More pages than fit** slide sideways, and the next page is cut at the edge, so that a person sees there is more (101-P2).
 - **Not loaded:** "The sheet did not load. Check your connection, then try again." and Try again (101-7).
-- **Kept on the device.** After the first time, the empty pages stay on the device with the rest of the campaign's copy, and go when the person signs out. An Update of the pack replaces them.
+- **Pages that are not there.** A pack that was imported without its pictures names a sheet and has no pages. Then "Try again" cannot help, and the pop-up says: "This setting's sheet has no pages. Its owner can import the pack again." with no button.
+- **Pages that cannot be made,** for example when the device has no memory left: "The pages could not be made. Try again." with Try again. Both use the form of 101-7. Their words wait for Francis (Questions for sitting B, 2).
+- **Kept on the device.** After the first time, the empty pages stay on the device with the pack's copy and follow all its rules (`src/app/packCache.ts`): they go at sign-out, when another person signs in, when the pack is taken off, and when the campaign is no longer listed or kept. An Update of the pack replaces them. With no connection, the character's values and portrait are those of the device's copy; a portrait that is not there leaves its frame empty.
 - **A change** to the character while the pop-up is open changes nothing in it. The next opening makes new pages.
 - **Nothing is written:** no event, no log line, no Undo. Printing changes nothing in the game.
-- **The file's name** is the character's name.
+- **The file's name** is the character's name, without the signs that a file name cannot have; with nothing left, "Character".
 - **Spoken names:** each page's picture says "Page 1 of 2, Brannoch's sheet". "Making the pages" is announced.
 
 ### PRS6: the Print row
 
 - **⋯ on the Player tab** gets Print, under Edit and Your characters (101-3, 101-P1).
-- **⋯ on a character's page in the GM's view** gets Print, under Edit (101-4). It is there for every character that the GM can open, a dead one too.
+- **⋯ on a character's page in the GM's view** gets Print as its last row (101-4). It is there for every character whose page the GM can open in that view. The view's ⋯ button is drawn on 99-G1. The Player tab's spec does not say what it holds, and the GM's Edit keeps its own screen. So the Edit row of 101-4 is a stand-in: this ticket adds Print alone, and leaves the other rows as it finds them.
 - The row is left out when no layout of the campaign's packs has `printed` (reading 2).
 - When more than one pack of the campaign has a sheet, the setting's own is used, and a supplement's only when the setting has none (Claude's).
 - It waits for #1833 (the new page) and #1844 (⋯ and Edit). Today's page gets no Print row, because it goes away.
@@ -175,7 +193,7 @@ One pure module in characters, with one entry: **a character's values and the la
 
 ## Testing Decisions
 
-A good test does what a person does and reads what a person reads. It never checks a font size's exact number or which inner function ran.
+A good test does what a person does and reads what a person reads. It never checks which inner function ran, and of the letters only that none is under 8 points.
 
 **Seams** (Claude's proposal):
 
@@ -185,14 +203,14 @@ A good test does what a person does and reads what a person reads. It never chec
 
 The checker's notes are tested as today, from an invented pack file.
 
-- **The leak comes first.** The GM prints a character with an unidentified item, a hidden condition and a cursed blade that the player takes for a good one. The words on every page equal the words of the same print made by the player, and hold none of the hidden ones.
-- **The read rule:** a player reads the sheet's page; not a map; not a person's picture; not a page that a map names too; not a page of a pack that the campaign no longer uses. A person who left, one whose request waits, and an outsider read nothing. A player cannot write.
-- **Same number, two places:** for each figure in the `show` table, the paper holds what the Player tab shows.
+- **The leak comes first.** The test sheet has a box for every row of the `show` table. The character has a marked hidden value in every place where the GM can know more: an unidentified magic thing, a cursed blade that the player takes for a good one, a hidden thing, a hidden condition with a true time, a hidden trait, a field that is the GM's, a hidden figure behind armour, attack and load. The GM prints from the GM's reads, and the player prints from the player's reads. The words on every page are equal, and hold no marked value. It runs on the stand-in and on the real database.
+- **The read rule:** a player reads the sheet's page; not a map; not a person's or a creature's picture; not a map whose id is the same as a sheet's image; not a map that an Update turned into a sheet; not a page of a pack that the campaign no longer uses. The import refuses a map whose id starts with `sheet!`. A person who left, one whose request waits, and an outsider read nothing. A player cannot write.
+- **Same number, two places:** for each figure in the `show` table that the Player tab shows, the paper holds the same. The ticket writes the function behind each row; a figure that no screen shows is tested on that function.
 - **Nothing is lost:** for a run of 1, 16, 17 and 200 things, the boxes and the extra pages together hold each thing once.
 - **Nothing leaves its box:** every placed word lies in its box, for a name of 100 letters, 0 and 999, and a character with nothing.
 - **An option off** empties its box. **No value** prints `usual`, or nothing.
 - **The PDF** opens in Chromium, has the right number of pages, and each has the paper's size.
-- **States:** waiting, not loaded, Try again, no connection with and without the pages on the device, a share that the person closes, a device that cannot share a file.
+- **States:** waiting, not loaded, Try again, no pages in the pack, pages that cannot be made, no connection with and without the pages on the device, a share that the person closes, a device that cannot share a file, and a PC that can.
 - **Layout checks,** with pictures, in light and dark: 101-3 to 101-7 and 101-P1 to 101-P4 at their sizes, and at 1024 px, on an upright tablet and on a PC. Also with three pages.
 - **By hand, on Francis's iPad:** PRS1's proof, and one real print of each sheet at sitting C.
 
@@ -210,12 +228,13 @@ The checker's notes are tested as today, from an invented pack file.
 ### Questions for sitting B
 
 1. Finding 1 of the critique: one line in the GM's pop-up, "The sheet shows what Sam knows." Claude's advice: yes.
-2. The two pictures that Francis has not seen: 101-6 (waiting) and 101-7 (not loaded).
+2. The two pictures 101-6 (waiting) and 101-7 (not loaded), and the words of the two states that have the form of 101-7 (PRS5).
+3. May players read the sheet's empty pages from the pack? Without it only the GM can print. Claude's advice: yes, with every other picture closed (PRS3). It is an exception to his ruling of 2026-11-22.
 
 ### Order
 
 - **PRS1** first: it settles whether the way of printing works.
-- **PRS2** next. **PRS3** and **PRS4** after PRS2. **PRS5** after PRS1 and PRS4.
+- **PRS2** next. **PRS3** after PRS2 and Francis's yes to question 3. **PRS4** after PRS2. **PRS5** after PRS1 and PRS4.
 - **PRS6** after PRS3, PRS5, #1833 and #1844.
 - **PRS7** after PRS2, and done before sitting C.
 - **Tickets, estimate:** 7 low, 8 likely, 10 high.
