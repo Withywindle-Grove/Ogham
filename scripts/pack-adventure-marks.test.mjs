@@ -50,6 +50,18 @@ describe('a person who can join, and a pet without its stats', () => {
   });
 });
 
+describe("a pet whose stat block is a required pack's", () => {
+  // Purpose: a pet that names its stat block by `statBlockRef` (07, ZS-T9) has one, so it earns no note; a pet whose ref
+  // names no entry ("mill-rules:") has none and keeps the note.
+  it.fails('says nothing of a pet with a statBlockRef, and notes one whose ref names nothing', () => {
+    const npcs = [
+      { id: 'sm-tansy', name: 'Tansy the otter', canJoin: 'pet', statBlockRef: 'mill-rules:otter' },
+      { id: 'sm-pell', name: 'A ferret named Pell', canJoin: 'pet', statBlockRef: 'mill-rules:' },
+    ];
+    expect(adventureMarkNotes(pack({ npcs }))).toEqual([expect.stringContaining('npcs: "sm-pell": canJoin is "pet"')]);
+  });
+});
+
 describe('a link the Pack Creator added', () => {
   // Purpose: only a plain `added: true` is the mark: "yes" and false are each named; true and no mark say nothing.
   it('notes added written as anything but true', () => {

@@ -243,6 +243,34 @@ describe('pack:check on the two notes', () => {
   });
 });
 
+describe('one being written twice under two names, with --stack (#2026)', () => {
+  // Purpose: with --stack, a person's plain id and a contents entry's `statBlockRef` that find one stat block in the
+  // app's own reader are noted, under the stack's heading, naming the pack; the adventure's own stat block of that id
+  // wins, so that pair is two stat blocks and earns none; a pair the file's own check notes is not noted again.
+  it.fails('notes a pair that only the stack shows to be one stat block, once', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pack-place-twice-'));
+    try {
+      const appearance = 'A hunched figure in a reed cloak';
+      const cutter = { id: 'reed-cutter', name: 'Reed-cutter', hp: '1d6' };
+      const setting = join(dir, '1-fen.pack.json');
+      writeFileSync(setting, JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'fen-rules', name: 'Fen rules', kind: 'rules' }, statBlocks: [cutter] }));
+      const twice = (contents, extra = {}) => {
+        const adventure = join(dir, '2-mill.pack.json');
+        const file = pack([MILL, SLUICE, { ...HALL, parentId: 'sm', contents }], { npcs: [OSWY], ...extra });
+        writeFileSync(adventure, JSON.stringify({ ...file, meta: { ...file.meta, requires: ['fen-rules'] } }));
+        const result = spawnSync(process.execPath, [join(CHECKOUT, 'scripts', 'check-pack.mjs'), '--stack', setting, adventure], { cwd: CHECKOUT, encoding: 'utf8' });
+        expect(result.status).toBe(0);
+        return result.stdout.split('\n').filter((line) => line.includes('is written as a person and as contents'));
+      };
+      expect(twice([{ statBlockRef: 'fen-rules:reed-cutter', appearance }])).toEqual([expect.stringContaining('The Sunken Mill: locations: "mf-hall": Oswy the reed-cutter (mf-npc-oswy) is written as a person and as contents[0] ("fen-rules:reed-cutter")')]);
+      expect(twice([{ statBlockRef: 'fen-rules:reed-cutter', appearance }], { statBlocks: [cutter] })).toEqual([]);
+      expect(twice([{ statBlockId: 'reed-cutter', appearance }])).toHaveLength(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("a place's own activities (SC4, #912; sl-8, sb-2)", () => {
   const GATE = { id: 'sm-gate', name: 'Lift the sluice gate', group: 'Sluice', text: 'The chain is rusted.', source: 'p. 4' };
   const WHEEL = { id: 'sm-wheel', name: 'Turn the millwheel', text: { blocks: [{ p: 'Two hands on the spoke.' }] } };
