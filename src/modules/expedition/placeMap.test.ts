@@ -353,6 +353,17 @@ describe('a map or a picture with no title of its own is named as players read t
     ['the longest first', 'Mill cellar', [{ name: 'Mill', playersName: 'A ruin' }, { name: 'Mill cellar', playersName: 'A cold room' }], 'A cold room'],
     ['once, though the name put in holds one too', 'Mill, by night', [{ name: 'Mill', playersName: 'The old mill' }, { name: 'Old mill', playersName: 'A ruin' }], 'The old mill, by night'],
     ['after a line break, with its accent written apart', 'Ways\nto the Me\u0301re', [{ name: 'M\u00e9re', playersName: 'A pool' }], 'Ways\nto the A pool'],
+    // The last review: the ways one name can be written.
+    ['with a dotted capital I', 'Ways to İnnfen', [{ name: 'Innfen', playersName: 'A ruin' }], 'Ways to A ruin'],
+    ['without its accent', 'Ways to the Mere', [{ name: 'M\u00e9re', playersName: 'A pool' }], 'Ways to the A pool'],
+    ['after an emoji', '\u{1F3DA}\uFE0F Mill, by night', [{ name: 'Mill', playersName: 'A ruin' }], '\u{1F3DA}\uFE0F A ruin, by night'],
+    ['with a soft hyphen in it', 'The Sun\u00ADken Mill', [{ name: 'Sunken Mill', playersName: 'A ruin' }], 'The A ruin'],
+    ['without its article', 'Sunken Mill, by night', [{ name: 'The Sunken Mill', playersName: 'A ruin' }], 'A ruin, by night'],
+    ['with its article', 'Ways to the Sunken Mill', [{ name: 'The Sunken Mill', playersName: 'A ruin' }], 'Ways to A ruin'],
+    ["not without its article where that is a place's name players know", 'Mill, by night', [{ name: 'The Mill', playersName: 'A ruin' }, { name: 'Mill', playersName: '' }], 'Mill, by night'],
+    ['with "and" for "&"', 'Ways to the Rope and Anchor', [{ name: 'Rope & Anchor', playersName: 'An inn' }], 'Ways to the An inn'],
+    ['of marks alone','\u2020\u2020', [{ name: '\u2020\u2020', playersName: 'A grave' }], 'A grave'],
+    ['twice', 'Mill to Mill', [{ name: 'Mill', playersName: 'A ruin' }], 'A ruin to A ruin'],
     ['part of a word', 'Windmills of the fen', [{ name: 'Mill', playersName: 'A ruin' }], 'Windmills of the fen'],
     ['one players know', 'The bog camp, by night', [{ name: 'The bog camp', playersName: '' }], 'The bog camp, by night'],
   ])('a title that holds a name: %s', (_what, title, others, expected) => {
@@ -403,6 +414,27 @@ describe('a map or a picture with no title of its own is named as players read t
     world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gm.id, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
     world.tables.library_entries.push({ id: 'e-plan', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'plan-b', name: 'plan-b', data: { file: 'b.png', title: 'plan-b', alt: 'A plan', locationIds } });
     const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'plan-b', image });
+    expect(added.ok && nameOf(added.value)).toBe(expected);
+  });
+
+  // Purpose (#2016's last review): the title of a pack's map is read against the pack's own places too. One the campaign
+  // has no row for yet goes by the pack's name for players; one it has a row for by the names on that row, the row in
+  // use before one taken back, also where the GM renamed it since.
+  it.each([
+    ['has no row yet', [], 'Ways to A ruin'],
+    ['has a row with another name for players', [{ name: 'The Sunken Mill', players_name: 'Old stones' }], 'Ways to Old stones'],
+    ['was renamed by the GM', [{ name: 'Fen house', players_name: '' }], 'Ways to Fen house'],
+    ['was taken back and made again', [{ name: 'The Sunken Mill', players_name: 'Taken back', undone: true }, { name: 'The Sunken Mill', players_name: 'Old stones' }], 'Ways to Old stones'],
+  ])("a pack map's title naming a place that %s", async (_what, rows, expected) => {
+    const place = { campaign_id: campaign, description: '', pack_id: 'pack-marsh', map_asset_id: null, version: 1, undone: false };
+    world.tables.places.push({ ...place, id: 'p-well', pack_entry_id: 'well', name: 'The well', players_name: '' });
+    rows.forEach((row, i) => world.tables.places.push({ ...place, id: `p-mill-${i}`, pack_entry_id: 'mill', ...row }));
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gm.id, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    world.tables.library_entries.push(
+      { id: 'e-map', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'ways', name: 'Ways to the Sunken Mill', data: { file: 'w.png', title: 'Ways to the Sunken Mill', alt: 'Ways', locationIds: ['well'] } },
+      { id: 'e-mill', pack_id: 'pack-marsh', kind: 'location', pack_entry_id: 'mill', name: 'The Sunken Mill', data: { playerView: { name: 'A ruin' } } },
+    );
+    const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'Ways to the Sunken Mill', image });
     expect(added.ok && nameOf(added.value)).toBe(expected);
   });
 

@@ -16,6 +16,7 @@ import { allRows } from '../library/allRows.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
+import { entryByRef } from '../library/stack.ts';
 import type { Place } from './placePlay.ts';
 import { setMapSentence, shareMapSentence } from './placeLog.ts';
 
@@ -37,22 +38,43 @@ export const nameForPlayers = (place: PlaceNames): string => plainWords(place.pl
 /** The name of a copy whose map has no words of its own that players may read. */
 export const PLAIN_MAP_NAME = 'A map';
 
-const LETTER = '[\\p{L}\\p{M}\\p{N}]';
-/** A name's words, whatever the marks between them and its case: "The Mill's  yard" and "the mill’s yard" are one name. */
-const wordsOf = (name: string) => (name.normalize('NFC').toLowerCase().match(new RegExp(`${LETTER}+`, 'gu')) ?? []).join(' ');
+/** A run of letters and digits with its accents, or "&". What draws nothing (a soft hyphen, an emoji's variant mark) doesn't start or end one. */
+const WORD = /(?!\p{DI})[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}\p{DI}]*|&/gu;
+/** A word whatever its case and accents, and however they are written: upper case first, so "ß" and "SS" are one, and "İ" and "i". */
+const foldWord = (word: string) => (word === '&' ? 'and' : word).normalize('NFKD').replace(/[\u0300-\u036f\p{DI}]/gu, '').toUpperCase().toLowerCase();
+const wordsOf = (text: string): string[] => (text.match(WORD) ?? []).map(foldWord);
+const ARTICLES = new Set(['the', 'a', 'an']);
 
-/** The title with each of these places' own names in it given way to the players' name, where the two differ. In one pass: a name put in is not read again. */
+/**
+ * The title with each of these places' own names in it given way to the players' name, where the two differ: whatever
+ * its case, its accents and the marks between its words, and with or without its leading article. In one pass, the
+ * longest name first ("Mill" in "Mill cellar" is that place's name only where "Mill cellar" isn't one); a name put in is
+ * not read again. Of two places with one name the first given counts.
+ */
 function withPlayersNames(title: string, places: readonly PlaceNames[]): string {
+  const named = places.map((place) => ({ own: plainWords(place.name), theirs: nameForPlayers(place) }));
+  const exact = new Set(named.map(({ own }) => wordsOf(own).join(' ')));
   const theirs = new Map<string, string>();
-  for (const place of places) {
-    const own = plainWords(place.name);
-    if (wordsOf(own) && nameForPlayers(place) !== own && !theirs.has(wordsOf(own))) theirs.set(wordsOf(own), nameForPlayers(place));
+  const add = (words: string[], name: string) => void (words.length > 0 && !theirs.has(words.join(' ')) && theirs.set(words.join(' '), name));
+  for (const place of named) {
+    if (place.theirs === place.own) continue;
+    const words = wordsOf(place.own);
+    // A name of marks alone has no words to look for: only a title that is that name gives way.
+    if (words.length === 0 && title === place.own) return place.theirs;
+    add(words, place.theirs);
+    if (ARTICLES.has(words[0] ?? '') && !exact.has(words.slice(1).join(' '))) add(words.slice(1), place.theirs);
   }
-  if (theirs.size === 0) return title;
-  // The longest first: "Mill" in "Mill cellar" is that place's name only where "Mill cellar" isn't one.
-  const names = [...theirs.keys()].sort((x, y) => y.length - x.length).map((name) => name.split(' ').join(`(?:(?!${LETTER}).)+`));
-  const found = new RegExp(`(^|(?!${LETTER}).)(${names.join('|')})(?!${LETTER})`, 'gisu');
-  return title.normalize('NFC').replace(found, (_all, before: string, own: string) => before + (theirs.get(wordsOf(own)) ?? PLAIN_MAP_NAME));
+  const names = [...theirs].map(([words, name]) => ({ words: words.split(' '), name })).sort((x, y) => y.words.length - x.words.length);
+  const found = [...title.matchAll(WORD)].map((m) => ({ word: foldWord(m[0]), start: m.index, end: m.index + m[0].length }));
+  let given = '';
+  let from = 0;
+  for (let at = 0; at < found.length; ) {
+    const name = names.find(({ words }) => words.every((word, i) => found[at + i]?.word === word));
+    if (name) given += title.slice(from, found[at]!.start) + name.name;
+    at += name ? name.words.length : 1;
+    if (name) from = found[at - 1]!.end;
+  }
+  return given + title.slice(from);
 }
 
 /**
@@ -63,26 +85,40 @@ export function mapCopyName(title: string, place: PlaceNames, others: readonly P
   return (withPlayersNames(plainWords(title), [place, ...others]) || nameForPlayers(place) || PLAIN_MAP_NAME).slice(0, 200);
 }
 
+/** What a map copy's name is made from. Read without the hidden part: a players' name kept there is not one they know. */
+const NAME_FIELDS = ['title', 'file', 'alt', 'locationIds', 'source', 'playerView'] as const;
+
 /**
- * The name for a copy of this map made at this place now, from the campaign's places of the same pack as they stand. A
- * map its pack gives no title comes with its id for one (packMaps.ts): no words. It is then called after the one place
- * it is the map of, or, being the map of several, plainly: one group must not read the name of another's place.
+ * The name for a copy of this map made at this place now, from the campaign's places of the same pack as they stand and
+ * the pack's own places: one the campaign has no row for yet has its name for players in the pack (`playerView.name`).
+ * A map its pack gives no title comes with its id for one (packMaps.ts): no words. It is then called after the one
+ * place it is the map of, or, being the map of several, plainly: one group must not read the name of another's place.
  */
 export async function loadMapCopyName(db: Db, campaignId: string, placeId: string, title: string): Promise<CommandResult<string>> {
-  const rows = await allRows((from, to) => db.from('places').select('id, name, players_name, pack_id, pack_entry_id').eq('campaign_id', campaignId).order('id').range(from, to));
+  const rows = await allRows((from, to) => db.from('places').select('id, name, players_name, pack_id, pack_entry_id, undone').eq('campaign_id', campaignId).order('id').range(from, to));
   if (!rows) return failed(MAP_NOT_SAVED_WORDS);
   const at = rows.find((p) => p.id === placeId);
-  // No row to read is a refusal: only the GM reads places.
-  if (!at) return notAllowed();
+  if (!at) return notAllowed(); // Only the GM reads places.
   const namesOf = (p: (typeof rows)[number]): PlaceNames => ({ name: String(p.name ?? ''), playersName: String(p.players_name ?? '') });
   const packId = at.pack_id ? String(at.pack_id) : null;
-  const inPack = packId ? rows.filter((p) => p.pack_id === packId) : [];
-  const maps = packId && title ? rowsOf(await readEntries(db, { packIds: [packId], kinds: ['map'], entryIds: [title], hidden: true })) : [];
-  if (!maps) return failed(MAP_NOT_SAVED_WORDS);
-  const untitled = maps[0] && readStoredMap({ packEntryId: maps[0].packEntryId, name: maps[0].name, data: maps[0].data });
-  if (!untitled) return ok(mapCopyName(title, namesOf(at), inPack.map(namesOf)));
-  const only = untitled.locationIds.length === 1 ? inPack.find((p) => p.pack_entry_id === untitled.locationIds[0]) : undefined;
-  return ok(only ? mapCopyName('', namesOf(only)) : PLAIN_MAP_NAME);
+  const inPack = packId ? rows.filter((p) => p.pack_id === packId).sort((x, y) => Number(x.undone === true) - Number(y.undone === true)) : [];
+  // A place taken back and made again has two rows: the one in use counts.
+  const rowOf = new Map([...inPack].reverse().map((p) => [p.pack_entry_id, p]));
+  const entries = packId && title ? rowsOf(await readEntries(db, { packIds: [packId], kinds: ['map', 'location'], fields: NAME_FIELDS })) : [];
+  if (!entries) return failed(MAP_NOT_SAVED_WORDS);
+  const named = entryByRef(entries, 'map', title);
+  const untitled = named && readStoredMap({ packEntryId: named.packEntryId, name: named.name, data: named.data });
+  if (untitled) {
+    const only = untitled.locationIds.length === 1 ? rowOf.get(untitled.locationIds[0]!) : undefined;
+    return ok(only ? mapCopyName('', namesOf(only)) : PLAIN_MAP_NAME);
+  }
+  // The pack's title may hold the pack's name of a place the GM has renamed since: it gives way to the name as it is now.
+  const ofPack = entries.filter((e) => e.kind === 'location').map((e): PlaceNames => {
+    const row = rowOf.get(e.packEntryId);
+    const view = (e.data.playerView ?? {}) as { name?: unknown };
+    return { name: e.name, playersName: row ? nameForPlayers(namesOf(row)) : typeof view.name === 'string' ? view.name : '' };
+  });
+  return ok(mapCopyName(title, namesOf(at), [...inPack.map(namesOf), ...ofPack]));
 }
 
 /** The place's names as they stand now, for a name players may read. No row to read is a refusal: only the GM reads places. */

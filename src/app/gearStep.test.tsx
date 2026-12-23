@@ -753,8 +753,124 @@ describe('Gear (cr-14)', () => {
     expect((tam().creation as { givenGear?: unknown[] }).givenGear).toHaveLength(2);
   });
 
+  /** From now on the pack's reads (`read`), or the saves of the character's record (`save`), wait until the function given back is called. */
+  function hold(what: 'read' | 'save'): () => void {
+    let go: () => void = () => undefined;
+    const held = new Promise<void>((done) => (go = done));
+    type Query = { select: (columns: string) => unknown; update: (v: Record<string, unknown>) => unknown; then: (done: never, fail: never) => unknown };
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as Query;
+      const { select, update, then } = { select: query.select.bind(query), update: query.update.bind(query), then: query.then.bind(query) };
+      const wait = () => (query.then = (done, fail) => held.then(() => then(done, fail)));
+      let writes = false;
+      query.update = (v) => {
+        writes = true;
+        if (what === 'save' && table === 'actors' && 'creation' in v) wait();
+        return update(v);
+      };
+      query.select = (columns) => {
+        if (what === 'read' && table === 'inventory_lines' && !writes && !!tam()) wait();
+        return select(columns);
+      };
+      return query;
+    }) as never);
+    return go;
+  }
+
+  // Purpose (#1986, its last review): Next tapped before the pack has been read waits for that read, so the step is never
+  // left without the given gear.
+  it('Next tapped before the pack is read still gives the given gear', async () => {
+    fenWorld({ options: { 'fen-market': 'off' } });
+    const user = openApp();
+    const go = hold('read');
+    await toGear(user);
+    await next(user);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(heading()).toBe('Gear');
+    go();
+    await waitFor(() => expect(heading()).not.toBe('Gear'));
+    expect(mineNames()).toEqual(['Reed rope', 'Storm lantern']);
+    expect((tam().creation as { givenGear?: unknown[] }).givenGear).toHaveLength(2);
+  });
+
+  // Purpose (#1986, its last review): with that read still on its way, Back leaves at once and nothing is given.
+  it('Back leaves while Next waits for the pack', async () => {
+    fenWorld({ options: { 'fen-market': 'off' } });
+    const user = openApp();
+    hold('read');
+    await toGear(user);
+    await next(user);
+    await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
+    await screen.findByRole('heading', { name: 'Who they are' });
+    expect(mineNames()).toEqual([]);
+  });
+
+  // Purpose (#1986, its last review): Back tapped while a kit is being saved waits for that save, so the step opened
+  // again has the kit, taken and paid once.
+  it('Back during a take waits for it: the kit is there and paid when the step opens again', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    const go = hold('save');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(mineNames()).toHaveLength(5));
+    await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
+    expect(heading()).toBe('Gear');
+    go();
+    await screen.findByRole('heading', { name: 'Who they are' });
+    // The kit's toast went with the step: its Undo there would change a record the walk no longer holds.
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await next(user);
+    await screen.findByRole('heading', { name: 'Gear' });
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
+    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).toBe('true');
+    expect(mineNames()).toHaveLength(5);
+  });
+
+  // Purpose (#1986, its last review): a put-back that isn't saved changes nothing: the kit stays in the pack, paid for.
+  it.each(['Undo last', 'the toast’s Undo'])('a put-back by %s whose save fails leaves the kit in the pack and paid for', async (door) => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
+    failWrites((write) => write === 'save');
+    await user.click(await screen.findByRole('button', { name: door === 'Undo last' ? 'Undo last' : 'Undo' }));
+    expect(await screen.findByText('The connection dropped.')).toBeTruthy();
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
+    expect(mineNames()).toHaveLength(5);
+    expect(tam().creation).toMatchObject({ spentBase: 220, bought: [{ kitId: 'warden-kit' }] });
+  });
+
+  // Purpose (#1986, its last review): the toast's Undo tapped while Next is still saving is not dropped: it runs after that
+  // save, and Next doesn't go on, so the walk never holds a record from before the put-back.
+  it('the toast’s Undo during Next puts the kit back, and the step stays', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    const go = hold('save');
+    // From the keyboard: a tap on Next closes the toast.
+    screen.getByRole('button', { name: 'Next' }).focus();
+    await user.keyboard('{Enter}');
+    await user.click(undo);
+    go();
+    await waitFor(() => expect(mineNames()).toEqual([]));
+    expect(tam().creation).toMatchObject({ spentBase: 0, bought: [] });
+    expect(heading()).toBe('Gear');
+    await waitFor(() => expect(coin()).toBe('100 rolled'));
+    await tapUntil(() => next(user), () => screen.queryAllByRole('button', { name: 'Send to the GM' }).length > 0);
+    expect(tam().creation).toMatchObject({ spentBase: 0, bought: [] });
+  });
+
   // Purpose (#1715): the pack's second read, after the put-on is undone, fails: the put-back says so and stops, as the
-  // first read does, instead of sending the version it read before.
+  // first read does, instead of sending the version it read before. The thing stays bought, so Undo last again puts back
+  // that one, not the purchase before.
   it('a put-back whose second read fails says it could not be put back, and the next one goes through', async () => {
     fenWorld();
     for (const [id, name] of [['bog-dart', 'Bog dart'], ['eel-dart', 'Eel dart']] as const)
@@ -784,6 +900,9 @@ describe('Gear (cr-14)', () => {
     await user.click(await screen.findByRole('button', { name: 'Undo last' }));
     expect(await screen.findByText("Couldn't put it back. Check your connection and try again.")).toBeTruthy();
     expect(dart()).toBeTruthy();
+    // Still in the pack, so still listed and paid for.
+    await waitFor(() => expect(tam().creation).toMatchObject({ spentBase: 230, bought: [{ kitId: 'warden-kit' }, { label: 'Eel dart' }] }));
+    expect(document.querySelector('.gear-tally__last')?.textContent).toBe('Last bought: Eel dart');
     vi.mocked(world.db.from).mockRestore();
     await tapUntil(() => user.click(screen.getByRole('button', { name: 'Undo last' })), () => !dart());
     expect(mineNames()).toEqual(['Reed basket', 'Reed spear', 'Waxed coat', 'Storm lantern', 'Dry rations']);
