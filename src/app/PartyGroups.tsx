@@ -455,7 +455,6 @@ export function PartyGroups({
   const tripMode = expedition ? modeById(exploration.modes, expedition.mode) : null;
   const turns: TurnClock | null = expedition && units && tripMode && !isPartOfDay(tripMode.step.unit) ? turnClockOf(expedition, tripMode.step, units) : null;
   const choices = setting ? settledChoices(setting) : {};
-  const checks = expedition ? (modeById(exploration.modes, expedition.mode)?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices)) : [];
   // The town screen (M5b step 6c): the setting's towns, and the checks of the mode the party is in (or was last in).
   const townRules = readTown(setting?.rulesSets ?? [], choices);
   const townChecks = townMode ? (modeById(exploration.modes, townMode)?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices)) : [];
@@ -677,7 +676,6 @@ export function PartyGroups({
         group={n}
         groupLabel={split ? groupName(n) : null}
         row={row}
-        checks={checks}
         recent={recent}
         regionalTables={regionalTables}
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}

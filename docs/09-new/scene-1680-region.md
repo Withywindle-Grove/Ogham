@@ -1,0 +1,1 @@
+- 2026-12-23 — [ui] A tap on the Region's Encounters or Resting switch is kept for the nearest Area or Region up from the party's place, else the outermost place; a nearer place that already has the switch keeps it — SB8 says "the region or area the party is in"; without the last part a tap would change nothing the GM can see, as the narrowest switch counts (Claude, #1680)

@@ -36,7 +36,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import type { Check, Mode } from '../modules/expedition/modes.ts';
+import type { Mode } from '../modules/expedition/modes.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
@@ -144,8 +144,6 @@ export interface GmPlacePageProps {
   groupLabel: string | null;
   /** The group's current place (null: none yet in this expedition). */
   row: GroupPlace | null;
-  /** The mode's checks, for the switches on Region's Rules tab (#1680); read by nothing until then. */
-  checks: readonly Check[];
   /** The campaign's places named or picked before, newest first (the place picker's Recently visited). */
   recent: readonly Place[];
   regionalTables?: Record<string, unknown>;

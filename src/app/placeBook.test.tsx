@@ -104,7 +104,7 @@ function page({ trip, group, row }: Awaited<ReturnType<typeof atShed>>, between 
     <ToastHost>
       <CampaignLog db={world.db} user={gm()} campaignId={campaign}>
         <SceneWaitingProvider>
-          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={between ? null : trip} group={group} groupLabel={group === 1 ? null : `Group ${group}`} row={row} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => undefined} />
+          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={between ? null : trip} group={group} groupLabel={group === 1 ? null : `Group ${group}`} row={row} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => undefined} />
         </SceneWaitingProvider>
       </CampaignLog>
     </ToastHost>,

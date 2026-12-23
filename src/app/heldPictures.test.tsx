@@ -185,7 +185,6 @@ function page(t: Table) {
             group={1}
             groupLabel={null}
             row={t.row}
-            checks={[]}
             recent={[]}
             mode={{ id: 'delve', name: 'Dungeon', pace: 'turn' } as Mode}
             dungeon={DUNGEON}

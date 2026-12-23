@@ -83,7 +83,7 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
   function Place() {
     const [now, setNow] = useState(t.row);
     const changed = () => void loadGroupPlaces(world.db, t.campaign, t.trip).then((rows) => setNow(rows!.get(1)!));
-    return <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={changed} />;
+    return <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={now} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={changed} />;
   }
   /** The Menu bar's two doors and their pop-ups, the place page's way to what waits (notices-for-the-gm). */
   function Doors() {
