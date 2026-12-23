@@ -53,9 +53,12 @@
   white-space: pre-line;
 }
 
+.notice-origins {
+  min-inline-size: 0;
+}
+
 .notice-origin {
   margin: 0;
-  min-inline-size: 0;
   color: var(--muted);
   font-family: var(--font-book-text);
   font-size: var(--text-16);
@@ -64,7 +67,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Where it was given at the left, Got it at the right; the button under the words where both don't fit. */
+/* Who gave it and where at the left, Got it at the right; the button under the words where both don't fit. */
 .notice-tile__foot {
   display: flex;
   flex-wrap: wrap;
@@ -106,6 +109,12 @@
 
 .notice-tile--line > .notice-tile__away {
   align-self: center;
+}
+
+/* A row's origin in the menu: a line each, as on the tile. */
+.notifications__origin {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 /* The menu's words with nothing put away. */
