@@ -45,6 +45,13 @@ on:
         type: choice
         options: [run, skip]
         default: run
+      # The full check alone (npm run check, in its four parts): the GitHub check trial's run on a ticket branch (#1899,
+      # scripts/github-check.mjs; docs/testing.md, The GitHub check trial). Neither the database tests nor the pictures
+      # count as passed: the database job is named "database (left out)", and layout ends red.
+      check_only:
+        description: 'the full check alone: no database tests, no layout shards'
+        type: boolean
+        default: false
   # The night run (cq-3): 07:00 UTC, on main as it is. Everything runs, as on a run by hand.
   schedule:
     - cron: '0 7 * * *'
@@ -341,6 +348,7 @@ jobs:
           SCREENS: ${{ steps.what.outputs.screens }}
           DATABASE: ${{ steps.what.outputs.database }}
           PICTURES: ${{ inputs.pictures }}
+          CHECK_ONLY: ${{ inputs.check_only }}
         run: |
           # Only when a label was just added: which checks already succeeded for this same commit (GitHub Actions'
           # own results). If the lookup fails, nothing counts as passed and the work runs again, to be safe.
@@ -589,9 +597,12 @@ jobs:
   # nothing they test changed, when database already passed for this commit (a label was just added), or when all
   # three passed; red if the changes job failed or any shard failed, timed out or was cancelled. A cancelled run
   # turns it red too: skipped, it would count as a pass.
+  # A run by hand with check_only (#1899) has no database result, so its job has another name: under "database" a green
+  # one would count as passed tests, and a red one would stop the next merge into that branch (scripts/tip-green.mjs).
   database:
     needs: [pick, changes, database-shard]
     if: ${{ always() }}
+    name: ${{ inputs.check_only && 'database (left out)' || 'database' }}
     runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
     timeout-minutes: 5
     steps:
@@ -607,6 +618,10 @@ jobs:
           fi
           if [ "$PLAN" = "skip" ]; then
             echo "Nothing the database tests reach changed: the shards were skipped." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$PLAN" = "left-out" ]; then
+            echo "The database tests were left out: this run was started by hand with check_only." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if [ "$PLAN" = "reuse" ]; then
@@ -758,6 +773,10 @@ jobs:
             unchecked)
               echo "::error::Pictures not checked: this run was started by hand with pictures=skip. Read the check and database jobs."
               echo "Pictures not checked: this run was started by hand with pictures=skip (#1419). Check and database ran; layout is red so that no ready label reuses it." >> "$GITHUB_STEP_SUMMARY"
+              exit 1 ;;
+            left-out)
+              echo "::error::Pictures not checked: this run was started by hand with check_only. Read the check job."
+              echo "Pictures not checked: this run was started by hand with check_only (#1899). Only the full check ran; layout is red so that no ready label reuses it." >> "$GITHUB_STEP_SUMMARY"
               exit 1 ;;
             wait)
               echo "::error::Pictures not checked yet: add the ready label when this pull request is finished."

@@ -99,11 +99,17 @@ function merging() {
   return 0;
 }
 
-function known() {
+/** The one commit being merged when the merge's tree is that commit's own, or null. Used by scripts/github-check.mjs too. */
+export function mergedTip() {
   const commit = mergedCommit();
+  const tree = commit && gitOk('write-tree');
+  return tree && tree === gitOk('rev-parse', `${commit}^{tree}`) ? commit : null;
+}
+
+function known() {
+  const commit = mergedTip();
   if (!commit) return 1;
-  const tree = gitOk('write-tree');
-  if (!tree || tree !== gitOk('rev-parse', `${commit}^{tree}`)) return 1;
+  const tree = gitOk('rev-parse', `${commit}^{tree}`);
   const trailers = (gitOk('log', '-1', `--format=%(trailers:key=${TRAILER},valueonly)`, commit) ?? '').split('\n');
   return trailers.map((value) => value.trim()).includes(tree) ? 0 : 1;
 }

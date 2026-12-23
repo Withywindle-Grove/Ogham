@@ -156,6 +156,18 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
     into=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
     merging_main=()
     if [ -z "$saw_fix" ] && plain_main_merge "$@"; then merging_main=(--merging-main); fi
+    # The GitHub check trial (#1899): its ticket commits had the quick check only, and a fast-forward runs no hook.
+    no_ff=
+    for a in "$@"; do case $a in --no-ff) no_ff=1 ;; --ff*) no_ff= ;; esac; done
+    if [ -z "$no_ff" ] && node "$(dirname "$0")/github-check.mjs" trial; then
+      mkdir -p "$OUTD"
+      out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
+      echo "check-slot: a merge into $into needs --no-ff: a fast-forward runs no check (docs/testing.md, The GitHub check trial)." >"$out"
+      cat "$out"
+      now=$(date -u +%T)
+      printf '%s\n%s\n' "$now end args rc=1 secs=0 $PWD" "$now out args $out" >>"$LOG"
+      exit 1
+    fi
     tip_out=$(node "$(dirname "$0")/tip-green.mjs" "$into" "${merging_main[@]}" 2>&1)
     tip_rc=$?
     echo "$tip_out"
