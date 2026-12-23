@@ -19,7 +19,7 @@ const card = (id: string, who: string, told: Partial<QuestCard['told']>, over: {
 });
 const OPEN = card('gallery-open', 'For the party', { words: 'The harbour office wants the manifest of the cog on the bar.', pays: '50 crowns', origin: ['Mother Tallow, harbour clerk', 'The harbour office, Day 1'] });
 const ENDED = card('gallery-ended', 'For the party', { words: 'The reeve wants the bell buoy silenced before the fair.', origin: ['Hob Tansy, reeve', 'Day 1'] }, { ended: true });
-const RUMOUR = card('gallery-rumour', 'Heard by Wren', { words: 'They say the bell under the breakwater still rings on a spring tide.', origin: ['Day 3'] }, { kind: 'rumour' });
+const RUMOUR = card('gallery-rumour', 'Heard by Wren', { words: 'They say the bell under the breakwater still rings on a spring tide.', origin: ['Day 3'] }, { kind: 'rumour' }); // words: names
 const MESSY = card('gallery-messy', 'For Fenna of the Long Causeway below the Old Lantern', { // words: names
   words: 'Whatever is raised from the weir pool, a third is yours, and the reeve will swear to it before the whole of the quay, if only the drowned ledger comes back before the spring tide.',
   pays: 'A third of what is raised, 999 crowns at the most',
@@ -34,7 +34,7 @@ const { actions } = readRuleActions([
 ]);
 const own = (name: string): OwnCharacter => ({
   id: 'gallery-own', name, initials: 'W', portraitAssetId: null, abilityName: (key) => key,
-  figures: { level: 1, classRef: 'marsh-listener', raceRef: null, klass: { id: 'marsh-listener', name: 'Marsh Listener' }, race: null, filled: {}, bests: {} },
+  figures: { level: 1, classRef: 'marsh-listener', raceRef: null, klass: { id: 'marsh-listener', name: 'Marsh Listener' }, race: null, filled: {}, bests: {} }, // words: names
 });
 
 export function PlayersQuestSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {

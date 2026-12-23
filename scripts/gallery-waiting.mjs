@@ -15,6 +15,7 @@ export const WAITING = {
   'raised-tiles': 'new section (scene-build, #1654; 97-G1, 97-G5, 97-H1): the labelled CI run draws its four pictures',
   'book-rows': 'new section (scene-build, #1671; 97-G1, 97-H2): the labelled CI run draws its four pictures',
   'players-vote': 'new section (scene-build, #1686; 97-P24, 97-P28): the labelled CI run draws its four pictures',
+  'players-quest': 'new section (scene-build, #1691; 97-P10, 97-P11, 97-P35): the labelled CI run draws its four pictures',
   'notice-tiles': 'new section (scene-build, #1689; 97-P1): the labelled CI run draws its four pictures',
 };
 
