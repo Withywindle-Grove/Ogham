@@ -36,7 +36,9 @@ export function pagesPdf(pages: readonly PageJpeg[]): Blob {
   };
   const pageObject = (index: number) => 3 + index * 3;
 
-  put('%PDF-1.4\n');
+  // Four bytes over 127 in the second line: they tell a program that this file is not text.
+  put('%PDF-1.4\n%');
+  put(new Uint8Array([0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
   object('<< /Type /Catalog /Pages 2 0 R >>');
   object(`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${pageObject(i)} 0 R`).join(' ')}] >>`);
   pages.forEach(({ jpeg, width, height, paper }, i) => {

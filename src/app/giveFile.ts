@@ -8,7 +8,7 @@ export function sharesFile(file: File): boolean {
   return typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }) && window.matchMedia('(pointer: coarse)').matches;
 }
 
-/** 'shared' or 'closed' from the share sheet, 'downloaded', or 'failed' when neither way worked. */
+/** 'shared' or 'closed' from the share sheet, 'downloaded' (asked for: no browser says when it has arrived), or 'failed' when neither way worked. */
 export type Given = 'shared' | 'closed' | 'downloaded' | 'failed';
 
 export async function giveFile(file: File): Promise<Given> {
@@ -17,8 +17,9 @@ export async function giveFile(file: File): Promise<Given> {
       await navigator.share({ files: [file] });
       return 'shared';
     } catch (problem) {
-      // Closing the share sheet is fine. Anything else: the file still reaches the person, as a download.
-      if (problem instanceof DOMException && problem.name === 'AbortError') return 'closed';
+      // Closing the share sheet is fine, and so is a second tap while it opens: the browser refuses that one with
+      // InvalidStateError, and the first tap's sheet is there. Anything else: the file reaches the person as a download.
+      if (problem instanceof DOMException && ['AbortError', 'InvalidStateError'].includes(problem.name)) return 'closed';
     }
   }
   return downloadFile(file.name, file) ? 'downloaded' : 'failed';

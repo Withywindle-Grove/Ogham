@@ -36,4 +36,33 @@ describe('pagesPdf', () => {
     expect(starts).toHaveLength(8);
     starts.forEach((at, i) => expect(pdf.slice(at).startsWith(`${i + 1} 0 obj`)).toBe(true));
   });
+
+  // Purpose: a reader that goes from the file's end to the list of pages, and from each page to what it draws, finds
+  // that page's own picture in that page's own size.
+  it('leads from its end to each page and its picture', async () => {
+    const other = new Uint8Array([0xff, 0xd8, 0x99, 0xff, 0xd9]);
+    const pdf = await read([page(), page({ jpeg: other, paper: 'letter' })]);
+    const table = pdf.slice(Number(/startxref\n(\d+)\n%%EOF\n$/.exec(pdf)![1]));
+    const starts = [...table.matchAll(/^(\d{10}) \d{5} [nf] $/gm)].map((m) => Number(m[1]));
+    /** The object a name points at: its words, and its stream as long as it says. */
+    const follow = (from: string, name: string) => {
+      const at = pdf.slice(starts[Number(new RegExp(`/${name} \\[?(\\d+) 0 R`).exec(from)![1])]);
+      const head = at.slice(0, at.indexOf('\n', at.indexOf('\n') + 1));
+      const long = /\/Length (\d+)/.exec(head);
+      const stream = long ? at.slice(head.length + '\nstream\n'.length).slice(0, Number(long[1])) : '';
+      if (long) expect(at.slice(head.length + '\nstream\n'.length + stream.length)).toMatch(/^\nendstream\nendobj\n/);
+      return { head, stream };
+    };
+    const list = follow(follow(table, 'Root').head, 'Pages').head;
+    const kids = /\/Kids \[([^\]]*)\]/.exec(list)![1]!.match(/\d+ 0 R/g)!;
+    const pages = kids.map((kid) => {
+      const { head } = follow(`/Kid ${kid}`, 'Kid');
+      expect(head).toContain('/Type /Page ');
+      return { paper: /\/MediaBox \[([^\]]*)\]/.exec(head)![1], draws: follow(head, 'Contents').stream, picture: follow(head, 'Sheet') };
+    });
+    expect(pages.map((p) => p.paper)).toEqual(['0 0 595.276 841.89', '0 0 612 792']);
+    expect(pages.map((p) => p.draws)).toEqual(['q 595.276 0 0 841.89 0 0 cm /Sheet Do Q', 'q 612 0 0 792 0 0 cm /Sheet Do Q']);
+    expect(pages.map((p) => p.picture.stream)).toEqual([String.fromCharCode(...JPEG), String.fromCharCode(...other)]);
+    expect(pages.every((p) => p.picture.head.includes('/Subtype /Image'))).toBe(true);
+  });
 });

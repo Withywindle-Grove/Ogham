@@ -57,6 +57,22 @@ describe('giveFile', () => {
     expect(downloads).toEqual([]);
   });
 
+  // Purpose: a second tap while the share sheet opens does nothing more: no download behind the sheet.
+  it('does nothing more on a second tap while the share sheet opens', async () => {
+    device({ canShare: true, share: () => Promise.reject(new DOMException('already open', 'InvalidStateError')), finger: true });
+    expect(await giveFile(file)).toBe('closed');
+    expect(downloads).toEqual([]);
+  });
+
+  // Purpose: when neither the share sheet nor the download works, the caller hears it and can say so.
+  it('says so when the download fails too', async () => {
+    device({ canShare: false, finger: true });
+    URL.createObjectURL = () => {
+      throw new Error('no room');
+    };
+    expect(await giveFile(file)).toBe('failed');
+  });
+
   // Purpose: a share that the device refuses still gives the person the file.
   it('downloads when the share sheet does not open', async () => {
     device({ canShare: true, share: () => Promise.reject(new DOMException('no', 'NotAllowedError')), finger: true });

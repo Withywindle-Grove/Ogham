@@ -137,6 +137,14 @@ describe('the component gallery', () => {
     expect(text).not.toContain("gallery: 'gallery.html'")
   })
 
+  // Purpose: the preview's offline copy leaves out the gallery, the print trial and the trial's pictures, by the names
+  // that the build gives them.
+  it('stays out of the offline copy, with the print trial', () => {
+    const text = readFileSync('vite.config.ts', 'utf8')
+    expect(text).toContain("globIgnores: ['**/gallery*.html', '**/printTrial-*', '**/low-marsh-*']")
+    expect(text).toContain('navigateFallbackDenylist: [/^\\/gallery/]')
+  })
+
   // Purpose: the preview (on the test database) still asks for the gallery, and no other workflow does, so the live
   // site's build never has it.
   it('the preview build asks for it and no other workflow does', () => {
