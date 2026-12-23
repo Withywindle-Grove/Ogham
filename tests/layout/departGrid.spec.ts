@@ -18,7 +18,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { departStart } from './depart.ts';
+import { departSheet, departStart, openDepart, timeOption } from './depart.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -28,19 +28,17 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 
 /** Opens Depart over the quay's downtime with `methods` ways in all, a pack of Locations attached; gives the sheet. */
-async function openDepart(page: Page, methods: number) {
+async function openGrid(page: Page, methods: number) {
   await page.goto(`/layout.html?as=gm&town=downtime&places=isle&methods=${methods}`);
   await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
-  await page.getByRole('button', { name: 'Depart' }).click();
-  const sheet = page.getByRole('dialog', { name: /Depart$/ });
-  await expect(sheet).toBeVisible();
+  const sheet = await openDepart(page);
   await page.evaluate(() => document.fonts.ready);
   return sheet;
 }
 
 /** Each button of the grid's box, in order, once all `methods` are drawn (the rules set can arrive after the sheet opens). */
 async function boxes(page: Page, methods: number) {
-  const how = page.getByRole('dialog', { name: /Depart$/ }).getByRole('group', { name: 'Exploration method' });
+  const how = departSheet(page).getByRole('group', { name: 'Exploration method' });
   await expect(how).toHaveClass(/button-row--grid/);
   // The plain fallbacks also draw 3 (Dungeon, Wilderness, Point to point), so the count alone does not say the rules set
   // has come: wait for "Market town", a way only the quay's rules set gives (`readExploration`; PR 1182 delta review).
@@ -58,7 +56,7 @@ for (const size of SIZES) {
       // Purpose 1: two equal columns at 3, 4 and 5 methods; an odd last one alone at the left; 44 px each.
       for (const methods of [3, 4, 5]) {
         test(`the grid at ${methods} methods`, async ({ page }) => {
-          await openDepart(page, methods);
+          await openGrid(page, methods);
           const all = await boxes(page, methods);
           expect(all).toHaveLength(methods);
           const [left, right] = [all[0]!, all[1]!];
@@ -83,7 +81,7 @@ for (const size of SIZES) {
 
       // Purpose 2 (72-G1, P5): a Location's own way, chosen and bold, says where it came from; a tap by hand does not.
       test("the line under a place's own way", async ({ page }) => {
-        const sheet = await openDepart(page, 4);
+        const sheet = await openGrid(page, 4);
         await sheet.getByRole('button', { name: 'Where?: Pick a Location' }).click();
         await page.getByRole('dialog', { name: /Where\?$/ }).getByRole('button', { name: 'The Anchorage' }).click();
         await expect(sheet.getByRole('button', { name: 'Where?: The Anchorage, The Drowned Harbour' })).toBeVisible();
@@ -110,10 +108,9 @@ for (const size of SIZES) {
         await page.goto('/layout.html?as=gm&endbonus=1');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
         await page.getByRole('button', { name: 'Start session' }).click();
-        await page.getByRole('button', { name: 'Depart' }).click();
+        await openDepart(page);
         await departStart(page);
-        await page.getByRole('button', { name: 'Time options' }).click();
-        await page.getByRole('button', { name: 'End expedition' }).click();
+        await timeOption(page, 'End expedition');
         await page.getByRole('button', { name: 'Full rest' }).click();
         const card = page.getByRole('region', { name: 'Expedition ended' });
         await expect(card.getByText('Rest and day abilities are back.', { exact: false })).toBeVisible();
@@ -141,10 +138,12 @@ for (const size of SIZES) {
 // Purpose 5: Depart opened on a slow machine stays open while the groups and the rules set arrive.
 test('on a slow machine, Depart stays open while the groups and the rules set arrive', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium can slow its processor');
+  // At this rate the page alone takes most of the usual 30 seconds to draw.
+  test.slow();
   await page.setViewportSize({ width: 1180, height: 820 });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
-  await openDepart(page, 3);
+  await openGrid(page, 3);
   await boxes(page, 3);
-  await expect(page.getByRole('dialog', { name: /Depart$/ })).toBeVisible();
+  await expect(departSheet(page)).toBeVisible();
 });

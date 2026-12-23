@@ -3,6 +3,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { Root } from '../app/App.tsx';
+import { timeOption } from './depart.ts';
 import type { FakeWorld } from './fakeDb.ts';
 import { nextStep, travelOn } from './nextStep.ts';
 import { closePopUp, waitingTitles } from './openWaiting.ts';
@@ -32,8 +33,7 @@ export const band = () => within(screen.getByRole('region', { name: 'Time' }));
 
 /** Advance by 1 day, from Time options: a step whose toast keeps its Undo. The record holds the step alone. */
 export async function advanceADay({ user, record }: OpenScene): Promise<void> {
-  await user.click(screen.getByRole('button', { name: 'Time options' }));
-  await user.click(screen.getByRole('button', { name: 'Advance by' }));
+  await timeOption(user, 'Advance time');
   const by = within(screen.getByRole('dialog', { name: 'Advance by…' }));
   await user.type(by.getByLabelText('How much'), '1');
   await user.click(by.getByRole('button', { name: 'days' }));

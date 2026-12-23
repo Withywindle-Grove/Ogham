@@ -308,9 +308,11 @@ export function restEveryWords(rest: { every: Amount; length: Amount | null } | 
  * party: the group whose rest is due, else the one whose rest comes first, with the others on the small line.
  * Null without a rest rule (no groups given).
  */
-export function restFact(input: { groups: readonly RestGroup[]; ruleWords: string | null; stepWord: string; day: boolean; pushedOn?: boolean }): Fact | null {
+export function restFact(input: { groups: readonly RestGroup[]; ruleWords: string | null; stepWord: string; day: boolean; pushedOn?: boolean; off?: boolean }): Fact | null {
   const { groups, stepWord } = input;
   if (groups.length === 0) return null;
+  // The GM's Resting switch is off here (SB8, #1670): nothing falls due, so no count; a rest a player called still shows.
+  if (input.off && !groups.some((g) => g.open)) return fact({ id: 'rest', label: 'Rest', value: 'Off here', sub: 'Resting is switched off for this place.' });
   const dueWord = input.day ? 'Rest day' : 'Rest due';
   const [only] = groups;
   if (groups.length === 1 && only) {
@@ -358,9 +360,11 @@ export function checkFact(input: { name: string | null; eachMove: boolean; every
 
 /**
  * Encounter check at a place whose "none" is in force (G-27, dg-3; dg-17 finding 1): "None here", "Its own rule.". No
- * die (nothing is rolled) and no place name (a long one would be cut at 375 px).
+ * die (nothing is rolled) and no place name (a long one would be cut at 375 px). Where the GM's Encounters switch is what
+ * holds the check back (`PlaceCheck.switchedOff`, SB8), it says so, as Rest does: the place may have no rule of its own.
  */
-export function noneCheckFact(): Fact {
+export function noneCheckFact(switchedOff = false): Fact {
+  if (switchedOff) return fact({ id: 'check', label: 'Encounter check', value: 'Off here', sub: 'Encounters are switched off for this place.' });
   return fact({ id: 'check', label: 'Encounter check', value: 'None here', sub: 'Its own rule.' });
 }
 
@@ -478,8 +482,8 @@ export function showsDowntimeTop(scene: SceneMode): boolean {
  */
 export const TOWN_STEP_LABEL = 'Advance time';
 
-/** The band's button that opens the Depart sheet, in town and in downtime (ic-5; was "Start expedition"). */
-export const DEPART_LABEL = 'Depart';
+/** The ⋯ menu's row and the sheet it opens, in town and in downtime (scene-build SB2; #1670; the band's "Depart" before). */
+export const DEPART_LABEL = 'Start expedition';
 
 /** What a tap on the part of the day does (the lead, 2026-11-15): it opens Advance by…. */
 export const PART_FACT_TAP = 'Advance by';

@@ -8,21 +8,22 @@
 //   - The move changes the method in the same request: one log line; no time passes for the change (the clock moves by
 //     the way's turns only); the toast says "Now exploring by Trekking."; the band reads the new method from step 1.
 //   - One Undo puts back the party, the clock and the method; the toast's Undo and the log's Undo leave the same state.
-//   - "Exploration method" in the band's ⋯ opens the method switch; a pick acts at once, with no toast (the band names
-//     the method, #1342) and the log's Undo; the method in force again changes nothing; the pick holds over a move
-//     inside the same Area.
+//   - Changed by hand (the command alone: the ⋯ menu lost its row, #1670) no time passes and the log's Undo puts the
+//     method back; the method in force again changes nothing; the change holds over a move inside the same Area.
 //   - The log's lines: the GM's names the method; a player's says "Exploring by Trekking now." after the move.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { changeMethod } from '../modules/expedition/play.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { travelList, travelProps, travelRow } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 import { LogView } from './LogView.tsx';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
@@ -190,40 +191,32 @@ describe('The method at a crossing (EB7)', () => {
 });
 
 describe('The method by hand (EB7)', () => {
-  async function pickByHand(user: ReturnType<typeof userEvent.setup>, name: string) {
-    await user.click(await screen.findByRole('button', { name: 'Time options' }));
-    await user.click(await screen.findByRole('button', { name: /^Exploration method/ }));
-    const pop = await screen.findByRole('dialog', { name: /Exploration method$/ });
-    // Over the switch, the name of the Area the party is in.
-    await waitFor(() => expect(pop.textContent).toContain('The Sunken Mill'));
-    await user.click(within(pop).getByRole('button', { name }));
+  /** The GM changes the method by hand, by its command: the ⋯ menu lost its row (SB2, #1670). */
+  async function byHand(t: Awaited<ReturnType<typeof table>>, mode: string) {
+    const done = await runCommand(createAppRegistry(), world.db, t.user, changeMethod, { campaignId: t.campaign, expedition: { id: String(expeditionRow(t).id) }, mode });
+    if (!done.ok) throw new Error(done.message);
   }
 
-  it("a pick acts at once, with no toast and the log's Undo; the method in force again changes nothing", async () => {
+  it("changes the method alone, and the log's Undo puts it back; the method in force again changes nothing", async () => {
     const t = await table();
     const start = state(t);
-    render(<Page t={t} startOpen={false} />);
-    const user = userEvent.setup();
-    await pickByHand(user, 'Trekking');
-    await waitFor(() => expect(expeditionRow(t).mode).toBe('trek'));
+    await byHand(t, 'trek');
+    expect(expeditionRow(t).mode).toBe('trek');
     expect(clock(t)).toBe(start.clock);
-    expect(screen.queryByText('Now exploring by Trekking.')).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'expedition.method')).toHaveLength(1);
     expect((await undoNewestFromLog(world, t.user, t.campaign, 'expedition.method')).ok).toBe(true);
-    await waitFor(() => expect(expeditionRow(t).mode).toBe('delve'));
+    expect(expeditionRow(t).mode).toBe('delve');
     expect(state(t)).toEqual(start);
-    // Delving again, picked while Delving is in force: nothing changes, nothing is logged.
-    await pickByHand(user, 'Delving');
-    await new Promise((r) => setTimeout(r, 200));
+    // Delving again while Delving is in force: nothing changes, nothing is logged.
+    await byHand(t, 'delve');
     expect(world.tables.events.filter((e) => e.type === 'expedition.method' && !e.reverts_event_id)).toHaveLength(1);
   }, 30000);
 
-  it('a pick by hand holds over a move inside the same Area', async () => {
+  it('a change by hand holds over a move inside the same Area', async () => {
     const t = await table();
+    await byHand(t, 'trek');
     render(<Page t={t} startOpen={false} />);
     const user = userEvent.setup();
-    await pickByHand(user, 'Trekking');
-    await waitFor(() => expect(expeditionRow(t).mode).toBe('trek'));
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
     await user.click(within(await travelList()).getByRole('button', { name: travelRow('2. The Sluice Gate') }));
     await waitFor(() => expect(hereNow(t)).toBe(placeOf(t, 'sluice')));

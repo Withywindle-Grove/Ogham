@@ -278,7 +278,7 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     const start = screen.queryByRole('button', { name: 'Start session' });
     if (start) await user.click(start);
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     await startExpedition(user);
     await screen.findByRole('heading', { name: /, turn 1$/ });
     await user.click(await nextStep());
@@ -327,7 +327,7 @@ describe("Foes' XP on the GM's Scene (lu-35)", () => {
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     const start = screen.queryByRole('button', { name: 'Start session' });
     if (start) await user.click(start);
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     await startExpedition(user);
     await screen.findByRole('heading', { name: /, turn 1$/ });
     await user.click(await nextStep());

@@ -7,6 +7,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { openDepart } from './depart.ts';
 
 for (const [width, height] of [[375, 812], [1180, 820]] as const) {
   for (const scheme of ['light', 'dark'] as const) {
@@ -17,8 +18,7 @@ for (const [width, height] of [[375, 812], [1180, 820]] as const) {
       test("the Depart sheet's Where?, in map-number order", async ({ page }) => {
         await page.goto('/layout.html?as=gm&town=town&places=isle');
         await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
-        await page.getByRole('button', { name: 'Depart' }).click();
-        await page.getByRole('dialog', { name: /Depart$/ }).getByRole('button', { name: 'Where?: Pick a Location' }).click();
+        await (await openDepart(page)).getByRole('button', { name: 'Where?: Pick a Location' }).click();
         const picker = page.getByRole('dialog', { name: /Where\?$/ });
         await expect(picker.getByRole('region', { name: 'The Drowned Harbour' }).locator('.depart-pick__row')).toHaveText([
           'The Anchorage',

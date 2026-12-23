@@ -3,7 +3,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
-import { openDepartWhere } from './depart.ts';
+import { departSheet, openDepartWhere } from './depart.ts';
 
 // The Depart list as one view (sf-2; plan dec-scene-feedback C2; page 44, DP3 and DP3b, approved 2026-11-26; N4). On
 // the layout page's quay with `?places=marches`: the isle's two Areas, an Area with a long name and thirteen places,
@@ -113,7 +113,7 @@ for (const [width, height] of [[375, 667], [1024, 768]] as const) {
         await picker.getByRole('button', { name: 'Show The Reed Marches' }).click();
         await picker.getByRole('button', { name: 'Show Moss Landing' }).click();
         await picker.getByRole('button', { name: 'The Ford', exact: true }).click();
-        const sheet = page.getByRole('dialog', { name: /Depart$/ });
+        const sheet = departSheet(page);
         await sheet.getByRole('button', { name: 'Where?: The Ford' }).click();
         const again = page.getByRole('dialog', { name: /Where\?$/ });
         await again.getByRole('textbox', { name: 'Search places by name or map number' }).waitFor();
@@ -156,7 +156,7 @@ for (const [width, height] of [[375, 667], [1024, 768]] as const) {
         await expect(picker.getByRole('textbox', { name: "A place that isn't listed" })).toBeVisible();
         await picker.getByRole('button', { name: 'Back to the list' }).click();
         await picker.getByRole('button', { name: 'Close' }).click();
-        await expect(page.getByRole('dialog', { name: /Depart$/ }).getByRole('button', { name: 'Where?: Pick a Location' })).toBeVisible();
+        await expect(departSheet(page).getByRole('button', { name: 'Where?: Pick a Location' })).toBeVisible();
       });
     });
   }

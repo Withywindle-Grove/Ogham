@@ -8,7 +8,7 @@
 //   Join up merges two groups (one tap with two groups, a pick with more): the GM, or a player while the groups are in
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
@@ -45,7 +45,7 @@ import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from '
 import type { Traveller } from '../modules/expedition/travel.ts';
 import type { DungeonTurnParts, SearchParts } from './GmPlacePage.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles } from './GmScenePage.tsx';
-import { useGmScenePage, useGmScenePageStands } from './gmScenePageNow.tsx';
+import { useGmScenePage, useGmScenePageStands, useOfferSplit } from './gmScenePageNow.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
@@ -88,7 +88,7 @@ import { entryByRef } from '../modules/library/stack.ts';
 const GROUPS_UNREAD = "Couldn't load the party's groups. Check your connection and try again.";
 
 /** A tile's tap with no expedition and no town: nothing to read or run yet. */
-const NOTHING_BETWEEN = 'This works once the party sets out: tap Depart.';
+const NOTHING_BETWEEN = 'This works during an expedition: open ⋯ and tap Start expedition.';
 
 interface Loaded {
   members: GroupOf;
@@ -324,6 +324,10 @@ export function PartyGroups({
   // The GM's own Scene shows every group; in his view as the player, the player's (C15f).
   const gm = isGm(user, campaign.id) && player === undefined;
   const me = player ?? user.id;
+  // Split party is the ⋯ menu's row (97-G2) while the party is whole; split, Change groups and Join up stand on the page.
+  const openSplit = useCallback(() => setSplitting(true), []);
+  const whole = loaded && loaded !== 'error' && loaded.marchers.length > 0 && !isSplit(groupsOf(loaded.members, loaded.marchers.map((m) => m.id)));
+  const splitInMenu = useOfferSplit(gm && whole ? openSplit : null);
   // The players' reads are made as the player only when that is someone else (the GM's own character reads as him).
   const readAs = player !== undefined && player !== user.id ? player : undefined;
   const ways = usePlayersWaysOn(db, campaign.id, !gm, storeUser);
@@ -612,7 +616,7 @@ export function PartyGroups({
   // the party stayed, its town's parts under the card (GmTownParts).
   const groupActions = (
     <>
-      {marchers.length > 0 && (
+      {marchers.length > 0 && !(gm && splitInMenu && !split) && (
         <div className="groups__actions">
           {/* "Split party" with the parting arrows (ic-4, S17); split, the same button reads "Change groups". With Join up
               beside it, the two are one button group, each with its icon (la-4, #1121 held for the level-up loop; #1330). */}

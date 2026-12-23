@@ -22,12 +22,14 @@ import { tileIds } from './EncounterTiles.tsx';
 import { PlaceNotesSheet } from './GmNotes.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
 import { GmNoticeTiles, useGmNoticeShows } from './gmNotices.tsx';
+import { useHeaderFoldSlots } from './headerFold.tsx';
 import { LightTile } from './LightTile.tsx';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import { CampaignRuleReader } from './RuleReader.tsx';
 import { factName } from './SceneBand.tsx';
 import { useSceneLight } from './sceneLight.tsx';
+import { useSceneMover } from './sceneMove.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
 import { usePhone } from './useWide.ts';
 import './GmScenePage.css';
@@ -36,6 +38,7 @@ const TILE_ICON = 56;
 
 /** The page's areas, in the phone's order; the stylesheet places them on a wider screen. An empty area takes no room. */
 export function GmScenePage({ top, bottom, marching, card, map }: { top: ReactNode; bottom?: ReactNode; marching: ReactNode; card?: ReactNode; map?: ReactNode }) {
+  const fold = useHeaderFoldSlots();
   // First of all on a phone, above the card elsewhere.
   const phone = usePhone();
   return (
@@ -45,7 +48,8 @@ export function GmScenePage({ top, bottom, marching, card, map }: { top: ReactNo
           <GmNoticeTiles />
         </div>
       )}
-      <div className="scene-page__area" data-area="top">
+      {/* Scrolled past them, the header folds to its strip (FB-6). */}
+      <div ref={fold?.setFirst} className="scene-page__area" data-area="top">
         {top}
       </div>
       <div className="scene-page__area" data-area="bottom">
@@ -173,23 +177,29 @@ export interface GmBottomTilesProps {
 }
 
 /**
- * Rules, Move on. Each shows its small tiles under the row (97-G67, 97-G25), one row at a time; a second tap hides them.
+ * Rules, Move on. While no session runs Move on is Resume (97-G40; Start before the first one), one tap. Each shows its small tiles under the row (97-G67, 97-G25), one row at a time; a second tap hides them.
  * The step leaves them open, for the next one. Rules' three places: one kept for later, Region, Adventure (pts-4).
  */
 export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, step, onStep, travel, onTravel }: GmBottomTilesProps) {
   const [open, setOpen] = useState<'rules' | 'move' | null>(null);
   const [reading, setReading] = useState(false);
+  const session = useGmScenePage()?.now?.session ?? null;
+  const mover = useSceneMover();
   const flip = (which: 'rules' | 'move') => setOpen((was) => (was === which ? null : which));
   const shut = (act: () => void) => {
     setOpen(null);
     act();
   };
-  const small = (icon: 'pointy-hat' | 'treasure-map' | 'mountain-climbing' | 'hourglass' | 'leather-boot') => <Icon name={icon} size={TILE_ICON} />;
+  const small = (icon: 'pointy-hat' | 'treasure-map' | 'mountain-climbing' | 'hourglass' | 'leather-boot' | 'campfire') => <Icon name={icon} size={TILE_ICON} />;
   return (
     <div className="scene-page__tiles">
       <RaisedTiles label="Where to">
         <RaisedTile icon={<DieGlyph die={20} size={TILE_ICON} />} word="Rules" open={open === 'rules'} onClick={() => flip('rules')} />
-        <RaisedTile look={accent ? 'accent' : 'quiet'} wide icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={step === null ? undefined : open === 'move'} onClick={() => (step === null ? shut(onTravel) : flip('move'))} />
+        {session ? (
+          <RaisedTile look="accent" wide icon={small('campfire')} word={session === 'resume' ? 'Resume' : 'Start'} name={session === 'resume' ? 'Resume session' : 'Start session'} onClick={() => mover()?.beginSession()} />
+        ) : (
+          <RaisedTile look={accent ? 'accent' : 'quiet'} wide icon={<StepIcon name="travel" size={TILE_ICON} />} word="Move on" open={step === null ? undefined : open === 'move'} onClick={() => (step === null ? shut(onTravel) : flip('move'))} />
+        )}
       </RaisedTiles>
       {open === 'rules' && (
         <RaisedTiles label="Rules">
@@ -198,7 +208,7 @@ export function GmBottomTiles({ db, user, campaignId, party, onRegion, accent, s
           <RaisedTile icon={small('mountain-climbing')} word="Adventure" onClick={() => setReading(true)} />
         </RaisedTiles>
       )}
-      {open === 'move' && step !== null && (
+      {open === 'move' && step !== null && !session && (
         <RaisedTiles columns={2} label="Move on">
           <RaisedTile icon={small('hourglass')} word={step} onClick={(event) => onStep(event.currentTarget)} />
           <RaisedTile icon={small('leather-boot')} word={travel} onClick={() => shut(onTravel)} />

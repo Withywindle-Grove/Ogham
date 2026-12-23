@@ -15,6 +15,7 @@
 //   5. The compact strip's step says what came due in its toast alone.
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { timeOption } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { cardLines, openScene, shownButLog, tapStep, undoInLog, undoStep, type OpenScene } from '../testing/stepScene.tsx';
@@ -107,8 +108,7 @@ describe('the map of a step: Next turn', () => {
 describe('the map of a step: Advance by', () => {
   /** Advance by 20 minutes (two turns: the Lurkers' check falls due). */
   async function advanceBy20({ user, record }: OpenScene) {
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: 'Advance by' }));
+    await timeOption(user, 'Advance time');
     const by = within(screen.getByRole('dialog', { name: 'Advance by…' }));
     await user.type(by.getByLabelText('How much'), '20');
     record.lines.length = 0;

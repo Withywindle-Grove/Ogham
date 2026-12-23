@@ -9,7 +9,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart, timeOption } from './depart.ts';
 import { stepTile } from './gmTiles.ts';
 import { expectTab, openBarItem, openTab } from './playerTabs.ts';
 
@@ -36,6 +36,22 @@ async function openDoor(page: Page, name: 'Notices' | 'Urgent') {
 }
 
 const campaignRow = (page: Page) => page.getByRole('button', { name: /The Drowned Marches/ });
+
+/**
+ * The encounter tables' full screen with every table listed, from a check's Hit on an expedition: two turns on, the
+ * wandering check is due in Notices. (The ⋯ menu's "Encounter tables" is gone, #1670.)
+ */
+async function openHitTables(page: Page) {
+  await page.goto('/layout.html?as=gm&tables=1');
+  await campaignRow(page).click();
+  await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
+  await openDepart(page);
+  await departStart(page);
+  await (await stepTile(page)).click();
+  await (await stepTile(page)).click();
+  await (await openDoor(page, 'Notices')).getByRole('button', { name: 'Hit, Wandering check' }).click();
+  await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: /^All 3 tables/ }).click();
+}
 
 // The campaign's menu (final drafts A11, slice E; Design on #549): where the bar has ≡ (a phone; the player's screen
 // on a tablet too, the Menu bar, mpd-1) it opens the drawer, which holds the campaign's items; elsewhere the ⋯ holds them.
@@ -249,7 +265,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click();
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
@@ -263,7 +279,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
@@ -306,7 +322,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
@@ -325,19 +341,11 @@ const SCENES: Scene[] = [
     doors: true,
   },
   {
-    // Encounter tables, full screen (M5b step g3, B2): Which table? from the ⋯ menu (sf-3), every table listed.
+    // Encounter tables, full screen (M5b step g3, B2): Which table? after a check's Hit, every table listed.
     name: 'gm-which-table',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm&tables=1');
-      await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
-      await departStart(page);
-      // The ⋯ menu's first item during an expedition (sf-3, ⚑ 4; page 44, EN7 A).
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'Encounter tables' }).click();
-      await page.getByRole('button', { name: /^All 3 tables/ }).click();
-      await expect(page.getByRole('dialog', { name: 'Encounter tables' })).toBeVisible();
+      await openHitTables(page);
+      await expect(page.getByRole('dialog', { name: 'Wandering check, Hit' })).toBeVisible();
     },
   },
   {
@@ -345,15 +353,7 @@ const SCENES: Scene[] = [
     // a tapped row lit.
     name: 'gm-table-long',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm&tables=1');
-      await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
-      await departStart(page);
-      // The ⋯ menu's first item during an expedition (sf-3, ⚑ 4; page 44, EN7 A).
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'Encounter tables' }).click();
-      await page.getByRole('button', { name: /^All 3 tables/ }).click();
+      await openHitTables(page);
       await page.getByRole('button', { name: /^The drowned sluices/ }).click();
       const go = page.getByLabel('Go to number');
       await expect(go).toBeVisible();
@@ -370,15 +370,7 @@ const SCENES: Scene[] = [
     // The table with column chips (the setting's tables print columns).
     name: 'gm-table-columns',
     open: async (page) => {
-      await page.goto('/layout.html?as=gm&tables=1');
-      await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
-      await departStart(page);
-      // The ⋯ menu's first item during an expedition (sf-3, ⚑ 4; page 44, EN7 A).
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'Encounter tables' }).click();
-      await page.getByRole('button', { name: /^All 3 tables/ }).click();
+      await openHitTables(page);
       await page.getByRole('button', { name: /^Wilderness of the fen/ }).click();
       await expect(page.getByRole('group', { name: 'Column' })).toBeVisible();
     },
@@ -392,7 +384,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm&tables=1');
       await campaignRow(page).click();
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       for (const roll of [true, false]) {
         await (await stepTile(page)).click();
@@ -428,7 +420,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm&tables=1');
       await campaignRow(page).click();
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await (await stepTile(page)).click();
       await (await stepTile(page)).click();
@@ -466,7 +458,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await page.getByRole('button', { name: 'Time options' }).click();
       await page.getByRole('button', { name: 'End expedition' }).click();
@@ -483,7 +475,7 @@ const SCENES: Scene[] = [
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click();
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await page.getByRole('button', { name: 'Time options' }).click();
       await page.getByRole('button', { name: 'End expedition' }).click();
@@ -527,7 +519,7 @@ const SCENES: Scene[] = [
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
       await expectTab(page, 'Scene');
-      await page.getByRole('button', { name: 'Split party' }).click();
+      await timeOption(page, 'Split party');
       const dialog = page.getByRole('dialog', { name: 'Split the party' });
       await dialog.getByRole('group', { name: "Wren of the Lantern Wardens’ group" }).getByRole('button', { name: 'New group' }).click();
       // The pick shows in its row, with no toast (#1342).
@@ -716,8 +708,8 @@ const SCENES: Scene[] = [
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Reedmouth Delve/ }).click();
-      await page.getByRole('button', { name: 'Start session' }).click(); // p2p-4: Depart shows only while a session runs
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await page.getByRole('button', { name: 'Start session' }).click(); // p2p-4: Start expedition shows only while a session runs
+      await openDepart(page);
       await expect(page.getByRole('button', { name: /^Where\?:/ })).toBeVisible();
     },
   },

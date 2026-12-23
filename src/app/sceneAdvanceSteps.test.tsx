@@ -11,6 +11,7 @@
 //   4. A split party's new day starts each group's travel day, and puts each group's lines on the card.
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { timeOption } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openDue } from '../testing/openWaiting.ts';
 import { nextStep } from '../testing/nextStep.ts';
@@ -69,7 +70,7 @@ describe('the map of a step: the night check', () => {
   /** The Scene with the evening's camp made, the record empty. */
   async function inCamp(t: Awaited<ReturnType<typeof trekTable>>) {
     const s = await openScene(world, t);
-    await s.user.click(screen.getByRole('button', { name: 'Make camp' }));
+    await timeOption(s.user, 'Camp');
     await s.record.quiet();
     s.record.lines.length = 0;
     return s;

@@ -4,7 +4,7 @@
 // and nc-3, 2026-11-11: night = the setting's sunset→sunrise, else 22:00–06:00; the night stop — a camp made, or the
 // move held for the night check — always counts as night.) The rules are the invented fixture pack's Fen trek, with its
 // Prowlers made night-only and a day-only "Stalkers" check added; every name is invented.
-import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -12,7 +12,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { startExpedition } from '../testing/depart.ts';
+import { startExpedition, timeOption } from '../testing/depart.ts';
 import { encounterSheet } from '../testing/nextStep.ts';
 import { closePopUp, openWaiting } from '../testing/openWaiting.ts';
 
@@ -62,11 +62,9 @@ it("a row of the Encounter tile's table answers the night-only check at the nigh
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Long Fen Road/ }));
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   await startExpedition(user);
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
-  // S2/S3 (page 16, T6b): Make camp is an icon button in the band's Quick actions, not in ⋯.
-  const quick = async (name: string) => within(await screen.findByRole('group', { name: 'Quick actions' })).getByRole('button', { name });
   const tapRow = async (odds: RegExp) => {
     const sheet = await encounterSheet();
     expect(sheet.getByText(odds)).toBeTruthy();
@@ -84,7 +82,7 @@ it("a row of the Encounter tile's table answers the night-only check at the nigh
   await closePopUp(user);
 
   // At the night stop (camp made): Prowlers, not Stalkers.
-  await user.click(await quick('Make camp'));
+  await timeOption(user, 'Camp');
   await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
   await tapRow(/^1 in 6, /);
   await waitFor(() => expect(names()).toEqual(['Stalkers, now','Prowlers, now']));

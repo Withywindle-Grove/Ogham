@@ -31,7 +31,7 @@
 // A town (loop 5b piece E, TC1; spec town-rest; l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, less what l5b-2 leaves
 // in Knowledge; page 23 LA1 wins): the same card, during an expedition and between them (where the party stayed).
 // "Overview" after the calls line, Safe or Hostile and the cost of living; "About the town" is in Region; the watch's box, reused from the place facts, is the card's last part. Between expeditions Move on and
-// every eye open their pop-up and write nothing, and Move on never holds the accent (the band's Depart does). The
+// every eye open their pop-up and write nothing, and Move on never holds the accent. The
 // town's Places in town, Things to do and Safety and encounters stand in the card through `town` (piece F, GmTownParts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
@@ -197,13 +197,13 @@ export const NOT_HERE = { title: "The party isn't here", why: "You're reading ah
  * In town between expeditions (piece E, TC1; story 8): Move on and an eye stay tappable and open these pop-ups, which
  * write nothing (the database refuses a show while no expedition is under way). The words are a ⚑ for Francis.
  */
-export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works once the party departs: tap Depart.' } as const;
+export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works on an expedition: open ⋯ and tap Start expedition.' } as const;
 /** The Encounter tile's tap between expeditions: no check runs. */
-const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: tap Depart to set out.';
+const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: open ⋯ and tap Start expedition.';
 /** Relocate's tap between expeditions. */
-const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: tap Depart to set out.';
+const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: open ⋯ and tap Start expedition.';
 /** A Danger box's tap between expeditions. */
-const NO_ENCOUNTERS_BETWEEN = 'Encounters start during an expedition: tap Depart to set out.';
+const NO_ENCOUNTERS_BETWEEN = 'Encounters start during an expedition: open ⋯ and tap Start expedition.';
 /** A box that names what no attached pack has, and a hoard with nothing to hand out. */
 const NOT_IN_PACKS = 'That isn’t in your packs.';
 const NO_FIND = 'There is nothing to hand out here.';
@@ -216,7 +216,7 @@ const NO_PLACE_FOR_NOTES = { title: 'No place yet', why: 'Notes are kept with a 
 export const LINES_UNREAD = 'Couldn’t load the places’ lines.';
 export const TABLES_UNREAD = 'Couldn’t load the tables.';
 export const WATCH_UNREAD = 'Couldn’t load the watch’s stat block.';
-export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown things during an expedition. Tap Depart to set out.' } as const;
+export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown things during an expedition: open ⋯ and tap Start expedition.' } as const;
 
 /** The same place of the same pack. */
 const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, b: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined): boolean => !!a && !!b && a.packId === b.packId && a.entryId === b.entryId;
@@ -453,8 +453,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const paused = useStripIsPaused();
   // One accent (st-2; notices-for-the-gm, "Move on", mc-27 as changed): Move on, whatever waits behind Notices and the
   // "!" (no waiting item takes it), except while no session runs (Start or Resume session), while Treasure here, her sheet or Edit
-  // piece is open (its own button, page 44, TR1's note), and in town between expeditions, where Move on can't act and
-  // the band's Depart is the accent (piece E; TW1, ap-14's correction).
+  // piece is open (its own button, page 44, TR1's note), and in town between expeditions, where Move on can't act
+  // (piece E; TW1; Start expedition is the ⋯ menu's, #1670).
   const moveOnAccent = !between && !paused && !editing && !hoards.isOpen && !person.isOpen;
 
   const name = place ? numberedName(current?.key ?? null, place.name) : 'Where are we?';

@@ -64,7 +64,7 @@ describe('the band heading at Start', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     await user.click((await departModes(user)).getByRole('button', { name: 'In the quay' }));
     // Every heading text the screen shows from the Start tap on, however briefly.
     const seen = new Set<string>();
@@ -95,7 +95,7 @@ describe('the band heading at Start', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     await user.click((await departModes(user)).getByRole('button', { name: 'In the quay' }));
     await pickListedPlace(user, /The Moth Gallery/, /^Where\?:/, await openDepart(user));
     const seen = new Set<string>();

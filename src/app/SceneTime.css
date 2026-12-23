@@ -10,6 +10,19 @@
   min-width: 0;
 }
 
+/* Only the page's hidden name left in it (the Scene's header holds its words, #1670): the strip draws no empty card. */
+.time-strip:not(:has(> :not(.visually-hidden, :empty))) {
+  padding: 0;
+  background: none;
+}
+
+/* A player's line while the session is paused (T9b): under the header, over the page. */
+.time-strip__paused {
+  margin: 0;
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+}
+
 .time-strip__controls {
   display: flex;
   flex-wrap: wrap;

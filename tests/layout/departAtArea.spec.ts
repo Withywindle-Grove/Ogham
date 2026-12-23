@@ -14,7 +14,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openDepartWhere } from './depart.ts';
+import { departSheet, openDepartWhere } from './depart.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -96,7 +96,7 @@ for (const size of SIZES) {
       test('Depart after Arrive', async ({ page }) => {
         const picker = await openDepartWhere(page, 'mill');
         await picker.getByRole('button', { name: 'The Sunken Mill: arrive at 0. Arrival' }).click();
-        const sheet = page.getByRole('dialog', { name: /Depart$/ });
+        const sheet = departSheet(page);
         await expect(sheet.getByRole('button', { name: 'Where?: 0. Arrival, The Sunken Mill' })).toBeVisible();
         const how = sheet.getByRole('group', { name: 'Exploration method' });
         await expect(how.getByRole('button', { name: 'Under the quay' })).toHaveAttribute('aria-pressed', 'true');

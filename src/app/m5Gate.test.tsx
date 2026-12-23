@@ -95,7 +95,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   await typePlace(user, 'The Drowned Stair', /^Where\?:/, await openDepart(user));
   await startExpedition(user);
   // The band's heading names the place and the count (st-1); the separate "Started at …" line is gone.

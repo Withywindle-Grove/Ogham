@@ -7,6 +7,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { timeOption } from './depart.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -126,8 +127,7 @@ for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.goto('/layout.html?as=gm&givexp=1');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'Give XP or a level' }).click();
+      await timeOption(page, 'Grant XP');
       const pop = page.getByRole('dialog', { name: 'Give XP or a level' });
       await expect(pop.getByText(/^Wren.*, Odo, Sister Hale/)).toBeVisible();
       await pop.getByRole('button', { name: 'A level' }).click();

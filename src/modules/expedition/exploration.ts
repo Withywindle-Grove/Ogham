@@ -6,7 +6,7 @@ import { defineCommand, fromError, isGm, ok, type CommandResult } from '../../co
 import type { Db } from '../../core/supabase.ts';
 import { chooseWaySentence } from './placeLog.ts';
 import { readsAs } from './placePlay.ts';
-import { WAYS_OF_EXPLORING, type WayOfExploring } from './wayOfExploring.ts';
+import { WAYS_OF_EXPLORING, wayOfExploring, type ExploredPlace, type WayOfExploring } from './wayOfExploring.ts';
 
 /** The choice's row, as the database answers it: null where the place had none and the GM picked the pack's own way. */
 export async function chooseWayInRequest(db: Db, placeId: string, way: WayOfExploring): Promise<CommandResult<string | null>> {
@@ -44,6 +44,13 @@ export function readGroupWays(rows: readonly Record<string, unknown>[]): GroupWa
 
 /** The way of the first of those groups: for what is one for the whole party (the weather). Pure. */
 export const firstWay = (ways: GroupWays | null | undefined): WayOfExploring | null => [...(ways?.values() ?? [])][0] ?? null;
+
+/**
+ * One group's own way, for what each group of a split party has for itself (its dark): its row, and with no row the
+ * method's, never another group's. With no ways read at all, `unread`. Pure.
+ */
+export const wayOfGroup = (ways: GroupWays | null | undefined, group: number, method: ExploredPlace['method'], unread: WayOfExploring): WayOfExploring =>
+  ways?.size ? wayOfExploring({ chain: [], known: ways.get(group), method }) : unread;
 
 /** Each of the reader's groups' ways (the GM's: every group's); null when they can't be read. `asPlayer`: see `readsAs`. */
 export async function loadGroupWays(db: Db, campaignId: string, asPlayer?: string): Promise<GroupWays | null> {

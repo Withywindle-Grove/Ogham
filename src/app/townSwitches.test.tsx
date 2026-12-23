@@ -100,7 +100,7 @@ async function openGm(gm: string) {
 async function startIn(user: ReturnType<typeof userEvent.setup>, mode: string) {
   // Next turn / Next day and the heading's count need a running session (st-1, st-2): the GM starts one first.
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   await user.click((await departModes(user)).getByRole('button', { name: mode }));
   await startExpedition(user);
 }

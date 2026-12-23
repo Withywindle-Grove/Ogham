@@ -1,17 +1,16 @@
 // @vitest-environment jsdom
-// The reminder card and the GM's reminders on Scene (M5 step 6), clicked through like a person would, against the
-// stand-in database. Invented rules only.
+// The reminder card on Scene (M5 step 6), clicked through like a person would, against the stand-in database. Invented
+// rules only.
 //   Which turns a check falls due on is tested without a screen: src/modules/expedition/stepBrings.test.ts.
-//   The GM makes a reminder in a few taps; a reminder has Done, a check has Hit / Miss; Miss says when it's next due
-//   and its Undo puts the line back (the result is marked undone, never removed).
+//   A reminder has Done, a check has Hit / Miss; Miss says when it's next due and its Undo puts the line back (the
+//   result is marked undone, never removed). The Scene has no way to make a reminder since #1670.
 //   + Modifier counts into the chance and is kept with the result.
 //   Hit opens Which table? full screen (M5 gate B2): the GM opens a table and taps the rolled row, kept with the result.
 //   Gate check: players see results only at Downtime: not in the table, not in the log, until the campaign goes
 //   into Downtime; then they're revealed. A GM-only reminder never reaches a player; a public one shows in their
 //   reference list.
-//   A setting's encounter check: the ⋯ menu's "Encounter tables" (sf-3, ⚑ 4; B2's row is gone) opens the same screens;
-//   a row tapped there is recorded "rolled by hand". Table library › opens the table library full screen (no Enter roll).
-//   The hour track shows the turns of the hour. A timed recharge comes due in Downtime with its one-tap Recharge.
+//   Table library › opens the table library full screen, between expeditions (no Enter roll). The GM's turn has no strip,
+//   no hour track and no Procedure. A timed recharge comes due in Downtime with its one-tap Recharge.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
@@ -101,7 +100,7 @@ async function openScene(who: string, gm: boolean) {
   // Next turn, the turn count and "+ Reminder" need a running session (st-1, st-2): the GM starts one first.
   if (gm) {
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
   }
   return user;
 }
@@ -119,26 +118,12 @@ async function nextTurn(user: ReturnType<typeof userEvent.setup>, modeName: stri
 const toastUndo = async (text: string) => within((await screen.findByText(text)).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' });
 
 describe('the reminder card (M5 step 6)', () => {
-  // Purpose: the GM makes a reminder in a few taps, shown on the Reminders sheet with no toast (#1342); it comes due
-  // with Done.
-  it('the GM makes a reminder in a few taps, with no toast; it comes due with Done', async () => {
-    const { gm } = table();
+  // Purpose: a reminder of the GM's comes due, counted by what fell due, with Done and All done. (Reminders are made
+  // nowhere on the Scene since the ⋯ menu lost its row, #1670; one made before still comes due.)
+  it('a reminder made before comes due, counted, with Done and All done', async () => {
+    const { gm, campaign } = table();
+    await madeReminder(campaign, gm, { label: 'Eat a ration', kind: 'reminder', encounter_check: false, every_value: 1, every_unit: 'day', chance: null });
     const user = await openScene(gm, true);
-    // S2/S3 (page 16, T6b): "+ Reminder" lives in the Reminders dialog opened from ⋯, not under the band.
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: 'Reminders' }));
-    await user.click(within(screen.getByRole('dialog', { name: /Reminders$/ })).getByRole('button', { name: '+ Reminder' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'New reminder' }));
-    await user.click(dialog.getByRole('button', { name: 'Make the reminder' }));
-    expect(dialog.getByRole('alert').textContent).toBe('Give it a few words, like "Eat a ration".');
-    await user.type(dialog.getByLabelText('What to remember'), 'Eat a ration');
-    await user.click(dialog.getByRole('button', { name: 'days' }));
-    await user.click(dialog.getByRole('button', { name: 'Make the reminder' }));
-    await waitFor(() => expect(world.tables.reminders).toHaveLength(1));
-    expect(screen.queryByText('Made the reminder Eat a ration')).toBeNull();
-    expect(world.tables.reminders[0]).toMatchObject({ label: 'Eat a ration', kind: 'reminder', every_value: 1, every_unit: 'day', is_public: false });
-    // S10 (T6): one row per reminder in the Reminders sheet, saying when it next falls due; it opens the reminder's sheet.
-    expect(screen.getByRole('button', { name: /^Eat a ration: Every day\. Next in \d+ days?\. GM only\.$/ })).toBeTruthy();
 
     // "+1 week" is an item in the ⋯ menu now (st-1).
     await user.click(screen.getByRole('button', { name: 'Time options' }));
@@ -149,32 +134,6 @@ describe('the reminder card (M5 step 6)', () => {
     expect(due.getByText('Eat a ration ×6')).toBeTruthy();
     await user.click(due.getByRole('button', { name: 'All done' }));
     await waitFor(() => expect(card()).toBeNull());
-  });
-
-  // Purpose (#1133 C-8, C-43; Francis's pick of 19 Dec 2026): the reminder sheet's Make the reminder, and a made one's
-  // Save the changes and Stop it, each draw their icon first; what each kind shows is off the face, behind the ⓘ under
-  // the Kind choice.
-  it('the reminder sheet: its buttons draw their icon first; the Kind line opens from its ⓘ', async () => {
-    const { gm } = table();
-    const user = await openScene(gm, true);
-    const iconFirst = (button: HTMLElement) => expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg');
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: 'Reminders' }));
-    await user.click(within(screen.getByRole('dialog', { name: /Reminders$/ })).getByRole('button', { name: '+ Reminder' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'New reminder' }));
-    expect(dialog.queryByText(/shows Done when it comes due\.$/)).toBeNull();
-    const about = 'A check shows Hit and Miss when it comes due. A reminder shows Done when it comes due.';
-    await user.click(dialog.getByRole('button', { name: about }));
-    const kind = await screen.findByRole('dialog', { name: 'Kind' });
-    expect(within(kind).getByText(about)).toBeTruthy();
-    await user.click(within(kind).getByRole('button', { name: /^Close/ }));
-    iconFirst(dialog.getByRole('button', { name: 'Make the reminder' }));
-    await user.type(dialog.getByLabelText('What to remember'), 'Eat a ration');
-    await user.click(dialog.getByRole('button', { name: 'Make the reminder' }));
-    await waitFor(() => expect(world.tables.reminders).toHaveLength(1));
-    await user.click(screen.getByRole('button', { name: /^Eat a ration: / }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Change the reminder' }));
-    for (const name of ['Save the changes', 'Stop it']) iconFirst(sheet.getByRole('button', { name }));
   });
 
   // Purpose: a check that fell due has Hit and Miss and says when it is next due; Miss is recorded and takes the line
@@ -284,42 +243,13 @@ describe('the reminder card (M5 step 6)', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: /^Encounter waiting, / })).toBeNull());
   });
 
-  it("the ⋯ menu's Encounter tables opens the tables; opened without a hit, a tapped row is recorded rolled by hand, and Undo takes it back", async () => {
-    const { gm, campaign } = table();
-    withSetting(campaign, gm);
-    const user = await openScene(gm, true);
-    await startExpedition(user);
-    // No row on the Scene (sf-3, ⚑ 4): the ⋯ menu's first item opens the tables (page 44, EN7 A).
-    expect(screen.queryByRole('button', { name: /^Encounter tables/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(await screen.findByRole('button', { name: 'Encounter tables' }));
-    const which = within(await screen.findByRole('dialog', { name: 'Encounter tables' }));
-    await user.click(which.getByRole('button', { name: /^Deep things/ }));
-    const deeps = within(await screen.findByRole('dialog', { name: 'Deep things' }));
-    await user.click(deeps.getByRole('radio', { name: /Lantern eels/ }));
-    await waitFor(() => expect(world.tables.table_reads).toHaveLength(1));
-    expect(world.tables.table_reads[0]).toMatchObject({ table_id: 'deeps', roll: '1–6', row_text: 'Deep things: Lantern eels', undone: false });
-    expect(world.tables.events.filter((e) => e.type === 'tables.readByHand').map((e) => [e.level, e.audience])).toEqual([['simple', 'gm']]);
-    // Nothing is put on a check: no hit was open.
-    expect(world.tables.check_results).toEqual([]);
-    expect(deeps.getByRole('radio', { name: /Lantern eels/ }).getAttribute('aria-checked')).toBe('true');
-    await user.click(await toastUndo('1–6: Lantern eels'));
-    await waitFor(() => expect(world.tables.table_reads[0]!.undone).toBe(true));
-    await waitFor(() => expect(deeps.getByRole('radio', { name: /Lantern eels/ }).getAttribute('aria-checked')).toBe('false'));
-  });
-
-  // Purpose: during an expedition there is one way to the tables (the ⋯ menu's Encounter tables, sf-3), and the library
-  // with its pins is still reachable from that screen's foot: every table by name with a pin button; one opened is for reading.
+  // Purpose: between expeditions "Table library ›" opens every table of the setting by name with a pin button; one opened
+  // is for reading. (On an expedition the tables open from a check's Hit and from the Encounter tile.)
   it('Table library › opens the table library full screen: every table by name with a pin button; one opened is for reading', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
-    await startExpedition(user);
-    // One way to the tables (the approval's fix 3; sf-3, ⚑ 4): the ⋯ menu's Encounter tables; the library is at its foot.
-    expect(screen.queryByRole('button', { name: 'Table library ›' })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'Time options' }));
-    await user.click(await screen.findByRole('button', { name: 'Encounter tables' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Encounter tables' })).getByRole('button', { name: 'Table library ›' }));
+    await user.click(await screen.findByRole('button', { name: 'Table library ›' }));
     const library = within(await screen.findByRole('dialog', { name: 'Table library' }));
     expect(library.getByText('2 in this setting')).toBeTruthy();
     expect(library.getAllByRole('button', { name: /things/ }).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Deep things, d6›', 'Pin Deep things', 'Shallow things, d6›', 'Pin Shallow things']);
@@ -333,21 +263,18 @@ describe('the reminder card (M5 step 6)', () => {
     expect(await screen.findByRole('dialog', { name: 'Table library' })).toBeTruthy();
   });
 
-  // Purpose (S18; page 16, T1 and T2; gpp-5, #1385): the GM's Scene in a turn mode shows no strip (it left the band
-  // during an expedition, 93-18C) and no hour track (its pips went); the procedure still opens by tapping the mode and
-  // turn.
-  it("the GM's turn shows no strip and no hour track, and the heading opens the procedure", async () => {
+  // Purpose (S18; page 16, T1 and T2; gpp-5, #1385; SB2, #1670): the GM's Scene in a turn mode shows no strip, no hour
+  // track and no Procedure button, and the way and turn are words to hear, not a tap.
+  it("the GM's turn shows no strip, no hour track and no way to the procedure", async () => {
     const { gm, campaign } = table();
     await madeReminder(campaign, gm);
     const user = await openScene(gm, true);
     await startExpedition(user);
-    expect(await screen.findByRole('button', { name: 'Dungeon, turn 1' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Sequence of play' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
-    // B5, B14: the procedure opens by tapping the mode and turn (no Procedure button).
+    expect(screen.queryByRole('button', { name: 'Dungeon, turn 1' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Procedure' })).toBeNull();
-    await user.click(await screen.findByRole('button', { name: 'Dungeon, turn 1' }));
-    expect(await screen.findByRole('dialog', { name: 'Dungeon: the procedure' })).toBeTruthy();
   });
 
   it('a timed recharge comes due in Downtime, and Recharge gives the charges back in one tap', async () => {

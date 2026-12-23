@@ -7,7 +7,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { expectTab, openTab } from './playerTabs.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart } from './depart.ts';
 import { stepTile } from './gmTiles.ts';
 
 interface Budget {
@@ -118,7 +118,7 @@ for (const size of [
       // Move on, Next turn (97-G25, #1669); the small tiles stay open, so each turn after it is one tap. (The fallback
       // Dungeon mode has no checks, so nothing falls due.)
       await gmScene(page, true);
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
       const journey = new Journey(page);
@@ -138,7 +138,7 @@ for (const size of [
       // Next turn → Notices → a modifier → outcome on the reminder card (M5 step 6; ruled 2026-10-29: the ±1 chips sit
       // on the check's line, one tap). The harness's GM reminder is a check every 2 turns, so the second turn brings it.
       await gmScene(page, true);
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
@@ -232,7 +232,7 @@ for (const size of [
       // ⋯ → End expedition (summary with Undo, no confirm) → Full rest (ruled 2026-10-29, D22). No dungeon-exit
       // rule here, so no escape rolls (they arrive in M5 step 12).
       await gmScene(page, true);
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
@@ -253,7 +253,7 @@ for (const size of [
     test('Places: the GM starts at a typed place, with no + Piece (375 px phone, tablet)', async ({ page }) => {
       await gmScene(page, true);
       // Through the picker (pull request 2): Where? opens it; Other… takes a typed name.
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await page.getByRole('button', { name: /^Where\?:/ }).click();
       await page.getByRole('button', { name: /^Other: / }).click();
       await page.getByRole('textbox', { name: "A place that isn't listed" }).fill('The Moth Gallery');
@@ -290,7 +290,7 @@ for (const size of [
       await page.goto('/layout.html?as=gm&tables=1');
       await campaignRow(page).click();
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();

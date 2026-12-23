@@ -200,7 +200,7 @@ async function openGm(gm: string) {
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await user.click(await screen.findByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   return user;
 }
 

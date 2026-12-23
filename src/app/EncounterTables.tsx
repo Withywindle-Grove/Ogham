@@ -8,14 +8,14 @@
 //     ("Abbey › Mortal"), the current terrain's when the row splits by terrain (ga-2), the others as chips at the
 //     top for the GM to pick instead; Go to number on long tables; column chips only when the table has columns, the route's
 //     column picked to start. No Enter roll anywhere; the app never rolls.
-//   * (EncounterTablesRow, Explore's one row, is gone: sf-3, ⚑ 4; the ⋯ menu's "Encounter tables" opens the screens.)
+//   * (They open from a check's Hit: the ⋯ menu's "Encounter tables" row is gone, scene-build SB2; #1670.)
 //   * TablesLibrary: "Table library ›", the table library full screen, the only place the pin button shows (prep); a table
 //     opened there is for reading (nothing is recorded).
 //   * TableRoll: a typed roll reads the row, for the tables that aren't encounter tables (a procedure step's roll,
 //     the weather, an escape roll).
 //   * TableRollPopUp: "Roll…" on a check that is a roll on its table (sf-5; page 44, EN2, EN4 B, EN7 D to F): the table in
 //     a pop-up, a tap on a row the answer; opened again from "Change…" with the picked row ticked.
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { tableTag, type TableListRow } from '../modules/expedition/tableList.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
 import { linkedTables, pickColumns, resultWords, rowCountShown, rowFor, rowLabel, rowLeadsTo, rowNextChoices, rowText, tableLookup, type ReadTable, type RowReading, type TableRow, type TerrainKey } from '../modules/expedition/tables.ts';
@@ -522,7 +522,6 @@ export function EncounterTables({
   terrain = null,
   onTap,
   onClose,
-  library,
 }: {
   /** Which table?'s title ("Wandering beasts · Hit", "Encounter tables"). */
   title: string;
@@ -539,11 +538,6 @@ export function EncounterTables({
   terrain?: TerrainKey | null;
   onTap: (tap: TableTap, unlight: () => void) => void;
   onClose: () => void;
-  /**
-   * The table library's way in ("Table library ›", `TablesLibrary`), at the list's foot, when opened from the band's row: the
-   * band keeps one way to the tables during an expedition (the approval's fix 3, 2026-11-18), and the pins stay reachable.
-   */
-  library?: ReactNode;
 }) {
   // Each table opened, with the tables the row that opened it could have opened (ga-2; empty unless it splits by terrain).
   const [steps, setSteps] = useState<{ id: string; choices: string[] }[]>([]);
@@ -605,24 +599,19 @@ export function EncounterTables({
   const others = [...tables.values()].filter((t) => !listed.has(t.id)).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <Dialog key="list" full label={title} meta={meta} onClose={onClose}>
-      {tables.size === 0 ? (
-        <p className="table-rows__lead">No encounter tables in this setting.</p>
-      ) : (
-        <div className="table-list">
-          {list.map((row) => {
-            const t = tables.get(row.tableId)!;
-            return <TableListItem key={row.tableId} table={t} tag={tableTag(row, t.die)} onOpen={() => setPath([row.tableId])} />;
-          })}
-          {all && others.map((t) => <TableListItem key={t.id} table={t} tag={t.die ?? ''} onOpen={() => setPath([t.id])} />)}
-          {!all && others.length > 0 && (
-            <button type="button" className="button-quiet table-list__all" onClick={() => setAll(true)}>
-              {`All ${tables.size} tables ›`}
-            </button>
-          )}
-          {missing.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${missing.join(', ')}. Read ${missing.length === 1 ? 'it' : 'them'} from your book.`}</p>}
-        </div>
-      )}
-      {library}
+      <div className="table-list">
+        {list.map((row) => {
+          const t = tables.get(row.tableId)!;
+          return <TableListItem key={row.tableId} table={t} tag={tableTag(row, t.die)} onOpen={() => setPath([row.tableId])} />;
+        })}
+        {all && others.map((t) => <TableListItem key={t.id} table={t} tag={t.die ?? ''} onOpen={() => setPath([t.id])} />)}
+        {!all && others.length > 0 && (
+          <button type="button" className="button-quiet table-list__all" onClick={() => setAll(true)}>
+            {`All ${tables.size} tables ›`}
+          </button>
+        )}
+        {missing.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${missing.join(', ')}. Read ${missing.length === 1 ? 'it' : 'them'} from your book.`}</p>}
+      </div>
     </Dialog>
   );
 }

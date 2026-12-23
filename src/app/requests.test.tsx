@@ -409,8 +409,9 @@ describe("the GM's Yes and No on a secret activity (la-4; #1121)", () => {
 });
 
 describe('Resumed mid-dungeon', () => {
-  // Purpose: after End session and Start session mid-dungeon the strip says where and when the play resumed.
-  it('a new session during an expedition reads "Resumed: <place>, turn N"', async () => {
+  // Purpose: after End session and Resume session mid-dungeon the play goes on from the same turn, which the header
+  // shows; no "Resumed: …" line stands (SB2, #1670).
+  it('a new session during an expedition goes on from the same turn, with no "Resumed" line', async () => {
     const t = table();
     withSetting(t.campaign, t.gm, false);
     const user = await open(t.gm, true);
@@ -425,16 +426,15 @@ describe('Resumed mid-dungeon', () => {
     // Said a moment ago (the stand-in's clock can't tell two taps in the same millisecond apart).
     for (const s of world.tables.sessions) s.started_at = new Date(Date.now() - 60_000).toISOString();
     for (const s of world.tables.sessions) if (s.ended_at) s.ended_at = new Date(Date.now() - 30_000).toISOString();
-    // Purpose (st-2, superseding B7's fold): mid-dungeon the paused band shows Resume session in Next turn's place,
-    // with no Next turn until it's tapped; the heading names the mode without the count (la-15: never the place).
-    const resume = await strip().findByRole('button', { name: 'Resume session' });
-    expect(strip().queryByRole('button', { name: 'Next turn' })).toBeNull();
+    // Purpose (st-2, superseding B7's fold): mid-dungeon the paused page shows Resume session in Move on's place, with
+    // no Next turn until it's tapped; the heading names the mode without the count (la-15: never the place).
+    const resume = await screen.findByRole('button', { name: 'Resume session' });
+    expect(screen.queryByRole('button', { name: 'Next turn' })).toBeNull();
     expect(screen.queryByRole('heading', { name: /turn \d/ })).toBeNull();
     expect(screen.getAllByRole('heading', { name: 'Creeping' }).length).toBeGreaterThan(0);
     await user.click(resume);
-    expect(await strip().findByText('Resumed: The Drowned Stair, turn 2.')).toBeTruthy();
-    // Said once: the first advance of the session takes it away.
-    await user.click(await nextStep());
-    await waitFor(() => expect(strip().queryByText(/^Resumed:/)).toBeNull());
+    expect(await screen.findByRole('heading', { name: 'Creeping, turn 2' })).toBeTruthy();
+    expect(document.querySelector('.scene-bar__session')?.textContent).toBe('Session 2, turn 2');
+    expect(screen.queryByText(/^Resumed:/)).toBeNull();
   });
 });
