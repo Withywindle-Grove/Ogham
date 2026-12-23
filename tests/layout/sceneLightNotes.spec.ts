@@ -2,7 +2,8 @@
 // "Notes"; #1692; page 97, 97-P9, 97-P18, approved 2026-12-21; the phone's 97-Q9 by Claude), in a real browser on the
 // layout page's invented harbour, at 1180 and 375 px, light and dark. What it checks, in plain words:
 //   * "Light which?": each source in a box of its own, what it takes under its name, a spell's castings at its row's
-//     right; one tap lights it, focus is back on the Light tile, and the next tap puts it out, with Undo;
+//     right; one tap lights it, focus is back on the Light tile, and the next tap puts it out, with Undo (the harbour as
+//     a dungeon: with no light lit, the tile shows in a dungeon only, SB1);
 //   * the Caller tile opens to Notes; the page is typed on, saved, and there again; ⓘ stands with ✕ on one line;
 //   * the summary: portrait or letters, name and class on one side, the boxes, each status's ring at the head's size; a
 //     status opens its own sheet in its own form;
@@ -51,7 +52,7 @@ for (const size of [
       // Purpose (SB17; 97-P9; #1228): the sources with their cost, one tap to light, focus back on the tile both ways,
       // and Undo on both.
       test('Light which?, by keyboard', async ({ page }) => {
-        await openScene(page, '&lights=several');
+        await openScene(page, '&lights=several&explored=dungeon');
         await lightTile(page).focus();
         await page.keyboard.press('Enter');
         const sheet = page.getByRole('dialog', { name: 'Light which?' });
@@ -80,7 +81,7 @@ for (const size of [
       // Purpose (SB17; 97-P9's last row): a light spell is a row with its castings, beside the lights of the pack.
       test('Light which?, with a spell', async ({ page }) => {
         // The spell's light has ended, so nothing is lit; its name is 44 letters long (messy data).
-        await openScene(page, '&magic=1&glimmers=lightlongended&lights=several');
+        await openScene(page, '&magic=1&glimmers=lightlongended&lights=several&explored=dungeon');
         await lightTile(page).click();
         const sheet = page.getByRole('dialog', { name: 'Light which?' });
         await expect(sheet.getByRole('button', { name: /^Cast The small green spark of the Lantern Wardens, At will/ })).toBeVisible();

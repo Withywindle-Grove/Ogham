@@ -10,7 +10,7 @@
 //   3b. With the long name, the bar's title holds the whole words, cut with "…" where they do not fit; the head draws
 //       no name, and one heading carries the name for screen readers.
 //   3c. With a short name the bar reads "Brannoch Fenward, the <kindred>, <title>" in full, uncut.
-//   3e. The Pack and Scene tabs keep the same bar, with no layout problem.
+//   3e. The Pack tab keeps the same bar; the Scene's holds the time and no name (#1670); neither has a layout problem.
 //   3f. A phone at 375 px with the long name (#169, frame 47-1, approved 2026-11-28, A1: p47-1): the name leaves the
 //       bar and leads the head's line, whole and wrapping, before "the" kindred and the title, so it shows once; the
 //       bar keeps ≡ at the left and its middle stays empty (the title's box kept, unseen, so the bar does not move);
@@ -80,13 +80,15 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await drawn(page, '.player-head h1')).toBe(false);
         await expect(page.getByRole('heading', { level: 1, name: P1_LONG_NAME })).toHaveCount(1);
         expect(await layoutProblems(page)).toEqual([]);
-        // 3e. The Pack and Scene tabs keep the same bar.
-        for (const tab of ['Pack', 'Scene']) {
-          await openTab(page, tab);
-          await expect(bar(page)).toBeVisible();
-          await barHolds(page);
-          expect(await layoutProblems(page)).toEqual([]);
-        }
+        // 3e. The Pack tab keeps the same bar; the Scene's holds the time, and no name (#1670).
+        await openTab(page, 'Pack');
+        await expect(bar(page)).toBeVisible();
+        await barHolds(page);
+        expect(await layoutProblems(page)).toEqual([]);
+        await openTab(page, 'Scene');
+        await expect(bar(page).locator('.scene-bar__date')).toBeVisible();
+        await expect(barTitle(page)).toHaveCount(0);
+        expect(await layoutProblems(page)).toEqual([]);
       });
     }
 

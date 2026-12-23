@@ -49,9 +49,10 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       const phone = width < 600;
 
       // Purpose (SB14; 97-P1, 97-Q1): the areas stand as their frame draws them, each tile that has something behind it
-      // is there, and no other.
+      // is there, and no other. Wren's light is lit: with none, Light shows in a dungeon only (SB1; #1670), and the
+      // harbour is not one.
       test('a place with its map', async ({ page }) => {
-        await openScene(page, '&placePage=spots&map=shown');
+        await openScene(page, '&placePage=spots&map=shown&lights=low');
         if (wide) {
           const right = await fromTheTop(page, ['top', 'map', 'marching', 'bottom']);
           const card = await boxOf(page, 'card');
