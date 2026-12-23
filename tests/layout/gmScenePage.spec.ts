@@ -16,6 +16,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { stepTile } from './gmTiles.ts';
 
 const DAY = '&placePage=spot&map=added&party=six&caller=1&outdoors=1&daylight=1&scene=messy';
 const DUNGEON = '&placePage=spot&map=added&party=six&caller=1&check=none&dungeon=1&scene=messy';
@@ -141,16 +142,20 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       test('a check due: the Encounter tile glows alone', async ({ page }) => {
         await openScene(page, DUNGEON);
         const encounter = tile(page, /^Encounter/);
-        await encounter.click();
+        // A turn on from 148, the setting's wandering check comes due; Move on is folded again for the picture.
+        // With the band scrolled away (an upright tablet) the top bar repeats its title and its Next turn: the tile's are last.
+        await (await stepTile(page)).last().click();
+        await expect(page.locator('.scene-band__heading').last()).toContainText('turn 149');
+        if ((await tile(page, 'Move on').getAttribute('aria-expanded')) === 'true') await tile(page, 'Move on').click();
         await expect(page.locator('.raised-tile--glowing')).toHaveCount(1);
         await expect(encounter).toHaveClass(/raised-tile--glowing/);
         await expect(encounter).toHaveAccessibleName('Encounter: a check is due');
         await expect(page.locator('.toast-host').getByRole('button', { name: 'Undo' })).toHaveCount(0, { timeout: 12_000 });
         await shot(page, `check-due-${width}-${scheme}`);
         await clean(page);
-        // A tap opens the check where it waits (SB7), so the glow leads somewhere.
+        // A tap opens the check's own table (SB7; 97-G11), so the glow leads somewhere.
         await encounter.click();
-        await expect(page.getByRole('dialog', { name: /^(Notices|Urgent)$/ }).getByRole('button', { name: /^Hit/ })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Encounter' }).getByRole('radio', { name: /Bog lurkers/ })).toBeVisible();
       });
     });
   }
@@ -207,7 +212,7 @@ test.describe("the GM's Scene, its other states (1180 px)", () => {
     await expect(popUp).toContainText('A hidden way, to 5. The sea cave');
     await page.screenshot({ path: 'test-results/layout-screens/gm-scene-hidden-way-open-1180.png' });
     await openScene(page, DAY);
-    await expect(page.locator('.place-page__card .place-page__pieces')).toBeVisible();
+    await expect(page.locator('.place-page__card .book-rows')).toBeVisible();
     await expect(hidden).toHaveCount(0);
   });
 

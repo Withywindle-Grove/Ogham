@@ -17,6 +17,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `campaign_packs` | members read | the GM attaches their own | the GM changes | the GM detaches |
 | `campaign_rules_revs` | members read | — | — | — |
 | `campaign_ticks` | members the campaign's, each person their own | — | — | — |
+| `campaign_timers` | members read | — | — | — |
 | `campaigns` | members read | — | GM edits | — |
 | `camps` | the GM, and players for their own group | — | undone by the GM or the group's players | — |
 | `carrier_loads` | read like the character | — | — | — |
@@ -97,6 +98,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `reminders` | the GM reads, members the public ones | the GM makes one | the GM changes one | — |
 | `requests` | the GM, the requester, and everyone for the party's | a player sends their own, the GM asks | the GM answers, the requester withdraws or enters | — |
 | `rolls` | read, GM-only ones by the GM | members enter their own; GM-only ones the GM | — | — |
+| `rule_hits` | the GM reads | — | an undo by the GM | — |
 | `scene_ballots` | their own player reads | — | — | — |
 | `scene_suggestions` | their writer, the caller and the GM read | — | an undo by their writer or the caller | — |
 | `scene_suggestions_put_away` | who did and the GM read | — | an undo by who did | — |
@@ -111,6 +113,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `town_piece_resets` | the GM reads | — | — | — |
 | `town_piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `trainings` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
+| `trap_answer_rows` | the GM reads | — | — | — |
 | `travel_group_secrets` | the GM reads | — | the GM keeps them | — |
 | `travel_groups` | the GM, and players for their own group | the GM starts the day | the GM moves the group | — |
 | `turn_actions` | members read | — | an undo by the GM or the player | — |

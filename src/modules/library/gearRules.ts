@@ -21,7 +21,7 @@ import { byItemCategory, itemCategoriesOf } from './gmReference.ts';
 import { hiddenFields, itemFields, ownFigures, ownPowers, qualitiesOf } from './itemFields.ts';
 import { panelOpenToPlayers, type PackEntry, type PackKind } from './packFile.ts';
 import type { RuleSource } from './ruleGroups.ts';
-import { readRuleText, type RuleText } from './ruleText.ts';
+import { readRuleText, type RuleBlock, type RuleText } from './ruleText.ts';
 import { readRuleActions, type RuleAction } from './ruleActions.ts';
 import { isRuleFor, type RulesFor } from './rulesFor.ts';
 import { settingChapters, type SettingRow } from './settingChapters.ts';
@@ -38,6 +38,8 @@ export interface ChapterEntry {
   heading: string | null;
   /** The pack's words as readRuleText reads them. */
   text: RuleText;
+  /** A table the pack names beside the words (`tableId`), read under them; left out where the words draw it themselves. */
+  tableId?: string;
   /** Its page reference as the pack gives it, '' for none. */
   source: string;
 }
@@ -97,10 +99,13 @@ function panelsOf(entries: readonly ListEntry[]): Panel[] {
 const panelEntries = (panel: Panel): Record<string, unknown>[] => (Array.isArray(panel.data.entries) ? panel.data.entries.filter(isRecord) : []);
 
 /** The words of one entry, or null where nothing in it can be read. */
-function entryOf(key: string, heading: string | null, raw: unknown, source: unknown): ChapterEntry | null {
+function entryOf(key: string, heading: string | null, raw: unknown, source: unknown, table?: unknown): ChapterEntry | null {
   const { value } = readRuleText(raw);
   if (value === null || (typeof value === 'string' && value.trim() === '')) return null;
-  return { key, heading, text: value, source: words(source) };
+  const tableId = words(table);
+  const draws = (blocks: readonly RuleBlock[]): boolean => blocks.some((b) => (b.kind === 'tableRef' ? b.tableId === tableId : b.kind === 'box' && draws(b.blocks)));
+  const beside = tableId !== '' && (typeof value === 'string' || !draws(value.blocks));
+  return { key, heading, text: value, ...(beside ? { tableId } : {}), source: words(source) };
 }
 
 /** The actions these pieces of a pack carry, as a section holds them. */
@@ -147,7 +152,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
   const panelSection = (panel: Panel) => {
     if (used.has(panel.key) || !partOpen(words(panel.data.part))) return;
     used.add(panel.key);
-    const list = panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source) ?? []);
+    const list = panelEntries(panel).flatMap((e, i) => entryOf(`${panel.key}:${i}`, words(e.heading) || null, e.text, e.source, e.tableId) ?? []);
     if (list.length > 0) sections.push({ key: panel.key, title: words(panel.data.title) || words(panel.data.name), chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), entries: list, ...actionsOf(panel.data, ...panelEntries(panel)) });
   };
 
@@ -192,7 +197,7 @@ function packSections(sources: readonly RuleSource[], source: RuleSource, entrie
     }
     panelEntries(panel).forEach((e, i) => {
       const heading = words(e.heading);
-      const said = chosen(e, heading) ? entryOf(`${panel.key}:${i}`, null, e.text, e.source) : null;
+      const said = chosen(e, heading) ? entryOf(`${panel.key}:${i}`, null, e.text, e.source, e.tableId) : null;
       if (said && heading) sections.push({ key: said.key, title: heading, chapter: chapterOf(words(panel.data.part)), gmOnly: panelClosed(panel), entries: [said], ...actionsOf(e) });
     });
   }

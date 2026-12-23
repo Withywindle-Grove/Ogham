@@ -226,7 +226,7 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string): Pl
     play: new Map(rows('character_play').map((row) => [String(row.actor_id), readPlay(row)])),
     inventory: inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]),
     lights: rows('character_lights').map(toCharacterLight),
-    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[], rows('stashes') as { id: string; name: string }[]),
+    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[], rows('stashes') as { id: string; name: string }[]),
     finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
     requests: rows('requests').map(toRequest),
     marchingOrders: rows('marching_orders').map(toMarchingOrder).sort((a, b) => a.group - b.group),

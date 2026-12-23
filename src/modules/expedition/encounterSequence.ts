@@ -50,6 +50,12 @@ export interface DistanceNumbers {
   whenSurprised?: { average: number; step: number };
 }
 
+/** The mode's distance rolls as the sheet says them ("4d6 × 10"; page 97, 97-G15); null for one the app doesn't read. */
+export interface DistanceRolls {
+  roll: string | null;
+  whenSurprised: string | null;
+}
+
 /** The numbers the field opens with in this run (`distanceAfter`), and whether they came from the surprised roll (its quiet line). */
 export interface DistanceOpening {
   unit: string;
@@ -69,7 +75,7 @@ interface StepBase {
 
 export type EncounterStep =
   | (StepBase & { kind: 'surprise' | 'initiative' })
-  | (StepBase & { kind: 'distance'; distance: DistanceNumbers })
+  | (StepBase & { kind: 'distance'; distance: DistanceNumbers; rolls: DistanceRolls })
   | (StepBase & {
       kind: 'actions';
       /** The reaction table, its rows one button each; null with no table (the sheet shows its words and one plain Done). */
@@ -151,6 +157,15 @@ export function readDistanceRoll(value: unknown): DistanceRoll | null {
   return { count, sides, multiplier, average: Math.floor((count * (sides + 1) * multiplier) / 2) };
 }
 
+/** The mode's distance rolls in the sheet's words (`DistanceRolls`). */
+export function distanceRollsOf(mode: Pick<Mode, 'distanceRoll' | 'distanceRollSurprised'>): DistanceRolls {
+  const words = (value: unknown) => {
+    const roll = readDistanceRoll(value);
+    return roll && `${roll.count}d${roll.sides}${roll.multiplier > 1 ? ` × ${roll.multiplier}` : ''}`;
+  };
+  return { roll: words(mode.distanceRoll), whenSurprised: words(mode.distanceRollSurprised) };
+}
+
 /**
  * The distance's unit and numbers for a mode (`distanceModeOf` hands this the one to read) and the way of exploring
  * (enc-15, enc-23, SB1). The unit: the mode's `distanceUnit` as written; else feet in a Dungeon, yards elsewhere. The
@@ -198,7 +213,7 @@ function readStep(raw: Record<string, unknown>, i: number, mode: Mode, way: WayO
     return heading || words ? { ...base, heading: heading ?? '', kind: 'other' } : null;
   }
   const heading = text(raw.name) ?? PLAIN_HEADINGS[kind];
-  if (kind === 'distance') return { ...base, heading, kind, distance: distanceOf(mode, way) };
+  if (kind === 'distance') return { ...base, heading, kind, distance: distanceOf(mode, way), rolls: distanceRollsOf(mode) };
   if (kind === 'actions') {
     const reaction = reactionOf(text(raw.tableId), tables);
     // With neither words nor a table, the step is left out (enc-14).

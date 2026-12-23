@@ -122,8 +122,18 @@ export function addRegion(world: FakeWorld, messy: boolean): void {
     part('listeners', 'What listens', said('What listens'), 'p. 12', true),
     part('searching', 'Searching', said('Searching'), 'p. 13'),
     part('resting', 'Resting', said('Resting'), 'p. 13'),
-    part('lost', 'Getting lost', said('Getting lost'), 'p. 14'),
+    // Its table is named beside its words (#1947), nine columns wide.
+    { id: 'lost', title: 'Getting lost', rulesFor: 'adventuring', entries: [{ text: said('Getting lost'), tableId: 'marsh-leads', source: 'p. 14' }] },
   ];
+  const ways = ['Reeds', 'Mud', 'Open water', 'Causeway', 'Salt flats', 'Dunes', 'Old road', 'Harbour'];
+  world.tables.library_entries.push({
+    id: 'entry-region-marsh-leads',
+    pack_id: 'pack-river',
+    kind: 'table',
+    pack_entry_id: 'marsh-leads',
+    name: 'Where the marsh leads',
+    data: { id: 'marsh-leads', name: 'Where the marsh leads', die: 'd100', columns: ways, rows: [1, 26, 51, 76].map((min, i) => ({ min, max: min + 24, results: ways.map((_, w) => (w === 0 && i === 3 ? '999+' : `${((i * 3 + w) % 9) + 1}+`)) })) },
+  });
   const panel = (id: string, title: string, entries: Record<string, unknown>[]) =>
     world.tables.library_entries.push({ id: `entry-region-${id}`, pack_id: 'pack-fen', kind: 'gmReferencePanel', pack_entry_id: id, name: title, data: { id, title, rulesFor: 'adventuring', entries } });
   panel('swimming', 'Swimming and climbing', [{ text: said('Swimming and climbing'), source: 'p. 3' }]);

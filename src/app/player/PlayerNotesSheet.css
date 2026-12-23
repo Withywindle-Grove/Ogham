@@ -1,0 +1,62 @@
+/* A player's Notes (scene-build SB14; #1692; 97-G7's box). Tokens only. */
+.player-notes {
+  display: grid;
+  gap: var(--space-2);
+  /* The widest the card fits, whatever is written: the box never grows with its words. */
+  inline-size: min(var(--popup-width-max) - 2 * var(--pad), 100%);
+}
+
+/* Two classes deep: the field's own rule (one textarea of a form) sets a smaller box. */
+.player-notes .player-notes__page {
+  /* Eight lines of writing. */
+  min-block-size: calc(8 * var(--text-20) * var(--line-body));
+  inline-size: 100%;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+}
+
+/* The line under the box keeps its place, so nothing moves as "Saving" comes and goes. */
+.player-notes__foot {
+  display: grid;
+  gap: var(--space-2);
+  min-block-size: calc(var(--text-16) * var(--line-body));
+}
+
+.player-notes__foot p {
+  margin: 0;
+}
+
+.player-notes__state {
+  color: var(--muted);
+}
+
+.player-notes__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.player-notes__act {
+  justify-self: start;
+}
+
+.player-notes__read {
+  margin: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.player-notes__read--none {
+  color: var(--muted);
+}
+
+@media (max-width: 599px) {
+  .player-notes .player-notes__page,
+  .player-notes__read {
+    font-size: var(--text-16);
+  }
+}

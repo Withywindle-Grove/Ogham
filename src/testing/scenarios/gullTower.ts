@@ -6,7 +6,7 @@ import { addLevelGrid, placeParty, stepParty, type GridDoor, type GridWall, type
 import { doorsToSend, sendDoors } from '../../modules/expedition/levelDoors.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
-import { readPackJson } from '../../modules/library/packFile.ts';
+import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle } from './sceneBuilder.ts';
 import type { ScenarioContext } from './scenario.ts';
 
@@ -47,14 +47,19 @@ export interface Tower {
   wren: CharacterHandle;
 }
 
+/** The tower's pack at a version, as the app reads its file. */
+export function towerPack(routes: Entry[], places: Entry[] = PLACES, version = '1.0.0'): ReadPack {
+  const items = [{ id: 'gt-key', name: 'Brass key', category: 'gear' }];
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'gull-tower', name: 'The Gull Tower', version, kind: 'adventure' }, locations: places, routes, items }));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
 /** A campaign with the tower's pack and its ground floor's place; `groundId`: the id that place was made under. */
 export async function tower(ctx: ScenarioContext, routes: Entry[], { places = PLACES, groundId = 'gt-ground' } = {}): Promise<Tower> {
   const campaign = await ctx.build.campaign({ mode: 'adventure' });
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
-  const items = [{ id: 'gt-key', name: 'Brass key', category: 'gear' }];
-  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'gull-tower', name: 'The Gull Tower', version: '1.0.0', kind: 'adventure' }, locations: places, routes, items }));
-  if (!read.ok) throw new Error(read.message);
-  const packId = await ctx.as('gm', importPack, { pack: read.pack });
+  const packId = await ctx.as('gm', importPack, { pack: towerPack(routes, places) });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
   const ground = await ctx.build.place(campaign, { name: 'Ground floor', pack_id: packId, pack_entry_id: groundId });
   return { campaign, packId, ground, wren };

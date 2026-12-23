@@ -348,6 +348,12 @@ beforeAll(async () => {
       const night = must(await world.admin.from('group_nights').insert({ campaign_id: campaignId, expedition_id: expedition.id, group_number: 1, began_at: seconds, ends_at: seconds + 3600 }).select('id').single());
       return { campaignId, nightId: night.id as string, group: 1 };
     },
+    async freshPlaceRule() {
+      // M14 (#1911): the campaign's place from a pack location with a rule of its own (freshPackPlace's Slick piles).
+      const { packId, packEntryId, name } = await this.freshPackPlace();
+      const place = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name, pack_id: packId, pack_entry_id: packEntryId }).select('id').single()).id as string;
+      return { campaignId: world.campaignId, group: 1, placeId: place, entryId: packEntryId, ruleId: 'slick-piles' };
+    },
     async freshGridReveal() {
       // DM6: a room of a fresh grid revealed to the players by the GM.
       const { campaignId, gridId } = await this.freshLevelGrid();
@@ -858,6 +864,13 @@ beforeAll(async () => {
       const ballot = (player: string, choice: string | null) => ({ vote_id: id, campaign_id: caller.campaignId, player_user_id: player, choice });
       must(await world.admin.from('scene_ballots').insert([ballot(world.playerA.id, 'yay'), ballot(world.playerB.id, null)]).select('id'));
       return { id, campaignId: caller.campaignId };
+    },
+    async freshTimer(state) {
+      // #1666: written as the GM's commands leave it.
+      const { caller } = await this.freshCaller();
+      const clock = { none: {}, running: { ends_at: new Date(Date.now() + 300_000).toISOString() }, paused: { paused_seconds: 90 } }[state];
+      must(await world.admin.from('campaign_timers').insert({ campaign_id: caller.campaignId, ...clock }).select('id'));
+      return caller.campaignId;
     },
     async freshSceneSuggestion() {
       // #1661: Player B's own, sent as the app sends it, so it is with the caller.

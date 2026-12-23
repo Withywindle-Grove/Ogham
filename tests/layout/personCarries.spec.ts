@@ -2,20 +2,18 @@
 // the layout page's wreck with Mother Sedge on it (`layout.html?as=gm&placePage=wreck&carries=…`; src/testing/
 // layoutHarness.tsx), in a real browser at 1024 px and 375 px, light and dark. Test pictures under
 // test-results/layout-screens/carries-*.png, to be set beside page 50's frames. Purposes, in plain words:
-//   50-1, 50-2 A. Her piece says "Carries: Warden’s lantern, Iron key.", under no label (fxl-2); after her row on a
-//        tablet, in her row under her name on a phone (finding 5; her row is sf-6b's detail row, #205).
-//   50-1, 50-2 B. Her words open her sheet: the place over her name, "Carries", a row a thing with its note, the edit
+//   (Gone with the card's old rows, #1671: her "Carries: …" line on the card. What she carries is on her sheet.)
+//   50-1, 50-2 B. Her box opens her sheet: the place over her name, "Carries", a row a thing with its note, the edit
 //        row; Send all, its one accent (fx3-12, 77-I2, #869: it replaces page 50's finding 1, "no Send all").
-//   50-2 C. A thing's row opens its sheet: To a character, To the party stash, no edit row.
-//   50-2 D. After a send to Wren, her row says "Sent to Wren." and her line "Carries: Iron key. Warden’s lantern sent to
-//        Wren of the Lantern Wardens.".
-//   50-3 A. Sent at another place: her line says so, and her sheet lists it under "Sent before".
+//   50-2 C. A thing's row opens the one Give sheet (#1672), with no edit row.
+//   50-2 D. After a send to Wren, her row on the sheet says "Sent to Wren.".
+//   50-3 A. Sent at another place: her sheet lists it under "Sent before".
 //   50-3, 50-1 (piece Q, #228; dgc-5, sb4-12, sb4-13): the "Sent before" line is a row of 44 px or more that opens the
-//        thing's sheet, "Sent to Wren at 1. The jetty", with Take it back, which shows no toast (92-7, #1343: her line
-//        shows the result; Undo is in the log); her line and her sheet follow. A long name and ×999 sent before wrap in their rows (`carries=before-messy`),
+//        thing's sheet, "Sent to Wren at 1. The jetty", with Take it back, which shows no toast (92-7, #1343: her sheet
+//        shows the result; Undo is in the log). A long name and ×999 sent before wrap in their rows (`carries=before-messy`),
 //        at both widths, light and dark, and with Larger text at 375 px.
 //   50-4 A to D. A long name, ×999 and a thing not in the packs (no id, finding 6; her name in the line, dgc-14);
-//        everything sent, "Carries nothing now."
+//        everything sent, each row says where.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -25,7 +23,8 @@ const SIZES = [
   { name: 'tablet', width: 1024, height: 768 },
   { name: 'phone', width: 375, height: 812 },
 ] as const;
-const SEDGE = /^A tall woman in a salt-stiff coat/;
+/** Her box on the place card, the door to her sheet (#1671). */
+const SEDGE = /^Open Mother Sedge/;
 const WREN = 'Wren of the Lantern Wardens';
 const LONG = 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay';
 
@@ -46,10 +45,9 @@ async function open(page: Page, scheme: 'light' | 'dark', carries: string) {
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&carries=${carries}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.locator('.person-carries')).toBeVisible();
+  await expect(page.getByRole('button', { name: SEDGE })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
-
 
 /** A phone's sheet rises from the foot: wait until it has. Only animations that end (a looping one never does), and
  * never more than a second. */
@@ -78,8 +76,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: SEDGE }).click();
       const lantern = 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay';
       await page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText(lantern).click();
-      await page.getByRole('dialog', { name: new RegExp(`${lantern}$`) }).getByText('To a character').click();
-      await page.getByRole('dialog', { name: 'Send to' }).getByText(WREN).click();
+      const give = page.getByRole('dialog', { name: `Give ${lantern}` });
+      await give.getByRole('radio', { name: WREN }).click();
+      await give.getByRole('button', { name: 'Give', exact: true }).click();
       const toast = page.locator('.toast').filter({ hasText: `${lantern} sent to ${WREN}.` });
       await expect(toast).toBeVisible();
       const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
@@ -101,29 +100,9 @@ for (const size of SIZES) {
     test.describe(`what a person carries (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      // Purpose: 50-1 and 50-2 A, her piece with the label and the Carries line, placed by the device (finding 5).
-      test('her piece says what she carries, placed for the device', async ({ page }) => {
-        await open(page, scheme, '1');
-        const carries = 'Carries: Warden’s lantern, Iron key.';
-        // Since sf-6b (#205) her stat line is her own detail row under her piece, and since fxl-2 (page 67, 67-4) no
-        // label stands over it; her Carries line sits in her row under her name on a phone, as its own line after her
-        // row on a tablet.
-        await expect(page.getByText(/Only you see/)).toHaveCount(0);
-        const row = page.getByRole('button', { name: 'Mother Sedge: read it' });
-        if (size.name === 'phone') await expect(row).toContainText(carries);
-        else {
-          await expect(row).not.toContainText('Carries');
-          await expect(page.locator('.place-page__detail--line')).toHaveText(carries);
-        }
-        await page.locator('.person-carries').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await shot(page, 'piece', size.width, scheme);
-      });
-
       // Purpose: 50-1 and 50-2 B and C, her sheet and a thing's sheet; since fx3-12 (77-I2, #869, replacing page 50's
       // finding 1) her sheet has Send all, its one accent.
-      test('her sheet lists her things; a thing’s sheet sends it', async ({ page }) => {
+      test('her sheet lists her things; a thing’s row opens the Give sheet', async ({ page }) => {
         await open(page, scheme, '1');
         await page.getByRole('button', { name: SEDGE }).click();
         const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
@@ -135,17 +114,16 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'sheet', size.width, scheme);
         await sheet.getByText('Warden’s lantern', { exact: true }).click();
-        const one = page.getByRole('dialog', { name: /Warden’s lantern$/ });
-        await expect(one.getByText('To the party stash')).toBeVisible();
+        const one = page.getByRole('dialog', { name: 'Give the Warden’s lantern' });
+        await expect(one.getByRole('button', { name: 'Send to party stash' })).toBeVisible();
         await expect(one.getByText(/Edit the piece/)).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, 'thing', size.width, scheme);
       });
 
-      // Purpose: 50-2 D, after a send to Wren: her row and her line say where it went.
-      test('after a send, her row and her line say where it went', async ({ page }) => {
+      // Purpose: 50-2 D, after a send to Wren: her row says where it went.
+      test('after a send, her row says where it went', async ({ page }) => {
         await open(page, scheme, 'sent');
-        await expect(page.locator('.person-carries')).toHaveText(`Carries: Iron key. Warden’s lantern sent to ${WREN}.`);
         await page.getByRole('button', { name: SEDGE }).click();
         const row = page.getByRole('dialog', { name: /Mother Sedge$/ }).getByText(`Sent to ${WREN}.`);
         await expect(row).toBeVisible();
@@ -155,13 +133,12 @@ for (const size of SIZES) {
         await shot(page, 'sent', size.width, scheme);
       });
 
-      // Purpose: 50-3 A, sent at another place: her line says so and her sheet lists it under "Sent before"; the line is a
-      // row of 44 px or more that opens the thing's sheet, which says where it went (sb4-13), with Take it back (dgc-5);
-      // Take it back shows no toast (92-7, #1343) and her line follows. Sitting C of loop 4, C9 (50-1):
+      // Purpose: 50-3 A, sent at another place: her sheet lists it under "Sent before"; the line is a row of 44 px or more
+      // that opens the thing's sheet, which says where it went (sb4-13), with Take it back (dgc-5); Take it back shows no
+      // toast (92-7, #1343) and the thing is hers to give again. Sitting C of loop 4, C9 (50-1):
       // on the thing's own sheet "Sent to …" is plain, not bold, while her sheet's rows keep their bold "Sent to …".
       test('a thing sent at another place reads under Sent before, and is taken back from there with no toast', async ({ page }) => {
         await open(page, scheme, 'before');
-        await expect(page.locator('.person-carries')).toHaveText(`Carries: Iron key. Warden’s lantern sent to ${WREN}.`);
         await page.getByRole('button', { name: SEDGE }).click();
         const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
         await expect(sheet.getByText(`Sent before: Warden’s lantern, to ${WREN}, at 1. The jetty.`)).toBeVisible();
@@ -180,7 +157,8 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, 'before-thing', size.width, scheme);
         await one.getByRole('button', { name: 'Take it back' }).click();
-        await expect(page.locator('.person-carries')).toHaveText('Carries: Warden’s lantern, Iron key.');
+        await expect(page.getByRole('dialog').getByRole('button', { name: /^Warden’s lantern/ }).first()).toBeVisible();
+        await expect(page.getByRole('dialog').getByRole('button', { name: 'Take it back' })).toHaveCount(0);
         await expect(page.locator('.toast')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, 'before-taken', size.width, scheme);
@@ -214,12 +192,9 @@ for (const size of SIZES) {
         await shot(page, 'messy', size.width, scheme);
       });
 
-      // Purpose: 50-4 B and D, everything sent: each row says where, and her line "Carries nothing now.".
-      test('everything sent: Carries nothing now', async ({ page }) => {
+      // Purpose: 50-4 B and D, everything sent: each row says where.
+      test('everything sent: each row says where', async ({ page }) => {
         await open(page, scheme, 'all');
-        await expect(page.locator('.person-carries')).toHaveText('Carries nothing now.');
-        await page.locator('.person-carries').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-        await shot(page, 'all-piece', size.width, scheme);
         await page.getByRole('button', { name: SEDGE }).click();
         const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
         await expect(sheet.getByText('Sent to the party stash.')).toBeVisible();

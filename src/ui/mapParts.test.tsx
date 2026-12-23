@@ -140,13 +140,15 @@ describe('the map card (mc-44, mc-44a)', () => {
 });
 
 describe('the map pop-up (mc-43, mc-43a)', () => {
-  // Purpose: the pop-up names the place over "The map", opens fitted (Fit marked as the current view), and shows the
-  // figure to the left of the two magnifiers, then Fit; the ✕ is its only way to close (no Close button).
-  it('opens fitted, the figure left of the magnifiers, and only the ✕ to close', () => {
+  // Purpose: the pop-up names the place to a screen reader and draws no title (#1745), opens fitted (Fit marked as the
+  // current view), and shows the figure to the left of the two magnifiers, then Fit; the ✕ is its only way to close (no
+  // Close button).
+  it('opens fitted with no title, the figure left of the magnifiers, and only the ✕ to close', () => {
     render(<MapPopup source={HARBOUR} place="The Drowned Harbour" onClose={() => undefined} />);
     loaded();
     const dialog = screen.getByRole('dialog', { name: 'The Drowned Harbour: The map' });
-    expect(within(dialog).getByText('The Drowned Harbour')).toBeTruthy();
+    expect(within(dialog).queryByText('The Drowned Harbour')).toBeNull();
+    expect(within(dialog).queryAllByRole('heading')).toHaveLength(0);
     expect(percent()).toBe('33%');
     expect(fit().getAttribute('aria-pressed')).toBe('true');
     const zoom = within(dialog).getByRole('group', { name: 'Zoom' });
@@ -230,19 +232,18 @@ describe('the map pop-up (mc-43, mc-43a)', () => {
     expect(screen.queryByRole('group', { name: 'Zoom' })).toBeNull();
   });
 
-  // Purpose (FX3-6, fx3-6; frame 77-C1): given a key, the pop-up lists it under the heading "Key", number then name,
-  // in the order given, as words only (nothing in it to tap), beside the picture, which keeps its frame.
-  it('lists a given key, number then name, as words only', () => {
+  // Purpose (FX3-6, fx3-6; page 97, 97-G38): given a key, the pop-up lists it, number then name, in the order given, the
+  // party's row marked, as words only (nothing in it to tap), beside the picture, which keeps its frame.
+  it("lists a given key, number then name, the party's row marked, as words only", () => {
     const key = [
       { number: '1', name: 'The jetty' },
-      { number: '2', name: 'The wreck' },
+      { number: '2', name: 'The wreck', here: true as const },
       { number: '7', name: '' },
     ];
     render(<MapPopup source={HARBOUR} place="The Drowned Harbour" mapKey={key} onClose={() => undefined} />);
     loaded();
     const region = screen.getByRole('region', { name: 'Key' });
-    expect(within(region).getByRole('heading', { name: 'Key' })).toBeTruthy();
-    expect(within(region).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1. The jetty', '2. The wreck', '7.']);
+    expect(within(region).getAllByRole('listitem').map((li) => li.textContent!.trim())).toEqual(['1 The jetty', '2 The wreck Party here', '7']);
     expect(within(region).queryAllByRole('button')).toHaveLength(0);
     expect(within(region).queryAllByRole('link')).toHaveLength(0);
     expect(document.querySelector('.map-popup__body .map-picture img')).toBeTruthy();

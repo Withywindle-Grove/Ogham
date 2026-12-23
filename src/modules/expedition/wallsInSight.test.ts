@@ -6,6 +6,7 @@ import type { Square } from './dungeonMaps.ts';
 import { levelDrawing } from './levelDrawing.ts';
 import { wallPieces } from './levelFile.ts';
 import { readLevelMap } from './levelMap.ts';
+import { onGridLine } from './wallLines.ts';
 import { wallsInSight, type WallPiece } from './wallsInSight.ts';
 
 type Line = [number, number][];
@@ -119,6 +120,58 @@ describe('a hidden room behind a map file’s wall leaves no trace (hard rule 5)
       // The wall itself is in it, end to end.
       expect(drawing.walls).toContainEqual(drawn);
     }
+  });
+});
+
+describe('a secret door in a slanted wall whose numbers the file rounded to a pixel (hard rule 5)', () => {
+  // A room under a slanted wall; a secret door past the wall's middle, and the hidden passage's walls from the door's ends.
+  const map = readLevelMap({ vtt: { columns: 12, rows: 12, rooms: [{ key: '1', squares: [[1, 1, 9, 11]] }] } })!;
+  const size = { width: 12, height: 12 };
+  const store = (lines: Line[]) => wallPieces(lines.flatMap((line) => line.slice(1).map(([x, y], i) => ({ from: { x: line[i]![0], y: line[i]![1] }, to: { x, y } }))), 12, 12);
+
+  // Purpose: rounded to a pixel, the door and the wall's two parts are no longer quite on one line. The players still get
+  // one wall from end to end, that of a file with no door there: a joint each side of the door would name it.
+  it.each([100, 70, 45])('leaves no joint at %i pixels a square', (pixels) => {
+    const pixel = (n: number) => Math.round(n * pixels) / pixels;
+    const joints = Array.from({ length: 24 }, (_, i) => 0.07 + i * 0.083).flatMap((slope) => {
+      const at = (t: number): [number, number] => [pixel(1.63 + 6.2 * t), pixel(1.68 + 2.9 * slope * t)];
+      const [a, b, c, d] = [at(0), at(0.55), at(0.72), at(1)];
+      // The squares whose middle lies on the room's side of the wall: nobody in the room stands behind it.
+      const known = squaresOf([1, 1, 9, 11]).filter(([x, y]) => y + 0.5 > a[1] + ((x + 0.5 - a[0]) * (d[1] - a[1])) / (d[0] - a[0]));
+      const under: Line = [a, [a[0], 10.4], [d[0], 10.4], d];
+      const secret = { ...size, walls: store([under, [a, b], [c, d], [b, [b[0] + 0.3, 0.2]], [c, [c[0] + 0.4, 0.2]]]), doors: [{ line: [b, c] as Line }] };
+      const plain = { ...size, walls: store([under, [a, d]]), doors: [] as { line: Line }[] };
+      const slanted = (grid: typeof plain, unfound: number[]) => levelDrawing({ grid, map, ways: [] }, { kind: 'players', known, unfound: new Set(unfound) }).walls.filter((wall) => !onGridLine(wall));
+      const [drawn, never] = [slanted(secret, [0]), slanted(plain, [])];
+      // As many walls, each where the other's is but for that rounding, which a shallow wall's end on a grid line stretches.
+      const same = drawn.length === never.length && drawn.every((wall, i) => wall.every((n, k) => Math.abs(n - never[i]![k]!) < 2.5 / pixels / Math.min(1, slope * 2)));
+      return same ? [] : [{ slope, drawn, never }];
+    });
+    expect(joints).toEqual([]);
+  });
+
+  // Purpose: a wall that bends a little at each of its joints, as a round wall made of short pieces does, is the same with
+  // a secret door as one of its pieces as with none: were it straightened at the door only, that part would stand out.
+  it.each([24, 48, 64, 96])('leaves a round wall of %i pieces as it is with no door', (pieces) => {
+    const at = (i: number): [number, number] => [5.5 + 3.3 * Math.cos((2 * Math.PI * i) / pieces), 5.5 + 3.3 * Math.sin((2 * Math.PI * i) / pieces)];
+    const ring = Array.from({ length: pieces }, (_, i): Line => [at(i), at(i + 1)]);
+    const known = squaresOf([1, 1, 10, 10]).filter(([x, y]) => Math.hypot(x + 0.5 - 5.5, y + 0.5 - 5.5) < 3.3);
+    const walls = (grid: { width: number; height: number; walls: ReturnType<typeof store>; doors: { line: Line }[] }, unfound: number[]) => levelDrawing({ grid, map, ways: [] }, { kind: 'players', known, unfound: new Set(unfound) }).walls;
+    const plain = walls({ ...size, walls: store(ring), doors: [] }, []);
+    expect(plain.length).toBeGreaterThan(8);
+    for (const door of [3, 10, 17]) expect(walls({ ...size, walls: store(ring.filter((_, i) => i !== door)), doors: [{ line: ring[door]! }] }, [0])).toEqual(plain);
+  });
+
+  // Purpose: a secret door that ends a pixel or two before the room's corner leaves no short wall of its own there.
+  it.each([0.01, 0.02, 0.03])('leaves no short wall between the door and a corner %f of a square on', (left) => {
+    const [a, corner, d]: Line = [[1.5, 2.3], [7.5, 4.1], [7.2, 9.4]];
+    const on = (t: number): [number, number] => [a![0] + (corner![0] - a![0]) * t, a![1] + (corner![1] - a![1]) * t];
+    const [b, c] = [on(0.8), on(1 - left / Math.hypot(6, 1.8))];
+    const known = squaresOf([1, 1, 9, 11]).filter(([x, y]) => y + 0.5 > 2.3 + (x - 1) * 0.3 && x + 0.5 < 7.5 - (y + 0.5 - 4.1) * 0.06);
+    const walls = (lines: Line[], doors: { line: Line }[]) => levelDrawing({ grid: { ...size, walls: store(lines), doors }, map, ways: [] }, { kind: 'players', known, unfound: new Set(doors.map((_, i) => i)) }).walls.filter((wall) => !onGridLine(wall));
+    const [secret, plain] = [walls([[a!, b], [c, corner!], [corner!, d!]], [{ line: [b, c] }]), walls([[a!, corner!], [corner!, d!]], [])];
+    expect(secret.length).toBe(plain.length);
+    expect(secret.flatMap((wall, i) => wall.filter((n, k) => Math.abs(n - plain[i]![k]!) > 0.04))).toEqual([]);
   });
 });
 

@@ -24,6 +24,12 @@ export function startingPlace(action: 'put' | 'give', category: string, places: 
   return open.find((p) => p.id === last)?.id ?? open[0]?.id ?? null;
 }
 
+/** The last one used for this kind, if it's still among these; null for none, so the person chooses. */
+export function rememberedPlace(action: 'put' | 'give', category: string, ids: readonly string[]): string | null {
+  const last = read()[keyOf(action, category)];
+  return last !== undefined && ids.includes(last) ? last : null;
+}
+
 export function rememberPlace(action: 'put' | 'give', category: string, placeId: string): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...read(), [keyOf(action, category)]: placeId }));

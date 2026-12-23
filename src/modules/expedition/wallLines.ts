@@ -12,6 +12,11 @@ type Point = readonly [number, number];
 export const NEAR = 0.00501;
 /** A gap in a straight wall no wider than this, in squares, is none: a hidden wall a hair before the known one, once rounded, would leave one. */
 const GAP = 0.05001;
+/**
+ * How far off one line the parts of a straight wall may lie when the file rounded them to a pixel, at 40 pixels a square
+ * or more: each point half a pixel out both ways, so a point in the middle twice that off the line of the others.
+ */
+const PIXEL = Math.SQRT2 / 40;
 
 /**
  * To a hundredth of a square, so that how a file cuts or rounds a slanted wall doesn't show; never -0. In two steps: a
@@ -70,8 +75,8 @@ interface WallRun {
   squares: readonly Point[];
 }
 
-/** Two runs made one, when they lie on one line with no gap wider than `gap` between them; else null. */
-function oneRun(a: WallRun, b: WallRun, gap: number): WallRun | null {
+/** Two runs made one, when they lie on one line (to `near`) with no gap wider than `gap` between them; else null. */
+function oneRun(a: WallRun, b: WallRun, gap: number, near = NEAR): WallRun | null {
   // The line between the two ends furthest apart: a short piece's own turn says little once it is rounded.
   const four = [...a.ends, ...b.ends];
   let ends = a.ends;
@@ -79,7 +84,7 @@ function oneRun(a: WallRun, b: WallRun, gap: number): WallRun | null {
   const [from, to] = ends;
   // Together as long as end to end, but for the gap.
   if (apart(from, to) > apart(...a.ends) + apart(...b.ends) + gap) return null;
-  if (![...four, ...a.joints, ...b.joints].every((point) => offLine(point, from, to) <= NEAR)) return null;
+  if (![...four, ...a.joints, ...b.joints].every((point) => offLine(point, from, to) <= near)) return null;
   return { ends, joints: [...a.joints, ...b.joints, ...four], squares: [...a.squares, ...b.squares] };
 }
 
@@ -113,6 +118,57 @@ function joinedRuns(runs: readonly WallRun[], gap: number): WallRun[] {
     }
   }
   return [...out];
+}
+
+/** Two runs that meet end to end, made one, and how far their joint lies off its line. */
+interface Mend {
+  pair: readonly [WallRun, WallRun];
+  one: WallRun;
+  off: number;
+}
+
+/**
+ * The runs, those that meet end to end made one where they go straight on but for a pixel's rounding: the straightest
+ * first. Every wall is treated alike, with a hidden door in it or not: a wall mended at its door only would stand out.
+ * That closes a door in a straight wall. It does not for each wall that a file could hold: a door cut inside a piece of a
+ * round wall, or in a wall a degree or two off a grid line, may still leave a joint. No level is drawn from a file's own
+ * walls today (crosshatch-maps CM6, left out): the ticket that brings it has to close these first.
+ */
+function mendedRuns(runs: readonly WallRun[]): WallRun[] {
+  // By where they end, so that a run is tried against those that meet it only.
+  const ending = new Map<string, Set<WallRun>>();
+  const places = ({ ends }: WallRun) => ends.map(([x, y]): Point => [Math.round(x), Math.round(y)]);
+  const meeting = (run: WallRun): Set<WallRun> => {
+    const found = new Set(places(run).flatMap(([x, y]) => [-1, 0, 1].flatMap((dy) => [-1, 0, 1].flatMap((dx) => [...(ending.get(`${x + dx},${y + dy}`) ?? [])]))));
+    found.delete(run);
+    return found;
+  };
+  const add = (run: WallRun) => {
+    for (const place of places(run)) ending.set(String(place), (ending.get(String(place)) ?? new Set()).add(run));
+  };
+  const mends = (run: WallRun): Mend[] =>
+    [...meeting(run)].flatMap((other) => {
+      const joint = run.ends.find((end) => other.ends.some((at) => apart(end, at) <= NEAR));
+      const one = joint ? oneRun(run, other, NEAR, PIXEL) : null;
+      return one ? [{ pair: [run, other] as const, one, off: offLine(joint!, ...one.ends) }] : [];
+    });
+  const left = new Set(runs);
+  let waiting: Mend[] = [];
+  for (const run of runs) {
+    waiting.push(...mends(run));
+    add(run);
+  }
+  while (waiting.length > 0) {
+    const { pair, one } = waiting.reduce((best, mend) => (mend.off < best.off ? mend : best));
+    for (const run of pair) {
+      left.delete(run);
+      for (const place of places(run)) ending.get(String(place))!.delete(run);
+    }
+    waiting = [...waiting.filter((mend) => !mend.pair.some((run) => pair.includes(run))), ...mends(one)];
+    left.add(one);
+    add(one);
+  }
+  return [...left];
 }
 
 /** The same for spans of one grid line. */
@@ -154,7 +210,7 @@ export function joinedLines(pieces: readonly WallLine[]): WallLine[] {
     return { ends: [startOf(line), endOf(line)], joints: [], squares: [[Math.floor((x0 + x1) / 2), Math.floor((y0 + y1) / 2)]] };
   });
   const long = joinedRuns(others, NEAR).filter(({ ends }) => apart(...ends) > NEAR);
-  for (const { ends: [a, b] } of joinedRuns(long, GAP)) out.push([...a, ...b]);
+  for (const { ends: [a, b] } of mendedRuns(joinedRuns(long, GAP))) out.push([...a, ...b]);
   return out
     .map(([x0, y0, x1, y1]): WallLine => [fine(x0), fine(y0), fine(x1), fine(y1)])
     // The order of its two ends is settled once they are rounded, so that it tells nothing either.

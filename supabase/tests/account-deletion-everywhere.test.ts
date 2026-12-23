@@ -89,6 +89,14 @@ beforeAll(async () => {
   gmRows.group_plans = { id: await insert('group_plans', { group_number: 1, grid_id: grid, from_move_id: marker, visit_id: visit, path: [[2, 1]], created_by: world.gm.id }), link: 'created_by' };
   // The party's open night (#1804): made through its function alone too.
   gmRows.group_nights = { id: await insert('group_nights', { expedition_id: expedition, group_number: 1, began_at: 0, ends_at: 32400, created_by: world.gm.id }), link: 'created_by' };
+  // Who a place's rule caught (#1911): made through its function alone too.
+  gmRows.rule_hits = {
+    id: await insert('rule_hits', {
+      group_number: 1, place_id: place, pack_id: crypto.randomUUID(), entry_id: 'drowned-stair', rule_id: 'slick-steps', rule_name: 'Slick steps', place_name: 'The Drowned Stair',
+      hits: [{ actor: world.wrenId, name: 'Wren', damage: 1 }], created_by: world.gm.id,
+    }),
+    link: 'created_by',
+  };
   question = await make('requests', 'created_by', { kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
   // The party's request: the GM asks everyone, no player and no character.
   partyAsk = (must(await gm.from('requests').insert({ campaign_id: c, kind: 'escapeRoll', direction: 'gmAsks', text: 'Everyone: swim for it.' }).select('id').single()) as { id: string }).id;
@@ -110,6 +118,8 @@ beforeAll(async () => {
   // A vote Player A called and voted in, still open (#1660).
   const vote = (must(await world.admin.from('scene_votes').insert({ campaign_id: c, called_by: world.playerA.id, ends_at: new Date(Date.now() + 180_000).toISOString() }).select('id').single()) as { id: string }).id;
   must(await world.admin.from('scene_ballots').insert({ vote_id: vote, campaign_id: c, player_user_id: world.playerA.id, choice: 'nay' }).select('id'));
+  // The GM's timer, paused (#1666): it is linked to no person.
+  must(await world.admin.from('campaign_timers').insert({ campaign_id: c, minutes: 7, paused_seconds: 90 }).select('id'));
   // A suggestion Player A sent and passed on, and their own mark of putting it away (#1661).
   const suggestion = (must(await world.admin.from('scene_suggestions').insert({ campaign_id: c, player_user_id: world.playerA.id, actor_id: world.wrenId, kind: 'wait', wait_for: 'dusk', to_gm: true, passed_by: world.playerA.id, passed_at: new Date().toISOString() }).select('id').single()) as { id: string }).id;
   must(await world.admin.from('scene_suggestions_put_away').insert({ campaign_id: c, suggestion_id: suggestion, by_user_id: world.playerA.id, by_gm: false }).select('id'));
@@ -159,6 +169,7 @@ describe('deleting an account keeps every row it is linked to', () => {
     expect(await own('player_notes', 'body, player_user_id')).toEqual([{ body: 'The eels know the stair.', player_user_id: null }]);
     expect(await own('scene_votes', 'called_by, state')).toEqual([{ called_by: null, state: 'open' }]);
     expect(await own('scene_ballots', 'choice, player_user_id')).toEqual([{ choice: 'nay', player_user_id: null }]);
+    expect(await own('campaign_timers', 'minutes, paused_seconds')).toEqual([{ minutes: 7, paused_seconds: 90 }]);
     expect(await own('scene_suggestions', 'wait_for, player_user_id, passed_by')).toEqual([{ wait_for: 'dusk', player_user_id: null, passed_by: null }]);
     expect(await own('scene_suggestions_put_away', 'by_gm, by_user_id')).toEqual([{ by_gm: false, by_user_id: null }]);
     expect(await own('picture_put_aways', 'undone, player_user_id')).toEqual([{ undone: false, player_user_id: null }]);

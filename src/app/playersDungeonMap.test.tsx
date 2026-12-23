@@ -4,7 +4,7 @@
 //   * the card shows the players' copy of the level the party stands on, never the original;
 //   * opened, the map shows the level buttons for the levels the party visited or was shown, the copy, the fog dark,
 //     the party's marker (nothing to drag), no room number, no secret door, no legend, and where the party is.
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -62,6 +62,14 @@ async function world() {
   return { w, db, campaign, dungeon, copyOf };
 }
 
+/** The card's picture. The card stands with its frame waiting before the copy's link has come (#1692), so it is waited for. */
+const pictureOf = (card: HTMLElement) =>
+  waitFor(() => {
+    const img = card.querySelector('img');
+    if (!img) throw new Error('The card has no picture yet.');
+    return img;
+  });
+
 describe("the players' map (82-6, stories 28-32)", () => {
   it('shows the copy on the card and, opened, only what players see, the levels by no name they were not given', async () => {
     // Purpose: the card and the map load the players' copy, never the original; the levels are those the party knows,
@@ -71,7 +79,7 @@ describe("the players' map (82-6, stories 28-32)", () => {
     const { db, campaign, dungeon, copyOf } = await world();
     render(<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} label="The map" who="The party" where="Corridor east of the gate hall" />);
     const card = await screen.findByRole('button', { name: 'Level 1, the map: show the map whole' });
-    const cardImg = card.querySelector('img')!;
+    const cardImg = await pictureOf(card);
     expect(cardImg.getAttribute('src')).toContain(copyOf('ground'));
     expect(cardImg.getAttribute('src')).not.toContain('asset-ground');
     act(() => {
@@ -79,7 +87,8 @@ describe("the players' map (82-6, stories 28-32)", () => {
     });
     await userEvent.click(card);
     const map = await screen.findByRole('dialog', { name: /Level 1/ });
-    const img = within(map).getByAltText('Level 1, the map');
+    // The big map asks for a link of its own, which can come after the card's.
+    const img = await within(map).findByAltText('Level 1, the map');
     expect(img.getAttribute('src')).toContain(copyOf('ground'));
     act(() => {
       fireEvent.load(img);
@@ -93,6 +102,29 @@ describe("the players' map (82-6, stories 28-32)", () => {
     expect(map.querySelector('.big-map__legend')).toBeNull();
     expect(within(map).getByText('The party: Corridor east of the gate hall')).toBeTruthy();
     expect(within(map).getByRole('img', { name: 'The party’s marker' })).toBeTruthy();
+  });
+
+  it('draws nothing dark over a level shown whole, and nothing dark tells of a room left out', async () => {
+    // Purpose (#1816; hard rule 5): the player's device is sent no squares of a found map, and must not take that for
+    // "all of it dark": the copy holds all that is shown. The card and the map open that copy, never the original.
+    const { w, db, campaign, copyOf } = await world();
+    w.tables.grid_reveals.push({ id: 'whole', campaign_id: campaign, grid_id: 'grid-ground', label: null, squares: [[0, 0]], whole: true, hidden: false, undone: false, version: 1, created_at: '2026-12-23T10:00:00.000Z' });
+    const dungeon = (await loadPlayersDungeons(db, campaign))!.get(1)!;
+    expect(dungeon.levels[dungeon.at]!.level).toMatchObject({ found: true, squares: [], walls: [] });
+    render(<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} label="The map" who="The party" where={null} />);
+    const card = await screen.findByRole('button', { name: /show the map whole/ });
+    const cardSrc = (await pictureOf(card)).getAttribute('src');
+    await userEvent.click(card);
+    const map = await screen.findByRole('dialog', { name: /Level 1/ });
+    const img = await within(map).findByAltText('Level 1, the map');
+    for (const src of [cardSrc, img.getAttribute('src')]) {
+      expect(src).toContain(copyOf('ground'));
+      expect(src).not.toContain('asset-ground');
+    }
+    act(() => {
+      fireEvent.load(img);
+    });
+    expect(map.querySelector('.big-map__dim--dark')?.getAttribute('d')).toBe('');
   });
 
   it('keeps the card with its frame waiting while the copy is held back after a take-back', async () => {

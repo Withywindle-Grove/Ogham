@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 // The GM's place page in a dungeon (DT6 of docs/specs/dungeon-turn.md; #952; frame 82-1, approved 2026-12-10), on the
 // stand-in database. Invented places, creatures and words only (hard rule 2). In plain words:
-//   * the card holds, in 82-1's order, Hidden here, then "From the book" with "Read aloud." and the room's words, its
-//     source line behind the ⓘ (#1133 B, G9); the room's words come before any other of the card's words; Start encounter
-//     after the pieces; Region is behind the Rules tile (#1742; 97-G67);
+//   * the card holds, in 82-1's order, Hidden here, then the book's words (#1671), the read-aloud words before any other
+//     and the page at the foot; Start encounter after them; Region is behind the Rules tile (#1742; 97-G67);
 //   * the turn tile stands under the card (#1669), with no encounter check tile beside it (pp93-1, gpp-2);
-//   * the book's text for the GM is the book button's (pp93-1; 93-16), in the card's head, as outside a dungeon;
-//   * "From the book" shows only where the place has read-aloud words;
 //   * a room's one creature is named on its button, "Start encounter: Bog lurker ×3";
 //   * under the card Player Actions, with no Waiting for you beside it (notices-for-the-gm, #1334); its sheet's Next turn
 //     runs the band's own Next turn, and says why where no band is there to run it;
@@ -26,6 +23,7 @@ import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage, type DungeonTurnParts } from './GmPlacePage.tsx';
+import { NO_BOOK_TEXT } from './PlaceBook.tsx';
 import { NEXT_TURN_HELD, SceneMoveProvider, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
 
@@ -122,7 +120,7 @@ function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTur
 
 /** A band that offers its mover, with a Next turn of its own to count. */
 function Band({ next }: { next: () => boolean }) {
-  const mover: SceneMover = { move: async () => false, leave: async () => false, next, check: () => undefined, weather: () => undefined };
+  const mover: SceneMover = { move: async () => false, leave: async () => false, next, encounterTables: () => ({ tables: new Map(), describe: () => null }), openCheckWithNoTable: () => false, rollEncounter: () => false, weather: () => undefined };
   useSceneMoverListener(mover, null);
   return null;
 }
@@ -132,11 +130,12 @@ const card = () => document.querySelector<HTMLElement>('.place-page__card')!;
 const area = () => document.querySelector<HTMLElement>('[data-area="card"]')!;
 
 describe('the GM’s place page in a dungeon', () => {
-  // Purpose (82-1; DT6, stories 48, 49, 52; pp93-1, gpp-2, stories 18, 26; #1669): the card's parts in the frame's order,
-  // the room's read-aloud words before any other of its words; under the card the turn tile with its distance kept and
-  // no encounter check tile (the check is in Rules).
-  it('draws Hidden here, From the book, the pieces, then under the card the turn with no encounter check tile', async () => {
-    const t = await table({ playerView: { text: ROOM_WORDS } });
+  // Purpose (82-1; DT6, stories 48, 49, 52; pp93-1, gpp-2, stories 18, 26; #1669; #1671): the card's parts in the frame's
+  // order, the room's read-aloud words before any other of its words, wherever the pack puts them, the page at the
+  // foot; under the card the turn tile with its distance kept and no encounter check tile (the check is in Rules).
+  it('draws Hidden here, the read-aloud words, the book’s other words, then under the card the turn with no encounter check tile', async () => {
+    const FLOODS = 'The gate hall floods at the spring tide.';
+    const t = await table({ playerView: { text: 'Players’ words.' }, gm: { text: { blocks: [{ p: FLOODS }, { p: ROOM_WORDS, aloud: true }] } } });
     page(t);
     const turn = await within(area()).findByText('Dungeon, turn 14');
     expect(within(area()).queryByText('Encounter check')).toBeNull();
@@ -144,53 +143,25 @@ describe('the GM’s place page in a dungeon', () => {
     // The turn's feet left (#957): nothing moved yet this turn, so all 120 of them.
     expect(await within(area()).findByText('120 of 120 ft left')).toBeTruthy();
     const hidden = within(card()).getByRole('button', { name: 'Hidden here' });
-    const book = within(card()).getByText('From the book').closest<HTMLElement>('.tile')!;
-    expect(within(book).getByText('Read aloud.')).toBeTruthy();
-    expect(book.textContent).toContain(ROOM_WORDS);
-    // #1133 B, G9: the source line opens from the ⓘ beside "From the book", not on the tile.
-    expect(book.textContent).not.toContain('p. 14');
-    await userEvent.click(within(book).getByRole('button', { name: 'About From the book' }));
-    expect((await screen.findByRole('dialog', { name: 'From the book' })).textContent).toContain('p. 14');
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'From the book' })).getByRole('button', { name: /close/i }));
-    // In order down the page; the room's words first among its words, before the pieces' list (which holds them again
-    // as its description); the turn under the card.
-    const pieces = card().querySelector<HTMLElement>('.place-page__pieces');
-    expect(pieces).not.toBeNull();
+    const aloud = await within(card()).findByText(ROOM_WORDS);
+    expect(aloud.closest('blockquote')).not.toBeNull();
+    const source = within(card()).getByText(/p\. 14/);
     expect(card().contains(turn)).toBe(false);
-    const order = [hidden, book, pieces!, turn];
+    const order = [hidden, aloud, within(card()).getByText(FLOODS), source, turn];
     for (let i = 1; i < order.length; i++) expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Nothing the app wrote round them, and nothing of the players' side.
+    for (const gone of ['From the book', 'Read aloud.', 'Players’ words.']) expect(within(card()).queryByText(gone)).toBeNull();
   });
 
-  // Purpose (DT6): "From the book" only where the place has read-aloud words.
-  it('leaves From the book out where the place has no read-aloud words', async () => {
-    const t = await table({ playerView: {} });
-    page(t);
-    await within(area()).findByText('Dungeon, turn 14');
-    expect(within(card()).queryByText('From the book')).toBeNull();
-    expect(within(card()).queryByText('Read aloud.')).toBeNull();
-  });
-
-  // Purpose (DT6, story 50): a room's one creature is named on Start encounter; two keep the plain words (the picker
-  // asks who).
-  it('names a room’s one creature on Start encounter, and keeps the plain words for two', async () => {
+  // Purpose (SB7, #1678; 97-G12): a room's creature has no Start encounter on the card; the Encounter tile's Location
+  // names it with its count.
+  it('names a room’s creature in the Encounter tile’s Location, with no button on the card', async () => {
     const one = await table({ playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
-    page(one);
-    const start = await within(card()).findByRole('button', { name: 'Start encounter: Bog lurker ×3' });
-    // Alone at the card's foot: Region is the Rules tile's (#1742).
-    expect(start.parentElement!.children).toHaveLength(1);
-    cleanup();
-    world = createFakeDb();
-    forgetCampaignSetting();
-    forgetPackPlaces();
-    const two = await table({
-      playerView: { text: ROOM_WORDS },
-      contents: [
-        { statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' },
-        { statBlockId: 'mud-crab', count: 2, appearance: 'Crabs in the mud.' },
-      ],
-    });
-    page(two);
-    expect(await within(card()).findByRole('button', { name: 'Start encounter' })).toBeTruthy();
+    const user = page(one);
+    await user.click(await screen.findByRole('button', { name: 'Encounter' }));
+    await user.click(screen.getByRole('button', { name: 'Location' }));
+    expect(await screen.findByRole('checkbox', { name: /^Bog lurker ×3/ })).toBeTruthy();
+    expect(within(card()).queryByRole('button', { name: /^Start encounter/ })).toBeNull();
   });
 
   // Purpose (DT6, DT2; 82-1; notices-for-the-gm 92-1; #1669): Player Actions stands under the card with no Waiting for
@@ -237,20 +208,6 @@ describe('the GM’s place page in a dungeon', () => {
     expect(within(area()).queryByText('None here')).toBeNull();
   });
 
-  // Purpose (pp93-1; 93-16; stories 19 to 21): in a dungeon the book's text for the GM is the book button's too: in the
-  // card's head, a tap shows the text in place of the room's rows, and the old fold row is gone.
-  it('the book button in a dungeon: the book’s text in place of the rows', async () => {
-    const t = await table({ playerView: { text: ROOM_WORDS }, gm: { text: { blocks: [{ p: 'The gate hall floods at the spring tide.' }] } } });
-    const user = page(t);
-    const book = await within(card()).findByRole('button', { name: 'From the book' });
-    expect(book.closest('.place-page__title-row')!.querySelector('h2')).not.toBeNull();
-    expect(screen.queryByRole('button', { name: /From the book, for the GM/ })).toBeNull();
-    expect(card().querySelector('.place-page__pieces')).not.toBeNull();
-    await user.click(book);
-    expect(within(screen.getByRole('region', { name: 'From the book' })).getByText('The gate hall floods at the spring tide.')).toBeTruthy();
-    expect(card().querySelector('.place-page__pieces')).toBeNull();
-  });
-
   // Purpose (97-G67, approved 2026-12-22, in place of 82-1's "Area Rules"): in a dungeon the rules tile reads "Rules" and
   // holds Region, as it does everywhere.
   it('names the rules tile Rules in a dungeon too', async () => {
@@ -266,7 +223,7 @@ describe('the GM’s place page in a dungeon', () => {
   it('draws none of the dungeon’s tiles at a place that is no Dungeon', async () => {
     const t = await table({ exploration: 'wilderness', playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
     page(t);
-    expect(await within(card()).findByRole('button', { name: 'Start encounter' })).toBeTruthy();
+    expect(await within(card()).findByText(NO_BOOK_TEXT)).toBeTruthy();
     expect(within(area()).queryByText('Dungeon, turn 14')).toBeNull();
     expect(within(card()).queryByText('From the book')).toBeNull();
     expect(within(card()).queryByRole('button', { name: 'Hidden here' })).toBeNull();

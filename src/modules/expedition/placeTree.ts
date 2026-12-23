@@ -155,6 +155,24 @@ export function byMapNumber<T>(list: readonly T[], numberOf: (item: T) => string
 }
 
 /**
+ * The order of a list of places the party can go to (Francis, 2026-12-22, on #821: "numerically then alphabetically"):
+ * by map number, as numbers ("2" before "10"), two with one number by name, then those with no number, by name. The new
+ * Scene's lists read it; `byMapNumber` is the older lists' order, until #821 moves them here.
+ */
+export function inPlaceOrder<T extends Pick<PackPlace, 'key' | 'name'>>(list: readonly T[]): T[] {
+  const number = (p: T) => (p.key ?? '').trim();
+  const compare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+  const byName = (a: T, b: T) => compare(nameWithoutKey(number(a), a.name), nameWithoutKey(number(b), b.name));
+  return [...list].sort((a, b) => (number(a) && number(b) ? compare(number(a), number(b)) || byName(a, b) : number(a) ? -1 : number(b) ? 1 : byName(a, b)));
+}
+
+/** A place's own places (one level under it) in `inPlaceOrder`, its hexes after the rest: a hex's number is its map square's. */
+export function placesInside(places: readonly PackPlace[], of: PackPlace): PackPlace[] {
+  const inside = places.filter((p) => p.packId === of.packId && p.parentId === of.entryId);
+  return [...inPlaceOrder(inside.filter((p) => !p.hex)), ...inPlaceOrder(inside.filter((p) => p.hex))];
+}
+
+/**
  * A pack town's own places: those one level under it, each with the ids it had before that now read as it. Judged across
  * the whole pack, as the players' reads judge them (`private.location_now`): an old id still one of the pack's places, or
  * claimed by two, is no rename. The town itself is found the same way, by the id the campaign's place was made with

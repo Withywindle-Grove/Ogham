@@ -8,11 +8,11 @@ import { BookFaces } from '../ui/BookFaces.tsx';
 const nothing = () => {};
 const HOOK: PlayersNotice = {
   ref: { kind: 'hook', about: 'gallery-hook' }, kind: 'hook', title: 'A call to adventure, for the party',
-  told: { words: 'The harbour office wants the manifest of the cog on the bar. No questions as to how.', pays: '50 crowns', origin: 'The harbour office, Day 1' },
+  told: { words: 'The harbour office wants the manifest of the cog on the bar. No questions as to how.', pays: '50 crowns', origin: ['Mother Tallow, harbour clerk', 'The harbour office, Day 1'] },
 };
 const RUMOUR: PlayersNotice = {
   ref: { kind: 'rumour', about: 'gallery-rumour' }, kind: 'rumour', title: 'A rumour, for Wren',
-  told: { words: 'They say the bell under the breakwater still rings on a spring tide.', pays: '', origin: 'Day 1' },
+  told: { words: 'They say the bell under the breakwater still rings on a spring tide.', pays: '', origin: ['Day 1'] },
 };
 const LEVEL: PlayersNotice = { ref: { kind: 'level', about: 'gallery-level' }, kind: 'level', title: 'Level 4 is ready', open: nothing };
 const MESSY: PlayersNotice = {
@@ -20,7 +20,7 @@ const MESSY: PlayersNotice = {
   told: {
     words: 'Whatever is raised from the weir pool, a third is yours, and the reeve will swear to it before the whole of the quay, the ferrymen and the eel-wives, if only the drowned ledger comes back before the spring tide.',
     pays: 'A third of what is raised, 999 crowns at the most',
-    origin: 'The harbour office of the Seventh Sluice at Saltwick Stair, Day 999',
+    origin: ['Brannoch Underhill-Vane of the Lantern Wardens, reeve of the long quay', 'The harbour office of the Seventh Sluice at Saltwick Stair, Day 999'],
   },
 };
 

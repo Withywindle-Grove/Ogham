@@ -18,6 +18,7 @@ import { readRoute } from '../modules/library/routes.ts';
 import { doorActionsOf, doorStateOf, DOOR_WORDS, loadDoorStates, type DoorAction, type DoorActionId } from '../modules/expedition/doors.ts';
 import { setDoorState, type DoorState } from '../modules/expedition/dungeonTurn.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
+import { loadRouteIds } from '../modules/expedition/renamedWays.ts';
 import { loadKeysHeld, loadWayStates, WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -150,7 +151,8 @@ export function DoorWiring({
   useEffect(() => {
     let live = true;
     void (async () => {
-      const [entry, doors, ways] = await Promise.all([readEntry(db, { packId, kind: 'route', entryId: route }), loadDoorStates(db, campaignId, packId), loadWayStates(db, campaignId, packId)]);
+      const routes = loadRouteIds(db, packId);
+      const [entry, doors, ways] = await Promise.all([readEntry(db, { packId, kind: 'route', entryId: route }), loadDoorStates(db, campaignId, packId, routes), loadWayStates(db, campaignId, packId, routes)]);
       if (!live) return;
       const found = entry.kind === 'found' ? readRoute(route, entry.row.data) : null;
       if (!found || !doors || !ways) {

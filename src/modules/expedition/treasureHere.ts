@@ -1,0 +1,146 @@
+// Treasure here (srp-8; docs/specs/scene-build.md, SB9; #1672): every item and coin at a place as one list of stacks,
+// with what is left of each. A stack is what a give takes from: a thing's row, or one coin of a coin row. What is left is
+// counted, never stored (`goneUnits`, `leftOf`). Pure: no database, no screen, the GM's alone.
+import { priceWords, type Denomination } from '../inventory/coinWords.ts';
+import type { LogEvent } from '../../core/events.ts';
+import { liveSends, rowKey } from './findSend.ts';
+import { leftOf, unitKey, type GoneUnits, type RowUnits, type Take } from './hoardUnits.ts';
+import { thingPieces, thingWorth, type CoinRow, type HoardRow, type ThingRow } from './hoard.ts';
+
+interface StackBase {
+  id: string;
+  /** How many are still at the place. */
+  left: number;
+}
+export interface ThingStack extends StackBase {
+  kind: 'thing';
+  row: ThingRow;
+  units: RowUnits;
+}
+export interface CoinStack extends StackBase {
+  kind: 'coin';
+  row: CoinRow;
+  units: RowUnits;
+  /** The coin's words for a count ("34 herons"). */
+  wordsOf: (n: number) => string;
+}
+/** Coin the setting has no word for: it stays on the list, in the book's words, and can't be given. */
+export interface UnknownCoinStack extends StackBase {
+  kind: 'unknownCoin';
+  row: CoinRow;
+}
+export type TreasureStack = ThingStack | CoinStack | UnknownCoinStack;
+export type GivableStack = ThingStack | CoinStack;
+
+const NOTHING_GONE: GoneUnits = { units: new Map(), whole: new Set() };
+
+/** The stacks of these rows, in the pack's order, each with what is left; one with none left is not here. */
+export function stacksLeft(rows: readonly HoardRow[], gone: GoneUnits, coins: readonly Denomination[]): TreasureStack[] {
+  const left = leftOf(gone);
+  return rows.flatMap((row): TreasureStack[] => {
+    const key = rowKey(row);
+    if (row.kind === 'thing') {
+      const of = thingPieces(row);
+      const units = { key, qty: of, of };
+      return left(units) > 0 ? [{ kind: 'thing', id: key, row, units, left: left(units) }] : [];
+    }
+    const known = row.amounts.filter((a) => a.amount > 0);
+    if (known.length === 0) return row.notCoins.length > 0 && !gone.whole.has(key) ? [{ kind: 'unknownCoin', id: key, row, left: 1 }] : [];
+    return known.flatMap((a): TreasureStack[] => {
+      const units = { key, coin: a.key, qty: a.amount, of: a.amount };
+      return left(units) > 0 ? [{ kind: 'coin', id: unitKey(units), row, units, left: left(units), wordsOf: (n) => priceWords(coins, { [a.key]: n }) }] : [];
+    });
+  });
+}
+
+export const canGive = (stack: TreasureStack): stack is GivableStack => stack.kind !== 'unknownCoin';
+
+/** Takes `qty` of this one stack and nothing of any other: a coin row's other coins stay. */
+export const takeOf = (stack: GivableStack, qty: number): Take => (units) => (unitKey(units) === unitKey(stack.units) ? qty : 0);
+
+const lowerFirst = (text: string): string => (text ? text[0]!.toLowerCase() + text.slice(1) : text);
+/** A thing's own words inside a sentence: "A rag doll." reads "a rag doll". */
+const inSentence = (text: string): string => lowerFirst(text.replace(/\.$/, ''));
+
+/**
+ * Some of a stack in words, as the find toasts say it: "silver ring", "5 storm flasks", "34 herons". A bundle counts its
+ * single pieces (KG-6), which the book's words don't name: "torches (6) ×7", and all of it by the pack's own count.
+ */
+export function stackWords(stack: TreasureStack, n: number = stack.left): string {
+  if (stack.kind === 'unknownCoin') return stack.row.text;
+  if (stack.kind === 'coin') return stack.wordsOf(n);
+  const { row, units } = stack;
+  const text = inSentence(row.text);
+  if (row.pieces !== undefined && n !== units.of) return `${text} ×${n}`;
+  const count = row.pieces !== undefined ? row.qty : units.of > 1 ? n : 1;
+  return count > 1 || (units.of > 1 && row.pieces === undefined) ? `${count} ${text}` : text;
+}
+
+/**
+ * The Give sheet's title: "Give the silver ring", "Give 5 storm flasks", "Give a rag doll". A bundle goes by its single
+ * pieces, all of it too, since the title's stepper counts them (pk-5): "Give 7 from a quiver of reed arrows".
+ */
+export function giveTitle(stack: GivableStack, n: number): string {
+  if (stack.kind === 'thing' && stack.row.pieces !== undefined && stack.left > 1) return `Give ${n} from ${inSentence(stack.row.text)}`;
+  const said = stackWords(stack, n);
+  return /^(\d|an? |the |some )/i.test(said) ? `Give ${said}` : `Give the ${said}`;
+}
+
+/**
+ * What a stack is worth, the GM's alone (pg-1), in the setting's coin words: each one's worth times what is left, or the
+ * lot's while all of it is here. Null when the pack gives none, or when part of a lot has gone: its worth isn't known.
+ */
+export function stackWorth(stack: TreasureStack, coins: readonly Denomination[]): string | null {
+  if (stack.kind !== 'thing' || !stack.row.worth) return null;
+  const { row, units, left } = stack;
+  const whole = left === units.of;
+  if (!whole && (row.valuedAs === 'lot' || row.pieces !== undefined)) return null;
+  return priceWords(coins, whole ? thingWorth(row)! : thingWorth({ ...row, qty: left })!) || null;
+}
+
+/** One live send from this place, in words: what went, to whom (null: the party stash), and its line, for Take it back. */
+export interface SendHere {
+  eventId: string;
+  seq: number;
+  to: string | null;
+  /** What it carried: "12 storm flasks, 34 herons". */
+  words: string;
+}
+
+/** What went of these rows from a place: its live sends, oldest first, and the rows with nothing left. */
+export interface TreasureGone {
+  sends: SendHere[];
+  /** Each row with nothing left, by `rowKey`: who got it, each once (null: the party stash); `none` when some of it was destroyed or given outside the party, which has no taker here. */
+  gone: ReadonlyMap<string, readonly (string | null)[] | 'none'>;
+}
+
+/** Reads what went of these rows, from the GM's log of sends. A row the book writes with nothing in it is never "gone". */
+export function treasureGone(rows: readonly HoardRow[], gone: GoneUnits, coins: readonly Denomination[], events: readonly LogEvent[], placeId: string): TreasureGone {
+  const all = new Map(stacksLeft(rows, NOTHING_GONE, coins).map((s) => [s.id, s]));
+  const here = new Set(stacksLeft(rows, gone, coins).map((s) => rowKey(s.row)));
+  const takers = new Map<string, Set<string | null>>();
+  const sentOf = new Map<string, number>();
+  const sends: SendHere[] = [];
+  for (const send of liveSends(events)) {
+    if (send.placeId !== placeId) continue;
+    const counted = new Set(send.units.map((u) => u.key));
+    // A row named without a count went whole (every send before M5).
+    const whole = [...all.values()].filter((s) => send.rows.includes(rowKey(s.row)) && !counted.has(rowKey(s.row))).map((s) => ({ id: s.id, qty: s.left }));
+    const went = [...send.units.map((u) => ({ id: unitKey(u), qty: u.qty })), ...whole].filter((u) => all.has(u.id));
+    if (went.length === 0) continue;
+    for (const { id, qty } of went) {
+      const key = rowKey(all.get(id)!.row);
+      takers.set(key, (takers.get(key) ?? new Set()).add(send.to));
+      sentOf.set(id, (sentOf.get(id) ?? 0) + qty);
+    }
+    sends.push({ eventId: send.eventId, seq: send.seq, to: send.to, words: went.map(({ id, qty }) => stackWords(all.get(id)!, qty)).join(', ') });
+  }
+  const out = new Map<string, readonly (string | null)[] | 'none'>();
+  for (const stack of all.values()) {
+    const key = rowKey(stack.row);
+    if (here.has(key)) continue;
+    const allSent = (sentOf.get(stack.id) ?? 0) >= stack.left;
+    out.set(key, allSent && out.get(key) !== 'none' ? [...takers.get(key)!] : 'none');
+  }
+  return { sends, gone: out };
+}

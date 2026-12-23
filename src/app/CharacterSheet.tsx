@@ -1478,7 +1478,7 @@ function SheetView({
     figures.klass,
     figures.notes,
     rulesSets,
-    { race: figures.race, raceRef: character.raceRef, bests: figures.bests },
+    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests },
   );
   const raceWord = stepTitle(rulesSets, "race", STEP_TITLES.race).toLowerCase();
   // A figure field shows its breakdown (its `fill`); a number written on the sheet by hand says so first.

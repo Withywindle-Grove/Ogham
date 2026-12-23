@@ -69,7 +69,7 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 
 **On Francis's PC**
 - At most four local sessions at once: the driver, two builders on the same screen (rows that share no file), one reviewer on demand. Cloud builders are outside the four.
-- **Home One** (the PC session, a Projects thread with Remote Control) takes only the work that needs the PC: a ticket that writes a migration, through its own builder subagent from the driver's brief; the TEST and MAIN databases. WebKit layout runs go to GitHub (`docs/testing.md`, A WebKit run by hand). It reports in its thread, and answers a loop thread that briefed it with `message_thread` (`.claude/agents/driver.md`, Start). The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads. Its prompt: `.claude/briefs/home-one.md`.
+- **Home One** (the PC session, a Projects thread with Remote Control) takes only the work that needs the PC: the TEST and MAIN databases, a ticket that needs a private pack, and a migration ticket the driver gives it, through its own builder subagent from the driver's brief. A cloud thread may build a migration ticket too (`docs/testing.md`, A database in a cloud thread). WebKit layout runs go to GitHub (`docs/testing.md`, A WebKit run by hand). It reports in its thread, and answers a loop thread that briefed it with `message_thread` (`.claude/agents/driver.md`, Start). The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads. Its prompt: `.claude/briefs/home-one.md`.
   - Home One posts its builder's `pr-text.md` as a comment on the ticket, and sends the driver only the comment's link and the Output. The driver fetches the comment through REST.
   - Anything posted to GitHub holds no local path and no user name: Ogham is public, and the private-names scan stopped #241 on one.
 - A push to the main database: `.claude/agents/driver.md`, Database.
@@ -105,10 +105,11 @@ Where this section differs from the rules above or in `CLAUDE.md`, those rules w
 | 4 | Build: the driver orchestrates; a fresh `builder` per ticket | `implement-spec`, `tdd` | Opus, medium |
 | 5 | Review, once per spec | `code-review` (the project's copy) | Fable, high |
 | 6 | Retro, per spec | `retro`, `writing-for-agents` | Opus, high |
-| 7 | Every third loop: an architecture pass; it reports only | `improve-codebase-architecture`, `codebase-design`, `domain-modeling`, `grilling` | Fable, high |
+| 7 | Every third loop: an architecture pass, and with it a code health check by a fresh agent; both report only | `improve-codebase-architecture`, `codebase-design`, `domain-modeling`, `grilling` | Fable, high |
 
 - Francis sits three times per loop: A, after step 1 (the mockup and the rulings); B, after step 3 (the spec's plain-language part and the ticket list); C, after step 5 (the built screen, the review, the retro findings).
-- Francis starts steps 2, 3, 4, 6 and 7 himself. An agent does not start those five skills (`.claude/skills/README.md`, Who starts a skill). The driver tells him which command to type, at the moment each step is ready (`driver.md`, The loop).- `implement-spec` asks for as many workers as possible. The limits under Seats win.
+- Francis starts steps 2, 3, 4, 6 and 7 himself. An agent does not start those five skills (`.claude/skills/README.md`, Who starts a skill). The driver tells him which command to type, at the moment each step is ready (`driver.md`, The loop). The code health check in step 7 is no skill: the driver starts it.
+- `implement-spec` asks for as many workers as possible. The limits under Seats win.
 - Step 5 keeps the Bugs and Rules passes of `REVIEW.md`: the project's `code-review` runs them with its standards pass, through the `reviewer` agent.
 
 **Other skills still used**

@@ -1,30 +1,36 @@
-// Start encounter on the GM's place card (EN5, #643; page 65, frames 65-2 and 65-7 C, approved 2026-12-05; its own row,
-// fx3-4, #863; page 77, frame 77-A1, approved 2026-12-09), in a real browser on the layout page's invented wreck:
-// `&carries=1` puts Mother Sedge there (one person to meet); `&details=1` the Ferryman ×3, the Mud crab ×4, an Eel and
-// Old Harl (four). What it checks, in plain words:
-//   * the card's foot: Start encounter alone, across, above Notes (Knowledge and Rules are behind Region, #1669), plain,
-//     the horn beside its word on one line; no "+ Piece", "+ Picture" or "Hide all" (gpp-1);
-//   * one person: the tap opens the run's first sheet; the run left, the new "An encounter" card is the place page's
+// Someone met at a place (EN5, #643; page 65, frame 65-7 C, approved 2026-12-05; from the Encounter tile's Location,
+// #1678; frame 97-G12, approved 2026-12-21), in a real browser on the layout page's invented wreck: `&carries=1` puts
+// Mother Sedge there (one person to meet). What it checks, in plain words:
+//   * the place's card has no Start encounter (the tile's, #1678), no Knowledge or Rules (behind Region, #1669), no Notes
+//     (#1671), and no "+ Piece", "+ Picture" or "Hide all" (gpp-1);
+//   * one person: Start encounter opens the run's first sheet; the run left, the new "An encounter" card is the place page's
 //     tile and waits behind the "!" (notices-for-the-gm, #1334; F-059, 92-12), reads "At 2. The Wreck." with her
 //     Detail row, and has no Change and no reveal (65-7 C);
 //   * after a run (encounter steps, ES3: es-2; page 78, 78-4, approved 2026-12-09): the card made at a place holds the
 //     results one a line, then Again (plain) and Done (the accent, F-059's tiers) on one row, no Reveal and no Message;
 //   * the cards are read at every width: on a phone the "!" stands in its top row (#1336, 92-P5);
-//   * four: "Who do they meet?" first, each by its name and count, then "All of them" (65-2);
 //   * nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at 1180 × 820, the
 //     PC (1440) and 375, light and dark.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openWreck(page: Page, people: 'carries' | 'details') {
-  await page.goto(`/layout.html?as=gm&placePage=wreck&${people}=1&session=running`);
+async function openWreck(page: Page) {
+  await page.goto('/layout.html?as=gm&placePage=wreck&carries=1&session=running');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
 }
 
-const start = (page: Page) => page.locator('.place-page__card').getByRole('button', { name: 'Start encounter' });
+/** Mother Sedge met from the Encounter tile's Location: the run's first sheet. */
+async function meetSedge(page: Page) {
+  await page.getByRole('button', { name: 'Encounter', exact: true }).click();
+  const pick = page.getByRole('dialog', { name: 'Encounter' });
+  await pick.getByRole('button', { name: 'Location' }).click();
+  await pick.getByRole('checkbox', { name: /^Mother Sedge/ }).click();
+  await pick.getByRole('button', { name: 'Start encounter' }).click();
+  return page.getByRole('dialog', { name: 'Surprise' });
+}
 
 /** The box of an element, rounded. */
 const box = async (page: Page, selector: string) =>
@@ -42,40 +48,13 @@ for (const size of [
     test.describe(`Start encounter at a place (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (#1669; gm-place-page GP3, #1387; gpp-1): Start encounter stands alone after the pieces, straight above
-      // Notes, 44 px or more and not cut, plain, the horn beside its word on one line. No Knowledge, Rules, "+ Piece",
-      // "+ Picture" or "Hide all" on the card.
-      test('the foot row: Start encounter alone above Notes, no + Piece row', async ({ page }) => {
-        await openWreck(page, 'carries');
-        await expect(start(page)).toBeVisible();
-        await expect(start(page)).not.toHaveClass(/button-primary/);
+      // Purpose (#1678; #1669; #1671; gpp-1): with someone to meet, the card has no Start encounter (it is the Encounter
+      // tile's), and no Knowledge, Rules, Notes, "+ Piece", "+ Picture" or "Hide all".
+      test('the card has no Start encounter and no + Piece row', async ({ page }) => {
+        await openWreck(page);
         const card = page.locator('.place-page__card');
-        for (const name of ['+ Piece', '+ Picture', 'Hide all', 'Knowledge', 'Rules']) await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0);
-        await start(page).scrollIntoViewIfNeeded();
-        await page.screenshot({ path: `test-results/layout-screens/gm-scene-place-foot-${size.name}-${scheme}.png` });
-        const foot = await start(page).evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), cut: el.scrollWidth > el.clientWidth + 1 };
-        });
-        expect(foot.height).toBeGreaterThanOrEqual(44);
-        expect(foot.cut).toBe(false);
-        // After the last piece, straight above Notes.
-        const lastPiece = await page.locator('.place-page__card .place-page__piece').last().evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
-        const notes = await box(page, '.place-page__card .place-page__notes');
-        expect(foot.top).toBeGreaterThanOrEqual(lastPiece);
-        expect(notes.top).toBeGreaterThanOrEqual(foot.bottom);
-        expect(notes.top - foot.bottom).toBeLessThan(40);
-        // The horn beside its word, on one line (not over it, as a stacked button has it).
-        const parts = await start(page).evaluate((el) => {
-          const icon = el.querySelector('svg')!.getBoundingClientRect();
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          const text = [...range.getClientRects()].filter((r) => r.width > 0).at(-1)!;
-          return { iconRight: Math.round(icon.right), iconTop: Math.round(icon.top), iconBottom: Math.round(icon.bottom), textLeft: Math.round(text.left), textTop: Math.round(text.top), textBottom: Math.round(text.bottom) };
-        });
-        expect(parts.iconRight).toBeLessThanOrEqual(parts.textLeft);
-        expect(parts.iconTop).toBeLessThan(parts.textBottom);
-        expect(parts.iconBottom).toBeGreaterThan(parts.textTop);
+        await expect(card.locator('.book-rows')).toBeVisible();
+        for (const name of ['Start encounter', '+ Piece', '+ Picture', 'Hide all', 'Knowledge', 'Rules', 'Notes']) await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
@@ -85,9 +64,8 @@ for (const size of [
       // card while open, "At 2. The Wreck." with her Detail row and no Change and no eye (nothing to reveal); on a phone
       // the "!" is in its top row (#1336).
       test('one person: the card and the first sheet', async ({ page }) => {
-        await openWreck(page, 'carries');
-        await start(page).click();
-        const sheet = page.getByRole('dialog', { name: /Encounter, stage 1 of / });
+        await openWreck(page);
+        const sheet = await meetSedge(page);
         await expect(sheet).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/place-encounter-sheet-${size.width}-${scheme}.png` });
         await page.keyboard.press('Escape');
@@ -120,13 +98,12 @@ for (const size of [
       // gives no average; in yards, as a place with no mark and no dungeon Area is explored as Wilderness: SB1). The card
       // waits behind the "!", on a phone in its top row (#1336).
       test('one person: after a run, the results, Again and Done', async ({ page }) => {
-        await openWreck(page, 'carries');
-        await start(page).click();
-        const run = page.getByRole('dialog', { name: /Encounter, stage 1 of / });
+        await openWreck(page);
+        const run = await meetSedge(page);
         await run.getByRole('group', { name: 'Who is surprised?' }).getByRole('button', { name: 'Party' }).click();
-        const distance = page.getByRole('dialog', { name: /Encounter, stage 2 of .*Distance/ });
+        const distance = page.getByRole('dialog', { name: 'Distance' });
         await distance.getByRole('textbox').fill('30');
-        await distance.getByRole('button', { name: 'Next' }).click();
+        await distance.getByRole('button', { name: 'Set distance' }).click();
         await page.getByRole('dialog', { name: /Initiative/ }).getByRole('group', { name: 'Who won?' }).getByRole('button', { name: 'Party' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         // 92-3b after a whole run (review of c6ad5cef, nit 3): the run's end, the "!" on, the card in its tile.
@@ -178,22 +155,6 @@ for (const size of [
         if (size.width !== 1440) {
           await card.screenshot({ path: `test-results/layout-screens/encounter-met-card-after-${size.width}-${scheme}.png` });
         }
-      });
-
-      // Purpose (65-2): with more than one to meet, "Who do they meet?" asks first: one row a piece by its name and
-      // count, then "All of them", each row 44 px.
-      test('two or more: Who do they meet?', async ({ page }) => {
-        await openWreck(page, 'details');
-        await start(page).click();
-        const pick = page.getByRole('dialog', { name: /Who do they meet\?/ });
-        await expect(pick).toBeVisible();
-        await expect(pick.getByRole('button', { name: 'Ferryman ×3' })).toBeVisible();
-        await expect(pick.getByRole('button', { name: 'Mud crab ×4' })).toBeVisible();
-        await expect(pick.getByRole('button', { name: 'All of them' })).toBeVisible();
-        await page.screenshot({ path: `test-results/layout-screens/place-who-do-they-meet-${size.width}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-      });
-    });
+      });    });
   }
 }

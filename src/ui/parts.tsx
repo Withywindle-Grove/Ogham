@@ -173,6 +173,7 @@ export function ButtonRow<T extends string>({
   grid = false,
   tick = false,
   answers = false,
+  joined = false,
   reaction = false,
 }: {
   label: string;
@@ -180,7 +181,7 @@ export function ButtonRow<T extends string>({
    * `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). `icon`: the option's icon
    * from the app's set, at the left of its word (09 `la-1130-icon-left`; training's Alone and With a mentor, #1330).
    */
-  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: SetIconName }[];
+  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: IconName | SetIconName }[];
   value: T | null;
   onChange: (value: T) => void;
   /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
@@ -200,10 +201,11 @@ export function ButtonRow<T extends string>({
    * vertical list**, one answer under another the row's whole width, a long name wrapping (B19). Measured in the row.
    */
   answers?: boolean;
+  /** Variant **joined answers** (with `answers`; the encounter's sheets, #1678; page 97, 97-G14 and 97-G16): the answers one pill, a line between. */
+  joined?: boolean;
   /**
-   * Variant **reaction rows** (with `answers`; the encounter's Actions sheet, EN3b; page 65, 65-6, 65-12 D): always the
-   * vertical list, each answer two lines of words, the row's range at its left, its result in bold and its meaning
-   * under it, each row 52 px or more.
+   * Variant **reaction rows** (with `answers`; the encounter's Reaction sheet, EN3b; page 97, 97-G17, #1678): always the
+   * vertical list, each answer its range at the left, then its result in bold and its meaning on one line of words.
    */
   reaction?: boolean;
 }) {
@@ -216,7 +218,7 @@ export function ButtonRow<T extends string>({
           <button key={o.value} type="button" className="button-secondary" aria-label={[o.range, o.label, o.meaning].filter(Boolean).join(', ')} onClick={() => onChange(o.value)}>
             <span className="button-row__range">{o.range}</span>
             <span className="button-row__words">
-              <span className="button-row__result">{o.label}</span>
+              <span className="button-row__result">{o.label}</span>{' '}
               {o.meaning && <span className="button-row__meaning">{o.meaning}</span>}
             </span>
           </button>
@@ -226,7 +228,7 @@ export function ButtonRow<T extends string>({
   }
   if (answers) {
     return (
-      <div ref={listRef} className={`button-row button-row--answers${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
+      <div ref={listRef} className={`button-row button-row--answers${joined ? ' button-row--joined' : ''}${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
         {options.map((o) => (
           <button key={o.value} type="button" className="button-secondary" onClick={() => onChange(o.value)}>
             {o.label}
@@ -1332,10 +1334,12 @@ export function Toast({
  * The phone's sticky bottom bar for the one primary action (top right on tablet). `phone` keeps the phone look at any
  * width. Variant `stacked` (the stacked foot; page 96, frames 96-1B and 96-P1, approved 2026-12-21): on every width, the
  * pop-up's own sticky foot (`.dialog__actions`), its buttons stacked, full width and one height, in code order (Not now,
- * then the accent). It must be the pop-up's last child, so it stays in view while the rest scrolls (the Give, Move and
- * Drop sheets, `MoveSheet`).
+ * then the accent). It must be the pop-up's last child, so it stays in view while the rest scrolls (the Move and Drop
+ * sheets, `MoveSheet`). Variant `pair` (page 97, 97-G27; #1672): the same foot with its buttons side by side, stacked on
+ * a phone (the Give sheet; one button alone takes the whole width, Treasure here).
  */
-export function ActionBar({ children, phone = false, stacked = false }: { children: ReactNode; phone?: boolean; stacked?: boolean }) {
+export function ActionBar({ children, phone = false, stacked = false, pair = false }: { children: ReactNode; phone?: boolean; stacked?: boolean; pair?: boolean }) {
+  if (pair) return <div className="dialog__actions action-bar--stacked action-bar--pair">{children}</div>;
   if (stacked) return <div className="dialog__actions action-bar--stacked">{children}</div>;
   return <div className={`action-bar${phone ? ' action-bar--phone' : ''}`}>{children}</div>;
 }

@@ -201,6 +201,14 @@ describe('where the pop-up stands', () => {
     expect(at.point).toBe(1100 + 32 - at.left);
   });
 
+  // Purpose (#1671): on a button wider than itself (a place's box of words) its point stands at the pop-up's own middle;
+  // aimed at the button's middle it stood outside the pop-up.
+  it('keeps its point on its own edge over a wide button', () => {
+    const at = tipPlace({ button: box(700, 48, 612, 84), tip: { width: 280, height: 80 }, view: { width: 1180, height: 820 }, margin: 16, gap: 12 });
+    expect(at.left).toBe(48);
+    expect(at.point).toBe(140);
+  });
+
   // Purpose: the live part reads the button's place: a button low on the screen gets the pop-up above it.
   it('the part itself stands above a button low on the screen', () => {
     const button = document.createElement('button');

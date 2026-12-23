@@ -45,11 +45,14 @@ vi.mock('./services.ts', async () => {
 interface Made {
   cleared: Square[];
   unfound: number[];
+  /** What is left out is covered with rock, not dark: the level is shown whole (#1816). */
+  rock: boolean;
 }
 const painter = vi.hoisted((): { paint: (told: unknown) => Promise<Blob | null> } => ({ paint: () => Promise.resolve(null) }));
 vi.mock('../modules/expedition/playersMap.ts', async (original) => ({
   ...(await original<typeof PlayersMap>()),
-  makePlayersCopy: (_picture: Blob, _grid: unknown, cleared: Square[], _fill: string, unfound: ReadonlySet<number>) => painter.paint({ cleared, unfound: [...unfound] }),
+  makePlayersCopy: (_picture: Blob, _grid: unknown, cleared: Square[], _fill: string, unfound: ReadonlySet<number>, rooms: Square[] | null) =>
+    painter.paint({ cleared, unfound: [...unfound], rock: rooms !== null }),
 }));
 
 const registry = createAppRegistry();
@@ -259,6 +262,18 @@ describe('a picture held back is made from the place page (#1910)', () => {
     expect(made).toHaveLength(1);
     expect(sorted(made[0]!.cleared)).toEqual(EXPLORED);
     expect(made[0]!.unfound).toEqual([0]);
+    expect(made[0]!.rock).toBe(false);
+  });
+
+  it('covers what is left out with rock on a level shown whole, as the big map does', async () => {
+    // Purpose (#1816; hard rule 5): the players' read says a found map, so their device draws no dark of its own; a copy
+    // made from the place page with a dark box in it would give the hidden room away.
+    const t = await table({ marked: true, shown: false });
+    const shown = await runCommand(registry, t.db, t.user, revealGrid, { campaignId: t.campaign, gridId: 'grid', label: 'The whole Ground floor', squares: [[6, 0], [7, 0]], whole: true });
+    if (!shown.ok) throw new Error(shown.message);
+    page(t);
+    await waitFor(() => expect(copy().visibility).toBe('users'), { timeout: 4000 });
+    expect(made.map((m) => m.rock)).toEqual([true]);
   });
 
   it('makes an all-dark one for a level the party has no square of', async () => {
@@ -268,7 +283,7 @@ describe('a picture held back is made from the place page (#1910)', () => {
     world.tables.grid_moves[0]!.undone = true;
     page(t);
     await waitFor(() => expect(copy().visibility).toBe('users'), { timeout: 4000 });
-    expect(made).toEqual([{ cleared: [], unfound: [0] }]);
+    expect(made).toEqual([{ cleared: [], unfound: [0], rock: false }]);
   });
 });
 

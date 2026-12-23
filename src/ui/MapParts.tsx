@@ -10,11 +10,12 @@
 // players' locate). Its edge changes tone under the pointer and when pressed; a tap on the picture opens it whole, a
 // drag moves it (a tap is a touch that lifts within about 10 px and half a second, dp-1).
 //
-// The pop-up (mc-43, mc-43a): opens fitted; zoom and drag; Fit to return, marked when fitted; the figure at the left
-// of the two magnifiers; the mouse wheel zooms about the pointer, + and − zoom, the arrows move, 0 is Fit. While the
+// The pop-up (mc-43, mc-43a; redrawn by scene-build SB5, #1676: page 97, 97-G38, 97-H8, no title since #1745): opens
+// fitted; zoom and drag; Fit to return, marked when fitted, its tools over the picture's foot; the figure at the left of
+// the two magnifiers; the mouse wheel zooms about the pointer, + and − zoom, the arrows move, 0 is Fit. While the
 // picture is on its way, a still block; when it fails, one plain sentence and Try again. No tools under either.
-// The GM's key (FX3-6, fx3-6; 77-C1): given one, the numbered places as words at the right of the picture (under it
-// on a phone, scrolling with it); the players' opener gives none.
+// The GM's key (FX3-6, fx3-6): given one, the numbered places as words at the right of the picture (under it on a
+// phone), the party's row marked; the players' opener gives none.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   clampView,
@@ -40,6 +41,7 @@ import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
 import { InfoButton, WarningLine } from './parts.tsx';
 import { InfoWords } from './InfoWords.tsx';
+import { PlaceRow, PlaceRows } from './PlaceRows.tsx';
 import './MapParts.css';
 
 /** Behind the ⓘ on a picked file with no grid (frame 82-7's line; #1133 C-58, Francis 2026-12-19). */
@@ -476,17 +478,16 @@ function MapTools({ title, tools }: { title?: string; tools: ReactNode }) {
 }
 
 /**
- * The map pop-up (mc-43, mc-43a; mockup december/01 frames 2 to 6 and M3 to M6): the picture whole in the Picture
- * variant of the pop-up, fitted first; `place` over the title "The map"; `headTools` beside the ✕ (the GM's eye); in
- * the foot `say` at the left, then the figure, zoom out, zoom in and Fit. The wheel and the keys work while it's open.
- * `mapKey` (the GM's, FX3-6): the Key beside the picture, words only; none, or an empty one, draws no Key.
+ * The map pop-up (page 97, 97-G38, 97-H8): the picture whole in the Picture variant of the pop-up, fitted first, with no
+ * title (#1745): `place` is in its spoken name; `headTools` beside the ✕ (the GM's eye); over the picture's foot the
+ * figure, zoom out, zoom in and Fit. The wheel and the keys work while it's open. On a phone it is a sheet.
+ * `mapKey` (the GM's, FX3-6): the key's rows beside the picture, words only; none, or an empty one, draws no key.
  * `preview` shows it in place (the gallery).
  */
 export function MapPopup({
   source,
   place,
   headTools,
-  say,
   mapKey,
   onClose,
   onRetry,
@@ -494,11 +495,9 @@ export function MapPopup({
   preview = false,
 }: {
   source: MapSource;
-  /** Whose map: the place's name, over the title. */
+  /** Whose map: the place's name, for a screen reader. */
   place: string;
   headTools?: ReactNode;
-  /** A quiet line at the foot's left (the eye's warning that the key is shared too). */
-  say?: string;
   /** The GM's key (FX3-6): the numbered places, in the order to show them. The players' map passes none. */
   mapKey?: readonly MapKeyRow[];
   onClose: () => void;
@@ -518,8 +517,8 @@ export function MapPopup({
   useMapKeys(latest, !preview && shown === 'ready');
 
   return (
-    <Dialog label="The map" over={place} picture preview={preview} onClose={onClose} headAction={headTools}>
-      <div className={`map-popup__body${keyed ? ' map-popup__body--keyed' : ''}`}>
+    <Dialog label="The map" over={place} firstRow={null} picture preview={preview} onClose={onClose} headAction={headTools}>
+      <div className={`map-popup__body map-popup__body--whole${keyed ? ' map-popup__body--keyed' : ''}`}>
         <div className="map-popup__stage">
           {shown === 'failed' ? (
             <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
@@ -527,17 +526,25 @@ export function MapPopup({
             <>
               <MapPicture source={source} map={map} load={shown} setLoad={setLoad} wheel attempt={attempt} />
               {shown === 'loading' && <MapWait load="loading" onRetry={retry} failedNote={failedNote} />}
+              {shown === 'ready' && (
+                <div className="map-popup__over">
+                  <MapZoom map={map} />
+                </div>
+              )}
             </>
           )}
         </div>
-        {keyed && <MapKey rows={mapKey} />}
+        {keyed && (
+          // Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable).
+          <section className="map-key" aria-label="Key" tabIndex={0}>
+            <PlaceRows>
+              {mapKey.map((row, at) => (
+                <PlaceRow key={`${row.number}:${at}`} {...row} />
+              ))}
+            </PlaceRows>
+          </section>
+        )}
       </div>
-      {shown === 'ready' && (
-        <div className="map-popup__foot">
-          <span className="map-popup__say">{say}</span>
-          <MapZoom map={map} />
-        </div>
-      )}
     </Dialog>
   );
 }
@@ -584,14 +591,13 @@ export function useMapKeys(latest: { readonly current: ReturnType<typeof useMapV
 }
 
 /**
- * The map's key (FX3-6, fx3-6; frame 77-C1): "Key", then one row a place, its number and the app's full stop, then its
+ * The big map's key (FX3-6, fx3-6; frame 77-C1), until #1792 redraws that map: "Key", then one row a place, its number and the app's full stop, then its
  * name. Words only: nothing in it is tapped. It takes the keyboard's focus to scroll; the arrows then leave the map be.
  */
 export function MapKey({ rows }: { rows: readonly MapKeyRow[] }) {
   const heading = useId();
   return (
-    // Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable): beside the map it scrolls
-    // itself; on a phone the pop-up's body scrolls with it.
+    // Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable).
     <section className="map-key" aria-labelledby={heading} tabIndex={0}>
       <h3 id={heading} className="map-key__heading">
         Key

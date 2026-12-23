@@ -142,6 +142,10 @@ export const SKIP_TABLES = [
   'level_ups',
   // A turn's Player Actions: chosen afresh each turn, and the closed ones are history (#1079).
   'turn_actions',
+  // M14 of the Scene build (#1911): who a place's rule caught; history, as the log is: what it did is on the copied characters.
+  'rule_hits',
+  // #1668: which row of the book a trap's answer is about; history, as the answers are.
+  'trap_answer_rows',
   // M7 of the Scene build (#1658): each player's own marks and Notes, one of a kind for each player. The copy folds every
   // player into one account, so theirs would meet; and a mark names its send by an id the copy changes.
   'player_marks',
@@ -152,6 +156,8 @@ export const SKIP_TABLES = [
   // then read each player's ballot; and a vote without its ballots says nothing.
   'scene_votes',
   'scene_ballots',
+  // M9 (#1666): the GM's timer, which runs for one table at one moment; the copy starts with the lengths of a new campaign.
+  'campaign_timers',
   // M8 part 2 of the Scene build (#1661): suggestions, which end at the party's next move. The copy folds every player
   // into one account, which may have one at a time and would read every player's.
   'scene_suggestions',

@@ -4,7 +4,7 @@
 //     every tool in the row 44 px high (one height in a row, p2p-16; page 23, frame LA1);
 //   * a tap on the picture opens the pop-up fitted, the whole picture inside its frame, Fit marked;
 //   * the figure sits to the left of the two magnifiers; zoom in enlarges the picture past its frame, Fit returns;
-//   * on a phone the pop-up is the whole screen;
+//   * on a phone the pop-up is the screen's whole width (a sheet since #1676);
 //   * the loading and failed frames show their words and no tools;
 //   * the map wanted (5m-2; `wanted`, `sending`, `long`): one row, its title and file, + Map a 44 px target;
 //   * nothing scrolls sideways and axe finds no serious problem, in light and dark.
