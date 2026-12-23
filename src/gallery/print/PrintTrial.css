@@ -1,0 +1,19 @@
+/* The print trial (gallery-print.html): a page for one test, on the app's tokens. */
+.print-trial {
+  max-width: 45rem;
+  margin: 0 auto;
+  padding: calc(var(--space-5) + env(safe-area-inset-top)) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+}
+
+.print-trial__pages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+
+.print-trial__pages img {
+  width: 100%;
+  height: auto;
+  border: var(--line-control) solid var(--control);
+}
