@@ -78,6 +78,22 @@ describe('the rule reader (97-G69)', () => {
     expect(screen.getByRole('dialog').scrollTop).toBe(0);
   });
 
+  // Purpose (#1947): a rule whose table the pack names beside its words (`tableId`) shows that table whole under them,
+  // whether the words are plain or in blocks, before the book's source line; once, where the words draw it themselves;
+  // and a table this reader does not have adds nothing.
+  it.fails('shows the table a rule names, under its words', () => {
+    const reeds = { id: 'reeds', name: 'Reeds', die: 'd4', rows: [{ min: 1, max: 3, result: 'Wet' }, { min: 4, max: 4, result: 'Dry' }] };
+    const entries = [
+      { heading: 'Plain', text: 'Roll for reeds.', tableId: 'reeds' },
+      { heading: 'Blocks', text: { blocks: [{ p: 'Roll again.' }, { source: 'p. 13' }] }, tableId: ' reeds ' },
+      { heading: 'Drawn', text: { blocks: [{ box: [{ tableRef: 'reeds' }] }, { p: 'After it.' }] }, tableId: 'reeds' },
+      { heading: 'Lost', text: 'No such thing.', tableId: 'gone' },
+    ];
+    open({ setting: settingOf({ ...FEN, tables: [reeds], gmReference: [{ id: 'reed-rule', title: 'Reeds underfoot', part: 'dark', entries }] }) });
+    const table = 'Reedsd41–3Wet4Dry';
+    expect(page()).toBe(`PlainRoll for reeds.${table}BlocksRoll again.${table}p. 13Drawn${table}After it.LostNo such thing.Fen Rules, Below ground`);
+  });
+
   // Purpose (hard rule 5): a player's reader (#1691) has no sign of a part the pack keeps for the GM.
   it('keeps a GM’s part from a player', () => {
     open({ gm: false });
