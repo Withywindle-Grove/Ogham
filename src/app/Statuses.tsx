@@ -364,6 +364,7 @@ export function CharacterStatuses({
   onChanged,
   list = false,
   head = false,
+  all = false,
   extra,
   onOpenLog,
   hp,
@@ -380,6 +381,8 @@ export function CharacterStatuses({
    * status. The GM sees the true time and the + here, in the view as the player too (an exception to pg32-3).
    */
   head?: boolean;
+  /** With `head`, every status as a ring and no "+N" (another character's summary, 97-P18; #1692). */
+  all?: boolean;
   /** A ring drawn before the statuses in the head (the derived casting status). */
   extra?: ReactNode;
   /** The sheet's log line opens the log (the Player screen's Log); without it the line has no chevron. */
@@ -583,7 +586,7 @@ export function CharacterStatuses({
     const leading = (down ? 1 : 0) + (extra ? 1 : 0);
     const count = others.length + leading;
     if (count === 0 && !mayAdd) return null;
-    const shown = Math.min(count, HEAD_RINGS);
+    const shown = all ? count : Math.min(count, HEAD_RINGS);
     return (
       <div className="char-statuses char-statuses--head">
         <StatusRingRow>

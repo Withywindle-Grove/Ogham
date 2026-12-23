@@ -265,7 +265,7 @@ describe("the players' turn and weather tiles (82-13 C)", () => {
 
   // Purpose: the weather tile shows today's weather icon before its name, else the built cloud.
   it('the weather tile shows the weather icon, else the cloud', () => {
-    const top = (icon?: 'clear') => <PlayersTopTiles db={db()} user={sam()} campaignId={campaign} people={[]} caller={null} gm={false} view={view(icon)} onChanged={() => undefined} />;
+    const top = (icon?: 'clear') => <PlayersTopTiles db={db()} user={sam()} campaignId={campaign} people={[]} caller={null} gm={false} view={view(icon)} notesOf="own" onChanged={() => undefined} />;
     const iconOf = () => screen.getByRole('button', { name: 'Weather: Drizzle.' }).querySelector('.raised-tile__icon')!;
     const { unmount } = render(top('clear'));
     expect(iconOf().querySelector('circle')).not.toBeNull();
