@@ -10,7 +10,10 @@
 //   In a setting that shows charges, a flask's count not set yet (#1995): the holder can't roll it and is told no dice; the
 //     GM's sheet and the prompt on handing out ask for it from the GM's copy, and keep it for the GM; the true name then
 //     shows it to the holder.
-//   With its entry gone, the GM rolls from the charges the line keeps for the GM.
+//   With its entry gone, the GM rolls from the charges the line keeps for the GM; so too with an entry that has no charges
+//     any more, and the true name brings them to the line.
+//   A GM's recharge of a flask whose holder sees the count (left from before the fix) adds to that count; its roll is the
+//     GM's alone, and neither the line nor its log says the dice.
 //   A pack's own empty charges block, on an identified item, still takes its category's dice.
 //   The GM's own screens read the GM's copy's unit on that flask (#197's review P3; piece C): the eye row "Its doses",
 //   the GM's line "…, 2 doses left.", and the roll prompts "Doses".
@@ -182,6 +185,32 @@ describe('a count not set yet on an unidentified item is the GM’s (#1995)', ()
     const user = await outsideAsGm();
     await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
     expect(await screen.findByText('Charges (2d7): enter the roll')).toBeTruthy();
+  });
+
+  it('with no charges on the entry any more, the GM rolls from those the line keeps, and the true name brings them', async () => {
+    const { id, name, category, appearsAs } = FLASK;
+    Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-salt-sleep')!, { data: { id, name, category, appearsAs } });
+    flaskLine({ charges_left: null, charges_used: 0 });
+    world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: null, spent: false, charges: { initial: '2d7' } });
+    const user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
+    expect(await screen.findByText('Charges (2d7): enter the roll')).toBeTruthy();
+    cleanup();
+    await tell('name');
+    expect(world.tables.inventory_lines[0]).toMatchObject({ item_data: { charges: { initial: '2d7' } } });
+  });
+
+  it('a recharge where its holder sees the count adds to that count, and keeps the dice the GM’s', async () => {
+    flaskLine();
+    world.tables.campaigns.find((c) => c.id === campaign)!.settings = { rechargeableItems: true };
+    const user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
+    await user.click(await screen.findByRole('button', { name: /^Recharge/ }));
+    await user.type(await screen.findByLabelText('Dice or a number'), '2d7');
+    await user.type(await screen.findByLabelText('Recharge (2d7): enter the roll'), '6{Enter}');
+    await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_left: 8, last_roll: null }));
+    expect(world.tables.rolls).toMatchObject([{ expression: '2d7', result: 6, gm_only: true }]);
+    expect(JSON.stringify(world.tables.events)).not.toContain('2d7');
   });
 
   it('the prompt on handing out rolls the GM’s copy’s dice, for the GM alone', async () => {

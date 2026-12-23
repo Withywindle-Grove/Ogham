@@ -8,7 +8,8 @@ import { setCharges } from '../../modules/inventory/charges.ts';
 import { addItem, loadInventory, tellItem, untellItem, type CarrierRef } from '../../modules/inventory/inventory.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
-import { SECRETS, TURNING_EEL_RING, inventedPack } from './inventedPack.ts';
+import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
+import { INVENTED_PACK, SECRETS, TURNING_EEL_RING, inventedPack } from './inventedPack.ts';
 import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
@@ -18,11 +19,12 @@ const mirrors = {
 
 const PLAYERS: Who[] = ['playerA', 'playerB'];
 
-/** A campaign using the invented pack, and the GM's add of the ring with charges to Player A's character. */
-async function added(ctx: ScenarioContext) {
+/** A campaign using the invented pack (over `below`, when given), and the GM's add of the ring with charges to Player A's character. */
+async function added(ctx: ScenarioContext, pack: ReadPack = inventedPack(), below: ReadPack | null = null) {
   const campaign = await ctx.build.campaign();
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
-  const packId = await ctx.as('gm', importPack, { pack: inventedPack() });
+  if (below) await ctx.as('gm', attachPack, { campaignId: campaign.id, packId: await ctx.as('gm', importPack, { pack: below }) });
+  const packId = await ctx.as('gm', importPack, { pack });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
   const [entry] = await ctx.stored('library_entries', { pack_id: packId, pack_entry_id: TURNING_EEL_RING.id });
   if (!entry) throw new Error(`No entry ${TURNING_EEL_RING.id} in the invented pack (${ctx.side})`);
@@ -34,6 +36,41 @@ async function added(ctx: ScenarioContext) {
     howGot: 'found',
   });
   return { campaignId: campaign.id, line: { id: line.id, carrier } };
+}
+
+/** What makes the setting hide charges, or leaves it in doubt: each beside a rules set that shows them. */
+const HIDES: Record<string, { rules?: Record<string, unknown>; more?: Record<string, unknown> }> = {
+  "the set's own optional rule": { rules: { byOption: { 'secret-counts=on': { magicItems: { charges: { hidden: true } } } } } },
+  'an option the database cannot tell of, on the set, over one that hides them': {
+    rules: { option: 'deep-counts=on' },
+    more: { options: [{ id: 'deep-counts', name: 'Deep counts', default: 'on', requires: { 'secret-counts': 'on' }, choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] }] },
+  },
+  'a patch on the field': {
+    more: { patches: [{ id: 'counts-kept', name: 'Counts kept', byOption: 'secret-counts=on', match: { kind: 'rulesSet' }, change: { 'magicItems.charges.hidden': true } }] },
+  },
+};
+
+/** The invented pack in a setting that shows charges, "Secret counts" on or off, and `more` that hides them or may. */
+function countsPack(choice: 'on' | 'off', { rules = {}, more = {} }: (typeof HIDES)[string]): ReadPack {
+  const [set] = INVENTED_PACK.rulesSets;
+  const option = { id: 'secret-counts', name: 'Secret counts', default: choice, choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] };
+  const read = readPackJson(
+    JSON.stringify({
+      ...INVENTED_PACK,
+      ...more,
+      rulesSets: [{ ...set, magicItems: { charges: { hidden: false } }, ...rules }],
+      options: [option, ...((more.options as unknown[] | undefined) ?? [])],
+    }),
+  );
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
+/** A pack of one rules set that hides charges, below the invented pack. */
+function hidingPack(): ReadPack {
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Quiet counts' }, rulesSets: [{ id: 'quiet-counts', name: 'Quiet counts', magicItems: { charges: { hidden: true } } }] }));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
 }
 
 /** The line's charges as this person's device reads them. */
@@ -80,6 +117,23 @@ export const scenarios: Scenario[] = [
       expect(stored!.last_roll, `the roll's words are off the line (${ctx.side})`).toBeNull();
       const [kept] = await ctx.stored('inventory_line_secrets', { id: line.id });
       expect({ total: kept?.charges_total, roll: kept?.last_roll }, `the GM keeps the count (${ctx.side})`).toEqual({ total: 9, roll: '7d9+2 → 9' });
+    },
+  },
+  {
+    says: "an item's true name never tells the GM's count where an optional rule, a patch or a doubt may hide charges; with that rule off it does",
+    mirrors: { ...mirrors, rule: 'private.charges_hidden_for (supabase/migrations/20261226000000_fix_1994_rules_set_option_off.sql)', test: 'supabase/tests/fix-1994-rules-set-option-off.test.ts' },
+    async run(ctx) {
+      const told = async (pack: ReadPack, below: ReadPack | null) => {
+        const { campaignId, line } = await added(ctx, pack, below);
+        await ctx.as('gm', setCharges, { line, value: 5, hidden: true });
+        await ctx.as('gm', tellItem, { line, fact: 'name' });
+        return chargesRead(ctx, 'playerA', campaignId, line.id);
+      };
+      for (const [what, more] of Object.entries(HIDES)) {
+        const below = more.rules?.option ? hidingPack() : null;
+        expect(await told(countsPack('on', more), below), `${what} (${ctx.side})`).toEqual({ block: TURNING_EEL_RING.charges, hidden: true, left: null });
+        if (!below) expect(await told(countsPack('off', more), null), `${what}, off (${ctx.side})`).toEqual({ block: TURNING_EEL_RING.charges, hidden: false, left: 5 });
+      }
     },
   },
   {

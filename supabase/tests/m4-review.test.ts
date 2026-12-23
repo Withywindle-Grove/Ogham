@@ -205,6 +205,9 @@ describe('the triggers on inventory lines', () => {
       { name: 'check_face', timing: 'before' },
       { name: 'check_inventory_line', timing: 'before' },
       { name: 'copy_item_details', timing: 'before' },
+      // #1995: the Undo of a tell from before it takes the item's own charges off the line again; before refuse_rolled_untell,
+      // which reads the block it leaves empty.
+      { name: 'empty_undone_charges', timing: 'before' },
       { name: 'guard_charges', timing: 'before' },
       { name: 'guard_lines_from_players', timing: 'before' },
       // #1995: an unidentified item's count is the GM's; after copy_item_details (which makes the face) and guard_charges

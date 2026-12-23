@@ -7,7 +7,8 @@
 --   A new trigger, hide_face_charges, on public.inventory_lines (before insert): the count of such a line is the GM's from
 --     its making, in every setting, so its holder reads "Charges: ?" and can use one (dg-7), and the GM is asked for the
 --     count. A second one, refuse_rolled_untell (before update): the Undo of a tell waits for the Undo of a count
---     rolled since, which would else stay on the line.
+--     rolled since, which would else stay on the line. A third, empty_undone_charges (before update): the Undo of a tell
+--     from before this migration leaves the block empty.
 --   Replaces public.tell_item: a tell of the charges, or of the true name, lays the entry's `charges` back on the line.
 --     Where the setting shows charges to their holder, the true name tells the count too, set or not.
 --   Replaces public.untell_item: the entry's `charges` come off again once neither fact is told, and where the setting
@@ -18,13 +19,14 @@
 --   Replaces private.patch_touches_face and private.patch_told_in: a patch on such an item's `charges` is the GM's until
 --     they are told.
 --   Adds inventory_line_secrets.charges (jsonb, may be empty): the GM-only home of the `charges` of an unidentified line
---     whose setting rules entry is gone, as `value` has one (pp-21). A new trigger, keep_face_charges, on
---     public.library_entries (before delete) copies them there when an entry goes.
+--     whose setting rules entry is gone, as `value` has one (pp-21), or changed before this ran. Two new triggers, keep_face_charges
+--     (before delete) and keep_changed_charges (before update), on public.library_entries copy them there when an entry
+--     goes or loses its charges.
 --   Cleans lines and log lines made before this, as pp-21 did for the value: the copy of an unidentified line whose
 --     charges are not told keeps `charges` as an empty block, and so does each log line's snapshot of such a line. The
 --     words of a roll of its charges ("2d7 → 5", the item's own dice) go the same way: off the line to its GM-only part,
---     off its log lines, and the roll itself becomes the GM's. Where the line's entry is gone, its `charges` are first
---     copied to the line's GM-only part. A count not set yet becomes the GM's to set. Done quietly: no new log line, no
+--     off its log lines, and the roll itself becomes the GM's. Where the line's entry is gone, or holds other charges or none by
+--     now, the line's own are first copied to its GM-only part. A count not set yet becomes the GM's to set. Done quietly: no new log line, no
 --     version moved.
 --   The stored log lines of a homebrew patch players may not read, a patch on such charges now among them, become the
 --     GM's (public.events.audience only), as in 20261222121000_fix_1584_log_follows_mask.sql.
@@ -93,9 +95,41 @@ end;
 $$;
 revoke execute on function private.refuse_rolled_untell() from public, anon, authenticated;
 create trigger refuse_rolled_untell before update on public.inventory_lines
-  for each row when (not new.identified and new.item_data -> 'charges' = '{}'::jsonb and new.charges_hidden and not old.charges_hidden
-    and (new.charges_left is not null or new.last_roll is not null))
+  for each row when (not new.identified and new.item_data -> 'charges' = '{}'::jsonb
+    and (new.charges_left is not null or new.last_roll is not null)
+    and ((new.charges_hidden and not old.charges_hidden)
+      -- A tell made before this migration left the count as it was: its Undo is known by the name it takes off. Only a
+      -- roll's words stop it, as the count itself was shown before that tell too.
+      or (old.identified and new.last_roll is not null and not ('charges' = any (new.revealed_fields))
+        and nullif(current_setting('grimoire.reverting', true), '') is not null)))
   execute function private.refuse_rolled_untell();
+
+-- The Undo of a tell made before this migration may put back the name alone, as its log line held no more: the block is
+-- then emptied here, and kept for the GM where the entry has none to give back. Before refuse_rolled_untell, by its name.
+create function private.empty_undone_charges() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (
+    select 1 from public.library_entries e
+    where e.kind = 'item' and e.pack_id = new.source_pack_id and e.pack_entry_id = new.source_entry_id
+      and jsonb_typeof(private.entry_whole(e.id) -> 'charges') = 'object'
+  ) then
+    perform set_config('grimoire.secret_quiet', 'on', true);
+    insert into public.inventory_line_secrets as s (id, campaign_id, charges) values (new.id, new.campaign_id, new.item_data -> 'charges')
+      on conflict (id) do update set charges = coalesce(s.charges, excluded.charges);
+    perform set_config('grimoire.secret_quiet', '', true);
+  end if;
+  new.item_data := jsonb_set(new.item_data, '{charges}', '{}'::jsonb);
+  new.charges_hidden := new.charges_hidden or new.charges_left is null;
+  return new;
+end;
+$$;
+revoke execute on function private.empty_undone_charges() from public, anon, authenticated;
+create trigger empty_undone_charges before update on public.inventory_lines
+  for each row when (old.identified and not new.identified and not ('charges' = any (new.revealed_fields))
+    and jsonb_typeof(new.item_data -> 'charges') = 'object' and new.item_data -> 'charges' <> '{}'::jsonb
+    and nullif(current_setting('grimoire.reverting', true), '') is not null)
+  execute function private.empty_undone_charges();
 
 -- 2. A tell of the charges, or of the true name, brings them back ----------------------------------------------------------
 
@@ -233,12 +267,6 @@ begin
     end if;
     charges_shown := true;
     left_now := case when total is not null then greatest(total - l.charges_used, 0) end;
-    -- An entry that is gone: the line's own charges, kept for the GM, come back.
-    if whole is null then
-      select jsonb_build_object('charges', s.charges) into part
-      from public.inventory_line_secrets s where s.id = l.id and jsonb_typeof(s.charges) = 'object';
-      data := data || coalesce(part, '{}'::jsonb);
-    end if;
   end if;
   -- #1995 (dg-7 before it): a tell of the charges, or of the true name, brings the entry's `charges` back whole. Where
   -- the pack keeps them the GM's (`gmOnly`), a tell of the charges brings the count's unit alone, and the name nothing.
@@ -254,6 +282,11 @@ begin
           (case when jsonb_typeof(data -> 'charges') = 'object' then data -> 'charges' else '{}'::jsonb end) || part);
       end if;
     end if;
+  elsif 'charges' = any (told) or 'name' = any (told) then
+    -- An entry that is gone, or has no charges any more: the line's own, kept for the GM, come back.
+    select jsonb_build_object('charges', s.charges) into part
+    from public.inventory_line_secrets s where s.id = l.id and jsonb_typeof(s.charges) = 'object';
+    data := data || coalesce(part, '{}'::jsonb);
   end if;
   new_revealed := l.revealed_fields || array(select t from unnest(told) t where not (t = any (l.revealed_fields)));
   -- A visible field that carries a fact in words (Bonus, Curse…) comes back with its fact (review of #40, finding 4).
@@ -340,6 +373,7 @@ declare
   label text;
   charges_back boolean := false;
   charges_off boolean := false;
+  own_charges jsonb;
   total integer;
   remaining text[];
   powers_left boolean;
@@ -446,10 +480,17 @@ begin
     and not ('charges' = any (new_revealed) or 'name' = any (new_revealed)) then
     data := private.untold_value(data, base, array['charges']);
     charges_off := not new_identified;
+    -- An entry that has no charges any more: the line still says that its item has some (`charges` of the GM's kept copy).
+    -- The line's own are then the only ones there are: kept for the GM too, for a later tell.
+    if charges_off and jsonb_typeof(whole -> 'charges') is distinct from 'object' then
+      data := data || '{"charges": {}}'::jsonb;
+      own_charges := nullif(l.item_data -> 'charges', '{}'::jsonb);
+    end if;
     charges_back := charges_back or (charges_off and l.charges_left is null);
   end if;
   -- A count only the line held (its holder rolled it) is kept for the GM, and the roll's words with it.
-  if (charges_back and total is null and l.charges_left is not null) or (charges_off and l.last_roll is not null) then
+  if (charges_back and total is null and l.charges_left is not null) or (charges_off and l.last_roll is not null)
+    or own_charges is not null then
     -- The empty row is made without a log line, so this change can be undone (a made row can't be); the kept values are a
     -- change of it, logged for the GM, and an Undo takes them off again.
     perform set_config('grimoire.secret_quiet', 'on', true);
@@ -457,7 +498,8 @@ begin
     perform set_config('grimoire.secret_quiet', '', true);
     update public.inventory_line_secrets s set
       charges_total = case when charges_back then coalesce(s.charges_total, l.charges_left) else s.charges_total end,
-      last_roll = case when charges_off then coalesce(l.last_roll, s.last_roll) else s.last_roll end
+      last_roll = case when charges_off then coalesce(l.last_roll, s.last_roll) else s.last_roll end,
+      charges = coalesce(s.charges, own_charges)
     where s.id = l.id;
   end if;
   if charges_off and l.last_roll is not null then
@@ -566,9 +608,9 @@ grant execute on function private.patch_told_in(uuid, uuid, text, jsonb, jsonb) 
 
 alter table public.inventory_line_secrets add column charges jsonb;
 
--- When an entry goes (its pack, or a homebrew item, deleted), the unidentified lines made from it keep its charges for
--- the GM alone. Never for a line or a campaign on its way out in the same step, nor for a retired campaign (nothing of it
--- changes any more).
+-- When an entry goes (its pack, or a homebrew item, deleted), or a change of it takes its charges away, the unidentified
+-- lines made from it keep its charges for the GM alone. Never for a line or a campaign on its way out in the same step,
+-- nor for a retired campaign (nothing of it changes any more).
 create function private.keep_face_charges() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -581,12 +623,16 @@ begin
     and not l.identified and not ('charges' = any (l.revealed_fields)) and l.item_data -> 'charges' = '{}'::jsonb
     and jsonb_typeof(w.data -> 'charges') = 'object' and w.data -> 'charges' <> '{}'::jsonb
   on conflict (id) do update set charges = excluded.charges;
-  return old;
+  return case when tg_op = 'DELETE' then old else new end;
 end;
 $$;
 revoke execute on function private.keep_face_charges() from public, anon, authenticated;
 create trigger keep_face_charges before delete on public.library_entries
   for each row when (old.kind = 'item') execute function private.keep_face_charges();
+-- Before split_hidden_fields, by its name: the change still holds the parts the pack keeps the GM's.
+create trigger keep_changed_charges before update of data on public.library_entries
+  for each row when (old.kind = 'item' and new.data is distinct from old.data and jsonb_typeof(new.data -> 'charges') is distinct from 'object')
+  execute function private.keep_face_charges();
 
 -- 6. Lines and log lines made before this ----------------------------------------------------------------------------------
 -- supabase/tests/fix-1995-face-charges.test.ts replays the block from the next line to "The clean-up ends".
@@ -602,7 +648,8 @@ begin
   alter table public.inventory_lines disable trigger user;
   alter table public.inventory_line_secrets disable trigger user;
   alter table public.rolls disable trigger user;
-  -- An unidentified line whose entry is gone keeps its charges for the GM alone.
+  -- An unidentified line whose entry is gone, or holds other charges or none by now, keeps its own for the GM alone (a
+  -- line never held the entry's `unit` and `units`, so they don't count as a difference).
   insert into public.inventory_line_secrets as s (id, campaign_id, charges)
   select l.id, l.campaign_id, l.item_data -> 'charges'
   from public.inventory_lines l
@@ -611,7 +658,9 @@ begin
     and not exists (
       select 1 from public.library_entries e
       join public.campaign_packs cp on cp.pack_id = e.pack_id and cp.campaign_id = l.campaign_id
-      where e.kind = 'item' and e.pack_id = l.source_pack_id and e.pack_entry_id = l.source_entry_id)
+      cross join lateral (select private.entry_whole(e.id) -> 'charges' as charges offset 0) w
+      where e.kind = 'item' and e.pack_id = l.source_pack_id and e.pack_entry_id = l.source_entry_id
+        and case when jsonb_typeof(w.charges) = 'object' then w.charges - 'unit' - 'units' = (l.item_data -> 'charges') - 'unit' - 'units' else false end)
   on conflict (id) do update set charges = excluded.charges where s.charges is null;
   -- The words of a roll of its charges ("2d7 → 5") hold the item's dice: the GM keeps them.
   insert into public.inventory_line_secrets as s (id, campaign_id, last_roll)

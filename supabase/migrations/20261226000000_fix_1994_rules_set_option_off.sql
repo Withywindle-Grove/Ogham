@@ -13,7 +13,10 @@
 --   private.unidentified_categories is not here: the audit's ticket for row 70 replaces it.
 -- A real setting's rules set is large (over 1 MB), and each look into the stored one unpacks it whole. So each reader
 -- unpacks it once (`offset 0` keeps that step apart), and the new look at its option costs nothing on top.
--- One new function, for the database's own use. Replaces eight bodies: same signatures, volatility, security settings and
+--   The hidden charges: the database read neither a set's own optional rules (`byOption`) nor a patch on it, so it could
+-- call a count shown that the setting hides, and a tell of an item's name brings the count where charges are shown
+-- (#1995). It reads both now, and in doubt the count stays hidden.
+-- Three new functions, for the database's own use. Replaces eight bodies: same signatures, volatility, security settings and
 -- grants. No table, column, policy or grant changes; drops, renames and deletes nothing, and writes no stored row. A load
 -- word kept from before is worked out again at the next change to what the character carries, or to the campaign's
 -- setting rules, as ever.
@@ -82,23 +85,116 @@ language sql stable security definer set search_path = '' as $$
   where jsonb_typeof(s.section) = 'object';
 $$;
 
+-- Whether a spec leaves the database in doubt though private.option_spec_on calls it off: it names an option no pack holds
+-- while a pack still stores a choice for it, which the app counts.
+create function private.option_spec_stray(campaign uuid, spec text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+    from regexp_split_to_table(coalesce(option_spec_stray.spec, ''), ',') piece
+    cross join lateral (select private.stock_trim(substring(piece from '^[^=:]*')) as option) named
+    join public.campaign_packs cp on cp.campaign_id = option_spec_stray.campaign and cp.option_choices ? named.option
+    where not exists (
+      select 1 from public.library_entries o join public.campaign_packs its on its.pack_id = o.pack_id and its.campaign_id = option_spec_stray.campaign
+      where o.kind = 'option' and o.pack_entry_id = named.option)
+  );
+$$;
+revoke execute on function private.option_spec_stray(uuid, text) from public, anon, authenticated;
+
+-- What one rules set says of hiding charges (its `magicItems.charges.hidden`, with its optional rules read): null when it
+-- says nothing. A `byOption` that names it may stand on the set, on `magicItems`, on `charges` or on `hidden` itself. Where
+-- the database can't tell what those make of it (an option it can't tell, two that both count, a form it doesn't read),
+-- the set hides charges if it says so anywhere: a count is shown only when it surely is (hard rule 5).
+create function private.set_hides_charges(campaign uuid, data jsonb) returns boolean
+language sql stable security definer set search_path = '' as $$
+  with said as (
+    select null::text as spec, b.word, false as unread
+    from (select set_hides_charges.data #> '{magicItems,charges,hidden}' as word) b
+    union all
+    -- An override is unread when it isn't a plain yes or no there: it takes a part away, or has a `byOption` of its own.
+    select o.key, o.value #> f.path,
+      coalesce(jsonb_typeof(o.value #> f.path), 'boolean') <> 'boolean'
+        or jsonb_path_exists(o.value #> f.path[1:1], '$.**.byOption')
+        or exists (
+          select 1 from generate_series(0, cardinality(f.path) - 1) i
+          where coalesce(jsonb_typeof(o.value #> f.path[1:i]), 'object') <> 'object')
+    from (values
+      ('{byOption}'::text[], '{magicItems,charges,hidden}'::text[]),
+      ('{magicItems,byOption}', '{charges,hidden}'),
+      ('{magicItems,charges,byOption}', '{hidden}'),
+      ('{magicItems,charges,hidden,byOption}', '{}')) f(at, path)
+    cross join lateral jsonb_each(case when jsonb_typeof(set_hides_charges.data #> f.at) = 'object' then set_hides_charges.data #> f.at else '{}'::jsonb end) o
+  ), words as (
+    select s.spec is null as base, s.unread,
+      case when s.spec is null then true
+        -- A key that names no choice is never on in the app.
+        when exists (select 1 from regexp_split_to_table(s.spec, ',') piece where private.stock_trim(piece) <> '' and coalesce(private.stock_trim(substring(piece from '[=:](.*)$')), '') = '')
+          or private.option_spec_stray(set_hides_charges.campaign, s.spec) then null
+        else private.option_spec_on(set_hides_charges.campaign, s.spec) end as counts,
+      case when jsonb_typeof(s.word) = 'object' then case when s.word ? 'byOption' then s.word -> 'default' end else s.word end as word
+    from said s
+    where s.word is not null or s.unread
+  ), known as (
+    select coalesce(bool_or(counts is null or (counts and unread)), false) or count(*) filter (where counts and not base) > 1 as unsure,
+      coalesce(bool_or(counts is not false and (unread or word = 'true'::jsonb)), false) as may_hide
+    from words
+  )
+  select case when k.unsure then k.may_hide
+    else (select (w.word #>> '{}')::boolean from words w where w.counts and jsonb_typeof(w.word) = 'boolean' order by w.base limit 1) end
+  from known k;
+$$;
+revoke execute on function private.set_hides_charges(uuid, jsonb) from public, anon, authenticated;
+
 -- builds on: private.charges_hidden_for from 20261025120000_m4b_homebrew_layer.sql
--- As there, but a rules set an option switches off is left out.
+-- As there, but a rules set an option switches off, one its pack no longer has, and one a higher pack has its own copy of
+-- are left out, and each set is read whole (its part for the GM too) with its optional rules. In doubt the charges are
+-- hidden: a set the database can't tell of (its option, a pack's part that may not be allowed, the GM's choice between two
+-- packs' sets) counts only when it hides them, and so does a patch on the field, or one that takes a rules set away.
 create or replace function private.charges_hidden_for(campaign uuid, category text, item jsonb) returns boolean
 language sql stable security definer set search_path = '' as $$
-  with charge_rules as (
-    select w.data -> 'magicItems' -> 'charges' as charges, (p.kind = 'homebrew') as homebrew, cp.priority
+  with charge_rules as materialized (
+    select e.pack_entry_id as id, cp.pack_id, w.data -> 'magicItems' -> 'charges' as charges, private.set_hides_charges(campaign, w.data) as hides,
+      coalesce(private.rules_set_option_on(campaign, w.data), false) and not (w.data ? 'part') and not exists (
+        select 1 from public.campaign_pack_secrets x, jsonb_object_keys(case when jsonb_typeof(x.overrides) = 'object' then x.overrides else '{}'::jsonb end) k
+        where x.campaign_id = campaign and k like 'rulesSet:%') as sure,
+      (p.kind = 'homebrew') as homebrew, cp.priority
     from public.campaign_packs cp
     join public.packs p on p.id = cp.pack_id
-    join public.library_entries e on e.pack_id = cp.pack_id and e.kind = 'rulesSet'
-    cross join lateral (select e.data || '{}'::jsonb as data offset 0) w
-    where cp.campaign_id = campaign and jsonb_typeof(w.data -> 'magicItems' -> 'charges') = 'object'
-      and private.rules_set_option_on(campaign, w.data) is not false
+    join public.library_entries e on e.pack_id = cp.pack_id and e.kind = 'rulesSet' and not e.removed
+    left join public.library_entry_secrets hidden on hidden.id = e.id
+    cross join lateral (select e.data || coalesce(hidden.data, '{}'::jsonb) as data offset 0) w
+    where cp.campaign_id = campaign and (private.rules_set_option_on(campaign, w.data) is not false
+      or private.option_spec_stray(campaign, translate(concat_ws(',', w.data ->> 'option', w.data ->> 'onlyWithOption'), '[]"', '')))
+  ), winners as (
+    select * from charge_rules r
+    where not exists (
+      select 1 from charge_rules up
+      where up.sure and up.id = r.id and up.pack_id <> r.pack_id and (up.homebrew, up.priority) > (r.homebrew, r.priority))
+  ), patched as materialized (
+    -- What the patches on rules sets do that may count: take a set away, or change what hides charges.
+    select coalesce(bool_or(w.data ? 'option' and jsonb_typeof(w.data -> 'option') = 'null'), false) as removes,
+      coalesce(bool_or(exists (
+        select 1
+        from jsonb_each(case when jsonb_typeof(w.data -> 'change') = 'object' then w.data -> 'change' else '{}'::jsonb end) c
+        cross join lateral (
+          select array_agg(private.stock_trim(step) order by at) as steps from regexp_split_to_table(c.key, '\.') with ordinality s(step, at)
+        ) path
+        where not (path.steps = '{magicItems,charges,hidden}' and c.value = 'false'::jsonb)
+          and ((path.steps[1] = 'byOption' and (cardinality(path.steps) < 3 or 'magicItems' = any (path.steps)))
+            or (path.steps[1] = 'magicItems' and path.steps && '{byOption,default}'::text[])
+            or path.steps[1:3] = ('{magicItems,charges,hidden}'::text[])[1:cardinality(path.steps)]))), false) as hides
+    from public.campaign_packs cp
+    join public.library_entries e on e.pack_id = cp.pack_id and e.kind = 'patch' and not e.removed
+    left join public.library_entry_secrets hidden on hidden.id = e.id
+    cross join lateral (select e.data || coalesce(hidden.data, '{}'::jsonb) as data offset 0) w
+    where cp.campaign_id = campaign and private.stock_trim(w.data -> 'match' ->> 'kind') = 'rulesSet'
+      and (private.option_spec_on(campaign, w.data ->> 'byOption') is not false or private.option_spec_stray(campaign, w.data ->> 'byOption'))
   )
-  select coalesce(
-    (select (r.charges ->> 'hidden')::boolean from charge_rules r where jsonb_typeof(r.charges -> 'hidden') = 'boolean'
-     order by r.homebrew desc, r.priority desc limit 1),
-    false)
+  select (
+    (select hides from patched)
+    or ((select removes from patched) and exists (select 1 from charge_rules r where r.hides))
+    or coalesce((select r.hides from winners r where r.hides or (r.sure and r.hides is not null) order by r.homebrew desc, r.priority desc, r.hides desc limit 1), false)
+  )
   and (
     coalesce(jsonb_typeof(item -> 'charges') = 'object', false)
     or exists (select 1 from charge_rules r where jsonb_typeof(r.charges -> category) = 'string')
@@ -304,19 +400,23 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- builds on: private.score_keys from 20261108210000_m5b_sheet_changes_guard.sql
--- As there, but a rules set an option switches off is left out.
+-- As there, but a rules set an option switches off is left out, and one the database can't tell of never hides the scores of
+-- the set below it.
 create or replace function private.score_keys(campaign uuid) returns text[]
 language sql stable security definer set search_path = '' as $$
-  with top as (
-    select w.data -> 'abilities' as abilities
+  with sets as (
+    select w.data -> 'abilities' as abilities, private.rules_set_option_on(campaign, w.data) as set_on,
+      row_number() over (order by (p.kind = 'homebrew') desc, cp.priority desc, cp.created_at desc) as place
     from public.campaign_packs cp
     join public.packs p on p.id = cp.pack_id
     join public.library_entries e on e.pack_id = cp.pack_id and e.kind = 'rulesSet'
     cross join lateral (select e.data || '{}'::jsonb as data offset 0) w
     where cp.campaign_id = campaign and jsonb_typeof(w.data -> 'abilities') = 'array' and jsonb_array_length(w.data -> 'abilities') > 0
       and private.rules_set_option_on(campaign, w.data) is not false
-    order by (p.kind = 'homebrew') desc, cp.priority desc, cp.created_at desc
-    limit 1
+  ),
+  top as (
+    -- The top set's scores; the next ones' too, while the database can't tell whether those above count.
+    select abilities from sets where place <= coalesce((select min(x.place) from sets x where x.set_on), place)
   ),
   named as (
     select case when jsonb_typeof(a) = 'string' then a #>> '{}' else a ->> 'key' end as key

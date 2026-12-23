@@ -17,11 +17,15 @@
 //     brings no words of the roll.
 //   An item whose charges the pack keeps the GM's (`gmOnly`): its name told, the line still says nothing of them; its
 //     charges told, only their unit, and hiding the name leaves them told.
-//   An entry that goes leaves its charges to the GM alone, and a tell brings them to the line.
+//   An entry that goes, or loses its charges, leaves them to the GM alone, and a tell brings them to the line; the charges
+//     only an identified line holds are kept for the GM as its name is hidden.
 //   A patch on an unidentified item's charges reaches no player until its charges are told on a line of it.
 //   The clean-up of lines made before the fix (the migration's block replayed): the line and its log lines keep an empty
 //     block; a line whose entry is gone keeps its charges for the GM alone; a line, and a log line, with its charges told
-//     keeps them; an identified line's stay; the seen stamp moves.
+//     keeps them; an identified line's stay; the seen stamp moves. A line whose entry has other charges by now, or none,
+//     keeps its own for the GM too, and where the entry has none its name or its charges bring them back; run twice,
+//     nothing more changes. The Undo of a tell made before the fix waits for a count rolled since; with
+//     nothing after it, it goes through and leaves the block empty.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -315,6 +319,26 @@ describe('#1995: an unidentified item keeps its charges from players', () => {
     await tell(hiding, ring, 'charges');
     expect(await chargesOn(hiding, ring.id)).toEqual(RING);
   });
+
+  it('an entry that loses its charges leaves them to the GM alone; an identified line’s own go to the GM as its name is hidden', async () => {
+    const { world, packId } = hiding;
+    const data = { id: 'slack-tide', name: 'Ring of the Slack', category: 'ring', appearsAs: 'Slack ring' };
+    const entry = must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'item', pack_entry_id: data.id, name: data.name, data: { ...data, charges: RING } }).select('id').single()).id as string;
+    hiding.entries.set(data.id, entry);
+    const hidden = await add(hiding, data.id);
+    const known = await add(hiding, data.id);
+    await tell(hiding, known, 'name');
+    must(await world.admin.from('library_entries').update({ data }).eq('id', entry).select('id'));
+    const kept = async (line: InventoryLine) => (must(await world.gm.db.from('inventory_line_secrets').select('charges').eq('id', line.id))[0] as { charges: unknown } | undefined)?.charges ?? null;
+    expect([await kept(hidden), await kept(known)]).toEqual([RING, null]);
+    expect(await chargesOn(hiding, known.id)).toEqual(RING);
+    await untell(hiding, known, ['name', 'magic']);
+    expect([await kept(known), await chargesOn(hiding, known.id)]).toEqual([RING, {}]);
+    for (const line of [hidden, known]) {
+      await tell(hiding, line, 'name');
+      expect(await chargesOn(hiding, line.id)).toEqual(RING);
+    }
+  });
 });
 
 describe('#1995: a patch on an unidentified item’s charges is the GM’s until they are told', () => {
@@ -338,10 +362,103 @@ describe('#1995: a patch on an unidentified item’s charges is the GM’s until
 });
 
 describe('#1995: the clean-up of lines made before the fix', () => {
-  it('replays the block: unidentified lines and their log lines keep an empty block, told and identified ones keep theirs', async () => {
+  /** The migration's clean-up, to run again. */
+  function cleanUpBlock(): string {
     expect(MIGRATION).toBeDefined();
     const cleanUp = MIGRATION!.slice(MIGRATION!.indexOf('-- The clean-up (#1995)'), MIGRATION!.indexOf('-- The clean-up ends.'));
     expect(cleanUp).toMatch(/^-- The clean-up \(#1995\)\r?\ndo \$cleanup\$/);
+    return cleanUp;
+  }
+
+  it('keeps for the GM the charges of a line whose entry has others or none by now, and a tell brings the lost ones back', async () => {
+    const { world, packId } = hiding;
+    const own = { initial: '7d9+2', rechargeable: false };
+    const made = async (id: string) => {
+      const data = { id, name: `Ring of ${id}`, category: 'ring', appearsAs: 'Odd ring', charges: RING };
+      const row = must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'item', pack_entry_id: id, name: data.name, data }).select('id').single());
+      hiding.entries.set(id, row.id as string);
+      return { line: await add(hiding, id), entry: row.id as string, data };
+    };
+    const same = await made('same-tide');
+    const other = await made('other-tide');
+    const bare = await made('bare-tide');
+    for (const { line } of [same, other, bare]) await count(hiding, line);
+    // As the lines were before the fix, each with the dice of its making; two of the entries have changed since.
+    const change = async (ring: typeof other, charges: unknown) => {
+      const { id, name, category, appearsAs } = ring.data;
+      must(await world.admin.from('library_entries').update({ data: { id, name, category, appearsAs, ...(charges ? { charges } : {}) } }).eq('id', ring.entry).select('id'));
+    };
+    const ids = [same, other, bare].map(({ line }) => `'${line.id}'`).join(', ');
+    runSql(
+      sqlTarget(),
+      `do $old$ begin
+       alter table public.inventory_lines disable trigger user;
+       update public.inventory_lines set item_data = jsonb_set(item_data, '{charges}', '${JSON.stringify(own)}') where id in (${ids});
+       alter table public.inventory_lines enable trigger user;
+       end $old$;`,
+    );
+    await change(other, { initial: '4d13' });
+    await change(bare, null);
+    const kept = async () =>
+      Object.fromEntries((must(await world.gm.db.from('inventory_line_secrets').select('id, charges, charges_total').in('id', [same.line.id, other.line.id, bare.line.id])) as unknown as { id: string; charges: unknown; charges_total: number }[]).map((r) => [r.id, [r.charges, r.charges_total]]));
+    const expected = { [same.line.id]: [null, 5], [other.line.id]: [own, 5], [bare.line.id]: [own, 5] };
+    // Run twice, nothing more changes.
+    for (const time of ['once', 'twice']) {
+      runSql(sqlTarget(), cleanUpBlock());
+      expect(await kept(), time).toEqual(expected);
+      for (const { line } of [same, other, bare]) expect(await chargesOn(hiding, line.id), time).toEqual({});
+    }
+    // The entry's own charges win where it has some; else the line's, with its name or its charges, and they go again.
+    await tell(hiding, other.line, 'charges');
+    expect(await chargesOn(hiding, other.line.id)).toEqual({ initial: '4d13' });
+    for (const fact of ['name', 'charges'] as const) {
+      await tell(hiding, bare.line, fact);
+      expect(await chargesOn(hiding, bare.line.id), fact).toEqual(own);
+      await untell(hiding, bare.line, ['name', 'charges', 'magic']);
+      expect(await chargesOn(hiding, bare.line.id), fact).toEqual({});
+      expect(await logOf(world.playerB, bare.line.id), fact).not.toMatch(SECRET);
+    }
+  }, 120_000);
+
+  it('the Undo of a tell made before the fix waits for a count rolled since', async () => {
+    const { world } = showing;
+    const ring = await add(showing, 'low-tide');
+    await tell(showing, ring, 'name');
+    await ok(as(world.playerA, setCharges, { line: refOf(showing, ring), value: 9, hidden: false, roll: '7d9+2 → 9' }));
+    // Such a tell changed nothing of the count: it says so on neither side of its log line.
+    runSql(
+      sqlTarget(),
+      `update public.events set before = before - 'charges_hidden' - 'charges_left', after = after - 'charges_hidden' - 'charges_left'
+       where target_id = '${ring.id}' and type = 'inventory.tell' and target_table = 'inventory_lines'`,
+    );
+    await expect(undoLatest(showing, 'inventory.tell')).rejects.toThrow("That's changed since. Undo the later change first.");
+    expect(await lineRow(world.playerA, ring.id)).toMatchObject({ identified: true, charges_left: 9 });
+  });
+
+  it('the Undo of a tell made before the fix goes through when nothing follows it, and leaves the block empty', async () => {
+    const { world } = showing;
+    const ring = await add(showing, 'low-tide');
+    await tell(showing, ring, 'name');
+    // As such a tell stood: the count shown before it and after, and a log line that says nothing of the item's charges.
+    runSql(
+      sqlTarget(),
+      `do $old$ begin
+       alter table public.inventory_lines disable trigger user;
+       update public.inventory_lines set charges_left = 5, revealed_fields = array_remove(revealed_fields, 'charges') where id = '${ring.id}';
+       alter table public.inventory_lines enable trigger user;
+       update public.events set before = before - 'charges_hidden' - 'charges_left' - 'item_data',
+         after = (after - 'charges_hidden' - 'charges_left' - 'item_data') || (select jsonb_build_object('revealed_fields', l.revealed_fields) from public.inventory_lines l where l.id = '${ring.id}')
+       where target_id = '${ring.id}' and type = 'inventory.tell' and target_table = 'inventory_lines';
+       end $old$;`,
+    );
+    await undoLatest(showing, 'inventory.tell');
+    expect(await lineRow(world.playerA, ring.id)).toMatchObject({ identified: false, charges_left: 5, item_data: { charges: {} } });
+    const before = JSON.stringify(must(await world.playerA.db.from('inventory_lines').select('*').eq('id', ring.id)));
+    expect(before).not.toMatch(SECRET);
+  });
+
+  it('replays the block: unidentified lines and their log lines keep an empty block, told and identified ones keep theirs', async () => {
+    const cleanUp = cleanUpBlock();
     const { world } = hiding;
     const old = await add(hiding, 'low-tide');
     const orphan = await add(hiding, 'low-tide');
@@ -362,7 +479,7 @@ describe('#1995: the clean-up of lines made before the fix', () => {
       sqlTarget(),
       `do $old$ begin
        alter table public.inventory_lines disable trigger user;
-       update public.inventory_lines set item_data = jsonb_set(item_data, '{charges}', '{"initial":"7d9+2"}') where id in (${ids});
+       update public.inventory_lines set item_data = jsonb_set(item_data, '{charges}', '{"initial":"7d9+2","rechargeable":false}') where id in (${ids});
        update public.inventory_lines set source_entry_id = 'gone-tide', library_entry_id = null where id = '${orphan.id}';
        alter table public.inventory_lines enable trigger user;
        update public.events set after = jsonb_set(after, '{item_data,charges}', '{"initial":"7d9+2"}') where target_id in (${ids}) and after ? 'item_data';
@@ -408,7 +525,7 @@ describe('#1995: the clean-up of lines made before the fix', () => {
     expect(await logOf(world.gm, patchId)).toMatch(SECRET);
     const kept = must(await world.gm.db.from('inventory_line_secrets').select('id, charges, last_roll').in('id', [old.id, orphan.id])) as unknown as { id: string; charges: unknown }[];
     expect(kept).toHaveLength(2);
-    expect(kept).toEqual(expect.arrayContaining([{ id: orphan.id, charges: { initial: '7d9+2' }, last_roll: null }, { id: old.id, charges: null, last_roll: '7d9+2 → 9' }]));
+    expect(kept).toEqual(expect.arrayContaining([{ id: orphan.id, charges: { initial: '7d9+2', rechargeable: false }, last_roll: null }, { id: old.id, charges: null, last_roll: '7d9+2 → 9' }]));
     expect(must(await world.playerA.db.from('inventory_line_secrets').select('id'))).toEqual([]);
     for (const id of [told.id, known.id]) {
       expect(await chargesOn(hiding, id)).toEqual(RING);

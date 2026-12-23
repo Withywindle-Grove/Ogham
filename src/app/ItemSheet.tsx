@@ -268,7 +268,8 @@ export function ItemSheet(props: ItemSheetProps) {
   // #1995: an unidentified line withholds its charges, so the GM's own sheet reads them from the GM's copy of the entry,
   // else from what the line keeps for the GM once its entry is gone.
   const withheld = chargesWithheld(line);
-  const charged = chargesOf(line, chargeRules, rechargeDefault, gmHere ? (entry?.data ?? { charges: secret?.charges }) : null);
+  // The GM's copy: its entry's charges, or the line's own kept for the GM where the entry is gone or has none any more.
+  const charged = chargesOf(line, chargeRules, rechargeDefault, gmHere ? (entry?.data.charges ? entry.data : { charges: secret?.charges }) : null);
   // The count's unit (G-233): the line's copy's on the holder's sheet and in the GM's view as the player; the GM's copy's,
   // else the line's, on the GM's own sheet and the GM's line (piece C: the GM always sees the unit).
   const unit = gmHere ? gmChargeUnitOf(entry?.data, line.details) : chargeUnitOf(line.details);
@@ -780,11 +781,14 @@ export function ItemSheet(props: ItemSheetProps) {
                     onCancel={() => setRecharging(false)}
                     onRolled={(value) => {
                       const hiddenOnes = line.chargesHidden;
+                      // An unidentified item's dice stay the GM's, also where its holder sees the count (left from before
+                      // #1995): the roll is the GM's alone, and the line gets the count without its words.
+                      const rollOff = withheld && !hiddenOnes;
                       const roll = `${rechargeBy.trim()} → ${value}`;
                       void run(async () => {
-                        const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: rechargeBy.trim(), result: value, purpose: 'charges', gmOnly: hiddenOnes });
+                        const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: rechargeBy.trim(), result: value, purpose: 'charges', gmOnly: hiddenOnes || rollOff });
                         if (!rolled.ok) return rolled;
-                        return runCommand(registry, db, user, recharge, { line: ref, amount: value, hidden: hiddenOnes, roll });
+                        return runCommand(registry, db, user, recharge, { line: ref, amount: value, hidden: hiddenOnes, ...(rollOff ? {} : { roll }) });
                       }, true).then((done) => {
                         if (done) {
                           setRechargeBy('');

@@ -11,11 +11,12 @@
 // mirrors: private.starts_unidentified from 20261122100000_k22_unidentified_face.sql
 // mirrors: private.is_masked from 20261202150000_af_375_starts_unidentified.sql
 // mirrors: private.face_name from 20261122100000_k22_unidentified_face.sql
+// mirrors: private.charges_hidden_for from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.category_singular from 20261226000000_fix_1994_rules_set_option_off.sql
-import { readChargeRules } from '../../modules/inventory/charges.ts';
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
 import type { PackEntry } from '../../modules/library/packFile.ts';
+import { entryOptionSpec, specParts } from '../../modules/library/optionGate.ts';
 import { rulesSetsInForce } from '../../modules/library/options.ts';
 import { oneHiddenLabels } from './library.ts';
 
@@ -80,13 +81,95 @@ export function setsInForce(tables: Pick<ItemCopyTables, 'campaign_packs' | 'lib
 const categoriesInForce = (tables: ItemCopyTables, campaign: unknown): Row[] =>
   setsInForce(tables, campaign).flatMap(({ data }) => (Array.isArray(data.itemCategories) ? (data.itemCategories as unknown[]).filter(isObject) : []));
 
-/** Of private.charges_hidden_for: whether the campaign's setting hides charges from their holder (homebrew's word first, then the highest priority pack's). */
-export function chargesHiddenIn(tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'> & { packs: Row[] }, campaign: unknown): boolean {
+/** The campaign's packs' copies of an option, each with its pack's stored choices. */
+const optionCopies = (tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'>, campaign: unknown, option: string) =>
+  tables.campaign_packs
+    .filter((cp) => cp.campaign_id === campaign)
+    .flatMap((cp) => tables.library_entries.filter((e) => e.pack_id === cp.pack_id && e.kind === 'option' && e.pack_entry_id === option).map((e) => ({ data: isObject(e.data) ? e.data : {}, stored: isObject(cp.option_choices) ? cp.option_choices : {} })));
+
+/**
+ * private.option_spec_on: whether one of a spec's choices is made in the campaign; null when the database can't tell
+ * (another pack's option, an add-on, an id two packs have, a choice the option doesn't list), and, as
+ * private.option_spec_stray, when no pack holds the option while one still stores a choice for it.
+ */
+function optionOn(tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'>, campaign: unknown, spec: string): boolean | null {
+  let unsure = false;
+  for (const part of specParts(spec)) {
+    const copies = optionCopies(tables, campaign, part.option);
+    const unlisted = copies.some(({ data, stored }) => typeof stored[part.option] === 'string' && !(Array.isArray(data.choices) && data.choices.some((c) => isObject(c) && c.id === stored[part.option])));
+    const stray = copies.length === 0 && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && isObject(cp.option_choices) && part.option in cp.option_choices);
+    if (part.pack || copies.length > 1 || unlisted || stray || copies.some(({ data }) => 'requires' in data || 'extends' in data || 'part' in data)) unsure = true;
+    else if (copies[0] && (copies[0].stored[part.option] ?? copies[0].data.default) === (part.choice || 'on')) return true;
+  }
+  return unsure ? null : false;
+}
+
+/** private.set_hides_charges: what one rules set says of hiding charges, its optional rules read; null when nothing. */
+function setHidesCharges(data: Row, on: (spec: string) => boolean | null): boolean | null {
+  const at = (value: unknown, path: readonly string[]): unknown => path.reduce<unknown>((v, key) => (isObject(v) ? v[key] : undefined), value);
+  const nested = (value: unknown): boolean => isObject(value) && ('byOption' in value || Object.values(value).some(nested));
+  const steps = ['magicItems', 'charges', 'hidden'];
+  const base = at(data, steps);
+  const words: { base: boolean; counts: boolean | null; word: unknown; unread: boolean }[] =
+    base === undefined ? [] : [{ base: true, counts: true, word: isObject(base) ? ('byOption' in base ? base.default : undefined) : base, unread: false }];
+  for (const depth of [0, 1, 2, 3]) {
+    const byOption = at(data, [...steps.slice(0, depth), 'byOption']);
+    for (const [spec, value] of Object.entries(isObject(byOption) ? byOption : {})) {
+      const path = steps.slice(depth);
+      const word = at(value, path);
+      const unread =
+        (word !== undefined && typeof word !== 'boolean') ||
+        nested(at(value, path.slice(0, 1))) ||
+        path.some((_, i) => {
+          const above = at(value, path.slice(0, i));
+          return above !== undefined && !isObject(above);
+        });
+      if (word === undefined && !unread) continue;
+      words.push({ base: false, counts: specParts(spec).some((part) => part.choice === '') ? null : on(spec), word, unread });
+    }
+  }
+  const unsure = words.some((w) => w.counts === null || (w.counts && w.unread)) || words.filter((w) => w.counts && !w.base).length > 1;
+  if (unsure) return words.some((w) => w.counts !== false && (w.unread || w.word === true));
+  const said = words.filter((w) => w.counts && typeof w.word === 'boolean');
+  return ((said.find((w) => !w.base) ?? said[0])?.word as boolean | undefined) ?? null;
+}
+
+/**
+ * Of private.charges_hidden_for: whether the campaign's setting hides charges from their holder (homebrew's word first,
+ * then the highest priority pack's); in doubt they are hidden (…_fix_1994_rules_set_option_off.sql).
+ */
+export function chargesHiddenIn(tables: ItemCopyTables & { packs: Row[]; campaign_pack_secrets?: Row[] }, campaign: unknown): boolean {
+  const on = (spec: string) => optionOn(tables, campaign, spec);
   const homebrew = new Set(tables.packs.filter((p) => p.kind === 'homebrew').map((p) => p.id));
-  const sets = setsInForce(tables, campaign);
-  const first = [...sets.filter((s) => homebrew.has(s.packId)), ...sets.filter((s) => !homebrew.has(s.packId))];
-  // readChargeRules takes the last word given.
-  return readChargeRules(first.reverse().map((s) => s.data)).hidden;
+  const entries = tables.campaign_packs
+    .filter((cp) => cp.campaign_id === campaign)
+    .map((cp) => ({ packId: cp.pack_id, rank: [homebrew.has(cp.pack_id) ? 1 : 0, Number(cp.priority ?? 0)] as const }))
+    .flatMap((pack) => tables.library_entries.filter((e) => e.pack_id === pack.packId && !e.removed).map((e) => ({ ...pack, e })))
+    .map(({ e, ...pack }) => ({ ...pack, id: e.pack_entry_id, kind: e.kind, data: { ...(isObject(e.data) ? e.data : {}), ...((tables.library_entry_secrets.find((s) => s.id === e.id)?.data as Row | undefined) ?? {}) } as Row }));
+  const above = (a: readonly [number, number], b: readonly [number, number]) => a[0] - b[0] || a[1] - b[1];
+  const chosen = (tables.campaign_pack_secrets ?? []).some((s) => s.campaign_id === campaign && Object.keys((s.overrides as Row | undefined) ?? {}).some((key) => key.startsWith('rulesSet:')));
+  const sets = entries
+    .filter((e) => e.kind === 'rulesSet')
+    .map((e) => ({ ...e, counts: entryOptionSpec(e.data) ? on(entryOptionSpec(e.data)) : true, hides: setHidesCharges(e.data, on) }))
+    .filter((set) => set.counts !== false)
+    .map((set) => ({ ...set, sure: set.counts === true && !('part' in set.data) && !chosen }));
+  const patches = entries.filter((e) => e.kind === 'patch' && isObject(e.data.match) && e.data.match.kind === 'rulesSet' && on(String(e.data.byOption ?? '')) !== false).map((e) => e.data);
+  const hidesByPatch = (path: string, value: unknown): boolean => {
+    const steps = path.split('.').map((step) => step.trim());
+    const field = ['magicItems', 'charges', 'hidden'];
+    if (value === false && steps.join('.') === field.join('.')) return false;
+    return (
+      (steps[0] === 'byOption' && (steps.length < 3 || steps.includes('magicItems'))) ||
+      (steps[0] === 'magicItems' && (steps.includes('byOption') || steps.includes('default'))) ||
+      field.slice(0, steps.length).every((step, i) => steps[i] === step)
+    );
+  };
+  if (patches.some((p) => isObject(p.change) && Object.entries(p.change).some(([path, value]) => hidesByPatch(path, value)))) return true;
+  if (patches.some((p) => 'option' in p && p.option === null) && sets.some((set) => set.hides)) return true;
+  // A higher pack's own copy of a set stands in place of this one.
+  const winners = sets.filter((set) => !sets.some((up) => up.sure && up.id === set.id && up.packId !== set.packId && above(up.rank, set.rank) > 0));
+  const saying = winners.filter((set) => set.hides || (set.sure && set.hides !== null)).sort((a, b) => above(b.rank, a.rank) || Number(b.hides) - Number(a.hides));
+  return saying[0]?.hides ?? false;
 }
 
 /** private.starts_unidentified (private.is_masked over private.unidentified_categories). */
