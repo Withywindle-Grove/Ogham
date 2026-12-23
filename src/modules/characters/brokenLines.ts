@@ -7,6 +7,8 @@ export type Measure = (text: string, size: number, bold: boolean) => number;
 export interface Piece {
   text: string;
   bold: boolean;
+  /** The rest of a word that was cut to fit a line: no space comes before it. */
+  tight?: boolean;
 }
 
 export interface Paragraph {
@@ -17,6 +19,8 @@ export interface Paragraph {
   breaks: boolean;
   /** The label over a list: it is not one of the list's things. */
   heading: boolean;
+  /** A thing carried: never broken between two boxes or pages, also where a text runs on. */
+  whole: boolean;
 }
 
 export interface Line {
@@ -30,25 +34,26 @@ export interface Line {
 export const splitWords = (text: string, bold = false): Piece[] => text.split(/\s+/).filter(Boolean).map((word) => ({ text: word, bold }));
 /** A name before its text: "Damp skin." */
 export const lead = (name: string): Piece[] => splitWords(/[.:!?]$/.test(name.trim()) || !name.trim() ? name : `${name.trim()}.`, true);
-export const paragraph = (pieces: Piece[], more: Partial<Paragraph> = {}): Paragraph => ({ pieces, right: '', breaks: false, heading: false, ...more });
+export const paragraph = (pieces: Piece[], more: Partial<Paragraph> = {}): Paragraph => ({ pieces, right: '', breaks: false, heading: false, whole: false, ...more });
 /** Names after each other, each kept whole: "Common, Marsh, Old Reed". */
 export const joined = (names: readonly string[]): Piece[] => names.map((name, i) => ({ text: i < names.length - 1 ? `${name},` : name, bold: false }));
 
 /** A piece wider than a whole line, cut into parts that fit. */
 function fitting(piece: Piece, width: number, size: number, measure: Measure): Piece[] {
   if (measure(piece.text, size, piece.bold) <= width) return [piece];
+  const cut = (text: string, first: boolean): Piece => ({ text, bold: piece.bold, ...(first && !piece.tight ? {} : { tight: true }) });
   const spaced = splitWords(piece.text, piece.bold);
   if (spaced.length > 1) return spaced.flatMap((word) => fitting(word, width, size, measure));
   const parts: Piece[] = [];
   let part = '';
   for (const letter of piece.text) {
     if (part && measure(part + letter, size, piece.bold) > width) {
-      parts.push({ text: part, bold: piece.bold });
+      parts.push(cut(part, parts.length === 0));
       part = '';
     }
     part += letter;
   }
-  return [...parts, { text: part, bold: piece.bold }];
+  return [...parts, cut(part, parts.length === 0)];
 }
 
 /** The lines a paragraph takes at a size, in a width. */
@@ -59,7 +64,7 @@ export function linesOf(pieces: readonly Piece[], width: number, size: number, m
   for (const piece of pieces.flatMap((p) => fitting(p, width, size, measure))) {
     const last = line.words.at(-1);
     const joins = last?.bold === piece.bold;
-    const text = joins ? `${last!.text} ${piece.text}` : piece.text;
+    const text = joins ? `${last!.text}${piece.tight ? '' : ' '}${piece.text}` : piece.text;
     const left = joins ? last!.left : last ? line.width + space : 0;
     const end = left + measure(text, size, piece.bold);
     if (last && end > width) {

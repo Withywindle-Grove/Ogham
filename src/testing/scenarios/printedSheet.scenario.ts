@@ -65,7 +65,7 @@ function printedPack(): ReadPack {
           abilityModifierColumns: { extraLanguages: 'value' },
           attack: { style: 'descending', unarmouredAC: 10 },
           itemCategories: [...rules!.itemCategories, MAGIC_RING, { id: 'magic-coat', name: 'Coats of power', singular: 'Coat of power', unidentified: true }, { id: 'gem', name: 'Gems', order: 9 }],
-          encumbrance: { ...rules!.encumbrance, treasureWeights: { gem: 1 } },
+          encumbrance: { ...rules!.encumbrance, mode: 'slot', treasureWeights: { gem: 1 } },
         },
       ],
       classes: [
@@ -208,6 +208,8 @@ export const scenarios: Scenario[] = [
         'abilityModifiers.WIT.literacy': 'Reads',
         'movement.combat': expect.stringMatching(/^\d+$/),
       });
+      // The campaign counts in coins; the pack, attached later, says slots. The paper follows the campaign.
+      expect(character.loadBy, `the way of counting load (${ctx.side})`).toBe('coin');
       expect(character.spells).toEqual(expect.arrayContaining(['Glimmer', 'Reed whisper', 'Mire grip']));
       expect(character.things.map(({ name, place, small, kinds }) => ({ name, place, small, kinds }))).toEqual([
         { name: COAT.appearsAs, place: 'worn', small: false, kinds: [] },

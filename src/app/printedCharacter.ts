@@ -270,7 +270,7 @@ export function printedCharacter({ character, fieldDefs, company, setting, play,
   const words = { all: setting.all, rulesSets, packName: () => '', scores, label: shortName, raceRef: character.raceRef, classRef: character.classRef };
   const languages = languagesField ? languageList(values[languagesField.key]).map((name) => languageEntries(words, languagesField.key, name)[0]?.name ?? name) : [];
 
-  return { name: character.name, figures: said, skills: skills.map(({ code, name, shown }) => ({ code, name, roll: shown })), traits, languages, ...spellsOf(character, setting, play, slotsOf(filled)), notes, things: thingsOf(lines, character.id, setting, mode, litLineId) };
+  return { name: character.name, figures: said, skills: skills.map(({ code, name, shown }) => ({ code, name, roll: shown })), traits, languages, ...spellsOf(character, setting, play, slotsOf(filled)), notes, things: thingsOf(lines, character.id, setting, mode, litLineId), loadBy: mode };
 }
 
 /** The spells in the book, and those ready now: the ones cast today are used up. As the Magic section names them (magicOf). */

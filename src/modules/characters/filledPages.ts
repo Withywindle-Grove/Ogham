@@ -3,8 +3,10 @@
 // canvas (src/app/drawFilledPages.ts draws the words) and works out no figure (src/app/printedCharacter.ts).
 //
 // The rules (spec, PRS4): letters shrink to 8 points and no further. A single line that is still too long ends with "…".
-// A list that is still too long goes on to a plain extra page, whole things only, and its last line says where.
+// A list that is still too long goes on to a plain extra page, and its last line says where. A thing carried is never
+// broken; a text is, where whole texts do not fit: it runs on into the next box of its list, and then to that page.
 import { joined, lead, linesOf, type Measure, type Paragraph, paragraph, type Piece, splitWords } from './brokenLines.ts';
+import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { layoutKey } from '../library/optionGate.ts';
 import { isPrintedList, type Paper, PAPERS, type PrintedBox, type PrintedSheet, type ShownThing } from '../library/printedSheet.ts';
 
@@ -44,6 +46,8 @@ export interface PrintedCharacter {
   spellsReady: readonly string[];
   notes: readonly string[];
   things: readonly CarriedThing[];
+  /** The way the campaign counts load now, which a pack's own choice may not be. */
+  loadBy: EncumbranceMode;
 }
 
 /** Words on a page: the left end of their baseline, in points from the page's top left corner. */
@@ -113,8 +117,11 @@ function placeLine(pieces: readonly Piece[], box: PrintedBox, most: number, meas
   return line.words.map((w) => ({ text: w.text, bold: w.bold, size, left: left + w.left, baseline: place.top + place.height / 2 + size * 0.33 }));
 }
 
-/** Paragraphs put in boxes at one size, from box to box, and what is left. The last box can keep a line free. */
-function fillBoxes(boxes: readonly PrintedBox[], paragraphs: readonly Paragraph[], size: number, keepLine: boolean, showRight: boolean, measure: Measure) {
+/**
+ * Paragraphs put in boxes at one size, from box to box, and what is left. The last box can keep a line free. `runOn`: a
+ * text that a box has no room for starts there and goes on in the next one; a thing carried stays whole.
+ */
+function fillBoxes(boxes: readonly PrintedBox[], paragraphs: readonly Paragraph[], size: number, keepLine: boolean, showRight: boolean, measure: Measure, runOn = false) {
   const words: { box: PrintedBox; placed: PlacedWords[] }[] = [];
   let left = [...paragraphs];
   let end = 0;
@@ -130,7 +137,8 @@ function fillBoxes(boxes: readonly PrintedBox[], paragraphs: readonly Paragraph[
       const width = place.width - 2 * LIST_EDGE;
       const lines = linesOf(next.pieces, Math.max(width / 2, width - (right ? rightWidth + 6 : 0)), size, measure);
       const fit = Math.floor((foot - top) / (size * LINE) + 1e-6);
-      if (fit < lines.length && !(next.breaks && fit > 0)) break;
+      const breaks = next.breaks || (runOn && !next.whole);
+      if (fit < lines.length && !(breaks && fit > 0)) break;
       const taken = lines.slice(0, fit);
       for (const line of taken) {
         const from = startOf(right ? 'left' : box.align, place, LIST_EDGE, line.width);
@@ -162,7 +170,7 @@ interface RanOver {
 /** Every page of the sheet with the character's words on it, and as many plain pages after it as the rest needs. */
 export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, measure: Measure, inForce: (option: unknown) => boolean = () => true): FilledPage[] {
   const pages: FilledPage[] = sheet.pages.map(({ imageId, paper }) => ({ paper, imageId, words: [], portraits: [], rule: null }));
-  const boxes = sheet.boxes.filter((box) => box.option === undefined || inForce(box.option));
+  const boxes = sheet.boxes.filter((box) => (box.option === undefined || inForce(box.option)) && (!box.loadBy || box.loadBy.includes(character.loadBy)));
   const put = (box: PrintedBox, words: PlacedWords[]) => pages[box.page - 1]?.words.push(...words);
   const over: RanOver[] = [];
   const contents = contentsOf(boxes, character);
@@ -170,7 +178,9 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
   const runs = new Map<string, PrintedBox[]>();
   for (const box of boxes) {
     const [first] = box.things;
-    if (first?.show === 'portrait') pages[box.page - 1]?.portraits.push(placeOf(box));
+    // A mark may take its whole box: a box to tick is small.
+    if (box.mark) put(box, placeLine(splitWords(box.mark), { ...box, left: box.left - LINE_EDGE * 10, width: box.width + LINE_EDGE * 20 }, box.size ?? Math.min(12.5, box.height * 0.1), measure));
+    else if (first?.show === 'portrait') pages[box.page - 1]?.portraits.push(placeOf(box));
     else if (box.things.length === 1 && !isPrintedList(first!.show)) {
       const words = contents.figure(first!);
       const number = /^[+\-−]?[\d,]+%?$/.test(words || box.usual);
@@ -199,10 +209,16 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
 
     if (names.length > 0 && names[0]!.lines === 'many') {
       const showRight = names[0]!.part === null;
-      const size = many(names[0]!, paragraphs, showRight, measure, names);
+      let size = many(names[0]!, paragraphs, showRight, measure, names);
       let filled = fillBoxes(names, paragraphs, size, false, showRight, measure);
+      // Whole texts first. Only when they do not fit does a long one run on.
+      const runOn = filled.left.length > 0;
+      if (runOn) {
+        size = many(names[0]!, paragraphs, showRight, measure, names, true);
+        filled = fillBoxes(names, paragraphs, size, false, showRight, measure, true);
+      }
       if (filled.left.length > 0) {
-        filled = fillBoxes(names, paragraphs, size, true, showRight, measure);
+        filled = fillBoxes(names, paragraphs, size, true, showRight, measure, runOn);
         const last = names.at(-1)!;
         const { left, end } = filled;
         ranOver(left, (page) => {
@@ -249,9 +265,9 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
 }
 
 /** The largest letters, down to the smallest, at which a list fits its boxes; the smallest when none does. */
-function many(box: PrintedBox, paragraphs: readonly Paragraph[], showRight: boolean, measure: Measure, boxes: readonly PrintedBox[] = [box]): number {
+function many(box: PrintedBox, paragraphs: readonly Paragraph[], showRight: boolean, measure: Measure, boxes: readonly PrintedBox[] = [box], runOn = false): number {
   let size = Math.max(SMALLEST, box.size ?? LIST_SIZE);
-  while (size > SMALLEST && fillBoxes(boxes, paragraphs, size, false, showRight, measure).left.length > 0) size = Math.max(SMALLEST, size - 0.5);
+  while (size > SMALLEST && fillBoxes(boxes, paragraphs, size, false, showRight, measure, runOn).left.length > 0) size = Math.max(SMALLEST, size - 0.5);
   return size;
 }
 
@@ -281,13 +297,14 @@ function contentsOf(boxes: readonly PrintedBox[], character: PrintedCharacter) {
   // A field's figure is under the campaign's key for it, which "Use this sheet layout" may have made (layoutKey).
   const figure = (thing: ShownThing): string => {
     const words = [thing.show, ...(thing.with ? [thing.with] : [])].flatMap((show) => character.figures[show] || character.figures[layoutKey(show)] || []).join(', ');
-    return thing.only === 'number' ? (/[+\-−]?\d+(?:[.,]\d+)*/.exec(words)?.[0] ?? '') : words;
+    const said = thing.only === 'number' ? (/(?:(?:^|\s)[+\-−])?\d+(?:[.,]\d+)*/.exec(words)?.[0].trim() ?? '') : words;
+    return thing.sign && /^\d[\d,]*%?$/.test(said) ? `+${said}` : said;
   };
 
   /** One thing of a box, as paragraphs. */
   const listed = (thing: ShownThing): Paragraph[] => {
     const { show, join } = thing;
-    if (isThings(show)) return (homes.get(show) ?? []).map(({ name, weight }) => paragraph(splitWords(name), { right: weight }));
+    if (isThings(show)) return (homes.get(show) ?? []).map(({ name, weight }) => paragraph(splitWords(name), { right: weight, whole: true }));
     if (show === 'traits') return character.traits.map(({ name, text }) => paragraph([...lead(name), ...splitWords(text)]));
     if (show === 'notes') return character.notes.flatMap((note) => note.split('\n')).filter((line) => line.trim()).map((line) => paragraph(splitWords(line), { breaks: true }));
     if (show === 'skills') {
@@ -331,7 +348,7 @@ function extraPages(name: string, over: readonly RanOver[], before: readonly Fil
     pages.push({ paper, imageId: null, words, portraits: [], rule: { left: EXTRA.edge, top: EXTRA.rule, width, height: 1.2 } });
     const says = `Page ${number()}`;
     const saysWidth = measure(says, LIST_SIZE, false);
-    const head: PrintedBox = { page: 1, left: (EXTRA.edge - LINE_EDGE) * 10, top: (EXTRA.head - 17) * 10, width: (width - saysWidth - 12 + LINE_EDGE) * 10, height: 240, things: [], part: null, lines: 'one', align: 'left', size: EXTRA.name, usual: '', title: '', option: undefined };
+    const head: PrintedBox = { page: 1, left: (EXTRA.edge - LINE_EDGE) * 10, top: (EXTRA.head - 17) * 10, width: (width - saysWidth - 12 + LINE_EDGE) * 10, height: 240, things: [], mark: '', part: null, lines: 'one', align: 'left', size: EXTRA.name, usual: '', title: '', option: undefined, loadBy: null };
     words.push(...placeLine(splitWords(name, true), head, EXTRA.name, measure).map((w) => ({ ...w, baseline: EXTRA.head })));
     words.push({ text: says, bold: false, size: LIST_SIZE, left: EXTRA.edge + width - saysWidth, baseline: EXTRA.head });
     top = EXTRA.first;

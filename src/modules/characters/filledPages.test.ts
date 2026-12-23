@@ -7,7 +7,7 @@ import { type CarriedThing, filledPages, type FilledPage, type PrintedCharacter,
 
 const measure = (text: string, size: number, bold: boolean) => [...text].length * size * (bold ? 0.5 : 0.44);
 
-const nobody: PrintedCharacter = { name: '', figures: {}, skills: [], traits: [], languages: [], spells: [], spellsReady: [], notes: [], things: [] };
+const nobody: PrintedCharacter = { name: '', figures: {}, skills: [], traits: [], languages: [], spells: [], spellsReady: [], notes: [], things: [], loadBy: 'none' };
 const sheetOf = (...boxes: Record<string, unknown>[]): PrintedSheet =>
   readPrintedSheet({ printed: { pages: [{ imageId: 'front', file: 'front.png' }], boxes: boxes.map((box) => ({ page: 1, ...box })) } })!;
 const line = (top: number, over: Record<string, unknown> = {}) => ({ box: [500, top, 2000, 170], ...over });
@@ -85,10 +85,38 @@ describe('the filled pages', () => {
     ['+10%', '+10'],
     ['−2 to all', '−2'],
     ['1,200 paces', '1,200'],
+    ['Gate-17', '17'],
     ['Cannot', '1'],
   ])('writes only the number of "%s"', (figure, number) => {
     const sheet = sheetOf(line(500, { show: 'gates', only: 'number', usual: '1' }), line(700, { show: 'gates' }));
     expect(said(filledPages(sheet, { ...nobody, figures: { gates: figure } }, measure))).toEqual([number, figure]);
+  });
+
+  // Purpose: a field whose figure is a bonus prints its sign when its box asks for it; a figure that has a sign keeps the
+  // one it has, and words stay words.
+  it.each([
+    ['2', '+2'],
+    ['0', '+0'],
+    ['10%', '+10%'],
+    ['−1', '−1'],
+    ['+3', '+3'],
+    ['None', 'None'],
+  ])('writes "%s" with its sign', (figure, signed) => {
+    const sheet = sheetOf(line(500, { show: 'ward', sign: true }), line(700, { show: 'ward' }));
+    expect(said(filledPages(sheet, { ...nobody, figures: { ward: figure } }, measure))).toEqual([signed, figure]);
+  });
+
+  // Purpose: a box to tick has its mark only while its choice is on, or while the campaign counts load that way; the mark
+  // stands in the middle of the box, however small the box is.
+  it('puts a mark in the box that counts now', () => {
+    const tick = (left: number, over: Record<string, unknown>) => ({ box: [left, 500, 80, 80], mark: '×', ...over });
+    const sheet = sheetOf(tick(500, { loadBy: 'coin' }), tick(700, { loadBy: ['slot', 'armour'] }), tick(900, { option: 'moons=on' }));
+    const at = (loadBy: PrintedCharacter['loadBy'], on: boolean) => filledPages(sheet, { ...nobody, loadBy }, measure, () => on)[0]!.words.map(({ text, size, left }) => [text, left + measure(text, size, false) / 2]);
+    expect(at('coin', false)).toEqual([['×', 54]]);
+    expect(at('slot', false)).toEqual([['×', 74]]);
+    expect(at('armour', true)).toEqual([['×', 74], ['×', 94]]);
+    expect(at('none', false)).toEqual([]);
+    expect(said(filledPages(sheetOf({ box: [500, 500, 40, 80], mark: '×' }), nobody, measure))).toEqual(['×']);
   });
 });
 
@@ -161,8 +189,70 @@ describe('text in a run of boxes', () => {
   const two = [line(500, { box: [500, 500, 2000, 700], show: 'traits', lines: 'many', title: 'Traits' }), line(500, { box: [2600, 500, 2000, 700], show: 'traits', lines: 'many' })];
   const traits = (count: number) => Array.from({ length: count }, (_, i) => ({ name: `Trait ${i + 1}`, text: 'Does a thing that takes some words to say, once a day.' }));
 
-  // Purpose: traits run on from the first box to the second, each whole; what is left goes to the extra page under the
-  // first box's title, and the last box says where.
+  const wordsOf = (page: FilledPage) => page.words.map((w) => w.text).join(' ');
+  const long = (name: string, count: number) => ({ name, text: Array.from({ length: count }, (_, i) => `${name.toLowerCase()}${i + 1}`).join(' ') });
+
+  // Purpose: a trait with no room left in the first box starts there and goes on in the second, so a sheet with room for
+  // all the words needs no extra page, and each word stands on the paper once.
+  it('lets a long trait run on into the next box', () => {
+    const all = [long('Fen', 20), long('Reed', 45), long('Wick', 15)];
+    const pages = filledPages(sheetOf(...two), { ...nobody, traits: all }, measure);
+    expect(pages).toHaveLength(1);
+    expect(wordsOf(pages[0]!)).toBe(all.map(({ name, text }) => `${name}. ${text}`).join(' '));
+    const second = pages[0]!.words.filter((w) => w.left > 260);
+    expect(second[0]!.text).toMatch(/^reed\d+/);
+    expect(outside(sheetOf(...two), pages)).toEqual([]);
+  });
+
+  // Purpose: the letters are as large as the words allow once a trait runs on; whole traits do not fit here even at 8.
+  it('takes larger letters again when a trait runs on', () => {
+    const [page] = filledPages(sheetOf(...two), { ...nobody, traits: [long('Fen', 10), long('Reed', 50)] }, measure);
+    expect(page!.words[0]!.size).toBeGreaterThan(SMALLEST);
+  });
+
+  // Purpose: a word too long for a narrow box is cut there, and its rest has no gaps in the wider box after it.
+  it('puts a cut word together again in a wider box', () => {
+    const narrow = [line(500, { box: [500, 500, 400, 300], show: 'traits', lines: 'many', title: 'Traits' }), line(500, { box: [2600, 500, 2000, 200], show: 'traits', lines: 'many' })];
+    const pages = filledPages(sheetOf(...narrow), { ...nobody, traits: [{ name: 'Oar', text: 'marshwalkersbootsofreedandiron in the old tongue of the fen' }] }, measure);
+    const second = pages[0]!.words.filter((w) => w.left > 260).map((w) => w.text);
+    expect(second).toEqual([expect.stringMatching(/^[a-z]+iron in the old tongue of the fen$/)]);
+    expect(wordsOf(pages[0]!).replace(/ /g, '')).toBe('Oar.marshwalkersbootsofreedandironintheoldtongueofthefen');
+  });
+
+  // Purpose: a thing carried stays whole also in a box that shows a text beside it, and the text may be broken.
+  it('breaks the text and not the thing in a box for both', () => {
+    const coat = 'A coat of heron feathers sewn with marsh pearls and lined with otter fur against the winter';
+    const both = [500, 2700].map((left) => ({ box: [left, 500, 2000, 400], lines: 'many', title: 'Worn', show: [{ show: 'worn' }, { show: 'notes' }] }));
+    const pages = filledPages(sheetOf(...both), { ...nobody, name: 'Brannoch', things: [...things(2, { place: 'worn' }), thing(3, { name: coat, place: 'worn' })], notes: [long('Note', 80).text] }, measure);
+    const inOneBox = [(left: number) => left < 260, (left: number) => left >= 260].map((side) => pages[0]!.words.filter((w) => side(w.left)).map((w) => w.text).join(' '));
+    expect(inOneBox.filter((words) => words.includes('A coat') || words.includes('winter'))).toEqual([expect.stringMatching(/A coat.*winter/)]);
+    expect(linesOf(pages[1]!)[2]).toMatch(/^note\d+ /);
+  });
+
+  // Purpose: when whole traits fit at 8 points or more, none is broken: the approved page keeps its look.
+  it('keeps traits whole where whole ones fit', () => {
+    const [page] = filledPages(sheetOf(...two), { ...nobody, traits: [long('Fen', 30), long('Reed', 30)] }, measure);
+    expect(page!.words.find((w) => w.left > 260)!.text).toBe('Reed.');
+  });
+
+  // Purpose: the last box is full before a long trait goes on to the extra page, whether a label, a short trait or nothing
+  // stands above it, and no word is lost on the way.
+  it.each([
+    ['alone', '', []],
+    ['under a label', 'Traits', []],
+    ['under a short trait', '', [long('Wick', 5)]],
+  ])('sends to the extra page only what the last box cannot hold: a long trait %s', (_, label, before) => {
+    const sheet = sheetOf(line(500, { box: [500, 500, 2000, 700], show: [{ show: 'traits', label }], lines: 'many', title: 'Traits' }));
+    const pages = filledPages(sheet, { ...nobody, name: 'Brannoch', traits: [...before, long('Fen', 300), long('Reed', 5)] }, measure);
+    expect(linesOf(pages[0]!)).toHaveLength(6);
+    expect(linesOf(pages[0]!).at(-1)).toBe('More on page 2');
+    const paper = pages.map(wordsOf).join(' ');
+    for (let n = 1; n <= 300; n += 1) expect(paper.match(new RegExp(`fen${n}\\b`, 'g')), `fen${n}`).toHaveLength(1);
+    expect(outside(sheet, pages)).toEqual([]);
+  });
+
+  // Purpose: traits run on from the first box to the second; what is left goes to the extra page under the first box's
+  // title, and the last box says where.
   it('goes from box to box and then to the extra page', () => {
     const pages = filledPages(sheetOf(...two), { ...nobody, name: 'Brannoch', traits: traits(12) }, measure);
     expect(pages).toHaveLength(2);

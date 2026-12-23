@@ -52,7 +52,7 @@ function namesNothing(show, fieldKeys, keys) {
 function layoutNotes(layout, where, keys) {
   const { pages, boxes } = readPrintedSheet(layout.data);
   const fieldKeys = new Set(listOf(layout.data.fields).map((field) => words(field.key)).filter(Boolean));
-  const nameOf = (box) => `the box for ${box.things.map((thing) => `"${thing.show}"`).join(', ')} at [${[box.left, box.top, box.width, box.height].join(', ')}] on page ${box.page}`;
+  const nameOf = (box) => `the box for ${box.mark ? `the mark "${box.mark}"` : box.things.map((thing) => `"${thing.show}"`).join(', ')} at [${[box.left, box.top, box.width, box.height].join(', ')}] on page ${box.page}`;
   const notes = [];
   for (const [i, page] of pages.entries()) if (!boxes.some((box) => box.page === i + 1)) notes.push(`${where} page ${i + 1} ("${page.imageId}") has no boxes, so it prints empty.`);
   const titled = new Set();
@@ -60,6 +60,9 @@ function layoutNotes(layout, where, keys) {
     const paper = pages[box.page - 1].paper;
     const { width, height } = PAPERS[paper];
     if (box.left < 0 || box.top < 0 || box.left + box.width > width || box.top + box.height > height) notes.push(`${where} ${nameOf(box)} runs off the page (${paper}: ${width} by ${height} tenths of a point).`);
+    if (box.mark && box.option === undefined && !box.loadBy) notes.push(`${where} ${nameOf(box)} has no option and no loadBy, so it prints on every character's sheet.`);
+    // The app's letters are 8 points or more, and each takes about 6 points of the box's width.
+    if (box.mark && (box.height < 80 || box.width < 60 * [...box.mark].length)) notes.push(`${where} ${nameOf(box)} is too small for its mark, which stands out of it: 8 points high, and 6 wide for each letter.`);
     for (const { show } of box.things) {
       const nothing = namesNothing(show, fieldKeys, keys);
       if (nothing) notes.push(`${where} ${nameOf(box)} shows "${show}", ${nothing}; it prints nothing.`);
@@ -69,7 +72,7 @@ function layoutNotes(layout, where, keys) {
     for (const show of lists) titled.add(show);
     if (lists.length > 0 && !box.title) notes.push(`${where} ${nameOf(box)} has no title, the heading on the extra page when its list runs on.`);
     for (const other of boxes.slice(i + 1)) {
-      const apart = box.option !== undefined && other.option !== undefined && !same(box.option, other.option);
+      const apart = (box.option !== undefined && other.option !== undefined && !same(box.option, other.option)) || (box.loadBy && other.loadBy && !box.loadBy.some((way) => other.loadBy.includes(way)));
       if (box.page !== other.page || apart) continue;
       if (box.left < other.left + other.width && other.left < box.left + box.width && box.top < other.top + other.height && other.top < box.top + box.height) notes.push(`${where} ${nameOf(box)} lies on ${nameOf(other)}.`);
     }
@@ -94,7 +97,7 @@ export function printedSheetNotes(file, { picture = null } = {}) {
   // A box's option reads like a layout field's (of-3); an overlay's may be its base's, which one file can't show.
   if (!isOverlay(file)) {
     const options = listOf(file.options).map((data) => ({ kind: 'option', packEntryId: words(data.id), data }));
-    const gated = kept.flatMap((layout) => readPrintedSheet(layout.data).boxes.filter((box) => box.option !== undefined).map((box) => ({ kind: 'printed', packEntryId: `${layout.packEntryId}, ${box.things[0].show}`, data: { option: box.option } })));
+    const gated = kept.flatMap((layout) => readPrintedSheet(layout.data).boxes.filter((box) => box.option !== undefined).map((box) => ({ kind: 'printed', packEntryId: `${layout.packEntryId}, ${box.mark || box.things[0].show}`, data: { option: box.option } })));
     notes.push(...optionGateNotes([...options, ...gated]).filter((note) => note.startsWith('printed:')));
   }
   const sheets = new Set(listOf(file.images).filter((image) => image.type === 'sheet').map((image) => words(image.id)));

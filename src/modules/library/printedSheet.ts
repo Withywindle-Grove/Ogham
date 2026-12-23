@@ -6,6 +6,7 @@
 // The import keeps `printed` on the layout as the pack wrote it, less what can't be read (named, never an error), with
 // each page's `file` beside its `imageId`, so an export can write the image back. The pictures go in `pack-files`
 // under a name of their own (sheetPictureName, core/files.ts): players may read those and no other (hard rule 5).
+import { ENCUMBRANCE_MODES, type EncumbranceMode } from '../../core/campaignSettings.ts';
 import { ID } from './entryId.ts';
 import type { PackEntry } from './packFile.ts';
 
@@ -43,6 +44,8 @@ export interface ShownThing {
   except: string[];
   /** Only the number of a figure: "3" of "3-in-6", where the page prints the rest. */
   only: 'number' | null;
+  /** A plain number has its sign: "+2" for "2". */
+  sign: boolean;
 }
 
 export interface PrintedBox {
@@ -53,7 +56,10 @@ export interface PrintedBox {
   top: number;
   width: number;
   height: number;
+  /** Empty for a box with a mark. */
   things: ShownThing[];
+  /** A fixed mark in place of a thing, for a box to tick; empty without one. */
+  mark: string;
   /** The part of a thing carried; both when the pack doesn't say. */
   part: 'name' | 'weight' | null;
   lines: 'one' | 'many';
@@ -66,6 +72,8 @@ export interface PrintedBox {
   title: string;
   /** The choice it counts under, as on a layout's field (of-3). */
   option: unknown;
+  /** The ways of counting load it counts under, the campaign's own and not a pack's choice; null for every way. */
+  loadBy: EncumbranceMode[] | null;
 }
 
 export interface PrintedSheet {
@@ -119,16 +127,24 @@ function readBox(raw: unknown, pages: number, where: string, notes: string[]): P
     return leftOut('needs box: four whole numbers in tenths of a point, [left, top, width, height]');
   }
   const [left, top, width, height] = place as [number, number, number, number];
-  const shown = Array.isArray(raw.show) ? raw.show : [raw];
-  if (shown.length === 0 || !shown.every((thing) => isObject(thing) && words(thing.show))) return leftOut('needs show: what the app writes in it');
-  const things = (shown as Record<string, unknown>[]).map((thing) => ({
+  const mark = words(raw.mark);
+  if (raw.mark !== undefined && (!mark || raw.show !== undefined)) return leftOut(mark ? 'has a mark and a show; it can have one of them' : `has mark ${JSON.stringify(raw.mark)}; it should be the letters to print`);
+  const shown = mark ? [] : Array.isArray(raw.show) ? raw.show : [raw];
+  if ((!mark && shown.length === 0) || !shown.every((thing) => isObject(thing) && words(thing.show))) return leftOut('needs show: what the app writes in it');
+  const loadBy = raw.loadBy === undefined ? null : [raw.loadBy].flat().map((way) => ENCUMBRANCE_MODES.find((mode) => mode === way));
+  if (loadBy && (loadBy.length === 0 || loadBy.includes(undefined))) return leftOut(`has loadBy ${JSON.stringify(raw.loadBy)}; it can be ${ENCUMBRANCE_MODES.map((mode) => `"${mode}"`).join(' or ')}, or a list of them`);
+  // What stands on the box counts for each thing of its list that does not say otherwise.
+  const { join, with: after, except, only, sign } = raw;
+  const things = (shown as Record<string, unknown>[]).map((thing) => ({ join, with: after, except, only, sign, ...thing })).map((thing: Record<string, unknown>) => ({
     show: words(thing.show),
     label: words(thing.label),
     join: oneOf(thing, 'join', ['lines', 'commas'], where, notes),
     with: oneOrNone(thing, 'with', ['race', 'title'], where, notes),
     except: listOf(thing.except).map(words).filter(Boolean),
     only: oneOrNone(thing, 'only', ['number'], where, notes),
+    sign: thing.sign === true,
   }));
+  for (const thing of shown as Record<string, unknown>[]) if (thing.sign !== undefined && typeof thing.sign !== 'boolean') notes.push(`${where}: sign is ${JSON.stringify(thing.sign)}; it can be true or false, so it is left out.`);
   const size = typeof raw.size === 'number' && raw.size > 0 ? raw.size : null;
   if (raw.size !== undefined && size === null) notes.push(`${where}: size is ${JSON.stringify(raw.size)}; it should be the largest letters in points, so the app picks.`);
   return {
@@ -138,13 +154,15 @@ function readBox(raw: unknown, pages: number, where: string, notes: string[]): P
     width,
     height,
     things,
+    mark,
     part: oneOrNone(raw, 'part', ['name', 'weight'], where, notes),
     lines: oneOf(raw, 'lines', ['one', 'many'], where, notes),
-    align: oneOf(raw, 'align', ['left', 'center', 'right'], where, notes),
+    align: mark && raw.align === undefined ? 'center' : oneOf(raw, 'align', ['left', 'center', 'right'], where, notes),
     size,
     usual: words(raw.usual),
     title: words(raw.title),
     option: raw.option,
+    loadBy: loadBy as EncumbranceMode[] | null,
   };
 }
 

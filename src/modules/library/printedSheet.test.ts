@@ -73,6 +73,9 @@ describe('the import of a printed sheet', () => {
     ['a part of a tenth', { box: [1.5, 2, 3, 4] }, 'needs box: four whole numbers in tenths of a point, [left, top, width, height]; the box is left out.'],
     ['no width', { box: [1, 2, 0, 4] }, 'needs box: four whole numbers in tenths of a point, [left, top, width, height]; the box is left out.'],
     ['nothing to show', { show: ' ' }, 'needs show: what the app writes in it; the box is left out.'],
+    ['a mark and a show', { mark: '×' }, 'has a mark and a show; it can have one of them; the box is left out.'],
+    ['a mark that is no letters', { mark: true, show: undefined }, 'has mark true; it should be the letters to print; the box is left out.'],
+    ['a way of counting load the app lacks', { loadBy: ['coin', 'stones'] }, 'has loadBy ["coin","stones"]; it can be "none" or "armour" or "coin" or "slot", or a list of them; the box is left out.'],
     ['a list with nothing to show', { show: [{ label: 'Ready' }] }, 'needs show: what the app writes in it; the box is left out.'],
   ])('leaves out a box with %s and names it', (_what, wrong, why) => {
     const pack = read((file) => Object.assign(file.fieldTemplates[0]!.printed.boxes[1]!, wrong));
@@ -83,13 +86,14 @@ describe('the import of a printed sheet', () => {
   // Purpose: a word a key can't have is named and read as the usual one, so the box still prints.
   it('reads a wrong word as the usual one, and names it', () => {
     const pack = read((file) => {
-      Object.assign(file.fieldTemplates[0]!.printed.boxes[0]!, { align: 'middle', lines: 'two', size: 'big', part: 'price', only: 'digits' });
+      Object.assign(file.fieldTemplates[0]!.printed.boxes[0]!, { align: 'middle', lines: 'two', size: 'big', part: 'price', only: 'digits', sign: 'yes' });
       file.fieldTemplates[0]!.printed.pages[0]!.paper = 'a5';
     });
     const at = 'fieldTemplates: "lm-sheet": printed box 1';
     expect(pack.warnings).toEqual([
       'fieldTemplates: "lm-sheet": printed page 1: paper is "a5"; it can be "a4" or "letter", so it is read as "a4".',
       `${at}: only is "digits"; it can be "number", so it is left out.`,
+      `${at}: sign is "yes"; it can be true or false, so it is left out.`,
       `${at}: size is "big"; it should be the largest letters in points, so the app picks.`,
       `${at}: part is "price"; it can be "name" or "weight", so it is left out.`,
       `${at}: lines is "two"; it can be "one" or "many", so it is read as "one".`,
@@ -154,9 +158,22 @@ describe('what the app reads of it', () => {
   // Purpose: one box reads whole, with what the pack leaves out filled in, and a box with a list keeps each thing's words.
   it('reads a box, and a box with more than one thing', () => {
     const { boxes } = sheetOf(read());
-    expect(boxes[8]).toEqual({ page: 1, left: 600, top: 7320, width: 330, height: 290, things: [{ show: 'skills.pole-a-boat', label: '', join: 'lines', with: null, except: [], only: null }], part: null, lines: 'one', align: 'left', size: null, usual: '1', title: '', option: undefined });
+    expect(boxes[8]).toEqual({ page: 1, left: 600, top: 7320, width: 330, height: 290, things: [{ show: 'skills.pole-a-boat', label: '', join: 'lines', with: null, except: [], only: null, sign: false }], mark: '', loadBy: null, part: null, lines: 'one', align: 'left', size: null, usual: '1', title: '', option: undefined });
     expect(boxes[12]).toMatchObject({ size: 10, title: 'Magic', things: [{ show: 'spells', label: 'Spells in the book.', join: 'commas' }, { show: 'spellsReady', label: 'Ready today.', join: 'lines' }, { show: 'notes', label: '' }] });
     expect(boxes[3]!.option).toBe('lm-moons=on');
+  });
+
+  // Purpose: what a box says of all it shows counts for each thing of its list, unless the thing says otherwise.
+  it('reads a key on the box for each thing of its list', () => {
+    const list = [{ show: 'moon' }, { show: 'outlook', join: 'lines', sign: false }];
+    const { boxes } = sheetOf(read((file) => Object.assign(file.fieldTemplates[0]!.printed.boxes[12]!, { show: list, join: 'commas', only: 'number', sign: true })));
+    expect(boxes[12]!.things).toMatchObject([{ join: 'commas', only: 'number', sign: true }, { join: 'lines', only: 'number', sign: false }]);
+  });
+
+  // Purpose: a box to tick has a mark and nothing to show, in its middle; one way of counting load reads as a list of one.
+  it('reads a box with a mark', () => {
+    const { boxes } = sheetOf(read((file) => file.fieldTemplates[0]!.printed.boxes.push({ page: 2, box: [5000, 6000, 80, 80], mark: '×', loadBy: 'slot' })));
+    expect(boxes.at(-1)).toMatchObject({ mark: '×', loadBy: ['slot'], things: [], align: 'center' });
   });
 
   // Purpose: odd stored data gives no sheet, never an error.

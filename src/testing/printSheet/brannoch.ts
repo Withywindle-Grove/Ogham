@@ -71,6 +71,7 @@ export const brannoch: PrintedCharacter = {
     ...(words.Stowed as [string, string][]).map((t) => thing('stowed', t)),
     ...words['Small things'].split('\n').map((name) => thing('stowed', [name, ''])),
   ],
+  loadBy: 'coin',
 };
 
 /** The traits of 101-2: so many words that the letters shrink to the smallest. */
