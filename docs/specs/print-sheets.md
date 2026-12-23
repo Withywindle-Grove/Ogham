@@ -1,7 +1,7 @@
 ---
 status: written 2026-12-23; reviewed twice the same day (PR 1973); tickets filed; nothing merged
 loop: print a character on the setting's own sheet, a loop of its own
-rulings: docs/design/rulings/print-sheets-2026-12-23.md (prs-1 to prs-6). Read with them: sr-10 (`sheetFields`), ptb-26 (the ⋯ menu)
+rulings: docs/design/rulings/print-sheets-2026-12-23.md (prs-1 to prs-8). Read with them: sr-10 (`sheetFields`), ptb-26 (the ⋯ menu)
 intent: docs/intents/2026-12-23-print-sheets.md
 gaps: G-321 (docs/11-modelling-gaps.md)
 mockups: december/101-print-sheets.html. 101-1, 101-2, 101-3 and 101-5 approved 2026-12-23 (Francis, with the real sheets); 101-4 asked for in his words (prs-4), redrawn 2026-12-23 with Print alone, approved 2026-12-23 (Francis, 17:06 UTC, prs-8); 101-6 and 101-7 approved 2026-12-23 (Francis, 16:00 UTC); 101-P1 to 101-P4 approved 2026-12-23 (Claude, phone)
@@ -186,7 +186,7 @@ One pure module in characters, with one entry: **a character's values and the la
 ### PRS6: the Print row
 
 - **⋯ on the Player tab** gets Print, under Edit and Your characters (101-3, 101-P1).
-- **⋯ on a character's page in the GM's view** gets Print as its last row (101-4). It is there for every character whose page the GM can open in that view. The view's ⋯ button is drawn on 99-G1, and the Player tab's spec does not say what it holds. 101-4 draws Print alone. If the menu has other rows when this ticket starts, they stay as they are.
+- **⋯ on a character's page in the GM's view** gets Print as its last row (101-4). It is there for every character whose page the GM can open in that view. The view's ⋯ button is drawn on 99-G1, and the Player tab's spec does not say what it holds. The menu holds Print alone (prs-8). A row that a later ruling of Francis has put there when this ticket starts stays.
 - **101-4 is approved:** "the ⋯ menu holds only Print. OK?" "Yes to all 1-6" (Francis, 2026-12-23, 17:06 UTC, prs-8).
 - The row is left out when no layout of the campaign's packs has `printed` (reading 2).
 - When more than one pack of the campaign has a sheet, the setting's own is used, and a supplement's only when the setting has none (Claude's).
@@ -212,7 +212,7 @@ A good test does what a person does and reads what a person reads. It never chec
 The checker's notes are tested as today, from an invented pack file.
 
 - **The leak comes first.** The test sheet has a box for every row of the `show` table. The character has a marked hidden value in every place where the GM can know more: an unidentified magic thing, a cursed blade that the player takes for a good one, a hidden thing, a hidden condition with a true time, a hidden trait, a field that is the GM's, a hidden figure behind armour, attack and load. The GM prints from the GM's reads, and the player prints from the player's reads. The words on every page are equal, and hold no marked value. It runs on the stand-in and on the real database.
-- **The read rule:** a player reads the sheet's page; not a map; not a person's or a creature's picture; not a map whose id is the same as a sheet's image; not a map that an Update turned into a sheet; not a page of a pack that the campaign no longer uses. `library.addPicture` refuses a map and an art picture whose id is not a pack id: `sheet!x`, ` sheet!x` with a space before it, `Sheet!x`. The import keeps no art picture with such an id, and the checker names it. A person who left, one whose request waits, and an outsider read nothing. A player cannot write.
+- **The read rule:** a player reads the sheet's page; not a map; not a person's or a creature's picture; not a map whose id is the same as a sheet's image; not a map that an Update turned into a sheet; not a page of a pack that the campaign no longer uses; not a page of another pack; not a stored `sheet!` file that no layout of the pack names now, or that only a layout marked removed names. `library.addPicture` refuses a map and an art picture whose id is not a pack id: `sheet!x`, ` sheet!x` with a space before it, `Sheet!x`. The import keeps no art picture with such an id, and the checker names it. A person who left, one whose request waits, and an outsider read nothing. A player cannot write.
 - **Same number, two places:** for each figure in the `show` table that the Player tab shows, the paper holds the same. The ticket writes the function behind each row; a figure that no screen shows is tested on that function.
 - **Nothing is lost:** for a run of 1, 16, 17 and 200 things, the boxes and the extra pages together hold each thing once.
 - **Nothing leaves its box:** every placed word lies in its box, for a name of 100 letters, 0 and 999, and a character with nothing.
