@@ -138,6 +138,7 @@ TypeScript (strict), React, Vite, vite-plugin-pwa, Dexie (IndexedDB), Supabase (
 ## Things Claude gets wrong
 
 One line each, added when a review flags the same mistake twice (`REVIEW.md`, Feeding back).
+- A `docs/09-new/` line takes only the topic tags listed in `docs/CLAUDE.md` (`[perm]`, never `[permissions]`) (flagged twice: PR 1629).
 - Long heredocs in Bash fail on Windows; write files with the Write tool or a saved script.
 - `python -I` hides user site-packages (PyMuPDF): use `python -E`.
 - Dependabot pull requests need no secrets: CI runs a local Supabase; a PR behind main needs `@dependabot rebase`.
