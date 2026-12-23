@@ -20,7 +20,7 @@ import { playersReadKey, readPlayersDungeons, REVEAL_WORDS, type PlayersDungeon 
 import { BigMap } from '../ui/DungeonMapParts.tsx';
 import { MapCard, type MapSource } from '../ui/MapParts.tsx';
 import { useTabShown } from '../ui/tabShown.ts';
-import { COPY_WAIT_MS } from './DungeonMapReveal.tsx';
+import { COPY_WAIT_MS } from './usePlayersCopies.ts';
 
 /** How long after a change the copy's link is made again: the GM's short wait, and time to send it. */
 export const COPY_AGAIN_MS = COPY_WAIT_MS + 3000;

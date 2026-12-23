@@ -8,9 +8,9 @@
 //   * A stop in a numbered room makes that room the group's place (`place.set`, P-3); in a corridor the level stays.
 //   * The toast says the move with Undo, which takes back the place first, then the move (its cleared squares with it:
 //     the database's union of live moves). The log's Undo of each line does the same, one line at a time.
-// Seams: `tools` after Key, `footSlot` in the foot. #959 fills them from DungeonMapReveal.tsx: Reveal (82-4) and the
-// Players' view switch (82-2 P), and sends the players' copy of each level whose explored or revealed squares changed
-// (sb-1). #960: Take the stairs? (82-5) and putting a group anywhere (82-9) are DungeonMapWays.tsx's; Move on in the
+// Seams: `tools` after Key, `footSlot` in the foot. #959 fills them: Reveal (82-4, RevealTool.tsx) and the Players' view
+// switch (82-2 P, DungeonMapReveal.tsx); usePlayersCopies.ts sends the players' copy of each level whose explored or
+// revealed squares changed (sb-1). #960: Take the stairs? (82-5) and putting a group anywhere (82-9) are DungeonMapWays.tsx's; Move on in the
 // head (`onWays`) opens the ways list (Travel, #1681).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -22,12 +22,10 @@ import {
   dimRuns,
   exploredOn,
   footLine,
-  loadBigMapLevels,
   loadRevealed,
   markersOf,
   roomAt,
   roomMiddle,
-  type BigMapLevels,
 } from '../modules/expedition/bigMap.ts';
 import { groupArrived } from '../modules/expedition/arrival.ts';
 import { stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
@@ -46,7 +44,8 @@ import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 import { usePlayersPicture } from './usePlayersPicture.tsx';
-import { COPY_FAILED_WORDS, PlayersViewSwitch, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
+import { PlayersViewSwitch, usePlayersView } from './DungeonMapReveal.tsx';
+import { COPY_FAILED_WORDS, usePlayersCopies, type CopyMaker } from './usePlayersCopies.ts';
 import { RevealTool } from './RevealTool.tsx';
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
 import { useLevelWays } from './DungeonMapWays.tsx';
@@ -147,11 +146,12 @@ export function DungeonMap({
 
   // #959: the live reveals (Reveal's rows, the players' copy), the Players' view (never stored) and the copy sent.
   const reads = `${round}:${logVersion}`;
-  const reveals = useLiveReveals(db, campaignId, reads);
+  const reveals = loaded?.reveals ?? null;
   const [playersView, setPlayersView] = useState(false);
   const seen = usePlayersView(db, grid?.id ?? null, group, playersView, reads);
   const picture = usePlayersPicture({ db, campaignId, level: seen?.found ? level : null, moves: loaded?.moves ?? null, reveals, group, make: makeCopy });
-  const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, views: loaded?.views ?? null, groups: loaded?.groups ?? null, make: makeCopy, onTied: again });
+  const painted = useMemo(() => loaded && { ...loaded, levels: loaded.levels.levels }, [loaded]);
+  const copies = usePlayersCopies({ db, user, campaignId, read: painted, make: makeCopy, onReadAgain: again });
 
   // #1791: which door is which way, sent before anything players see of the levels.
   const doors = useSentDoors(db, user, campaignId, loaded?.levels ?? null);
@@ -355,38 +355,4 @@ export function DungeonMap({
       {ways.sheets}
     </>
   );
-}
-
-/** What the GM's place page knows of the map where the party stands (`useBigMapHere`). */
-export interface BigMapHere {
-  /** The big map opens here (DM4): the place is on a dungeon level that keeps a grid. */
-  opens: boolean;
-  /** The dungeon, once its doors are with the database: only then are its held pictures made (`HeldPictures`). `readAt`:
-   *  when its read began (`performance.now()`). */
-  doorsSent: { dungeon: BigMapLevels; readAt: number } | null;
-}
-
-/**
- * Whether the big map opens here (DM4): the place is on a dungeon level that keeps a grid. Read only while `on` (a
- * dungeon mode, the party's own place), again with the log. Not until read, and not when it can't be read: the map tile
- * and Move on then stay as built. The dungeon's doors are sent from here too (`useSentDoors`): the GM stands in it.
- */
-export function useBigMapHere(db: Db, user: CurrentUser, campaignId: string, place: { pack?: { packId: string; entryId: string } | null } | null, on: boolean): BigMapHere {
-  const logVersion = useLogVersion();
-  const packKey = place?.pack ? `${place.pack.packId}:${place.pack.entryId}` : '';
-  const [here, setHere] = useState<{ key: string; dungeon: BigMapLevels | null; readAt: number } | null>(null);
-  useEffect(() => {
-    if (!on || !place?.pack) return;
-    let live = true;
-    const readAt = performance.now();
-    void loadBigMapLevels(db, campaignId, place).then((found) => live && setHere({ key: packKey, dungeon: found && found !== 'none' ? found : null, readAt }));
-    return () => {
-      live = false;
-    };
-    // The key names the place.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
-  }, [db, campaignId, packKey, on, logVersion]);
-  const dungeon = on && here?.key === packKey ? here.dungeon : null;
-  const { sent } = useSentDoors(db, user, campaignId, dungeon);
-  return { opens: !!dungeon?.levels[dungeon.at]?.grid, doorsSent: sent && dungeon && here ? { dungeon, readAt: here.readAt } : null };
 }

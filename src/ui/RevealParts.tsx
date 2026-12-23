@@ -3,7 +3,7 @@
 // the level's name: one row a room by its number, the whole level (a found map), and each other level with a grid; a
 // row players see already says "shown" ("shown in part" when a secret door found since opens more of the level, #1785). Tick rows, then Reveal (the accent) shows those not shown yet, or Hide again
 // takes back those shown. Neither is ever a dead button: with nothing to act on it says why under the list. Pure parts;
-// the wiring is src/app/DungeonMapReveal.tsx.
+// the wiring is src/app/RevealTool.tsx.
 import { useState } from 'react';
 import { REVEAL_WORDS, type RevealChoice } from '../modules/expedition/playersMap.ts';
 import { ButtonGroup } from './ButtonGroup.tsx';

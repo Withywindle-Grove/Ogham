@@ -2,8 +2,9 @@
 // ground floor's map, and the steps a scenario starts from. It meets the database only through the ScenarioContext.
 import { expect } from 'vitest';
 import { loadBigMapLevels } from '../../modules/expedition/bigMap.ts';
-import { addLevelGrid, placeParty, stepParty, type GridDoor, type GridWall, type MoveSight, type Square } from '../../modules/expedition/dungeonMaps.ts';
+import { addLevelGrid, placeParty, sendLevelView, setLevelView, stepParty, type GridDoor, type GridWall, type MoveSight, type Square } from '../../modules/expedition/dungeonMaps.ts';
 import { doorsToSend, sendDoors } from '../../modules/expedition/levelDoors.ts';
+import { asOfGrid, loadTakeBacks } from '../../modules/expedition/takeBacks.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
@@ -75,6 +76,16 @@ export async function keepMap(ctx: ScenarioContext, t: Tower, doors: readonly Gr
 export async function walkIn(ctx: ScenarioContext, t: Tower, gridId: string, sight?: MoveSight) {
   await ctx.as('gm', placeParty, { campaignId: t.campaign.id, group: 1, gridId, at: [0, 0] });
   await ctx.as('gm', stepParty, { campaignId: t.campaign.id, group: 1, gridId, path: HALL_AND_STORE, ...(sight ? { sight } : {}) });
+}
+
+/** The players' painted copy of a level sent as the GM's device sends it, from the take-backs counted now (#1925); tied to
+ *  group 1, or in the place of `replaces`. Gives back the copy's id. */
+export async function sendCopy(ctx: ScenarioContext, campaignId: string, gridId: string, words: string, replaces: string | null = null): Promise<string> {
+  const asOf = asOfGrid(await ctx.read('gm', (db) => loadTakeBacks(db, campaignId)), gridId);
+  const image = new Blob([words], { type: 'image/png' });
+  const copy = await ctx.as('gm', sendLevelView, { campaignId, gridId, viewAssetId: replaces, asOf, name: 'Map', image });
+  if (!replaces) await ctx.as('gm', setLevelView, { campaignId, gridId, group: 1, assetId: copy, asOf });
+  return copy;
 }
 
 /** The dungeon's doors sent as the GM's device sends them when it opens the map; `levels`: how many keep a map. */

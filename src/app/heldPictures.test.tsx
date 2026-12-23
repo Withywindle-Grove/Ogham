@@ -32,7 +32,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
-import { forgetCopies, TURN_MOST_MS } from './DungeonMapReveal.tsx';
+import { forgetCopies, TURN_MOST_MS } from './copySends.ts';
 import { GmPlacePage, type DungeonTurnParts } from './GmPlacePage.tsx';
 import { HELD_RETRY_MS } from './HeldPictures.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
@@ -198,11 +198,12 @@ function page(t: Table) {
   );
 }
 
-const copy = () => world.tables.assets.find((a) => a.id === 'copy')!;
+/** The copy tied to the group now: each send makes one of its own (#1925), so 'copy' only until the first is shown. */
+const copy = () => world.tables.assets.find((a) => a.id === world.tables.level_grid_views.find((v) => v.id === 'view')!.asset_id)!;
 /** The size of the picture players hold: which one it is, as each here has a size of its own. */
-const sizeSent = (t: Table) => world.files.get(`${t.campaign}/copy`)?.size;
-/** The sizes of the pictures sent to players since the page opened, in order. */
-const uploads = (t: Table) => sentFiles.filter((f) => f.path === `${t.campaign}/copy`).map((f) => f.size);
+const sizeSent = (t: Table) => world.files.get(`${t.campaign}/${String(copy().id)}`)?.size;
+/** The sizes of the pictures sent up since the page opened, in order, shown or not. */
+const uploads = (t: Table) => sentFiles.filter((f) => f.path.startsWith(`${t.campaign}/`)).map((f) => f.size);
 /** Runs `what` in the middle of the page's next send: its file is up, and players are not shown it yet. */
 function duringSend(what: () => Promise<unknown>) {
   const rpc = world.db.rpc.bind(world.db);
@@ -247,7 +248,9 @@ describe('a picture held back is made from the place page (#1910)', () => {
     expect(sorted(made[0]!.cleared)).toEqual(EXPLORED);
     await waitFor(() => expect(copy().visibility).toBe('users'));
     const level = await playersLevel(t);
-    expect(level).toMatchObject({ viewAssetId: 'copy', held: false, doors: [], looks: [] });
+    // A copy of its own, never the old one under its old name (#1925).
+    expect(copy().id).not.toBe('copy');
+    expect(level).toMatchObject({ viewAssetId: copy().id, held: false, doors: [], looks: [] });
     expect(sorted(level.squares)).toEqual(EXPLORED);
     // Once, and the GM reads no word of it: one of the big map's lines here would tell nobody anything to do.
     await settle();
@@ -385,9 +388,9 @@ describe('what it never does', () => {
     await waitFor(() => expect(copy().visibility).toBe('users'));
   });
 
-  it('makes one again that went over a take-back', async () => {
-    // Purpose (hard rule 5): the room is hidden between the picture's file and its showing, so the database shows the old
-    // picture after the take-back and holds nothing. The page reads again after its send and makes another.
+  it('makes one again that a take-back overtook', async () => {
+    // Purpose (hard rule 5): the room is hidden between the picture's file and its showing, so the database refuses the
+    // picture (#1925). The page reads again, its dungeon and the count too, and makes another.
     const t = await table();
     const hide = await shownRoom(t);
     duringSend(hide);
@@ -400,7 +403,7 @@ describe('what it never does', () => {
     expect(made).toHaveLength(2);
   });
 
-  it('makes one again that went over a way hidden again', async () => {
+  it('makes one again that a way hidden again overtook', async () => {
     // Purpose (hard rule 5): the same for a found door hidden again: the next picture has it painted over.
     const t = await table({ shown: false });
     const way = (shown: boolean) => runCommand(registry, t.db, t.user, revealWay, { campaignId: t.campaign, packId: 'pack-gull', route: 'gt-store-door', label: 'The store', shown });
@@ -414,9 +417,9 @@ describe('what it never does', () => {
     expect(made).toHaveLength(2);
   });
 
-  it('makes one again that went over a take-back after its page had gone', async () => {
+  it('makes one again that a take-back overtook after its page had gone', async () => {
     // Purpose (hard rule 5): the page goes while its picture is being shown, too late to stop it, and the room is hidden
-    // before it lands. The next page on the level finds nothing held, but knows what this device sent.
+    // before it lands: the database refuses it (#1925), and players wait. The next page on the level makes another.
     const t = await table();
     const hide = await shownRoom(t);
     let landed = false;
@@ -427,10 +430,47 @@ describe('what it never does', () => {
     });
     const view = page(t);
     await waitFor(() => expect(landed).toBe(true), { timeout: 4000 });
-    await waitFor(() => expect(copy().visibility).toBe('users'));
+    await settle();
+    expect(copy()).toMatchObject({ id: 'copy', visibility: 'gm' });
     page(t);
     await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
     expect(sorted(made[1]!.cleared)).toEqual(EXPLORED);
+    await waitFor(() => expect(copy().visibility).toBe('users'));
+  });
+
+  it('sends nothing while the take-backs can’t be counted, and tries again after a while from a fresh count', async () => {
+    // Purpose (#1925; hard rule 5): a picture that can't say what it was painted from is never sent, and a page that
+    // kept the missing count would never send one: after the wait it counts and reads the dungeon again.
+    const t = await table();
+    const rpc = world.db.rpc.bind(world.db);
+    let fails = true;
+    let counts = 0;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => {
+      if (name !== 'level_take_backs') return rpc(name as never, args);
+      counts += 1;
+      return fails ? Promise.resolve({ data: null, error: { message: 'No connection.' } }) : rpc(name as never, args);
+    }) as never);
+    const real = globalThis.setTimeout;
+    let wake = () => {};
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => {
+      if (ms === HELD_RETRY_MS) wake = run;
+      return real(run, ms);
+    }) as typeof setTimeout);
+    try {
+      page(t);
+      await doorsWent();
+      await settle();
+      expect(counts).toBeGreaterThan(0);
+      expect(made).toEqual([]);
+      expect(uploads(t)).toEqual([]);
+      expect(copy().visibility).toBe('gm');
+      fails = false;
+      await act(async () => wake());
+      await waitFor(() => expect(copy().visibility).toBe('users'), { timeout: 4000 });
+      expect(made).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('paints over a door hidden again that the page has not heard of', async () => {

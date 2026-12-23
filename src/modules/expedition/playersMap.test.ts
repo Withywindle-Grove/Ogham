@@ -338,9 +338,9 @@ describe("what a player reads (DM6, stories 28-32)", () => {
     w.tables.grid_reveals.push({ id: 'reveal-1', campaign_id: campaign, grid_id: 'grid-cellar', label: '3. Well', squares: [[0, 0], [1, 0]], hidden: false, undone: false, version: 1 });
     for (const id of ['ground', 'cellar', 'roof']) {
       await w.db.storage.from('campaign-files').upload(`${campaign}/asset-${id}`, new Blob(['the map'], { type: 'image/png' }));
-      const sent = await runCommand(registry, db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, name: id === 'ground' ? 'Ground floor' : id === 'cellar' ? 'Cellar' : 'Roof', image: new Blob(['a copy'], { type: 'image/png' }) });
+      const sent = await runCommand(registry, db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, asOf: 0, name: id === 'ground' ? 'Ground floor' : id === 'cellar' ? 'Cellar' : 'Roof', image: new Blob(['a copy'], { type: 'image/png' }) });
       if (!sent.ok) throw new Error(sent.message);
-      const tied = await runCommand(registry, db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, group: 1, assetId: sent.value });
+      const tied = await runCommand(registry, db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, group: 1, assetId: sent.value, asOf: 0 });
       if (!tied.ok) throw new Error(tied.message);
     }
     w.signInAs(player);
@@ -383,7 +383,7 @@ describe("what a player reads (DM6, stories 28-32)", () => {
     // Purpose: map.sendView is the GM's alone; a player's try makes no asset.
     const { w, db, campaign, player } = await world();
     const before = w.tables.assets.length;
-    const sent = await runCommand(createAppRegistry(), db, { id: player, roles: { [campaign]: 'player' } } as unknown as CurrentUser, sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: null, name: 'x', image: new Blob(['x'], { type: 'image/png' }) });
+    const sent = await runCommand(createAppRegistry(), db, { id: player, roles: { [campaign]: 'player' } } as unknown as CurrentUser, sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: null, asOf: 0, name: 'x', image: new Blob(['x'], { type: 'image/png' }) });
     expect(sent.ok).toBe(false);
     expect(w.tables.assets.length).toBe(before);
   });
@@ -400,9 +400,9 @@ describe("what a player reads (DM6, stories 28-32)", () => {
     w.tables.grid_moves.push({ id: 'move-2', campaign_id: campaign, group_number: 2, grid_id: 'grid-ground', kind: 'place', path: [[9, 5]], at_col: 9, at_row: 5, feet: 0, clock_seconds: 0, explored: [[9, 5]], undone: false, version: 1, created_at: '2026-12-17T11:00:00.000Z' });
     const gm = w.tables.members.find((m) => m.campaign_id === campaign && m.base_role === 'gm')!.user_id as string;
     w.signInAs(gm);
-    const sent = await runCommand(createAppRegistry(), db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: null, name: 'x', image: new Blob(['a copy'], { type: 'image/png' }) });
+    const sent = await runCommand(createAppRegistry(), db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: null, asOf: 0, name: 'x', image: new Blob(['a copy'], { type: 'image/png' }) });
     if (!sent.ok) throw new Error(sent.message);
-    await runCommand(createAppRegistry(), db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, setLevelView, { campaignId: campaign, gridId: 'grid-ground', group: 2, assetId: sent.value });
+    await runCommand(createAppRegistry(), db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, setLevelView, { campaignId: campaign, gridId: 'grid-ground', group: 2, assetId: sent.value, asOf: 0 });
     const partyCopy = String(w.tables.level_grid_views.find((v) => v.grid_id === 'grid-ground' && v.group_number === 1)!.asset_id);
     w.signInAs(tam);
     const dungeons = await loadPlayersDungeons(db, campaign);

@@ -3,7 +3,7 @@
 // Every name is invented ("The Gull Tower").
 import { expect } from 'vitest';
 import { loadBigMapLevels } from '../../modules/expedition/bigMap.ts';
-import { loadLevelForPlayers, sendLevelView, setLevelView } from '../../modules/expedition/dungeonMaps.ts';
+import { loadLevelForPlayers } from '../../modules/expedition/dungeonMaps.ts';
 import { revealWay, setDoorState } from '../../modules/expedition/dungeonTurn.ts';
 import { loadWayOut } from '../../modules/expedition/dungeonWayOut.ts';
 import { loadHiddenHere } from '../../modules/expedition/hiddenHere.ts';
@@ -17,7 +17,7 @@ import { readEntries, rowsOf } from '../../modules/library/entryRead.ts';
 import { updatePack } from '../../modules/library/library.ts';
 import { entryByRef } from '../../modules/library/stack.ts';
 import { loadWaysOn } from '../../modules/library/waysOn.ts';
-import { keepMap, PLACES, sendTies, STORE_DOOR, tower, towerPack, walkIn, type Entry, type Tower } from './gullTower.ts';
+import { keepMap, PLACES, sendCopy, sendTies, STORE_DOOR, tower, towerPack, walkIn, type Entry, type Tower } from './gullTower.ts';
 import type { PlaceHandle } from './sceneBuilder.ts';
 import { newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
@@ -91,10 +91,7 @@ const everywhere = (shown: boolean) => ({ players: shown, hiddenHere: shown, mov
 
 /** The players' painted copy of the ground floor, sent as the GM's device sends it; whether Player A is sent it now. */
 async function paintedCopy(ctx: ScenarioContext, t: Hall): Promise<() => Promise<boolean>> {
-  const on = { campaignId: t.campaign.id, gridId: t.gridId };
-  const image = new Blob(['the ground floor, painted with the store’s door in it'], { type: 'image/png' });
-  const copy = await ctx.as('gm', sendLevelView, { ...on, viewAssetId: null, name: 'Map', image });
-  await ctx.as('gm', setLevelView, { ...on, group: 1, assetId: copy });
+  const copy = await sendCopy(ctx, t.campaign.id, t.gridId, 'the ground floor, painted with the store’s door in it');
   return async () => (await ctx.read('playerA', (db) => loadLevelForPlayers(db, t.gridId)))?.viewAssetId === copy;
 }
 
