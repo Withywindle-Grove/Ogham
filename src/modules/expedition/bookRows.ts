@@ -8,6 +8,7 @@
 import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { readPlaceRules, type PlaceRule } from './placeRules.ts';
+import { settingRefOf } from './settingEntries.ts';
 
 /** What a `tap` may do, one key each (PF1). */
 export const TAP_KINDS = ['fight', 'npc', 'item', 'rule', 'hoard'] as const;
@@ -80,9 +81,16 @@ const named = <E extends Entry>(entries: readonly E[], kind: string, id: string)
     id,
   ) ?? null;
 
-/** A stat block's count at the place: its `contents` line's `count` (07 §2), else 1. */
+/**
+ * A stat block's count at the place: its `contents` line's `count` (07 §2), else 1. The line names it by `statBlockId`,
+ * or by `statBlockRef` when it is a required pack's (07 ZS-T9); the adventure's own line first when both have the id.
+ */
 export function countAt(place: Record<string, unknown>, statBlockId: string): string {
-  const line = list(place.contents).find((c) => isObject(c) && isWords(c.statBlockId) && c.statBlockId.trim() === statBlockId);
+  const lines = list(place.contents).flatMap((line) => {
+    const ref = settingRefOf(line, 'statBlock');
+    return ref?.id === statBlockId ? [{ line, pack: ref.pack }] : [];
+  });
+  const line = (lines.find((l) => l.pack === null) ?? lines[0])?.line;
   const count = isObject(line) ? line.count : undefined;
   return isWords(count) ? count.trim() : typeof count === 'number' && Number.isFinite(count) ? String(count) : '1';
 }

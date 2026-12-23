@@ -16,6 +16,8 @@
 //   9. The GM taking a level names its garb by patron and tier in the record and the toast, never by the item, as
 //      "The Heron Mother’s tier 2 garb" (#1378); a patron whose name holds ": " keeps its whole name in both.
 //  10. With the gate's needs unmet, Confirm is refused from itself and nothing is taken.
+//  11. A class with minor spells only picks its next one on the preview; Confirm adds it to the ones it has and Undo
+//      takes it out (#688).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -190,6 +192,40 @@ describe('Confirm on the level-up preview (lu-26, 75-F1)', () => {
     await user.click(await screen.findByRole('button', { name: /^Undo: Wren reached level 4/ }));
     await waitFor(() => expect(w.hero.level).toBe(3));
     expect(stateOf(w)).toEqual({ level: 3, classLevel: 3, hp: [19, 22], records: [{ level: 4, undone: true, picks: TAKEN_PICKS }], training: 'done' });
+  });
+
+  // Purpose (#688; pp-13, mg-3, mg-11): a class with minor spells only (`known`, no list of its own, no slots) picks its
+  // next one from `known.listId` on the preview; Confirm puts it after the ones it has, and Undo takes it out.
+  it('takes a minors-only class’s next minor spell, and its Undo takes it out', async () => {
+    const charmed = { ...WARDEN, abilities: [], spellcasting: { known: { byLevel: [{ level: 1, count: 1 }, { level: 4, count: 2 }], listLevel: 0, listId: 'reed-charms' } } };
+    const inSetting = {
+      ...setting,
+      all: [
+        entry('class', charmed),
+        setting.all[1],
+        entry('spellList', { id: 'reed-charms', name: 'Reed charms', levels: [{ level: 0, spells: ['frog-chorus', 'dry-boots'] }] }),
+        entry('spell', { id: 'frog-chorus', name: 'Frog chorus' }),
+        entry('spell', { id: 'dry-boots', name: 'Dry boots' }),
+      ],
+    } as unknown as CampaignSetting;
+    const w = world();
+    w.hero.spell_book = ['frog-chorus'];
+    const user = userEvent.setup();
+    const { onClose } = open(w, { inSetting, character: { ...wren, spellBook: ['frog-chorus'] } });
+    const sheet = await screen.findByRole('dialog', { name: 'Wren reaches level 4' });
+    await user.click(within(sheet).getByRole('button', { name: 'Raise Hit points rolled' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Reed charms, choose' }));
+    const picker = screen.getByRole('dialog', { name: 'Reed charms' });
+    expect(within(picker).queryByText('Frog chorus')).toBeNull();
+    await user.click(within(picker).getByRole('checkbox', { name: /Dry boots/ }));
+    await user.click(within(picker).getByRole('button', { name: 'Done' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Confirm level 4' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(w.hero.level).toBe(4);
+    expect(w.hero.spell_book).toEqual(['frog-chorus', 'dry-boots']);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(w.hero.level).toBe(3));
+    expect(w.hero.spell_book).toEqual(['frog-chorus']);
   });
 
   // Purpose (lu-25; hard rule 10; #1406, 92-8): a refusal keeps the sheet and says the reason in the pop-up from
