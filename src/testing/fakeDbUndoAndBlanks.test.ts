@@ -35,7 +35,7 @@ function atTheSluice() {
 
 describe("the fake's rules of #2053", () => {
   // Purpose: one taken back, then replaced, stays ended when the taking back is undone, so a caller chosen since is told nothing of it.
-  it.fails('tells a new caller nothing of an Undo that leaves a suggestion ended', async () => {
+  it('tells a new caller nothing of an Undo that leaves a suggestion ended', async () => {
     const { world, wren, ash, campaign, db } = atTheSluice();
     world.signInAs(ash);
     const send = async (wait: string) => ((await db.rpc('send_scene_suggestion', { actor: 'ash', what: { kind: 'wait', wait } })).data as unknown as { id: string }).id;
@@ -52,7 +52,7 @@ describe("the fake's rules of #2053", () => {
   });
 
   // Purpose: a section shared of a place in the same Area reaches the party through the link the GM's device follows.
-  it.fails('sends the shared section of a neighbour whose link has blanks around it', async () => {
+  it('sends the shared section of a neighbour whose link has blanks around it', async () => {
     const { world, gm, wren, campaign, db } = atTheSluice();
     world.signInAs(gm);
     expect((await db.rpc('set_knowledge_share', { campaign, group_no: 1, pack: 'pack-weirs', entry_id: 'culvert', section_at: 0, share: true })).error).toBeNull();
@@ -75,13 +75,13 @@ describe("the fake's rules of #2053", () => {
   };
 
   // Purpose: the GM's eye closes a rule whose id has blanks around it, and players do not read it from then on.
-  it.fails('lets the GM close a rule whose id has blanks around it', async () => {
+  it('lets the GM close a rule whose id has blanks around it', async () => {
     const { close, named } = rulesAtTheSluice();
     expect([await named('The slick ledge'), await close('slick-ledge'), await named('The slick ledge')]).toEqual([1, 'closed', 0]);
   });
 
   // Purpose: a rule whose id is blanks alone, which the GM's device does not list, is sent to nobody; and blanks name no rule to switch.
-  it.fails('sends no rule whose id is blanks alone, and lets nobody switch one', async () => {
+  it('sends no rule whose id is blanks alone, and lets nobody switch one', async () => {
     const { close, named } = rulesAtTheSluice();
     expect([await named('The nameless rule'), await close('  ')]).toEqual([0, "That isn't a switch on a rule."]);
   });

@@ -58,7 +58,7 @@ describe('the log of a suggestion', () => {
   const linesOf = async (person: Person, id: string) => must(await person.db.from('events').select('id').eq('target_table', 'scene_suggestions').eq('target_id', id).order('seq', { ascending: false })) as { id: string }[];
 
   // Purpose: one taken back, then replaced, stays ended when the taking back is undone, so a caller chosen since is told nothing of it.
-  it.fails('tells a new caller nothing of an Undo that leaves it ended', async () => {
+  it('tells a new caller nothing of an Undo that leaves it ended', async () => {
     await callerIs(null);
     const first = await send('dusk');
     await takeBack(first);
@@ -82,7 +82,7 @@ describe('the log of a suggestion', () => {
 
 describe('ids with blanks around them', () => {
   // Purpose: a section shared of a place in the same Area reaches the party through the link the GM's device follows, and none through a link the pack keeps for the GM.
-  it.fails('send the shared section of a neighbour', async () => {
+  it('send the shared section of a neighbour', async () => {
     for (const id of ['culvert', 'cistern']) must(await world.gm.db.rpc('set_knowledge_share', { campaign: c, group_no: 1, pack, entry_id: id, section_at: 0, share: true }));
     expect((await loadPlayersKnowledge(asDb(world.playerA), c))?.map((k) => k.section.heading)).toEqual(['What sleeps here']);
   });
@@ -91,14 +91,14 @@ describe('ids with blanks around them', () => {
   const named = async (name: string) => ((await loadPlayersRules(asDb(world.playerA), c)) ?? []).filter((r) => r.name === name).length;
 
   // Purpose: the GM's eye closes such a rule, and players do not read it from then on; opened, they do.
-  it.fails("let the GM close the rule, and players' reads follow", async () => {
+  it("let the GM close the rule, and players' reads follow", async () => {
     const reads = () => named('The slick ledge');
     expect([await reads(), await eye('slick-ledge', false), await reads(), await eye('slick-ledge', true), await reads()]).toEqual([1, 'set', 0, 'set', 1]);
     expect(await named('The cold water'), 'the rule beside it').toBe(1);
   });
 
   // Purpose: a rule whose id is blanks alone, which the GM's device does not list, is sent to nobody; and blanks name no rule to switch.
-  it.fails('are no id when there is nothing else in them', async () => {
+  it('are no id when there is nothing else in them', async () => {
     expect([await named('The nameless rule'), await eye('  ', false)]).toEqual([0, "That isn't a switch on a rule."]);
   });
 });
