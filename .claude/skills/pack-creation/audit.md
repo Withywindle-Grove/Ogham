@@ -31,7 +31,8 @@ Your time helps the build most where the book is unclear to someone who has not 
 5. **Name what to leave out,** and why (flavour, a rule for another game, an example of play).
 6. **Point at the errata** you know of, by page.
 7. **For an adventure, say what the new Scene can't tell from the page:** a row the players must never be shown, two traps described in one paragraph, which of two printed encounter rules holds where, a magic thing's plain face name when the book gives only its true one. The rows, boxes, stacks and pictures themselves need no list: the roles build them from the book ([`SKILL.md`](SKILL.md), §6).
-8. Skip what the book says plainly: the build reads every word anyway.
+8. **For a setting, say which sections are rules on characters,** and their order in the chapter where the contents page does not give it; and which of them the players must not read.
+9. Skip what the book says plainly: the build reads every word anyway.
 
 ## An invented example
 
