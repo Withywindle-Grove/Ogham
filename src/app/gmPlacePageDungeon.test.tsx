@@ -13,7 +13,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import type { Check, Mode } from '../modules/expedition/modes.ts';
+import type { Mode } from '../modules/expedition/modes.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
@@ -44,23 +44,6 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 const ROOM_WORDS = 'The corridor runs east from the gate hall. Water drips from the vault.';
-
-/** The setting's encounter check: every 2 turns, 1 on d6. */
-const CHECK: Check = {
-  id: 'wandering',
-  name: 'Wandering things',
-  every: { value: 2, unit: 'turn' },
-  when: null,
-  chance: { die: 'd6', on: [1] },
-  byTerrain: false,
-  terrainChance: null,
-  onlyAt: null,
-  onHit: { tableId: 'fen-wander', tableChoices: [], columns: [], regionTables: false, note: null },
-  modifiers: [],
-  secret: true,
-  alsoWhen: [],
-  note: null,
-};
 
 /** The expedition's method. How the room is explored is the pack's mark on it, not this (SB1). */
 const DELVE = { id: 'delve', name: 'Dungeon', pace: 'turn' } as Mode;
@@ -107,7 +90,7 @@ const DUNGEON: DungeonTurnParts = {
 function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTurnParts; around?: (children: ReactNode) => ReactNode } = {}) {
   const open = { id: t.campaign, name: 'The Ash Barrows', role: 'gm' as const, line: null };
   const drawn = (
-    <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={t.row} checks={[CHECK]} recent={[]} mode={DELVE} dungeon={opts.dungeon ?? DUNGEON} units={TEST_UNITS} callerNow={noCaller} onChanged={() => undefined} />
+    <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={t.row} recent={[]} mode={DELVE} dungeon={opts.dungeon ?? DUNGEON} units={TEST_UNITS} callerNow={noCaller} onChanged={() => undefined} />
   );
   render(
     <ToastHost>

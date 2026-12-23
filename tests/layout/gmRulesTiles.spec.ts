@@ -7,6 +7,7 @@
 //     before the island's; on Rules the harbour's encounter rule shows and the island's does not;
 //   * the harbour's short facts stand under its name, and each heading has its eye at the right, on one line with it
 //     (rgs-1, rgs-2);
+//   * Encounters and Resting stand first on Rules, two boxes of one size (97-G24, approved 2026-12-21; #1680);
 //   * Adventure has the headings at the left and the open one's page at the right, its heading on the ✕'s line and still
 //     in view when the page is scrolled; the headings stay where they are from page to page; on a phone, one step at a time;
 //   * with no part marked, the reader says so;
@@ -93,10 +94,65 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
         await regionTab(sheet, 'Rules').click();
         expect(await headings(sheet)).toEqual(['The Drowned Harbour', 'Rowing the harbour', 'Sinking in the cold water', 'Encounters in the harbour', 'Saltwick Island', 'The salt wind']);
-        await expect(sheet.getByRole('switch')).toHaveCount(4);
+        // The four rules' eyes, and the two switches.
+        await expect(sheet.getByRole('switch')).toHaveCount(6);
         await settled(page);
         await shot(page, `region-rules-${width}-${scheme}`);
         await clean(page);
+      });
+
+      // Purpose (97-G24; #1680): Encounters and Resting stand over the first level, two boxes of one size, side by side but
+      // on a phone, where they stand one under the other; neither name breaks; a tap turns one off and moves nothing.
+      test('Region: the Encounters and Resting switches', async ({ page }) => {
+        await openScene(page);
+        const sheet = await openRegion(page, 'Rules');
+        const [encounters, resting] = [sheet.getByRole('switch', { name: 'Encounters', exact: true }), sheet.getByRole('switch', { name: 'Resting', exact: true })];
+        await expect(encounters).toHaveAttribute('aria-checked', 'true');
+        const [a, b, name] = [await box(encounters), await box(resting), await box(sheet.getByRole('heading', { name: 'The Drowned Harbour' }))];
+        expect([Math.round(b.width), Math.round(b.height)]).toEqual([Math.round(a.width), Math.round(a.height)]);
+        if (phone) expect(b.y).toBeGreaterThanOrEqual(a.y + a.height + 8);
+        else expect([Math.round(b.y), b.x >= a.x + a.width + 8]).toEqual([Math.round(a.y), true]);
+        expect(name.y).toBeGreaterThanOrEqual(b.y + b.height);
+        for (const word of [encounters, resting]) expect(await word.locator('.switch__name').evaluate((el) => el.getClientRects()[0]!.height < 1.9 * parseFloat(getComputedStyle(el).fontSize))).toBe(true);
+        await resting.click();
+        await expect(resting).toHaveAttribute('aria-checked', 'false');
+        await expect(encounters).toHaveAttribute('aria-checked', 'true');
+        expect(await box(resting)).toEqual(b);
+        await settled(page);
+        await shot(page, `97-G24-region-switches-${width}-${scheme}`);
+        await clean(page);
+      });
+
+      // Purpose (97-G46, 97-G47; #1680): the ⋯ menu's last row is Exploration; its pop-up is one joined row of three ways of
+      // one size, each word whole, the one now chosen; the ✕ stands inside the card, clear of them.
+      test('⋯: the Exploration row and its three ways', async ({ page }) => {
+        await openScene(page);
+        await page.getByRole('button', { name: 'Time options' }).click();
+        const row = page.getByRole('button', { name: /^Exploration(?! method)/ });
+        await expect(row).toHaveText(/^Exploration (Dungeon|Wilderness|Waterborne)$/);
+        expect(await row.evaluate((el) => el.parentElement!.lastElementChild === el), 'the last row').toBe(true);
+        await row.scrollIntoViewIfNeeded();
+        await settled(page);
+        await page.screenshot({ path: `test-results/layout-screens/97-G46-exploration-row-${width}-${scheme}.png` });
+        await clean(page);
+        await row.click();
+        const sheet = page.getByRole('dialog', { name: 'Exploration', exact: true });
+        const ways = sheet.getByRole('group', { name: 'Way of exploring' }).getByRole('button');
+        await expect(ways).toHaveText(['Dungeon', 'Wilderness', 'Waterborne']);
+        await expect(sheet.getByRole('button', { pressed: true })).toHaveCount(1);
+        await settled(page);
+        const boxes = [await box(ways.nth(0)), await box(ways.nth(1)), await box(ways.nth(2))];
+        for (const b of boxes) {
+          expect(Math.abs(b.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
+          expect([Math.round(b.y), Math.round(b.height)]).toEqual([Math.round(boxes[0]!.y), Math.round(boxes[0]!.height)]);
+        }
+        expect(await ways.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([]);
+        const close = await box(sheet.getByRole('button', { name: /^Close/ }));
+        expect(close.x).toBeGreaterThanOrEqual(boxes[2]!.x + boxes[2]!.width);
+        await page.screenshot({ path: `test-results/layout-screens/97-G47-exploration-${width}-${scheme}.png` });
+        await clean(page);
+        await ways.nth(2).click();
+        await expect(sheet).toHaveCount(0);
       });
 
       // Purpose (rgs-1, rgs-2): the short facts stand under the place's name, before the first heading, at the reading size;

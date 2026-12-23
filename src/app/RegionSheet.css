@@ -12,6 +12,19 @@
   font-size: var(--text-20);
 }
 
+/* Encounters and Resting (97-G24): two boxes of one width, one under the other
+   where a name would break; the glow after a tap follows the box's corners. */
+.region-sheet__switches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.region-sheet__switch {
+  display: grid;
+  border-radius: var(--radius-card);
+}
+
 .region-sheet__level {
   display: flex;
   flex-direction: column;
@@ -73,4 +86,9 @@
 /* At the reading size a narrow column must not break a word in two: the table scrolls in its own box if it has to. */
 .region-sheet :is(.rule-text__table th, .rule-text__table td) {
   overflow-wrap: break-word;
+}
+
+/* Their place while they are read. */
+.region-sheet__switches--coming {
+  visibility: hidden;
 }

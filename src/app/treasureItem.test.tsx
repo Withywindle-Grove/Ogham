@@ -100,7 +100,7 @@ async function page(before?: (placeId: string) => Promise<unknown>): Promise<str
   render(
     <ToastHost>
       <SceneWaitingProvider>
-        <GmPlacePage db={world.db} user={gm()} campaign={openCampaign()} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={vi.fn()} />
+        <GmPlacePage db={world.db} user={gm()} campaign={openCampaign()} expeditionId={trip} group={1} groupLabel={null} row={row} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={vi.fn()} />
       </SceneWaitingProvider>
     </ToastHost>,
   );

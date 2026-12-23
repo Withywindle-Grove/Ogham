@@ -11,14 +11,16 @@
 //   logged as a correction.
 //   Until the season is known, players read "Waiting for the GM to set the season"; the GM's Which season? ends it.
 //   With "Weather rolled by: GM", players see who rolls it and get no prompt; the setting sits in Table and players.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { nextStep } from '../testing/nextStep.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import { Root } from './App.tsx';
+import { useWeather } from './WeatherCard.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
 
@@ -224,6 +226,23 @@ describe("the players' weather roll (M5b)", () => {
     expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
     expect(band().queryByRole('button', { name: /^Weather/ })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Roll for weather' })).toHaveLength(1);
+  });
+
+  // Purpose (SB1; #1680): the GM's strip on his other screens, which reads the weather on its own, takes the way he chose
+  // too: at a place he explores as Wilderness weather is due; as a Dungeon, none.
+  it("the GM's own read asks for weather in the Wilderness, and for none in a Dungeon", async () => {
+    const { gm, campaign } = await table();
+    const at = '2026-12-01T18:00:00Z';
+    world.tables.places.push({ id: 'place-vault', campaign_id: campaign, name: 'The Eel Vault', players_name: '', pack_id: null, pack_entry_id: null, undone: false, version: 1, created_at: at, updated_at: at });
+    world.tables.group_places.push({ id: 'visit-vault', campaign_id: campaign, expedition_id: world.tables.expeditions[0]!.id, group_number: 1, place_id: 'place-vault', shown: false, moved_on: false, undone: false, created_at: at, updated_at: at });
+    const choice = { id: 'choice-vault', campaign_id: campaign, place_id: 'place-vault', way: 'wilderness', over_mark: false, undone: false, created_at: at, updated_at: at };
+    world.tables.exploration_choices.push(choice);
+    const viewer: CurrentUser = { id: gm, roles: { [campaign]: 'gm' } };
+    const { result } = renderHook(() => useWeather(world.db, viewer, campaign));
+    await waitFor(() => expect(result.current.view.kind).toBe('due'));
+    choice.way = 'dungeon';
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.view.kind).toBe('none'));
   });
 
   // Purpose (scene-build SB6, #1677: "each day and each session"): the day's weather was rolled before this session began,

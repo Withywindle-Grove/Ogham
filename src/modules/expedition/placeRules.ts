@@ -322,6 +322,18 @@ export function regionAllows(chain: readonly ChainEntry[], switches: readonly Ru
   return { on: true, owner: null };
 }
 
+/**
+ * The place a tap on one of the Region's switches is kept for (SB8: "the region or area the party is in"): the nearest
+ * Area or Region up the chain, else the outermost place, so it covers the places inside it. A place nearer the party
+ * that has the switch already is the one that counts, so the tap turns that one. Null for an empty chain.
+ */
+export function regionSwitchPlace(chain: readonly ChainEntry[], switches: readonly RuleSwitch[], which: RegionSwitch): ChainEntry | null {
+  const holder = chain.findIndex((e) => e.data.type === 'area' || e.data.type === 'region');
+  const at = holder === -1 ? chain.length - 1 : holder;
+  const { owner } = regionAllows(chain, switches, which);
+  return (owner && chain.indexOf(owner) < at ? owner : chain[at]) ?? null;
+}
+
 /** A place's own encounter check, as the chain gives it. */
 export interface PlaceCheck {
   /** The place whose check it is. */
