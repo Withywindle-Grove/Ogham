@@ -7,7 +7,7 @@
 //   2. A tile that opens its own small tiles says whether they show; one that opens none says nothing about it.
 //   3. Where every word fits, the row keeps its full size.
 //   4. The longest word sets the whole row's size, so every tile in the row shrinks alike.
-//   5. The row never shrinks under two thirds, 16 px of 24, however long a word is.
+//   5. The row never shrinks under 16 px, however long a word is: two thirds of 24, and less of a shrink from a phone's 19.
 //   6. A word that changes after the row was drawn is measured again.
 //   7. The row is measured again when the fonts arrive, in WebKit too, which fires no `loadingdone`.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -16,6 +16,11 @@ import { RaisedTile, RaisedTiles } from './RaisedTile.tsx';
 
 const ROOM = 101;
 let letter = 10;
+// The stylesheet isn't loaded here: a row's least size and a word's full size, as RaisedTile.css gives them.
+const sizes = document.createElement('style');
+const fullSize = (px: number) => {
+  sizes.textContent = `.raised-tiles { font-size: 16px } .raised-tile__word { font-size: ${px}px }`;
+};
 const saved: [object, string, PropertyDescriptor | undefined][] = [];
 
 function stub(target: object, key: string, value: PropertyDescriptor) {
@@ -25,6 +30,8 @@ function stub(target: object, key: string, value: PropertyDescriptor) {
 
 beforeEach(() => {
   letter = 10;
+  fullSize(24);
+  document.head.append(sizes);
   stub(HTMLElement.prototype, 'clientWidth', { get: () => ROOM });
   stub(HTMLElement.prototype, 'scrollWidth', {
     get(this: HTMLElement) {
@@ -89,6 +96,13 @@ describe("a row's words shrink together", () => {
 
   it('stops at two thirds, however long the word', () => {
     expect(fitOf(render(row(['Bartholomew Underhill of the Reed Causeway'])).container)).toBeCloseTo(16 / 24, 5);
+  });
+
+  it('stops at 16 px where the full size is smaller too, as on a phone', () => {
+    fullSize(19);
+    const { container } = render(row(['Bartholomew Underhill of the Reed Causeway']));
+    expect(fitOf(container)).toBeCloseTo(16 / 19, 5);
+    expect(container.querySelector('.raised-tiles')!.hasAttribute('data-smallest')).toBe(true);
   });
 
   it('measures again when a word changes, and grows back', async () => {

@@ -95,7 +95,7 @@ function useSharing(reach: string, first: [KnowledgeFrom, number][] = [['area', 
   const has = (from: KnowledgeFrom, at: number | undefined) => shared.some(([f, a]) => f === from && a === at);
   const reachOf = (from: KnowledgeFrom) => (from === 'area' && areaReach ? areaReach : reach);
   return {
-    sharedLine: (s, from) => (has(from, s.at) ? sharedWithLine(TURN_9, TURNS, null, reachOf(from)) : null),
+    sharedLine: (s, from) => (has(from, s.at) ? sharedWithLine(TURN_9, TURNS, reachOf(from)) : null),
     notShared: notSharedLine(reach),
     ...(areaReach ? { notSharedArea: notSharedLine(areaReach) } : {}),
     onEye: (s, on, from) => setShared((was) => (on ? [...was, [from, s.at ?? -1]] : was.filter(([f, a]) => !(f === from && a === s.at)))),

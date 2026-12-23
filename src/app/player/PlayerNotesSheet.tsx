@@ -9,6 +9,7 @@ import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../../ui/Dialog.tsx';
 import { tappedButton } from '../../ui/onScreen.ts';
 import { InfoButton, SkeletonRows } from '../../ui/parts.tsx';
+import { useToast } from '../../ui/ToastHost.tsx';
 import { useSticky } from '../stickyState.ts';
 import { NOTES_FULL, notesWriter, type NotesNow, type NotesWriter } from './notesWriter.ts';
 import './PlayerNotesSheet.css';
@@ -65,11 +66,13 @@ function State({ now, writer }: { now: NotesNow; writer: NotesWriter }) {
 
 function OwnNotes({ db, user, campaignId, onClose }: { db: Db; user: CurrentUser; campaignId: string; onClose: () => void }) {
   const fresh = useMemo(() => notesWriter(db, user, campaignId), [db, user, campaignId]);
-  // Kept past the sheet: the page typed and closed goes on saving, and one that failed is here when it opens again.
-  const [writer] = useSticky(`playerNotes:${campaignId}`, fresh);
+  // Kept past the sheet: the page typed and closed goes on saving, and one that failed is here when it opens again; only
+  // for who typed it, since what is kept outlives a sign-out (hard rule 5).
+  const [writer] = useSticky(`playerNotes:${user.id}:${campaignId}`, fresh);
   const now = useSyncExternalStore(writer.subscribe, writer.now);
   const about = useBlockedSheet();
   const state = useId();
+  const show = useToast();
   useEffect(() => {
     writer.open();
     const away = () => {
@@ -78,9 +81,10 @@ function OwnNotes({ db, user, campaignId, onClose }: { db: Db; user: CurrentUser
     document.addEventListener('visibilitychange', away);
     return () => {
       document.removeEventListener('visibilitychange', away);
-      writer.flush();
+      // Changed on another device: no Try again, which could only be refused again. The sheet, opened again, asks.
+      writer.leave((why) => show({ text: "Your notes weren't saved", error: true, ...(why === 'failed' ? { action: { label: 'Try again', run: writer.flush } } : {}) }));
     };
-  }, [writer]);
+  }, [writer, show]);
   const info = <InfoButton label="Notes" onOpen={() => about.explain('Your GM can read this.', '', tappedButton())} />;
   return (
     <Dialog label="Notes" firstRow={info} onClose={onClose}>

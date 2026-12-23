@@ -46,6 +46,7 @@ Build each from the book; the shapes are 07's.
    **The rules on characters** of a setting or a supplement (every section on making or advancing a character): `rulesFor: "character"` with `chapter` and `place` on the same kinds of piece, each section whole in one panel. A supplement names the setting's chapter by its group's `id`. A section the players may read has no `gmOnly` ([`rulesFor`](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
 6. **A creature's picture:** where the book has one, `imageId` on the stat block, from the ID plan.
 7. **A rule's actions.** Where a rule says what a character may try and with what chance, list it in `actions` on the rule's GM reference panel or entry: name the sheet's skill by `skill`, or give the chance with `die`. Never both ([A rule's actions](../../../../docs/07-content-packs.md)). Where the book gives no chance, leave the action out.
+8. **What a place's rule does.** Where a place's own rule says what happens to somebody it catches (a slick ledge, deep water), give the rule `hits`: `ask`, a short question for the GM ("Who slipped?"); `done`, what ends "Ash is …"; `condition`, the id of the condition the book's words give, only where the pack or a pack it requires has it; `damage: true` where it takes hit points. Never put a die in it: the dice stay in the rule's `text` ([What a place's rule does](../../../../docs/07-content-packs.md#patrons-and-the-december-additions)). A trap is a `hazards` entry, not a rule.
 
 ## The Pack tab's fields
 

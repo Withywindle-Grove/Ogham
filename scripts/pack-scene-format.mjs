@@ -15,6 +15,7 @@ import { packPaths } from './pack-paths.mjs';
 import { pictureNotes } from './pack-pf6-pictures.mjs';
 import { personBoxNotes } from './pack-person-boxes.mjs';
 import { hookRumourNotes } from './pack-pf7-hooks-rumours.mjs';
+import { ruleHitNotes, ruleHitStackNotes } from './pack-rule-hits.mjs';
 import { waysStacksGearNotes } from './pack-ways-stacks-gear.mjs';
 
 /** One file's notes on the new Scene's format. `stacked`: one of a stack; `previous`: its earlier version, as JSON;
@@ -23,6 +24,7 @@ export function sceneFormatNotes(file, { stacked = false, previous = null, pictu
   return [
     ...bookMarkNotes(file, { stacked, previous }),
     ...levelNotes(file),
+    ...ruleHitNotes(file, { stacked }), // what a place's rule does (#1912)
     ...waysStacksGearNotes(file), // PF3, PF4 (#1560)
     ...personBoxNotes(file), // spb-1 (#2058)
     ...magicRowNotes(file), // PF5
@@ -34,8 +36,10 @@ export function sceneFormatNotes(file, { stacked = false, previous = null, pictu
 
 /** Prints what only the stack shows (`--stack`) under its own heading; notes, the exit code stays. */
 export function printSceneStack(packs, accepts) {
-  const notes = accepts.fold(bookMarkStackNotes(packs.map((p) => p.file)));
-  if (notes.length > 0) console.log(`\nBook-text marks across the stack (${notes.length}):\n${notes.map((n) => `  - ${n}`).join('\n')}`);
+  const files = packs.map((p) => p.file);
+  const print = (title, notes) => notes.length > 0 && console.log(`\n${title} across the stack (${notes.length}):\n${notes.map((n) => `  - ${n}`).join('\n')}`);
+  print('Book-text marks', accepts.fold(bookMarkStackNotes(files)));
+  print('Place rules', accepts.fold(ruleHitStackNotes(files)));
 }
 
 /**

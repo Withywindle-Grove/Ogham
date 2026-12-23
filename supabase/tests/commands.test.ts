@@ -297,7 +297,7 @@ beforeAll(async () => {
         type: 'building',
         playerView: { text: 'Smoke and eel stew.' },
         gm: { notes: 'The keeper fences stolen lanterns.', sections: [{ heading: 'The keeper', text: 'Fences stolen lanterns.' }] },
-        // A section of Knowledge, for placeKnowledge.eye (P4, p4s-2). A rule and a check of its own, for placeRule.eye and placeRule.inForce (dec-7 piece 3).
+        // A section of Knowledge, for placeKnowledge.share (P4, p4s-2). A rule and a check of its own, for placeRule.eye and placeRule.inForce (dec-7 piece 3).
         rules: [{ id: 'slick-piles', name: 'Slick piles', text: 'Footing is poor.' }],
         encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
       };
@@ -353,6 +353,19 @@ beforeAll(async () => {
       const { packId, packEntryId, name } = await this.freshPackPlace();
       const place = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name, pack_id: packId, pack_entry_id: packEntryId }).select('id').single()).id as string;
       return { campaignId: world.campaignId, group: 1, placeId: place, entryId: packEntryId, ruleId: 'slick-piles' };
+    },
+    async freshTrap(state) {
+      // M12 (#1796): the campaign's place from a pack location with a trap that names its row; `sprung`: on nobody.
+      const { packId } = await this.freshAttachedPack();
+      const entry = `the-reed-cellar-${crypto.randomUUID().slice(0, 8)}`;
+      const data = { id: entry, name: 'The Reed Cellar', type: 'building', hazards: [{ name: 'The low beam', row: 'low-beam' }] };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: entry, name: data.name, data }).select());
+      const place = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: data.name, pack_id: packId, pack_entry_id: entry }).select('id').single()).id as string;
+      if (state === 'sprung') {
+        const sprung = await world.gm.db.rpc('spring_trap', { campaign: world.campaignId, place, book_row: 'low-beam', people: [] });
+        if (sprung.error) throw sprung.error;
+      }
+      return { campaignId: world.campaignId, placeId: place, rowId: 'low-beam' };
     },
     async freshGridReveal() {
       // DM6: a room of a fresh grid revealed to the players by the GM.

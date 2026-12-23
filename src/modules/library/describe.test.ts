@@ -176,9 +176,9 @@ describe("the app's own bookkeeping never prints (test feedback 2026-11-19, A4)"
 
   // Purpose: the list names the keys the plan calls the app's own, starting with sn-1b's pinnedFrom, with of-7's tags
   // and baseId, B15's truthPiece (an item line's pointer to its truth's piece), fxl-5's part and replaces (ids), and
-  // PF6's imageAlt and imageTitle (a named picture's words, kept by the import).
-  it('the shared list holds pinnedFrom, convertedFrom, sameAs, imageId, imageAlt, imageTitle, turnAs, tags, baseId, truthPiece, part and replaces', () => {
-    expect([...BOOKKEEPING_KEYS].sort()).toEqual(['baseId', 'convertedFrom', 'imageAlt', 'imageId', 'imageTitle', 'part','pinnedFrom', 'replaces', 'sameAs', 'tags', 'truthPiece', 'turnAs']);
+  // PF6's imageAlt and imageTitle (a named picture's words, kept by the import), and bookPictures, those of a place's text.
+  it('the shared list holds pinnedFrom, convertedFrom, sameAs, imageId, imageAlt, imageTitle, bookPictures, turnAs, tags, baseId, truthPiece, part and replaces', () => {
+    expect([...BOOKKEEPING_KEYS].sort()).toEqual(['baseId', 'bookPictures', 'convertedFrom', 'imageAlt', 'imageId', 'imageTitle', 'part','pinnedFrom', 'replaces', 'sameAs', 'tags', 'truthPiece', 'turnAs']);
   });
 });
 

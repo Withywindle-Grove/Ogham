@@ -16,11 +16,13 @@ export interface RuleHitPerson {
   damage: number;
 }
 
-/** A condition of the campaign's setting rules for everyone caught, with its time if it has one. */
+/** A condition of the campaign's setting rules for everyone caught, with its length if it has one: a time, or until a rest. */
 export interface RuleHitCondition {
   id: string;
   timer?: { seconds: number; unit: string } | null;
-  /** Its time is the GM's alone. */
+  /** It ends when they rest (#1954). Never beside a timer: the database refuses both. With `hidden` it goes on with no end. */
+  untilRest?: boolean;
+  /** Its length is the GM's alone. */
   hidden?: boolean;
 }
 
@@ -35,8 +37,8 @@ export interface RuleHit {
   ruleName: string;
   placeName: string;
   people: { characterId: string; name: string; damage: number }[];
-  /** The condition put on, by its true name. */
-  condition: { id: string; name: string } | null;
+  /** The condition put on, by its true name; `untilRest`: a rest ends it (never so for a secret length, #1274). */
+  condition: { id: string; name: string; untilRest: boolean } | null;
 }
 
 export interface HitByRule {
@@ -66,7 +68,7 @@ export const toRuleHit = (row: Record<string, unknown>): RuleHit => ({
   ruleName: String(row.rule_name ?? ''),
   placeName: String(row.place_name ?? ''),
   people: (Array.isArray(row.hits) ? row.hits : []).filter(isRecord).map((h) => ({ characterId: String(h.actor), name: String(h.name ?? ''), damage: Number(h.damage ?? 0) })),
-  condition: isRecord(row.condition) ? { id: String(row.condition.id), name: String(row.condition.name ?? '') } : null,
+  condition: isRecord(row.condition) ? { id: String(row.condition.id), name: String(row.condition.name ?? ''), untilRest: row.condition.untilRest === true } : null,
 });
 
 /** "The Slick Ledge caught Ash and Wren. Ash lost 4 HP. Wren lost 2 HP and has On fire." The GM's alone. */
@@ -83,10 +85,17 @@ const hitSentence: LogSentence = (entry, words) => {
 const undoneLine: LogSentence = (entry, words) => {
   const whose = harmUndone(entry, words);
   const people = whose.length > 0 ? words.listWords(whose) : '';
-  if (entry.main.targetTable !== 'rule_hits') return people ? words.by(`undid the harm to ${people}`) : null;
+  // A sprung trap's own line is trapState.ts's (#1796); its harm alone, as a player reads it, is said here too.
+  if (['actors', 'character_statuses'].includes(entry.main.targetTable)) return people ? words.by(`undid the harm to ${people}`) : null;
+  if (entry.main.targetTable !== 'rule_hits') return null;
   if (entry.main.after?.undone === false) return words.by("put back what a place's rule did");
   return words.by(`undid what a place's rule did${people ? ` to ${people}` : ''}`);
 };
+
+/** A condition as the database takes it (private.condition_to_put_on): its id, its length, and whether that is hidden. */
+export const conditionSent = ({ id, timer, untilRest, hidden }: RuleHitCondition) => ({
+  id, ...(timer ? { seconds: timer.seconds, unit: timer.unit } : {}), ...(untilRest ? { untilRest: true } : {}), ...(hidden ? { hidden: true } : {}),
+});
 
 /** rule.hit: a place's rule caught these people. A repeat of the request changes nothing and answers the same record. */
 export const hitByRule = defineCommand({
@@ -107,7 +116,7 @@ export const hitByRule = defineCommand({
       entry_id: input.entryId,
       rule_id: input.ruleId,
       people: input.people.map(({ characterId, damage }) => ({ actor: characterId, damage })) as unknown as Json,
-      ...(condition ? { condition: { id: condition.id, ...(condition.timer ? { seconds: condition.timer.seconds, unit: condition.timer.unit } : {}), ...(condition.hidden ? { hidden: true } : {}) } } : {}),
+      ...(condition ? { condition: conditionSent(condition) } : {}),
     });
     if (error) return fromError(error);
     return isRecord(data) ? ok(toRuleHit(data)) : fromError({ code: '42501', message: '' });

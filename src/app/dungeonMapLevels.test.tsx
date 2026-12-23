@@ -4,33 +4,29 @@
 // database. Every map, place and person is invented ("The Gull Tower"). jsdom measures nothing: the frame and the
 // picture are both 1,000 by 600 here, so the map opens fitted at its own size and a square is 100 px.
 // In plain words:
-//   * a marker that stops on a way between levels opens "Take the stairs?", the way named up or down by the pack's
-//     order of the levels (lowest first); a tap steps the marker onto the way's square on the far level, makes that
-//     level the party's place and switches the map to it, with Undo; Undo from the toast and from the log leave the
-//     same state;
+//   * a plan that ends on a way between levels, or a marker that stands on one, shows a small group at the stair, each way
+//     named up or down by the pack's order of the levels (lowest first); a tap makes the way part of the plan and moves
+//     nobody, a second tap takes it out (pts-20; 97-G64; #1792);
 //   * a way to a level with no map file stays a button and says why in a pop-up;
 //   * a marker held still, then dragged and let go, is put down there: no path, no feet, no time; a room becomes the
-//     party's place; the toast says so with Undo;
+//     party's place, its plan ends, and the toast says so with Undo;
 //   * on a level where the party has no marker, a tap on a square at any zoom puts it there, and that level becomes the
 //     party's place;
 //   * the party put in a room picked from the list, on a level with a grid, sets the marker down on the room's number
-//     square;
-//   * the big map's Move on button opens Travel's list.
+//     square.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange } from '../core/undo.ts';
 import { loadBigMapLevels } from '../modules/expedition/bigMap.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { HOLD_MS } from '../ui/DungeonMapParts.tsx';
+import { HOLD_MS } from '../ui/useMarkerDrag.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DungeonMap } from './DungeonMap.tsx';
 import { markAtRoom } from './DungeonMapWays.tsx';
-import { registry } from './services.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -91,7 +87,9 @@ beforeEach(async () => {
   world.signInAs(gmId);
   await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-ground`, new Blob(['a map']));
   await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-cellar`, new Blob(['a map']));
-  // The party stands in the ground floor's corridor.
+  // The party, Wenna in it, stands in the ground floor's corridor.
+  world.tables.actors.push({ id: 'wenna', campaign_id: campaign, name: 'Wenna', kind: 'pc', owner_type: 'user', owner_user_id: gmId, approval: 'approved', status: 'active' });
+  world.tables.group_places.push({ id: 'visit', campaign_id: campaign, expedition_id: 'trip', group_number: 1, place_id: 'p-ground', shown: true, moved_on: false, undone: false, version: 1, created_at: '2026-12-17T09:59:00.000Z' });
   world.tables.grid_moves.push({ id: 'move-start', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'place', path: [[7, 1]], at_col: 7, at_row: 1, feet: 0, clock_seconds: 0, explored: [[7, 1]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
 });
 afterEach(() => {
@@ -99,7 +97,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(onWays?: () => void, entryId = 'gt-ground') {
+function open(entryId = 'gt-ground') {
   return render(
     <ToastHost>
       <DungeonMap
@@ -112,8 +110,8 @@ function open(onWays?: () => void, entryId = 'gt-ground') {
         members={[{ id: 'wenna', name: 'Wenna', speed: 100 }]}
         turnAt={0}
         keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
+        onNextTurn={() => true}
         onClose={() => undefined}
-        {...(onWays ? { onWays } : {})}
       />
     </ToastHost>,
   );
@@ -133,7 +131,7 @@ const at = (x: number, y: number) => ({ clientX: x * 100 + 50, clientY: y * 100 
 
 /** Drags the party's marker from [7, 1] to a square; `hold`: held still past HOLD_MS first (82-9). */
 async function drag(frame: HTMLElement, x: number, y: number, hold = false) {
-  const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+  const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to draw a plan' });
   let now = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   fireEvent.pointerDown(marker, { pointerId: 1, button: 0, ...at(7, 1) });
@@ -142,79 +140,80 @@ async function drag(frame: HTMLElement, x: number, y: number, hold = false) {
   fireEvent.pointerUp(frame, { pointerId: 1, ...at(x, y) });
 }
 
-/** Take the stairs?'s pop-up, named with the room or level over it ("Ground floor: Take the stairs?"). */
-const STAIRS = { name: /Take the stairs\?$/ };
+/** The small group at the stair. */
+const STAIRS = { name: 'Ways from here' };
+/** The party's plan as the database holds it; null: none stands. */
+async function plan() {
+  const { data } = await world.db.rpc('group_plans_now', { campaign } as never);
+  const row = (data as unknown as { path: number[][]; way: string | null }[])[0];
+  return row ? { path: row.path, way: row.way } : null;
+}
 const live = () => world.tables.grid_moves.filter((m) => m.id !== 'move-start' && !m.undone);
 const placeOf = (entryId: string) => world.tables.places.find((p) => p.pack_entry_id === entryId && !p.undone);
 const partyAt = () => world.tables.group_places.filter((g) => !g.undone && !g.moved_on).map((g) => world.tables.places.find((p) => p.id === g.place_id)?.pack_entry_id);
 
-describe('Take the stairs? (DM7; 82-5, stories 40-42)', () => {
-  // Purpose (stories 40, 42): a stop on the stairs offers the far level by direction; a tap puts the marker on the
-  // stairs' square below, makes the cellar the party's place and switches the map there.
-  it('offers the way down and takes the party there, the map following', async () => {
+describe('the group at the stair (pts-20; 97-G64)', () => {
+  const stairs = () => screen.findByRole('group', STAIRS);
+  const way = (name: string) => within(screen.getByRole('group', STAIRS)).getByRole('button', { name });
+  const foot = () => document.querySelector('.gm-map__feet')?.textContent;
+
+  // Purpose: a plan that ends on the stair offers the far level by direction, with no pop-up; a tap makes the way part of
+  // the plan, one square more, and moves nobody; a second tap takes it out again.
+  it('puts the way in the plan with a tap and takes it out with a second, and nobody moves', async () => {
     const user = userEvent.setup();
     open();
     const frame = await loaded();
     await drag(frame, 9, 1);
-    const stairs = await screen.findByRole('dialog', STAIRS);
-    expect(stairs.getAttribute('aria-label')).toBe('Ground floor: Take the stairs?');
-    const ways = within(stairs).getAllByRole('button').filter((b) => b.textContent?.includes(' to '));
-    expect(ways.map((b) => b.textContent)).toEqual(['Down to Cellar']);
-    await user.click(ways[0]!);
-    await screen.findByText('The party went down to Cellar');
-    const way = live().at(-1);
-    expect([way?.grid_id, way?.kind, way?.at_col, way?.at_row]).toEqual(['grid-cellar', 'step', 2, 2]);
-    expect(partyAt()).toEqual(['gt-cellar']);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Cellar' }).getAttribute('aria-pressed')).toBe('true'));
-    expect(screen.queryByRole('dialog', STAIRS)).toBeNull();
+    expect(within(await stairs()).getAllByRole('button').map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])).toEqual([['Down to Cellar', 'false']]);
+    expect(screen.queryByRole('dialog', { name: /stairs/i })).toBeNull();
+    expect(foot()).toBe('10 ft this turn');
+    await user.click(way('Down to Cellar'));
+    await waitFor(async () => expect(await plan()).toEqual({ path: [[8, 1], [9, 1]], way: 'gt-stairs' }));
+    expect(way('Down to Cellar').getAttribute('aria-pressed')).toBe('true');
+    expect(foot()).toBe('15 ft this turn');
+    await user.click(way('Down to Cellar'));
+    await waitFor(async () => expect(await plan()).toEqual({ path: [[8, 1], [9, 1]], way: null }));
+    expect(way('Down to Cellar').getAttribute('aria-pressed')).toBe('false');
+    expect([live(), partyAt()]).toEqual([[], ['gt-ground']]);
   });
 
-  // Purpose: Undo from the toast and from the log leave the same state: the marker back on the stairs above, the
-  // cellar no longer the party's place.
-  it('Undo from the toast and from the log leave the same state', async () => {
+  // Purpose: a plan that ends beside the stair offers no way.
+  it('is not there for a plan that ends elsewhere', async () => {
+    open();
+    const frame = await loaded();
+    await drag(frame, 8, 1);
+    await waitFor(async () => expect(await plan()).toEqual({ path: [[8, 1]], way: null }));
+    expect(screen.queryByRole('group', STAIRS)).toBeNull();
+  });
+
+  // Purpose: a party that stands on the stair with no plan can take it too: the way alone is the plan, and a second tap
+  // leaves no plan.
+  it('offers the way to a marker that stands on the stair', async () => {
     const user = userEvent.setup();
+    Object.assign(world.tables.grid_moves[0]!, { path: [[9, 1]], at_col: 9, explored: [[9, 1]] });
     open();
-    let frame = await loaded();
-    await drag(frame, 9, 1);
-    await user.click(within(await screen.findByRole('dialog', STAIRS)).getByRole('button', { name: 'Down to Cellar' }));
-    await screen.findByText('The party went down to Cellar');
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(live().filter((m) => m.grid_id === 'grid-cellar')).toHaveLength(0));
-    const marker = () => {
-      const last = world.tables.grid_moves.filter((m) => !m.undone).at(-1);
-      return [last?.grid_id, last?.at_col, last?.at_row];
-    };
-    const afterToast = { marker: marker(), places: partyAt() };
-    expect(afterToast).toEqual({ marker: ['grid-ground', 9, 1], places: [] });
-    cleanup();
-
-    // The same again, from the start: the walk to the stairs stands; the way and its place are undone from the log.
-    world.tables.grid_moves.filter((m) => m.id !== 'move-start').forEach((m) => (m.undone = true));
-    open();
-    frame = await loaded();
-    await drag(frame, 9, 1);
-    await user.click(within(await screen.findByRole('dialog', STAIRS)).getByRole('button', { name: 'Down to Cellar' }));
-    await screen.findByText('The party went down to Cellar');
-    for (const type of ['place.set', 'party.step']) {
-      const found = await findLatestChange(db(), campaign, type, gmId, null);
-      expect(found.kind).toBe('found');
-      if (found.kind !== 'found') return;
-      const undone = await runCommand(registry, db(), gm(), undoChange, { campaignId: campaign, eventId: found.eventId, authorUserId: gmId });
-      expect(undone.ok).toBe(true);
-    }
-    expect({ marker: marker(), places: partyAt() }).toEqual(afterToast);
+    await loaded();
+    await stairs();
+    await user.click(way('Down to Cellar'));
+    await waitFor(async () => expect(await plan()).toEqual({ path: [], way: 'gt-stairs' }));
+    expect(foot()).toBe('5 ft this turn');
+    await user.click(way('Down to Cellar'));
+    await waitFor(async () => expect(await plan()).toBeNull());
+    expect(live()).toEqual([]);
   });
 
-  // Purpose (hard rule 10): a way to a level with no map file stays a button and says why in a pop-up; nothing moves.
-  it('explains a way to a level with no map file, and moves nothing', async () => {
+  // Purpose (hard rule 10): a way to a level with no map file stays a button and says why in a pop-up; the plan stays as
+  // it was drawn.
+  it('explains a way to a level with no map file, and leaves the plan', async () => {
     const user = userEvent.setup();
     open();
     const frame = await loaded();
     await drag(frame, 9, 4);
-    const stairs = await screen.findByRole('dialog', STAIRS);
-    await user.click(within(stairs).getByRole('button', { name: 'Up to Roof' }));
+    await stairs();
+    await user.click(way('Up to Roof'));
     expect(await screen.findByText('Roof has no map file yet. Add it on the level’s place page, then take the way.')).toBeTruthy();
-    expect(live().filter((m) => m.grid_id !== 'grid-ground')).toHaveLength(0);
+    expect(await plan()).toMatchObject({ way: null });
+    expect(live()).toEqual([]);
   });
 });
 
@@ -234,16 +233,30 @@ describe('the GM puts the party anywhere (82-9, stories 19, 21)', () => {
     expect(world.tables.events.some((e) => e.type === 'clock.advance')).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(live()).toHaveLength(0));
-    expect(partyAt()).toEqual([]);
+    expect(partyAt()).toEqual(['gt-ground']);
   });
 
-  // Purpose: a drag that moves at once still walks a path (82-2), so holding is what puts the marker down.
-  it('walks a marker dragged at once', async () => {
+  // Purpose: a marker dragged at once draws a plan and stays, so holding is what puts it down.
+  it('draws a plan for a marker dragged at once', async () => {
     open();
     const frame = await loaded();
     await drag(frame, 9, 2);
-    await screen.findByText('Moved 10 ft');
-    expect(live().map((m) => m.kind)).toEqual(['step']);
+    await waitFor(async () => expect((await plan())?.path.at(-1)).toEqual([9, 2]));
+    expect(live()).toEqual([]);
+  });
+
+  // Purpose (Claude's, SB20; pts-10): the plan starts at the old square, so a marker put down elsewhere has none.
+  it('ends the group’s plan when its marker is put down', async () => {
+    open();
+    const frame = await loaded();
+    await drag(frame, 8, 1);
+    await waitFor(async () => expect(await plan()).not.toBeNull());
+    vi.restoreAllMocks();
+    await drag(frame, 2, 1, true);
+    await screen.findByText('The party is in 1. Gate hall');
+    expect(await plan()).toBeNull();
+    await waitFor(() => expect(document.querySelector('.gm-map__line')).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
   });
 
   // Purpose (story 19): on a level where the party has no marker, a tap on a square at Fit puts it there, and that
@@ -314,9 +327,9 @@ describe('a level a pack update renamed (#1811)', () => {
   it('opens its map with its grid, its moves and its reveals', async () => {
     renamed('gt-ground', 'gt-old-ground');
     world.tables.grid_reveals.push({ id: 'reveal-1', campaign_id: campaign, grid_id: 'grid-ground', label: 'Gate hall', squares: [[0, 0]], hidden: false, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
-    open(undefined, 'gt-old-ground');
+    open('gt-old-ground');
     await loaded();
-    expect(await screen.findByRole('img', { name: 'The party’s marker: drag it to move' })).toBeTruthy();
+    expect(await screen.findByRole('img', { name: 'The party’s marker: drag it to draw a plan' })).toBeTruthy();
     await waitFor(() => {
       const dim = document.querySelector('.big-map__dim')?.getAttribute('d') ?? '';
       expect(dim).toContain('M100 0h900');
@@ -372,18 +385,5 @@ describe('a level a pack update renamed (#1811)', () => {
     const made = await markAtRoom(db(), gm(), campaign, 1, { packId: 'pack-gull', entryId: 'gt-old-1' });
     expect(made?.name).toBe('party.place');
     expect(live().map((m) => [m.grid_id, m.at_col, m.at_row])).toEqual([['grid-ground', 2, 2]]);
-  });
-});
-
-describe('Move on from the big map', () => {
-  // Purpose (the regression #957 left): Move on in a dungeon with a grid opens the big map, and its Move on button
-  // opens Travel's list.
-  it('opens Travel’s list from the big map’s Move on', async () => {
-    const user = userEvent.setup();
-    const ways = vi.fn();
-    open(ways);
-    await loaded();
-    await user.click(screen.getByRole('button', { name: 'Move on' }));
-    expect(ways).toHaveBeenCalledTimes(1);
   });
 });

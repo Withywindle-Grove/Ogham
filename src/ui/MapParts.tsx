@@ -16,7 +16,7 @@
 // picture is on its way, a still block; when it fails, one plain sentence and Try again. No tools under either.
 // The GM's key (FX3-6, fx3-6): given one, the numbered places as words at the right of the picture (under it on a
 // phone), the party's row marked; the players' opener gives none.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   clampView,
   fitView,
@@ -588,30 +588,6 @@ export function useMapKeys(latest: { readonly current: ReturnType<typeof useMapV
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [latest, on]);
-}
-
-/**
- * The big map's key (FX3-6, fx3-6; frame 77-C1), until #1792 redraws that map: "Key", then one row a place, its number and the app's full stop, then its
- * name. Words only: nothing in it is tapped. It takes the keyboard's focus to scroll; the arrows then leave the map be.
- */
-export function MapKey({ rows }: { rows: readonly MapKeyRow[] }) {
-  const heading = useId();
-  return (
-    // Focusable, so the keyboard can scroll a long key (axe's scrollable-region-focusable).
-    <section className="map-key" aria-labelledby={heading} tabIndex={0}>
-      <h3 id={heading} className="map-key__heading">
-        Key
-      </h3>
-      <ul className="map-key__rows">
-        {rows.map((row, at) => (
-          <li key={`${row.number}:${at}`} className="map-key__row">
-            <b className="map-key__number">{row.number}.</b>
-            {row.name && <span className="map-key__name"> {row.name}</span>}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 /**
