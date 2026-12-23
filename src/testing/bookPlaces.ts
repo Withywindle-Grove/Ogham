@@ -24,7 +24,15 @@ const ODO = { kind: 'npc', id: 'odo-marsh', name: 'Odo Marsh', data: { role: 'a 
 
 const PLAIN: BookPlace = {
   place: {
-    rules: [{ id: 'slick-planks', name: 'Slick planks', text: 'Anyone who runs on the jetty saves or slides into the water.' }],
+    rules: [
+      {
+        id: 'slick-planks',
+        name: 'Slick planks',
+        text: 'Anyone who runs on the jetty saves or slides into the water.',
+        button: { icon: 'water-splash', words: 'Someone slipped' },
+        hits: { ask: 'Who slipped?', done: 'in the water', condition: 'drenched' },
+      },
+    ],
     gm: {
       text: {
         blocks: [
@@ -46,7 +54,7 @@ const PLAIN: BookPlace = {
       },
     },
   },
-  entries: [RISES, CRAB, LANTERN, ODO, { kind: 'statBlock', id: 'odo-stats', name: 'Odo Marsh', data: { description: 'A tired smuggler.' } }],
+  entries: [RISES, CRAB, LANTERN, ODO, { kind: 'condition', id: 'drenched', name: 'Drenched', data: { notes: 'Wet to the skin.' } }, { kind: 'condition', id: 'numbed', name: 'Numbed', data: { notes: 'Drops what they hold.', duration: { formula: '1d4', unit: 'turn' } } }, { kind: 'statBlock', id: 'odo-stats', name: 'Odo Marsh', data: { description: 'A tired smuggler.' } }],
 };
 
 const LONG_NAME = 'Bartholomew Underhill of the Nine Drowned Tides and the Long Sedge Causeway';
@@ -107,6 +115,9 @@ const LONG: BookPlace = {
 };
 
 export const BOOK_PLACES = { '1': PLAIN, long: LONG } as const;
+
+/** Slick planks at its messiest, for "Who slipped?" (#1912; `&caught=ten`): a long question and ending, and hit points. */
+export const LONG_HITS = { ask: `Who slipped off the jetty of ${LONG_NAME}?`, done: 'in the water under the seaward half, with the eels', condition: 'numbed', damage: true };
 
 type Fields = Record<string, unknown>;
 const listOf = (value: unknown): Fields[] => (Array.isArray(value) ? (value as Fields[]) : []);

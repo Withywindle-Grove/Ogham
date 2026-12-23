@@ -79,7 +79,7 @@ import '../ui/buttons.css';
 import { Root } from '../app/App.tsx';
 import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
-import { BOOK_PLACES, markPlace } from './bookPlaces.ts';
+import { BOOK_PLACES, LONG_HITS, markPlace } from './bookPlaces.ts';
 import { createFakeDb } from './fakeDb.ts';
 import { addSetting } from './layoutSetting.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -3080,6 +3080,17 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   if (bookRowsFlag === '1' || bookRowsFlag === 'long') {
     const { place, entries } = BOOK_PLACES[bookRowsFlag];
     Object.assign(spots[0]!, place);
+    // &caught=1|ten with bookRows=1 (#1912; 97-G33): Slick planks asks "Who slipped?" of the party and of a hireling and
+    // an animal with it; `ten`, ten of them with long names, a rule that takes hit points, its words long.
+    const caught = new URLSearchParams(window.location.search).get('caught');
+    if (caught === 'ten') Object.assign(spots[0]!, { rules: [{ id: 'slick-planks', name: 'Slick planks', text: 'Anyone who runs on the jetty saves or slides into the water.', hits: LONG_HITS }] });
+    const others = caught === 'ten' ? [['Bartholomew Reedwater-Finch of the Lower Fens', 'pc'], ['Saltmarshwatchtowerstairsofthedrownedwarden', 'hireling'], ['Dell', 'hireling'], ['Old Mother Heronfoot’s second-best mule', 'animal']] : caught ? [['Dell', 'hireling'], ['Mutt', 'animal']] : [];
+    for (const [name, kind] of others) {
+      const id = world.addCharacter(campaign, name!, { ownerId: jo, approval: 'approved' });
+      Object.assign(world.tables.actors.find((a) => a.id === id)!, { kind, hp_current: 4, hp_max: 4 });
+    }
+    // The sheet's failed read: from now on who is in which group can't be read, or can again.
+    if (caught) (window as unknown as { __partyUnread: (on: boolean) => void }).__partyUnread = (on) => world.failTable('party_group_members', on ? 'Failed to fetch' : null);
     for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   }
   const nameOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.kind === kind && e.pack_entry_id === id)?.name as string | undefined;

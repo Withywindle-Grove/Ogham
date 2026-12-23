@@ -7,9 +7,9 @@
 //     show goes back and says why; the log's Undo closes it; two quick taps end as the last one; an eye of a table's row
 //     names the row by the pack's own count; a failed read says so and can be tried again; a danger box has no eye;
 //   * a box and the stat line in it are two buttons side by side, neither inside the other;
-//   * a box's tap: a danger box starts its encounter, a person's opens her sheet, an item's its entry, a rule's Region
-//     on its Rules tab, a hoard's Treasure here, and Move on is plain while her sheet or Treasure here is open; what no
-//     pack has says so; reading between expeditions, a danger box says why it starts nothing;
+//   * a box's tap: a danger box starts its encounter, a person's opens her sheet, an item's its entry, a rule's asks who
+//     it caught (whoSlipped.test.tsx), a hoard's Treasure here, and Move on is plain while her sheet or Treasure here is
+//     open; what no pack has says so; reading between expeditions, a danger box says why it starts nothing;
 //   * a table's tap opens its rows (#1675; 97-G34), and a row's tap does one thing: starts the encounter it names, opens
 //     the table it leads to, or keeps the row as rolled by hand, with Undo.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -299,18 +299,17 @@ describe('a box’s tap', () => {
     expect(moveOn().className).toContain('raised-tile--accent');
   });
 
-  // Purpose: an item's box opens its entry; a rule's box opens Region on its Rules tab, with the rule's words in it (#1742).
-  it('an item’s box opens its entry, a rule’s box Region on Rules', async () => {
+  // Purpose: an item's box opens its entry; a rule's box asks who it caught, by the rule's own name where the pack gives
+  // no question (#1912).
+  it('an item’s box opens its entry, a rule’s box asks who it caught', async () => {
     const user = page(await atShed());
     await user.click(await screen.findByRole('button', { name: 'Open Iron key' }));
     const entry = await screen.findByRole('dialog');
     expect(within(entry).getByText(/Cold, and too large for the door/)).toBeTruthy();
     await user.click(within(entry).getByRole('button', { name: /Close/ }));
     await user.click(screen.getByRole('button', { name: 'Open the rule: Cold water' }));
-    const rules = within(await screen.findByRole('dialog', { name: 'Region' }));
-    expect(await rules.findByText('Cold water')).toBeTruthy();
-    expect(rules.getByRole('button', { name: 'Rules' }).getAttribute('aria-pressed')).toBe('true');
-    expect(rules.getByText('A character in the water is cold at once.')).toBeTruthy();
+    const sheet = within(await screen.findByRole('dialog', { name: 'Cold water' }));
+    expect(await sheet.findByText('Nobody is in this group.')).toBeTruthy();
   });
 
   // Purpose: a hoard's box opens Treasure here (#1672), which holds the accent, so Move on is plain until it closes (page
