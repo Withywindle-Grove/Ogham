@@ -5,7 +5,7 @@
 //   2. Hit (check.record) takes the check's line off the card before the database has answered.
 //   3. A Miss the database refuses puts the line back, with the error toast in page 71's words.
 //   4. A second look's Miss (check.again) takes its line off the card before the database has answered.
-//   5. Encounter check's Miss (check.now) takes its line off the card before the database has answered.
+//   5. A row of the Encounter tile's table (check.now, #1678) closes the sheet before the database has answered.
 //   6. "Make the reminder" (reminder.add) shows the reminder on the Reminders sheet before the database has answered,
 //      and no toast once it has (the sheet shows it, #1342).
 //   7. A new reminder the database refuses leaves the sheet, with the error toast in page 71's words.
@@ -21,7 +21,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
-import { encounterTile, nextStep } from '../testing/nextStep.ts';
+import { encounterSheet, nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
@@ -245,19 +245,19 @@ describe('Hit and Miss show at once (ST4, #1237)', () => {
   });
 
   // Purpose 5.
-  it("the Encounter tile's Miss (check now) takes its line off the card before the database answers", async () => {
+  it("a row of the Encounter tile's table (check now) closes the sheet before the database answers", async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(await encounterTile());
+    const sheet = await encounterSheet();
     const recorded = hold('record_check');
-    await user.click((await openDue(user, /^Wandering things/)).getByRole('button', { name: 'Miss, Wandering things, now' }));
-    await waitFor(() => expect(lineShown('Miss, Wandering things, now')).toBe(false));
+    await user.click(sheet.getByRole('radio', { name: /Reed wraith/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Encounter' })).toBeNull());
     expect(world.tables.check_results).toHaveLength(0);
     await recorded.release();
-    expect(await screen.findByText('Wandering things, now: a miss')).toBeTruthy();
+    await waitFor(() => expect(world.tables.check_results).toMatchObject([{ name: 'Wandering things, now', outcome: 'hit' }]));
     expect(world.tables.events.find((e) => e.target_table === 'check_results')?.type).toBe('check.now');
   });
 });

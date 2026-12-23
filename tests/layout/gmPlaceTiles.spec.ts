@@ -5,8 +5,8 @@
 //   1. The card's top (pp93-1; GP2, #1386; #1671): the name alone, with no book button and no rule icon; no Checks here,
 //      no turn tile, no book fold, and neither Move on, Knowledge nor Rules, which are tiles.
 //   2. The words (#1671; scene-build SB3): the book's own text under the name, with no mode to switch and no Notes.
-//   3. The states: something waiting (no Waiting for you, Move on the accent, Notices counts it), someone to meet (Start
-//      encounter alone at the card's foot), a day-by-day mode and a walk with its own check (still no Checks here), the
+//   3. The states: something waiting (no Waiting for you, Move on the accent, Notices counts it), someone to meet (no Start
+//      encounter on the card, #1678), a day-by-day mode and a walk with its own check (still no Checks here), the
 //      day view (the day's controls under the card).
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820 and 1440 × 900 (light and dark), 1024 and 375 px.
@@ -81,19 +81,13 @@ for (const size of SIZES) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose 3 (GP3, #1387; #1669): with someone to meet (`&ids=1`: a ferryman and bog lurkers at the jetty), Start
-      // encounter stands alone at the card's foot, after the book's words.
-      test('Start encounter alone at the card’s foot, after the words', async ({ page }) => {
+      // Purpose 3 (#1678): with someone to meet (`&ids=1`: a ferryman and bog lurkers at the jetty), the card has no Start
+      // encounter: it is the Encounter tile's.
+      test('someone to meet: no Start encounter on the card', async ({ page }) => {
         await openPage(page, '&ids=1');
         const card = page.locator('.place-page__card');
-        const meet = card.getByRole('button', { name: 'Start encounter' });
-        await expect(meet).toBeVisible();
-        // The `has` locator is read inside each group, so it starts from the page, not the card.
-        const group = card.locator('.button-group', { has: page.getByRole('button', { name: 'Start encounter' }) });
-        await expect(group.locator('> button')).toHaveText(['Start encounter']);
-        const words = await box(card.locator('.book-rows'));
-        expect((await box(meet)).y).toBeGreaterThanOrEqual(words.y + words.height - 0.5);
-        await meet.scrollIntoViewIfNeeded();
+        await expect(card.locator('.book-rows')).toBeVisible();
+        await expect(card.getByRole('button', { name: /^Start encounter/ })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/903-place-tiles-meet-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });

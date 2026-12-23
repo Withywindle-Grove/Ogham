@@ -2,7 +2,7 @@
 // Every setting, creature, person, table and number here is invented.
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../library/packFile.ts';
-import { distanceAfter, distanceModeOf, distanceOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
+import { distanceAfter, distanceModeOf, distanceOf, distanceRollsOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
 import { pointToPoint, readMode, FALLBACK_MODES, type Mode } from './modes.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
 
@@ -239,6 +239,13 @@ describe('the distance when someone is surprised (es-1, ES1)', () => {
     const only = readMode({ id: 'm', step: { value: 1, unit: 'day' }, distanceRollSurprised: '1d6 * 10' })!;
     expect(distanceAfter(distanceOf(only), 'both')).toEqual({ unit: 'yards', average: 35, step: 10, surprisedRoll: true });
     expect(distanceAfter(distanceOf(only), 'neither')).toEqual({ unit: 'yards', average: null, step: 1, surprisedRoll: false });
+  });
+
+  // Purpose (97-G15): the sheet says the way's own rolls from its dice, a multiplier of 1 left out; a roll the app can't read has no words.
+  it('says the rolls from the dice', () => {
+    expect(distanceRollsOf(wary())).toEqual({ roll: '1d8 × 10', whenSurprised: '1d6 × 5' });
+    expect(distanceRollsOf({ distanceRoll: '2d6' })).toEqual({ roll: '2d6', whenSurprised: null });
+    expect(distanceRollsOf({ distanceRoll: 'close', distanceRollSurprised: '2d6+4' })).toEqual({ roll: null, whenSurprised: null });
   });
 
   // Purpose: the distance step the sheets read carries the surprised roll's numbers, so the sheet can open at them once the run's surprise answer is known.

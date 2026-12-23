@@ -107,7 +107,7 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await start.click();
-        await expect(page.getByRole('dialog', { name: /Encounter, stage 1 of 4/ })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Surprise' })).toBeVisible();
       });
 
       // Purpose (es-2; 78-4, 78-P4): after a run the results stand where Start encounter stood, one a line, the names in
