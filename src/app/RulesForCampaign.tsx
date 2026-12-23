@@ -12,7 +12,8 @@
 // setting's load method moves the campaign's too, so every load is read again (A3); a pack's presets open a preview,
 // then apply at once with Undo (A8). Each of these is one `rules.setOptions`, and its Undo one more.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
+import { loadCampaignSettings } from '../core/campaignCommands.ts';
+import { changeCampaignSettings, SETTINGS_UNREAD_WORDS, type CampaignSettings as Settings } from '../core/campaignSettingsChange.ts';
 import { encumbranceModeOf, ENCUMBRANCE_WORDS, ruleGroupPicksOf, startLevelFixedOf, withRuleGroupPick, type EncumbranceMode } from '../core/campaignSettings.ts';
 import { copyText } from './clipboard.ts';
 import { setupText } from './setupText.ts';
@@ -70,8 +71,6 @@ import './EntryEditor.css';
 import { entriesInPlay, fieldsAddedBy, withFieldsAdded } from '../modules/library/optionGate.ts';
 import { scrollIntoViewOwn } from '../ui/ownScroll.ts';
 
-type Settings = Record<string, Json | undefined>;
-
 /** An optional-rules group's id: one per attached pack (lr-7). */
 const sourceGroup = (linkId: string) => `optional:${linkId}`;
 /** The Character fields group's id (N20). */
@@ -94,7 +93,7 @@ interface LinkSaved {
 const undoOf = (saved: readonly LinkSaved[]): LinkUpdate[] => saved.map((s) => ({ linkId: s.linkId, update: (choices: Choices) => withMoved(choices, s.after, s.before) }));
 
 /** A change to the allowed state when the campaign's rules couldn't be read first: nothing is saved. */
-export const READ_FAILED_WORDS = "Couldn't read this campaign's rules, so nothing changed. Try again.";
+export const READ_FAILED_WORDS = SETTINGS_UNREAD_WORDS;
 
 /** Reset to the books' defaults with nothing to reset: said from its button (page 92 part 2, ⚑ 10). */
 export const AT_DEFAULTS_WORDS = "The optional rules are at the books' defaults already. Locked ones stay as chosen.";
@@ -154,7 +153,9 @@ export function RulesForCampaign({
 
   useEffect(() => {
     let current = true;
-    void loadCampaignSettings(db, campaign.id).then((found) => current && setSettings(found ?? {}));
+    // A read that fails leaves the settings as last read (none yet: nothing is drawn, as while they load). Never as
+    // "no settings": every switch would stand at its default (#1984).
+    void loadCampaignSettings(db, campaign.id).then((found) => current && found && setSettings(found));
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));
     return () => {
       current = false;
@@ -254,17 +255,18 @@ export function RulesForCampaign({
   if (!settings) return null;
   const retired = !!campaign.retiredAt;
 
-  async function set(key: string, value: boolean | string | number | Json) {
-    if (!settings || retired) return;
+  // One of the app's own settings, changed on the settings as they stand now (#1984).
+  async function changeSettings(changed: (now: Settings) => Record<string, unknown>) {
+    if (retired) return;
     setBusy(true);
-    const next = { ...settings, [key]: value };
-    const saved = await runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: next as Json });
+    const saved = await changeCampaignSettings(registry, db, user, campaign.id, changed);
     setBusy(false);
     if (saved.ok) {
-      setSettings(next);
+      setSettings(saved.value);
       quiet.saved();
     } else toast({ text: saved.message, error: true });
   }
+  const set = (key: string, value: Json) => changeSettings((now) => ({ ...now, [key]: value }));
 
   // The first day's start time (B13): the setting and, while the clock hasn't moved, the clock, in one logged change.
   async function saveStartTime(next: { hour: number; minute: number }, clock: Clock) {
@@ -534,7 +536,7 @@ export function RulesForCampaign({
                 chooseOption(sources.find((s) => s.packId === offer.source.packId)!.link, offer.rule, choiceId, button);
                 // That pack's rule now counts for the group (logged as a settings change).
                 if (ruleGroupPicksOf(settings)[clash.ruleKey] !== offer.source.packId)
-                  void set('ruleGroups', withRuleGroupPick(settings, clash.ruleKey, offer.source.packId).ruleGroups as Json);
+                  void changeSettings((now) => withRuleGroupPick(now, clash.ruleKey, offer.source.packId));
               },
             }))}
           />
