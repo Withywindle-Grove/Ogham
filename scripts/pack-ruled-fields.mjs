@@ -7,7 +7,8 @@
 //   says "Encounter check"); its `none` (G-27, dg-1): a warning when it isn't true, or when a chance, tableId,
 //   tableRef, every or byTrack stands beside it;
 // - a coin's `unitName` and `pluralName` (pf-17; `rulesSets[].currency[]`): words when given, a warning when one comes
-//   without the other (the app uses them only together), and an error for a key listed twice in one list;
+//   without the other (the app uses them only together), an error for a key listed twice in one list, and a warning for
+//   a `metal` the app doesn't know (PKT3, #1868);
 // - an item category's `singular` and an item's `looks` (K22, ⚑ 4 and ⚑ 5, 2026-11-22): words when given, else a warning;
 // - an item that starts unidentified or cursed: its neutral id, and the scan of every field a player's device gets for
 //   words of its truth and leak words (2026-11-22, widened by A-D13 and A-D14, #366; scripts/pack-hidden-scan.mjs): warnings;
@@ -25,6 +26,7 @@
 // doesn't. A pack that uses none of the three gets nothing from here.
 
 import { SET_ICON_NAMES } from '../src/ui/iconSet.ts';
+import { COIN_METALS } from '../src/modules/inventory/coinWords.ts';
 import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { packReferences } from '../src/modules/library/packReferences.ts';
 import { magicItemNotes } from './pack-additions.mjs';
@@ -102,6 +104,7 @@ function coinFindings(file) {
         const [has, lacks] = unit ? ['a unitName', 'pluralName'] : ['a pluralName', 'unitName'];
         found.push({ level: 'warning', text: `${at} has ${has} and no ${lacks}; the app uses them only together, so it prints the label "${shown}" for every amount.` });
       }
+      if (coin.metal !== undefined && !COIN_METALS.includes(coin.metal)) found.push({ level: 'warning', text: `${at}: metal ${JSON.stringify(coin.metal)} isn't one of ${COIN_METALS.join(', ')}; the coin's icon has no colour of its own.` });
     }
     for (const key of twice) found.push({ level: 'error', text: `${where}: currency lists the key "${key}" more than once; a purse keeps one amount per key.` });
   }

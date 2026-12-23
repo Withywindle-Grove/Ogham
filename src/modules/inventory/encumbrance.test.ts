@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveRules } from '../library/options.ts';
 import { bagFill, carriedLoad, combineEncumbrance, fillWords, isTreasure, modesOffered, speedOf, speedUnitOf, toLoadLine, type CarriedLoad, type LoadLine } from './encumbrance.ts';
 
 const loadOf = (carried: CarriedLoad) => ('load' in carried ? carried.load : null);
@@ -209,6 +210,42 @@ describe('which modes a campaign can use', () => {
   it('setting rules higher in the stack fill in only what they say', () => {
     const combined = combineEncumbrance([{ mode: 'coin', coin: { maxLoadCoin: 1000, tiers: [] } }, { coin: { maxLoadCoin: 1500 } }]);
     expect(combined).toMatchObject({ mode: 'coin', coin: { maxLoadCoin: 1500, tiers: [] } });
+  });
+
+  // Purpose (PKT3): the word after the limit is read with both its forms or not at all, and coinsPerSlot only from 1 up.
+  it('reads the unit of the load and how many coins take one slot', () => {
+    const read = combineEncumbrance([{ coin: { tiers: [], unit: { one: 'stone', many: 'stones' } }, slot: { tiers: [], unit: { one: 'peg', many: 'pegs' }, coinsPerSlot: 100 } }]);
+    expect(read.coin?.unit).toEqual({ one: 'stone', many: 'stones' });
+    expect(read.slot).toMatchObject({ unit: { one: 'peg', many: 'pegs' }, coinsPerSlot: 100 });
+    const odd = combineEncumbrance([{ coin: { tiers: [], unit: 'stones' }, slot: { tiers: [], unit: { one: 'peg' }, coinsPerSlot: 0 } }]);
+    expect(odd.coin).not.toHaveProperty('unit');
+    expect(odd.slot).not.toHaveProperty('unit');
+    expect(odd.slot).not.toHaveProperty('coinsPerSlot');
+  });
+
+  // Purpose (PKT3): a score's changes to the limit are read lowest first, below 0 too; a bad row is left out, and of two
+  // rows with one min the first the pack lists counts.
+  it('reads how a score changes the limit', () => {
+    const table = [{ min: 16, add: 50 }, { min: 3, add: -50 }, { min: 16, add: 999 }, { min: 18, add: 1.5 }, 'x'];
+    expect(combineEncumbrance([{ scoreLimit: { ability: 'MUS', table } }]).scoreLimit).toEqual({ ability: 'MUS', table: [{ min: 3, add: -50 }, { min: 16, add: 50 }] });
+    for (const scoreLimit of [undefined, null, { table }, { ability: 'MUS' }, { ability: 'MUS', table: [] }]) expect(combineEncumbrance([{ scoreLimit }])).not.toHaveProperty('scoreLimit');
+  });
+
+  // Purpose (PKT3): an empty table switches the rule off from each place a pack may write it: the rules set's own option,
+  // a higher pack, and a higher pack's option in the section or at the top; with the option not chosen the rule stays.
+  it('an empty scoreLimit table takes the rule away, in an option or in a higher pack', () => {
+    const rule = { ability: 'MUS', table: [{ min: 16, add: 50 }] };
+    const off = { scoreLimit: { table: [] } };
+    const read = (sets: Record<string, unknown>[], load: string) => combineEncumbrance(sets.map((set) => resolveRules(set, { load }).encumbrance)).scoreLimit;
+    const fen = { id: 'fen', encumbrance: { mode: 'coin', scoreLimit: rule } };
+    const own = [{ id: 'fen', encumbrance: { mode: 'coin', scoreLimit: rule, byOption: { 'load=plain': off } } }];
+    const inSection = [fen, { id: 'reed', encumbrance: { heading: 'Load', byOption: { 'load=plain': off } } }];
+    const atTop = [fen, { id: 'reed', encumbrance: { heading: 'Load' }, byOption: { 'load=plain': { encumbrance: off } } }];
+    for (const sets of [own, inSection, atTop]) {
+      expect(read(sets, 'plain')).toBeUndefined();
+      expect(read(sets, 'full')).toEqual(rule);
+    }
+    expect(read([fen, { id: 'reed', encumbrance: off }], 'full')).toBeUndefined();
   });
 
   it('not tracked carries no load', () => {

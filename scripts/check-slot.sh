@@ -156,13 +156,14 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
     into=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
     merging_main=()
     if [ -z "$saw_fix" ] && plain_main_merge "$@"; then merging_main=(--merging-main); fi
-    # The GitHub check trial (#1899): its ticket commits had the quick check only, and a fast-forward runs no hook.
+    # A fast-forward runs no hook. In the GitHub check trial (#1899) a ticket's commits had the quick check only; on the
+    # Scene (#1913) a ticket's merges may still owe their repeat runs.
     no_ff=
     for a in "$@"; do case $a in --no-ff) no_ff=1 ;; --ff*) no_ff= ;; esac; done
-    if [ -z "$no_ff" ] && node "$(dirname "$0")/github-check.mjs" trial; then
+    if [ -z "$no_ff" ] && { node "$(dirname "$0")/github-check.mjs" trial || node "$(dirname "$0")/github-repeats.mjs" covers; }; then
       mkdir -p "$OUTD"
       out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
-      echo "check-slot: a merge into $into needs --no-ff: a fast-forward runs no check (docs/testing.md, The GitHub check trial)." >"$out"
+      echo "check-slot: a merge into $into needs --no-ff: a fast-forward runs no check (docs/testing.md, The GitHub check trial and The five runs on GitHub)." >"$out"
       cat "$out"
       now=$(date -u +%T)
       printf '%s\n%s\n' "$now end args rc=1 secs=0 $PWD" "$now out args $out" >>"$LOG"

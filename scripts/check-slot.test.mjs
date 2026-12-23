@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
 import { TRIAL_LOOP } from './github-check.mjs';
+import { REPEATS_LOOP } from './github-repeats.mjs';
 
 const slot = fileURLToPath(new URL('./check-slot.sh', import.meta.url));
 const hasFlock = spawnSync('flock', ['--version']).status === 0;
@@ -114,13 +115,16 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(passing.repo, 'check-ran'))).toBe(true);
   });
 
-  // Purpose: in the GitHub check trial (#1899) a ticket's commits had the quick check only, and a fast-forward runs no
-  // hook, so the slot refuses a merge there without --no-ff, on any machine (this one is not a cloud session). Outside
-  // the trial a fast-forward goes through, as before.
-  it.skipIf(TRIAL_LOOP === null)('refuses a merge without --no-ff in the GitHub check trial, and only there', { timeout: 60_000 }, () => {
+  // Purpose: in the GitHub check trial (#1899) a ticket's commits had the quick check only, and on the Scene (#1913) a
+  // ticket's merges may owe their repeat runs. A fast-forward runs no hook, so the slot refuses a merge there without
+  // --no-ff, on any machine (this one is not a cloud session). Elsewhere a fast-forward goes through, as before.
+  it.each([
+    ['the GitHub check trial', TRIAL_LOOP, `${TRIAL_LOOP}-7-lamp`],
+    ['the Scene', REPEATS_LOOP, 'scene-7-lamp'],
+  ].filter(([, loop]) => loop !== null))('refuses a merge without --no-ff in %s, and not elsewhere', { timeout: 60_000 }, (_, ...branches) => {
     const { git, run, log } = withMergeHook('#!/bin/sh\n', { CLAUDE_CODE_REMOTE: '' });
     const start = git('rev-parse', 'HEAD');
-    for (const branch of [TRIAL_LOOP, `${TRIAL_LOOP}-7-lamp`]) {
+    for (const branch of branches) {
       git('checkout', '-q', '-b', branch, 'main');
       for (const flags of [[], ['--no-ff', '--ff-o']]) {
         const refused = run('git', 'merge', ...flags, 'side');
