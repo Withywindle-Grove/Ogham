@@ -39,6 +39,7 @@ import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from 
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
 import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
+import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
 import { readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
 import { readScene, wentCharacterOf, type SceneState, type WentCharacter } from './play.ts';
@@ -67,8 +68,10 @@ export interface PlayersScene {
   townPieces: SceneTownPiece[];
   /** loadShownPlaces: What we know's places, from known_places_campaign (perf P3c). */
   shown: ShownPlaces;
-  /** loadVisitedPlaces: the names of the places each of the reader's groups has visited (SB14, Browsing). */
+  /** loadVisitedPlaces: the places each of the reader's groups has visited, and those above them it may know (SB14, Browsing). */
   visited: VisitedPlace[];
+  /** loadShownBookRows: the rows of each place's book text shown to the reader's groups (SB3). */
+  bookRows: ShownBookPlace[];
   /** place_rules_for_players. */
   rules: PlayersRule[];
   /** place_card_for_players. */
@@ -254,6 +257,8 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     townPieces: readSceneTownPieces(rows('scene_town_pieces')),
     shown: readShownPlaces(rows('known_places_campaign')),
     visited: readVisitedPlaces(rows('visited_place_names')),
+    // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves.
+    bookRows: readShownBookRows(rows('scene_place_rows') as unknown as ShownBookRowSent[]),
     rules: readPlayersRules(rows('place_rules_for_players')),
     cards: readPlaceCards(rows('place_card_for_players')),
     knowledge: readSharedKnowledge(rows('knowledge_for_players')),

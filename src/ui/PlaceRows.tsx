@@ -15,9 +15,9 @@ export function PlaceRows({ inside = false, children }: { inside?: boolean; chil
 /**
  * One place. Without `onOpen`, words alone (the map's key). `open` (the row holds places): its arrow points down while
  * they show in `children`, under it; the party's row says "Party here" where the arrow would be. A place with no number
- * keeps the disc's room, so the names stand in one line.
+ * keeps the disc's room, so the names stand in one line. `end`: a control at the row's end (the GM's map: the room's eye).
  */
-export function PlaceRow({ number, name, here = false, open, onOpen, children }: { number: string | null; name: string; here?: boolean; open?: boolean; onOpen?: () => void; children?: ReactNode }) {
+export function PlaceRow({ number, name, here = false, open, onOpen, end, children }: { number: string | null; name: string; here?: boolean; open?: boolean; onOpen?: () => void; end?: ReactNode; children?: ReactNode }) {
   const words = (
     <>
       <span className={`place-row__number${number ? '' : ' place-row__number--none'}`}>{number}</span>{' '}
@@ -40,7 +40,10 @@ export function PlaceRow({ number, name, here = false, open, onOpen, children }:
           {words}
         </button>
       ) : (
-        <div className={className}>{words}</div>
+        <div className={className}>
+          {words}
+          {end}
+        </div>
       )}
       {children}
     </li>

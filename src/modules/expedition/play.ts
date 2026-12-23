@@ -693,13 +693,17 @@ export interface TravelDayStart {
 /** What a step into a new day takes with it, whichever command makes it. */
 export type StepExtras = { camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
 type Advance = StepExtras & { campaignId: string; clock: Clock; seconds: number; rest?: Json | null };
-/** `plans` (M10 of the Scene build, #1790): what the turn does with each group's plan on a dungeon map, in the clock's own call: all of it or none. */
-type Turn = Advance & { plans?: readonly TurnPart[] };
+/** `plans` (M10 of the Scene build, #1790): what the turn does with each group's plan on a dungeon map, in the clock's own call: all of it or none.
+ *  Still being read when the command is made, as `days` are (#1792): a read that failed refuses the turn. */
+type Turn = Advance & { plans?: readonly TurnPart[] | Promise<CommandResult<readonly TurnPart[]>> };
 const advance = async (db: Db, input: Turn, meta?: RunMeta) => {
   // Read before the send on Next day (Command.ready below): here at once.
   const days = await input.days;
+  const read = await input.plans;
+  if (read && 'ok' in read && !read.ok) return read;
+  const plans = read && 'ok' in read ? read.value : read;
   const step = { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) };
-  const moved = await rpcRow(input.plans?.length ? db.rpc('take_turn', { ...step, plans: turnPartsSent(input.plans) }) : db.rpc('advance_clock', step), toClock);
+  const moved = await rpcRow(plans?.length ? db.rpc('take_turn', { ...step, plans: turnPartsSent(plans) }) : db.rpc('advance_clock', step), toClock);
   return afterMove(db, input, moved, meta);
 };
 /** The parts of a step that follow the clock's own call, in its request: tonight's camps, then the town switches' reset. */
@@ -744,7 +748,7 @@ export const advanceTime = defineCommand({
     const payload: AdvanceChange = { to: input.clock.seconds + input.seconds };
     return { campaignId: input.campaignId, kind: 'time.advance', values: [clockKey(input.campaignId)], payload };
   },
-  ready: (input: Turn) => readyDays(input),
+  ready: (input: Turn) => (input.plans instanceof Promise ? Promise.all([input.days, input.plans]) : readyDays(input)),
   wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input, meta) => advance(db, input, meta),
 });

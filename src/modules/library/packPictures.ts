@@ -4,8 +4,9 @@
 // read by the owner and by the GM of a campaign that uses the pack; never by a player (hard rule 5). A map reaches a
 // place as the campaign's own GM-only copy (place.addMap), so it stays the GM's until its eye.
 import { defineCommand, failed, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
-import { PACK_FILES_BUCKET, packPicturePath, storageRefused, typeRefused, typeRefusedWords } from '../../core/files.ts';
+import { PACK_FILES_BUCKET, PACK_PICTURE_TOO_LARGE, packPicturePath, sizeRefused, storageRefused, typeRefused, typeRefusedWords } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
+import { sendWithTries } from '../../core/uploadTries.ts';
 
 /**
  * The maps of a pack in the library whose picture is kept with it (fxl-9: an Update from a .pack.json counts only the
@@ -16,19 +17,26 @@ export async function loadKeptPictures(db: Db, packId: string): Promise<Set<stri
   return listed.error || !listed.data ? null : new Set(listed.data.map((file) => file.name));
 }
 
-/** Stores (or replaces) the picture of one of your own pack's maps. Not logged, as the import itself isn't. */
+/** A picture lost on the way, each try used up: another try later may work, unlike a refusal. */
+export const PICTURE_LOST = "Couldn't save the picture. Check your connection and try again.";
+
+/**
+ * Stores (or replaces) the picture of one of your own pack's maps. Not logged, as the import itself isn't. One lost on
+ * the way is sent again after a pause, a few times (#2015): the same picture at the same place, so twice does no harm.
+ */
 export const addPackPicture = defineCommand({
   name: 'library.addPicture',
   log: 'none',
   target: (input: { packId: string; ownerUserId: string; mapId: string; image: Blob }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
   run: async (db, _user, input): Promise<CommandResult<null>> => {
-    const upload = await db.storage
-      .from(PACK_FILES_BUCKET)
-      .upload(packPicturePath(input.packId, input.mapId), input.image, { upsert: true, contentType: input.image.type || 'image/jpeg' });
-    // A refusal by the bucket's rules (not the pack's owner) or for the picture's type says so; anything else is a plain "try again".
-    if (storageRefused(upload.error)) return notAllowed();
-    if (typeRefused(upload.error)) return failed(typeRefusedWords('saved'));
-    return upload.error ? failed("Couldn't save the picture. Check your connection and try again.") : ok(null);
+    const send = () =>
+      db.storage.from(PACK_FILES_BUCKET).upload(packPicturePath(input.packId, input.mapId), input.image, { upsert: true, contentType: input.image.type || 'image/jpeg' });
+    const error = await sendWithTries(send, input.image.size);
+    // A refusal by the bucket's rules (not the pack's owner), or for the picture's type or size, says so; anything else is a plain "try again".
+    if (storageRefused(error)) return notAllowed();
+    if (typeRefused(error)) return failed(typeRefusedWords('saved'));
+    if (sizeRefused(error)) return failed(PACK_PICTURE_TOO_LARGE);
+    return error ? failed(PICTURE_LOST) : ok(null);
   },
 });

@@ -14,8 +14,16 @@ export interface BookCardPart<E> {
   under: { at: number; row: BookRow<E> }[];
 }
 
-export interface BookCard<E> {
+/** A heading of the book's text and what stands under it, up to the next heading. */
+export interface BookCardSection<E> {
+  heading: BookCardPart<E>;
   parts: BookCardPart<E>[];
+}
+
+export interface BookCard<E> {
+  /** What stands before the first heading. */
+  parts: BookCardPart<E>[];
+  sections: BookCardSection<E>[];
   /** The book's page, at the foot. */
   sources: string[];
 }
@@ -46,21 +54,34 @@ function rankOf(row: BookRow<unknown>): number {
  */
 export function bookCardOf<E>(rows: readonly BookRow<E>[]): BookCard<E> {
   const sources: string[] = [];
-  const sections: { rank: number; part: BookCardPart<E> }[][] = [[]];
+  type Ranked = { rank: number; part: BookCardPart<E> }[];
+  const top: Ranked = [];
+  const headed: { heading: BookCardPart<E>; section: Ranked }[] = [];
   rows.forEach((row, at) => {
     if (row.block.kind === 'source') return void sources.push(row.block.text);
-    if (row.block.kind === 'h') return void sections.push([{ rank: -1, part: { at, row, under: [] } }]);
-    const section = sections[sections.length - 1]!;
+    if (row.block.kind === 'h') return void headed.push({ heading: { at, row, under: [] }, section: [] });
+    const section = headed[headed.length - 1]?.section ?? top;
     const last = section[section.length - 1];
-    if (row.block.kind === 'list' && last && last.rank >= 0) {
+    if (row.block.kind === 'list' && last) {
       if (last.part.row.block.kind === 'lead' || last.part.row.block.kind === 'p') last.part.under.push({ at, row });
       else section.push({ rank: last.rank, part: { at, row, under: [] } });
       return;
     }
     section.push({ rank: rankOf(row), part: { at, row, under: [] } });
   });
-  return { parts: sections.flatMap((section) => section.sort((a, b) => a.rank - b.rank).map(({ part }) => part)), sources };
+  const ordered = (section: Ranked) => section.sort((a, b) => a.rank - b.rank).map(({ part }) => part);
+  return { parts: ordered(top), sections: headed.map(({ heading, section }) => ({ heading, parts: ordered(section) })), sources };
 }
+
+/** Every part of the card, its headings too, in the card's order. */
+export const allParts = <E>(card: BookCard<E>): BookCardPart<E>[] => [...card.parts, ...card.sections.flatMap(({ heading, parts }) => [heading, ...parts])];
+
+/**
+ * How many rows of these parts players see (sfm-1: a shut section says so). `shownOf` counts what is stored as shown of
+ * one row, a table's rows each for itself: also of a table that the card can't draw, because players still read those.
+ */
+export const shownIn = <E>(parts: readonly BookCardPart<E>[], shownOf: (rowId: string) => number): number =>
+  parts.flatMap(({ row, under }) => [row, ...under.map((list) => list.row)]).reduce((count, { id }) => count + (id === null ? 0 : shownOf(id)), 0);
 
 /** A table as the card draws it: `at` is each row's place in the pack's own list, which its eye names (#1657). */
 export interface BookCardTable {

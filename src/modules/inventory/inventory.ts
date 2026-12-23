@@ -119,6 +119,13 @@ export interface InventoryLine extends ItemCopy {
   noticed?: string;
   /** The facts told on this line ("magic", "name", "bonus", "cursed", "charges", "power:<n>", "fields.<label>"; K22b). */
   revealedFields?: string[];
+  /**
+   * Laid over the line, never stored: something of this magic item is shown, and the properties that are (none: its name
+   * alone; #1674; `asShown`, magicItemRows.ts).
+   */
+  magicShown?: readonly { lead: string; text: string }[];
+  /** Beside it: the name it is stored under, which its players read until its name is shown. */
+  plainName?: string;
   campaignId: string;
   actorId: string | null;
   locationId: string | null;

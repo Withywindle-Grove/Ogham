@@ -384,6 +384,9 @@ export function MarchingOrder({
             </span>
           </ValueReturn>
           {marchTap.waiting && <SyncTag waiting />}
+          {/* Drawn out of the Scene's kept tab into the top row (cs-45). While the tab is hidden it does not show: its
+              place is there only while the Scene is the tab (PlayerScreen.tsx, `sceneMenu`), so it goes with the tab and
+              is never a dead ⋯. */}
           {menuPlace ? (
             createPortal(
               <MoreMenu label="Scene options">

@@ -12,7 +12,9 @@ import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type C
 import type { Json, Tables } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readRows, type Rows } from '../../core/marchingRows.ts';
+import { groupOf, PARTY, type GroupOf } from '../../core/partyGroups.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
+import { loadGroupMembers } from './groupPlay.ts';
 import { deletePresetSentence, lockSentence, marchingSentence, savePresetSentence, usePresetSentence } from './clockLog.ts';
 
 export interface MarchingPreset {
@@ -124,6 +126,41 @@ export function readMarchers(rows: readonly unknown[]): Marcher[] {
       bonusHp: { bonus_hp: a.bonus_hp ?? null, bonus_hp_source: a.bonus_hp_source ?? null, bonus_hp_until_rest: a.bonus_hp_until_rest === true, bonus_hp_ends_at: a.bonus_hp_ends_at ?? null },
     }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+/** Someone in a party group: a character, a hireling or an animal. */
+export interface GroupPerson {
+  id: string;
+  name: string;
+  kind: 'pc' | 'hireling' | 'animal';
+  portraitAssetId: string | null;
+}
+
+type GroupPersonRow = Pick<Tables<'actors'>, 'id' | 'name' | 'kind' | 'owner_user_id' | 'status' | 'portrait_asset_id'>;
+const PERSON_KINDS = ['pc', 'hireling', 'animal'] as const;
+
+/**
+ * Who is in one group, from the approved rows: characters, then hirelings, then animals, each by name. The groups keep
+ * no animal, so one goes with its owner's characters (into each group they are in), else with the party. Pure.
+ */
+export function peopleOfGroup(rows: readonly GroupPersonRow[], members: GroupOf, group: number): GroupPerson[] {
+  const active = rows.filter((a) => a.status === 'active');
+  const inGroup = (a: GroupPersonRow) => {
+    if (a.kind !== 'animal' || members.has(a.id)) return groupOf(members, a.id) === group;
+    const owners = a.owner_user_id === null ? [] : active.filter((pc) => pc.kind === 'pc' && pc.owner_user_id === a.owner_user_id);
+    return owners.length > 0 ? owners.some((pc) => groupOf(members, pc.id) === group) : group === PARTY;
+  };
+  const here = active.filter(inGroup).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return PERSON_KINDS.flatMap((kind) => here.filter((a) => a.kind === kind).map((a) => ({ id: a.id, name: a.name, kind, portraitAssetId: a.portrait_asset_id ?? null })));
+}
+
+/** Everyone in a party group, animals too (`peopleOfGroup`); null if they couldn't be loaded. */
+export async function loadGroupPeople(db: Db, campaignId: string, group: number): Promise<GroupPerson[] | null> {
+  const [people, members] = await Promise.all([
+    db.from('actors').select('id, name, kind, owner_user_id, approval, status, portrait_asset_id').eq('campaign_id', campaignId).in('kind', [...PERSON_KINDS]).eq('approval', 'approved'),
+    loadGroupMembers(db, campaignId),
+  ]);
+  return people.error || !members ? null : peopleOfGroup(people.data ?? [], members, group);
 }
 
 /** What the permission rule looks at: the campaign (and the group's order it changes) and the setting. */

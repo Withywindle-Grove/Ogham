@@ -705,6 +705,12 @@ export function timerUnits(units: TimeUnits): string[] {
   return ['round', 'turn', 'hour', 'day'].filter((u) => units[unitName(u, units)] !== undefined);
 }
 
+/** A condition's `defaultRounds` as a timer, where the campaign's clock has rounds; null for none. */
+export function defaultRoundsTimer(condition: Pick<Condition, 'defaultRounds'>, units: TimeUnits): { seconds: number; unit: string } | null {
+  const seconds = condition.defaultRounds && timerUnits(units).includes('round') ? timerSeconds(condition.defaultRounds, 'round', units) : null;
+  return seconds ? { seconds, unit: 'round' } : null;
+}
+
 /** "Blessed on Ash": a status named with its character, for the hour track. */
 export function statusOnWords(status: Pick<CharacterStatus, 'name' | 'levels' | 'level'>, who: string): string {
   return `${shownName(status)} on ${who.trim() || 'someone'}`;

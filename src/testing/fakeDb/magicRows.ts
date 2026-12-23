@@ -1,16 +1,18 @@
 // The stand-in's copy of a magic item's rows (M2 of the Scene build, #1665; …_m2_1665_magic_rows_shown.sql): which item
 // is which across a pack update, the lines that are it, the GM's eyes, the players' read, and a magic item's name in a
-// place's book text. Held to the database by magicRows.scenario.ts and magicRowsWhere.scenario.ts (src/testing/scenarios).
+// place's book text; and that name covered in the item's own properties (#1960, …_fix_1960_magic_item_names.sql). Held to
+// the database by magicRows, magicRowsWhere and magicRowsNamed.scenario.ts (src/testing/scenarios).
 // The copies, checked by the function-lineage check:
 // mirrors: private.magic_key from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.magic_spot from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.keep_magic_item from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.tie_magic_line from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: private.tie_sent_magic from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.tie_sent_magic from 20261226000105_fix_1960_magic_item_names.sql
 // mirrors: public.show_magic_row from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_item_rows from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: public.magic_rows_shown from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: private.keep_names_in_place_row from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: public.magic_rows_shown from 20261226000105_fix_1960_magic_item_names.sql
+// mirrors: private.keep_magic_names from 20261226000105_fix_1960_magic_item_names.sql
+// mirrors: private.keep_names_in_place_row from 20261226000105_fix_1960_magic_item_names.sql
 // mirrors: private.place_words_read from 20261223120000_m2_1665_magic_rows_shown.sql
 import { magicRowsOf, type MagicRow } from '../../modules/library/magicRows.ts';
 import { plainLinks } from '../../modules/library/linkMarks.ts';
@@ -34,6 +36,7 @@ const isObject = (value: unknown): value is Row => typeof value === 'object' && 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const words = (value: unknown): string => (typeof value === 'string' ? plainLinks(value).trim() : '');
 const ids = (item: Row): string[] => item.line_ids as string[];
+const namesOf = (item: Row): string[] => list(item.names).map(String);
 const nameOf = (line: unknown): string => (isObject(line) && isObject(line.magicItem) ? words(line.magicItem.name) : '');
 /** The bare item id a line of a pack names: its `itemId`, or an `itemRef` with its pack dropped. */
 const itemIdOf = (line: unknown): string => (isObject(line) ? words(line.itemId) || words(line.itemRef).replace(/^[^:]*:/, '') : '');
@@ -132,7 +135,7 @@ function keepItem(tables: MagicTables, campaign: unknown, where: MagicPlace, new
   const now = { spot: where.at, face: faceOf(tables, line, where.pack), name: nameOf(line), property_ids: rowsOf(line).flatMap((r) => (r.id ? [r.id] : [])) };
   const known = itemAt(tables, campaign, where);
   if (known) return Object.assign(known, now);
-  const made: Row = { id: newId(), campaign_id: campaign, source: where.source, place_id: where.source === 'place' ? where.placeId : null, pack_id: where.pack, ...now, line_ids: [] };
+  const made: Row = { id: newId(), campaign_id: campaign, source: where.source, place_id: where.source === 'place' ? where.placeId : null, pack_id: where.pack, ...now, names: [], line_ids: [] };
   tables.magic_items.push(made);
   return made;
 }
@@ -227,6 +230,8 @@ export function magicRowAsked(tables: MagicTables, ask: MagicAsk, rowId: string,
   const rows = rowsOf(all[spotOf(tables, item, all)]);
   const at = rows.findIndex((r) => r.id === rowId);
   if (at < 0) return "That row isn't in the book any more.";
+  // private.keep_magic_names: the names the copied words may say, on record and in the pack now.
+  item.names = [...new Set([...namesOf(item), String(item.name), rows[0]!.text])];
   return { item, now, copied: { lead: rows[at]!.lead, words: rows[at]!.text, face: item.face, book_order: at } };
 }
 
@@ -267,6 +272,12 @@ export function magicItemRows(tables: MagicTables, ask: MagicAsk): Row | null {
   return rows.length === 0 ? null : { face, inFull: inFull(tables, placeId, String(item?.name ?? nameOf(line))), rows };
 }
 
+/** The names with the longest first as one pattern; null when each is in the thing's plain name, which is no secret. */
+function coverOf(names: readonly string[], face: string): RegExp | null {
+  const hidden = names.filter((n) => !patternOf(n).test(face)).sort((a, b) => b.length - a.length);
+  return hidden.length > 0 ? new RegExp(hidden.map((n) => patternOf(n).source).join('|'), 'giu') : null;
+}
+
 /** public.magic_rows_shown, for the lines `mayRead` says the reader may read. */
 export function magicRowsShown(tables: MagicTables, campaign: unknown, mayRead: (line: Row) => boolean): Row[] {
   return tables.magic_items.flatMap((item) => {
@@ -275,7 +286,14 @@ export function magicRowsShown(tables: MagicTables, campaign: unknown, mayRead: 
       .sort((a, b) => Number(a.book_order) - Number(b.book_order) || String(a.shown_at).localeCompare(String(b.shown_at)));
     if (shown.length === 0) return [];
     const name = shown.find((s) => s.row_id === '')?.words ?? null;
-    const properties = shown.filter((s) => s.row_id !== '').map((s) => ({ lead: s.lead, text: s.words }));
+    const secret = name === null && !inFull(tables, item.place_id, String(item.name)) ? [...namesOf(item), String(item.name)] : [];
+    const properties = shown
+      .filter((s) => s.row_id !== '')
+      .map((s) => {
+        const cover = coverOf(secret, String(s.face));
+        const said = { lead: s.lead, text: s.words };
+        return cover ? masked(said, cover, String(s.face)) : said;
+      });
     return tables.inventory_lines.filter((l) => l.campaign_id === campaign && ids(item).includes(String(l.id)) && mayRead(l)).map((l) => ({ line_id: l.id, name, properties }));
   });
 }
@@ -293,9 +311,12 @@ function masked(value: unknown, pattern: RegExp, face: string): unknown {
 
 /** private.keep_names_in_place_row: a copied row's words, with the magic items whose real names are in them. */
 export function withMagicNames(tables: MagicTables, place: Row, said: Row, newId: () => string): Row {
+  const entry = locationNow(tables, place.pack_id, place.pack_entry_id);
+  // Every id the place's entry has or had: an update may rename it, and the place keeps the id it was made with.
+  const hereIds = [place.pack_entry_id, entry?.pack_entry_id, ...(isObject(entry?.data) ? list(entry.data.replaces) : [])].map(words).filter((id) => id !== '');
   const sources = [
     'place',
-    ...tables.library_entries.filter((e) => e.pack_id === place.pack_id && e.kind === 'npc' && isObject(e.data) && e.data.locationId === place.pack_entry_id).map((e) => `npc:${String(e.pack_entry_id)}`),
+    ...tables.library_entries.filter((e) => e.pack_id === place.pack_id && e.kind === 'npc' && isObject(e.data) && hereIds.includes(words(e.data.locationId))).map((e) => `npc:${String(e.pack_entry_id)}`),
   ];
   const magic = sources.flatMap((source) => {
     const all = listOf(tables, source, place.pack_id, place.id);
