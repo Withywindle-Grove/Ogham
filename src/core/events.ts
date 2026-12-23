@@ -506,8 +506,20 @@ export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): P
  * log lines too). The events stay stored (hard rule 4); only the log's lines are left out.
  */
 const RETIRED_LOG_TYPES: ReadonlySet<string> = new Set(['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']);
-/** Kinds the log never shows (SB20, #1790): a group's plan on a map changes nothing in the game. Its events are the GM's alone. */
-const UNSHOWN_LOG_TYPES: ReadonlySet<string> = new Set([...RETIRED_LOG_TYPES, 'plan.set', 'plan.clear']);
+/**
+ * Kinds the log never shows, whose events are the GM's alone, for they change nothing in the game: a group's plan on a
+ * map (SB20, #1790), and the GM's timer, a vote's pause and a vote's length (SB19, #1666).
+ */
+const UNSHOWN_LOG_TYPES: ReadonlySet<string> = new Set([
+  ...RETIRED_LOG_TYPES,
+  'plan.set',
+  'plan.clear',
+  'timer.start',
+  'timer.pause',
+  'timer.goOn',
+  'timer.stop',
+  'timer.setVoteLength',
+]);
 
 /** Whether the log shows a line: not one of a retired or never shown kind, nor the Undo of one (its kind read from `eventTypes`). */
 export function shownInLog(entry: LogEntry, eventTypes: ReadonlyMap<string, string>): boolean {
