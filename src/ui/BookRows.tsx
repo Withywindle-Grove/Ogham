@@ -11,7 +11,7 @@
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection, type BookCardTable } from '../modules/expedition/bookCard.ts';
-import type { BookRow, BookRowPicture, BookTap } from '../modules/expedition/bookRows.ts';
+import { ownStatBlock, type BookRow, type BookRowPicture, type BookTap } from '../modules/expedition/bookRows.ts';
 import type { TableEntry } from '../modules/expedition/placeRules.ts';
 import { linkParts, plainLinks } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
@@ -276,12 +276,6 @@ function Block({ block, aloud, title = null }: { block: RuleBlock; aloud: boolea
     case 'box':
       return null;
   }
-}
-
-/** The stat block a person uses, from their entry as the pack has it; null: none named. */
-function ownStatBlock(data: unknown): string | null {
-  const id = typeof data === 'object' && data !== null && 'statBlockId' in data ? data.statBlockId : null;
-  return typeof id === 'string' ? id.trim() || null : null;
 }
 
 /**

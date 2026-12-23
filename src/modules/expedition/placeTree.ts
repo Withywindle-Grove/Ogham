@@ -108,12 +108,12 @@ export function isArea(place: Pick<PackPlace, 'type'>): boolean {
  * Everything else stays as it was until the dungeon and wilderness sittings: a place with no Locations of its own (a
  * wilderness Region and its hexes, a dungeon's floors and rooms, an Area that holds none) is still a place to pick.
  */
-export function holdersOfLocations(places: readonly PackPlace[]): ReadonlySet<PackPlace> {
+export function holdersOfLocations<P extends Pick<PackPlace, 'packId' | 'entryId' | 'parentId' | 'type' | 'hex'>>(places: readonly P[]): ReadonlySet<P> {
   const idOf = (packId: string, entryId: string) => `${packId}\n${entryId}`;
   const byId = new Map(places.map((p) => [idOf(p.packId, p.entryId), p]));
-  const holders = new Set<PackPlace>();
+  const holders = new Set<P>();
   // Each place is walked up from once: a chain already climbed (or a loop in a pack) ends the climb.
-  const climbed = new Set<PackPlace>();
+  const climbed = new Set<P>();
   for (const place of places) {
     if (!isLocation(place)) continue;
     let at = place.parentId ? byId.get(idOf(place.packId, place.parentId)) : undefined;

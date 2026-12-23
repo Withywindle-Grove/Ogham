@@ -177,3 +177,22 @@ export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entr
   }
   return rows;
 }
+
+/** The stat block a person uses, from their entry as the pack has it; null: none named. */
+export function ownStatBlock(data: unknown): string | null {
+  const id = isObject(data) ? data.statBlockId : null;
+  return typeof id === 'string' ? id.trim() || null : null;
+}
+
+/**
+ * Whose sheet a place's text opens, by the ids it names: the person of a tap, and the creature of a stat line in a box,
+ * but for a person's own line in their box, which opens the person.
+ */
+export function sheetsOf<E extends Entry>(rows: readonly BookRow<E>[]): { kind: 'npc' | 'statBlock'; id: string }[] {
+  return rows.flatMap(({ block, tap }) => {
+    const person = tap?.kind === 'npc' ? tap : null;
+    const own = person ? ownStatBlock(person.entry?.data) : null;
+    const lines = block.kind === 'box' ? block.blocks.flatMap((b) => (b.kind === 'statLine' && b.statBlockId !== null && b.statBlockId !== own ? [{ kind: 'statBlock' as const, id: b.statBlockId }] : [])) : [];
+    return person ? [{ kind: 'npc' as const, id: person.id }, ...lines] : lines;
+  });
+}
