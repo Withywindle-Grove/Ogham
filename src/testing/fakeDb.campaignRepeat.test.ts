@@ -1,6 +1,6 @@
-// The stand-in database's new campaign (#1607), like public.create_campaign in 20261225080000_db_1607_requests_seen.sql:
+// The stand-in database's new campaign (#1607), like public.create_campaign in …_db_1092_hold_request.sql:
 // the same request sent again gives back the campaign it made. The real database's test:
-// supabase/tests/db-1607-requests-seen.test.ts. Invented content.
+// supabase/tests/db-1607-new-campaign-once.test.ts. Invented content.
 import { describe, expect, it } from 'vitest';
 import { createCampaign } from '../core/campaignCommands.ts';
 import type { CurrentUser } from '../core/commands.ts';

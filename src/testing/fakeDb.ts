@@ -3433,7 +3433,7 @@ export function createFakeDb(): FakeWorld {
     const who = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
     return !!who && (who.approval ?? 'approved') === 'approved' && (isGmOf(campaign) || (who.owner_user_id === me() && isMemberOf(campaign)));
   };
-  const requestTargets = (table: string, tag: Tag) => (tag?.requestId ? tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === table).map((e) => e.target_id) : []);
+  const requestTargets = (table: string, tag: Tag) => (tag?.requestId ? tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === table && e.actor_user_id === me() && samePart(e, tag)).map((e) => e.target_id) : []);
   // Like the database (20261102330000_m5b_g6_rest_flow.sql): Next turn applies the open flows' answers. Resting
   // counts as rest (the rest condition ends); Push on and unanswered get the condition, stacked, and owe a rest; the
   // countdown restarts for everyone in the flow. Logged rest.applied (Simple) in the move's request.
@@ -3836,7 +3836,7 @@ export function createFakeDb(): FakeWorld {
     refill_light: (args, tag) => {
       const row = lightOf(args.actor);
       if (!row) return refused("You don't have permission to do that.");
-      if (repeated(tag, row.id)) return copy(row);
+      if (requestTargets('inventory_lines', tag).length > 0) return copy(row);
       if (!row.fuel_item || !row.line_id || row.full_seconds === null) return plain("That light doesn't take fuel.");
       if (!tables.inventory_lines.some((l) => l.id === row.line_id && l.actor_id === args.actor)) return plain("That light isn't in their pack any more.");
       const fuel = fuelLine(args.actor, row.fuel_item);
@@ -3851,7 +3851,7 @@ export function createFakeDb(): FakeWorld {
     refill_and_light: (args, tag) => {
       const row = lightOf(args.actor);
       if (!row) return refused("You don't have permission to do that.");
-      if (repeated(tag, row.id)) return copy(row);
+      if (requestTargets('inventory_lines', tag).length > 0) return copy(row);
       if (!trimmed(args.fuel_item) || !(Number(args.burn_seconds) >= 1)) return plain("That light doesn't take fuel.");
       const line = tables.inventory_lines.find((l) => l.id === args.line);
       if (!line || line.actor_id !== args.actor || (line.approval ?? 'approved') !== 'approved' || Number(line.qty) < 1) return plain("That light isn't in their pack any more.");
@@ -4788,7 +4788,6 @@ export function createFakeDb(): FakeWorld {
     },
     // Like public.add_party_xp (LU2, …_lu2_824_party_xp.sql): one line of party XP, the GM's alone; a treasure counted
     // once (the unique index on a standing treasure line's from_kind and from_ref).
-    // mirrors: public.add_party_xp from 20261225080000_db_1607_requests_seen.sql
     add_party_xp: ({ campaign, source, amount, what, from_kind, from_ref }, tag) => {
       const made = madeBy('party_xp_lines', tag);
       if (made) return copy(tables.party_xp_lines.find((l) => l.id === made.target_id));
@@ -5075,14 +5074,13 @@ export function createFakeDb(): FakeWorld {
       return mentorOff(args, tag, { marked: false, shown: found?.shown === true && found.from_pack === true });
     },
     // Like public.give_xp (LU2; xp.give to characters, lu-29): each character's XP raised class by class at once, with no
-    // gate (private.add_class_xp); checked whole first. A repeat of the request gives back the characters it raised.
+    // gate (private.add_class_xp); checked whole first. A repeat of the call changes nothing and gives back every character it names.
+    // mirrors: public.give_xp from 20261226010240_db_2030_xp_and_spells_once.sql
     give_xp: ({ campaign, gives }, tag) => {
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       const each = Array.isArray(gives) ? (gives as Row[]) : [];
       if (each.length === 0) return raised('Choose who gets the XP.');
-      if (tag?.requestId && tables.events.some((e) => e.request_id === tag.requestId && e.target_table === 'actors')) {
-        return { data: [...new Set(tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === 'actors').map((e) => e.target_id))], error: null };
-      }
+      if (requestTargets('actors', tag).length > 0) return { data: each.map((give) => give.actor), error: null };
       for (const give of each) {
         const actor = tables.actors.find((a) => a.id === give.actor && a.campaign_id === campaign);
         if (!actor || actor.approval !== 'approved' || actor.status === 'archived') return raised("That character isn't in play in this campaign.");
@@ -6434,7 +6432,7 @@ export function createFakeDb(): FakeWorld {
         error: null,
       };
     },
-    // mirrors: public.create_campaign from 20261225080000_db_1607_requests_seen.sql
+    // mirrors: public.create_campaign from 20261226010140_db_1092_hold_request.sql
     create_campaign: ({ campaign_name }, tag) => {
       const name = String(campaign_name).trim();
       const user = me();
@@ -6678,6 +6676,7 @@ export function createFakeDb(): FakeWorld {
   // times it is ready nor below 0; the owner of an approved character or the GM (private.may_play). With `reversed`
   // (MP-1): only the entries memorised the reversed way count, under "~<level>:<spell>"; the level 0 book path is the
   // normal way only.
+  // mirrors: public.cast_spell from 20261226010240_db_2030_xp_and_spells_once.sql
   async function castSpellRpc(args: Row, tag: string | null): Promise<Result> {
     const spell = String(args.spell ?? '');
     const level = Number(args.spell_level);
@@ -6699,6 +6698,8 @@ export function createFakeDb(): FakeWorld {
     const member = !!actor && tables.members.some((m) => m.campaign_id === actor.campaign_id && m.user_id === me());
     if (!actor || (actor.approval ?? 'approved') !== 'approved' || !(isGmOf(actor.campaign_id) || (member && actor.owner_user_id === me()))) return refused("You don't have permission to do that.");
     const found = tables.character_play.find((p) => p.actor_id === actor.id);
+    // A repeat of the call changes nothing and gives back the castings as they are.
+    if (requestTargets('character_play', readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {}))).length > 0) return { data: { ...((found?.spells_cast as Row | undefined) ?? {}) }, error: null };
     const reversed = args.reversed === true;
     const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown; reversed?: unknown }[]) : [];
     let times = ready.filter((p) => p.spell === spell && p.level === level && (p.reversed === true) === reversed).length;
