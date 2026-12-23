@@ -232,7 +232,8 @@ export interface LevelFile {
 }
 
 /**
- * The level's map file: 'none' when the place is not a level with a `vtt` block; null when it couldn't be read. The GM's
+ * The level's map file: 'none' when the place is not a level with a `vtt` block, or its level names no file (there is
+ * none to add; crosshatch-maps CM1); null when it couldn't be read. The GM's
  * alone (a place entry, its routes and the level's grid are the GM's to read).
  */
 export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId: string; entryId: string } | null }): Promise<LevelFile | 'none' | null> {
@@ -246,7 +247,7 @@ export async function loadLevelFile(db: Db, place: { id: string; pack?: { packId
   if (!locations || !routes || grids.error) return null;
   const own = locations.find((row) => row.packEntryId === entryId && row.packId === packId);
   const level = own ? readLevelMap(own.data) : null;
-  if (!level) return 'none';
+  if (!level?.file) return 'none';
   const places = locations.map((row) => ({
     id: row.packEntryId,
     parentId: typeof row.data.parentId === 'string' ? row.data.parentId : null,

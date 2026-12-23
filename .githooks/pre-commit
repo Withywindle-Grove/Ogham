@@ -7,6 +7,10 @@
 #    `Checked-tree: <that tree>`, skips the full check: that tree already passed it (scripts/checked-tree.mjs; retro of
 #    the log words trial, finding 1). Every other merge, and every other commit, runs it.
 #    After a full check (or a known tree), the tree is recorded, and commit-msg adds the trailer.
+#    A trial on one loop's ticket branches, in the cloud only (scripts/github-check.mjs names the loop and is the
+#    switch; docs/testing.md, The GitHub check trial): the quick check runs here, and the full check is a GitHub run on
+#    the pushed commit. Such a commit gets no trailer; a merge of it whose tree is its own skips the full check only
+#    when that exact commit's GitHub run is green.
 # Between them, on a fix- branch: a commit that adds a test without .fails and changes src/ is refused
 # (scripts/guard-fix-commit.mjs; the failing test lands first, bq-6).
 node scripts/check-names.mjs || exit 1
@@ -23,13 +27,19 @@ if [ "$(node scripts/docs-only.mjs --staged)" = "docs" ]; then
   CHECKED_TREE=
   echo "Docs-only commit: running the docs check only (scripts/docs-only.mjs)."
   npm run docs:check || { echo "Nothing was committed: npm run docs:check failed. Fix what it names above, then commit again."; exit 1; }
-elif node scripts/checked-tree.mjs known; then
+elif node scripts/checked-tree.mjs known || node scripts/github-check.mjs known; then
   KNOWN_TREE=1
-  echo "Full check skipped: this merge's tree is the merged tip's own, and that tip passed the full check on it (its Checked-tree trailer)."
+  echo "Full check skipped: this merge's tree is the merged tip's own, and that tip passed the full check on it (its Checked-tree trailer, or its green GitHub check)."
   # These read the remote branches as last fetched, not only the tree, so they run again (seconds; review of #1114).
   node scripts/migration-stamp-order.mjs && node scripts/migration-realtime-writes.mjs && node scripts/migration-btrim.mjs ||
     { echo "Nothing was committed: a migration check failed. Fix what it names above, then merge again."; exit 1; }
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
+elif node scripts/github-check.mjs quick; then
+  CHECKED_TREE=
+  # scripts/check-slot.sh repeats this line at the end of the run.
+  echo "No Checked-tree trailer for this commit: it gets the quick check only (the GitHub check trial). Push it, then start its full check on GitHub (docs/testing.md, The GitHub check trial)."
+  unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
+  npm run check:quick || { echo "Nothing was committed: npm run check:quick failed. Fix what it names above, then commit again."; exit 1; }
 else
   # Tests build throwaway repositories with plain git: git's hook variables would point them at this one.
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES

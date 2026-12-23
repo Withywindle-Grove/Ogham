@@ -57,17 +57,19 @@ const ZINE = {
 };
 
 describe('the gear mark', () => {
-  // Purpose: "gear" (B1) and "adventuring" (PF7, #1563) are the values the mark knows, and "adventuring" is not gear's
-  // rules; anything else is named in a note and read as no mark.
-  it('reads "gear" and "adventuring" and notes any other value', () => {
-    expect(RULES_FOR).toEqual(['gear', 'adventuring']);
+  // Purpose: "gear" (B1), "adventuring" (PF7, #1563) and "character" (PLT6, #1829) are the values the mark knows, and
+  // only "gear" is gear's rules; anything else is named in a note and read as no mark.
+  it('reads "gear", "adventuring" and "character" and notes any other value', () => {
+    expect(RULES_FOR).toEqual(['gear', 'adventuring', 'character']);
     expect(readRulesFor('gear')).toEqual({ value: 'gear', note: null });
     expect(readRulesFor('adventuring')).toEqual({ value: 'adventuring', note: null });
+    expect(readRulesFor('character')).toEqual({ value: 'character', note: null });
     expect(isGearRule({ rulesFor: 'adventuring' })).toBe(false);
+    expect(isGearRule({ rulesFor: 'character' })).toBe(false);
     expect(readRulesFor(undefined)).toEqual({ value: null, note: null });
     expect(readRulesFor('magic').value).toBeNull();
-    expect(readRulesFor('magic').note).toBe('rulesFor "magic" isn\'t a mark the app knows; the marks are "gear" and "adventuring". It is read as no mark.');
-    expect(readRulesFor(true).note).toBe('rulesFor true isn\'t a mark the app knows; the marks are "gear" and "adventuring". It is read as no mark.');
+    expect(readRulesFor('magic').note).toBe('rulesFor "magic" isn\'t a mark the app knows; the marks are "gear", "adventuring" and "character". It is read as no mark.');
+    expect(readRulesFor(true).note).toBe('rulesFor true isn\'t a mark the app knows; the marks are "gear", "adventuring" and "character". It is read as no mark.');
   });
 
   // Purpose: a chapter's and a part's mark survive the pack reader, so a stored pack still knows its gear's rules.

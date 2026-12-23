@@ -1,0 +1,1 @@
+- 2026-12-22 — [process] The daily backup's Windows tasks start at the PC's own time, and a refusal by Windows is said in its own words (#1782) — First look on Windows: PowerShell saved 13:00 in UTC, which moves the run by an hour when the clocks change, and the reason for a refusal was cut off behind its progress lines

@@ -13,6 +13,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
+import { loadLevelFile } from '../modules/expedition/levelFile.ts';
 import { NOT_A_MAP_FILE } from '../modules/expedition/vttReader.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -180,5 +181,16 @@ describe("adding a level's map file (82-7)", () => {
     await screen.findByText('The map’s picture couldn’t load.');
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText('This level’s map file')).toBeNull();
+  });
+
+  // Purpose: a level that names no map file (the app is to draw it; crosshatch-maps CM1) has no file to add; the same
+  // level with a file has.
+  it('finds no map file on a level that names none', async () => {
+    const level = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-ground')!;
+    const squares = { squareFeet: 5, columns: 24, rows: 16, rooms: [{ key: '1', squares: [[0, 0, 4, 4]] }] };
+    (level.data as Record<string, unknown>).vtt = { ...squares, file: 'maps/gull-ground.uvtt' };
+    expect(await loadLevelFile(world.db, place)).toMatchObject({ file: 'gull-ground.uvtt' });
+    (level.data as Record<string, unknown>).vtt = squares;
+    expect(await loadLevelFile(world.db, place)).toBe('none');
   });
 });

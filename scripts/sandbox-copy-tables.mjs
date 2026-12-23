@@ -147,8 +147,21 @@ export const SCOPES = {
     's.id in (select distinct on (c.send_id) c.id from public.calls_seen c where c.campaign_id = $1 order by c.send_id, c.seen_at, c.id)',
 };
 
-/** A source note still held back with its log line (notes.reveal_at is 'now' or 'downtime'). */
-const HELD_NOTE = "s.reveal_at <> 'now' and not private.event_revealed(s.annotates_event_id)";
+/**
+ * A source note no player reads now, whatever its stored audience says: one still held back with its log line
+ * (notes.reveal_at is 'now' or 'downtime'), or one whose line no player may read (#1585, #1632). The line is the one at
+ * the bottom of a chain of notes (private.note_ground); it is hidden when it is gone, the GM's, not revealed yet, or
+ * hidden only when read. Those are the parts of the policy "events: read what you may see", asked one by one because
+ * the copy runs as the database owner, whom no policy stops: a part added there is added here.
+ */
+const HELD_NOTE = `(s.reveal_at <> 'now' and not private.event_revealed(s.annotates_event_id))
+  or (private.note_ground(s.annotates_event_id) is not null and not exists (
+    select 1 from public.events e
+    where e.id = private.note_ground(s.annotates_event_id)
+      and e.audience <> 'gm'
+      and private.event_revealed(e.id)
+      and not private.gm_only_event(e.campaign_id, e.type, e.id, e.reverts_event_id)
+      and case when e.target_table = 'character_statuses' then not private.status_line_hidden(e.campaign_id, e.target_id, e.before, e.after) else true end))`;
 
 /**
  * Columns not copied as they are (`$2` is the sandbox player's id). The copy is named "<name> (sandbox)", starts
@@ -165,7 +178,8 @@ export const OVERRIDES = {
   'actors.owner_user_id': "case when s.kind = 'pc' then $2 else pg_temp.sandbox_id(s.owner_user_id) end",
   'character_alignments.owner_user_id':
     "(select case when a.kind = 'pc' then $2 when a.owner_type = 'user' then pg_temp.sandbox_id(a.owner_user_id) end from public.actors a where a.id = s.actor_id)",
-  // A note held back for Downtime with its log line is copied as the GM's alone (Francis, 7 Dec 2026, A): the copy
+  // A note held back for Downtime with its log line is copied as the GM's alone (Francis, 7 Dec 2026, A), and so is a
+  // note on a line no player may read (#1632): the copy
   // empties its link to the line (Q5 = b), and with no line the read rule would show it to every player.
   'notes.audience': `case when ${HELD_NOTE} then 'gm' else s.audience end`,
   'notes.owner_user_id': `case when ${HELD_NOTE} then null else pg_temp.sandbox_id(s.owner_user_id) end`,

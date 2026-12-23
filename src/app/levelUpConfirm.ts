@@ -61,20 +61,39 @@ export function levelToastGains(preview: LevelUpPreview, made: readonly (string 
 
 /**
  * The garb the level reaches (lu-27; #1329; review of #1049 delta, Important 1): the library entry id (`entryId`, the id
- * `copyOf` gives an item line) of each item of the garb tiers the preview shows New, through the setting's items. Only
- * an item whose own id is the one the patron names is sent (no `replaces` followed): the database checks the garb by
- * that id, so an item an Update renamed is left out rather than refusing the whole level (delta 2, nit 1). An item
- * this device can't find is left out too (the database takes library entry ids only).
+ * `copyOf` gives an item line) of each item of the garb tiers the preview shows New, through the setting's items. An
+ * item an Update renamed is sent by its own entry: the database follows the rename too (#1356, #1646), but it counts
+ * every attached copy, so an old id two items claim, one of them kept from this device, is refused there though found
+ * here. `ownIdsOnly` leaves the renamed ones out, for the try after that refusal (`GARB_REFUSED`). An item this device
+ * can't find is left out (the database takes library entry ids only).
  */
-export function levelGarbOf(preview: LevelUpPreview, items: readonly ResolvedEntry[]): string[] {
+export function levelGarbOf(preview: LevelUpPreview, items: readonly ResolvedEntry[], ownIdsOnly = false): string[] {
   return preview.abilities
     .filter((a) => a.from === 'garb')
     .flatMap((a) => a.itemIds ?? [])
     .flatMap((id) => {
       const found = entryByRef(items, 'item', id);
-      // Found through a rename (its own id is another): left out, as the database would refuse it.
-      return found?.entryId && found.packEntryId === id ? [found.entryId] : [];
+      return found?.entryId && (!ownIdsOnly || found.packEntryId === id) ? [found.entryId] : [];
     });
+}
+
+/**
+ * The database's words when it refuses an item of a level's garb (`public.confirm_level`; nothing is written): it is no
+ * patron's, or not this character's patron's (words it also says of other picks, which it then refuses again).
+ */
+const GARB_REFUSED: readonly string[] = ["That item isn't in this campaign's setting rules.", "The level's picks don't fit."];
+
+/**
+ * Sends the level with its garb; where the database refuses the garb and some of it was found through a rename, sends it
+ * once more without the renamed items (all of them: the answer names none), so a rename the database can't settle never
+ * refuses the whole level (#1646). Any other failure, a lost answer too, is never sent again.
+ */
+export async function sendWithGarb<R extends { ok: true } | { ok: false; message: string }>(preview: LevelUpPreview, items: readonly ResolvedEntry[], send: (garb: readonly string[]) => Promise<R>): Promise<R> {
+  const garb = levelGarbOf(preview, items);
+  const done = await send(garb);
+  if (done.ok || !GARB_REFUSED.includes(done.message)) return done;
+  const sure = levelGarbOf(preview, items, true);
+  return sure.length < garb.length ? send(sure) : done;
 }
 
 /**
