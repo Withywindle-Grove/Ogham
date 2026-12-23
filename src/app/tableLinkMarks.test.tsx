@@ -72,7 +72,7 @@ describe('a table that is only read', () => {
     expect(within(await screen.findByRole('dialog', { name: 'Bog lurker' })).getByText(/A thing of reeds and mud\./)).toBeTruthy();
   };
 
-  it.fails('in the GM reference: a link the setting holds opens its entry, any other is its label', async () => {
+  it('in the GM reference: a link the setting holds opens its entry, any other is its label', async () => {
     const panel = entry('rulesSet', 'fen-rules', 'Rules', { gmReference: [{ id: 'fen', title: 'Fen', entries: [{ heading: 'Wading', text: 'Slow going.', tableId: 'fen-sightings' }] }] });
     render(<ReferenceBook campaignId="c" packs={[FEN]} entries={[sightings, lurker, panel]} />);
     fireEvent.click(screen.getByRole('button', { name: /^Fen/ }));
@@ -80,7 +80,7 @@ describe('a table that is only read', () => {
     await readsWithItsLinks('Fen sightings');
   });
 
-  it.fails('in Table library ›: the list says labels, the open table has its links', async () => {
+  it('in Table library ›: the list says labels, the open table has its links', async () => {
     render(<TablesLibrary tables={new Map([['fen-sightings', table()]])} pinned={null} describe={(row) => row.note} {...{ links }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Table library ›' }));
     expect(screen.getByRole('button', { name: /Who walks by lantern light\./ })).toBeTruthy();
@@ -89,7 +89,7 @@ describe('a table that is only read', () => {
     await readsWithItsLinks('Fen sightings');
   });
 
-  it.fails('without a setting to read, every link is its label', () => {
+  it('without a setting to read, every link is its label', () => {
     render(<TableRows table={table()} trail={['Fen sightings']} column={null} lit={null} describe={(row) => row.note} leadsTo={() => null} />);
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1–3Bog lurkers riseDriven by the ferryman.', '4–6A lamp, held by the ferryman']);
     expect(screen.queryByRole('link')).toBeNull();
@@ -102,7 +102,7 @@ describe('a row that is itself a tap', () => {
     expect(tap?.rowText).toBe('Fen sightings: Bog lurkers rise');
   };
 
-  it.fails('in the "Roll…" pop-up: the row says labels and holds no link, and the tap records labels', () => {
+  it('in the "Roll…" pop-up: the row says labels and holds no link, and the tap records labels', () => {
     const onRow = vi.fn<(tap: TableTap) => void>();
     render(<TableRollPopUp title="Fen sightings" table={table()} tables={new Map([['fen-sightings', table()]])} describe={(row) => row.note} onRow={onRow} onClose={() => undefined} />);
     noRawMarks();
@@ -121,22 +121,22 @@ describe('a row that is itself a tap', () => {
     tapped(onTap.mock.calls[0]?.[0]);
   };
 
-  it.fails('in the encounter tables: the same, even where the setting could open the link', () => {
+  it('in the encounter tables: the same, even where the setting could open the link', () => {
     saysLabels(true, 'radio');
   });
 
-  it.fails('in a table opened from a place: the same, even where the setting could open the link', () => {
+  it('in a table opened from a place: the same, even where the setting could open the link', () => {
     saysLabels(false, 'button');
   });
 
-  it.fails('a typed roll reads the row with its labels', () => {
+  it('a typed roll reads the row with its labels', () => {
     render(<TableRoll table={table()} column={null} onRead={() => undefined} />);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Read the row' }));
     expect(screen.getByRole('status').textContent).toBe('A lamp, held by the ferryman');
   });
 
-  it.fails('a table in a list says its description with labels', () => {
+  it('a table in a list says its description with labels', () => {
     render(<TableListItem table={table()} tag="" onOpen={() => undefined} />);
     expect(screen.getByRole('button').textContent).toContain('Who walks by lantern light.');
   });
@@ -149,20 +149,20 @@ describe('a hit on the encounter card', () => {
   const cardOf = (hit: ReturnType<typeof toCheckResult>): EncounterCard => ({ encounter: { id: 'h', campaignId: 'c', expeditionId: 'e', checkResultId: 'h', watch: null, state: 'waiting', createdAt: '2026-11-03T20:00:00Z', version: 1 }, hit });
   const tables = new Map([['fen-sightings', table()]]);
 
-  it.fails('says the row and its note with labels', () => {
+  it('says the row and its note with labels', () => {
     render(<EncounterWaitingSource cards={[cardOf(stored({}))]} tables={tables} statBlock={() => null} onDone={() => undefined} />);
     expect(screen.getByText('Bog lurkers rise')).toBeTruthy();
     expect(screen.getByText('Driven by the ferryman.')).toBeTruthy();
     noRawMarks();
   });
 
-  it.fails('starts "Reveal to players" from labels, so no id goes to a player', () => {
+  it('starts "Reveal to players" from labels, so no id goes to a player', () => {
     expect(startWords(cardOf(stored({})), tables, null)).toBe('Bog lurkers rise');
     expect(stored({ note: 'Ask [[npc:old-tom|the ferryman]].' }).note).toBe('Ask the ferryman.');
     expect(stored({ row_text: null, note: '  ' })).toMatchObject({ rowText: null, note: null });
   });
 
-  it.fails('reads with labels in an older log line', () => {
+  it('reads with labels in an older log line', () => {
     const entry = { main: { after: { roll: '1–3', row_text: 'Fen sightings: [[statBlock:bog-lurker|Bog lurkers]] rise' } }, events: [] } as unknown as LogEntry;
     const words = { by: (said: string) => `You ${said}` } as unknown as LogWords;
     expect(checkRollSentence(entry, words)).toBe('You rolled 1–3 for a hit: Fen sightings: Bog lurkers rise');
@@ -173,7 +173,7 @@ describe('a hit on the encounter card', () => {
 describe('a stat block', () => {
   const warden = { description: 'Serves [[npc:old-tom|the ferryman]].', fields: { Attacks: '1 × [[item:reed-spear|spear]]' }, abilities: ['Hates [[item:reed-lantern|lamps]].', { name: '[[spell:mire|Mire]]', note: 'As [[spell:mire|the spell]].' }] };
 
-  it.fails('says its description, figures and abilities with labels', () => {
+  it('says its description, figures and abilities with labels', () => {
     const shown = layOutStatBlock(warden, null);
     expect(shown.notes).toEqual(['Serves the ferryman.']);
     expect(shown.line).toEqual([{ label: 'Attacks', value: '1 × spear' }]);
@@ -182,7 +182,7 @@ describe('a stat block', () => {
 
   // Purpose: a row with no note says its creature's description, which may be another pack's than the table's: a link in
   // it never opens the table's own pack's creature of the same id.
-  it.fails('named by a row of another pack’s table: its description’s links are labels', () => {
+  it('named by a row of another pack’s table: its description’s links are labels', () => {
     const MARSH: CampaignPack = { ...FEN, id: 'link-marsh', packId: 'marsh', refId: 'marsh', name: 'Marsh', shortName: 'Marsh' };
     const heron: CampaignEntry = { ...entry('statBlock', 'heron', 'Heron', { description: 'Hunts the [[statBlock:eel|eel]].' }), packId: 'marsh' };
     const wading = entry('table', 'fen-wading', 'Fen wading', { die: 'd4', rows: [{ min: 1, max: 4, result: 'A tall bird', statBlockRef: 'marsh:heron' }] });
@@ -198,7 +198,7 @@ describe('an entry in the rules browser', () => {
   const lantern = entry('item', 'reed-lantern', 'Reed lantern', { notes: 'A [[statBlock:bog-lurker|bog lurker]] shuns it; [[npc:old-tom|the ferryman]] sells it.' });
   const open = (name: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
 
-  it.fails('draws the links of its notes and of a table’s lines that this person’s setting holds, and labels for the rest', async () => {
+  it('draws the links of its notes and of a table’s lines that this person’s setting holds, and labels for the rest', async () => {
     render(<RulesBrowser gm entries={[lantern, sightings, lurker]} stack={[FEN]} />);
     open('Reed lantern');
     expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'A bog lurker shuns it; the ferryman sells it.')).toBeTruthy();
@@ -214,7 +214,7 @@ describe('an entry in the rules browser', () => {
     expect(await screen.findByRole('dialog', { name: 'Bog lurker' })).toBeTruthy();
   });
 
-  it.fails('says labels alone for one pack’s entries, and for a person whose setting lacks the creature', () => {
+  it('says labels alone for one pack’s entries, and for a person whose setting lacks the creature', () => {
     render(<RulesBrowser gm entries={[sightings, lurker]} />);
     open('Fen sightings');
     noRawMarks();
@@ -227,7 +227,7 @@ describe('an entry in the rules browser', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it.fails('and in the GM reference, an entry’s words and lines do the same', () => {
+  it('and in the GM reference, an entry’s words and lines do the same', () => {
     render(<ReferenceBook campaignId="c" packs={[FEN]} entries={[lantern, lurker, entry('class', 'reed-warden', 'Reed warden', { description: 'Hunts the [[statBlock:bog-lurker|bog lurker]].', oath: 'Sworn to [[npc:old-tom|the ferryman]]' })]} />);
     fireEvent.click(screen.getByRole('button', { name: /^Class abilities/ }));
     const warden = within(screen.getByRole('article', { name: 'Reed warden' }));
@@ -236,7 +236,7 @@ describe('an entry in the rules browser', () => {
     noRawMarks();
   });
 
-  it.fails('an ability with a note in blocks says its other words by the same rule', () => {
+  it('an ability with a note in blocks says its other words by the same rule', () => {
     const scout = entry('class', 'reed-scout', 'Reed scout', { abilities: [{ name: 'Sight', level: 1, effect: 'Sees [[statBlock:bog-lurker|lurkers]] and [[npc:old-tom|the ferryman]].', note: { blocks: [{ p: 'By night too.' }] } }] });
     render(<RulesBrowser gm entries={[scout, lurker]} stack={[FEN]} />);
     open('Reed scout');
@@ -245,7 +245,7 @@ describe('an entry in the rules browser', () => {
     noRawMarks();
   });
 
-  it.fails('is found by the words on the screen, not by the marks', () => {
+  it('is found by the words on the screen, not by the marks', () => {
     const packs = buildReference([FEN], [lantern, lurker]);
     expect(searchReference(packs, 'bog lurker shuns').map((h) => h.entry.heading)).toEqual(['Reed lantern']);
     expect(searchReference(packs, 'old-tom')).toEqual([]);
@@ -253,7 +253,7 @@ describe('an entry in the rules browser', () => {
 });
 
 describe('the weather’s words', () => {
-  it.fails('read as labels, on the GM’s sheet and as the database keeps them', () => {
+  it('read as labels, on the GM’s sheet and as the database keeps them', () => {
     const sky = readTable('fen-sky', 'Fen sky', { die: 'd4', rows: [{ min: 1, max: 4, result: 'Fog off [[place:black-weir|the weir]]' }] })!;
     expect(weatherTableRows(sky, null).map((r) => r.words)).toEqual(['Fog off the weir']);
     expect(toWeatherRoll({ id: 'w', result: 'Fog off [[place:black-weir|the weir]]' }).result).toBe('Fog off the weir');

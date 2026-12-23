@@ -46,5 +46,8 @@ export function linkParts(value: string): LinkPart[] {
 /** The text with every mark replaced by its label: what any reader sees where a link isn't a tap. */
 export const plainLinks = (value: string): string => (value.includes('[[') ? linkParts(value).map((p) => p.text).join('') : value);
 
+/** A stored value's words, its marks as labels; null when it is no text or blank. */
+export const plainWords = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? plainLinks(value) : null);
+
 /** Every link in the text, in order. */
 export const linksIn = (value: string): LinkMark[] => linkParts(value).flatMap((p) => (p.link ? [p.link] : []));

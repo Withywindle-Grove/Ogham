@@ -13,6 +13,8 @@ import { entryKey, resolveStack, type ResolvedEntry } from '../modules/library/s
 import { partOf } from '../modules/library/supplementParts.ts';
 import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { StatBlock, STAT_BLOCK_NAME } from './StatBlock.tsx';
+import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
+import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { tablesOf, type TableOf } from '../modules/expedition/placeRules.ts';
 import { RuleText } from '../ui/RuleText.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -147,6 +149,9 @@ export function RulesBrowser({
     for (const entry of given) if (!names.has(entry.packEntryId)) names.set(entry.packEntryId, entry.name);
     return (id: string) => names.get(id);
   }, [given]);
+  // The reader of a link's book entry over these setting rules (#2071). One pack's entries alone (the library) have none:
+  // a link there is its label.
+  const links = useMemo(() => (stack ? linkDetailsOf({ packs: stack, entries: entries.flatMap((e) => (e.packId ? [{ ...e, packId: e.packId }] : [])) }) : null), [stack, entries]);
   // An item's "Category" (fxl-5; SB-5): the shared rule (`categoryWord`) over the rules sets here, lowest first: in a
   // campaign the stack's, so the highest that names the category wins; in the Rules library the browsed pack's own.
   const categoryOf = useMemo(() => {
@@ -195,6 +200,7 @@ export function RulesBrowser({
       notAllowed={(entry) => articleWords(entry, stack)}
       gm={gm}
       nameOf={nameOf}
+      links={links}
       categoryOf={categoryOf}
       level={level}
       onLevel={setLevel}
@@ -260,6 +266,7 @@ function EntryDetail({
   notAllowed,
   gm,
   nameOf,
+  links,
   categoryOf,
   level,
   onLevel,
@@ -286,6 +293,8 @@ function EntryDetail({
   notAllowed: (entry: BrowsedEntry) => string;
   gm: boolean;
   nameOf: (id: string) => string | undefined;
+  /** The reader of a link's book entry (#2071); null: a link is its label. */
+  links: LinkDetails | null;
   /** An item category's word (fxl-5), for an item's "Category". */
   categoryOf: (category: string) => string;
   level: number;
@@ -475,10 +484,10 @@ function EntryDetail({
         <>
           {notes.map((note) => (
             <p key={note} className="rules-browser__notes">
-              {note}
+              <LinkedNote text={note} home={shown.packId ?? null} links={links} />
             </p>
           ))}
-          {lines.length > 0 && <Lines lines={lines} tableOf={tableOf} />}
+          {lines.length > 0 && <Lines lines={lines} tableOf={tableOf} links={links} home={shown.packId ?? null} />}
           {sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId)) && <p className="auth__meta">{sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId))}</p>}
         </>
       )}
@@ -489,15 +498,16 @@ function EntryDetail({
 /**
  * An entry's details as label and value lines (also the Pack tab's item sheet). Variant `kv` (the item sheet, Design
  * on #552): each line a kv row, the label at the left and the value at the right edge ("Slot", "hand"), as the sheet's
- * How many row; a nested group still sits under its label.
+ * How many row; a nested group still sits under its label. A link in a value is the Link in text where `links` can open
+ * it (`home`: the entry's own pack), else its label (#2071).
  */
-export function Lines({ lines, kv = false, tableOf }: { lines: Line[]; kv?: boolean; tableOf?: TableOf }) {
+export function Lines({ lines, kv = false, tableOf, links, home = null }: { lines: Line[]; kv?: boolean; tableOf?: TableOf; links?: LinkDetails | null; home?: string | null }) {
   return (
     <dl className={kv ? 'rules-browser__lines rules-browser__lines--kv' : 'rules-browser__lines'}>
       {lines.map((line, index) => (
         <div key={`${line.label}-${index}`} className="rules-browser__line">
           <dt>{line.label}</dt>
-          <dd>{line.lines ? <Lines lines={line.lines} tableOf={tableOf} /> : line.text ? <LineText text={line.text} tableOf={tableOf} /> : line.value}</dd>
+          <dd>{line.lines ? <Lines lines={line.lines} tableOf={tableOf} links={links} home={home} /> : line.text ? <LineText text={line.text} tableOf={tableOf} links={links} home={home} /> : line.value && <LinkedNote text={line.value} home={home} links={links} />}</dd>
         </div>
       ))}
     </dl>
@@ -508,10 +518,14 @@ export function Lines({ lines, kv = false, tableOf }: { lines: Line[]; kv?: bool
  * A line's rule text in blocks (a spell's notes, a class ability's note): its other words, then its blocks set out as
  * the book does (RuleText), a table it names by id drawn there from `tableOf` (pp-9).
  */
-function LineText({ text, tableOf }: { text: NonNullable<Line['text']>; tableOf: TableOf | undefined }) {
+function LineText({ text, tableOf, links, home }: { text: NonNullable<Line['text']>; tableOf: TableOf | undefined; links: LinkDetails | null | undefined; home: string | null }) {
   return (
     <>
-      {text.rest && <p className="rules-browser__line-rest">{text.rest}</p>}
+      {text.rest && (
+        <p className="rules-browser__line-rest">
+          <LinkedNote text={text.rest} home={home} links={links} />
+        </p>
+      )}
       <RuleText text={text.blocks} tableOf={tableOf} />
     </>
   );
