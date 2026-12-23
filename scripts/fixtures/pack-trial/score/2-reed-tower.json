@@ -1,0 +1,61 @@
+{
+  "format": "tabletop-pack",
+  "formatVersion": 4,
+  "meta": { "id": "reed-tower", "name": "The Reed Tower (a small right pack for the score's tests)", "version": "1.0", "kind": "adventure", "code": "rt", "pageOffset": 2, "requires": [ { "packId": "sedge-rules" } ] },
+  "locations": [
+    { "id": "rt-tower", "name": "The Reed Tower", "type": "area", "mode": "dungeon", "arrivalId": "rt-arrival", "gm": { "sections": [ { "heading": "The tower", "text": { "blocks": [ { "p": "A watch tower that the fen is swallowing." } ] } } ] }, "source": "p. 6" },
+    { "id": "rt-cellar", "name": "Cellar", "type": "floor", "parentId": "rt-tower", "source": "p. 9",
+      "vtt": { "columns": 12, "rows": 9, "squareFeet": 8, "draw": true,
+        "rooms": [ { "key": "4", "squares": [[1, 1, 4, 4]] }, { "key": "5", "squares": [[7, 1, 10, 3], [7, 3, 9, 5]], "shape": "cave" } ],
+        "corridors": [[4, 2, 7, 3]],
+        "doors": [ { "x": 4, "y": 2.5 }, { "x": 7, "y": 2.5, "opening": true } ],
+        "stairs": [ { "squares": [1, 1, 2, 2], "down": "south" } ],
+        "features": [ { "kind": "pit", "squares": [8, 3, 9, 4] } ] } },
+    { "id": "rt-ground", "name": "Ground floor", "type": "floor", "parentId": "rt-tower", "source": "p. 7",
+      "vtt": { "columns": 12, "rows": 9, "squareFeet": 8, "draw": true,
+        "rooms": [ { "key": "1", "squares": [[1, 1, 5, 5], [5, 1, 7, 3]] }, { "key": "2", "squares": [[8, 1, 11, 4]] } ],
+        "corridors": [[7, 1, 8, 2]],
+        "doors": [ { "x": 7, "y": 1.5 }, { "x": 8, "y": 1.5 } ] } },
+    { "id": "rt-arrival", "name": "Arrival", "key": "0", "type": "location", "parentId": "rt-tower", "playerView": { "name": "Arrival" }, "source": "p. 6" },
+    { "id": "rt-hall", "name": "Reed hall", "key": "1", "type": "room", "parentId": "rt-ground",
+      "playerView": { "name": "A wide hall", "exits": [ { "text": "Door (east)", "to": "rt-store" }, "Steps down" ] },
+      "contents": [ { "statBlockRef": "sedge-rules:sb-lurker", "count": "2" } ],
+      "hoards": [ { "name": "Under the reeds", "text": "Eleven silver eels and a bent lantern." } ],
+      "treasure": [ { "text": "Silver eels", "coins": { "coin-eel": 11 }, "hoard": "Under the reeds" }, { "text": "Bent lantern", "itemRef": "sedge-rules:itm-lantern", "qty": 1, "hoard": "Under the reeds" } ],
+      "hazards": [ { "name": "Loose stair", "trigger": "Stepped on", "effect": "It tips", "row": "rt-row-stair" }, { "name": "Rotten beam", "trigger": "Climbed", "effect": "It snaps", "row": "rt-row-beam" } ],
+      "rules": [ { "id": "rt-rule-damp", "name": "Damp", "text": "Tinder catches on a 1-in-8." } ],
+      "gm": { "text": { "blocks": [
+        { "id": "rt-row-aloud", "aloud": true, "p": "Rain drums on the slates. Reeds lie in heaps along the far wall." },
+        { "id": "rt-row-stair", "lead": "Stair", "text": "The third step rocks under a careful foot." },
+        { "id": "rt-row-beam", "p": "One beam sags, black with rot, above the middle of the hall." },
+        { "box": [ { "p": "Two bog lurkers sleep under the heaps." }, { "statLine": "Bog lurker: armour 6, 3 claws" } ], "title": "Danger", "tap": { "fight": ["sedge-rules:sb-lurker"] } },
+        { "id": "rt-row-damp", "p": "Every wall sweats and nothing here will burn for long.", "tap": { "rule": "rt-rule-damp" } },
+        { "source": "p. 7" } ] } },
+      "source": "p. 7" },
+    { "id": "rt-store", "name": "Store", "key": "2", "type": "room", "parentId": "rt-ground", "playerView": { "name": "Shelves" },
+      "gm": { "text": { "blocks": [ { "id": "rt-row-shelves", "list": ["Eel traps", "A coil of rope", "A cracked bell"] }, { "source": "p. 8" } ] } }, "source": "p. 8" },
+    { "id": "rt-well", "name": "Well room", "key": "4", "type": "room", "parentId": "rt-cellar", "gm": { "text": "The well is dry. A draught comes from its east side." }, "source": "p. 9" },
+    { "id": "rt-cave", "name": "Drowned cave", "key": "5", "type": "room", "parentId": "rt-cellar", "gm": { "text": "Black water to the knee.", "secrets": [ "Osk hid the bell rope here." ] }, "source": "p. 10" }
+  ],
+  "routes": [
+    { "id": "rt-way-door", "from": "rt-hall", "to": "rt-store", "type": "door", "travel": { "value": 1, "unit": "turn" }, "source": "p. 7" },
+    { "id": "rt-way-crack", "from": "rt-hall", "to": "rt-store", "type": "secret", "hidden": true, "door": { "x": 8, "y": 3.5 }, "travel": { "value": 2, "unit": "turn" }, "source": "p. 8" },
+    { "id": "rt-way-stairs", "from": "rt-hall", "to": "rt-well", "type": "stairs", "fromSquare": { "x": 1, "y": 4 }, "toSquare": { "x": 1, "y": 1 }, "travel": [ { "mode": "dungeon", "by": "walk", "name": "Walking", "value": 1, "unit": "turn" }, { "mode": "wilderness", "by": "climb", "name": "Climbing", "value": 3, "unit": "round" } ], "source": "p. 7" },
+    { "id": "rt-way-gap", "from": "rt-well", "to": "rt-cave", "type": "path", "travel": { "value": 1, "unit": "turn" }, "source": "p. 9" }
+  ],
+  "npcs": [
+    { "id": "rt-npc-osk", "name": "Osk", "role": "Eel catcher", "locationId": "rt-store", "imageId": "rt-img-osk", "holds": [ { "itemRef": "sedge-rules:itm-spikes", "qty": 1 } ], "source": "p. 8" },
+    { "id": "rt-npc-fern", "name": "Fern", "role": "Reed cutter", "locationId": "rt-store", "source": "p. 8" }
+  ],
+  "tables": [
+    { "id": "rt-tbl-rumours", "name": "What the ferry folk say", "uses": ["world.rumours"], "die": "d6", "description": "Roll 1d6. Roll again on a rumour already told.", "rows": [ { "min": 1, "max": 2, "result": "The bell rings under the ground.", "truth": "partial" }, { "min": 3, "max": 6, "result": "Osk sold the tower's slates.", "truth": "false", "givenAt": "rt-arrival" } ], "source": "p. 6" }
+  ],
+  "images": [
+    { "id": "rt-map-ground", "file": "maps/ground.webp", "type": "map", "title": "Ground floor, the GM's map", "alt": "Two rooms side by side", "visibility": "gm", "locationIds": ["rt-ground"], "source": "p. 7" },
+    { "id": "rt-map-players", "file": "maps/players.webp", "type": "map", "title": "The players' map", "alt": "The tower from above", "visibility": "gm", "locationIds": ["rt-ground"], "source": "p. 11" },
+    { "id": "rt-img-osk", "file": "art/osk.webp", "type": "art", "title": "An eel catcher", "alt": "A thin man with a trap on his back", "visibility": "revealable", "source": "p. 11" }
+  ],
+  "adventureHooks": [
+    { "id": "rt-hook-bell", "name": "The lost bell", "text": { "blocks": [ { "lead": "Find the bell", "text": "It went down with the cellar." }, { "p": "The ferry folk pay in dry beds." } ] }, "pays": "Dry beds", "giver": { "name": "Old Moss", "role": "ferryman", "placeId": "rt-arrival" }, "suits": "A party that likes the dark.", "source": "p. 6" }
+  ]
+}

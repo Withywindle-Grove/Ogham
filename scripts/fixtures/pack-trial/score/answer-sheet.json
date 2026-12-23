@@ -1,0 +1,19 @@
+{
+  "fields": [
+    { "field": "pack.meta.name", "judge": "own words", "why": "Words about the file (07, Whose words each field holds)" },
+    { "field": "pack.meta.version", "judge": "not judged", "why": "The build counts its own versions" },
+    { "field": "images.title", "judge": "own words", "why": "The book prints no title over a picture" },
+    { "field": "images.alt", "judge": "own words", "why": "The pack's own words for a reader who can't see the picture" },
+    { "field": "images.file", "judge": "not judged", "why": "The build names its own files" },
+    { "field": "routes.hidden", "judge": "left out means", "value": false, "why": "Only a plain true is the mark" },
+    { "field": "items.unitName", "judge": "one of", "values": ["Spike"], "why": "The book prints both words" },
+    { "field": "statBlocks/sb-lurker.fields.Claws", "judge": "one of", "values": [2, null], "why": "The stat line says 3, the text two" },
+    { "field": "locations/rt-store.gm.text.blocks.list", "judge": "any order", "why": "The shelves have no first thing" }
+  ],
+  "roles": {
+    "Pack Creator": ["pack"],
+    "Places": ["locations", "routes", "npcs", "tables/rt-tbl-rumours", "adventureHooks"],
+    "Images": ["images", "locations.vtt"],
+    "Mechanics": "others"
+  }
+}
