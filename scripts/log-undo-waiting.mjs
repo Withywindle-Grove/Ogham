@@ -21,7 +21,6 @@ export const NO_LOG_UNDO_TEST_YET = {
   'character.pin': WAITING,
   'character.prepare': WAITING,
   'character.restore': WAITING,
-  'character.resubmit': WAITING,
   'character.sameAsYesterday': WAITING,
   'character.setAc': WAITING,
   'character.setForm': WAITING,

@@ -3198,6 +3198,11 @@ export function createFakeDb(): FakeWorld {
       tables.places.some((p) => p.campaign_id === campaign && !p.undone && p.pack_id === town.pack_id && p.pack_parent_id === town.pack_entry_id && p.pack_entry_id === service.slice(6))
     );
   }
+  // Like private.class_level_of: a character's one class is at the character's level; one of several at its own, or the
+  // character's where the class has none.
+  // mirrors: private.class_level_of from 20261226000210_audit_90_one_class_level.sql
+  const classLevelOf = (hero: Row, classes: Row[], at: number): number =>
+    classes.length !== 1 && typeof classes[at]!.level === 'number' ? Math.floor(Number(classes[at]!.level)) : Number(hero.level);
   // The item's winning version in the campaign (as private.items_open_in orders them, the live copies alone: one its pack
   // no longer has, kept marked removed (#316), is offered nowhere), its whole entry (the GM-only
   // part merged over the readable part), whether a shop sells it (private.for_sale), its readable part
@@ -4849,7 +4854,7 @@ export function createFakeDb(): FakeWorld {
       const classes = Array.isArray(hero.classes) ? (hero.classes as Row[]) : [];
       const at = Number(class_at);
       if (!classes[at]) return raised('That character has no such class.');
-      const was = typeof classes[at]!.level === 'number' ? Number(classes[at]!.level) : Number(hero.level);
+      const was = classLevelOf(hero, classes, at);
       if (to_level !== was + 1) return raised(`A level is given one at a time: the next is level ${was + 1}.`);
       if (tables.given_levels.some((g) => g.actor_id === actor && g.class_index === at && g.level === to_level && !g.undone)) return raised(`Level ${String(to_level)} is given already.`);
       const row: Row = { id: newId('given-level'), campaign_id: campaign, actor_id: actor, class_index: at, level: to_level, reason: said, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
@@ -4881,7 +4886,7 @@ export function createFakeDb(): FakeWorld {
       const classes = Array.isArray(hero.classes) ? (hero.classes as Row[]) : [];
       const at = Number(class_at);
       if (!classes[at]) return raised('That character has no such class.');
-      const was = typeof classes[at]!.level === 'number' ? Number(classes[at]!.level) : Number(hero.level);
+      const was = classLevelOf(hero, classes, at);
       if (to_level !== was + 1 || Number(to_level) > 100) return raised(`A level is taken one at a time: the next is level ${was + 1}.`);
       if (typeof hp_gain !== 'number' || !Number.isInteger(hp_gain) || hp_gain < 0 || hp_gain > 999) return raised('Hit points are a whole number from 0 to 999.');
       const chosen = (picks ?? {}) as Row;
@@ -6834,15 +6839,16 @@ export function createFakeDb(): FakeWorld {
         parts.calls_seen = await read(db.from('calls_seen').select('send_id, seen_at').eq('campaign_id', id).eq('player_user_id', me()));
         // Perf P3b (…_perf_727_shared_reader_parts.sql): the readers every tab of a player mounts, as this fake answers
         // each read (its read rules included).
-        parts.messages = await read(
+        // The newest 500 messages, and with 500 of them the unread ones from before (…_audit_17_newest_messages.sql).
+        const messagesRead = () =>
           db
             .from('messages')
             .select('id, campaign_id, actor_id, player_user_id, from_gm, sender_user_id, body, attachment_name, attachment_type, attachment_size, disappears, read_at, created_at')
             .eq('campaign_id', id)
-            .eq('undone', false)
-            .order('created_at', { ascending: true })
-            .limit(500),
-        );
+            .eq('undone', false);
+        const newest = (await read(messagesRead().order('created_at', { ascending: false }).limit(500))) as Row[];
+        const unread = newest.length === 500 ? ((await read(messagesRead().is('read_at', null).order('created_at', { ascending: false }).limit(500))) as Row[]) : [];
+        parts.messages = [...newest, ...unread.filter((m) => !newest.some((n) => n.id === m.id))].reverse();
         parts.actors = await read(db.from('actors').select('id, campaign_id, name, kind, owner_type, owner_user_id, approval, status').eq('campaign_id', id).order('name'));
         parts.character_play = await read(db.from('character_play').select('actor_id, pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('campaign_id', id));
         const lines = (await read(db.from('inventory_lines').select('*').eq('campaign_id', id).order('created_at'))) as Row[];
