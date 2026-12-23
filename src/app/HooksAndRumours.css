@@ -42,7 +42,9 @@
   padding-block-start: var(--space-3);
 }
 
-.hooks-sheet__back {
+/* The way back, and a section's fold: its heading is the control. */
+.hooks-sheet__back,
+.hooks-sheet__fold {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -56,8 +58,16 @@
   cursor: pointer;
 }
 
+.hooks-sheet__fold {
+  inline-size: 100%;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+}
+
 /* The ring inside its edge: outside it, the sheet's top edge would cut it. */
-.hooks-sheet__back:focus-visible {
+.hooks-sheet__back:focus-visible,
+.hooks-sheet__fold:focus-visible {
   outline: var(--line-strong) solid var(--outline);
   outline-offset: calc(-1 * var(--line-strong));
 }

@@ -2968,7 +2968,7 @@ export function SceneTime({
       />
     </SheetScope.Provider>
   );
-  const hooksDialog = asking === 'hooks' && gm && <HooksAndRumours db={db} user={user} campaignId={campaign.id} units={units} onClose={() => setAsking(null)} />;
+  const hooksDialog = asking === 'hooks' && gm && <HooksAndRumours db={db} user={user} campaignId={campaign.id} units={units} at={placeHere?.entry} onClose={() => setAsking(null)} />;
   // The picked place on the sheet (DP1): its name, a Location's with its key ("1. The Jetty") and its Area under it.
   const whereShown = !wherePicked ? null : wherePicked.kind === 'pack' ? { name: keyedName(wherePicked.place.key, wherePicked.place.name), area: packPlaces ? departAreaName(packPlaces, wherePicked.place) : null } : { name: placeText, area: null };
   const departDialog = asking === 'depart' && gm && !expedition && (

@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
-import { sendHook } from '../modules/library/callsToAdventure.ts';
+import { setPlace } from '../modules/expedition/placePlay.ts';
+import { sendHook, type Adventure } from '../modules/library/callsToAdventure.ts';
 import { readRumourTable, rumoursPlaceId } from '../modules/library/rumours.ts';
 import { endHook } from '../modules/library/sentHooks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -16,7 +17,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { HooksAndRumours } from './HooksAndRumours.tsx';
-import { givenLines, numbered, tableRow } from './hooksAndRumours.ts';
+import { givenLines, numbered, tableRow, type PackPlaceId } from './hooksAndRumours.ts';
 
 const units: TimeUnits = { turn: 600, hour: 3600, day: 86400 };
 let world: FakeWorld;
@@ -34,8 +35,8 @@ const SAID = [
   { min: 5, max: 6, result: 'Eels in the well.' },
 ];
 
-const pack = (id: string, name: string, priority: number) => {
-  world.tables.packs.push({ id, owner_user_id: gmId, campaign_id: null, name, kind: 'adventure', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+const pack = (id: string, name: string, priority: number, kind = 'adventure') => {
+  world.tables.packs.push({ id, owner_user_id: gmId, campaign_id: null, name, kind, version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: `cp-${id}`, campaign_id: campaign, pack_id: id, option_choices: {}, priority });
 };
 const entry = (packId: string, kind: string, id: string, name: string, data: Record<string, unknown>) =>
@@ -75,10 +76,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const show = () =>
+/** The sheet, with the party at a place of a pack, or at none. */
+const show = (at?: PackPlaceId | null) =>
   render(
     <ToastHost>
-      <HooksAndRumours db={world.db} user={gm()} campaignId={campaign} units={units} onClose={onClose} />
+      <HooksAndRumours db={world.db} user={gm()} campaignId={campaign} units={units} at={at} onClose={onClose} />
     </ToastHost>,
   );
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
@@ -157,10 +159,88 @@ describe('the list (97-G41)', () => {
     expect(within(sheet).queryByRole('button', { name: 'The Lantern Barrow' })).toBeNull();
   });
 
-  // Purpose: with no adventure attached, or none with hooks or rumours, the sheet says so in words.
+  // Purpose (#2087): the setting rules' hooks and rumours stand in a section of their own below the adventures', folded
+  // under its heading while the party is at no place of theirs; opened, they are told as an adventure's are, and the
+  // section is still open on the way back.
+  it('lists the setting rules below the adventures, and tells a rumour of theirs', async () => {
+    adventures();
+    pack('fen', 'The Fen Country', 0, 'setting');
+    entry('fen', 'adventureHook', 'ferry', 'The ferry has stopped', { text: 'Nobody has crossed for a week.', pays: '', giver: null, order: 0 });
+    entry('fen', 'table', 'fen-talk', 'Fen talk', { uses: ['world.rumours'], die: 'd6', rows: SAID });
+    show();
+    const fold = await button('Setting rules');
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'The Fen Country' })).toBeNull();
+    await userEvent.click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    await button('The Fen Country');
+    const sheet = screen.getByRole('dialog', { name: 'Hooks and rumours' });
+    expect(within(sheet).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Adventure hooks', 'Rumours', 'Setting rules']);
+    const rows = [...sheet.querySelectorAll('[data-row]')].map((row) => row.querySelector('button')!.getAttribute('aria-label'));
+    expect(rows).toEqual(['The Reed Marches', 'Reedmouth, What they say in Reedmouth', 'Barrow talk, The Lantern Barrow', 'The Fen Country', 'Fen talk, The Fen Country']);
+    await tap('Fen talk, The Fen Country');
+    await tap(/^2 to 3: The clerk was paid/);
+    await tap('Tell the party');
+    expect(await button(/^2 to 3: The clerk was paid.*Heard by the party, Day 1\.$/)).toBeTruthy();
+    expect(world.tables.hook_sends[0]).toMatchObject({ pack_id: 'fen', kind: 'rumour', name: 'A rumour', body: 'The clerk was paid to look away.' });
+    await tap('Back to Hooks and rumours');
+    expect((await button('Setting rules')).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  // Purpose (#2087; Francis, 23 Dec 2026): a section starts open where the party is at a place with a hook or a rumour of
+  // its packs: the place itself, one it sits in, or one directly inside it. A hook's place is where it is given, else
+  // where its giver is, by the pack's words or the person's own entry; a rumour's is its row's. The GM can fold it.
+  it.each([
+    ['the place a rumour is heard at', 'sluice', true],
+    ['a room of that place', 'sluice-cellar', true],
+    ['the town that place is directly inside', 'eelmarket', true],
+    ['the region two levels above it', 'low-fen', false],
+    ['the town of a place whose parent the pack keeps for the GM', 'stonebridge', true],
+    ['where a hook is given, not where its giver is', 'jetty', true],
+    ['where that hook’s giver is', 'sedge-house', false],
+    ['where a hook is given, not where the giver the pack names in words is', 'market', true],
+    ['where that hook’s giver in words is', 'mill', false],
+    ['where a giver the pack names in words is', 'weir', true],
+    ['where a giver with an entry of their own is', 'chapel', true],
+    ['a place with nothing of its own', 'bare-hill', false],
+    ['a place the pack no longer has', 'gone', false],
+    ['no place', null, false],
+  ])('starts the setting rules open or folded by where the party is: %s', async (_where, entryId, open) => {
+    adventures();
+    pack('fen', 'The Fen Country', 0, 'setting');
+    const parents: Record<string, string> = { sluice: 'eelmarket', 'sluice-cellar': 'sluice', eelmarket: 'low-fen' };
+    for (const id of ['sluice', 'sluice-cellar', 'eelmarket', 'low-fen', 'stonebridge', 'den', 'jetty', 'sedge-house', 'market', 'mill', 'weir', 'chapel', 'bare-hill']) entry('fen', 'location', id, id, parents[id] ? { parentId: parents[id] } : {});
+    world.tables.library_entry_secrets.push({ id: 'entry-fen-den', pack_id: 'fen', data: { gmOnly: ['parentId'], parentId: 'stonebridge' } });
+    entry('fen', 'npc', 'sedge', 'Widow Sedge', { locationId: 'sedge-house' });
+    entry('fen', 'npc', 'moss', 'Brother Moss', { locationId: 'chapel' });
+    entry('fen', 'adventureHook', 'ferry', 'The ferry has stopped', { text: 'Nobody has crossed.', pays: '', giverNpcId: 'sedge', givenAt: 'jetty', giver: { name: 'Widow Sedge', role: '', place: '' }, order: 0 });
+    entry('fen', 'adventureHook', 'flour', 'Grit in the flour', { text: 'Somebody salts the mill.', pays: '', givenAt: 'market', giver: { name: 'The miller', role: '', place: 'The mill', placeId: 'mill' }, order: 1 });
+    entry('fen', 'adventureHook', 'eels', 'No eels', { text: 'The traps are empty.', pays: '', giver: { name: 'The eel wife', role: '', place: 'The weir', placeId: 'weir' }, order: 2 });
+    entry('fen', 'adventureHook', 'bell', 'The chapel bell', { text: 'It rings alone.', pays: '', giverNpcId: 'moss', giver: { name: 'Brother Moss', role: '', place: '' }, order: 3 });
+    entry('fen', 'table', 'fen-talk', 'Fen talk', { uses: ['world.rumours'], die: 'd6', rows: SAID.map((row, n) => ({ ...row, ...([{}, { givenAt: 'sluice' }, { givenAt: 'den' }][n] ?? {}) })) });
+    show(entryId === null ? null : { packId: 'fen', entryId });
+    const fold = await button('Setting rules');
+    expect(fold.getAttribute('aria-expanded')).toBe(String(open));
+    expect(screen.queryAllByRole('button', { name: 'Fen talk, The Fen Country' })).toHaveLength(open ? 1 : 0);
+    await userEvent.click(fold);
+    expect(screen.queryAllByRole('button', { name: 'Fen talk, The Fen Country' })).toHaveLength(open ? 0 : 1);
+  });
+
+  // Purpose: with no adventure in the campaign, the setting rules' section stands first, its heading beside the ✕, and
+  // is open wherever the party is.
+  it('lists the setting rules alone', async () => {
+    pack('fen', 'The Fen Country', 0, 'setting');
+    entry('fen', 'table', 'fen-talk', 'Fen talk', { uses: ['world.rumours'], die: 'd6', rows: SAID });
+    show();
+    await button('Fen talk, The Fen Country');
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Setting rules']);
+    expect(screen.queryByRole('button', { name: 'Setting rules' })).toBeNull();
+  });
+
+  // Purpose: with no pack that has hooks or rumours, the sheet says so in words.
   it('says so when there is nothing to tell', async () => {
     show();
-    expect(await screen.findByText('No adventure in this campaign has hooks or rumours.')).toBeTruthy();
+    expect(await screen.findByText('This campaign has no hooks and no rumours.')).toBeTruthy();
     expect(screen.queryByRole('heading')).toBeNull();
   });
 
@@ -170,7 +250,7 @@ describe('the list (97-G41)', () => {
     world.failTable('hook_sends', 'offline');
     show();
     expect(await screen.findByText(/Couldn’t read the hooks and rumours/)).toBeTruthy();
-    expect(screen.queryByText(/^No adventure/)).toBeNull();
+    expect(screen.queryByText(/has no hooks/)).toBeNull();
     world.failTable('hook_sends', null);
     await tap('Try again');
     expect(await button('The Reed Marches')).toBeTruthy();
@@ -496,6 +576,30 @@ describe('in the Scene (SB2, the ⋯ menu)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  // Purpose (#2087): the Scene tells the sheet where the party is, also between expeditions, when it is where the last one
+  // left it (a town's rumours are told there): the setting rules' section is open in both.
+  it.each(['under way', 'ended'])('opens the setting rules where the party is, its expedition %s', async (state) => {
+    adventures();
+    pack('fen', 'The Fen Country', 0, 'setting');
+    entry('fen', 'location', 'eelmarket', 'Eelmarket', { type: 'location', settlement: {} });
+    entry('fen', 'table', 'fen-talk', 'Fen talk', { uses: ['world.rumours'], die: 'd6', rows: SAID.map((row) => ({ ...row, givenAt: 'eelmarket' })) });
+    world.signInAs(gmId);
+    const started = await world.db.rpc('start_expedition', { campaign, mode_id: 'dungeon' });
+    const trip = started.data as unknown as { id: string; version: number };
+    const registry = createAppRegistry();
+    expect(await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'fen', packEntryId: 'eelmarket', name: 'Eelmarket', data: { type: 'location' } } })).toMatchObject({ ok: true });
+    if (state === 'ended') {
+      const now = world.tables.expeditions.find((e) => e.id === trip.id)!;
+      expect((await world.db.rpc('end_expedition', { expedition: trip.id, seen_version: Number(now.version) })).error).toBeNull();
+      expect(world.tables.expeditions.find((e) => e.id === trip.id)!.ended_at).not.toBeNull();
+    }
+    await openScene(gmId);
+    await tap('Time options');
+    await userEvent.click(await screen.findByText('Hooks and rumours'));
+    expect((await button('Setting rules')).getAttribute('aria-expanded')).toBe('true');
+    expect(await button('Eelmarket, Fen talk')).toBeTruthy();
+  });
+
   // Purpose: two reads on their way at once, the older one in last: the sheet keeps what the newer one said.
   it('lets go of an older read that comes in after a newer one', async () => {
     adventures();
@@ -558,7 +662,7 @@ describe('the words', () => {
     expect(rumoursPlaceId(read(['quay', 'mill']))).toBeNull();
     expect(rumoursPlaceId(read(['quay', undefined]))).toBeNull();
     expect(rumoursPlaceId(read([undefined, undefined]))).toBeNull();
-    const adventure = { packId: 'p', name: 'The Reed Marches', hooks: [], rumours: [] };
+    const adventure: Adventure = { packId: 'p', kind: 'adventure', name: 'The Reed Marches', hooks: [], rumours: [] };
     expect(tableRow(read(['quay']), adventure, new Map([['p/quay', 'The Quay']]))).toEqual({ title: 'The Quay', under: 'Talk' });
     expect(tableRow(read(['quay']), adventure, new Map())).toEqual({ title: 'Talk', under: 'The Reed Marches' });
   });

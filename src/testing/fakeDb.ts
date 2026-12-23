@@ -3637,9 +3637,9 @@ export function createFakeDb(): FakeWorld {
         stockAnswer = null;
       }
     },
-    // A rumour given (dec-12 piece E), like supabase/migrations/20261114220000_dec_12e_rumours.sql: the GM gives the row
-    // of a rumours table of an attached adventure whose range is row_min to row_max; only its words are copied (never
-    // its truth or note), as a send of kind 'rumour'; one live give of a row to each hearer.
+    // A rumour given (dec-12 piece E), like supabase/migrations/20261226020503_scene_2087_rumours_of_every_pack.sql: the
+    // GM gives the row of a rumours table of any attached pack whose range is row_min to row_max; only its words are
+    // copied (never its truth or note), as a send of kind 'rumour'; one live give of a row to each hearer.
     give_rumour: ({ campaign, pack, table_key, row_min, row_max, to_actor }, tag) => {
       const made = madeBy('hook_sends', tag);
       if (made) return copy(tables.hook_sends.find((r) => r.id === made.target_id));
@@ -3647,9 +3647,9 @@ export function createFakeDb(): FakeWorld {
       const entry = tables.library_entries.find(
         (e) =>
           e.pack_id === pack && e.pack_entry_id === table_key && e.kind === 'table' && isRumoursTable((e.data ?? {}) as Row) &&
-          tables.packs.some((pk) => pk.id === pack && pk.kind === 'adventure') && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === pack),
+          tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === pack),
       );
-      if (!entry) return plain("That table of rumours isn't in an adventure this campaign uses.");
+      if (!entry) return plain("That table of rumours isn't in this campaign.");
       const rows = Array.isArray((entry.data as Row).rows) ? ((entry.data as Row).rows as Row[]) : [];
       const found = rows.find((r) => r && typeof r === 'object' && r.min === row_min && r.max === row_max);
       if (!found) return plain("That rumour isn't in its table any more.");

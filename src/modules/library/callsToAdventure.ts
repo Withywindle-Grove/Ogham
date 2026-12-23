@@ -2,6 +2,9 @@
 // 03-03b, 03-10, 03-11, 03-12, 03-14, 03-15 on the branch design-december-mockups): the campaign's adventures, each
 // with its hooks (kept as library entries of kind `adventureHook`, the GM's alone), and the sends (public.hook_sends,
 // supabase/migrations/20261113210000_dec_12b_calls_to_adventure.sql).
+//   * Every pack in the campaign that has hooks or rumours stands here, the setting rules below the adventures (#2087;
+//     Francis, 23 Dec 2026: "Show all hooks and rumors, gm decides what players see"); what the GM switched off does not
+//     (#2079).
 //   * What is left to give: a hook counts as sent once it has one live send ("6 of 17 sent"); an adventure with
 //     nothing left says "All sent".
 //   * A hook's row: its name; "Pays …"; "From <giver>, at <place>"; and a sent one says to whom and when.
@@ -11,13 +14,20 @@
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { plainHook, readStoredHook, type StoredHook } from './adventureHooks.ts';
+import { loadCampaignPacks } from './campaignPacks.ts';
 import { readableRow, readEntries, rowsOf, type EntryRow, type WholeEntryRow } from './entryRead.ts';
 import { plainLinks } from './linkMarks.ts';
-import { readRumourTable, type RumourGive, type RumourTable } from './rumours.ts';
+import type { PackKind } from './packFile.ts';
+import { isRumoursTable, readRumourTable, rumourKey, type RumourGive, type RumourTable } from './rumours.ts';
+import { bookView } from './settingInPlay.ts';
 
-/** One adventure attached to the campaign, with its hooks in the pack's order and its rumours tables (piece E). */
+/**
+ * One pack in the campaign with its hooks in the pack's order and its rumours tables (piece E): an adventure or, since
+ * #2087, any other kind of pack.
+ */
 export interface Adventure {
   packId: string;
+  kind: PackKind;
   name: string;
   hooks: StoredHook[];
   rumours: RumourTable[];
@@ -47,7 +57,10 @@ export interface Hearer {
   portraitAssetId?: string;
 }
 
-/** What the GM's calls to adventure read: the adventures, the live sends of hooks and the live gives of rumours. */
+/**
+ * What the GM's calls to adventure read: the packs (adventures, then setting rules, then homebrew), the live sends of
+ * hooks and the live gives of rumours.
+ */
 export interface Calls {
   adventures: Adventure[];
   sends: HookSend[];
@@ -179,42 +192,61 @@ function sendable(row: WholeEntryRow): Record<string, unknown> {
   return { ...row.data, ...hookSendWords(readableRow(row)) };
 }
 
+/** The order the packs are listed in: the setting rules below the adventures (#2087). */
+export const KIND_ORDER: readonly PackKind[] = ['adventure', 'setting', 'homebrew'];
+
+/** These packs' rumours tables, whole. A setting pack has hundreds of tables, so which of them are rumours is asked first. */
+async function readRumours(db: Db, packIds: readonly string[]): Promise<WholeEntryRow[] | null> {
+  const uses = rowsOf(await readEntries(db, { packIds, kinds: ['table'], fields: ['uses', 'use', 'kind'] }));
+  if (!uses) return null;
+  const rumours = uses.filter((e) => isRumoursTable(e.data));
+  return rowsOf(await readEntries(db, { packIds: [...new Set(rumours.map((e) => e.packId))], kinds: ['table'], entryIds: [...new Set(rumours.map((e) => e.packEntryId))], hidden: true }));
+}
+
 /**
- * The campaign's adventures with their hooks and rumours tables, and the live sends and gives (the GM's device; a player
- * reads no hook entries and no table). An adventure is an attached pack of kind adventure that has at least one hook or
- * one rumours table. Null if it couldn't be read.
+ * The campaign's packs that have a hook or a rumours table in play, and the live sends and gives (the GM's device; a
+ * player reads no hook entry and no rumours table). What a part, an option or a pack's update takes out of play
+ * (`bookView`) is left out, but for what was already sent: that hook, or those rows of the table, stay in the GM's lists
+ * while the send stands (#2079). Null if it couldn't be read.
  */
 export async function loadCalls(db: Db, campaignId: string): Promise<Calls | null> {
-  const links = await db.from('campaign_packs').select('pack_id, priority, packs(name, kind)').eq('campaign_id', campaignId);
-  if (links.error) return null;
-  const packs = links.data
-    .filter((l) => l.packs?.kind === 'adventure')
-    .sort((a, b) => Number(a.priority ?? 0) - Number(b.priority ?? 0))
-    .map((l) => ({ packId: l.pack_id, name: l.packs?.name ?? 'Adventure' }));
-  if (packs.length === 0) return { adventures: [], sends: [], gives: [] };
+  const packs = await loadCampaignPacks(db, campaignId);
+  if (!packs) return null;
   const packIds = packs.map((p) => p.packId);
-  const [hookRead, tableRead, sends] = await Promise.all([
+  const [hooksRead, choicesRead, tables, sends] = await Promise.all([
     readEntries(db, { packIds, kinds: ['adventureHook'], hidden: true }),
-    // An adventure's tables, its rumours tables picked out here (piece E): the GM's alone, as every table is.
-    readEntries(db, { packIds, kinds: ['table'], hidden: true }),
+    // Every pack's options and patches: any pack's may switch another pack's entry off. The format gives them no hidden
+    // field, and asking for the hidden parts of so many rows would read the whole packs'.
+    readEntries(db, { packIds, kinds: ['option', 'patch'] }),
+    readRumours(db, packIds),
     db.from('hook_sends').select('id, campaign_id, pack_id, hook_key, actor_id, name, body, pays, clock_seconds, created_at, undone, kind').eq('campaign_id', campaignId).eq('undone', false),
   ]);
-  const entries = rowsOf(hookRead);
-  const tables = rowsOf(tableRead);
-  if (!entries || !tables || sends.error) return null;
-  const adventures = packs
-    .map((pack) => ({
-      ...pack,
-      hooks: entries
-        .filter((e) => e.packId === pack.packId)
-        .map((e) => plainHook(readStoredHook({ packEntryId: e.packEntryId, name: e.name, data: sendable(e) })))
-        .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
-      rumours: tables
-        .filter((e) => e.packId === pack.packId)
-        .flatMap((e) => readRumourTable(pack.packId, e.packEntryId, e.name, e.data) ?? []),
-    }))
-    .filter((a) => a.hooks.length > 0 || a.rumours.length > 0);
+  const hooks = rowsOf(hooksRead);
+  const switches = rowsOf(choicesRead);
+  if (!hooks || !switches || !tables || sends.error) return null;
   const rows = sends.data as SendRow[];
+  const inPlay = new Set(bookView(packs, [...hooks, ...switches, ...tables].map(({ removed, ...e }) => ({ ...e, ...(removed ? { removed: true as const } : {}) }))).map((e) => e.id));
+  const sent = new Set(rows.map((row) => key(row.pack_id, row.hook_key)));
+  const adventures = [...packs]
+    .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.priority - b.priority)
+    .map(
+      ({ packId, kind, name }): Adventure => ({
+        packId,
+        kind,
+        name,
+        hooks: hooks
+          .filter((e) => e.packId === packId && (inPlay.has(e.id) || sent.has(key(packId, e.packEntryId))))
+          .map((e) => plainHook(readStoredHook({ packEntryId: e.packEntryId, name: e.name, data: sendable(e) })))
+          .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+        rumours: tables.flatMap((e) => {
+          const table = e.packId === packId ? readRumourTable(packId, e.packEntryId, e.name, e.data) : null;
+          if (!table || inPlay.has(e.id)) return table ?? [];
+          const given = table.rows.filter((row) => sent.has(key(packId, rumourKey(table.id, row))));
+          return given.length > 0 ? { ...table, rows: given } : [];
+        }),
+      }),
+    )
+    .filter((a) => a.hooks.length > 0 || a.rumours.length > 0);
   return {
     adventures,
     sends: rows.filter((row) => (row.kind ?? 'hook') === 'hook').map(toHookSend),

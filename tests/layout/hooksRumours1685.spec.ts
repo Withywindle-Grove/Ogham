@@ -1,5 +1,5 @@
 // The GM's Hooks and rumours sheet (scene-build SB13; #1685; page 97, frames 97-G41 to 97-G44, approved 2026-12-21), on
-// the layout page's adventures (`hooksRumours=1`, `messy`, `none`, `unread`; src/testing/layoutHooksRumours.ts), in a real browser
+// the layout page's adventures (`hooksRumours=1`, `setting`, `messy`, `none`, `unread`; src/testing/layoutHooksRumours.ts), in a real browser
 // at 1180 × 820, 1024 × 768, upright 820 × 1180, 1440 × 900 and 375 × 812, light and dark. Purposes, in plain words:
 //   97-G41. Each adventure with hooks, then each rumours table by its place, a row each with its mark in the accent; no
 //        title of the sheet's own (#1745), the first heading level with the ✕.
@@ -112,7 +112,8 @@ for (const size of SIZES) {
         expect(await rows.nth(4).locator('.rumours__truth').evaluate((el) => getComputedStyle(el).color)).toBe(muted);
         await drawn(page, '97-G43', size.width, scheme);
         await rows.last().scrollIntoViewIfNeeded();
-        await expect(rows.last()).toBeInViewport({ ratio: 1 });
+        // Safari stops a scroll on a part of a pixel, so up to a hundredth of the row (less than 1 px) may be out.
+        await expect(rows.last()).toBeInViewport({ ratio: 0.99 });
       });
 
       // Purpose: 97-G44, who hears a rumour, and a hook with all its words, as the header says; telling brings back the
@@ -168,11 +169,11 @@ for (const size of SIZES) {
         await expect(who.getByRole('button', { name: 'End it for the party' })).toBeVisible();
       });
 
-      // Purpose: a read that fails is said in words with Try again, and never as "no adventure".
+      // Purpose: a read that fails is said in words with Try again, and never as "no hooks".
       test('a failed read', async ({ page }) => {
         await open(page, 'unread', scheme);
         await expect(page.getByRole('dialog').getByText(/^Couldn’t read the hooks and rumours/)).toBeVisible();
-        await expect(page.getByText(/^No adventure/)).toHaveCount(0);
+        await expect(page.getByText(/has no hooks/)).toHaveCount(0);
         await expect(page.getByRole('dialog').getByRole('button', { name: 'Try again' })).toBeInViewport({ ratio: 1 });
         await drawn(page, '97-G41-unread', size.width, scheme);
       });
@@ -202,10 +203,69 @@ for (const size of SIZES) {
         await drawn(page, '97-G43-messy', size.width, scheme);
       });
 
-      // Purpose: with no adventure the sheet says so, and nothing else.
+      // Purpose (#2087): while the party is at no place of the setting rules', their section is folded: its heading alone,
+      // below the adventures', is the control, at least 44 px high, in the headings' look; a tap opens it, another folds it.
+      test('the setting rules folded, the party elsewhere', async ({ page }) => {
+        await open(page, 'setting', scheme);
+        const sheet = page.getByRole('dialog');
+        const fold = sheet.getByRole('button', { name: 'Setting rules' });
+        await fold.scrollIntoViewIfNeeded();
+        await expect(fold).toHaveAttribute('aria-expanded', 'false');
+        await expect(sheet.locator('.open-card')).toHaveCount(4);
+        expect((await fold.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        const looks = await sheet.getByRole('heading').evaluateAll((els) =>
+          els.map((el) => {
+            const words = getComputedStyle(el.querySelector('button') ?? el);
+            return [words.color, words.fontSize, words.fontWeight, words.fontFamily, words.textTransform].join(' ');
+          }),
+        );
+        expect(looks).toHaveLength(3);
+        expect(new Set(looks).size).toBe(1);
+        await drawn(page, '97-G41-setting-folded', size.width, scheme);
+        await fold.click();
+        await expect(fold).toHaveAttribute('aria-expanded', 'true');
+        await expect(sheet.locator('.open-card')).toHaveCount(7);
+        await fold.click();
+        await expect(sheet.locator('.open-card')).toHaveCount(4);
+      });
+
+      // Purpose (#2087): the party at a place one of the setting rules' tables is heard at, their section starts open below
+      // the adventures', its rows as the adventures'; the last row is reached by scrolling, and a hook of theirs opens as
+      // an adventure's does.
+      test('the setting rules, below the adventures', async ({ page }) => {
+        await open(page, 'setting-here', scheme);
+        const sheet = page.getByRole('dialog');
+        const headings = sheet.getByRole('heading');
+        await expect(headings).toHaveText(['Adventure hooks', 'Rumours', 'Setting rules']);
+        await expect(sheet.locator('.open-card__title')).toHaveText(['The Drowned Harbour', 'The Lamp-keepers’ Feud', 'Saltwick', 'Saltwick Island', 'The Lantern Coast', 'The Reed Country', 'Talk of the road']);
+        await expect(sheet.getByRole('button', { name: 'Setting rules' })).toHaveAttribute('aria-expanded', 'true');
+        await drawn(page, '97-G41-setting',size.width, scheme);
+        await sheet.locator('.open-card').last().scrollIntoViewIfNeeded();
+        // As at the table's last row above: Safari stops a scroll on a part of a pixel.
+        await expect(sheet.locator('.open-card').last()).toBeInViewport({ ratio: 0.99 });
+        await drawn(page, '97-G41-setting-end', size.width, scheme);
+        await tap(page, /^The Lantern Coast$/);
+        await expect(page.getByRole('dialog', { name: 'The Lantern Coast' }).locator('.open-card__title')).toHaveText(['1. The reed cutters have stopped work', '2. A toll nobody set']);
+      });
+
+      // Purpose (#2087): the older Calls to adventure, on a settlement's card, lists the setting rules under their own
+      // heading below the adventures.
+      test('the older Calls to adventure: the setting rules, below the adventures', async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto('/layout.html?as=gm&gmTown=under&hooksRumours=setting');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await page.getByRole('button', { name: /^Calls to adventure/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Calls to adventure' });
+        await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['Adventures', 'Setting rules']);
+        await expect(sheet.getByRole('group', { name: 'Setting rules' }).getByRole('button', { name: /^The Lantern Coast, 0 of 2 sent/ })).toBeInViewport({ ratio: 1 });
+        await page.evaluate(() => document.fonts.ready);
+        await drawn(page, '03-10-setting', size.width, scheme);
+      });
+
+      // Purpose: with no hooks and no rumours the sheet says so, and nothing else.
       test('nothing to tell', async ({ page }) => {
         await open(page, 'none', scheme);
-        await expect(page.getByText('No adventure in this campaign has hooks or rumours.')).toBeVisible();
+        await expect(page.getByText('This campaign has no hooks and no rumours.')).toBeVisible();
         await drawn(page, '97-G41-none', size.width, scheme);
       });
 

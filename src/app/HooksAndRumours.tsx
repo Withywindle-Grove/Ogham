@@ -1,6 +1,8 @@
 // Hooks and rumours, the GM's one sheet to tell them from (scene-build SB13; #1685; page 97, frames 97-G41 to 97-G44,
 // approved 2026-12-21), opened from the Scene's ⋯ menu:
-//   the list (97-G41): each adventure with hooks, then each rumours table by the place it is heard at;
+//   the list (97-G41): each adventure with hooks, then each rumours table by the place it is heard at; then the other
+//     packs' in a section each kind of pack ("Setting rules", "Homebrew"; #2087), which folds under its heading and
+//     starts open only where the party is at a place with a hook or a rumour of its own (`herePack`);
 //   an adventure's hooks (97-G42): each with who it was given to and when, or "Not given";
 //   a rumours table (97-G43): its roll line, then a row for each rumour: the die's number, true or false under the
 //     crossed eye, its words, and a tick on one already heard;
@@ -10,18 +12,20 @@
 // the sheet. Telling is Calls to adventure's own commands (`hook.send`, `rumour.give`), with no toast: the row says it,
 // and its Undo is the log's (92-7). The words sent are the book's. Nothing here is ever a player's (hard rule 5): the
 // database sends a hook's words or a rumour's row, never its truth or the "may suit" line.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
-import { sendsOf } from '../modules/library/callsToAdventure.ts';
+import { sendsOf, type Adventure } from '../modules/library/callsToAdventure.ts';
+import { KIND_GROUPS } from '../modules/library/libraryList.ts';
+import type { PackKind } from '../modules/library/packFile.ts';
 import { givesOf, rumourKey, type RumourTable } from '../modules/library/rumours.ts';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { OpenCard, SkeletonRows } from '../ui/parts.tsx';
 import { useLogVersion } from './campaignLog.tsx';
 import { RollLine } from './EncounterRollLine.tsx';
-import { dayWords, givenLines, hearerName, loadHooksAndRumours, numbered, sentence, tableRow, TRUTH, type HooksAndRumours as Read } from './hooksAndRumours.ts';
+import { dayWords, givenLines, hearerName, loadHooksAndRumours, numbered, sentence, tableRow, TRUTH, type HooksAndRumours as Read, type PackPlaceId } from './hooksAndRumours.ts';
 import { hookSubject, rumourSubject, WhoHears } from './HooksWhoHears.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import './HooksAndRumours.css';
@@ -40,18 +44,20 @@ interface View {
  * Read as it opens and again whenever the log moves. A read that fails keeps the last good one, and `failed` says so.
  * `again` reads once more and answers when that read is in; an older read that comes in after a newer one is let go.
  */
-function useRead(db: Db, campaignId: string, userId: string): { read: Read | null; failed: boolean; again: () => Promise<void> } {
+function useRead(db: Db, campaignId: string, userId: string, at: PackPlaceId | null): { read: Read | null; failed: boolean; again: () => Promise<void> } {
   const version = useLogVersion();
   const [state, setState] = useState<{ read: Read | null; failed: boolean }>({ read: null, failed: false });
   const asked = useRef(0);
   const landed = useRef(0);
+  const packId = at?.packId;
+  const entryId = at?.entryId;
   const again = useCallback(async () => {
     const mine = ++asked.current;
-    const found = await loadHooksAndRumours(db, campaignId, userId);
+    const found = await loadHooksAndRumours(db, campaignId, userId, packId && entryId ? { packId, entryId } : null);
     if (mine < landed.current) return;
     landed.current = mine;
     setState((was) => ({ read: found ?? was.read, failed: found === null }));
-  }, [db, campaignId, userId]);
+  }, [db, campaignId, userId, packId, entryId]);
   useEffect(() => {
     void again();
   }, [again, version]);
@@ -63,6 +69,8 @@ export interface HooksAndRumoursProps {
   user: CurrentUser;
   campaignId: string;
   units: TimeUnits;
+  /** The pack's place the party is at, or was last at between expeditions; null or left out for none. */
+  at?: PackPlaceId | null;
   onClose: () => void;
 }
 
@@ -76,12 +84,14 @@ export function HooksAndRumours(props: HooksAndRumoursProps) {
   );
 }
 
-function Steps({ db, user, campaignId, units, onClose }: HooksAndRumoursProps) {
-  const { read, failed, again } = useRead(db, campaignId, user.id);
+function Steps({ db, user, campaignId, units, at = null, onClose }: HooksAndRumoursProps) {
+  const { read, failed, again } = useRead(db, campaignId, user.id, at);
   const refusal = usePartRefusal();
   const [view, setView] = useState<View>({ list: { at: 'all' }, who: null });
   // The row a step came from, which takes the focus and stands in view as the step before it comes back.
   const [cameFrom, setCameFrom] = useState<string | null>(null);
+  // The sections the GM opened or folded by hand; the others stand as the party's place says.
+  const [folds, setFolds] = useState<Partial<Record<PackKind, boolean>>>({});
 
   // Every step is a pop-up of its own (its `key`), so each one starts at its top with the focus inside it.
   const sheet = (key: string, dialog: { label?: string; first?: ReactNode; title?: boolean; onClose?: () => void; onEscape?: () => void }, children: ReactNode) => (
@@ -116,6 +126,9 @@ function Steps({ db, user, campaignId, units, onClose }: HooksAndRumoursProps) {
   const { calls } = read;
   const open = (list: List) => {
     setCameFrom(null);
+    // The section the row is in stays open for the way back, also when the party moves meanwhile.
+    const kind = list.at === 'all' ? undefined : calls.adventures.find((a) => a.packId === list.packId)?.kind;
+    if (kind) setFolds({ ...folds, [kind]: true });
     setView({ list, who: null });
   };
   const back = () => {
@@ -169,32 +182,58 @@ function Steps({ db, user, campaignId, units, onClose }: HooksAndRumoursProps) {
     return sheet(rowOf(list), { label: table.name, first: wayBack, onEscape: back }, <Rumours table={table} read={read} units={units} onAsk={ask} />);
   }
 
-  const withHooks = calls.adventures.filter((a) => a.hooks.length > 0);
-  const tables = calls.adventures.flatMap((a) => a.rumours.map((t) => ({ table: t, ...tableRow(t, a, read.placeNames) })));
-  const hooksHeading = <h3 className="hooks-sheet__heading">Adventure hooks</h3>;
-  const rumoursHeading = <h3 className="hooks-sheet__heading">Rumours</h3>;
+  const hookCards = (packs: readonly Adventure[]) =>
+    packs
+      .filter((a) => a.hooks.length > 0)
+      .map((a) => {
+        const to: List = { at: 'hooks', packId: a.packId };
+        return <Card key={rowOf(to)} row={rowOf(to)} icon="stabbed-note" title={a.name} lines={[]} onOpen={() => open(to)} />;
+      });
+  const rumourCards = (packs: readonly Adventure[]) =>
+    packs.flatMap((a) =>
+      a.rumours.map((t) => {
+        const to: List = { at: 'table', packId: t.packId, tableId: t.id };
+        const { title, under } = tableRow(t, a, read.placeNames);
+        return <Card key={rowOf(to)} row={rowOf(to)} icon="beer-stein" title={title} lines={[under]} onOpen={() => open(to)} />;
+      }),
+    );
+  const ofKind = (kind: PackKind) => calls.adventures.filter((a) => a.kind === kind);
+  const adventures = ofKind('adventure');
+  // The adventures' own two sections, then one for each other kind of pack (#2087).
+  const sections = [
+    { heading: 'Adventure hooks', cards: hookCards(adventures), kind: null },
+    { heading: 'Rumours', cards: rumourCards(adventures), kind: null },
+    ...KIND_GROUPS.filter((group) => group.kind !== 'adventure').map(({ kind, title }) => ({ heading: title, cards: [...hookCards(ofKind(kind)), ...rumourCards(ofKind(kind))], kind })),
+  ].filter((section) => section.cards.length > 0);
+  const headingOf = (heading: string) => <h3 className="hooks-sheet__heading">{heading}</h3>;
   return sheet(
     'all',
-    { first: withHooks.length > 0 ? hooksHeading : tables.length > 0 ? rumoursHeading : null },
+    { first: sections[0] ? headingOf(sections[0].heading) : null },
     <>
-      {withHooks.length === 0 && tables.length === 0 && <p className="hooks-sheet__line">No adventure in this campaign has hooks or rumours.</p>}
-      {withHooks.length > 0 && (
-        <Cards>
-          {withHooks.map((a) => {
-            const to: List = { at: 'hooks', packId: a.packId };
-            return <Card key={a.packId} row={rowOf(to)} icon="stabbed-note" title={a.name} lines={[]} onOpen={() => open(to)} />;
-          })}
-        </Cards>
-      )}
-      {withHooks.length > 0 && tables.length > 0 && rumoursHeading}
-      {tables.length > 0 && (
-        <Cards>
-          {tables.map(({ table: t, title, under }) => {
-            const to: List = { at: 'table', packId: t.packId, tableId: t.id };
-            return <Card key={rowOf(to)} row={rowOf(to)} icon="beer-stein" title={title} lines={[under]} onOpen={() => open(to)} />;
-          })}
-        </Cards>
-      )}
+      {sections.length === 0 && <p className="hooks-sheet__line">This campaign has no hooks and no rumours.</p>}
+      {sections.map(({ heading, cards, kind }, index) => {
+        // The first section, whatever its kind, is always open: its heading stands beside the ✕, and the sheet is never only folds.
+        if (index === 0 || kind === null) {
+          return (
+            <Fragment key={heading}>
+              {index > 0 && headingOf(heading)}
+              <Cards>{cards}</Cards>
+            </Fragment>
+          );
+        }
+        const unfolded = folds[kind] ?? ofKind(kind).some((p) => p.packId === read.herePack);
+        return (
+          <Fragment key={heading}>
+            <h3 className="hooks-sheet__heading">
+              <button type="button" className="hooks-sheet__fold" aria-expanded={unfolded} onClick={() => setFolds({ ...folds, [kind]: !unfolded })}>
+                <Icon name={unfolded ? 'chevron-down' : 'chevron'} size={20} />
+                {heading}
+              </button>
+            </h3>
+            {unfolded && <Cards>{cards}</Cards>}
+          </Fragment>
+        );
+      })}
     </>,
   );
 }

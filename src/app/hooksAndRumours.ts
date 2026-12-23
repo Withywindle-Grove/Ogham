@@ -4,6 +4,7 @@
 // (`loadSentHooks`). All of it is the GM's: a rumour's truth and a hook's "may suit" line never reach a player (hard rule 5).
 import type { Db } from '../core/supabase.ts';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
+import { loadPlaceChain } from '../modules/expedition/placeRules.ts';
 import { loadSendPlaces, type SendPlace } from '../modules/expedition/playerMarks.ts';
 import { loadCalls, loadHearers, type Adventure, type Calls, type Hearer } from '../modules/library/callsToAdventure.ts';
 import { readEntries, rowsOf } from '../modules/library/entryRead.ts';
@@ -20,6 +21,14 @@ export interface HooksAndRumours {
   hearers: readonly Hearer[];
   /** The names of the places the rumours tables are heard at, by `placeKey`. */
   placeNames: ReadonlyMap<string, string>;
+  /** The pack, no adventure, that has a hook or a rumour of the place the party is at: its section starts open. */
+  herePack: string | null;
+}
+
+/** The place a pack names, by its entry's id. */
+export interface PackPlaceId {
+  packId: string;
+  entryId: string;
 }
 
 const placeKey = (packId: string, placeId: string) => `${packId}/${placeId}`;
@@ -37,12 +46,52 @@ async function loadPlaceNames(db: Db, adventures: readonly Adventure[]): Promise
   return read && new Map(read.map((e) => [placeKey(e.packId, e.packEntryId), plainLinks(e.name).trim()]));
 }
 
-/** Everything the sheet shows; null if any of it couldn't be read, so a hook given never reads as "Not given". */
-export async function loadHooksAndRumours(db: Db, campaignId: string, userId: string): Promise<HooksAndRumours | null> {
-  const [calls, sent, places, hearers] = await Promise.all([loadCalls(db, campaignId), loadSentHooks(db, campaignId), loadSendPlaces(db, campaignId), loadHearers(db, campaignId, userId)]);
+/** Ids asked for in one request: a longer list makes its address too long (as entryRead.ts' own lists). */
+const IDS_AT_ONCE = 100;
+
+/** The places a pack's hooks and rumours belong to: a hook's is where it is given, else where its giver is; a rumour's, where it is heard. Null if it couldn't be read. */
+async function placeIdsOf(db: Db, pack: Adventure): Promise<string[] | null> {
+  const askOf = pack.hooks.flatMap((h) => (h.giverNpcId && !h.givenAt ? [h.giverNpcId] : []));
+  const givers = askOf.length === 0 ? [] : rowsOf(await readEntries(db, { packIds: [pack.packId], kinds: ['npc'], entryIds: [...new Set(askOf)], fields: ['locationId'], hidden: true }));
+  if (!givers) return null;
+  const homes = new Map(givers.map((e) => [e.packEntryId, typeof e.data.locationId === 'string' ? e.data.locationId.trim() : '']));
+  const ids = [
+    ...pack.hooks.map((h) => h.givenAt || h.giver?.placeId || (h.giverNpcId ? homes.get(h.giverNpcId) : '')),
+    ...pack.rumours.flatMap((t) => t.rows.map((row) => row.givenAt)),
+  ];
+  return [...new Set(ids.filter((id): id is string => !!id))];
+}
+
+/**
+ * The pack whose section starts open (#2087; Francis, 23 Dec 2026: "if the party is at a location with rumors or hooks
+ * associated, that section should start expanded"): the pack of the party's place, when it is no adventure and has a hook
+ * or a rumour of that place, of one the place sits in, or of one directly inside it, as an inn is in its town. A read that
+ * fails leaves the section folded, a tap from open.
+ */
+async function packHere(db: Db, packs: readonly Adventure[], at: PackPlaceId | null, chain: Awaited<ReturnType<typeof loadPlaceChain>>): Promise<string | null> {
+  const pack = packs.find((p) => p.packId === at?.packId && p.kind !== 'adventure');
+  const here = chain?.[0];
+  if (!pack || !here) return null;
+  const ids = (await placeIdsOf(db, pack)) ?? [];
+  if (chain.some((c) => ids.includes(c.entryId))) return pack.packId;
+  const parts = Array.from({ length: Math.ceil(ids.length / IDS_AT_ONCE) }, (_, n) => ids.slice(n * IDS_AT_ONCE, (n + 1) * IDS_AT_ONCE));
+  // Whole: a pack may keep the place that a place sits in for the GM.
+  const inside = await Promise.all(parts.map((entryIds) => readEntries(db, { packIds: [pack.packId], kinds: ['location'], entryIds, fields: ['parentId'], hidden: true })));
+  return inside.some((read) => (rowsOf(read) ?? []).some((e) => typeof e.data.parentId === 'string' && e.data.parentId.trim() === here.entryId)) ? pack.packId : null;
+}
+
+/** Everything the sheet shows; null if any of it couldn't be read, so a hook given never reads as "Not given". `at`: where the party is, a pack's place. */
+export async function loadHooksAndRumours(db: Db, campaignId: string, userId: string, at: PackPlaceId | null = null): Promise<HooksAndRumours | null> {
+  const [calls, sent, places, hearers, chain] = await Promise.all([
+    loadCalls(db, campaignId),
+    loadSentHooks(db, campaignId),
+    loadSendPlaces(db, campaignId),
+    loadHearers(db, campaignId, userId),
+    at && loadPlaceChain(db, at.packId, at.entryId),
+  ]);
   if (!calls || !sent || !places || !hearers) return null;
-  const placeNames = await loadPlaceNames(db, calls.adventures);
-  return placeNames && { calls, ended: sent.ended, places, hearers, placeNames };
+  const [placeNames, herePack] = await Promise.all([loadPlaceNames(db, calls.adventures), packHere(db, calls.adventures, at, chain)]);
+  return placeNames && { calls, ended: sent.ended, places, hearers, placeNames, herePack };
 }
 
 /** A rumours table's row: the place it is heard at over its own name; with no one place, its name over its adventure's. */

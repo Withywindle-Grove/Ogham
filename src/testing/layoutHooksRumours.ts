@@ -4,7 +4,10 @@
 //                        Wren, two rumours tables heard at a place each, two rumours of the first already heard;
 //   &hooksRumours=messy  the same, and an adventure, a hook, a place, a table, a hearer and a rumour with very long names
 //                        or words, a hook sent to everyone, one the GM has ended, a die of 1000 and a "Partly" row;
-//   &hooksRumours=none   no adventure at all;
+//   &hooksRumours=setting the same as 1, and the setting's own pack with two hooks and two rumours tables, one of them heard
+//                        at a place (#2087);
+//   &hooksRumours=setting-here the same as setting, and the party is at the place that table is heard at;
+//   &hooksRumours=none   no hooks and no rumours at all;
 //   &hooksRumours=unread the same as 1, and the sheet's read fails.
 // Given through the app's own commands, as the GM. Every name and word is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
@@ -48,8 +51,8 @@ export async function addHooksRumours(world: FakeWorld, { gm, campaign, wren, fl
   const messy = flag === 'messy';
   const entry = (packId: string, kind: string, id: string, name: string, data: Record<string, unknown>) =>
     world.tables.library_entries.push({ id: `entry-${packId}-${id}`, pack_id: packId, kind, pack_entry_id: id, name, data: data as never });
-  const adventure = (packId: string, name: string, priority: number, hooks: Hook[]) => {
-    world.tables.packs.push({ id: packId, owner_user_id: gm, campaign_id: null, name, version: '0.1', kind: 'adventure', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-12-23T12:00:00Z', extra_meta: {} });
+  const adventure = (packId: string, name: string, priority: number, hooks: Hook[], kind = 'adventure') => {
+    world.tables.packs.push({ id: packId, owner_user_id: gm, campaign_id: null, name, version: '0.1', kind, format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-12-23T12:00:00Z', extra_meta: {} });
     world.tables.campaign_packs.push({ id: `campaign-pack-${packId}`, campaign_id: campaign, pack_id: packId, option_choices: {}, overrides: {}, priority });
     hooks.forEach(({ id, name: called, text, pays = '', suits, giver }, order) => entry(packId, 'adventureHook', id, called, { text, pays, giver: giver ?? null, order, ...(suits ? { suits } : {}) }));
   };
@@ -76,6 +79,14 @@ export async function addHooksRumours(world: FakeWorld, { gm, campaign, wren, fl
   ]);
   talk('pack-harbour', 'saltwick-talk', 'What they say in Saltwick', { id: 'saltwick', name: 'Saltwick' }, 'd20', TALK.map(([truth, result], n) => ({ min: n + 1, max: n + 1, result, truth })), 'Roll 1d20 + the hearer’s Wit modifier. Above 20: roll twice more, no modifier.');
   talk('pack-harbour', 'sailors-talk', 'Sailors’ talk', { id: 'saltwick-island', name: 'Saltwick Island' }, 'd4', TALK.slice(0, 4).map(([truth, result], n) => ({ min: n + 1, max: n + 1, result, truth })));
+  if (flag.startsWith('setting')) {
+    adventure('pack-coast', 'The Lantern Coast', 5, [
+      { id: 'reeds', name: 'The reed cutters have stopped work', text: 'Nobody has cut reeds since the new moon.' },
+      { id: 'toll', name: 'A toll nobody set', text: 'Someone takes a toll on the north road, and it is not the crown.' },
+    ], 'setting');
+    talk('pack-coast', 'reed-talk', 'What they say in the reeds', { id: 'reed-country', name: 'The Reed Country' }, 'd4', TALK.slice(4, 8).map(([truth, result], n) => ({ min: n + 1, max: n + 1, result, truth })));
+    entry('pack-coast', 'table', 'road-talk', 'Talk of the road', { uses: ['world.rumours'], die: 'd4', rows: TALK.slice(8, 12).map(([truth, result], n) => ({ min: n + 1, max: n + 1, result, truth })) });
+  }
   if (messy) {
     adventure('pack-bells', 'The Long Drowning of the Nine Bells at Saltwick Stair, being the second part', 32, [
       { id: 'ledger', name: LONG_HOOK, text: Array.from({ length: 6 }, () => LONG_RUMOUR).join('\n\n'), pays: LONG_RUMOUR, suits: LONG_RUMOUR, giver: { name: 'Brannoch Underhill-Vane of the Lantern Wardens', role: 'reeve of the long quay', place: 'The harbour office of the Seventh Sluice' } },
@@ -109,6 +120,10 @@ export async function addHooksRumours(world: FakeWorld, { gm, campaign, wren, fl
   await send('pack-harbour', 'brother', wren);
   await give(6, null);
   await give(9, wren);
+  if (flag === 'setting-here') {
+    const { setPlace } = await import('../modules/expedition/placePlay.ts');
+    done(await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-coast', packEntryId: 'reed-country', name: 'The Reed Country', data: { key: '' } } }));
+  }
   if (flag === 'unread') world.failTable('hook_send_ends', 'Failed to fetch');
   if (messy) {
     for (const hearer of [null, ...(await loadHearers(world.db, campaign, gm))!.map((h) => h.id)]) await send('pack-bells', 'ledger', hearer);
