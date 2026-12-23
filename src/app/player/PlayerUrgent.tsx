@@ -12,12 +12,14 @@ import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { isCastLight, lightable, lightBlock, lightState, pluralName, refillsWords, secondsLeft, type CharacterLight, type LightOption } from '../../modules/expedition/lightPlay.ts';
 import type { SceneState } from '../../modules/expedition/play.ts';
 import { stepSeconds } from '../../modules/expedition/procedure.ts';
+import type { RestAsk } from '../../modules/expedition/restFlow.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import { BlockedSheet, useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { StackedButton } from '../../ui/parts.tsx';
 import type { NoLightView } from '../Darkness.tsx';
 import type { CharacterLightView } from '../LightSection.tsx';
+import { REST_WORDS } from '../restWords.ts';
 import { UrgentButton } from '../UrgentButton.tsx';
 import { modeUnderWay } from './underWay.ts';
 import '../WaitingPopUps.css';
@@ -37,6 +39,7 @@ export const PLAYER_URGENT_WORDS = {
   rest: 'Rest',
   restDue: 'Rest due now',
   answerRest: 'Answer',
+  electWhy: 'Tell the GM your decision.',
   vote: 'Vote',
 } as const;
 
@@ -190,10 +193,11 @@ const goToButton = (word: string, goTo: () => void) => (close: () => void) => (
 
 /**
  * The player's urgent items, in order: the light going out, No light, the roll asked for, the checks the GM sends
- * (`asks`), a vote they have not answered (`vote`, which goes to its tile; #1686), a rest that waits for the player's answer (`rest`, which goes to its prompt; #1689). `light` is the screen's
- * own light (read for the whole screen); `noLight` the dark's (null while the group has light); `step` the expedition's.
+ * (`asks`), a vote they have not answered (`vote`, which goes to its tile; #1686), a rest that waits for the caller's
+ * answer, which goes to its tile, or for the party to elect a caller (`rest`; #1684). `light` is the screen's own light
+ * (read for the whole screen); `noLight` the dark's (null while the group has light); `step` the expedition's.
  */
-export function playerUrgentItems({ view, noLight, roll, asks = [], rest = null, vote = null, step }: { view: CharacterLightView; noLight: NoLightView | null; roll: AskedRoll; asks?: readonly (NonNullable<AskedRoll> & { key: string })[]; rest?: { goTo: () => void } | null; vote?: { title: string; goTo: () => void } | null; step: number | null }): PlayerUrgentItem[] {
+export function playerUrgentItems({ view, noLight, roll, asks = [], rest = null, vote = null, step }: { view: CharacterLightView; noLight: NoLightView | null; roll: AskedRoll; asks?: readonly (NonNullable<AskedRoll> & { key: string })[]; rest?: { ask: RestAsk; goTo: () => void } | null; vote?: { title: string; goTo: () => void } | null; step: number | null }): PlayerUrgentItem[] {
   const items: PlayerUrgentItem[] = [];
   const light = view.light && view.light !== 'error' ? view.light : null;
   const when = goingOut(light, view.now, step);
@@ -231,7 +235,9 @@ export function playerUrgentItems({ view, noLight, roll, asks = [], rest = null,
   for (const ask of asks) items.push({ key: `ask:${ask.key}`, source: PLAYER_URGENT_WORDS.gmAsks, title: ask.title, action: ask.action });
   // An open vote without the player's ballot (#1686): the clock runs, so it stands before the rest.
   if (vote) items.push({ key: 'vote', source: PLAYER_URGENT_WORDS.vote, title: vote.title, action: goToButton(PLAYER_URGENT_WORDS.vote, vote.goTo) });
-  if (rest) items.push({ key: 'rest', source: PLAYER_URGENT_WORDS.rest, title: PLAYER_URGENT_WORDS.restDue, action: goToButton(PLAYER_URGENT_WORDS.answerRest, rest.goTo) });
+  if (rest?.ask === 'due') items.push({ key: 'rest', source: PLAYER_URGENT_WORDS.rest, title: PLAYER_URGENT_WORDS.restDue, action: goToButton(PLAYER_URGENT_WORDS.answerRest, rest.goTo) });
+  // Told to the GM aloud: nothing to tap.
+  if (rest?.ask === 'elect') items.push({ key: 'elect', source: PLAYER_URGENT_WORDS.rest, title: REST_WORDS.elect, sub: PLAYER_URGENT_WORDS.electWhy });
   return items;
 }
 

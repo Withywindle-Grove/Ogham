@@ -45,7 +45,7 @@ import { LightRingWithCasts } from './player/LightCasts.tsx';
 import { LightPopUp } from './player/SceneLightSheet.tsx';
 import { Darkness, useNoLight, type StoredDark } from './Darkness.tsx';
 import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrgent.tsx';
-import { restWaitsFor } from './player/underWay.ts';
+import { restAskOf } from './player/underWay.ts';
 import { NotificationsPopUps, type NotificationsAt } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
 import { usePlayersNotices } from './usePlayersNotices.tsx';
@@ -544,13 +544,15 @@ export function PlayerScreen({
     setLogOpen(false);
     setTab('scene');
   };
+  // Not for the GM's own character: the GM answers from their own Scene.
+  const restAsk = isGm(user, campaign.id) ? null : restAskOf(user.id, storeTime, setting, lightView.units, lightView.settings);
   const urgentItems = playerUrgentItems({
     view: lightView,
     noLight,
     roll: weatherAsk?.act ? weatherAsk : null,
     asks,
     vote: !view && openVote && openVote.choice === null ? { title: PLAYERS_VOTE_WORDS.calls(openVote.caller), goTo: goToScene } : null,
-    rest: restWaitsFor(user.id, storeTime, setting, lightView.units) ? { goTo: goToScene } : null,
+    rest: restAsk && { ask: restAsk, goTo: goToScene },
     step: stepOf(storeTime?.scene ?? null, setting, lightView.units),
   });
   // The player's own screen only: the GM's view of a player keeps the GM's bar words (page 32).
@@ -1082,10 +1084,10 @@ export function PlayerScreen({
         )}
         {drawn.has('scene') && (
           <KeptTab shown={current === 'scene' && !lineAlone}>
-            {/* The players' live table view (B18, M5 gate): the time band, the prompt slot (the rest prompt, a request,
-                a message from the GM: the silent card, B3; No light; the weather), the marching order as tiles with
-                Rest under it (their own group's after a split), then the place; then its few recent log lines. In the
-                GM's view (C15f, pg32-5; M3i) it is the player's Scene: their group, their requests, their Rest. */}
+            {/* The players' live table view (B18, M5 gate): the time band, the prompt slot (a request, a message from the
+                GM: the silent card, B3; No light; the weather), the marching order (their own group's after a split), then
+                the place; then its few recent log lines. In the GM's view (C15f, pg32-5; M3i) it is the player's Scene:
+                their group, their requests, their rest. */}
             <PlayersVoteContext.Provider value={onScene ? playersVote : null}>
             <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
               <SceneTime
@@ -1101,7 +1103,7 @@ export function PlayerScreen({
                     <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
                   ],
                   light: lightView,
-                  body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
+                  body: (dark) => <PartyGroups db={db} user={user} campaign={campaign} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
                 }}
               />
             </PlayersNoticesContext.Provider>

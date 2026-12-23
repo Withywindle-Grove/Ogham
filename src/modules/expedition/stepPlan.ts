@@ -6,6 +6,7 @@
 // plans. `advanceStep` (stepAdvance.ts) asks for an advance's plan and sends it; the Scene screen
 // (`src/app/SceneTime.tsx`) the other two. Pure: no database, no React state. The dungeon turn's Next turn parts join
 // here (ap5-1).
+import { groupName } from '../../core/partyGroups.ts';
 import { cardFrom, type CardLine } from './card.ts';
 import { morningLines, type CampEntry } from './camp.ts';
 import type { CampRow } from './campPlay.ts';
@@ -223,7 +224,14 @@ function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
     const who = scene.groups.length > 1 ? `, Group ${c.camp.group}` : '';
     return info(`camp:${c.camp.id}`, `Camp${who}, ${said.length ? said.join(', ') : 'the night passed'}`, 'rest', 'camp', c.camp.quick ? 'Quick camp' : null);
   });
-  const restWords = [rested.length ? `rested: ${rested.join(', ')}` : '', pushedOn.length ? `pushed on: ${pushedOn.join(', ')}` : ''].filter(Boolean).join(', ');
+  // One answer for a group (SB11): it is named whole. Its characters are named only where their rows differ.
+  const restWords = applying ? withForcedOpen(flows, uncamped).filter((f) => f.open).map((f) => {
+    const who = flows.length > 1 ? groupName(f.group) : 'the party';
+    const resting = f.members.filter((id) => answerOf(restOf(id)) === 'resting');
+    if (resting.length === f.members.length) return `${who} rested`;
+    if (resting.length === 0) return `${who} pushed on`;
+    return `rested: ${resting.map(names).join(', ')}, pushed on: ${f.members.filter((id) => !resting.includes(id)).map(names).join(', ')}`;
+  }).join(', ') : '';
   const rest = applying ? [info(`rested:${from}`, `Rest, ${restWords}`, 'rest', 'rest')] : [];
   return {
     plan: {

@@ -5,7 +5,7 @@ import { updateCampaign } from '../../core/campaignCommands.ts';
 import { breakNight, endNight, putNightAway, startNight } from '../../modules/expedition/groupNights.ts';
 import { toClock } from '../../modules/expedition/play.ts';
 import { addReminder, editReminder, toReminder } from '../../modules/expedition/reminderPlay.ts';
-import { answerGroupRest, callRest } from '../../modules/expedition/restFlow.ts';
+import { answerGroupRest, answerRest, callRest } from '../../modules/expedition/restFlow.ts';
 import { pinTable, readTableByHand, toTablePin, unpinTable } from '../../modules/expedition/tablePins.ts';
 import { hitByRule } from '../../modules/expedition/ruleHits.ts';
 import { correctWeather, enterWeather, toWeatherRoll } from '../../modules/expedition/weatherPlay.ts';
@@ -86,6 +86,10 @@ export const SCENE_AND_CAMPAIGN_ROW_CASES: RowCase[] = [
   rowCase('a player calls a rest for the group', callRest, 'player', (w) => {
     underWay(w);
     return { character: wrenOf(w) };
+  }, { table: 'character_rests' }),
+  rowCase('the GM answers a rest for one character', answerRest, 'gm', (w) => {
+    underWay(w);
+    return { target: { campaignId: w.campaignId, characters: [wrenOf(w)] }, answer: 'rest' as const };
   }, { table: 'character_rests' }),
   rowCase('the caller answers a rest for the group', answerGroupRest, 'player', (w) => {
     underWay(w);

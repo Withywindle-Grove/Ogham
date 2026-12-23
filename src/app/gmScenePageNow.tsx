@@ -40,6 +40,9 @@ interface Shared {
   /** The page stands, its loading too, so nothing shows in the band first and then moves. */
   stands: boolean;
   setStands: (on: boolean) => void;
+  /** The group whose page shows; null before the page has drawn one. */
+  group: number | null;
+  setGroup: (group: number | null) => void;
   timeSlot: HTMLElement | null;
   setTimeSlot: (el: HTMLElement | null) => void;
 }
@@ -49,13 +52,14 @@ const PageContext = createContext<Shared | null>(null);
 export function GmScenePageProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState<GmSceneNow | null>(null);
   const [stands, setStands] = useState(false);
+  const [group, setGroup] = useState<number | null>(null);
   const [timeSlot, setTimeSlot] = useState<HTMLElement | null>(null);
-  const shared = useMemo(() => ({ now, setNow, stands, setStands, timeSlot, setTimeSlot }), [now, stands, timeSlot]);
+  const shared = useMemo(() => ({ now, setNow, stands, setStands, group, setGroup, timeSlot, setTimeSlot }), [now, stands, group, timeSlot]);
   return <PageContext.Provider value={shared}>{children}</PageContext.Provider>;
 }
 
 /** The page's side and the strip's: what is shared now; null without the provider. */
-export function useGmScenePage(): Omit<Shared, 'setNow' | 'setStands'> | null {
+export function useGmScenePage(): Omit<Shared, 'setNow' | 'setStands' | 'setGroup'> | null {
   return useContext(PageContext);
 }
 
@@ -76,6 +80,15 @@ export function useGmScenePageStands(on: boolean): void {
     setStands(true);
     return () => setStands(false);
   }, [setStands, on]);
+}
+
+/** The page's side: whose page it is, so what the strip says of one group shows on that group's page alone. */
+export function useGmScenePageGroup(group: number): void {
+  const setGroup = useContext(PageContext)?.setGroup;
+  useLayoutEffect(() => {
+    setGroup?.(group);
+    return () => setGroup?.(null);
+  }, [setGroup, group]);
 }
 
 /** The first check due for a group: a split party's checks name their group at the end of their key (`perGroup`, card.ts). */

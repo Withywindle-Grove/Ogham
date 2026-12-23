@@ -1,14 +1,13 @@
 // What the player's "!" reads of the expedition under way, from the campaign store (no read of its own): its way of
-// exploring, and whether a rest waits for this player's answer (scene-build SB14, "Notifications"; #1689).
+// exploring, and what a rest asks of this player (scene-build SB11 and SB14, "Notifications"; #1689, #1684).
 import { groupsOf } from '../../core/partyGroups.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { FALLBACK_MODES, modeById, readExploration, type Mode } from '../../modules/expedition/modes.ts';
 import type { SceneState } from '../../modules/expedition/play.ts';
-import { stepSeconds } from '../../modules/expedition/procedure.ts';
-import { answeredSince, forcedRestGroups, restFlows } from '../../modules/expedition/restFlow.ts';
+import { restAsksOf, restFlowsNow, type RestAsk } from '../../modules/expedition/restFlow.ts';
 import type { PlayersTime } from '../../modules/expedition/sceneForPlayers.ts';
-import { restNow } from '../../modules/expedition/statusPlay.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
+import { answeringCaller } from '../partyCircles.ts';
 
 /** The way of exploring of the expedition under way, or null when none is under way or it can't be read. */
 export function modeUnderWay(scene: SceneState | null, setting: CampaignSetting | null): Mode | null {
@@ -18,29 +17,29 @@ export function modeUnderWay(scene: SceneState | null, setting: CampaignSetting 
   return modeById(modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode) ?? null;
 }
 
-/** Whether a rest is due (or called) for a group of theirs, and one of their characters has not answered it. */
-export function restWaitsFor(
+/**
+ * What a rest asks of this player now (SB11): the caller's answer, or to elect one. Null: nothing, or the campaign's
+ * settings, which name the caller, are not read yet.
+ */
+export function restAskOf(
   playerId: string,
   time: Pick<PlayersTime, 'scene' | 'marchers' | 'members' | 'rests' | 'travel' | 'camps'> | null,
   setting: CampaignSetting | null,
   units: TimeUnits,
-): boolean {
-  const mode = modeUnderWay(time?.scene ?? null, setting);
+  settings: Record<string, unknown> | null | undefined,
+): RestAsk | null {
   const expedition = time?.scene.expedition;
-  if (!time || !mode || !expedition) return false;
-  const now = time.scene.clock?.seconds ?? 0;
-  const step = stepSeconds(mode, units);
-  const rest = restNow(mode, units, expedition.startedAt, now, step);
-  if (!rest) return false;
-  const flows = restFlows({
-    groups: groupsOf(time.members, time.marchers.map((m) => m.id)).map((g) => ({ number: g.number, members: g.ids })),
-    rests: time.rests,
+  if (!time || !expedition || !settings) return null;
+  const { marchers } = time;
+  const flows = restFlowsNow({
+    mode: modeUnderWay(time.scene, setting),
+    units,
     startedAt: expedition.startedAt,
-    now,
-    every: rest.every,
-    step: step ?? rest.every,
-    forcedGroups: forcedRestGroups(time.travel.values(), time.camps.map((c) => c.camp)),
+    now: time.scene.clock?.seconds ?? 0,
+    groups: groupsOf(time.members, marchers.map((m) => m.id)),
+    rests: time.rests,
+    travel: time.travel.values(),
+    camps: time.camps.map((c) => c.camp),
   });
-  const mine = new Set(time.marchers.filter((m) => m.ownerUserId === playerId).map((m) => m.id));
-  return flows.some((flow) => flow.open && flow.members.some((id) => mine.has(id) && !answeredSince(time.rests.find((r) => r.actorId === id), flow.from)));
+  return restAsksOf(flows, answeringCaller(settings, marchers), marchers.filter((m) => m.ownerUserId === playerId).map((m) => m.id))[0] ?? null;
 }

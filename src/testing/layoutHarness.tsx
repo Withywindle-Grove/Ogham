@@ -1288,7 +1288,7 @@ world.tables.library_entries.push(
             procedure: [],
             checks: [],
             movement: {},
-            rest: { every: { value: 3, unit: 'turn' }, length: { value: 1, unit: 'turn' }, condition: 'weary', note: 'Sit a turn in every three, or grow weary and slow on the long causeway.' },
+            rest: { every: { value: 3, unit: 'turn' }, length: { value: 1, unit: 'turn' }, condition: 'weary', note: 'Sit a turn in every three, or grow weary and slow on the long causeway.', source: 'Causeway Rules, page 14' },
           },
         ],
       },
@@ -1298,9 +1298,13 @@ world.tables.library_entries.push(
 );
 world.tables.campaign_packs.push({ id: 'campaign-pack-causeway', campaign_id: causeway, pack_id: 'pack-causeway', option_choices: {}, overrides: {}, priority: 1 });
 world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)!.seconds = 1200;
-// &restDue=1 (SC6, sl-2; page 81, 81-1 R): the clock a turn on, at the third turn, so the rest falls due and the players'
-// turn tile shows "▲ Rest due now" and the Rest button.
-if (new URLSearchParams(window.location.search).get('restDue') === '1') world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)!.seconds = 1800;
+// &restDue=1|elect (scene-build SB11, #1684; 97-P19, 97-P20): the clock a turn on, at the third turn, so the rest falls
+// due. `1`: Bram, Sam's, is the caller, whose player answers for the party; `elect`: the party has no caller.
+const restFlag = new URLSearchParams(window.location.search).get('restDue');
+if (restFlag === '1' || restFlag === 'elect') {
+  world.tables.campaign_clocks.find((c) => c.campaign_id === causeway)!.seconds = 1800;
+  if (restFlag === '1') Object.assign(world.tables.campaigns.find((c) => c.id === causeway)!, { settings: { caller: bram } });
+}
 // &torch=1 (FX2-4, fx2-9; page 72, frames 72-A1, A3, P1): three reed torches in Bram's pack, so "No light" has its one
 // action and the notices box reads "No light · Light a torch" and lights one in one tap. Invented. &torch=long: the
 // same light with a long name, so the head's one-tap strip wraps (mpd-8). &crowd=1: five statuses on Bram, two

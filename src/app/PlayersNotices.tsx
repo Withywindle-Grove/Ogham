@@ -8,6 +8,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { noticesWords } from './player/PlayerNotices.tsx';
+import { PlayersRestContext, PlayersRestTile } from './PlayersRestTile.tsx';
 import { PlayersVoteContext } from './playersVote.ts';
 import { PlayersVoteTile } from './PlayersVoteTile.tsx';
 import { PlayersNoticesContext, type PlayersNotice, type PlayersNoticesView, type ToldWords } from './playersNotices.ts';
@@ -101,9 +102,10 @@ export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPut
 }
 
 /**
- * The tiles, an open vote's first (97-P24), where the players' page puts them; nothing outside `PlayersNoticesContext`. The box stays in the page with
- * no tile in it, without room, so a notice that arrives is announced. When a tile goes with the focus, it moves to the next one's
- * button, else to the bar's Notices, which now holds it.
+ * The tiles, an open vote's first (97-P24), then a rest's (97-P19), where the players' page puts them; nothing outside
+ * `PlayersNoticesContext`. The box stays in the page with no tile in it, without room, so a notice that arrives is
+ * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices, which now
+ * holds it.
  */
 export function PlayersNotices() {
   const view = useContext(PlayersNoticesContext);
@@ -111,6 +113,10 @@ export function PlayersNotices() {
   const left = useRef(false);
   const count = view?.open.length ?? 0;
   const vote = useContext(PlayersVoteContext)?.vote?.held.id;
+  const rest = useContext(PlayersRestContext)?.asks.join();
+  const leaves = () => {
+    left.current = true;
+  };
   useLayoutEffect(() => {
     if (!left.current) return;
     left.current = false;
@@ -118,15 +124,12 @@ export function PlayersNotices() {
     if (at && at !== document.body) return;
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
-  }, [count, vote]);
+  }, [count, vote, rest]);
   if (!view) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
-      <PlayersVoteTile
-        onGone={() => {
-          left.current = true;
-        }}
-      />
+      <PlayersVoteTile onGone={leaves} />
+      <PlayersRestTile onGone={leaves} />
       {view.open.map((notice) => (
         <NoticeTile
           key={noticeKey(notice.ref)}

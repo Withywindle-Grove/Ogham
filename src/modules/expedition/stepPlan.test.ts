@@ -21,7 +21,7 @@ const NAMES: Record<string, string> = { ash: 'Ash', bram: 'Bram', cole: 'Cole' }
 
 const weary: Condition = { id: 'weary', name: 'Weary', icon: null, stacks: true, levels: null, defaultRounds: null, note: null };
 
-const flow = (group: number, members: string[], open: boolean): RestFlow => ({ group, members, from: 0, due: open, called: null, forced: false, open, stepsLeft: open ? 0 : 3, answered: 0 });
+const flow = (group: number, members: string[], open: boolean): RestFlow => ({ group, members, from: 0, due: open, called: null, forced: false, open, stepsLeft: open ? 0 : 3, answer: null });
 
 const restRow = (actorId: string, chosenAt: number | null): CharacterRest => ({
   id: `rest-${actorId}`,
@@ -105,6 +105,16 @@ describe('the step plan: an advance', () => {
     expect(plan.pushedOn).toEqual(['Bram']);
     expect(plan.lines.rest.map((l) => l.name)).toEqual(['Rest, rested: Ash, pushed on: Bram']);
     expect(plan.lines.rest[0]?.key).toBe('rested:3000');
+  });
+
+  // Purpose (SB11; #1684): one answer for the group is one line for it: "the party" while there is one group, each
+  // group by its name after a split.
+  it('names the group, not each character, where all of it did the same', () => {
+    const rests = [restRow('ash', 3000), restRow('bram', 3000)];
+    const step = advance({ from: 3000, to: 3600 });
+    const words = (over: Partial<StepScene>) => planOf(stepPlan(scene({ rest: { every: HOUR }, restCondition: weary, rests, ...over }), step)).lines.rest.map((l) => l.name);
+    expect(words({ flows: [flow(1, ['ash', 'bram'], true)] })).toEqual(['Rest, the party rested']);
+    expect(words({ flows: [flow(1, ['ash', 'bram'], true), flow(2, ['cole'], true)] })).toEqual(['Rest, Group 1 rested, Group 2 pushed on']);
   });
 
   // Purpose: a group that forced the march today and has no camp tonight has its rest applied by Next day, unanswered.

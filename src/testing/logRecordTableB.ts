@@ -127,7 +127,7 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('status.timerEnd', 'character_statuses', 'status-1', { ended_at: null }, { ended_at: '2026-12-11T20:30:00Z' }, { actorUserId: null })),
   row('rest.choose', sam, 'You chose rest for Wren.',
     event('rest.choose', 'character_rests', 'rest-wren', { chosen_at: null }, { chosen_at: '2026-12-11T19:30:00Z' }, bySam)),
-  row('rest.applied', sam, 'Rest called by Moss, rested: everyone',
+  row('rest.applied', sam, 'Rest, rested: everyone',
     event('rest.applied', 'character_rests', 'rest-wren', { rested_at: null, called_by: 'actor-moss' }, { rested_at: '2026-12-11T19:30:00Z' }),
     event('rest.applied', 'character_rests', 'rest-moss', { rested_at: null, called_by: 'actor-moss' }, { rested_at: '2026-12-11T19:30:00Z' })),
   // A group's night (M13 of the Scene build, #1804): the GM's three lines, then the morning. Priya, the GM, reads every

@@ -354,8 +354,8 @@ describe('the level’s notice (8)', () => {
 });
 
 describe('what waits now is under "!" (9)', () => {
-  // Purpose (SB14: "What waits for the player now is under !"): a rest due is an urgent item that leads to its prompt,
-  // never a notice; answered, it leaves the "!".
+  // Purpose (SB14: "What waits for the player now is under !"; SB11): a rest due is the caller's urgent item, which leads
+  // to its tile, never a notice; answered, it leaves the "!". With no caller the item says to elect one, with no button.
   it('counts a rest due in Urgent until it is answered', async () => {
     const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
     rules.data = {
@@ -373,13 +373,20 @@ describe('what waits now is under "!" (9)', () => {
     const user = await openScene();
     await openTab(user, 'Pack');
     await user.click(await screen.findByRole('button', { name: /^Urgent, \d+ waiting$/ }));
-    const rest = within(within(await screen.findByRole('dialog', { name: 'Urgent' })).getByRole('region', { name: 'Rest' }));
-    expect(rest.getByText('Rest due now')).toBeTruthy();
+    const elect = within(within(await screen.findByRole('dialog', { name: 'Urgent' })).getByRole('region', { name: 'Rest' }));
+    expect(elect.getByText('Elect a caller')).toBeTruthy();
+    expect(elect.queryByRole('button')).toBeNull();
+    // The GM names Brannoch: his player is asked now.
+    const row = world.tables.campaigns.find((c) => c.id === campaign)!;
+    world.signInAs(gm);
+    await world.db.from('campaigns').update({ settings: { ...((row.settings as Record<string, unknown> | null) ?? {}), caller: brannoch } }).eq('id', campaign);
+    world.signInAs(sam);
+    const rest = within((await screen.findByText('Rest due now')).closest<HTMLElement>('section')!);
     await user.click(rest.getByRole('button', { name: 'Answer' }));
-    // Its prompt is on the Scene, which shows now; no notice says it too.
+    // Its tile is on the Scene, which shows now; no notice says it too.
     expect(screen.queryByRole('dialog', { name: 'Urgent' })).toBeNull();
     const prompt = within(await screen.findByRole('region', { name: 'Rest due' }));
-    expect(titles()).toEqual([]);
+    expect(titles()).toEqual(['Rest due']);
     await user.click(prompt.getByRole('button', { name: 'Rest' }));
     await waitFor(() => expect(world.tables.character_rests.some((r) => r.actor_id === brannoch && r.chosen_at !== null)).toBe(true));
     await settle();

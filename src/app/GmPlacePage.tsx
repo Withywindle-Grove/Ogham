@@ -89,7 +89,7 @@ import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
 import { GmPlayerActions } from './GmPlayerActions.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
-import { checkDueFor, useGmScenePage } from './gmScenePageNow.tsx';
+import { checkDueFor, useGmScenePage, useGmScenePageGroup } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
 import type { TurnActor } from './PlayerTurnActions.tsx';
@@ -760,6 +760,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   );
 
   const strip = useGmScenePage()?.now ?? null;
+  useGmScenePageGroup(group);
   const checkDue = !between && checkDueFor(strip?.checks ?? [], group) !== null;
   const top = (
     <GmTopTiles
