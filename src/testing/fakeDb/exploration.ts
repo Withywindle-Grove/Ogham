@@ -3,7 +3,7 @@
 // own reader's (`wayOfExploring`), so only the database holds a second copy of it, under the case table
 // src/testing/wayOfExploringCases.ts. Held to the database by src/testing/scenarios/exploration.scenario.ts. The copies,
 // checked by the function-lineage check:
-// mirrors: private.exploration_chain from 20261223113000_m4_1663_region_switches_and_way.sql
+// mirrors: private.exploration_chain from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: private.exploration_choice_of from 20261223113000_m4_1663_region_switches_and_way.sql
 // mirrors: private.way_of_place from 20261223113000_m4_1663_region_switches_and_way.sql
 // mirrors: public.choose_exploration from 20261223113000_m4_1663_region_switches_and_way.sql
@@ -33,8 +33,8 @@ export interface ExplorationParts<Tag> {
   isGm(campaign: unknown): boolean;
   /** private.group_read_as. */
   readsGroup(campaign: unknown, group: number, asPlayer: unknown): boolean;
-  /** private.place_chain: the entry and the places it sits in, nearest first. */
-  chain(pack: unknown, entryId: unknown): Row[];
+  /** private.place_chain_whole: the entry and the places it sits in, nearest first. */
+  chain(pack: unknown, entryId: unknown, whole: true): Row[];
   /** private.location_now: a stored id's entry now. */
   entryNow(pack: unknown, entryId: unknown): Row | undefined;
   plain(words: string): string;
@@ -48,7 +48,7 @@ export function explorationRpcs<Tag>(tables: ExplorationTables, parts: Explorati
   const chainOf = (place: Row): (ChainPlace & { row: Row })[] => {
     const pack = tables.packs.find((k) => k.id === place.pack_id);
     if (!pack || !tables.campaign_packs.some((cp) => cp.campaign_id === place.campaign_id && cp.pack_id === place.pack_id)) return [];
-    return parts.chain(place.pack_id, place.pack_entry_id).map((row) => {
+    return parts.chain(place.pack_id, place.pack_entry_id, true).map((row) => {
       const whole = { ...((row.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === row.id)?.data ?? {}) as Row) };
       return { entryId: String(row.pack_entry_id), name: String(row.name), data: withPlaceType(whole, Number(pack.format_version ?? 1)), row };
     });
