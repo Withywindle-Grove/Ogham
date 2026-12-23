@@ -547,7 +547,7 @@ export async function loadPlaceChain(db: Db, packId: string, entryId: string, ol
     const { row } = read;
     const entry: ChainEntry = { packId, entryId: row.packEntryId, name: row.name, data: withPlaceType(row.data, version) };
     chain.push(entry);
-    next = typeof entry.data.parentId === 'string' ? entry.data.parentId : '';
+    next = typeof entry.data.parentId === 'string' ? entry.data.parentId.trim() : '';
   }
   // The old ids each place now goes by, judged across the whole pack as the players' reads judge them (ticket #469): a
   // place outside the chain may still have an old id, or claim it too. Read only when a place of the chain lists one.

@@ -90,7 +90,7 @@ afterAll(async () => {
 describe('a suggestion put away', () => {
   // Purpose: neither its writer nor the caller can tell from the suggestion's row that the GM put it away, nor its writer
   // that the caller did: not from its columns, and not from the row's hidden marks of who last wrote or locked it.
-  it.fails('leaves no sign on its own row', async () => {
+  it('leaves no sign on its own row', async () => {
     const id = await sent();
     const columns = async (person: Person) => must(await person.db.from('scene_suggestions').select('*').eq('id', id)) as Row[];
     // A mark that may not be asked for at all answers the same before and after.
@@ -114,7 +114,7 @@ describe('a suggestion put away', () => {
 
   // Purpose: the later word counts: what the caller passes on after the GM put it away is with the GM again, though the
   // caller's request began first and waited its turn.
-  it.fails('is read by the GM again once the caller passes it on, though that request began before the putting away', async () => {
+  it('is read by the GM again once the caller passes it on, though that request began before the putting away', async () => {
     const id = await sent();
     const held = await holding(
       `perform private.lock_scene_suggestions('${c}'); perform pg_sleep(5);
@@ -131,7 +131,7 @@ describe('a suggestion put away', () => {
 describe("an act on a suggestion that crosses the GM's move", () => {
   // Purpose: the move ended it first, so its writer's taking back is refused in words, and the GM's Undo of the move works
   // and gives the suggestion back.
-  it.fails("refuses the taking back, and the move's Undo still works", async () => {
+  it("refuses the taking back, and the move's Undo still works", async () => {
     const id = await sent();
     const crossed = await crossing(() => world.playerB.db.rpc('put_away_scene_suggestion', { suggestion: id }));
     const [ended] = await stored('scene_suggestions');
@@ -141,7 +141,7 @@ describe("an act on a suggestion that crosses the GM's move", () => {
 
   // Purpose: the same for the caller's passing on: an ended suggestion is not marked as passed, and the Undo gives it back
   // still with the caller.
-  it.fails("refuses the passing on, and the move's Undo gives it back with the caller", async () => {
+  it("refuses the passing on, and the move's Undo gives it back with the caller", async () => {
     const id = await sent();
     const crossed = await crossing(() => world.playerA.db.rpc('pass_on_scene_suggestion', { suggestion: id }));
     expect(crossed.answer).toBe('That suggestion is over.');
@@ -155,7 +155,7 @@ describe('a place whose parent the pack keeps for the GM', () => {
   // Purpose: the database walks up from such a place as the GM's device does (its parent's id read from the whole entry,
   // blanks around it dropped): the group's way is the Area's, a rule of the Area catches people there, and a player's
   // reads hold the way and nothing of the parent.
-  it.fails('is played as the places above it say, and tells players nothing of them', async () => {
+  it('is played as the places above it say, and tells players nothing of them', async () => {
     const pack = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, name: 'The Eel Weirs', kind: 'adventure', format_version: 4 }).select('id').single()).id as string;
     must(await world.admin.from('campaign_packs').insert({ campaign_id: c, pack_id: pack, option_choices: {}, priority: 50 }).select('id'));
     const entry = (id: string, name: string, data: Row) => ({ pack_id: pack, kind: 'location', pack_entry_id: id, name, data: { id, name, ...data } });

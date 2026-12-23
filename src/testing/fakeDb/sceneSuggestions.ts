@@ -5,8 +5,8 @@
 // mirrors: private.suggested_travel from 20261223140000_m8s_1661_suggestions.sql
 // mirrors: private.scene_suggestion_rules from 20261223140000_m8s_1661_suggestions.sql
 // mirrors: public.send_scene_suggestion from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: public.pass_on_scene_suggestion from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: public.put_away_scene_suggestion from 20261223140000_m8s_1661_suggestions.sql
+// mirrors: public.pass_on_scene_suggestion from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
+// mirrors: public.put_away_scene_suggestion from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: public.scene_suggestions_now from 20261223140000_m8s_1661_suggestions.sql
 // mirrors: private.end_scene_suggestions from 20261223140000_m8s_1661_suggestions.sql
 type Row = Record<string, unknown>;

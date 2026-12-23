@@ -1930,13 +1930,15 @@ export function createFakeDb(): FakeWorld {
       .filter(({ s }) => s.campaign_id === campaign && s.pack_id === pack && (s.entry_id === entry.pack_entry_id || old.includes(String(s.entry_id))) && s.rule_id === ruleId && s.which === which && !s.undone)
       .sort((a, b) => String(b.s.updated_at ?? '').localeCompare(String(a.s.updated_at ?? '')) || b.at - a.at)[0]?.s;
   };
-  const fakeChain = (pack: unknown, entryId: unknown): Row[] => {
+  // private.place_chain; with `whole`, private.place_chain_whole (#1957): each parent read from the whole entry, the part
+  // the pack keeps for the GM too, and trimmed. Never `whole` for what a player is sent of the places themselves.
+  const fakeChain = (pack: unknown, entryId: unknown, whole = false): Row[] => {
     const chain: Row[] = [];
     let at = fakeLocationNow(pack, entryId);
     while (at && chain.length < 12 && !chain.includes(at)) {
       chain.push(at);
-      const parent = (at.data as Row | undefined)?.parentId;
-      at = typeof parent === 'string' ? fakeLocationNow(pack, parent) : undefined;
+      const parent = (whole ? wholeEntry(at) : (at.data as Row | undefined))?.parentId;
+      at = typeof parent === 'string' ? fakeLocationNow(pack, whole ? parent.trim() : parent) : undefined;
     }
     return chain;
   };

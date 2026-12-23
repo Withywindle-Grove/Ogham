@@ -35,14 +35,14 @@ function atTheSluice() {
 
 describe("the fake's walk up from a place whose parent the pack keeps for the GM (#1957)", () => {
   // Purpose: the group's way is the one of the Area above, as the GM's device works it out.
-  it.fails('finds the way of exploring of the place above', async () => {
+  it('finds the way of exploring of the place above', async () => {
     const { world, player, campaign, db } = atTheSluice();
     world.signInAs(player);
     expect([...((await loadGroupWays(db, campaign)) ?? [])]).toEqual([[1, 'dungeon']]);
   });
 
   // Purpose: a rule of the place above can catch people at the place inside it.
-  it.fails('lets a rule of the place above catch people', async () => {
+  it('lets a rule of the place above catch people', async () => {
     const { world, gm, campaign, db } = atTheSluice();
     world.signInAs(gm);
     const user = (await loadCurrentUser(db)) as CurrentUser;
@@ -51,7 +51,7 @@ describe("the fake's walk up from a place whose parent the pack keeps for the GM
   });
 
   // Purpose: the players' own reads keep the readable walk: they are sent no rule of a place the pack doesn't tell them of.
-  it.fails('sends players no rule of the place above, once the way is right', async () => {
+  it('sends players no rule of the place above, once the way is right', async () => {
     const { world, player, campaign, db } = atTheSluice();
     world.signInAs(player);
     expect([(await loadPlayersRules(db, campaign))?.map((r) => r.name), [...((await loadGroupWays(db, campaign)) ?? [])]]).toEqual([[], [[1, 'dungeon']]]);

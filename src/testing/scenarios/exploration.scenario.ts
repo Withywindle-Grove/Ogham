@@ -125,7 +125,7 @@ export const scenarios: Scenario[] = [
         id: id(c, i),
         name: `Place ${c} ${i}`,
         type: p.type ?? 'location',
-        ...(i + 1 < chain.length ? { parentId: id(c, i + 1) } : {}),
+        ...(i + 1 < chain.length ? (p.parentKept ? { gmOnly: ['parentId'], parentId: ` ${id(c, i + 1)} ` } : { parentId: id(c, i + 1) }) : {}),
         ...(p.mark ? { exploration: p.mark } : {}),
         ...(p.mode ? { mode: p.mode } : {}),
       });
@@ -138,6 +138,9 @@ export const scenarios: Scenario[] = [
           if (place && i === 0) await ctx.build.visit(place, { created_at: new Date(Date.UTC(2026, 0, 1, 0, c)).toISOString() });
         }
         expect(await wayNow(ctx, f), `${what} (${ctx.side})`).toBe(way);
+        // The GM's device, which works the way out itself, walks up through the same places.
+        const walked = await ctx.read('gm', (db) => loadPlaceChain(db, f.packId, id(c, 0)));
+        expect(walked?.map((e) => e.entryId), `${what}: the GM's device (${ctx.side})`).toEqual(chain.map((_, i) => id(c, i)));
       }
     },
   },
