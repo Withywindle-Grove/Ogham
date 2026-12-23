@@ -231,7 +231,7 @@ A player who casts spells must scroll to find them, because the six scores take 
 
 ### PLT8: Down
 - The ring is built (`PlayerHead`, pss-7) with no tap. It gets one: the setting's own rule (`death`, 07), whole, with its source. With no rule in the pack, the pop-up says only that hit points are at or under the mark.
-- **Dies** shows to the GM only. **Migration PM5:** a new command, `character.die`, because none exists today. It sets the status `dead`, is the GM's alone, writes a log line everyone reads ("Brannoch has died."), and has Undo. It does nothing else: the character stays readable, and the pack and purse follow the built rule for the dead.
+- **Dies** shows to the GM only. **Migration PM5:** a new command, `character.die`, because none exists today. It sets the status `dead`, is the GM's alone, writes a log line everyone reads ("Brannoch has died."), and has Undo. The character stays readable. When a character dies, its whole inventory moves to the Party Stash (pkb-27, Francis, 2026-12-22, after this spec was written; `docs/design/rulings/pack-tab-2026-12-22.md`). That the coin moves too is Claude's reading. The Pack tab's spec holds the move. Dies and the move are one act with one Undo: the ticket that is built second joins them.
 - Nothing dies by itself. A hit point gained, or Undo, takes Down away.
 - The dying rules, "Not yet" and Helped stay with fights.
 
@@ -359,6 +359,6 @@ All are settled. The spec above is written to the answers.
 - Backstory and the GM's own fields stand in Details, below the line.
 - The full list of characters stays under ≡.
 - Points moved give the GM the same kind of note as coin, with Undo.
-- Dies only sets the status.
+- Dies sets the status and moves the inventory to the Party Stash (pkb-27); before the Pack tab's part is built, it only sets the status.
 - A section of a rule that is switched off still shows in Reference, with a mark.
 - Hidden rows: nothing is changed in the database, and a pinned one shows again.

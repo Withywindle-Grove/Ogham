@@ -6,13 +6,13 @@
 // pack without `parts` reads as before. Pure; read alike by the importer and the checker (through packFile.ts).
 
 import { ID } from './entryId.ts';
-import { readRulesFor, type RulesFor } from './rulesFor.ts';
+import { readRulesMark, type RulesMark } from './rulesFor.ts';
 import type { RuleSource } from './ruleGroups.ts';
 
 export type PartKind = 'rules' | 'toolkit' | 'adventure';
 export const PART_KINDS: readonly PartKind[] = ['rules', 'toolkit', 'adventure'];
 
-export interface SupplementPart {
+export interface SupplementPart extends RulesMark {
   id: string;
   name: string;
   /** An unknown kind reads as `rules` (with a note), so its entries are never gated by the part. */
@@ -25,8 +25,6 @@ export interface SupplementPart {
   tags?: string[];
   /** A toolkit part that starts allowed when the pack is attached (lb-3, lb-12). Kept only when `true`. */
   startsOn?: true;
-  /** The gear mark (B1, rulesFor.ts): its rules are gear's rules. Kept only when known. */
-  rulesFor?: RulesFor;
 }
 
 /**
@@ -160,9 +158,9 @@ export function readParts(value: unknown): { parts: SupplementPart[]; notes: str
       part.tags = words;
       notes.push(...tagNotes(words).map((n) => `parts: "${name}": ${n}`));
     } else if (raw.tags !== undefined) notes.push(`parts: "${name}" has tags that aren't a list of words; left out.`);
-    const mark = readRulesFor(raw.rulesFor);
-    if (mark.value) part.rulesFor = mark.value;
-    if (mark.note) notes.push(`parts: "${name}": ${mark.note}`);
+    const marked = readRulesMark(raw);
+    Object.assign(part, marked.mark);
+    notes.push(...marked.notes.map((n) => `parts: "${name}": ${n}`));
     if (raw.startsOn === true) part.startsOn = true;
     else if (raw.startsOn !== undefined && raw.startsOn !== false) notes.push(`parts: "${name}" has startsOn ${JSON.stringify(raw.startsOn)}; it is true or false. It is read as false.`);
     parts.push(part);

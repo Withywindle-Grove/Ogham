@@ -8,6 +8,8 @@ What's new in Tome, newest first, in plain words. Each loop gets an entry when i
 
 ## December 2026
 
+- **Secrets stay with the GM.** The players' Log no longer names things that are still secret. Some older lines leave the players' Log, including a few harmless ones; the GM still reads them all and nothing is deleted. A note on a Log line is read only by those who can read that line. Whether a trap was sprung stays with the GM until the trap is shown. After a character is approved, only the GM can undo a finished To finish step. A level's last tap is refused if the level's needs stopped being met while the sheet was open. The Log opens faster.
+- **Secret rooms stay dark.** When the GM reveals a whole dungeon level, rooms that only a secret door leads to are left out. Reveal such a room when the party finds it. A level already shown stays as it is until you hide it and reveal it again.
 - **Time on the Scene, tidied inside.** The rules for what happens when time moves on now have a place and tests of their own. Nothing looks or works differently; it makes the new Scene safer to build.
 - **Rules library.** "Convert a book with an AI" is gone. You import a finished pack file as before.
 - **Party, everywhere.** The app now says Party everywhere, never Company. Buttons say their words plainly, with no "…" after them ("Enter roll", "Give to").

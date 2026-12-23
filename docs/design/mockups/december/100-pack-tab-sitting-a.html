@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>December: page 100, the Pack tab. Tablet approved by Francis 2026-12-22.</title>
+<style>
+  /* Tokens only (hard rule 7): the names and values of src/ui/tokens.css (06, Design tokens), as on pages 90 and 93. */
+  :root {
+    --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-7:48px;
+    --text-14:14px; --text-16:16px; --text-24:24px; --text-30:30px;
+    --font-heading:"EB Garamond", Georgia, serif; --font-body:"Atkinson Hyperlegible", system-ui, sans-serif;
+    --line-body:1.5; --radius:4px; --radius-sheet:20px;
+    --device-tablet-w:1180px;
+  }
+  body { margin:0; padding:var(--space-5); background:#8A8378; font-family:var(--font-body); font-size:var(--text-16); line-height:var(--line-body); color:#191714; }
+  h1 { font-family:var(--font-heading); font-size:var(--text-30); margin:0 0 var(--space-2); color:#fff; }
+  h2 { font-family:var(--font-heading); font-size:var(--text-24); margin:var(--space-7) 0 var(--space-2); color:#fff; }
+  .note { max-width:var(--device-tablet-w); background:#fff; padding:var(--space-3) var(--space-4); border-radius:var(--radius); box-sizing:border-box; margin-bottom:var(--space-4); }
+  .note p, .note li { margin:var(--space-1) 0; }
+  .cap { font-size:var(--text-14); color:#fff; margin:0 0 var(--space-1); max-width:580px; }
+  .frame { display:inline-block; margin:0 var(--space-5) var(--space-5) 0; vertical-align:top; }
+  .frame img { display:block; border-radius:var(--radius-sheet); outline:1px solid #191714; }
+  .half img { width:580px; }
+  .phone img { width:375px; }
+  .clip img { width:600px; border-radius:var(--radius); }
+  table { border-collapse:collapse; background:#fff; font-size:var(--text-14); max-width:var(--device-tablet-w); }
+  td, th { border:1px solid #D6D3CC; padding:var(--space-1) var(--space-2); text-align:left; vertical-align:top; }
+  h3 { font-size:var(--text-16); margin:var(--space-5) 0 var(--space-1); color:#fff; }
+  .note a { color:#6B2A20; }
+</style>
+</head>
+<body>
+<h1>Page 100: the Pack tab</h1>
+<div class="note"><p><b>What Francis approved.</b> The tablet drawings, one by one, on 2026-12-22 from 20:34 to 22:48 UTC. The rulings are pkb-1 to pkb-41, <code>docs/design/rulings/pack-tab-2026-12-22.md</code>. Each frame says whose yes it has. The phone, the upright tablet and the PC are by Claude. The PC and the upright tablet have the tablet’s own layout, wider and narrower.</p>
+<p><b>What came after the sitting.</b> 100-P26 (a thing with an act of its own), 100-P27 (a bag’s own pop-up) and 100-P29 (the Load tile past the limit): approved by Francis at 23:03, 23:04 and 23:07 UTC, at the sitting on the spec. 100-P30 to P32 (Draw): “Approve for now we’ll revisit when we encounter a draw item”, 23:16 UTC. Nothing on this page waits for his yes.</p>
+<p><b>What is not as he saw it.</b> The layouts are the same. These parts changed, each to follow a later ruling or a rule of the project:</p>
+<ul>
+<li>A thing’s pop-up has three buttons everywhere: Alter condition, Give, Drop. The first pictures had two, because pkb-19 came after them.</li>
+<li>The Divide button of the Party Stash has the three friends, as the button in Divide (pkb-15). He saw it with two arrows. This is Claude’s reading.</li>
+<li>Some example figures are other invented ones, because the first ones were too near to printed ones (hard rule 2): what a bag holds, some weights, the speeds, what a coin is worth, the spear’s qualities.</li>
+<li>The page behind each pop-up shows the same state as the pop-up.</li>
+</ul>
+<p>All names, figures and rules on this page are invented. A material, and what can go wrong with a weapon, are conditions (pkb-35, pkb-36), so they have no drawing of their own. The load rule that counts things (frame 85-H2) is dropped (pkb-38). There is no screen to take from a Down or dead character (pkb-28).</p></div>
+<div class="note"><p><b>For builders.</b></p>
+<ul>
+<li><b>Colour</b> is on the icons of the top row only. The tiles are plain (pkb-14). The coins are gold, the chest is red, the book is blue.</li>
+<li><b>No header</b> stands on a tile of the top row or on a pop-up that a tile opened. Each one has a spoken name: “Load”, “Purse”, “Party Stash”, “Encumbrance rule”.</li>
+<li><b>The places</b> do not balance across the two columns. Worn and in hand, and Carried loose, stay at the left; every bag stays at the right.</li>
+<li><b>A bag’s head has two targets.</b> The arrow folds the bag. The name opens the bag’s pop-up (100-P27).</li>
+<li><b>In hand</b> is never grey (pkb-5). A full container is grey, stays a button (<code>aria-disabled</code>, never <code>disabled</code>) and says why (100-P6).</li>
+<li><b>What is left and the act that uses it</b> stand in one line under the name (100-P26, P27). The places and the three buttons are the same on every thing.</li>
+<li><b>Draw</b> (100-P30 to P32): the app draws nothing by chance and stores nothing. The player draws a real card, or rolls, and taps its row. A tap shows that row alone; Draw another goes back to the list. Every name shows, so a player can read any card: Francis was told.</li>
+<li><b>The plus in the stash</b> takes one of a stack at a time (pkb-31). On the coin it opens 100-P19.</li>
+<li><b>In the stash</b> a thing’s pop-up has Take and Give, no star, and its weight (100-P18).</li>
+<li><b>The alert</b> always reads “Overburdened:” and “Cannot move!”, in two rows (pkb-26). It never takes other words from a pack.</li>
+<li><b>The phone:</b> one column, the places in the order of the tablet, left column first. A pop-up rises from the foot. Add item is one wide button under the row Purse, Stash and Equipment; the two Equipment tiles open between them. Alter condition has a line of its own above Give and Drop. In Divide the circles stand under the name. The list behind Draw has two columns; the tablet has three. Four coins stand two by two. The alert has a line of its own above the bar. The load’s pop-up and the custom item’s form scroll as a whole.</li>
+<li><b>New colours</b> need tokens: silver, copper and the fourth coin; the gold of a coin, apart from the light’s gold.</li>
+</ul></div>
+<div class="note"><p><b>Critique of the tablet</b> (<code>impeccable critique</code>, 2026-12-22, by Claude; the skill’s short form, so no detector ran). <b>33 of 40.</b> System status 3, the table’s words 4, control 4, consistency 4, error prevention 3, recognition 3, speed of use 4, calm 3, recovery 3, help 2.</p>
+<p><b>What works.</b> Twelve things in five places stand on one screen with no scroll. One row and one pop-up serve every thing. A thing moves in two taps. Taking, adding and dropping are one tap, with Undo.</p>
+<p><b>Findings.</b></p>
+<ol>
+<li><b>The drawn Load tile said nothing past the limit.</b> The built one has a warning sign. The pop-up warns in red, but a player must open it. Now the tile reads “Overburdened” and “Cannot move!” in red, with red bars (100-P29, pkb-34).</li>
+<li><b>In Divide a circle is one letter.</b> Two names with the same first letter look the same. Proposal: two letters where the first is shared, until portraits are built. The spoken name is always whole.</li>
+<li><b>The minus in Load drops a thing,</b> and it stands beside the weight. A player can read it as “less weight”. Kept: Francis ruled it (pkb-21). The drop has Undo.</li>
+<li><b>A condition on a stack</b> is not settled: one bent arrow of twenty. Proposal: the count is asked, starting at one, and that part becomes a row of its own. For the spec.</li>
+<li><b>Plain gear has one sack icon,</b> so the icon does not tell rope from chalk. Kept: the icon names the kind.</li>
+<li><b>Nobody can be left out of Divide.</b> The built app lets a member choose who shares. This is Claude’s reading of pkb-14, told to Francis, and he said nothing against it.</li>
+</ol>
+<p><b>Three people.</b> A new player finds what is in hand at once, and learns the tap on a row in one try. A player with forty things scrolls the right column, and folds the bags. A person who uses a screen reader needs a name for each tile, for the plus (“Take: Silver ewer”) and for the bars.</p></div>
+<div class="note"><p><b>The phone’s audit</b> (<code>impeccable audit</code>, 2026-12-22, by Claude). Fixed while drawing: − and + in Give’s title were 37 px wide; the book icon stood under ✕; “Gauntlets” broke inside the word; long coin was cut in the Purse tile; the Equipment tiles opened below Add item, away from their own tile; on a short screen the list in Load had no room. The whole column is about 1,300 px.</p>
+<p><b>Checked</b> on the drawings, light and dark, at 1440, 1180, 820 and 375 px, and with long names, 0, 999 and 99,999 at 1024 and 320 px: no sideways scroll, no word cut, no target under 44 px, no text under 14 px, no overlap, and no fault from axe (WCAG 2.2 AA). The arrow and the name of a bag touch, and so do − and + with their figure: each target is still 44 px.</p>
+<p><b>With larger text (125 %)</b> the word “Equipment” is wider than its tile at 1024 and 820 px, and long coin is cut at 1024 px. Proposal: at that size the top row takes two lines. For the spec.</p>
+<p><b>Left:</b> on a phone, a thing with two conditions needs a scroll to its buttons (100-Q9).</p>
+<p><b>Not checked:</b> Safari, a real device, the keyboard over the boxes, a screen reader.</p></div>
+<div class="note"><p><b>Contrast, measured</b> on the drawings. Words need 4.5, large words and icons 3.</p>
+<table><tr><th>Part</th><th>Light</th><th>Dark</th></tr>
+<tr><td>Purse icon, gold; warning sign</td><td>3.28</td><td>8.09</td></tr>
+<tr><td>Stash icon, red</td><td>9.97</td><td>4.96</td></tr>
+<tr><td>Equipment icon, blue</td><td>6.74</td><td>6.69</td></tr>
+<tr><td>Coin: gold, silver, copper, fourth</td><td>3.28, 3.38, 4.82, 5.17</td><td>8.09, 3.59, 5.22, 11.59</td></tr>
+<tr><td>Combat figure, on the character’s own band</td><td>8.62</td><td>4.63</td></tr>
+<tr><td>“Overburdened: Cannot move!” on the pop-up</td><td>8.15</td><td>6.41</td></tr>
+<tr><td>The same, at the worst point of its red glow (20 px, bold)</td><td>5.22</td><td>4.24</td></tr>
+<tr><td>A full container: its name; its icon</td><td>7.13; 2.08</td><td>6.79; 2.50</td></tr></table>
+<p>All pass but one: the faded icon of a full container. Its name beside it passes. In the dark, the glow must not get stronger: the alert’s words pass there only as large words. Colour alone tells nothing: each coin has its name, and combat has its own icon and bold figures.</p></div>
+<h2>Tablet</h2>
+<h3>100-P1 · The page</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-1, pkb-4, pkb-14).</p>
+<div class="row" data-frame="100-P1"><div class="frame half"><p class="cap">100-P1 · light</p><img loading="lazy" src="png/100-P1-1180-light.png" alt="The page, light"></div><div class="frame half"><p class="cap">100-P1 · dark</p><img loading="lazy" src="png/100-P1-1180-dark.png" alt="The page, dark"></div></div>
+<h3>100-P2 · Equipment is open</h3>
+<p class="cap">The picture behind pkb-1, no yes of its own.</p>
+<div class="row" data-frame="100-P2"><div class="frame half"><p class="cap">100-P2 · light</p><img loading="lazy" src="png/100-P2-1180-light.png" alt="Equipment is open, light"></div><div class="frame half"><p class="cap">100-P2 · dark</p><img loading="lazy" src="png/100-P2-1180-dark.png" alt="Equipment is open, dark"></div></div>
+<h3>100-P3 · Long names, a bag past its limit</h3>
+<p class="cap">Shown to Francis with pkb-1, no yes of its own.</p>
+<div class="row" data-frame="100-P3"><div class="frame half"><p class="cap">100-P3 · light</p><img loading="lazy" src="png/100-P3-1180-light.png" alt="Long names, a bag past its limit, light"></div><div class="frame half"><p class="cap">100-P3 · dark</p><img loading="lazy" src="png/100-P3-1180-dark.png" alt="Long names, a bag past its limit, dark"></div></div>
+<h3>100-P4 · An empty pack</h3>
+<p class="cap">Drawn for pkb-1, no yes of its own.</p>
+<div class="row" data-frame="100-P4"><div class="frame half"><p class="cap">100-P4 · light</p><img loading="lazy" src="png/100-P4-1180-light.png" alt="An empty pack, light"></div><div class="frame half"><p class="cap">100-P4 · dark</p><img loading="lazy" src="png/100-P4-1180-dark.png" alt="An empty pack, dark"></div></div>
+<h3>100-P29 · Past the limit: the Load tile</h3>
+<p class="cap">Approved by Francis 2026-12-22 23:07 UTC (pkb-34).</p>
+<div class="row" data-frame="100-P29"><div class="frame half"><p class="cap">100-P29 · light</p><img loading="lazy" src="png/100-P29-1180-light.png" alt="Past the limit: the Load tile, light"></div><div class="frame half"><p class="cap">100-P29 · dark</p><img loading="lazy" src="png/100-P29-1180-dark.png" alt="Past the limit: the Load tile, dark"></div></div>
+<h3>100-P5 · A tap on a thing</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-3; the third button, pkb-19).</p>
+<div class="row" data-frame="100-P5"><div class="frame half"><p class="cap">100-P5 · light</p><img loading="lazy" src="png/100-P5-1180-light.png" alt="A tap on a thing, light"></div><div class="frame half"><p class="cap">100-P5 · dark</p><img loading="lazy" src="png/100-P5-1180-dark.png" alt="A tap on a thing, dark"></div></div>
+<h3>100-P6 · A tap on a full container</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-5).</p>
+<div class="row" data-frame="100-P6"><div class="frame half"><p class="cap">100-P6 · light</p><img loading="lazy" src="png/100-P6-1180-light.png" alt="A tap on a full container, light"></div><div class="frame half"><p class="cap">100-P6 · dark</p><img loading="lazy" src="png/100-P6-1180-dark.png" alt="A tap on a full container, dark"></div></div>
+<h3>100-P7 · Both hands are full</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-5, pkb-7).</p>
+<div class="row" data-frame="100-P7"><div class="frame half"><p class="cap">100-P7 · light</p><img loading="lazy" src="png/100-P7-1180-light.png" alt="Both hands are full, light"></div><div class="frame half"><p class="cap">100-P7 · dark</p><img loading="lazy" src="png/100-P7-1180-dark.png" alt="Both hands are full, dark"></div></div>
+<h3>100-P8 · A stack</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-3).</p>
+<div class="row" data-frame="100-P8"><div class="frame half"><p class="cap">100-P8 · light</p><img loading="lazy" src="png/100-P8-1180-light.png" alt="A stack, light"></div><div class="frame half"><p class="cap">100-P8 · dark</p><img loading="lazy" src="png/100-P8-1180-dark.png" alt="A stack, dark"></div></div>
+<h3>100-P26 · A thing with an act of its own</h3>
+<p class="cap">Approved by Francis 2026-12-22 23:03 UTC (pkb-32).</p>
+<div class="row" data-frame="100-P26"><div class="frame half"><p class="cap">100-P26 · light</p><img loading="lazy" src="png/100-P26-1180-light.png" alt="A thing with an act of its own, light"></div><div class="frame half"><p class="cap">100-P26 · dark</p><img loading="lazy" src="png/100-P26-1180-dark.png" alt="A thing with an act of its own, dark"></div></div>
+<h3>100-P27 · A bag’s own pop-up</h3>
+<p class="cap">Approved by Francis 2026-12-22 23:04 UTC (pkb-33).</p>
+<div class="row" data-frame="100-P27"><div class="frame half"><p class="cap">100-P27 · light</p><img loading="lazy" src="png/100-P27-1180-light.png" alt="A bag’s own pop-up, light"></div><div class="frame half"><p class="cap">100-P27 · dark</p><img loading="lazy" src="png/100-P27-1180-dark.png" alt="A bag’s own pop-up, dark"></div></div>
+<h3>100-P30 · Draw: a thing with its own table</h3>
+<p class="cap">Approved for now by Francis 2026-12-22 23:16 UTC (pkb-37); he looks again when a thing with Draw comes up in play.</p>
+<div class="row" data-frame="100-P30"><div class="frame half"><p class="cap">100-P30 · light</p><img loading="lazy" src="png/100-P30-1180-light.png" alt="Draw: a thing with its own table, light"></div><div class="frame half"><p class="cap">100-P30 · dark</p><img loading="lazy" src="png/100-P30-1180-dark.png" alt="Draw: a thing with its own table, dark"></div></div>
+<h3>100-P31 · Draw: the list</h3>
+<p class="cap">Approved for now by Francis 2026-12-22 23:16 UTC (pkb-37); he looks again when a thing with Draw comes up in play.</p>
+<div class="row" data-frame="100-P31"><div class="frame half"><p class="cap">100-P31 · light</p><img loading="lazy" src="png/100-P31-1180-light.png" alt="Draw: the list, light"></div><div class="frame half"><p class="cap">100-P31 · dark</p><img loading="lazy" src="png/100-P31-1180-dark.png" alt="Draw: the list, dark"></div></div>
+<h3>100-P32 · Draw: one card</h3>
+<p class="cap">Approved for now by Francis 2026-12-22 23:16 UTC (pkb-37); he looks again when a thing with Draw comes up in play.</p>
+<div class="row" data-frame="100-P32"><div class="frame half"><p class="cap">100-P32 · light</p><img loading="lazy" src="png/100-P32-1180-light.png" alt="Draw: one card, light"></div><div class="frame half"><p class="cap">100-P32 · dark</p><img loading="lazy" src="png/100-P32-1180-dark.png" alt="Draw: one card, dark"></div></div>
+<h3>100-P9 · A thing with conditions</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-19, pkb-20, pkb-30).</p>
+<div class="row" data-frame="100-P9"><div class="frame half"><p class="cap">100-P9 · light</p><img loading="lazy" src="png/100-P9-1180-light.png" alt="A thing with conditions, light"></div><div class="frame half"><p class="cap">100-P9 · dark</p><img loading="lazy" src="png/100-P9-1180-dark.png" alt="A thing with conditions, dark"></div></div>
+<h3>100-P10 · The list behind Alter condition</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-19, pkb-30).</p>
+<div class="row" data-frame="100-P10"><div class="frame half"><p class="cap">100-P10 · light</p><img loading="lazy" src="png/100-P10-1180-light.png" alt="The list behind Alter condition, light"></div><div class="frame half"><p class="cap">100-P10 · dark</p><img loading="lazy" src="png/100-P10-1180-dark.png" alt="The list behind Alter condition, dark"></div></div>
+<h3>100-P11 · Custom condition</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-19, pkb-30).</p>
+<div class="row" data-frame="100-P11"><div class="frame half"><p class="cap">100-P11 · light</p><img loading="lazy" src="png/100-P11-1180-light.png" alt="Custom condition, light"></div><div class="frame half"><p class="cap">100-P11 · dark</p><img loading="lazy" src="png/100-P11-1180-dark.png" alt="Custom condition, dark"></div></div>
+<h3>100-P12 · Give, one thing</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-5).</p>
+<div class="row" data-frame="100-P12"><div class="frame half"><p class="cap">100-P12 · light</p><img loading="lazy" src="png/100-P12-1180-light.png" alt="Give, one thing, light"></div><div class="frame half"><p class="cap">100-P12 · dark</p><img loading="lazy" src="png/100-P12-1180-dark.png" alt="Give, one thing, dark"></div></div>
+<h3>100-P13 · Give, part of a stack</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-5).</p>
+<div class="row" data-frame="100-P13"><div class="frame half"><p class="cap">100-P13 · light</p><img loading="lazy" src="png/100-P13-1180-light.png" alt="Give, part of a stack, light"></div><div class="frame half"><p class="cap">100-P13 · dark</p><img loading="lazy" src="png/100-P13-1180-dark.png" alt="Give, part of a stack, dark"></div></div>
+<h3>100-P14 · Purse</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-8 to pkb-10).</p>
+<div class="row" data-frame="100-P14"><div class="frame half"><p class="cap">100-P14 · light</p><img loading="lazy" src="png/100-P14-1180-light.png" alt="Purse, light"></div><div class="frame half"><p class="cap">100-P14 · dark</p><img loading="lazy" src="png/100-P14-1180-dark.png" alt="Purse, dark"></div></div>
+<h3>100-P15 · Purse, a setting with four coins</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-8).</p>
+<div class="row" data-frame="100-P15"><div class="frame half"><p class="cap">100-P15 · light</p><img loading="lazy" src="png/100-P15-1180-light.png" alt="Purse, a setting with four coins, light"></div><div class="frame half"><p class="cap">100-P15 · dark</p><img loading="lazy" src="png/100-P15-1180-dark.png" alt="Purse, a setting with four coins, dark"></div></div>
+<h3>100-P16 · Party Stash</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-11 to pkb-13).</p>
+<div class="row" data-frame="100-P16"><div class="frame half"><p class="cap">100-P16 · light</p><img loading="lazy" src="png/100-P16-1180-light.png" alt="Party Stash, light"></div><div class="frame half"><p class="cap">100-P16 · dark</p><img loading="lazy" src="png/100-P16-1180-dark.png" alt="Party Stash, dark"></div></div>
+<h3>100-P17 · Party Stash, empty</h3>
+<p class="cap">Drawn for pkb-11, no yes of its own.</p>
+<div class="row" data-frame="100-P17"><div class="frame half"><p class="cap">100-P17 · light</p><img loading="lazy" src="png/100-P17-1180-light.png" alt="Party Stash, empty, light"></div><div class="frame half"><p class="cap">100-P17 · dark</p><img loading="lazy" src="png/100-P17-1180-dark.png" alt="Party Stash, empty, dark"></div></div>
+<h3>100-P18 · A thing in the stash</h3>
+<p class="cap">Shown to Francis with pkb-12, no yes of its own.</p>
+<div class="row" data-frame="100-P18"><div class="frame half"><p class="cap">100-P18 · light</p><img loading="lazy" src="png/100-P18-1180-light.png" alt="A thing in the stash, light"></div><div class="frame half"><p class="cap">100-P18 · dark</p><img loading="lazy" src="png/100-P18-1180-dark.png" alt="A thing in the stash, dark"></div></div>
+<h3>100-P19 · Coin from the stash</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-16).</p>
+<div class="row" data-frame="100-P19"><div class="frame half"><p class="cap">100-P19 · light</p><img loading="lazy" src="png/100-P19-1180-light.png" alt="Coin from the stash, light"></div><div class="frame half"><p class="cap">100-P19 · dark</p><img loading="lazy" src="png/100-P19-1180-dark.png" alt="Coin from the stash, dark"></div></div>
+<h3>100-P20 · Divide</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-14, pkb-15).</p>
+<div class="row" data-frame="100-P20"><div class="frame half"><p class="cap">100-P20 · light</p><img loading="lazy" src="png/100-P20-1180-light.png" alt="Divide, light"></div><div class="frame half"><p class="cap">100-P20 · dark</p><img loading="lazy" src="png/100-P20-1180-dark.png" alt="Divide, dark"></div></div>
+<h3>100-P21 · Add item</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-17, pkb-18).</p>
+<div class="row" data-frame="100-P21"><div class="frame half"><p class="cap">100-P21 · light</p><img loading="lazy" src="png/100-P21-1180-light.png" alt="Add item, light"></div><div class="frame half"><p class="cap">100-P21 · dark</p><img loading="lazy" src="png/100-P21-1180-dark.png" alt="Add item, dark"></div></div>
+<h3>100-P22 · Add item, nothing found</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-17, pkb-18).</p>
+<div class="row" data-frame="100-P22"><div class="frame half"><p class="cap">100-P22 · light</p><img loading="lazy" src="png/100-P22-1180-light.png" alt="Add item, nothing found, light"></div><div class="frame half"><p class="cap">100-P22 · dark</p><img loading="lazy" src="png/100-P22-1180-dark.png" alt="Add item, nothing found, dark"></div></div>
+<h3>100-P23 · Custom item</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-18).</p>
+<div class="row" data-frame="100-P23"><div class="frame half"><p class="cap">100-P23 · light</p><img loading="lazy" src="png/100-P23-1180-light.png" alt="Custom item, light"></div><div class="frame half"><p class="cap">100-P23 · dark</p><img loading="lazy" src="png/100-P23-1180-dark.png" alt="Custom item, dark"></div></div>
+<h3>100-P24 · Load</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-21, pkb-22, pkb-26).</p>
+<div class="row" data-frame="100-P24"><div class="frame half"><p class="cap">100-P24 · light</p><img loading="lazy" src="png/100-P24-1180-light.png" alt="Load, light"></div><div class="frame half"><p class="cap">100-P24 · dark</p><img loading="lazy" src="png/100-P24-1180-dark.png" alt="Load, dark"></div></div>
+<h3>100-P25 · Load, past the limit</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-23 to pkb-26).</p>
+<div class="row" data-frame="100-P25"><div class="frame half"><p class="cap">100-P25 · light</p><img loading="lazy" src="png/100-P25-1180-light.png" alt="Load, past the limit, light"></div><div class="frame half"><p class="cap">100-P25 · dark</p><img loading="lazy" src="png/100-P25-1180-dark.png" alt="Load, past the limit, dark"></div></div>
+<h2>The GM</h2>
+<h3>100-G1 · The GM’s view of a pack</h3>
+<p class="cap">Approved by Francis 2026-12-22 (pkb-29).</p>
+<div class="row" data-frame="100-G1"><div class="frame half"><p class="cap">100-G1 · light</p><img loading="lazy" src="png/100-G1-1180-light.png" alt="The GM’s view of a pack, light"></div><div class="frame half"><p class="cap">100-G1 · dark</p><img loading="lazy" src="png/100-G1-1180-dark.png" alt="The GM’s view of a pack, dark"></div></div>
+<h2>Upright tablet and PC</h2>
+<h3>100-U1 · Upright tablet, the same two columns</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-U1"><div class="frame half"><p class="cap">100-U1 · light</p><img loading="lazy" src="png/100-U1-820-light.png" alt="Upright tablet, the same two columns, light"></div><div class="frame half"><p class="cap">100-U1 · dark</p><img loading="lazy" src="png/100-U1-820-dark.png" alt="Upright tablet, the same two columns, dark"></div></div>
+<h3>100-W1 · PC, the same two columns, wider</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-W1"><div class="frame half"><p class="cap">100-W1 · light</p><img loading="lazy" src="png/100-W1-1440-light.png" alt="PC, the same two columns, wider, light"></div><div class="frame half"><p class="cap">100-W1 · dark</p><img loading="lazy" src="png/100-W1-1440-dark.png" alt="PC, the same two columns, wider, dark"></div></div>
+<h2>Phone</h2>
+<h3>100-Q1 · The first screen</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q1"><div class="frame phone"><p class="cap">100-Q1 · light</p><img loading="lazy" src="png/100-Q1-375-light.png" alt="The first screen, light"></div><div class="frame phone"><p class="cap">100-Q1 · dark</p><img loading="lazy" src="png/100-Q1-375-dark.png" alt="The first screen, dark"></div></div>
+<h3>100-Q28 · The whole column</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q28"><div class="frame phone"><p class="cap">100-Q28 · light</p><img loading="lazy" src="png/100-Q28-375-light.png" alt="The whole column, light"></div><div class="frame phone"><p class="cap">100-Q28 · dark</p><img loading="lazy" src="png/100-Q28-375-dark.png" alt="The whole column, dark"></div></div>
+<h3>100-Q2 · Equipment is open</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q2"><div class="frame phone"><p class="cap">100-Q2 · light</p><img loading="lazy" src="png/100-Q2-375-light.png" alt="Equipment is open, light"></div><div class="frame phone"><p class="cap">100-Q2 · dark</p><img loading="lazy" src="png/100-Q2-375-dark.png" alt="Equipment is open, dark"></div></div>
+<h3>100-Q3 · Long names, a bag past its limit</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q3"><div class="frame phone"><p class="cap">100-Q3 · light</p><img loading="lazy" src="png/100-Q3-375-light.png" alt="Long names, a bag past its limit, light"></div><div class="frame phone"><p class="cap">100-Q3 · dark</p><img loading="lazy" src="png/100-Q3-375-dark.png" alt="Long names, a bag past its limit, dark"></div></div>
+<h3>100-Q4 · An empty pack</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q4"><div class="frame phone"><p class="cap">100-Q4 · light</p><img loading="lazy" src="png/100-Q4-375-light.png" alt="An empty pack, light"></div><div class="frame phone"><p class="cap">100-Q4 · dark</p><img loading="lazy" src="png/100-Q4-375-dark.png" alt="An empty pack, dark"></div></div>
+<h3>100-Q29 · Past the limit: the Load tile</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q29"><div class="frame phone"><p class="cap">100-Q29 · light</p><img loading="lazy" src="png/100-Q29-375-light.png" alt="Past the limit: the Load tile, light"></div><div class="frame phone"><p class="cap">100-Q29 · dark</p><img loading="lazy" src="png/100-Q29-375-dark.png" alt="Past the limit: the Load tile, dark"></div></div>
+<h3>100-Q5 · A tap on a thing</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q5"><div class="frame phone"><p class="cap">100-Q5 · light</p><img loading="lazy" src="png/100-Q5-375-light.png" alt="A tap on a thing, light"></div><div class="frame phone"><p class="cap">100-Q5 · dark</p><img loading="lazy" src="png/100-Q5-375-dark.png" alt="A tap on a thing, dark"></div></div>
+<h3>100-Q6 · A tap on a full container</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q6"><div class="frame phone"><p class="cap">100-Q6 · light</p><img loading="lazy" src="png/100-Q6-375-light.png" alt="A tap on a full container, light"></div><div class="frame phone"><p class="cap">100-Q6 · dark</p><img loading="lazy" src="png/100-Q6-375-dark.png" alt="A tap on a full container, dark"></div></div>
+<h3>100-Q7 · Both hands are full</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q7"><div class="frame phone"><p class="cap">100-Q7 · light</p><img loading="lazy" src="png/100-Q7-375-light.png" alt="Both hands are full, light"></div><div class="frame phone"><p class="cap">100-Q7 · dark</p><img loading="lazy" src="png/100-Q7-375-dark.png" alt="Both hands are full, dark"></div></div>
+<h3>100-Q8 · A stack</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q8"><div class="frame phone"><p class="cap">100-Q8 · light</p><img loading="lazy" src="png/100-Q8-375-light.png" alt="A stack, light"></div><div class="frame phone"><p class="cap">100-Q8 · dark</p><img loading="lazy" src="png/100-Q8-375-dark.png" alt="A stack, dark"></div></div>
+<h3>100-Q26 · A thing with an act of its own</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q26"><div class="frame phone"><p class="cap">100-Q26 · light</p><img loading="lazy" src="png/100-Q26-375-light.png" alt="A thing with an act of its own, light"></div><div class="frame phone"><p class="cap">100-Q26 · dark</p><img loading="lazy" src="png/100-Q26-375-dark.png" alt="A thing with an act of its own, dark"></div></div>
+<h3>100-Q27 · A bag’s own pop-up</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q27"><div class="frame phone"><p class="cap">100-Q27 · light</p><img loading="lazy" src="png/100-Q27-375-light.png" alt="A bag’s own pop-up, light"></div><div class="frame phone"><p class="cap">100-Q27 · dark</p><img loading="lazy" src="png/100-Q27-375-dark.png" alt="A bag’s own pop-up, dark"></div></div>
+<h3>100-Q30 · Draw: a thing with its own table</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q30"><div class="frame phone"><p class="cap">100-Q30 · light</p><img loading="lazy" src="png/100-Q30-375-light.png" alt="Draw: a thing with its own table, light"></div><div class="frame phone"><p class="cap">100-Q30 · dark</p><img loading="lazy" src="png/100-Q30-375-dark.png" alt="Draw: a thing with its own table, dark"></div></div>
+<h3>100-Q31 · Draw: the list</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q31"><div class="frame phone"><p class="cap">100-Q31 · light</p><img loading="lazy" src="png/100-Q31-375-light.png" alt="Draw: the list, light"></div><div class="frame phone"><p class="cap">100-Q31 · dark</p><img loading="lazy" src="png/100-Q31-375-dark.png" alt="Draw: the list, dark"></div></div>
+<h3>100-Q32 · Draw: one card</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q32"><div class="frame phone"><p class="cap">100-Q32 · light</p><img loading="lazy" src="png/100-Q32-375-light.png" alt="Draw: one card, light"></div><div class="frame phone"><p class="cap">100-Q32 · dark</p><img loading="lazy" src="png/100-Q32-375-dark.png" alt="Draw: one card, dark"></div></div>
+<h3>100-Q9 · A thing with conditions</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q9"><div class="frame phone"><p class="cap">100-Q9 · light</p><img loading="lazy" src="png/100-Q9-375-light.png" alt="A thing with conditions, light"></div><div class="frame phone"><p class="cap">100-Q9 · dark</p><img loading="lazy" src="png/100-Q9-375-dark.png" alt="A thing with conditions, dark"></div></div>
+<h3>100-Q10 · The list behind Alter condition</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q10"><div class="frame phone"><p class="cap">100-Q10 · light</p><img loading="lazy" src="png/100-Q10-375-light.png" alt="The list behind Alter condition, light"></div><div class="frame phone"><p class="cap">100-Q10 · dark</p><img loading="lazy" src="png/100-Q10-375-dark.png" alt="The list behind Alter condition, dark"></div></div>
+<h3>100-Q11 · Custom condition</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q11"><div class="frame phone"><p class="cap">100-Q11 · light</p><img loading="lazy" src="png/100-Q11-375-light.png" alt="Custom condition, light"></div><div class="frame phone"><p class="cap">100-Q11 · dark</p><img loading="lazy" src="png/100-Q11-375-dark.png" alt="Custom condition, dark"></div></div>
+<h3>100-Q12 · Give, one thing</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q12"><div class="frame phone"><p class="cap">100-Q12 · light</p><img loading="lazy" src="png/100-Q12-375-light.png" alt="Give, one thing, light"></div><div class="frame phone"><p class="cap">100-Q12 · dark</p><img loading="lazy" src="png/100-Q12-375-dark.png" alt="Give, one thing, dark"></div></div>
+<h3>100-Q13 · Give, part of a stack</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q13"><div class="frame phone"><p class="cap">100-Q13 · light</p><img loading="lazy" src="png/100-Q13-375-light.png" alt="Give, part of a stack, light"></div><div class="frame phone"><p class="cap">100-Q13 · dark</p><img loading="lazy" src="png/100-Q13-375-dark.png" alt="Give, part of a stack, dark"></div></div>
+<h3>100-Q14 · Purse</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q14"><div class="frame phone"><p class="cap">100-Q14 · light</p><img loading="lazy" src="png/100-Q14-375-light.png" alt="Purse, light"></div><div class="frame phone"><p class="cap">100-Q14 · dark</p><img loading="lazy" src="png/100-Q14-375-dark.png" alt="Purse, dark"></div></div>
+<h3>100-Q15 · Purse, a setting with four coins</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q15"><div class="frame phone"><p class="cap">100-Q15 · light</p><img loading="lazy" src="png/100-Q15-375-light.png" alt="Purse, a setting with four coins, light"></div><div class="frame phone"><p class="cap">100-Q15 · dark</p><img loading="lazy" src="png/100-Q15-375-dark.png" alt="Purse, a setting with four coins, dark"></div></div>
+<h3>100-Q16 · Party Stash</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q16"><div class="frame phone"><p class="cap">100-Q16 · light</p><img loading="lazy" src="png/100-Q16-375-light.png" alt="Party Stash, light"></div><div class="frame phone"><p class="cap">100-Q16 · dark</p><img loading="lazy" src="png/100-Q16-375-dark.png" alt="Party Stash, dark"></div></div>
+<h3>100-Q17 · Party Stash, empty</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q17"><div class="frame phone"><p class="cap">100-Q17 · light</p><img loading="lazy" src="png/100-Q17-375-light.png" alt="Party Stash, empty, light"></div><div class="frame phone"><p class="cap">100-Q17 · dark</p><img loading="lazy" src="png/100-Q17-375-dark.png" alt="Party Stash, empty, dark"></div></div>
+<h3>100-Q18 · A thing in the stash</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q18"><div class="frame phone"><p class="cap">100-Q18 · light</p><img loading="lazy" src="png/100-Q18-375-light.png" alt="A thing in the stash, light"></div><div class="frame phone"><p class="cap">100-Q18 · dark</p><img loading="lazy" src="png/100-Q18-375-dark.png" alt="A thing in the stash, dark"></div></div>
+<h3>100-Q19 · Coin from the stash</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q19"><div class="frame phone"><p class="cap">100-Q19 · light</p><img loading="lazy" src="png/100-Q19-375-light.png" alt="Coin from the stash, light"></div><div class="frame phone"><p class="cap">100-Q19 · dark</p><img loading="lazy" src="png/100-Q19-375-dark.png" alt="Coin from the stash, dark"></div></div>
+<h3>100-Q20 · Divide</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q20"><div class="frame phone"><p class="cap">100-Q20 · light</p><img loading="lazy" src="png/100-Q20-375-light.png" alt="Divide, light"></div><div class="frame phone"><p class="cap">100-Q20 · dark</p><img loading="lazy" src="png/100-Q20-375-dark.png" alt="Divide, dark"></div></div>
+<h3>100-Q21 · Add item</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q21"><div class="frame phone"><p class="cap">100-Q21 · light</p><img loading="lazy" src="png/100-Q21-375-light.png" alt="Add item, light"></div><div class="frame phone"><p class="cap">100-Q21 · dark</p><img loading="lazy" src="png/100-Q21-375-dark.png" alt="Add item, dark"></div></div>
+<h3>100-Q22 · Add item, nothing found</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q22"><div class="frame phone"><p class="cap">100-Q22 · light</p><img loading="lazy" src="png/100-Q22-375-light.png" alt="Add item, nothing found, light"></div><div class="frame phone"><p class="cap">100-Q22 · dark</p><img loading="lazy" src="png/100-Q22-375-dark.png" alt="Add item, nothing found, dark"></div></div>
+<h3>100-Q23 · Custom item</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q23"><div class="frame phone"><p class="cap">100-Q23 · light</p><img loading="lazy" src="png/100-Q23-375-light.png" alt="Custom item, light"></div><div class="frame phone"><p class="cap">100-Q23 · dark</p><img loading="lazy" src="png/100-Q23-375-dark.png" alt="Custom item, dark"></div></div>
+<h3>100-Q24 · Load</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q24"><div class="frame phone"><p class="cap">100-Q24 · light</p><img loading="lazy" src="png/100-Q24-375-light.png" alt="Load, light"></div><div class="frame phone"><p class="cap">100-Q24 · dark</p><img loading="lazy" src="png/100-Q24-375-dark.png" alt="Load, dark"></div></div>
+<h3>100-Q25 · Load, past the limit</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-Q25"><div class="frame phone"><p class="cap">100-Q25 · light</p><img loading="lazy" src="png/100-Q25-375-light.png" alt="Load, past the limit, light"></div><div class="frame phone"><p class="cap">100-Q25 · dark</p><img loading="lazy" src="png/100-Q25-375-dark.png" alt="Load, past the limit, dark"></div></div>
+<h3>100-H1 · The GM’s view of a pack</h3>
+<p class="cap">By Claude, 2026-12-22, after the audit.</p>
+<div class="row" data-frame="100-H1"><div class="frame phone"><p class="cap">100-H1 · light</p><img loading="lazy" src="png/100-H1-375-light.png" alt="The GM’s view of a pack, light"></div><div class="frame phone"><p class="cap">100-H1 · dark</p><img loading="lazy" src="png/100-H1-375-dark.png" alt="The GM’s view of a pack, dark"></div></div>
+</body>
+</html>

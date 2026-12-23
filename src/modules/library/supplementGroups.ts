@@ -9,7 +9,7 @@ import { ID } from './entryId.ts';
 import type { OptionalRule } from './options.ts';
 import type { RuleSource } from './ruleGroups.ts';
 import { resolveReplaced } from './stack.ts';
-import { readRulesFor, type RulesFor } from './rulesFor.ts';
+import { readRulesMark, type RulesMark } from './rulesFor.ts';
 import type { SupplementPart } from './supplementParts.ts';
 
 export type GroupMode = 'pickOne' | 'pickMany';
@@ -18,7 +18,7 @@ const MODES: readonly GroupMode[] = ['pickOne', 'pickMany'];
 /** The entry kind a pick-many group lists. */
 const MEMBER_KIND: Readonly<Record<PickOf, string>> = { classes: 'class', races: 'race' };
 
-export interface SupplementGroup {
+export interface SupplementGroup extends RulesMark {
   id: string;
   name: string;
   /** The heading it sits under; absent on a heading (and on a group read as one: too deep, or an unknown parent). */
@@ -28,8 +28,6 @@ export interface SupplementGroup {
   of?: PickOf;
   /** The ids it had before (entry `replaces`, F4; spec setting-format A-D12, #365): a class or kindred naming one joins it. */
   replaces?: string[];
-  /** The gear mark (B1, rulesFor.ts): the chapter is gear's rules. Kept only when known. */
-  rulesFor?: RulesFor;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -55,9 +53,9 @@ export function readGroups(value: unknown): { groups: SupplementGroup[]; notes: 
     // Its old ids, as an entry's `replaces` (F4): the well-formed ones kept; resolveReplaced refuses the rest.
     const replaces = Array.isArray(raw.replaces) ? raw.replaces.map(text).filter((old) => ID.test(old) && old !== id) : [];
     if (replaces.length > 0) group.replaces = replaces;
-    const mark = readRulesFor(raw.rulesFor);
-    if (mark.value) group.rulesFor = mark.value;
-    if (mark.note) notes.push(`groups: "${group.name}": ${mark.note}`);
+    const marked = readRulesMark(raw);
+    Object.assign(group, marked.mark);
+    notes.push(...marked.notes.map((n) => `groups: "${group.name}": ${n}`));
     if (raw.mode !== undefined) {
       const mode = MODES.find((m) => m === raw.mode);
       if (!mode) notes.push(`groups: "${group.name}" has mode ${JSON.stringify(raw.mode)}; the modes are pickOne and pickMany. It is read as a plain group.`);
@@ -79,9 +77,9 @@ export function readGroups(value: unknown): { groups: SupplementGroup[]; notes: 
     else if (parents.has(parent.id)) notes.push(`groups: "${group.name}" sits under "${parent.name}", which sits under another group: two levels at most. It is read as a heading.`);
     else group.parentId = parentId;
   }
-  // Keep each group's keys in the file's order of meaning: id, name, parentId, mode, of, replaces, rulesFor.
+  // Keep each group's keys in the file's order of meaning: id, name, parentId, mode, of, replaces, rulesFor, chapter, place.
   return {
-    groups: groups.map(({ id, name, parentId, mode, of, replaces, rulesFor }) => ({ id, name, ...(parentId ? { parentId } : {}), ...(mode ? { mode } : {}), ...(of ? { of } : {}), ...(replaces ? { replaces } : {}), ...(rulesFor ? { rulesFor } : {}) })),
+    groups: groups.map(({ id, name, parentId, mode, of, replaces, rulesFor, chapter, place }) => ({ id, name, ...(parentId ? { parentId } : {}), ...(mode ? { mode } : {}), ...(of ? { of } : {}), ...(replaces ? { replaces } : {}), ...(rulesFor ? { rulesFor } : {}), ...(chapter ? { chapter } : {}), ...(place ? { place } : {}) })),
     notes,
   };
 }
@@ -93,7 +91,7 @@ export const groupOf = (data: Record<string, unknown>): string => text(data.grou
  * The group an id names now: the group with that id, else the one whose `replaces` names it (`resolveReplaced`; spec
  * setting-format A-D12, #365). Undefined when no group has it, now or before.
  */
-function groupNamed(groups: readonly SupplementGroup[], groupId: string): SupplementGroup | undefined {
+export function groupNamed(groups: readonly SupplementGroup[], groupId: string): SupplementGroup | undefined {
   const own = groups.find((g) => g.id === groupId);
   if (own || !groupId) return own;
   const asEntries = groups.map((group) => ({ group, kind: 'group', packEntryId: group.id, data: group.replaces ? { replaces: group.replaces } : {} }));
