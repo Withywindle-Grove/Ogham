@@ -184,12 +184,15 @@ const toEffect = (e: Record<string, unknown>): TrapAlertEffect =>
     ? { words: e.words }
     : { name: String(e.name ?? ''), stacks: Number(e.stacks ?? 1), time: typeof e.seconds === 'number' ? { seconds: e.seconds, unit: typeof e.unit === 'string' ? e.unit : null } : null };
 
+/** The rows of public.trap_alerts_for_me, the part `trap_alerts` of the players' Scene too. Pure. */
+export const trapAlertsOf = (rows: readonly Record<string, unknown>[]): TrapAlert[] =>
+  rows.map((row) => ({ id: String(row.alert_id), characterId: String(row.character_id), damage: Number(row.damage ?? 0), effects: recordsOf(row.effects).map(toEffect) }));
+
 /**
  * A player's own alerts, newest first; one of a spring undone is gone. One put away is still here (`loadPlayerMarks` says
  * which are). `asPlayer`: the GM's view as that player (see `readsAs`). Null if they couldn't be read.
  */
 export async function loadTrapAlerts(db: Db, campaignId: string, asPlayer?: string): Promise<TrapAlert[] | null> {
   const { data, error } = await db.rpc('trap_alerts_for_me', readsAs(campaignId, asPlayer));
-  if (error) return null;
-  return data.map((row) => ({ id: row.alert_id, characterId: row.character_id, damage: row.damage, effects: recordsOf(row.effects).map(toEffect) }));
+  return error ? null : trapAlertsOf(data);
 }

@@ -6,19 +6,24 @@ import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { loadPlayerMarks, loadSendPlaces, noticeKey, putNoticeAway, type PlayerMarks, type SendPlace } from '../modules/expedition/playerMarks.ts';
+import { loadActorNames } from '../modules/expedition/statusPlay.ts';
+import { loadTrapAlerts, type TrapAlert } from '../modules/expedition/trapState.ts';
 import { loadPlayerCalls } from '../modules/library/callCards.ts';
 import { loadSendGivers, type SendGiver } from '../modules/library/sentHooks.ts';
 import { useToast } from '../ui/ToastHost.tsx';
-import { useLogVersion, useNoticesVersion } from './campaignLog.tsx';
+import { useLogVersion, useNoticesVersion, useTrapVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { noticesOf, theirs, type LevelTile, type PlayersCalls, type PlayersNotice, type PlayersNoticesView, type VoteTold } from './playersNotices.ts';
 import { registry } from './services.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import { useOwnTaps } from './useOwnTaps.tsx';
 
+/** What the store, or in the GM's view a read of his own, tells of the player: the calls, and what a trap did to them. */
+type Told = { calls: PlayersCalls | null; trapAlerts: readonly TrapAlert[] };
+
 /**
- * The player's notices, read while `active` (the Scene shows). `stored`: the calls from the campaign store on a
- * player's own screen, null until its first answer; undefined in the GM's view, which reads that player's here. The
+ * The player's notices, read while `active` (the Scene shows). `stored`: the calls and the trap alerts from the campaign
+ * store on a player's own screen, null until its first answer; undefined in the GM's view, which reads that player's here. The
  * marks, the places and the givers are read again only after a log line about them (`useNoticesVersion`), so a move of the clock
  * reads nothing; but after a read of the marks that failed, the next log line of any kind reads them again.
  */
@@ -29,6 +34,7 @@ export function usePlayersNotices({
   playerId,
   active,
   stored,
+  names,
   vote,
   level,
   units,
@@ -39,7 +45,9 @@ export function usePlayersNotices({
   /** Whose notices: the signed-in player, or in the GM's view the character's player. */
   playerId: string;
   active: boolean;
-  stored: PlayersCalls | null | undefined;
+  stored: Told | null | undefined;
+  /** The characters' names by id, for a player with alerts for more than one. */
+  names: ReadonlyMap<string, string> | undefined;
   vote: VoteTold | null;
   level: LevelTile | null;
   units: TimeUnits;
@@ -50,23 +58,38 @@ export function usePlayersNotices({
   const inView = playerId !== user.id;
   const whose = `${campaignId} ${playerId}`;
 
-  const [ownCalls, setOwnCalls] = useState<{ whose: string; calls: PlayersCalls } | null>(null);
+  const [ownTold, setOwnTold] = useState<{ whose: string; told: Told; names?: ReadonlyMap<string, string> | undefined } | null>(null);
   const onStore = stored !== undefined;
+  const trapVersion = useTrapVersion();
   useEffect(() => {
     if (!active || onStore) return;
     let current = true;
-    void loadPlayerCalls(db, campaignId, playerId).then((found) => current && found && setOwnCalls({ whose, calls: found }));
+    void Promise.all([
+      loadPlayerCalls(db, campaignId, playerId),
+      // The names only where the alerts are for more than one character, since only then does a tile say whose it is.
+      loadTrapAlerts(db, campaignId, playerId).then(async (alerts) => ({ alerts, names: new Set(alerts?.map((a) => a.characterId)).size > 1 ? await loadActorNames(db, campaignId) : null })),
+    ]).then(([calls, { alerts, names: read }]) => {
+      if (!current) return;
+      // A read that failed keeps the last good one.
+      setOwnTold((last) => {
+        const kept = last?.whose === whose ? last : null;
+        return { whose, told: { calls: calls ?? kept?.told.calls ?? null, trapAlerts: alerts ?? kept?.told.trapAlerts ?? [] }, names: read ?? kept?.names };
+      });
+    });
     return () => {
       current = false;
     };
-  }, [db, campaignId, playerId, whose, active, onStore, version]);
-  const calls = onStore ? stored : ownCalls?.whose === whose ? ownCalls.calls : null;
+  }, [db, campaignId, playerId, whose, active, onStore, version, trapVersion]);
+  const whoseNames = onStore ? names : ownTold?.names;
+  const told = onStore ? stored : ownTold?.whose === whose ? ownTold.told : null;
+  const calls = told?.calls ?? null;
+  const alerts = told?.trapAlerts ?? null;
   const sendIds = useMemo(() => theirs(calls, playerId).map((s) => s.id).join(' '), [calls, playerId]);
 
   const [read, setRead] = useState<{ whose: string; marks: PlayerMarks | null; places: ReadonlyMap<string, SendPlace> | null; givers: ReadonlyMap<string, SendGiver> | null } | null>(null);
   const { tapped, again, reading, tap } = useOwnTaps();
   const hasHook = useMemo(() => theirs(calls, playerId).some((s) => s.kind === 'hook'), [calls, playerId]);
-  const wanted = active && (sendIds !== '' || level !== null || vote !== null);
+  const wanted = active && (sendIds !== '' || level !== null || vote !== null || !!alerts?.length);
   // The newest read of the marks got no answer.
   const missed = useRef(false);
   const [retries, setRetries] = useState(0);
@@ -104,8 +127,8 @@ export function usePlayersNotices({
   // Until the marks were read once, nothing is drawn: a notice put away never shows, for a moment or after a read that
   // failed (#1958).
   const { open, closed } = useMemo(
-    () => (own?.marks ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, givers: own.givers, vote, level, units, tapped }) : { open: [], closed: [] }),
-    [own, calls, playerId, vote, level, units, tapped],
+    () => (own?.marks ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, givers: own.givers, vote, alerts, names: whoseNames, level, units, tapped }) : { open: [], closed: [] }),
+    [own, calls, playerId, vote, alerts, whoseNames, level, units, tapped],
   );
 
   const { blocked } = playerOnly;

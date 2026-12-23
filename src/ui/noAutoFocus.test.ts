@@ -104,6 +104,11 @@ const FOCUS_CALLS: Record<string, number> = {
   // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
   // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
   '/src/app/RuleReader.tsx': 1,
+  // The trap's pop-up (#1697): as it opens, the state the trap is in, a button, so the first focus is not the eye that
+  // shows the row to the players; its card while the state is read. It holds no field.
+  '/src/app/TrapPopUp.tsx': 1,
+  // A row of states (#1697): the arrow keys, from one state to the next, all buttons, only on a key press.
+  '/src/ui/StateRow.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

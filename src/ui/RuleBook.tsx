@@ -8,13 +8,18 @@ import { Icon } from './icons.tsx';
 import { RuleText } from './RuleText.tsx';
 import './RuleBook.css';
 
+/** The bare button, for a rule that opens its own way: the rule reader at its page (#1697). */
+export const RuleBookButton = ({ label, onOpen }: { label: string; onOpen: () => void }) => (
+  <button type="button" className="rule-book" aria-label={label} onClick={onOpen}>
+    <Icon name="open-book" />
+  </button>
+);
+
 export function RuleBook({ name, blocks }: { name: string; blocks: readonly RuleBlock[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="rule-book" aria-label={`${name} rule`} onClick={() => setOpen(true)}>
-        <Icon name="open-book" />
-      </button>
+      <RuleBookButton label={`${name} rule`} onOpen={() => setOpen(true)} />
       {open && (
         // A pop-up opened from inside a sheet keeps its own form (CLAUDE.md, Things Claude gets wrong).
         <SheetScope.Provider value={false}>

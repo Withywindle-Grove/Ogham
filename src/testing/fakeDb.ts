@@ -7570,6 +7570,8 @@ export function createFakeDb(): FakeWorld {
         parts.character_statuses = await read(db.from('character_statuses').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).order('created_at', { ascending: true }));
         parts.hook_sends = await read(db.from('hook_sends').select('id, campaign_id, actor_id, player_user_id, body, pays, kind, created_at').eq('campaign_id', id).eq('undone', false));
         parts.calls_seen = await read(db.from('calls_seen').select('send_id, seen_at').eq('campaign_id', id).eq('player_user_id', me()));
+        // The caught player's alerts (#1697).
+        parts.trap_alerts = await read((async () => db.rpc('trap_alerts_for_me', { campaign }))());
         // Perf P3b (…_perf_727_shared_reader_parts.sql): the readers every tab of a player mounts, as this fake answers
         // each read (its read rules included).
         parts.messages = await read(

@@ -181,6 +181,47 @@ const LONG: BookPlace = {
 
 export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG } as const;
 
+/** The jetty's traps (#1697; page 97, 97-G70 to 97-G75; `&traps=1`), as rows after the straw: each a hazard that names its row. */
+const TRAP_BLOCKS = [
+  { id: 'loose-planks', lead: 'Loose planks', text: 'Trap. The third plank tips under a step: a fall on the rocks, 1d6 damage. The planks on either side are sound.' },
+  { id: 'oil-jar', lead: 'Oil jar', text: 'Trap. A wire across the planks tips a jar of burning oil: 1d6 damage, and save vs breath or catch fire for 3 turns.' },
+  { id: 'iron-box', lead: 'Iron box', text: 'Locked. A needle in the clasp pricks whoever forces it without the key: save vs poison or sleep. Inside, 60 herons.' },
+];
+const TRAP_HAZARDS = [
+  { name: 'Loose planks', row: 'loose-planks', kind: 'room', chance: { die: 'd6', on: [1, 2] } },
+  { name: 'Oil jar', row: 'oil-jar', kind: 'room', chance: { die: 'd6', on: [1, 2] } },
+  { name: 'Iron box', row: 'iron-box', kind: 'treasure', chance: { die: 'd6', on: [1, 2, 3] } },
+  { name: 'Bad air', effect: 'A torch burns low.' },
+];
+/** `&traps=1` with `&bookRows=long`: a very long name with no kind and no chance, words with no name, a hoard's box. */
+const LONG_TRAP_HAZARDS = [
+  { name: `The ledger of ${LONG_NAME}`, row: 'long' },
+  { name: 'The cut pile', row: 'word', kind: 'room', chance: { die: 'd20', on: [1, 3, 5, 7, 9, 11] } },
+  { name: 'The strongbox’s needle', row: 'chest', kind: 'treasure', chance: { die: 'd6', on: [1] } },
+];
+
+/** A place of BOOK_PLACES with its traps, and the conditions and the rule that they name; `folds` has one, a heading. */
+export function withTraps(of: keyof typeof BOOK_PLACES): BookPlace {
+  const { place, entries } = BOOK_PLACES[of];
+  const { gm } = place as { gm: { text: { blocks: Record<string, unknown>[] } } };
+  if (of === 'folds') {
+    const headed = gm.text.blocks.map((b) => (b.h === 'Crack in the Floor' ? { ...b, id: 'crack' } : b));
+    return { place: { ...place, gm: { text: { blocks: headed } }, hazards: [{ name: 'Crack in the Floor', row: 'crack', kind: 'room', chance: { die: 'd6', on: [1] } }] }, entries };
+  }
+  const blocks = of === 'long' ? gm.text.blocks : gm.text.blocks.flatMap((b) => (b.id === 'straw' ? [b, ...TRAP_BLOCKS] : [b]));
+  return {
+    place: { ...place, gm: { text: { blocks } }, hazards: of === 'long' ? LONG_TRAP_HAZARDS : TRAP_HAZARDS },
+    entries: [
+      ...entries,
+      { kind: 'condition', id: 'on-fire', name: 'On fire', data: { notes: '1d6 damage each turn.' } },
+      { kind: 'condition', id: 'bog-poison', name: 'Bog poison', data: { notes: 'Sweats, then sleeps.', family: 'Poisoned' } },
+      { kind: 'condition', id: 'viper-poison', name: 'Viper poison', data: { notes: 'The arm goes dead.', family: 'Poisoned' } },
+      { kind: 'gmReferencePanel', id: 'reed-dark', name: 'In the dark', data: { title: 'In the dark', rulesFor: 'adventuring', entries: [{ heading: 'Light', text: 'A torch burns for six turns.' }] } },
+      { kind: 'gmReferencePanel', id: 'reed-traps', name: 'Traps', data: { title: 'Traps', rulesFor: 'adventuring', entries: [{ heading: 'Finding one', text: 'Whoever prods the floor ahead finds a trap on a 1 in 6.' }] } },
+    ],
+  };
+}
+
 /** Slick planks at its messiest, for "Who slipped?" (#1912; `&caught=ten`): a long question and ending, and hit points. */
 export const LONG_HITS = { ask: `Who slipped off the jetty of ${LONG_NAME}?`, done: 'in the water under the seaward half, with the eels', condition: 'numbed', damage: true };
 

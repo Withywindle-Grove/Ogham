@@ -10,7 +10,9 @@ import { createContext, type ReactNode } from 'react';
 import { readClock, type TimeUnits } from '../modules/expedition/clock.ts';
 import { noticeKey, type NoticeRef, type PlayerMarks, type SendPlace } from '../modules/expedition/playerMarks.ts';
 import { callHeading, type CallSend } from '../modules/library/callCards.ts';
+import type { TrapAlert } from '../modules/expedition/trapState.ts';
 import type { SendGiver } from '../modules/library/sentHooks.ts';
+import { ALERT_TITLE, alertWords } from './trapWords.ts';
 
 /**
  * What was told to the player: the words, what it pays (empty for none), and its origin, a line each: who gave it, then
@@ -22,8 +24,8 @@ export interface ToldWords {
   origin: readonly string[];
 }
 
-/** One notice: a hook or a rumour with its words, a level with the pop-up its tap opens, or a vote's result (#1686). */
-export type PlayersNotice = { ref: NoticeRef; title: string } & ({ kind: 'hook' | 'rumour'; told: ToldWords } | { kind: 'level'; open: () => void } | { kind: 'vote' });
+/** One notice: a hook or a rumour with its words, a level with the pop-up its tap opens, a vote's result (#1686), or what a trap did (#1697). */
+export type PlayersNotice = { ref: NoticeRef; title: string } & ({ kind: 'hook' | 'rumour'; told: ToldWords } | { kind: 'level'; open: () => void } | { kind: 'vote' } | { kind: 'trap'; did: string });
 
 /** The level's notice as the Scene's tile (`useLevelNotice`): its own key, its words, and what its tap opens. */
 export interface LevelTile {
@@ -39,7 +41,7 @@ export interface VoteTold {
 }
 
 export interface PlayersNoticesView {
-  /** The tiles, in the order drawn: a vote's result, then the newest hook or rumour first, the level last. */
+  /** The tiles, in the order drawn: what a trap did, the newest first, a vote's result, then the newest hook or rumour first, the level last. */
   open: readonly PlayersNotice[];
   /** Put away: the menu's rows, in the same order. */
   closed: readonly PlayersNotice[];
@@ -73,7 +75,7 @@ export interface PlayersCalls {
 }
 
 /**
- * The player's notices, open and put away, each list the vote's result, the newest hook or rumour, the level last. `marks`:
+ * The player's notices, open and put away, each list the traps' alerts, the vote's result, the newest hook or rumour, the level last. `marks`:
  * read, always: without them an old notice can't be told from an open one, so nothing is drawn (usePlayersNotices.tsx).
  * `tapped`: this device's own taps not yet read back, by notice, over the marks.
  */
@@ -83,6 +85,8 @@ export function noticesOf({
   marks,
   places,
   vote = null,
+  alerts = null,
+  names,
   givers,
   level,
   units,
@@ -93,6 +97,9 @@ export function noticesOf({
   marks: PlayerMarks;
   places: ReadonlyMap<string, SendPlace> | null;
   vote?: VoteTold | null;
+  /** This player's own trap alerts, the newest first, and the characters' names by id. */
+  alerts?: readonly TrapAlert[] | null;
+  names?: ReadonlyMap<string, string> | undefined;
   givers: ReadonlyMap<string, SendGiver> | null;
   level: LevelTile | null;
   units: TimeUnits;
@@ -110,7 +117,10 @@ export function noticesOf({
         told: { words: s.body, pays: s.kind === 'hook' ? s.pays.trim() : '', origin: originOf(givers?.get(s.id), places?.get(s.id), units) },
       }),
     );
+  // Whose alert it is, once the player has had one for more than one character (reading 9 of SB24).
+  const several = new Set(alerts?.map((a) => a.characterId)).size > 1;
   const all: PlayersNotice[] = [
+    ...(alerts ?? []).map((a): PlayersNotice => ({ ref: { kind: 'trap', about: a.id }, kind: 'trap', title: ALERT_TITLE, did: alertWords(a, units, several ? names?.get(a.characterId) : '') })),
     ...(vote ? [{ ref: { kind: 'vote', about: vote.about }, kind: 'vote', title: vote.title } satisfies PlayersNotice] : []),
     ...told,
     ...(level ? [{ ref: { kind: 'level', about: level.about }, kind: 'level', title: level.title, open: level.open } satisfies PlayersNotice] : []),

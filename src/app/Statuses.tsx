@@ -47,6 +47,7 @@ import {
   mayAddStatus,
   mayChangeStatus,
   readCondition,
+  searchConditions,
   hideStatusPart,
   removeStatus,
   setStatusTime,
@@ -560,13 +561,10 @@ export function CharacterStatuses({
             if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
           }}
           onCustom={async (custom) => {
-            // Kept in the campaign's homebrew as a condition (offered next time), then given like one.
-            const data = customCondition(book.conditions, custom.name, custom.does, custom.stacks);
             const button = tappedButton();
-            const saved = await saveCustomStatus(db, user, character.campaignId, data);
-            if (!saved.ok) return sayFailed(blocked.explain, show, saved.message, button);
-            const condition = readCondition(saved.value, data);
-            if (!condition) return sayFailed(blocked.explain, show, "Couldn't keep that status. Try again.", button);
+            const kept = await keepCustomStatus(db, user, character.campaignId, book.conditions, custom);
+            if (!kept.ok) return sayFailed(blocked.explain, show, kept.message, button);
+            const { condition } = kept;
             const status: NewStatus = { name: condition.name, condition, timer: custom.timer, secret: custom.secret, note: custom.does.trim() || null, untilRest: custom.untilRest };
             if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
           }}
@@ -912,6 +910,15 @@ async function saveCustomStatus(db: Db, user: CurrentUser, campaignId: string, d
   return saved.ok ? { ok: true as const, value: saved.value } : { ok: false as const, message: saved.message };
 }
 
+/** Keeps a custom status in the campaign's homebrew as a condition (offered next time), and hands that condition back. */
+export async function keepCustomStatus(db: Db, user: CurrentUser, campaignId: string, conditions: readonly Condition[], custom: CustomStatus): Promise<{ ok: true; condition: Condition } | { ok: false; message: string }> {
+  const data = customCondition(conditions, custom.name, custom.does, custom.stacks);
+  const saved = await saveCustomStatus(db, user, campaignId, data);
+  if (!saved.ok) return saved;
+  const condition = readCondition(saved.value, data);
+  return condition ? { ok: true, condition } : { ok: false, message: "Couldn't keep that status. Try again." };
+}
+
 /** What the custom status's form gives: a name, what it does, Stacks, and how long. */
 export interface CustomStatus {
   name: string;
@@ -1049,19 +1056,25 @@ export function LengthAsk({
 export function AddStatusSheet({
   book,
   who,
+  noun = 'a status',
   casters,
   onClose,
   onAdd,
   onCustom,
+  onWords,
   loadLast,
 }: {
-  book: StatusBook;
+  book: Pick<StatusBook, 'offered' | 'units' | 'statuses'>;
   who: string;
+  /** What the sheet adds, as a screen reader hears it: a trap's "an effect". */
+  noun?: 'a status' | 'an effect';
   /** pp-17: the characters with a capped ability; a condition one of them caps asks "Whose?" first. */
   casters?: readonly Caster[] | undefined;
   onClose: () => void;
   onAdd: (status: NewStatus) => Promise<void> | void;
   onCustom: (custom: CustomStatus) => Promise<void> | void;
+  /** A trap's "+ Effect" (gms-5; 97-G79): typed words give one more row, the first, for the caught player's alert alone. */
+  onWords?: (words: string) => void;
   /** pp-16: the last figures given for a condition in the campaign, to fill the ask (Assumption 6); null for none. */
   loadLast: (conditionId: string) => Promise<LengthFigures | null>;
 }) {
@@ -1091,7 +1104,13 @@ export function AddStatusSheet({
   const [customName, setCustomName] = useState('');
   const [does, setDoes] = useState('');
   const [stacks, setStacks] = useState(false);
-  const rows = useMemo(() => conditionRows(book.offered, typed), [book.offered, typed]);
+  const rows = useMemo(() => {
+    const found = conditionRows(book.offered, typed);
+    if (found.length > 0 || !onWords) return found;
+    // Words for the alert name the condition they mean in passing ("Save vs poison"; 97-G79): any word finds it.
+    const any = typed.split(/\s+/).filter((word) => word.length > 3);
+    return conditionRows(book.offered.filter((c) => any.some((word) => searchConditions([c], word).length > 0)), '');
+  }, [book.offered, typed, onWords]);
   const timed = time.amount !== null;
 
   /** The length from the time row (a condition's default rounds first): a timer, until rest, or none. */
@@ -1309,7 +1328,8 @@ export function AddStatusSheet({
           aria-label="Find a status"
           placeholder="Find a status"
           value={typed}
-          maxLength={80}
+          // The alert's own words may be as long as the database takes.
+          maxLength={onWords ? 200 : 80}
           onChange={(e) => {
             setTyped(e.target.value);
             setProblem(null);
@@ -1333,6 +1353,19 @@ export function AddStatusSheet({
         {howLong}
         {errorLine}
         <ul className="add-status__list" aria-label="Statuses">
+          {onWords && typed.trim() && (
+            <li>
+              <button type="button" className="add-status__row" aria-label={`Write “${typed.trim()}” on the player’s alert`} onClick={() => onWords(typed.trim())}>
+                <span className="add-status__symbol add-status__symbol--plus" aria-hidden="true">
+                  <Icon name="plus" size={20} />
+                </span>
+                <span className="add-status__words">
+                  <span className="add-status__row-name">{typed.trim()}</span>
+                  <span className="add-status__effect">Only on the player’s alert.</span>
+                </span>
+              </button>
+            </li>
+          )}
           {rows.slice(0, 40).map((r) =>
             r.kind === 'condition' ? (
               conditionRow(r.condition)
@@ -1361,7 +1394,7 @@ export function AddStatusSheet({
   return (
     // A sheet from the foot on a phone, wherever it opens (97-H32); the wide card from 700 px.
     <SheetScope.Provider value>
-      <Dialog label={view.kind === 'custom' ? `A custom status for ${who}` : `Add a status to ${who}`} onClose={onClose} wide headRow={head}>
+      <Dialog label={view.kind === 'custom' ? `A custom status for ${who}` : `Add ${noun} to ${who}`} onClose={onClose} wide headRow={head}>
         {body}
       </Dialog>
     </SheetScope.Provider>
