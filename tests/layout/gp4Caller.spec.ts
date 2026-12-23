@@ -8,7 +8,7 @@
 //   2. A long caller name wraps inside the tile, whole, never cut.
 //   3. However the rows were stored (one to three a row, `&ranks=four`; one a row, `&ranks=single`), the order draws as
 //      the same one file on one line, inside the card, at 375 too.
-//   4. A tap on the Caller tile opens the party's circles under the row, across it; a pick changes the caller.
+//   4. Elect caller, from the Caller tile, opens the party's circles in a sheet (#1677); a pick changes the caller.
 //   5. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious
 //      accessibility problem; at 1180 × 820 (light and dark) and 375 px.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -104,17 +104,14 @@ for (const size of SIZES) {
         });
       }
 
-      // Purpose 4 (stories 30, 31): a tap on the Caller tile opens the circles under the row, across it; a pick changes
-      // the caller and closes them.
-      test('a tap opens the circles under the tile; a pick changes the caller', async ({ page }) => {
+      // Purpose 4 (stories 30, 31; 97-G5, 97-G6): the Caller tile, then Elect caller, opens the circles in a sheet; a pick
+      // changes the caller and closes it.
+      test('Elect caller opens the circles; a pick changes the caller',async ({ page }) => {
         await openPage(page);
         await callerTile(page).click();
-        const choose = page.getByRole('group', { name: 'Choose the caller' });
+        await page.getByRole('button', { name: 'Elect caller' }).click();
+        const choose = page.getByRole('dialog', { name: 'Elect caller' });
         await expect(choose).toBeVisible();
-        const [c, t] = [await box(choose), await box(callerTile(page))];
-        expect(c.y).toBeGreaterThan(t.y + t.height - 1);
-        expect(c.width).toBeGreaterThan(t.width - 1);
-        await choose.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await page.screenshot({ path: `test-results/layout-screens/gp4-caller-circles-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

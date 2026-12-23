@@ -80,7 +80,7 @@ Pictures are the mockups (`../mockups/december/png/`) or the built screen (`../b
 | Abilities and traits pinnable, shown in the right column's list, in the player's order | euf-2 to euf-5; pg28-1 to pg28-8 | `dec-player-end-user-feedback-2026-11-19.md`; `page-28-m4-pins-2026-11-20.md` |
 | A pinned spell stays At hand, as a block like the weapon's (page 28, frame M4g, approved); it leaves the list it came from | euf-6; pin-1 | same two files |
 | The light: the ring is the tap; not lit and burnt out sit in At hand; Refill and "Light another" when burnt out | lt-1 to lt-9; light-tap ⚑ 1 to 7 | `light-tap-2026-11-22.md`; `docs/plans/light-tap.md` (page 35 approved, page 37) |
-| Skill figures: "5+ on d6"; "2 in 6" read as the top faces | tfs-3; of-2 | `docs/plans/test-feedback-2026-11-19.md`; `p4-sitting-2026-11-20.md` |
+| Skill figures: "5+ on d6"; "2 in 6" read as the top faces (superseded 2026-12-22: the low faces, #1891) | tfs-3; of-2 | `docs/plans/test-feedback-2026-11-19.md`; `p4-sitting-2026-11-20.md` |
 | Movement: the unit, "Speed, 40 paces in a fight", "coins' weight", left-aligned | P1 fixes 5 and 6 (19 Nov) | dec-13, "The fixes to frame P1" |
 | Over the most: "Can't move" once, in the speed tile | 8a | `docs/plans/dec-14-player-audit-fixes.md` |
 | Slot bands: only the band that sets the speed | of-6 | `p4-sitting-2026-11-20.md` |

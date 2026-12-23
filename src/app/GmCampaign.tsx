@@ -37,6 +37,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { canShare, copyText, shareLink } from './clipboard.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CompaniesEditor } from './CompaniesEditor.tsx';
+import { GmNotesList } from './GmNotes.tsx';
 import { PackScreen } from './PackScreen.tsx';
 import { Portrait } from './Portrait.tsx';
 import { RemoveCharacter } from './RemoveCharacter.tsx';
@@ -45,7 +46,7 @@ import { RetireCampaign, RetiredBanner, RetiredRailMark } from './Retired.tsx';
 import { SettingRules } from './SettingRules.tsx';
 import { registry } from './services.ts';
 import { BelowTopRowProvider, TopRow } from './TopRow.tsx';
-import { CampaignMenuProvider, DrawerSections } from './shellMenu.tsx';
+import { CampaignMenuProvider, DrawerSections, type CampaignMenu } from './shellMenu.tsx';
 import './GmCampaign.css';
 import { LogSheet, useLogVersion } from './campaignLog.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
@@ -106,6 +107,30 @@ const SHORT = '(max-height: 500px)';
 
 // The GM's Campaign screen: Players and characters, Companies, the Party stash, Setting rules (character fields) and
 // the Log. More sections arrive later.
+/**
+ * The app menu inside a campaign, for the GM: the campaign's own items, then GM notes (scene-build SB6; #1677), whose
+ * list opens over whichever screen the menu was opened from.
+ */
+function GmMenu({ db, user, campaignId, gm, children, ...menu }: { db: Db; user: CurrentUser; campaignId: string; children: ReactNode } & CampaignMenu) {
+  const [notes, setNotes] = useState(false);
+  return (
+    <CampaignMenuProvider
+      {...menu}
+      gm={
+        <>
+          {gm}
+          <MenuItem icon="quill-ink" onClick={() => setNotes(true)}>
+            GM notes
+          </MenuItem>
+        </>
+      }
+    >
+      {children}
+      {notes && <GmNotesList db={db} user={user} campaignId={campaignId} onClose={() => setNotes(false)} />}
+    </CampaignMenuProvider>
+  );
+}
+
 export function GmCampaign({
   db,
   user,
@@ -394,7 +419,7 @@ export function GmCampaign({
   }, [atChange, changeAt]);
 
   // The GM's campaign items in every ⋯ inside the campaign (N17, ruled 2026-10-28): only what isn't a tab (ruled
-  // 2026-10-26): Parties (the drawer's word, mpd-5; the section is headed Parties too), then This device. Handouts (M5) joins it when it's built, if it isn't a tab. From a
+  // 2026-10-26): Parties (the drawer's word, mpd-5; the section is headed Parties too), GM notes (`GmMenu`, #1677), then This device. Handouts (M5) joins it when it's built, if it isn't a tab. From a
   // sub-screen (the stash, a pack, a sheet) Companies goes back to Players first.
   const campaignItems = withCompanies && (
     <MenuItem
@@ -437,7 +462,7 @@ export function GmCampaign({
 
   if (stashOpen) {
     return (
-      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
+      <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows}>
       <BelowTopRowProvider below={compactStrip}>
         <section className="gm gm--sub">
           <TopRow back="Players" onBack={() => setStashOpen(false)} />
@@ -445,14 +470,14 @@ export function GmCampaign({
           <PackScreen db={db} user={user} campaign={campaign} carrierId={null} onChanged={reload} />
         </section>
             </BelowTopRowProvider>
-    </CampaignMenuProvider>
+    </GmMenu>
     );
   }
 
   if (viewing) {
     // The GM's view as the player (tfg-1; page 32): the character's Player screen, the band under its top row.
     return (
-      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
+      <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows}>
         <CharacterView
           db={db}
           user={user}
@@ -478,7 +503,7 @@ export function GmCampaign({
             reload();
           }}
         />
-      </CampaignMenuProvider>
+      </GmMenu>
     );
   }
 
@@ -491,17 +516,17 @@ export function GmCampaign({
       reload();
     };
     return (
-      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
+      <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows}>
         <BelowTopRowProvider below={compactStrip}>
           <CharacterSheet key={editFor} db={db} user={user} characterId={editFor} backLabel="Players" onBack={back} onEdited={back} />
         </BelowTopRowProvider>
-      </CampaignMenuProvider>
+      </GmMenu>
     );
   }
 
   if (sheetFor) {
     return (
-      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
+      <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows}>
       <BelowTopRowProvider below={compactStrip}>
         <CharacterSheet
           db={db}
@@ -515,7 +540,7 @@ export function GmCampaign({
           }}
         />
             </BelowTopRowProvider>
-    </CampaignMenuProvider>
+    </GmMenu>
     );
   }
 
@@ -601,7 +626,7 @@ export function GmCampaign({
     <WaitingPopUps playersRead={playersCount.read} />
     <HeaderFoldAlerts fold={fold} />
     {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
-    <CampaignMenuProvider gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
+    <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
       <HeaderFoldProvider fold={fold}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
@@ -823,7 +848,7 @@ export function GmCampaign({
     </section>
           </BelowTopRowProvider>
       </HeaderFoldProvider>
-    </CampaignMenuProvider>
+    </GmMenu>
     </SceneWaitingProvider>
   );
 }

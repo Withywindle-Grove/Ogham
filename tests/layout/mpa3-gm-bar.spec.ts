@@ -85,7 +85,7 @@ for (const size of SIZES) {
         await expect(sections.getByRole('button', { name: 'Scene' })).toHaveAttribute('aria-current', 'page');
         expect(await drawer.locator('.nav-drawer__group').first().getAttribute('aria-label')).toBe('Sections');
         const gm = drawer.getByRole('region', { name: 'As the GM' });
-        await expect(gm.getByRole('button')).toHaveText(['Reference', 'Parties']);
+        await expect(gm.getByRole('button')).toHaveText(['Reference', 'Parties', 'GM notes']);
         await expect(drawer.getByRole('button', { name: /Compan/ })).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

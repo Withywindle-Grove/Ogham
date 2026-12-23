@@ -7,8 +7,8 @@
 //     show goes back and says why; the log's Undo closes it; two quick taps end as the last one; an eye of a table's row
 //     names the row by the pack's own count; a failed read says so and can be tried again; a danger box has no eye;
 //   * a box and the stat line in it are two buttons side by side, neither inside the other;
-//   * a box's tap: a danger box starts its encounter, a person's opens her sheet, an item's its entry, a rule's the Rules
-//     sheet, a hoard's its find sheet, and Move on is plain while a find sheet is open; what no pack has says so; reading
+//   * a box's tap: a danger box starts its encounter, a person's opens her sheet, an item's its entry, a rule's Region
+//     on its Rules tab, a hoard's its find sheet, and Move on is plain while a find sheet is open; what no pack has says so; reading
 //     between expeditions, a danger box says why it starts nothing;
 //   * a table's tap opens its rows (#1675; 97-G34), and a row's tap does one thing: starts the encounter it names, opens
 //     the table it leads to, or keeps the row as rolled by hand, with Undo.

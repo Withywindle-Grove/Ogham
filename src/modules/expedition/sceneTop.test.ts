@@ -123,6 +123,8 @@ describe('the facts (S4)', () => {
     expect(weatherFact({ kind: 'due', table: 'Marsh weather, spring' })).toMatchObject({ value: 'To roll', sub: 'Marsh weather, spring.', state: 'due' });
     expect(weatherFact({ kind: 'in', result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'Drizzle', sub: 'Wet.', state: 'quiet' });
     expect(weatherFact({ kind: 'none' })).toBeNull();
+    // A session's roll due over the day's weather (SB6; #1677) reads as due.
+    expect(weatherFact({ kind: 'in', again: true, result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'To roll', state: 'due' });
   });
 
   // Purpose: the light fact names the light that runs out first and its time; a group in the dark is "No light", dark and with the warning sign.

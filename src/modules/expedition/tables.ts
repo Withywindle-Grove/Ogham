@@ -34,6 +34,8 @@ export interface TableRow {
   link?: string | null;
   /** That table's id once resolved against the campaign's packs (rowLinks.ts); a same-pack `tableId` before then. */
   tableLink?: string | null;
+  /** A weather row's `tags` (07), the weather's effects by id; absent when it has none. */
+  tags?: string[];
   /** The links the row names that the campaign's packs don't have (rowLinks.ts), shown with the row's own words. */
   missing?: string[];
   /**
@@ -170,9 +172,10 @@ export function readRow(data: Record<string, unknown>): TableRow | null {
   const cells = said.map((c) => text(c) ?? '');
   const items = readItems(data.items);
   const result = text(data.result) ?? text(data.value);
+  const tags = Array.isArray(data.tags) ? data.tags.filter((t): t is string => typeof t === 'string') : [];
   if (!range && !key && !label) return null;
   if (result === null && results.length === 0 && !cells.some(Boolean) && items.length === 0) return null;
-  return { min: range?.min ?? null, max: range?.max ?? null, key, label, result, results, cells, items, count: text(data.count), note: text(data.note) ?? text(data.notes), statBlockId: text(data.statBlockId), statBlockRef: text(data.statBlockRef), link: text(data.tableRef) ?? text(data.tableId), tableLink: text(data.tableId), creatures: readCreatures(data.statBlockIds, text(data.count)), next: readNext(data.next) };
+  return { min: range?.min ?? null, max: range?.max ?? null, key, label, result, results, cells, items, count: text(data.count), note: text(data.note) ?? text(data.notes), statBlockId: text(data.statBlockId), statBlockRef: text(data.statBlockRef), link: text(data.tableRef) ?? text(data.tableId), tableLink: text(data.tableId), creatures: readCreatures(data.statBlockIds, text(data.count)), next: readNext(data.next), ...(tags.length > 0 ? { tags } : {}) };
 }
 
 /** A table entry's data, read leniently; null when it has no rows that can be read. */

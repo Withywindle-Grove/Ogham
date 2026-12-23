@@ -209,6 +209,8 @@ const NO_FIND = 'There is nothing to hand out here.';
 export const BOOK_UNREAD = 'Couldn’t read this place’s book text.';
 /** The Region tile's tap at a place added by hand, or at none. */
 export const NO_REGION = { title: 'Nothing about this region', why: 'Knowledge and Rules come with a place from a pack.' } as const;
+/** The Notes tile's tap where the group is at no place (#1677): notes are a place's. */
+const NO_PLACE_FOR_NOTES = { title: 'No place yet', why: 'Notes are kept with a place. Set one first.' } as const;
 /** The warning lines for a read of the pack that failed (#969): said so, never shown as "nothing". */
 export const LINES_UNREAD = 'Couldn’t load the places’ lines.';
 export const TABLES_UNREAD = 'Couldn’t load the tables.';
@@ -666,9 +668,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   );
 
   // The place read ahead (B2; LA3): its words as the party's place has them, every eye shut (a show belongs to a visit,
-  // and this place has none). A tap on an eye, on the check's switch, on an eye or the switch in the Rules sheet, or a
-  // send or a give in the Calls sheet explains in a pop-up (the driver's ruling "A", 2026-11-19, and the local review of
-  // #1044): nothing is written. The rules and the calls stay readable.
+  // and this place has none). A tap on an eye, or a send or a give in the Calls sheet, explains in a pop-up (the driver's
+  // ruling "A", 2026-11-19, and the local review of #1044): nothing is written. The rules and the calls stay readable;
+  // Region's own eyes: regionEyes.tsx.
   const aheadPart =
     reading &&
     (aheadNow === null ? (
@@ -715,7 +717,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // A Dungeon (DT6; frame 82-1). In the card under the head, Hidden here (#949), then the book's words, those read aloud
   // first (story 49; #1671). Under the card the turn (GmTurnTile, #946) with its distance and
-  // Familiar ground, no encounter check tile (pp93-1, gpp-2: the check is in Rules), and Player Actions (#948); both stay
+  // Familiar ground, no encounter check tile (pp93-1, gpp-2), and Player Actions (#948); both stay
   // the party's while reading ahead.
   const turn = inDungeon ? dungeon : null;
   const sceneMover = useSceneMover();
@@ -765,6 +767,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       campaignId={campaign.id}
       group={group}
       callerNow={callerNow}
+      notesOn={reading ? null : place}
+      onNoNotes={(tile) => {
+        const why = reading ? NOT_HERE : NO_PLACE_FOR_NOTES;
+        blocked.explain(why.title, why.why, tile);
+      }}
       dungeon={inTheDark}
       weather={strip?.weather ?? null}
       onWeather={() => sceneMover()?.weather()}
@@ -777,6 +784,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       db={db}
       user={user}
       campaignId={campaign.id}
+      party={callerNow.people}
       onRegion={(tile) => openRegion(tile)}
       accent={moveOnAccent}
       step={between ? null : (strip?.step ?? null)}

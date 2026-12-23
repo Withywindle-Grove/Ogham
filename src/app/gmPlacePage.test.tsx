@@ -416,9 +416,13 @@ describe('the GM’s place page', () => {
     await vi.waitFor(() => expect(shared()).toEqual([1]));
   });
 
-  // Purpose (#465; ruled A, 2026-12-03): after an Update renames the place's entry, Region opens the same knowledge.
-  it('at a place an Update renamed, Region opens the same knowledge', async () => {
+  // Purpose (#465; ruled A, 2026-12-03; hard rule 5): after an Update renames the place's entry, Region opens the same
+  // knowledge, a section shared before the rename reads as shared, and the GM's tap takes that same share back.
+  it('at a place an Update renamed, Region opens the same knowledge and takes back what was shared before', async () => {
+    const user = userEvent.setup();
     const { trip, row } = await at('harbour');
+    const shared = await world.db.rpc('set_knowledge_share' as never, { campaign, group_no: 1, pack: 'pack-reed', entry_id: HARBOUR.id, section_at: 0, share: true } as never);
+    expect((shared as { error: unknown }).error).toBeNull();
     const entry = world.tables.library_entries.find((e) => e.pack_entry_id === HARBOUR.id)!;
     Object.assign(entry, { pack_entry_id: 'the-harbour-now', data: { ...HARBOUR, id: 'the-harbour-now', replaces: [HARBOUR.id] } });
     forgetPackPlaces();
@@ -426,6 +430,10 @@ describe('the GM’s place page', () => {
     // Until the pack is read, a tap says so; then the sheet opens.
     const sheet = await openRegion();
     expect(within(sheet).getByText('Nobody crosses at slack water.')).toBeTruthy();
+    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the party: What everyone knows' });
+    expect(eye.getAttribute('aria-checked')).toBe('true');
+    await user.click(eye);
+    await waitFor(() => expect(world.tables.knowledge_shares.map((k) => [k.entry_id, k.shared])).toEqual([[HARBOUR.id, false]]));
   });
 
   // Purpose (frame 2b; pp93-1; #1669; #1671): a place typed by hand has no Knowledge, no Rules, no book's words and no
@@ -436,9 +444,10 @@ describe('the GM’s place page', () => {
     const { trip, row } = await at('typed');
     page(trip, row);
     expect(await screen.findByRole('heading', { name: 'Fenwick Hole', level: 2 })).toBeTruthy();
-    const onCard = within(screen.getByRole('region', { name: 'Where the party is' }));
-    expect(onCard.queryByRole('button', { name: 'Knowledge' })).toBeNull();
-    expect(onCard.queryByRole('button', { name: 'Rules' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Knowledge' })).toBeNull();
+    // The one button named Rules is the page's own tile (97-G67), under the card.
+    expect(screen.getAllByRole('button', { name: 'Rules' })).toHaveLength(1);
+    expect(within(screen.getByRole('region', { name: 'Where the party is' })).queryByRole('button', { name: 'Rules' })).toBeNull();
     expect(document.querySelector('.book-rows')).toBeNull();
     expect(screen.queryByText(NO_BOOK_TEXT)).toBeNull();
     expect(screen.queryByText(/From your adventure/)).toBeNull();
@@ -1152,16 +1161,24 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(world.tables.place_rule_switches).toEqual([]);
   });
 
-  // Purpose (#465): at a Location whose Area an Update renamed, Region still has the Area's knowledge; the Location may
-  // still name its Area by the old id.
-  it("reads a renamed Area's knowledge in Region", async () => {
+  // Purpose (#465; hard rule 5): at a Location whose Area an Update renamed, Region still has the Area's knowledge, a
+  // section shared before the rename reads as shared, and the GM's tap takes that same share back; the Location may still
+  // name its Area by the old id.
+  it("reads a renamed Area's knowledge in Region and takes back its section shared before the rename", async () => {
+    const user = userEvent.setup();
     const { trip, row } = await partyAt(ANCHORAGE);
+    const shared = await world.db.rpc('set_knowledge_share' as never, { campaign, group_no: 1, pack: 'pack-reed', entry_id: COVE.id, section_at: 0, share: true } as never);
+    expect((shared as { error: unknown }).error).toBeNull();
     const entry = world.tables.library_entries.find((e) => e.pack_entry_id === COVE.id)!;
     Object.assign(entry, { pack_entry_id: 'the-cove-now', data: { ...COVE, id: 'the-cove-now', replaces: [COVE.id] } });
     forgetPackPlaces();
     page(trip, row);
     const sheet = await openRegion();
     expect(within(sheet).getByText('The bar dries at low water.')).toBeTruthy();
+    const eye = await within(sheet).findByRole('switch', { name: 'Shown to the party: What the cove knows' });
+    expect(eye.getAttribute('aria-checked')).toBe('true');
+    await user.click(eye);
+    await waitFor(() => expect(world.tables.knowledge_shares.map((k) => [k.entry_id, k.shared])).toEqual([[COVE.id, false]]));
   });
 
   // Purpose (B2; 97-G68): while reading ahead, Region's Rules tab has the read place's rules, whole.

@@ -5,6 +5,7 @@
 //   * one tile glows at a time: Encounter for a check due, and not while the encounter's own card stands on the page;
 //   * a check due for one group of a split party is that group's, and a check with no group is everyone's;
 //   * the row holds the weather, or Light in a dungeon and where the setting has no weather;
+//   * the weather's tile glows and asks for the roll while it is due; Caller opens Elect caller and Notes (#1677);
 //   * Rules and Move on open their small tiles, one row at a time; with no step to take, Move on opens Travel at once;
 //   * Rules' three places (#1742; 97-G67): a hat that is a picture only, Region, and Adventure, which opens the reader.
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -36,6 +37,8 @@ const topProps = (over: Partial<GmTopTilesProps> = {}): GmTopTilesProps => ({
   campaignId: 'camp',
   group: 1,
   callerNow: noCaller,
+  notesOn: null,
+  onNoNotes: vi.fn(),
   dungeon: false,
   weather: FOG,
   onWeather: vi.fn(),
@@ -91,6 +94,42 @@ describe('the top row (#1669)', () => {
     expect(row({ dungeon: true }, DARK)).toEqual(['No caller', 'Light', 'Encounter']);
     expect(row({ weather: null }, DARK)).toEqual(['No caller', 'Light', 'Encounter']);
     expect(row({ weather: null }, null)).toEqual(['No caller', 'Encounter']);
+    // The light not read yet: still never the weather in a dungeon.
+    expect(row({ dungeon: true }, null)).toEqual(['No caller', 'Encounter']);
+  });
+
+  // Purpose (SB6; 97-G9): while the weather's roll is due its tile glows with the die and asks for it, and opens the sheet;
+  // once it is in the tile is quiet and shows the weather's name; in a dungeon a due roll does not show.
+  it('asks for the weather’s roll while it is due, glowing; not in a dungeon', async () => {
+    const due = { id: 'weather', label: 'Weather', value: 'To roll', state: 'due' } as Fact;
+    const onWeather = vi.fn();
+    const { rerender } = render(<GmTopTiles {...topProps({ weather: due, onWeather })} />);
+    expect(words('The party now')).toEqual(['No caller', 'Roll for weather', 'Encounter']);
+    expect(glowing()).toEqual(['Roll for weather']);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Roll for weather' }));
+    expect(onWeather).toHaveBeenCalledTimes(1);
+    rerender(<GmTopTiles {...topProps()} />);
+    expect(glowing()).toEqual([]);
+    rerender(<GmTopTiles {...topProps({ weather: due, dungeon: true })} />);
+    expect(words('The party now')).toEqual(['No caller', 'Encounter']);
+  });
+
+  // Purpose (SB6; 97-G5): the Caller tile opens two small tiles, and a second tap hides them; with no place to write on
+  // Notes stays tappable and says why.
+  it('opens Elect caller and Notes under Caller; Notes says why where there is no place', async () => {
+    const onNoNotes = vi.fn();
+    render(<GmTopTiles {...topProps({ onNoNotes })} />);
+    const user = userEvent.setup();
+    const tile = screen.getByRole('button', { name: 'Caller: No caller' });
+    expect(screen.queryByRole('group', { name: 'Caller' })).toBeNull();
+    await user.click(tile);
+    expect(tile.getAttribute('aria-expanded')).toBe('true');
+    expect(words('Caller')).toEqual(['Elect caller', 'Notes']);
+    await user.click(screen.getByRole('button', { name: 'Notes' }));
+    expect(onNoNotes).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(tile);
+    expect(screen.queryByRole('group', { name: 'Caller' })).toBeNull();
   });
 
   // Purpose: each tile does its own thing, and the Encounter tile gives itself for a refusal's pop-up to point at.
@@ -121,6 +160,7 @@ const bottomProps = (over: Partial<GmBottomTilesProps> = {}): GmBottomTilesProps
   db: createFakeDb().db,
   user: { id: 'gm', roles: {} } as CurrentUser,
   campaignId: 'camp',
+  party: [],
   onRegion: vi.fn(),
   accent: true,
   step: 'Next turn',
