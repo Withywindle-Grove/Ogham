@@ -129,7 +129,9 @@ export const scenarios: Scenario[] = [
         ...(p.mark ? { exploration: p.mark } : {}),
         ...(p.mode ? { mode: p.mode } : {}),
       });
-      const f = await atTheFen(ctx, WAY_CASES.flatMap(({ chain }, c) => chain.map(entry(c, chain))));
+      // A place whose list of old ids holds an empty one is nobody's parent: a place that sits in none stays so (#1957).
+      const stray: Row = { id: 'stray', name: 'The Stray Stone', type: 'location', exploration: 'waterborne', replaces: [''] };
+      const f = await atTheFen(ctx, [stray, ...WAY_CASES.flatMap(({ chain }, c) => chain.map(entry(c, chain)))]);
       for (const [c, { what, chain, way }] of WAY_CASES.entries()) {
         for (const [i, { choice }] of chain.entries()) {
           const place = i === 0 || choice ? await f.place(id(c, i)) : null;

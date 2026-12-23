@@ -92,8 +92,9 @@ grant execute on function public.put_away_scene_suggestion(uuid) to authenticate
 -- 3. The places a place sits in, by the whole entry ------------------------------------------------------------------------
 
 -- private.place_chain (20261202180000_supplement_315c_renamed_places.sql), with each `parentId` read from the whole entry,
--- the part a pack keeps for the GM too, and trimmed. NEVER for what a player is sent of the places themselves: those
--- reads keep private.place_chain, which follows only the links a player may know of.
+-- the part a pack keeps for the GM too, and trimmed; an empty one is no parent, even where a place lists an empty old id.
+-- NEVER for what a player is sent of the places themselves: those reads keep private.place_chain, which follows only the
+-- links a player may know of.
 create function private.place_chain_whole(pack uuid, entry_id text)
 returns table (depth integer, entry public.library_entries)
 language sql stable security definer set search_path = '' as $$
@@ -104,7 +105,7 @@ language sql stable security definer set search_path = '' as $$
     cross join lateral (
       select (up.e).data || coalesce((select s.data from public.library_entry_secrets s where s.id = (up.e).id), '{}'::jsonb) as data
     ) whole
-    cross join lateral private.location_now(pack, private.stock_trim(whole.data ->> 'parentId')) p
+    cross join lateral private.location_now(pack, nullif(private.stock_trim(whole.data ->> 'parentId'), '')) p
     where up.depth < 11
   )
   select up.depth, up.e from up;
