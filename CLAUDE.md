@@ -155,3 +155,4 @@ One line each, added when a review flags the same mistake twice (`REVIEW.md`, Fe
 - A heading's colour is checked by its computed colour against the frame's, not by its class: `bookHeading` gives the book's label red, and the accent comes only from a scoped rule (flagged twice: #1060, 85-D2's heading).
 - Each fix round's status, a Home One round's included, goes into the spec pull request's text in the same step as its merge into the integration branch (flagged twice: PR 1060).
 - A GM's read that decides what players are sent reads entries with `hidden: true`: without it a mark the pack keeps for the GM reads as missing, and a secret way as an open one (flagged twice: #1785).
+- A new pack field goes into the skill's role file, the list in `roles/reviewer.md` and the list in `SKILL.md` together (flagged twice: #1795, #1943).

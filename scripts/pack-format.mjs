@@ -30,6 +30,7 @@
 //
 // Also the level-up loop's shapes (spec level-up-loop, LU1): XP sources, magical treasure, shares, the excess, level
 // gates (levelUp.when mapped), a person's mentor, an ability's byLevel and a row's hpGain, in pack-level-up.mjs.
+import { recoverMinutesOf } from '../src/modules/characters/magicTabView.ts';
 import { ruledFieldNotes } from './pack-ruled-fields.mjs';
 import { encounterCounts, encounterNotes } from './pack-encounters.mjs';
 import { monsterOverlayNotes } from './pack-monster-overlay.mjs';
@@ -314,6 +315,10 @@ function classNotes(file) {
       }
       if (part === 'classes' && isObject(entry.spellcasting) && entry.spellcasting.recover !== undefined && !RECOVER.includes(entry.spellcasting.recover)) {
         notes.push(`${where}: spellcasting.recover "${entry.spellcasting.recover}" isn't one of ${list(RECOVER)}.`);
+      }
+      // The minutes a caster needs after the night's sleep (G-318, #1795), as the app's reader takes them.
+      if (part === 'classes' && isObject(entry.spellcasting) && entry.spellcasting.recoverMinutes !== undefined && recoverMinutesOf(entry) === null) {
+        notes.push(`${where}: spellcasting.recoverMinutes should be a whole number of minutes, 1 or more; it is read as no time.`);
       }
       // What casting needs (sitting B, B3; loop 9a, RC-7): the pack's words, read by the spell's sheet's "To cast" Notice.
       if (part === 'classes' && isObject(entry.spellcasting) && entry.spellcasting.castingNeeds !== undefined && !isText(entry.spellcasting.castingNeeds)) {
