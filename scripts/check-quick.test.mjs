@@ -180,7 +180,7 @@ afterEach(() => root && rmSync(root, { recursive: true, force: true }));
  * A throwaway repository where src/a.ts is changed (a test imports it, and so does a database test), and a fake npx
  * that logs each call to npx.log; with SLOW set, its `vitest related` writes progress (5 files, 1 done) and hangs.
  */
-function runQuickCheck(extraEnv = {}, setup = () => {}) {
+function runQuickCheck(extraEnv = {}, setup = () => {}, args = []) {
   root = mkdtempSync(join(tmpdir(), 'check-quick-'));
   const repo = join(root, 'repo');
   const bin = join(root, 'bin');
@@ -215,7 +215,7 @@ function runQuickCheck(extraEnv = {}, setup = () => {}) {
     ].join('\n'),
   );
   chmodSync(join(bin, 'npx'), 0o755);
-  const result = spawnSync('node', [script], {
+  const result = spawnSync('node', [script, ...args], {
     cwd: repo,
     encoding: 'utf8',
     env: { ...env, PATH: `${bin}:${env.PATH}`, NPX_LOG: join(root, 'npx.log'), OGHAM_QUICK_BASE: 'HEAD', ...extraEnv },
@@ -242,6 +242,45 @@ describe.skipIf(process.platform === 'win32')('the quick check, run end to end',
     expect(related).toBeGreaterThan(direct);
     expect(calls[related]).toContain('--exclude **/src/c.test.ts');
   });
+
+  // Purpose: in a merge being made, --merge gives lint and the unit tests only the files the merge brings, while the
+  // list of database tests and the frame marks still read the branch's own earlier work; without it all read both.
+  it('narrows lint and the unit tests alone to what a merge brings', () => {
+    const merging = (page) => (repo, git) => {
+      git('tag', 'start');
+      git('checkout', '-q', '-b', 'side');
+      git('commit', '-qam', 'a lantern');
+      git('checkout', '-q', '-b', 'ticket', 'start');
+      writeFileSync(join(repo, 'src', 'own.ts'), 'export const own = 1;\n');
+      writeFileSync(join(repo, 'src', 'own.test.ts'), "import { own } from './own';\n");
+      writeFileSync(join(repo, 'supabase', 'tests', 'own.test.ts'), "import { own } from '../../src/own';\n");
+      mkdirSync(join(repo, 'docs', 'design', 'mockups'), { recursive: true });
+      writeFileSync(join(repo, 'docs', 'design', 'mockups', 'bog.html'), page);
+      git('add', '.');
+      git('commit', '-qm', 'own work');
+      git('merge', '-q', '--no-ff', '--no-commit', 'side');
+    };
+    const marked = '<div data-frame="1-A"></div>\n';
+    const env = { OGHAM_QUICK_BASE: 'start' };
+    const read = ({ calls }) => calls.filter((call) => /^(eslint|vitest)/.test(call)).join('\n');
+
+    const narrow = runQuickCheck(env, merging(marked), ['--merge']);
+    expect(narrow.result.status).toBe(0);
+    expect(read(narrow)).toContain('src/a.ts');
+    expect(read(narrow)).toContain('src/c.test.ts');
+    expect(read(narrow)).not.toContain('own');
+    expect(narrow.stdout).toContain('supabase/tests/own.test.ts');
+    rmSync(root, { recursive: true, force: true });
+
+    const wide = runQuickCheck(env, merging(marked));
+    expect(read(wide)).toContain('src/own.ts');
+    expect(read(wide)).toContain('src/own.test.ts');
+    rmSync(root, { recursive: true, force: true });
+
+    const unmarked = runQuickCheck(env, merging('<div></div>\n'), ['--merge']);
+    expect(unmarked.result.status).toBe(1);
+    expect(unmarked.last).toMatch(/^check:quick: FAILED at the mockup frame marks/);
+  }, 60_000);
 
   // A new migration older than one already on a remote branch stops the quick check after the type check.
   it('fails at the migration stamp order', () => {
