@@ -1,5 +1,6 @@
 // Ticket #1609 (hardening study S10): the database refuses a pack over a limit, on import and on every save over a stored
-// pack: 25 MB the whole pack, 20,000 entries, 256 KB one entry (Francis, 22 Dec 2026). Sizes are the database's own
+// pack: 25 MB the whole pack, 20,000 entries, 256 KB one entry (Francis, 22 Dec 2026), a rules set apart, which only the
+// whole pack's limit holds (23 Dec 2026). Sizes are the database's own
 // (pg_column_size), so each test pads an entry's notes to land on a limit exactly; the padding is one letter repeated, so
 // a size taken after compression would pass far over the limit. CI's local database, or the TEST project; invented
 // content. Each test's purpose is its first comment line.
@@ -91,6 +92,26 @@ describe('one entry’s limit (#1609)', () => {
     expect(await packsNamed(name)).toEqual([]);
   }, 60_000);
 
+  it('takes a rules set of 900 KB with its reference panels inside it, on an import and on an Update', async () => {
+    // Purpose: a rules set holds the pack's reference panels (07 `gmReference`), so an entry's limit is not asked of it;
+    // an item of that size beside it is refused, and so is one an Undo writes back as kept.
+    const panels = (word: string) => Array.from({ length: 30 }, (_, n) => ({ id: `panel-${n}`, title: `Panel ${n}`, entries: [{ heading: 'Reeds', text: word.repeat((30 * 1024) / word.length) }] }));
+    const rules = (word: string): Entry => ({ ...reed(0, '', 'rulesSet'), data: { ...reed(0).data, gmReference: panels(word) } as Entry['data'] });
+    // Its text is measured here: it is too long to hand to the command `sizeOf` runs.
+    expect(JSON.stringify(rules('x')).length).toBeGreaterThan(900 * 1024);
+    const meta: Meta = { name: 'Reeds with panels', version: '1' };
+    const id = must(await save(meta, [rules('x'), reed(1)])) as string;
+    must(await save({ ...meta, version: '2' }, [rules('y'), reed(1)], id));
+    const row = must(await world.admin.from('library_entries').select('data').eq('pack_id', id).eq('kind', 'rulesSet').single()) as { data: unknown };
+    expect(JSON.stringify(row.data)).toContain('yyyy');
+    expect(JSON.stringify(row.data)).not.toContain('xxxx');
+
+    const large = padded(2, 900 * 1024);
+    expect((await save({ ...meta, version: '3' }, [rules('y'), large], id)).error).toMatchObject({ code: TOO_LARGE, message: expect.stringContaining('256 KB') });
+    const kept = { ...meta, version: '3', restore_kept: [{ kind: 'item', pack_entry_id: large.pack_entry_id }] };
+    expect((await save(kept, [rules('y'), large], id)).error).toMatchObject({ code: TOO_LARGE, message: expect.stringContaining('256 KB') });
+  }, 60_000);
+
   it('gives the person importing the app’s own words for a save that failed', async () => {
     // Purpose: the refusal reaches the screen by the path every failed import takes, never as the database's words.
     const user = await loadCurrentUser(world.gm.db as unknown as Db);
@@ -163,6 +184,19 @@ describe('the whole pack’s limit (#1609)', () => {
     const done = await save({ name, version: '1.' }, entries);
     expect(done.error?.code).toBe(TOO_LARGE);
     expect(await packsNamed(name)).toEqual([]);
+  }, 120_000);
+
+  it('counts a rules set in the 25 MB', async () => {
+    // Purpose: with no limit of its own, a rules set is still held by the pack's: one byte over is refused.
+    const rulesOf = (bytes: number): Entry => ({ ...padded(0, bytes), kind: 'rulesSet' });
+    const rulesRest = sizeOf(rulesOf(5_000 + entryRest)) - 5_000 - entryRest;
+    const meta: Meta = { name: 'One great rules set', version: '1' };
+    const room = MAX_PACK - sizeOf(meta) - rulesRest;
+    const over = await save(meta, [rulesOf(room + 1)]);
+    expect(over.error).toMatchObject({ code: TOO_LARGE, message: expect.stringContaining('25 MB') });
+    expect(await packsNamed(meta.name)).toEqual([]);
+    must(await save(meta, [rulesOf(room)]));
+    expect(await packsNamed(meta.name)).toHaveLength(1);
   }, 120_000);
 
   it('refuses an Update over the limit and leaves the stored pack as it was', async () => {

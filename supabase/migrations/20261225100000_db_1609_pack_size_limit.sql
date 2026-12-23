@@ -4,7 +4,9 @@
 --
 -- What it changes, plainly.
 --   public.import_pack: three limits (Francis, 22 Dec 2026), asked on a new import and on every save over a stored pack:
---   the whole pack at most 25 MB, at most 20,000 entries, one entry at most 256 KB. Over any of them: code GR413, and
+--   the whole pack at most 25 MB, at most 20,000 entries, one entry at most 256 KB. An entry of kind `rulesSet` has no
+--   limit of its own (23 Dec 2026): a pack may write all its reference panels inside it (07 `gmReference`), and the
+--   largest real one is 1,027 KB. It counts in the 25 MB as every entry does. Over any of the limits: code GR413, and
 --   nothing is saved. Sizes are of the data as the database holds it, before any compression (pg_column_size of the
 --   call's own values); 1 MB is 1,048,576 bytes, as in the picture buckets' limits.
 --   What a save adds of its own is not the file's, so it is held to the same limits apart: the entries an Update's Undo
@@ -43,10 +45,11 @@ begin
          count(*) filter (where e.kept) as kept_entries,
          coalesce(sum(e.bytes) filter (where not e.kept), 0) as file_bytes,
          coalesce(sum(e.bytes) filter (where e.kept), 0) as kept_bytes,
-         max(e.bytes) as largest
+         -- A rules set holds the pack's reference panels, so only the whole pack's limit is asked of it.
+         max(e.bytes) filter (where e.kind is distinct from 'rulesSet') as largest
     into size
   from (
-    select pg_column_size(n) as bytes,
+    select n ->> 'kind' as kind, pg_column_size(n) as bytes,
       exists (
         select 1 from jsonb_array_elements(restore_kept) k
         where k ->> 'kind' = n ->> 'kind' and k ->> 'pack_entry_id' = n ->> 'pack_entry_id'

@@ -26,6 +26,13 @@ describe('the stand-in and a pack over a limit (#1609)', () => {
     expect((await save({}, [reed(1), reed(2, 'x'.repeat(MAX_ENTRY_BYTES - 1000))])).error).toBeNull();
   });
 
+  // Purpose: a rules set holds the pack's reference panels, so only the whole pack's limit is asked of it.
+  it('takes a rules set over 256 KB, and counts it in the 25 MB', async () => {
+    expect((await save({}, [reed(1), reed(2, 'x'.repeat(900 * 1024), 'rulesSet')])).error).toBeNull();
+    expect((await save({}, [reed(1), reed(2, 'x'.repeat(900 * 1024))])).error?.message).toContain('256 KB');
+    expect((await save({}, [reed(2, 'x'.repeat(MAX_PACK_BYTES), 'rulesSet')])).error?.message).toContain('25 MB');
+  });
+
   // Purpose: too many small entries are refused by their number; the limit itself is let past (the first entry's unknown
   // kind stops the call after the limits, so no 20,000 rows are written).
   it('refuses 20,001 entries and lets 20,000 past the limit', async () => {

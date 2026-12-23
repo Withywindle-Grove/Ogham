@@ -69,10 +69,11 @@ begin
          count(*) filter (where e.kept) as kept_entries,
          coalesce(sum(e.bytes) filter (where not e.kept), 0) as file_bytes,
          coalesce(sum(e.bytes) filter (where e.kept), 0) as kept_bytes,
-         max(e.bytes) as largest
+         -- A rules set holds the pack's reference panels, so only the whole pack's limit is asked of it.
+         max(e.bytes) filter (where e.kind is distinct from 'rulesSet') as largest
     into size
   from (
-    select pg_column_size(n) as bytes,
+    select n ->> 'kind' as kind, pg_column_size(n) as bytes,
       coalesce(restored_keys ? ((n ->> 'kind') || '/' || (n ->> 'pack_entry_id')), false) as kept
     from jsonb_array_elements(entries) n
   ) e;

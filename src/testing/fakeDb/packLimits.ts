@@ -6,6 +6,7 @@ type Row = Record<string, unknown>;
 
 export const MAX_PACK_BYTES = 25 * 1024 * 1024;
 export const MAX_PACK_ENTRIES = 20_000;
+/** One entry's limit; a rules set, which holds the pack's reference panels, has none of its own. */
 export const MAX_ENTRY_BYTES = 256 * 1024;
 /** What the app adds to `meta` for a save over a stored pack: no part of the file. */
 const SAVE_KEYS = ['keep', 'restore_kept', 'places', 'undo_places_of'];
@@ -22,10 +23,11 @@ export function packTooLarge(meta: Row, entries: Row[], replacing: boolean): { m
   const refused = (message: string) => ({ message, code: 'GR413' });
   const keyOf = (entry: Row) => `${String(entry.kind)}/${String(entry.pack_entry_id)}`;
   const restored = new Set((replacing && Array.isArray(meta.restore_kept) ? (meta.restore_kept as Row[]) : []).map(keyOf));
-  const file = entries.filter((entry) => !restored.has(keyOf(entry))).map(bytesOf);
-  const kept = entries.filter((entry) => restored.has(keyOf(entry))).map(bytesOf);
+  const sized = entries.map((entry) => ({ kind: entry.kind, kept: restored.has(keyOf(entry)), bytes: bytesOf(entry) }));
+  const file = sized.filter((entry) => !entry.kept).map((entry) => entry.bytes);
+  const kept = sized.filter((entry) => entry.kept).map((entry) => entry.bytes);
   if (file.length > MAX_PACK_ENTRIES || kept.length > MAX_PACK_ENTRIES) return refused('A pack can hold at most 20,000 entries.');
-  if ([...file, ...kept].some((size) => size > MAX_ENTRY_BYTES)) return refused('One entry of a pack can be at most 256 KB.');
+  if (sized.some((entry) => entry.kind !== 'rulesSet' && entry.bytes > MAX_ENTRY_BYTES)) return refused('One entry of a pack can be at most 256 KB.');
   const fileMeta = bytesOf(Object.fromEntries(Object.entries(meta).filter(([key]) => !SAVE_KEYS.includes(key))));
   if (total(file) + fileMeta > MAX_PACK_BYTES || total(kept) + bytesOf(meta) - fileMeta > MAX_PACK_BYTES) return refused('A pack can be at most 25 MB.');
   return null;
