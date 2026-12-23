@@ -1,0 +1,134 @@
+/* The table's timer (scene-build SB15, SB19; #1686; page 97, 97-P24, 97-P29, 97-Q11). Tokens only; the runes' own
+   strokes are in the drawing's units, not the page's. */
+.timer-figure {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+.timer-figure__clock {
+  font-size: var(--text-30);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.timer-figure--paused {
+  color: var(--muted);
+}
+
+.runes {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  overflow: visible;
+}
+
+.rune path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Lit, then out: its line goes from the accent to the muted colour, while its glow brightens and fades to nothing. */
+.rune__line {
+  stroke: var(--accent);
+  stroke-width: 3.2;
+  transition:
+    stroke var(--rune-out) ease-out,
+    stroke-width var(--rune-out) ease-out,
+    opacity var(--rune-out) ease-out;
+}
+
+.rune--out .rune__line {
+  stroke: var(--muted);
+  stroke-width: 2.4;
+  opacity: 0.42;
+}
+
+.rune__glow {
+  stroke: var(--rune-glow);
+  stroke-width: 7;
+  opacity: 0.38;
+  filter: blur(3.5px);
+}
+
+.rune--now .rune__glow {
+  stroke-width: 9;
+  opacity: 0.8;
+  animation: rune-breathe var(--glow-breathe) ease-in-out infinite;
+}
+
+.rune--out .rune__glow {
+  opacity: 0;
+}
+
+.rune--going .rune__glow {
+  animation: rune-goes-out var(--rune-out) ease-out;
+}
+
+.rune-dots {
+  fill: var(--muted);
+  opacity: 0.42;
+  transition:
+    fill var(--rune-out) ease-out,
+    opacity var(--rune-out) ease-out;
+}
+
+.rune-dots--lit {
+  fill: var(--accent);
+  opacity: 1;
+}
+
+@keyframes rune-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes rune-goes-out {
+  0% {
+    opacity: 0.8;
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .timer-figure {
+    font-size: var(--text-16);
+  }
+
+  .timer-figure__clock {
+    font-size: var(--text-20);
+  }
+}
+
+/* Reduced motion: the glow stands still, and a rune goes out at once. */
+@media (prefers-reduced-motion: reduce) {
+  .rune .rune__glow {
+    animation: none;
+  }
+
+  .rune__line,
+  .rune-dots {
+    transition: none;
+  }
+}
+
+:root[data-motion='reduced'] .rune .rune__glow {
+  animation: none;
+}
+
+:root[data-motion='reduced'] :is(.rune__line, .rune-dots) {
+  transition: none;
+}

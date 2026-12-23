@@ -155,9 +155,9 @@ describe("the players' Scene on the party's page (SB14)", () => {
     expect(within(time).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Encounter check: Every 2 turns.']);
   });
 
-  // Purpose (97-P1, 97-P5): the caller's whole name is on the tile; a player's tap opens Notes under the row, never the
-  // choice of a caller, which is the GM's, and a second tap folds it away.
-  it('names the caller, and a player’s tap opens Notes, never the choice of a caller', async () => {
+  // Purpose (97-P1, 97-P5): the caller's whole name is on the tile; a player's tap opens Vote and Notes under the row,
+  // never the choice of a caller, which is the GM's, and a second tap folds them away.
+  it('names the caller, and a player’s tap opens Vote and Notes, never the choice of a caller', async () => {
     const t = await table();
     const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
     const campaign = world.tables.campaigns.find((c) => c.id === t.campaign)!;
@@ -165,7 +165,7 @@ describe("the players' Scene on the party's page (SB14)", () => {
     open(t, 'sam');
     const caller = await screen.findByRole('button', { name: 'Caller: Wren', expanded: false });
     await userEvent.click(caller);
-    expect(within(screen.getByRole('group', { name: 'Caller' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Notes']);
+    expect(within(screen.getByRole('group', { name: 'Caller' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Vote', 'Notes']);
     expect(screen.queryByRole('group', { name: 'Choose the caller' })).toBeNull();
     await userEvent.click(caller);
     expect(screen.queryByRole('button', { name: 'Notes' })).toBeNull();

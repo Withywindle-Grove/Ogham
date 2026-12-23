@@ -3788,6 +3788,10 @@ if ((placePageFlag === 'spots' || placePageFlag === 'spot') && new URLSearchPara
   };
 }
 
+// &vote=open|long|mine|over|paused|result (#1686; layoutPlayersVote.ts).
+const voteFlag = new URLSearchParams(window.location.search).get('vote');
+if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(world, { campaign, sams: wren, flag: voteFlag });
+
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
 if (as && people[as]) world.signInAs(people[as]);

@@ -23,7 +23,10 @@ const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').repl
 describe('no disabled buttons anywhere', () => {
   // The controls whose unavailable look Francis approved (hr10-1): `aria-disabled` there, never `disabled`, each with its
   // own test that a tap says why. A new one needs its approved frame.
-  const LOOKS_UNAVAILABLE = ['/src/app/MarchingOrderList.tsx']; // 97-P4, 2026-12-21: the first row's up, the last row's down.
+  const LOOKS_UNAVAILABLE = [
+    '/src/app/MarchingOrderList.tsx', // 97-P4, 2026-12-21: the first row's up, the last row's down.
+    '/src/app/PlayersVoteTile.tsx', // 97-P28, 2026-12-21: the caller's Nay and Abstain (playersVoteScene.test.tsx).
+  ];
 
   // Purpose (hard rule 10): `disabled` is on no control, and `aria-disabled` only where an approved frame draws the look.
   it('no control in the app is given `disabled`, nor `aria-disabled` without an approved look, and no style greys out a disabled one', () => {

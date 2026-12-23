@@ -8,14 +8,16 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { noticesWords } from './player/PlayerNotices.tsx';
+import { PlayersVoteContext } from './playersVote.ts';
+import { PlayersVoteTile } from './PlayersVoteTile.tsx';
 import { PlayersNoticesContext, type PlayersNotice, type PlayersNoticesView, type ToldWords } from './playersNotices.ts';
 import '../ui/RaisedTile.css';
 import './PlayersNotices.css';
 
-const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown' } as const;
+const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote: 'vote' } as const;
 
-/** A notice's mark, in its colour: a call's or a rumour's in the accent, a level's crown in the light's gold. */
-function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
+/** A notice's mark, in its colour: a call's, a rumour's or a vote's in the accent, a level's crown in the light's gold. */
+export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   return (
     <span className={`notice-mark${kind === 'level' ? ' notice-mark--level' : ''}`} aria-hidden="true">
       <Icon name={MARK[kind]} size={32} />
@@ -42,18 +44,28 @@ const Origin = ({ told }: { told: ToldWords }) => (told.origin ? <p className="n
 
 /**
  * One tile (97-P1). A hook or a rumour: its heading, its words, where it was given, "Got it". A level: its one line,
- * whose tap opens its pop-up, and ✕. Got it and ✕ do the same: they put the tile away.
+ * whose tap opens its pop-up, and ✕. A vote's result (97-P8): its one line, which opens nothing, and ✕. Got it and ✕
+ * do the same: they put the tile away.
  */
 export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPutAway: () => void }) {
   // The accent's edge and the glow are the raised tile's own.
   const look = 'notice-tile raised-tile--glowing';
-  if (notice.kind === 'level') {
+  if (notice.kind === 'level' || notice.kind === 'vote') {
+    const line = (
+      <>
+        <Mark kind={notice.kind} />
+        <span className="notice-tile__title">{notice.title}</span>
+      </>
+    );
     return (
       <div className={`${look} notice-tile--line`} role="group" aria-label={notice.title}>
-        <button type="button" className="notice-tile__open" onClick={notice.open}>
-          <Mark kind="level" />
-          <span className="notice-tile__title">{notice.title}</span>
-        </button>
+        {notice.kind === 'level' ? (
+          <button type="button" className="notice-tile__open" onClick={notice.open}>
+            {line}
+          </button>
+        ) : (
+          <span className="notice-tile__open notice-tile__open--still">{line}</span>
+        )}
         <button type="button" className="close-button notice-tile__away" aria-label={`Put away: ${notice.title}`} onClick={onPutAway}>
           <span aria-hidden="true">✕</span>
         </button>
@@ -79,8 +91,8 @@ export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPut
 }
 
 /**
- * The tiles, where the players' page puts them; nothing outside `PlayersNoticesContext`. The box stays in the page with
- * no tile in it, without room, so a notice that arrives is announced. When a tile goes, focus moves to the next one's
+ * The tiles, an open vote's first (97-P24), where the players' page puts them; nothing outside `PlayersNoticesContext`. The box stays in the page with
+ * no tile in it, without room, so a notice that arrives is announced. When a tile goes with the focus, it moves to the next one's
  * button, else to the bar's Notices, which now holds it.
  */
 export function PlayersNotices() {
@@ -88,6 +100,7 @@ export function PlayersNotices() {
   const box = useRef<HTMLDivElement>(null);
   const left = useRef(false);
   const count = view?.open.length ?? 0;
+  const vote = useContext(PlayersVoteContext)?.vote?.held.id;
   useLayoutEffect(() => {
     if (!left.current) return;
     left.current = false;
@@ -95,10 +108,15 @@ export function PlayersNotices() {
     if (at && at !== document.body) return;
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
-  }, [count]);
+  }, [count, vote]);
   if (!view) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
+      <PlayersVoteTile
+        onGone={() => {
+          left.current = true;
+        }}
+      />
       {view.open.map((notice) => (
         <NoticeTile
           key={noticeKey(notice.ref)}
@@ -142,14 +160,17 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { vie
               key={noticeKey(notice.ref)}
               icon={<Mark kind={notice.kind} />}
               title={notice.title}
-              {...(notice.kind !== 'level' && notice.told.origin ? { sub: notice.told.origin } : {})}
+              {...('told' in notice && notice.told.origin ? { sub: notice.told.origin } : {})}
               chevron={false}
-              onOpen={() => {
-                if (notice.kind === 'level') {
-                  close();
-                  notice.open();
-                } else setAt(notice);
-              }}
+              // A vote's result is all in its row: it opens nothing.
+              {...(notice.kind !== 'vote' && {
+                onOpen: () => {
+                  if (notice.kind === 'level') {
+                    close();
+                    notice.open();
+                  } else setAt(notice);
+                },
+              })}
             />
           ))}
           {others > 0 && (

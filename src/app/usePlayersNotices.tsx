@@ -10,7 +10,7 @@ import { loadPlayerCalls } from '../modules/library/callCards.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useNoticesVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
-import { noticesOf, theirs, type LevelTile, type PlayersCalls, type PlayersNotice, type PlayersNoticesView } from './playersNotices.ts';
+import { noticesOf, theirs, type LevelTile, type PlayersCalls, type PlayersNotice, type PlayersNoticesView, type VoteTold } from './playersNotices.ts';
 import { registry } from './services.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 
@@ -27,6 +27,7 @@ export function usePlayersNotices({
   playerId,
   active,
   stored,
+  vote,
   level,
   units,
 }: {
@@ -37,6 +38,7 @@ export function usePlayersNotices({
   playerId: string;
   active: boolean;
   stored: PlayersCalls | null | undefined;
+  vote: VoteTold | null;
   level: LevelTile | null;
   units: TimeUnits;
 }): PlayersNoticesView {
@@ -65,7 +67,7 @@ export function usePlayersNotices({
   const [tapped, setTapped] = useState<ReadonlyMap<string, boolean>>(new Map());
   const taps = useRef({ begun: 0, waiting: 0 });
   const [again, setAgain] = useState(0);
-  const wanted = active && (sendIds !== '' || level !== null);
+  const wanted = active && (sendIds !== '' || level !== null || vote !== null);
   useEffect(() => {
     if (!wanted) return;
     let current = true;
@@ -85,8 +87,8 @@ export function usePlayersNotices({
   const own = read?.whose === whose ? read : null;
   // Before the first read is in, nothing is drawn: a notice put away on another device never shows for a moment.
   const { open, closed } = useMemo(
-    () => (own ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, level, units, tapped }) : { open: [], closed: [] }),
-    [own, calls, playerId, level, units, tapped],
+    () => (own ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, vote, level, units, tapped }) : { open: [], closed: [] }),
+    [own, calls, playerId, vote, level, units, tapped],
   );
 
   /** Shows `away` at once, sends it, and puts the notice back where it was if it was refused or got no answer. */

@@ -37,6 +37,7 @@ export const PLAYER_URGENT_WORDS = {
   rest: 'Rest',
   restDue: 'Rest due now',
   answerRest: 'Answer',
+  vote: 'Vote',
 } as const;
 
 /** One urgent item: its source line, its words, an optional line under them, and its action. */
@@ -173,12 +174,26 @@ function LightAnotherButton({ view, light }: { view: CharacterLightView; light: 
 /** The roll the GM asks for now, as the weather notice gives it (its title, and its own box with Enter roll). */
 export type AskedRoll = { title: ReactNode; action?: ReactNode } | null;
 
+/** An item's button that shuts the pop-up and goes where the item is answered. */
+const goToButton = (word: string, goTo: () => void) => (close: () => void) => (
+  <button
+    type="button"
+    className="button-secondary"
+    onClick={() => {
+      close();
+      goTo();
+    }}
+  >
+    {word}
+  </button>
+);
+
 /**
  * The player's urgent items, in order: the light going out, No light, the roll asked for, the checks the GM sends
- * (`asks`), a rest that waits for the player's answer (`rest`, which goes to its prompt; #1689). `light` is the screen's
+ * (`asks`), a vote they have not answered (`vote`, which goes to its tile; #1686), a rest that waits for the player's answer (`rest`, which goes to its prompt; #1689). `light` is the screen's
  * own light (read for the whole screen); `noLight` the dark's (null while the group has light); `step` the expedition's.
  */
-export function playerUrgentItems({ view, noLight, roll, asks = [], rest = null, step }: { view: CharacterLightView; noLight: NoLightView | null; roll: AskedRoll; asks?: readonly (NonNullable<AskedRoll> & { key: string })[]; rest?: { goTo: () => void } | null; step: number | null }): PlayerUrgentItem[] {
+export function playerUrgentItems({ view, noLight, roll, asks = [], rest = null, vote = null, step }: { view: CharacterLightView; noLight: NoLightView | null; roll: AskedRoll; asks?: readonly (NonNullable<AskedRoll> & { key: string })[]; rest?: { goTo: () => void } | null; vote?: { title: string; goTo: () => void } | null; step: number | null }): PlayerUrgentItem[] {
   const items: PlayerUrgentItem[] = [];
   const light = view.light && view.light !== 'error' ? view.light : null;
   const when = goingOut(light, view.now, step);
@@ -214,25 +229,9 @@ export function playerUrgentItems({ view, noLight, roll, asks = [], rest = null,
   if (roll) items.push({ key: 'roll', source: PLAYER_URGENT_WORDS.gmAsks, title: roll.title, action: roll.action });
   // A check the GM sends (review Important 2; 92-11), each under "The GM asks", with its own Enter roll.
   for (const ask of asks) items.push({ key: `ask:${ask.key}`, source: PLAYER_URGENT_WORDS.gmAsks, title: ask.title, action: ask.action });
-  if (rest) {
-    items.push({
-      key: 'rest',
-      source: PLAYER_URGENT_WORDS.rest,
-      title: PLAYER_URGENT_WORDS.restDue,
-      action: (close: () => void) => (
-        <button
-          type="button"
-          className="button-secondary"
-          onClick={() => {
-            close();
-            rest.goTo();
-          }}
-        >
-          {PLAYER_URGENT_WORDS.answerRest}
-        </button>
-      ),
-    });
-  }
+  // An open vote without the player's ballot (#1686): the clock runs, so it stands before the rest.
+  if (vote) items.push({ key: 'vote', source: PLAYER_URGENT_WORDS.vote, title: vote.title, action: goToButton(PLAYER_URGENT_WORDS.vote, vote.goTo) });
+  if (rest) items.push({ key: 'rest', source: PLAYER_URGENT_WORDS.rest, title: PLAYER_URGENT_WORDS.restDue, action: goToButton(PLAYER_URGENT_WORDS.answerRest, rest.goTo) });
   return items;
 }
 
