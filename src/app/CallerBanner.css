@@ -156,7 +156,13 @@
   font-weight: var(--weight-heading);
 }
 
+/* The cross stands in Elect caller's alone (97-G6), where no name is drawn under it. */
 .caller__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: var(--text-20);
   inline-size: calc(var(--space-7) + var(--space-2));
   block-size: calc(var(--space-7) + var(--space-2));
   border: var(--line-control) dashed var(--control);

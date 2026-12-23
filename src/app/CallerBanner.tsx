@@ -4,9 +4,11 @@
 // a person), the caller now marked by a second ring in ink and the name in bold, and "No caller" as an empty dashed
 // circle last; a press on one changes it at once (the caller of `onChoose` gives the Undo toast) and closes the
 // circles; ✕ closes them with nothing changed. The caller is kept in the campaign's settings (the lead, 2026-11-14).
-// The Caller tile of the Scene's pages puts `CallerPicker`, the same circles, under its row.
+// The players' Caller tile puts `CallerPicker`, the same circles, under its row; the GM's opens `ElectCaller`, the same
+// circles alone in a sheet (#1677; page 97, 97-G6).
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { CloseButton } from '../ui/parts.tsx';
 import { Portrait } from './Portrait.tsx';
 import './CallerBanner.css';
@@ -59,48 +61,67 @@ export function CallerBanner({
   );
 }
 
-/**
- * The party's circles to choose the caller (C8): each character, the caller now marked, and "No caller" last; ✕ closes
- * them with nothing changed. One part for the banner and the Caller tile (gm-place-page spec, The right column).
- */
-export function CallerPicker({
-  db,
-  campaignId,
-  people,
-  caller,
-  onClose,
-  onChoose,
-}: {
+interface CallerChoosing {
   db: Db;
   campaignId: string;
   people: readonly CallerChoice[];
   caller: string | null;
   onClose: () => void;
   onChoose: (id: string | null) => void;
-}) {
+}
+
+/**
+ * The party's circles to choose the caller (C8): each character, the caller now marked, and "No caller" last; ✕ closes
+ * them with nothing changed. One part for the banner and the Caller tile (gm-place-page spec, The right column).
+ */
+export function CallerPicker({ onClose, ...rest }: CallerChoosing) {
   return (
     <div className="caller__choose" role="group" aria-label="Choose the caller">
       <CloseButton onClose={onClose} className="caller__close" />
-      <div className="caller__circles">
-        {people.map((p) => (
-          <button key={p.id} type="button" className={`caller__pick${p.id === caller ? ' caller__pick--now' : ''}`} aria-label={p.id === caller ? `${p.name}, the caller now` : p.name} onClick={() => onChoose(p.id)}>
-            <span className="caller__disc" aria-hidden="true">
-              <Portrait db={db} campaignId={campaignId} assetId={p.portraitAssetId} name={p.name} initials={p.initials} size="medium" />
-            </span>
+      <CallerCircles {...rest} names />
+    </div>
+  );
+}
+
+/**
+ * Elect caller (#1677; page 97, 97-G6): the same circles alone in a sheet, on the ✕'s row, no title and no name under
+ * them; each still says its name aloud, and "No caller" holds a cross.
+ */
+export function ElectCaller({ onClose, ...rest }: CallerChoosing) {
+  return (
+    <SheetScope.Provider value>
+      <Dialog label="Elect caller" firstRow={<CallerCircles {...rest} />} onClose={onClose}>
+        {null}
+      </Dialog>
+    </SheetScope.Provider>
+  );
+}
+
+function CallerCircles({ db, campaignId, people, caller, onChoose, names = false }: Omit<CallerChoosing, 'onClose'> & { names?: boolean }) {
+  return (
+    <div className="caller__circles">
+      {people.map((p) => (
+        <button key={p.id} type="button" className={`caller__pick${p.id === caller ? ' caller__pick--now' : ''}`} aria-label={p.id === caller ? `${p.name}, the caller now` : p.name} onClick={() => onChoose(p.id)}>
+          <span className="caller__disc" aria-hidden="true">
+            <Portrait db={db} campaignId={campaignId} assetId={p.portraitAssetId} name={p.name} initials={p.initials} size="medium" />
+          </span>
+          {names && (
             <span className="caller__pick-name" aria-hidden="true">
               {p.name}
             </span>
-          </button>
-        ))}
-        <button type="button" className={`caller__pick caller__pick--none${caller === null ? ' caller__pick--now' : ''}`} aria-label={caller === null ? 'No caller, the caller now' : 'No caller'} onClick={() => onChoose(null)}>
-          <span className="caller__disc" aria-hidden="true">
-            <span className="caller__empty" />
-          </span>
+          )}
+        </button>
+      ))}
+      <button type="button" className={`caller__pick caller__pick--none${caller === null ? ' caller__pick--now' : ''}`} aria-label={caller === null ? 'No caller, the caller now' : 'No caller'} onClick={() => onChoose(null)}>
+        <span className="caller__disc" aria-hidden="true">
+          <span className="caller__empty">{!names && '✕'}</span>
+        </span>
+        {names && (
           <span className="caller__pick-name" aria-hidden="true">
             No caller
           </span>
-        </button>
-      </div>
+        )}
+      </button>
     </div>
   );
 }
