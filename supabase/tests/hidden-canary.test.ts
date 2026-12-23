@@ -29,7 +29,8 @@
 //   the way at the plan's end      "stair-q7w0001"                never
 // And a rule of that place, kept by the book, that caught a player's character (#1911), once undone and once not:
 //   the rule's id and name         "ledge-q7h0001", "Q7H0001"     never
-// And hooks sent to the party, each from a giver the pack keeps for the GM (#1906), read from a pack's own file:
+// And hooks sent to the party, each from a giver the pack keeps for the GM (#1906), read from a pack's own file, and
+// again from hook entries with no mark of their own, as a pack imported before #1906 holds them (#1951):
 //   the giver's name and role      "Q7V0001"                      never
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
@@ -289,6 +290,7 @@ let statusPackId = '';
 const ownPackIds: string[] = [];
 let stairPackId = '';
 let gridId = '';
+let hooksSent = 0;
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -859,21 +861,32 @@ async function planOnTheMap() {
 
 /**
  * Hooks sent to the party from givers the pack keeps for the GM (#1906): a person it marks whole, one with a mark that
- * can't be read, and one the importer refuses, whose role it hides. One more, from an open person, is the proof that a
- * giver does come with a send.
+ * can't be read, one marked null, and one the importer refuses, whose role it hides; and a giver in the book's own words
+ * whom the hook itself marks. One more, from an open person, is the proof that a giver does come with a send.
+ * The same people's hooks are sent from a second pack whose hook entries hold no mark, as a pack imported before #1906
+ * (#1951): there the database alone keeps them back. Not the hook with its own mark: without it nothing tells of a secret.
+ * Answers how many hooks were sent.
  */
-async function hooksFromHiddenGivers() {
+async function hooksFromHiddenGivers(): Promise<number> {
   const givers = [
     { id: 'open-one', name: 'Mother Tallow', role: 'harbour clerk' },
     { id: 'whole-one', name: 'The ferryman Q7V0001', role: 'Q7V0001 of the dark ferry', gmOnly: true },
     { id: 'Refused One', name: 'The eel seller', role: 'Q7V0001 for the reeve', gmOnly: ['role'] },
     { id: 'odd-one', name: 'The bell founder Q7V0001', role: 'Q7V0001 of the sluice', gmOnly: 'true' },
+    { id: 'null-one', name: 'The reed cutter Q7V0001', role: 'Q7V0001 of the fen', gmOnly: null },
   ];
-  const hookId = (id: string) => `from-${id.toLowerCase().replace(' ', '-')}`;
-  const pack = await attachOwn(
-    ownPack('Canary Dark Ferry', '1.0.0', { npcs: givers, adventureHooks: givers.map(({ id }) => ({ id: hookId(id), name: 'The dark ferry', text: 'The ferry bell rings at night.', pays: '', giverNpcId: id })) }),
-  );
-  for (const { id } of givers) await did(world.gm, sendHook, { campaignId: world.campaignId, packId: pack, hookId: hookId(id), actorId: null, body: 'The ferry bell rings at night.', pays: '' });
+  const hook = { name: 'The dark ferry', text: 'The ferry bell rings at night.', pays: '' };
+  const theirs = givers.map(({ id }) => ({ ...hook, id: `from-${id.toLowerCase().replace(' ', '-')}`, giverNpcId: id }));
+  const itself = { ...hook, id: 'marked-itself', giver: { name: 'The keeper Q7V0001', role: 'Q7V0001 of the weir' }, gmOnly: ['giver'] };
+  const sendAll = async (pack: ReturnType<typeof ownPack>) => {
+    const from = await attachOwn(pack);
+    const hooks = pack.entries.filter((e) => e.kind === 'adventureHook');
+    for (const { packEntryId } of hooks) await did(world.gm, sendHook, { campaignId: world.campaignId, packId: from, hookId: packEntryId, actorId: null, body: hook.text, pays: '' });
+    return hooks.length;
+  };
+  const older = ownPack('Canary Old Ferry', '1.0.0', { npcs: givers, adventureHooks: theirs });
+  const unmarked = older.entries.map((e) => (e.kind === 'adventureHook' ? { ...e, data: Object.fromEntries(Object.entries(e.data).filter(([field]) => field !== 'gmOnly')) } : e));
+  return (await sendAll(ownPack('Canary Dark Ferry', '1.0.0', { npcs: givers, adventureHooks: [...theirs, itself] }))) + (await sendAll({ ...older, entries: unmarked }));
 }
 
 beforeAll(async () => {
@@ -908,7 +921,7 @@ beforeAll(async () => {
   const planned = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
   if (!planned.ok) throw new Error(planned.message);
   await planOnTheMap();
-  await hooksFromHiddenGivers();
+  hooksSent = await hooksFromHiddenGivers();
 
   // Every table and view `authenticated` may select in `public`, with the columns it may select (a column grant
   // narrows it), and every stable or immutable function in `public` it may run that no extension owns.
@@ -1045,16 +1058,19 @@ describe('the hidden-values canary (#1496)', () => {
     for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
       expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);
     }
-    // Of the four hooks sent, the players read all four, and one giver: the open one.
-    expect(must(await world.playerA.db.from('hook_sends').select('id').eq('campaign_id', world.campaignId))).toHaveLength(4);
-    expect(must(await world.playerA.db.from('hook_send_givers').select('name, role').eq('campaign_id', world.campaignId))).toEqual([{ name: 'Mother Tallow', role: 'harbour clerk' }]);
+    // The players read every hook sent (six, and five from the pack with no marks on its hooks) and three givers: the
+    // open one of each pack, and from the pack with no marks the refused person's name, whose role alone is hidden.
+    expect(hooksSent).toBe(11);
+    expect(must(await world.playerA.db.from('hook_sends').select('id').eq('campaign_id', world.campaignId))).toHaveLength(hooksSent);
+    const tallow = { name: 'Mother Tallow', role: 'harbour clerk' };
+    expect(must(await world.playerA.db.from('hook_send_givers').select('name, role').eq('campaign_id', world.campaignId).order('name'))).toEqual([tallow, tallow, { name: 'The eel seller', role: '' }]);
     // So is the rule that caught Wren, by its name and by its id, in the record, its lines and a note; and a player reads
     // that it happened (the people's own lines).
     for (const where of ['table rule_hits, column rule_name', 'table rule_hits, column rule_id', 'table events, column after', 'table notes, column text']) {
       expect(gm.hits.some((h) => h.kind === 'H' && h.where === where), `the GM reads ${CANARIES.H.what} in ${where}`).toBe(true);
     }
     expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', world.campaignId).eq('type', 'character.harmed')).length).toBeGreaterThan(0);
-    const level =await loadLevelForPlayers(asDb(world.playerA), gridId);
+    const level = await loadLevelForPlayers(asDb(world.playerA), gridId);
     expect(level?.squares).toEqual([[470, 306], ...PLAN.slice(0, 2)]);
     // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).
     for (const [kind, order, told] of [

@@ -1,5 +1,6 @@
 // An adventure's hooks (pf-7, pf-7a) and the adventureHook link (pf-5a), dec-12 pieces A and B. Invented text only.
 import { describe, expect, it } from 'vitest';
+import { MARKS } from '../../testing/scenarios/eelWeir.ts';
 import { hookEntries, readAdventureHooks, readStoredHook } from './adventureHooks.ts';
 import { hookSendWords } from './callsToAdventure.ts';
 import sceneFixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
@@ -139,10 +140,9 @@ describe("a hook's text reaches no player before it is sent (hard rule 5)", () =
       expect((file.adventureHooks as Record<string, unknown>[])[0]!.gmOnly, 'the export').toEqual(hook.data.gmOnly);
       return { hides: hook.data.gmOnly, person: read.pack.entries.some((e) => e.kind === 'npc') };
     };
-    expect(readWith({ gmOnly: true })).toEqual({ hides: ['giver'], person: true });
-    // A mark the importer can't read hides too: a doubt never sends a name.
-    expect(readWith({ gmOnly: 'true' })).toEqual({ hides: ['giver'], person: true });
-    expect(readWith({ gmOnly: false })).toEqual({ hides: undefined, person: true });
+    // The marks on the whole person, from the table the database is held to as well (#1951). One that can't be read hides
+    // too, null included: a doubt never sends a name.
+    for (const [, gmOnly, hides] of MARKS) expect(readWith({ gmOnly }), JSON.stringify(gmOnly)).toEqual({ hides: hides ? ['giver'] : undefined, person: true });
     expect(readWith({ gmOnly: ['name'] })).toEqual({ hides: ['giver'], person: true });
     expect(readWith({ gmOnly: ['role'] })).toEqual({ hides: undefined, person: true });
     expect(readWith({ gmOnly: ['secret'] })).toEqual({ hides: undefined, person: true });
@@ -150,8 +150,8 @@ describe("a hook's text reaches no player before it is sent (hard rule 5)", () =
     // The hook's own mark, for a person and for a giver in the book's own words.
     const inWords = { giverNpcId: undefined, giver: { name: 'A drowned bell-ringer', role: 'ferry hand' } };
     for (const ofHook of [{}, inWords]) {
-      for (const gmOnly of [['giver'], ['giverNpcId'], true, 'giver']) expect(readWith({}, { ...ofHook, gmOnly })).toEqual({ hides: ['giver'], person: true });
-      for (const gmOnly of [['pays'], [], false, null]) expect(readWith({}, { ...ofHook, gmOnly })).toEqual({ hides: undefined, person: true });
+      for (const gmOnly of [['giver'], ['giverNpcId'], true, 'giver', null]) expect(readWith({}, { ...ofHook, gmOnly })).toEqual({ hides: ['giver'], person: true });
+      for (const gmOnly of [['pays'], [], false]) expect(readWith({}, { ...ofHook, gmOnly })).toEqual({ hides: undefined, person: true });
     }
     for (const refused of [{ id: 'Ew Quill' }, { name: LONG }]) {
       expect(readWith({ ...refused, gmOnly: ['role'] })).toEqual({ hides: ['giver'], person: false });
