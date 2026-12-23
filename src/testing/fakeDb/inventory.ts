@@ -12,8 +12,12 @@
 // mirrors: private.is_masked from 20261202150000_af_375_starts_unidentified.sql
 // mirrors: private.face_name from 20261122100000_k22_unidentified_face.sql
 // mirrors: private.category_singular from 20261122100000_k22_unidentified_face.sql
+// mirrors: private.unidentified_categories from 20261225160000_audit_70_categories_in_play.sql
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
+import { entryOptionSpec, optionSpecOn } from '../../modules/library/optionGate.ts';
+import { resolveRules, type Choices } from '../../modules/library/options.ts';
+import { choicesReadThrough } from '../../modules/library/renamedChoices.ts';
 import { oneHiddenLabels } from './library.ts';
 
 type Row = Record<string, unknown>;
@@ -58,13 +62,49 @@ function campaignCategories(tables: ItemCopyTables, campaign: unknown): Row[] {
     .flatMap((r) => (isObject(r.data) && Array.isArray(r.data.itemCategories) ? (r.data.itemCategories as unknown[]).filter(isObject) : []));
 }
 
+/**
+ * private.unidentified_categories: the ids of the categories a rules set in play marks `unidentified: true`, each set
+ * with its hidden part laid over and its `byOption` read by its pack's stored choices, else by the campaign's (the first
+ * option with the id, by entry id: its stored choice, else its default). A set whose own option is off marks nothing.
+ */
+export function unidentifiedCategories(tables: ItemCopyTables, campaign: unknown): Set<string> {
+  const links = tables.campaign_packs
+    .filter((cp) => cp.campaign_id === campaign)
+    .map((cp) => {
+      const entries = tables.library_entries.filter((e) => e.pack_id === cp.pack_id);
+      const listed = entries.map((e) => ({ kind: String(e.kind), packEntryId: String(e.pack_entry_id), data: (e.data ?? {}) as Row }));
+      return { entries, stored: choicesReadThrough((cp.option_choices ?? {}) as Choices, listed) };
+    });
+  const inPlay: Choices = {};
+  const options = links.flatMap(({ entries, stored }) => entries.filter((e) => e.kind === 'option').map((e) => ({ id: String(e.id), key: String(e.pack_entry_id), data: (e.data ?? {}) as Row, stored })));
+  const seen = new Set<string>();
+  for (const { key, data, stored } of options.sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const choice = typeof data.extends === 'string' && data.extends.trim() ? undefined : (stored[key] ?? data.default);
+    if (typeof choice === 'string') inPlay[key] = choice;
+  }
+  const marked = links.flatMap(({ entries, stored }) =>
+    entries
+      .filter((e) => e.kind === 'rulesSet')
+      .flatMap((e) => {
+        const whole = { ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === e.id)?.data as Row | undefined) ?? {}) };
+        const choices = { ...inPlay, ...stored };
+        if (!optionSpecOn(entryOptionSpec(whole), choices)) return [];
+        const { itemCategories } = resolveRules({ itemCategories: whole.itemCategories, byOption: whole.byOption }, choices);
+        return Array.isArray(itemCategories) ? itemCategories.filter(isObject) : [];
+      }),
+  );
+  return new Set(marked.flatMap((c) => (c.unidentified === true && typeof c.id === 'string' ? [c.id] : [])));
+}
+
 /** private.starts_unidentified (private.is_masked over private.unidentified_categories). */
-function startsUnidentified(whole: Row, categories: Row[]): boolean {
+export function startsUnidentified(whole: Row, unidentified: ReadonlySet<string>): boolean {
   if (whole.cursed === true) return true;
   if ([whole.weapon, whole.armour].some((b) => isObject(b) && typeof b.magicBonus === 'number' && b.magicBonus < 0)) return true;
   if (typeof whole.startsUnidentified === 'boolean') return whole.startsUnidentified;
   const category = typeof whole.category === 'string' ? whole.category : '';
-  return categories.some((c) => c.unidentified === true && typeof c.id === 'string' && c.id === category);
+  return unidentified.has(category);
 }
 
 /** private.face_name with private.category_singular: the look, else the category's word, else the category tidied, else "Item". */
@@ -107,7 +147,7 @@ export function copyItemDetails(line: Row, tables: ItemCopyTables): Row | null {
   };
   const categories = campaignCategories(tables, line.campaign_id);
   // K22a: an item that starts unidentified arrives as its face; nothing of its truth is on the line.
-  if (!startsUnidentified(whole, categories)) return { ...copied, identified: true, appears_as: '', noticed: '' };
+  if (!startsUnidentified(whole, unidentifiedCategories(tables, line.campaign_id))) return { ...copied, identified: true, appears_as: '', noticed: '' };
   const appears = btrim(typeof whole.appearsAs === 'string' ? whole.appearsAs : '').slice(0, 200);
   // MG-4 ⚑ 1 (#1034): "That it's magic" is hidden, so the line carries the face's category, then the face's word as its name.
   const category = isMagicItem(whole, copied.category as string) ? faceCategory(copied.category as string) : (copied.category as string);
