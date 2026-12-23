@@ -5,6 +5,7 @@
 //  - an entry the app can't read (a room with no squares, a corridor, a door off the grid's lines, a stair, a feature, a shape), and one outside
 //    the level's grid;
 //  - a hidden way's door the app can't place; a door that touches no floor, a feature outside every room and corridor, a stair no way off the level uses;
+//  - steps outside every room and corridor that stand between two of them, or against none, with no door or opening on them;
 //  - a room or a corridor that nothing reaches, and two parts that lie on each other.
 // A level that writes none of these fields and has a `file` earns none of them. Notes only: nothing blocks an import.
 // The fields are read with the app's own reader (levelMap.ts, levelSquares.ts).
@@ -12,7 +13,7 @@
 // Used by scripts/pack-dungeon-maps.mjs; tested in scripts/pack-drawn-maps.test.mjs with invented packs.
 
 import { doorOfRoute, readFeature, readLevelDoor, readRect, readStair, readVttBlock } from '../src/modules/expedition/levelMap.ts';
-import { doorSides, lackingToDraw, levelParts, overlap, partHolds, unreachedParts } from '../src/modules/expedition/levelSquares.ts';
+import { doorSides, lackingToDraw, levelParts, levelSteps, overlap, partHolds, stepsOpenTo, unreachedParts } from '../src/modules/expedition/levelSquares.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -75,6 +76,14 @@ function placeNotes(where, map, { waySquares }) {
     const at = `stair ${rectWords(squares)}`;
     if (leaves(squares.x1, squares.y1)) outside(at);
     else if (!waySquares.some((square) => partHolds({ squares: [squares] }, square))) notes.push(`${where}, ${at}: no way off the level has its square on it (fromSquare, toSquare).`);
+  }
+  // With no list of doors the level isn't drawn.
+  for (const { squares } of map.doors ? levelSteps(map.stairs, waySquares) : []) {
+    const holds = (square) => partHolds({ squares: [squares] }, square);
+    const past = Array.from({ length: (squares.x1 - squares.x0) * (squares.y1 - squares.y0) }, (_, i) => ({ x: squares.x0 + (i % (squares.x1 - squares.x0)), y: squares.y0 + Math.floor(i / (squares.x1 - squares.x0)) }))
+      .some((square) => !parts.some((part) => partHolds(part, square)));
+    const door = map.doors.some((at) => doorSides(at).filter(holds).length === 1);
+    if (past && !door && !stepsOpenTo(parts, squares).length && !leaves(squares.x1, squares.y1)) notes.push(`${where}, steps ${rectWords(squares)}: they stand between two parts, or against none, so nobody can walk onto them; write the door or the opening that leads onto them in doors.`);
   }
   for (const { kind, at: point, squares } of map.features) {
     const at = `${kind} ${squares ? rectWords(squares) : `[${point.x}, ${point.y}]`}`;

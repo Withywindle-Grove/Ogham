@@ -1,7 +1,8 @@
 // Whether a pack's squares are enough for the app to draw a level (crosshatch-maps CM1, #1859; chm-5; 07 Adventure
 // packs §2 `vtt`): the level's parts (its rooms and its corridors), what joins them, and what is missing. A level is
-// drawn from the pack only when nothing is. Pure. Used by the checker (scripts/pack-drawn-maps.mjs).
-import { readLevelDoor, type LevelDoor, type LevelMap, type SquareRect } from './levelMap.ts';
+// drawn from the pack only when nothing is. Pure. Used by the checker (scripts/pack-drawn-maps.mjs), by the level's walls
+// and doors (packGrid.ts) and by its drawing (levelDrawing.ts), so that they follow one rule.
+import { readLevelDoor, type LevelDoor, type LevelMap, type LevelStair, type SquareRect } from './levelMap.ts';
 import type { SquarePoint } from './vttReader.ts';
 
 /** A room or a corridor: the room's key, or null for a corridor, and its rectangles. */
@@ -45,26 +46,58 @@ export interface RoutesOnLevel {
   waySquares: readonly SquarePoint[];
 }
 
+/** One flight of steps on a level: its squares, the side it goes down (null: not written), and the ways that use it. */
+export interface LevelSteps<Way extends SquarePoint> {
+  squares: SquareRect;
+  down: LevelStair['down'] | null;
+  ways: Way[];
+}
+
+/** The level's steps: each written stair with the ways whose square is on it, then one square for each other way. */
+export function levelSteps<Way extends SquarePoint>(stairs: readonly LevelStair[], ways: readonly Way[]): LevelSteps<Way>[] {
+  const steps: LevelSteps<Way>[] = stairs.map(({ squares, down }) => ({ squares, down, ways: [] }));
+  for (const way of ways) {
+    const on = steps.find((flight) => partHolds({ squares: [flight.squares] }, way));
+    if (on) on.ways.push(way);
+    else steps.push({ squares: { x0: way.x, y0: way.y, x1: way.x + 1, y1: way.y + 1 }, down: null, ways: [way] });
+  }
+  return steps;
+}
+
+/** The parts that some of the steps' squares lie on. */
+const partsUnder = (parts: readonly LevelPart[], steps: SquareRect) => parts.filter((part) => part.squares.some((r) => overlap(r, steps)));
+
+/**
+ * The parts that the squares of steps outside every part are open to: the part the steps lie on, else the one they stand
+ * against. Between two parts, unless all are corridors, they are open to none, because they would lead round the wall
+ * between them (and round a secret door in it): a door or an opening of the level's list then says where they lead.
+ */
+export function stepsOpenTo(parts: readonly LevelPart[], steps: SquareRect): LevelPart[] {
+  const under = partsUnder(parts, steps);
+  const beside = under.length ? under : parts.filter((part) => part.squares.some((r) => meet(r, steps)));
+  return beside.length === 1 || beside.every((part) => part.room === null) ? beside : [];
+}
+
 /**
  * The parts that nothing leads into. A door, an opening or a hidden way's door joins the two parts either side of it;
- * two corridors that touch are open to each other; a way that leads off the level comes in where its steps lie, or where
- * they stand against when they lie on no part (its one square, with no steps written); a room is walled off from all else
- * that touches it. A level of one part needs no way in.
+ * two corridors that touch are open to each other; a room is walled off from all else that touches it. A way that leads
+ * off the level comes in by its steps (the written stair, else its one square): into each part they lie on, are open to
+ * (`stepsOpenTo`) or have a door to. A level of one part needs no way in.
  */
 export function unreachedParts(map: Pick<LevelMap, 'rooms' | 'corridors' | 'doors' | 'stairs'>, routes: RoutesOnLevel): LevelPart[] {
   const parts = levelParts(map);
   if (parts.length < 2) return [];
   const hidden = routes.hiddenDoors.flatMap((at) => readLevelDoor(at) ?? []);
   const doors = [...(map.doors ?? []), ...hidden].map(doorSides);
-  const joined = (a: LevelPart, b: LevelPart) =>
-    (a.room === null && b.room === null && a.squares.some((r) => b.squares.some((s) => meet(r, s)))) ||
+  const doorBetween = (a: Pick<LevelPart, 'squares'>, b: Pick<LevelPart, 'squares'>) =>
     doors.some(([one, other]) => (partHolds(a, one) && partHolds(b, other)) || (partHolds(a, other) && partHolds(b, one)));
-  const landed = new Set(routes.waySquares.flatMap((square) => {
-    const written = map.stairs.find((stair) => partHolds({ squares: [stair.squares] }, square));
-    const steps = written?.squares ?? { x0: square.x, y0: square.y, x1: square.x + 1, y1: square.y + 1 };
-    const under = parts.filter((part) => part.squares.some((r) => overlap(r, steps)));
-    return under.length ? under : parts.filter((part) => part.squares.some((r) => meet(r, steps)));
-  }));
+  const joined = (a: LevelPart, b: LevelPart) =>
+    (a.room === null && b.room === null && a.squares.some((r) => b.squares.some((s) => meet(r, s)))) || doorBetween(a, b);
+  const landed = new Set(levelSteps(map.stairs, routes.waySquares).filter((steps) => steps.ways.length).flatMap(({ squares }) => [
+    ...partsUnder(parts, squares),
+    ...stepsOpenTo(parts, squares),
+    ...parts.filter((part) => doorBetween({ squares: [squares] }, part)),
+  ]));
   return parts.filter((part) => !landed.has(part) && !parts.some((other) => other !== part && joined(part, other)));
 }
 

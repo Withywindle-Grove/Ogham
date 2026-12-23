@@ -110,6 +110,19 @@ describe('what a level lacks', () => {
     expect(notesOf({ ...cut, stairs: [] }, [{ id: 'gt-r-yard', from: 'gt', to: 'gt-3', toSquare: { x: 11, y: 13 } }]).filter((note) => note.startsWith(AT))).toEqual([]);
   });
 
+  // Purpose: steps between a corridor and a room would lead round the wall between them, so they lead into neither and are
+  // named, until an opening of the list says where they lead. So are steps that touch nothing.
+  it('names steps that stand between two parts', () => {
+    const cut = { ...squares, stairs: [], doors: squares.doors.slice(0, 2) };
+    const up = (x, y) => [{ id: 'gt-r-up', from: 'gt-c1', to: 'gt-3', type: 'stairs', fromSquare: { x: 0, y: 0 }, toSquare: { x, y } }];
+    const named = (x, y) => `${AT}, steps [${x}, ${y}, ${x + 1}, ${y + 1}]: they stand between two parts, or against none, so nobody can walk onto them; write the door or the opening that leads onto them in doors.`;
+    const unreached = expect.stringContaining('room "3": nothing reaches it');
+    expect(notesOf(cut, up(9, 11))).toEqual(expect.arrayContaining([unreached, named(9, 11)]));
+    expect(notesOf({ ...cut, doors: [...cut.doors, { x: 9.5, y: 12, opening: true }] }, up(9, 11))).toEqual([]);
+    expect(notesOf(squares, [...up(1, 9), ...up(21, 2)])).toEqual([named(21, 2)]);
+    expect(notesOf({ file: 'maps/gull-ground.uvtt' }, up(21, 2))).toEqual([]);
+  });
+
   // Purpose: steps that lie in one room lead into that room alone, not through the wall into the room beside it.
   it('counts no steps in the next room as a way in', () => {
     const rooms = [{ key: '1', squares: [[0, 0, 4, 4]] }, { key: '2', squares: [[4, 0, 8, 4]] }];
