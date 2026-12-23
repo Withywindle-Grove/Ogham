@@ -801,6 +801,28 @@ describe('a place whose entry an Update renamed (#465; 20261203235000_renamed_pl
     expect(world.tables.knowledge_shares.length).toBe(1);
   });
 
+  // Purpose: a section with a row for each group, made before a share was everyone's, is read once; the GM's tap on either
+  // group's page shuts both, and makes no third (Francis, 2026-12-23).
+  it('shuts a section shared once with each group in one tap', async () => {
+    const { world, gm, player, campaign } = twoAreas();
+    const cave = world.tables.library_entries.find((e) => e.pack_entry_id === 'gh-cave')!;
+    cave.data = { ...(cave.data as Record<string, unknown>), gm: { sections: [{ heading: 'The tide', text: 'It fills at noon.' }] } };
+    const share = async (group_no: number, on: boolean) => {
+      world.signInAs(gm);
+      expect((await world.db.rpc('set_knowledge_share', { campaign, group_no, pack: 'pack-gull', entry_id: 'gh-cave', section_at: 0, share: on })).error).toBeNull();
+      world.signInAs(player);
+      return ((await world.db.rpc('knowledge_for_players', { campaign })).data ?? []) as unknown[];
+    };
+    expect(await share(2, true)).toHaveLength(1);
+    const [made] = world.tables.knowledge_shares;
+    world.tables.knowledge_shares.push({ ...made!, id: 'share-older', group_number: 1, updated_at: '2000-01-01T00:00:00Z' });
+    expect(await share(1, true)).toHaveLength(1);
+    expect(world.tables.knowledge_shares).toHaveLength(2);
+    expect(await share(1, false)).toEqual([]);
+    expect(world.tables.knowledge_shares.map((k) => k.shared)).toEqual([false, false]);
+    expect(await share(1, true)).toHaveLength(1);
+  });
+
   // Purpose: a town's list keeps a place's number and players' name after the Update, from its own row or its location;
   // nothing is read for an old id once the GM has set the new one.
   it("keeps a town's map numbers", async () => {

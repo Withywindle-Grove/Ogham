@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
-// Reveal, the Players' view and the players' copy on the GM's big map (dungeon-maps DM6; sb-1; user stories 28-32,
-// 35-37; frames 82-2 P and 82-4 of december/82, redrawn and approved 17 Dec 2026; #959), on the stand-in database.
-// Every map, place and person is invented ("The Gull Tower"). jsdom measures nothing: the frame and the picture are
-// 1,000 by 600, so a square is 100 px. In plain words:
-//   * Reveal lists the rooms by number, the whole level and another level; ticking a room and tapping Reveal shows it
-//     to players (map.reveal with the room's squares); the toast names it with Undo, and Undo from the toast and from
-//     the log leave the same state;
-//   * a shown row says so, and Hide again hides it (map.hide), with Undo;
-//   * with nothing ticked, Reveal and Hide again say why and write nothing (never a dead button);
+// The eyes, the Players' view and the players' copy on the GM's dungeon map (spec scene-build, SB20, pts-22 and pts-25;
+// dungeon-maps DM6; sb-1; user stories 28-32, 35-37; frame 97-G60; #959, #1792), on the stand-in database. Every map,
+// place and person is invented ("The Gull Tower"). jsdom measures nothing: the frame and the picture are 1,000 by 600, so
+// a square is 100 px. In plain words:
+//   * the level and each room of its key have an eye; a tap on a room's shows it to players (map.reveal with the room's
+//     squares), with no toast; a second tap hides it again (map.hide), and the log's Undo leaves players the same;
+//   * the level's eye shows what no unfound secret door hides;
+//   * a tap that can change nothing says why and writes nothing (never a dead button);
 //   * Players' view draws the level as players see it: the squares they don't see dark, no secret door, no room
 //     number, nothing to drag, its own foot line; it is never stored, and a reopened map has it off;
 //   * after a short wait the GM's device sends the players' copy once (a `mapView` asset tied to the grid for the
@@ -16,7 +15,7 @@
 //   * a copy painted before something was taken back elsewhere is refused and painted again from a fresh read (#1925);
 //     one that a take-back held back is sent again, one this device could not send uses the copy it started, a closed map
 //     leaves a refused one, and the map's read counts the take-backs before all else.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -28,6 +27,7 @@ import { hideGridReveal, sendLevelView, type Square } from '../modules/expeditio
 import { asOfGrid, loadTakeBacks, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { revealWay } from '../modules/expedition/dungeonTurn.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { HOLD_MS } from '../ui/useMarkerDrag.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DungeonMap } from './DungeonMap.tsx';
@@ -95,7 +95,9 @@ beforeEach(async () => {
   world.tables.expeditions.push({ id: 'trip', campaign_id: campaign, session_id: null, mode: 'delve', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gmId, undone: false, version: 1 });
   world.signInAs(gmId);
   await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-ground`, new Blob(['a map'], { type: 'image/png' }));
-  // The party stands in the corridor east of the wall.
+  // The party, Wenna in it, stands in the corridor east of the wall.
+  world.tables.actors.push({ id: 'wenna', campaign_id: campaign, name: 'Wenna', kind: 'pc', owner_type: 'user', owner_user_id: gmId, approval: 'approved', status: 'active' });
+  world.tables.group_places.push({ id: 'visit', campaign_id: campaign, expedition_id: 'trip', group_number: 1, place_id: 'p-ground', shown: true, moved_on: false, undone: false, version: 1, created_at: '2026-12-17T09:59:00.000Z' });
   world.tables.grid_moves.push({ id: 'move-start', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'place', path: [[7, 1]], at_col: 7, at_row: 1, feet: 0, clock_seconds: 0, explored: [[7, 1]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
 });
 afterEach(cleanup);
@@ -116,6 +118,7 @@ function open(make: CopyMaker = noCopy) {
         members={[{ id: 'wenna', name: 'Wenna', speed: 100 }]}
         turnAt={0}
         keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
+        onNextTurn={() => true}
         onClose={() => undefined}
         makeCopy={make}
       />
@@ -133,31 +136,44 @@ async function loaded() {
 
 const liveReveals = () => world.tables.grid_reveals.filter((r) => !r.undone && !r.hidden);
 
-/** Opens Reveal and gives back the pop-up. */
-async function openReveal() {
-  await userEvent.click(await screen.findByRole('button', { name: 'Reveal' }));
-  return screen.findByRole('dialog', { name: /Reveal to the players/ });
+/** The eyes' spoken names: the level's own, and room 1's. */
+const LEVEL = 'This level shown to the players';
+const ROOM = 'Gate hall shown to the players';
+const eye = (name: string) => screen.queryByRole('switch', { name })?.getAttribute('aria-checked');
+/** Taps an eye; with `level`, that level is put on the map first. */
+async function tapEye(name: string, level?: string) {
+  if (level) await userEvent.click(screen.getByRole('button', { name: level }));
+  await userEvent.click(await screen.findByRole('switch', { name }));
 }
+/** Taps an eye that is off, and waits until it is on. */
+async function showWith(name: string, level?: string) {
+  await tapEye(name, level);
+  await waitFor(() => expect(eye(name)).toBe('true'));
+}
+/** Drags the party's marker from [7, 1] to [8, 1]; `hold`: held still first. */
+async function dragMarker(frame: HTMLElement, hold = false) {
+  const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to draw a plan' });
+  const start = performance.now();
+  let now = start;
+  const spy = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
+  if (hold) now = start + HOLD_MS + 100;
+  fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+  fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+  spy.mockRestore();
+}
+/** Puts the party down one square on, at once: its new square is explored. */
+const putDown = (frame: HTMLElement) => dragMarker(frame, true);
 
-describe('Reveal (82-4, stories 35-37)', () => {
-  it('lists the rooms by number, the whole level and another level', async () => {
-    // Purpose: the pop-up offers room 1 by its number and name, the whole ground floor (a found map) and the cellar.
+describe('the eyes (SB20; pts-22, pts-25; 97-G60)', () => {
+  it('gives the level and each room of its key an eye, off while players don’t see it', async () => {
+    // Purpose: the level's eye at the top, room 1's in its key row, and on another level that level's own; no Reveal list.
     open();
     await loaded();
-    const popup = await openReveal();
-    const names = within(popup).getAllByRole('checkbox').map((box) => box.closest('label')?.textContent);
-    expect(names).toEqual(['1. Gate hall', 'The whole Ground floora found map', 'Cellaranother level']);
-  });
-
-  it('says what a reveal shows behind ⓘ', async () => {
-    // Purpose (82-4; finding 9 of the PR 972 review): the note stands behind ⓘ, not in the open.
-    open();
-    await loaded();
-    const popup = await openReveal();
-    const words = 'A revealed room shows its walls and doors. Secret doors stay hidden, and a whole level leaves out the rooms that only a secret door leads to.';
-    expect(screen.queryByText(words)).toBeNull();
-    await userEvent.click(within(popup).getByRole('button', { name: 'About Reveal' }));
-    expect(await screen.findByText(words)).toBeTruthy();
+    await waitFor(() => expect([eye(LEVEL), eye(ROOM)]).toEqual(['false', 'false']));
+    expect(screen.queryByRole('button', { name: 'Reveal' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Cellar' }));
+    expect([eye(LEVEL), eye(ROOM)]).toEqual(['false', undefined]);
   });
 
   /** A closed-off closet: columns 0 and 1 of the ground floor and the cellar behind a wall with a secret door on row 0. */
@@ -170,17 +186,11 @@ describe('Reveal (82-4, stories 35-37)', () => {
     route('gt-front', { type: 'path', from: 'the-road', to: 'gt-ground', toSquare: { x: 9, y: 5 } });
     route('gt-closet', { type: 'secret', from: 'gt-ground', to: 'gt-ground', door: { x: 2, y: 0.5 } });
   }
-  const tickAndReveal = async (name: RegExp) => {
-    const popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name }));
-    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
-    return popup;
-  };
 
   it('shows a whole level without the room behind an unfound secret door, in the players’ read and copy', async () => {
-    // Purpose (#1785, pts-22), the leak: after "The whole Ground floor", neither what the players' app is sent nor the
+    // Purpose (#1785, pts-22), the leak: after a tap on the level's eye, neither what the players' app is sent nor the
     // squares their copy keeps clear hold a square of the closet, though a stair comes down into it from an attic the
-    // pack has no map of, and the read says only that it is a found map (#1816); Hide again takes the reveal back.
+    // pack has no map of, and the read says only that it is a found map (#1816); the next tap takes the reveal back.
     addCloset();
     const inPack = (kind: string, id: string, data: Record<string, unknown>) =>
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name: id, removed: false, data: { id, name: id, ...data } });
@@ -192,16 +202,12 @@ describe('Reveal (82-4, stories 35-37)', () => {
       return new Blob(['a copy'], { type: 'image/png' });
     });
     await loaded();
-    await tickAndReveal(/The whole Ground floor/);
-    await screen.findByText('Shown to the players: Ground floor');
+    await showWith(LEVEL);
     const { data } = await db().rpc('level_for_players', { grid: 'grid-ground', party_group: 1 });
     expect(data).toMatchObject({ found: true, squares: [], walls: [] });
     await waitFor(() => expect(cleared.at(-1)).toHaveLength(48), { timeout: 4000 });
     expect(cleared.every((c) => c.every(([x]) => x >= 2))).toBe(true);
-    const popup = await openReveal();
-    expect(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }).closest('label')?.textContent).toContain('a found map, shown');
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: 'Hide again' }));
+    await tapEye(LEVEL);
     await waitFor(() => expect(liveReveals()).toEqual([]));
   });
 
@@ -223,8 +229,7 @@ describe('Reveal (82-4, stories 35-37)', () => {
         return new Promise((done) => waiting.push(done));
       });
       await loaded();
-      await tickAndReveal(/The whole Ground floor/);
-      await screen.findByText('Shown to the players: Ground floor');
+      await showWith(LEVEL);
       const dark = () => document.querySelector('.big-map__dim--dark')?.getAttribute('d');
       const source = () => document.querySelector('img[alt$=", the map"]')?.getAttribute('src') ?? null;
       const darkened = async () => {
@@ -311,9 +316,9 @@ describe('Reveal (82-4, stories 35-37)', () => {
     ]);
   });
 
-  it('shows the rest once the secret door is found, and Hide again takes back both reveals', async () => {
-    // Purpose (#1785): the row of a level shown before says "shown in part" when its door is found; Reveal shows all of
-    // it; Hide again leaves nothing of the level shown, and Undo puts both reveals back.
+  it('shows the rest once the secret door is found, and the next tap takes back both reveals', async () => {
+    // Purpose (#1785): the eye of a level shown before its door was found is off, as part of it is not shown; a tap shows
+    // all of it; the next tap leaves nothing of the level shown.
     addCloset();
     world.tables.way_reveals.push({ id: 'reveal-closet', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-closet', shown: true, undone: false, version: 1 });
     const outside: Square[] = [];
@@ -321,104 +326,107 @@ describe('Reveal (82-4, stories 35-37)', () => {
     world.tables.grid_reveals.push({ id: 'reveal-part', campaign_id: campaign, grid_id: 'grid-ground', label: 'The whole Ground floor', squares: outside, hidden: false, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
     open();
     await loaded();
-    const popup = await tickAndReveal(/The whole Ground floora found map, shown in part/);
-    expect(popup.isConnected).toBe(false);
-    await waitFor(() => expect(liveReveals().map((r) => (r.squares as Square[] | null)?.length ?? null)).toEqual([48, 60]));
-    const again = await openReveal();
-    await userEvent.click(within(again).getByRole('checkbox', { name: /The whole Ground floor/ }));
-    await userEvent.click(within(again).getByRole('button', { name: 'Hide again' }));
-    await screen.findByText('Hidden from the players again: Ground floor');
-    expect(liveReveals()).toEqual([]);
-    await userEvent.click(screen.getAllByRole('button', { name: 'Undo' }).at(-1)!);
-    await waitFor(() => expect(liveReveals()).toHaveLength(2));
+    await waitFor(() => expect(eye(LEVEL)).toBe('false'));
+    await showWith(LEVEL);
+    expect(liveReveals().map((r) => (r.squares as Square[] | null)?.length ?? null)).toEqual([48, 60]);
+    await tapEye(LEVEL);
+    await waitFor(() => expect(liveReveals()).toEqual([]));
+    await waitFor(() => expect(eye(LEVEL)).toBe('false'));
   });
 
   it('says why a level with no known way in isn’t shown, and still shows a room by hand', async () => {
-    // Purpose (#1785): the cellar has no way in marked and no marker: Reveal says so in the pop-up and writes nothing.
-    // Room 1, which lies partly behind the secret door, is shown whole when the GM ticks it.
+    // Purpose (#1785): room 1, which lies partly behind the secret door, is shown whole by its own eye. The cellar has no
+    // way in marked and no marker: its eye says so in a pop-up and writes nothing.
     addCloset();
     open();
     await loaded();
-    const popup = await tickAndReveal(/Cellar/);
-    expect(within(popup).getByRole('status').textContent).toBe('No open way into Cellar is known. Reveal its rooms one by one, or put the party on it first.');
-    expect(world.tables.grid_reveals).toEqual([]);
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Gate hall/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: 'Reveal 1 room' }));
-    await waitFor(() => expect(liveReveals().map((r) => r.squares)).toEqual([ROOM_1]));
+    await showWith(ROOM);
+    expect(liveReveals().map((r) => r.squares)).toEqual([ROOM_1]);
+    await tapEye(LEVEL, 'Cellar');
+    expect(await screen.findByText('Cellar is not shown')).toBeTruthy();
+    expect(screen.getByText('No open way into Cellar is known. Show its rooms one by one, or put the party on it first.')).toBeTruthy();
+    expect(world.tables.grid_reveals).toHaveLength(1);
   });
 
-  it('shows a ticked room to players, and Undo from the toast and from the log leave the same state', async () => {
-    // Purpose: Reveal sends map.reveal with the room's squares; the toast names the room with Undo; Undo from the
-    // toast hides it again, and Undo of the log's line does the same.
+  it('shows a room to players at a tap, with no toast, and the log’s Undo leaves what a second tap does', async () => {
+    // Purpose (pts-25): the eye sends map.reveal with the room's squares and the log's name; a second tap hides it again
+    // (map.hide); Undo of the log's line also leaves players without it, and the eye off.
     open();
     await loaded();
-    let popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Gate hall/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: 'Reveal 1 room' }));
-    await screen.findByText('Shown to the players: 1');
+    await showWith(ROOM);
     expect(liveReveals().map((r) => [r.label, (r.squares as Square[]).length])).toEqual([['1. Gate hall', 16]]);
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    await tapEye(ROOM);
     await waitFor(() => expect(liveReveals()).toEqual([]));
-    const afterToast = world.tables.grid_reveals.map((r) => [r.undone, r.hidden]);
+    await waitFor(() => expect(eye(ROOM)).toBe('false'));
+    expect(world.tables.grid_reveals.map((r) => [r.undone, r.hidden])).toEqual([[false, true]]);
 
-    popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Gate hall/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: 'Reveal 1 room' }));
-    await screen.findAllByText('Shown to the players: 1');
+    await showWith(ROOM);
     const found = await findLatestChange(db(), campaign, 'map.reveal', gmId, null);
     expect(found.kind).toBe('found');
     if (found.kind !== 'found') return;
     expect((await runCommand(registry, db(), gm(), undoChange, { campaignId: campaign, eventId: found.eventId, authorUserId: gmId })).ok).toBe(true);
     expect(liveReveals()).toEqual([]);
-    expect(world.tables.grid_reveals.slice(-1).map((r) => [r.undone, r.hidden])).toEqual(afterToast);
-  });
-
-  it('says a shown row is shown, and Hide again hides it with Undo', async () => {
-    // Purpose: a whole-level reveal makes its row "shown"; Hide again sends map.hide; the toast's Undo shows it again.
-    world.tables.grid_reveals.push({ id: 'reveal-whole', campaign_id: campaign, grid_id: 'grid-ground', label: 'The whole Ground floor', squares: Array.from({ length: ALL }, (_, i) => [i % 10, Math.floor(i / 10)]), hidden: false, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
+    cleanup();
     open();
     await loaded();
-    const popup = await openReveal();
-    const row = within(popup).getByRole('checkbox', { name: /The whole Ground floor/ });
-    expect(row.closest('label')?.textContent).toContain('a found map, shown');
-    await userEvent.click(row);
-    await userEvent.click(within(popup).getByRole('button', { name: 'Hide again' }));
-    await screen.findByText('Hidden from the players again: Ground floor');
-    expect(world.tables.grid_reveals.find((r) => r.id === 'reveal-whole')?.hidden).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(world.tables.grid_reveals.find((r) => r.id === 'reveal-whole')?.hidden).toBe(false));
+    await waitFor(() => expect(eye(ROOM)).toBe('false'));
   });
 
-  it('says why when nothing is ticked, and writes nothing', async () => {
-    // Purpose: neither button is a dead button: each says what to tick, and nothing is sent.
+  it('says why a tap on a room’s open eye changes nothing, and writes nothing', async () => {
+    // Purpose (hard rule 10; SB20): a room the party explored whole stays shown, and one shown with the level is hidden with
+    // the level: each tap says so. Explored comes first: that room stays shown whatever the level's eye does.
+    const whole = { id: 'reveal-whole', campaign_id: campaign, grid_id: 'grid-ground', label: 'The whole Ground floor', squares: Array.from({ length: ALL }, (_, i) => [i % 10, Math.floor(i / 10)]), whole: true, hidden: false, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' };
+    world.tables.grid_reveals.push(whole);
     open();
     await loaded();
-    const popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('button', { name: 'Reveal' }));
-    expect(within(popup).getByRole('status').textContent).toBe('Tick a room or a level that players don’t see yet.');
-    await userEvent.click(within(popup).getByRole('button', { name: 'Hide again' }));
-    expect(within(popup).getByRole('status').textContent).toBe('Tick something shown to hide it again.');
-    expect(world.tables.grid_reveals).toEqual([]);
+    await waitFor(() => expect(eye(ROOM)).toBe('true'));
+    await tapEye(ROOM);
+    expect(await screen.findByText('Gate hall is shown with the level')).toBeTruthy();
+    expect(screen.getByText('Tap the eye at the top to hide the level.')).toBeTruthy();
+    cleanup();
+    world.tables.grid_moves[0]!.explored = [...ROOM_1, [7, 1]];
+    open();
+    await loaded();
+    await waitFor(() => expect(eye(ROOM)).toBe('true'));
+    await tapEye(ROOM);
+    expect(await screen.findByText('The party explored Gate hall')).toBeTruthy();
+    expect(screen.getByText('What the party explored stays shown.')).toBeTruthy();
+    expect(world.tables.grid_reveals).toEqual([whole]);
+  });
+
+  it('leaves the eye off and says why when a reveal is refused', async () => {
+    // Purpose: a refused reveal shows nothing as shown: its words are said, and the eye stays as players see the room.
+    open();
+    await loaded();
+    const rpc = world.db.rpc.bind(world.db);
+    const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) =>
+      name === 'reveal_grid' ? Promise.resolve({ data: null, error: { message: 'That room isn’t on this map.', code: 'P0001' } }) : rpc(name as never, args)) as never);
+    try {
+      await tapEye(ROOM);
+      expect(await screen.findByText('That room isn’t on this map.')).toBeTruthy();
+      expect(liveReveals()).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 
 describe("Players' view (82-2 P, story 34)", () => {
   it('draws the level as players see it, and is never stored', async () => {
-    // Purpose: on, the squares players don't see are dark, the secret door, the room number and the legend go, the
-    // marker can't be dragged and the foot says how to see the rest; nothing is written; a reopened map has it off.
+    // Purpose: on, the squares players don't see are dark, the secret door, its S and the room number go, the marker
+    // can't be dragged and the foot says how to move again; nothing is written; a reopened map has it off.
     const written = () => JSON.stringify([world.tables.events, world.tables.level_grids, world.tables.grid_moves, world.tables.grid_reveals, world.tables.assets]);
     const before = written();
     const view = open();
     await loaded();
-    expect(document.querySelector('.big-map__door--secret')).not.toBeNull();
+    const theGms = () => ['.big-map__door--secret', '.gm-map__secret', '.gm-map__room'].map((one) => document.querySelector(one) !== null);
+    expect(theGms()).toEqual([true, true, true]);
     await userEvent.click(screen.getByRole('switch', { name: 'Players’ view' }));
-    await screen.findByText('Players’ view: switch off to see the key and the S');
+    await screen.findByText('Players’ view: switch it off to move the party.');
     expect(document.querySelector('.big-map__dim--dark')).not.toBeNull();
-    expect(document.querySelector('.big-map__door--secret')).toBeNull();
-    expect(document.querySelector('.big-map__room')).toBeNull();
+    expect(theGms()).toEqual([false, false, false]);
     expect(screen.getByRole('img', { name: 'The party’s marker' })).toBeTruthy();
-    expect(document.querySelector('.big-map__legend')).toBeNull();
     expect(written()).toBe(before);
     view.unmount();
     open();
@@ -444,7 +452,7 @@ const openUp = (...grids: string[]) =>
     });
 
 describe("the map's read and its count of take-backs (#1925)", () => {
-  const read = (from: Db) => loadMapRead(from, gmId, campaign, { pack: { packId: 'pack-gull', entryId: 'gt-ground' } }, 1);
+  const read = (from: Db) => loadMapRead(from, gmId, campaign, { pack: { packId: 'pack-gull', entryId: 'gt-ground' } });
 
   it('counts the take-backs before any other read begins, so one that lands during the reads refuses the picture', async () => {
     // Purpose (hard rule 5): the read shows a room, and Hide again lands before it is all in. Were the count read beside
@@ -523,10 +531,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     // The cellar: nobody explored it and nothing is revealed, so no copy is made.
     expect(tiedCopy('grid-cellar')).toBeUndefined();
 
-    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
-    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
-    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
-    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await putDown(frame);
     await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
     expect(made[1]!.cleared).toEqual(expect.arrayContaining([[7, 1], [8, 1]]));
     // The new copy is shown in the first one's place, and the first one is gone, row and file (#1925).
@@ -558,10 +563,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     open(make);
     const frame = await loaded();
     await waitFor(async () => expect(await shownNow()).toContain('[9,5]'), { timeout: 4000 });
-    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
-    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
-    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
-    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await putDown(frame);
     await waitFor(() => expect(hidden).toBe(true), { timeout: 4000 });
     // From the take-back on, whatever is shown is without the room.
     const seen: (string | null)[] = [];
@@ -580,8 +582,6 @@ describe("the players' copy (sb-1, story 31)", () => {
     // Purpose (review of #1925, finding 1): a way hidden again holds back every copy of its adventure that may show a
     // secret door. This level's own squares and doors stay as they were, but players have no picture of it until it is
     // sent again: the open map does so on its next read. The way is in the yard, on neither level.
-    // Room 1 is shown already, with two squares more, so revealing it below changes nothing in the copy.
-    world.tables.grid_reveals.push({ id: 'reveal-hall', campaign_id: campaign, grid_id: 'grid-ground', label: 'The hall and its step', squares: [...ROOM_1, [0, 4], [1, 4]], hidden: false, undone: false, version: 1 });
     world.tables.library_entries.push({ id: 'entry-gt-yard', pack_id: 'pack-gull', kind: 'location', pack_entry_id: 'gt-yard', name: 'The yard', removed: false, data: { id: 'gt-yard', name: 'The yard', type: 'room', parentId: 'gt' } });
     world.tables.library_entries.push({ id: 'entry-gt-drain', pack_id: 'pack-gull', kind: 'route', pack_entry_id: 'gt-drain', name: 'gt-drain', removed: false, data: { id: 'gt-drain', name: 'gt-drain', type: 'secret', hidden: true, from: 'gt-yard', to: 'gt-yard' } });
     const way = { campaignId: campaign, packId: 'pack-gull', route: 'gt-drain', label: 'The drain' };
@@ -593,17 +593,15 @@ describe("the players' copy (sb-1, story 31)", () => {
     };
     const shown = () => world.tables.assets.find((a) => a.id === tiedCopy('grid-ground'))?.visibility;
     open(make);
-    await loaded();
+    const frame = await loaded();
     await waitFor(() => expect(shown()).toBe('users'), { timeout: 4000 });
     expect((await runCommand(registry, db(), gm(), revealWay, { ...way, shown: false })).ok).toBe(true);
     expect(shown()).toBe('gm');
-    // Any change makes the map read again: here the room is revealed.
-    const popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Gate hall/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    // Any change makes the map read again: here the GM draws a plan, which changes nothing in the copy.
+    await dragMarker(frame);
     await waitFor(() => expect(shown()).toBe('users'), { timeout: 4000 });
-    // Its square in the corridor, the room's 16 and the two beside it, both times.
-    expect(made).toEqual([{ squares: 19, doors: [0] }, { squares: 19, doors: [0] }]);
+    // The party's square in the corridor, both times.
+    expect(made).toEqual([{ squares: 1, doors: [0] }, { squares: 1, doors: [0] }]);
   }, 15_000);
 
   it('sends a copy again when the doors, sent just after it, prove one more to be hidden', async () => {
@@ -642,10 +640,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     const theirs = await runCommand(registry, db(), gm(), sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: String(tiedCopy('grid-ground')), asOf: 0, name: 'x', image: new Blob(['theirs'], { type: 'image/png' }) });
     if (!theirs.ok) throw new Error(theirs.message);
     expect(tiedCopy('grid-ground')).toBe(theirs.value);
-    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
-    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
-    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
-    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await putDown(frame);
     await waitFor(() => expect(tiedCopy('grid-ground')).not.toBe(theirs.value), { timeout: 4000 });
     await waitFor(() => expect(world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => [a.id, a.visibility])).toEqual([[tiedCopy('grid-ground'), 'users']]));
     expect(tries).toBe(2);
@@ -679,8 +674,6 @@ describe("the players' copy (sb-1, story 31)", () => {
     // Purpose (second review of #1925, finding 2): the read finds the copy this device started tied already. It was sent
     // in its own place, refused as a fault, and tried every 2 seconds without end. Now the map is read again and a new
     // copy takes its place: players have one picture, and the GM's note goes.
-    // Room 1 is shown already, so revealing it below makes the map read again with the same squares.
-    world.tables.grid_reveals.push({ id: 'reveal-hall', campaign_id: campaign, grid_id: 'grid-ground', label: 'The hall and its step', squares: [...ROOM_1, [0, 4], [1, 4]], hidden: false, undone: false, version: 1 });
     const real = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => PromiseLike<{ data: unknown; error: unknown }>;
     let lost = 0;
     const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args?: unknown) => {
@@ -692,13 +685,12 @@ describe("the players' copy (sb-1, story 31)", () => {
     const make: CopyMaker = async (grid) => (grid.id === 'grid-ground' && (made += 1), new Blob(['a copy'], { type: 'image/png' }));
     try {
       open(make);
-      await loaded();
-      const popup = await openReveal();
-      await userEvent.click(within(popup).getByRole('checkbox', { name: /Gate hall/ }));
+      const frame = await loaded();
       await waitFor(() => expect(lost).toBe(1), { timeout: 4000 });
       const first = tiedCopy('grid-ground');
       expect(first).toBeTruthy();
-      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+      // A plan drawn makes the map read again with the same squares.
+      await dragMarker(frame);
       await waitFor(() => expect(tiedCopy('grid-ground')).not.toBe(first), { timeout: 4000 });
       await waitFor(() => expect(world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => [a.id, a.visibility])).toEqual([[tiedCopy('grid-ground'), 'users']]));
       const tries = made;
@@ -711,7 +703,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     }
   }, 20_000);
 
-  it('leaves a refused copy when the map was closed:players get no picture, and a map opened later sends a right one', async () => {
+  it('leaves a refused copy when the map was closed: players get no picture, and a map opened later sends a right one', async () => {
     // Purpose (review of #1925, finding 5; hard rule 5): the map closes while its copy is being made, and the room in it
     // is hidden again. The send is refused and not tried again; the level stays held back until a map is opened.
     world.tables.grid_reveals.push({ id: 'reveal-room', campaign_id: campaign, grid_id: 'grid-ground', label: '9. Well', squares: [[9, 5]], hidden: false, undone: false, version: 1 });
@@ -730,10 +722,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     const view = open(make);
     const frame = await loaded();
     await waitFor(async () => expect(await shownNow()).toContain('[9,5]'), { timeout: 4000 });
-    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
-    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
-    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
-    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await putDown(frame);
     await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
     view.unmount();
     expect((await runCommand(registry, db(), gm(), hideGridReveal, { campaignId: campaign, revealId: 'reveal-room' })).ok).toBe(true);
@@ -749,7 +738,7 @@ describe("the players' copy (sb-1, story 31)", () => {
   }, 20_000);
 
   it('drops the squares of a move taken back inside the wait, and shows the copy the Undo held back again', async () => {
-    // Purpose (review of PR 972, finding 1): drag by mistake, tap Undo before the copy goes: the waiting copy with the
+    // Purpose (review of PR 972, finding 1): put down by mistake, tap Undo before the copy goes: the waiting copy with the
     // undone squares is dropped. The Undo holds back the copy players had (HO-1), so one painted the same is sent
     // (review of #1925): before, players had no picture until the GM opened the map again.
     const made: (Square[] | 'whole')[] = [];
@@ -757,10 +746,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     open(make);
     const frame = await loaded();
     await waitFor(() => expect(made).toHaveLength(1), { timeout: 4000 });
-    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
-    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
-    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
-    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await putDown(frame);
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(world.tables.grid_moves.filter((m) => !m.undone)).toHaveLength(1));
     await act(() => new Promise((done) => setTimeout(done, 2500)));
@@ -769,7 +755,7 @@ describe("the players' copy (sb-1, story 31)", () => {
   });
 
   it('sends no copy when a reveal is taken back inside the wait', async () => {
-    // Purpose (finding 1): Reveal the cellar, Undo at once: no copy of the cellar is made, so its picture never leaves
+    // Purpose (finding 1): show the cellar, hide it at once: no copy of the cellar is made, so its picture never leaves
     // the GM.
     openUp('grid-ground', 'grid-cellar');
     const made: string[] = [];
@@ -777,10 +763,9 @@ describe("the players' copy (sb-1, story 31)", () => {
     open(make);
     await loaded();
     await waitFor(() => expect(made).toHaveLength(1), { timeout: 4000 });
-    const popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await showWith(LEVEL, 'Cellar');
+    expect(liveReveals()).toHaveLength(1);
+    await tapEye(LEVEL);
     await waitFor(() => expect(liveReveals()).toEqual([]));
     await act(() => new Promise((done) => setTimeout(done, 2500)));
     expect(made.filter((g) => g === 'grid-cellar')).toEqual([]);
@@ -788,7 +773,7 @@ describe("the players' copy (sb-1, story 31)", () => {
   });
 
   it('sends an all-dark copy at once when a revealed level is hidden again', async () => {
-    // Purpose (finding 1): once the cellar's copy exists, Hide again sends a copy with nothing clear, without the wait.
+    // Purpose (finding 1): once the cellar's copy exists, hiding it sends a copy with nothing clear, without the wait.
     openUp('grid-ground', 'grid-cellar');
     const made: { grid: string; cleared: Square[] }[] = [];
     const make: CopyMaker = async (grid, cleared) => (made.push({ grid: grid.id, cleared }), new Blob(['a copy'], { type: 'image/png' }));
@@ -796,14 +781,10 @@ describe("the players' copy (sb-1, story 31)", () => {
     open(make);
     await loaded();
     await waitFor(() => expect(made).toHaveLength(1), { timeout: 4000 });
-    let popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    await showWith(LEVEL, 'Cellar');
     await waitFor(() => expect(tiedCopy('grid-cellar')).toBeTruthy(), { timeout: 4000 });
     expect(ofCellar().map((m) => m.cleared.length)).toEqual([ALL]);
-    popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: /^Hide again/ }));
+    await tapEye(LEVEL);
     await waitFor(() => expect(ofCellar()).toHaveLength(2), { timeout: 1000 });
     expect(ofCellar()[1]).toEqual({ grid: 'grid-cellar', cleared: [] });
   });
@@ -841,9 +822,7 @@ describe("the players' copy (sb-1, story 31)", () => {
       open(make);
       await loaded();
       await waitFor(() => expect(made).toEqual([[[7, 1]]]), { timeout: 4000 });
-      const popup = await openReveal();
-      await userEvent.click(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }));
-      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+      await tapEye(LEVEL);
       await waitFor(() => expect(liveReveals()).toHaveLength(1));
       await act(() => new Promise((done) => real(done, 300)));
       finish();
@@ -918,10 +897,8 @@ describe("the players' copy (sb-1, story 31)", () => {
     const real = globalThis.setTimeout;
     const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => real(ms === COPY_WAIT_MS ? () => undefined : run, ms)) as typeof setTimeout);
     try {
-      // Any change makes the map read again: here the cellar is revealed.
-      const popup = await openReveal();
-      await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
-      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+      // Any change makes the map read again: here the cellar is shown.
+      await tapEye(LEVEL, 'Cellar');
       await waitFor(() => expect(made).toEqual([[], [0]]), { timeout: 4000 });
     } finally {
       spy.mockRestore();
@@ -942,11 +919,6 @@ describe("the players' copy (sb-1, story 31)", () => {
       }
       return new Blob(['a copy'], { type: 'image/png' });
     };
-    const revealRow = async (name: RegExp) => {
-      const popup = await openReveal();
-      await userEvent.click(within(popup).getByRole('checkbox', { name }));
-      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
-    };
     open(make);
     await loaded();
     await waitFor(() => expect(tiedCopy('grid-ground')).toBeTruthy(), { timeout: 4000 });
@@ -957,9 +929,9 @@ describe("the players' copy (sb-1, story 31)", () => {
     try {
       // The room revealed here makes the map read again, so it sees the door hidden. No new copy is tied after it, as a
       // tie makes the map read once more.
-      await revealRow(/Gate hall/);
+      await showWith(ROOM);
       await waitFor(() => expect(made.map((m) => m.doors)).toEqual([[], [0]]), { timeout: 4000 });
-      await revealRow(/The whole Ground floor/);
+      await tapEye(LEVEL);
       await waitFor(() => expect(liveReveals()).toHaveLength(2));
       await act(() => new Promise((done) => real(done, 300)));
       finish();
@@ -988,26 +960,21 @@ describe("the players' copy (sb-1, story 31)", () => {
       }
       return new Blob(['a copy'], { type: 'image/png' });
     };
-    const revealRow = async (name: RegExp) => {
-      const popup = await openReveal();
-      await userEvent.click(within(popup).getByRole('checkbox', { name }));
-      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
-    };
     open(make);
-    await loaded();
+    const frame = await loaded();
     await waitFor(() => expect([tiedCopy('grid-ground', 1), tiedCopy('grid-ground', 2)].every(Boolean)).toBe(true), { timeout: 4000 });
-    await revealRow(/The whole Ground floor/);
+    await showWith(LEVEL);
     await waitFor(() => expect(tries).toBe(2), { timeout: 4000 });
-    // The map reads again: a room of the level is revealed too, which changes nothing in a copy that is clear already.
-    await revealRow(/Gate hall/);
-    await waitFor(() => expect(liveReveals()).toHaveLength(2));
+    // The map reads again: the GM draws a plan, which changes nothing in a copy.
+    await dragMarker(frame);
+    await waitFor(() => expect(world.tables.group_plans).toHaveLength(1));
     await act(() => new Promise((done) => setTimeout(done, 300)));
     finish();
     await waitFor(() => expect(tries).toBe(3), { timeout: 5000 });
   }, 15_000);
 
   it('never sends a first copy whose reveal was taken back while it was being made', async () => {
-    // Purpose (third review of PR 1613, finding 4; hard rule 5): players have no copy of the cellar; Reveal it, and Undo
+    // Purpose (third review of PR 1613, finding 4; hard rule 5): players have no copy of the cellar; show it, and hide it
     // while its first copy is being made: that copy is not sent, and nothing is tied.
     openUp('grid-ground', 'grid-cellar');
     let finish = () => {};
@@ -1021,11 +988,9 @@ describe("the players' copy (sb-1, story 31)", () => {
     };
     open(make);
     await loaded();
-    const popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /Cellar/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    await showWith(LEVEL, 'Cellar');
     await waitFor(() => expect(making).toBe(true), { timeout: 4000 });
-    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await tapEye(LEVEL);
     await waitFor(() => expect(liveReveals()).toEqual([]));
     await act(() => new Promise((done) => setTimeout(done, 300)));
     finish();
@@ -1034,8 +999,8 @@ describe("the players' copy (sb-1, story 31)", () => {
   });
 
   it('sends the copy again after a reveal is taken back while its copy is being sent', async () => {
-    // Purpose (review of PR 1613, finding 4; hard rule 5): players have a copy of the ground floor; Reveal it whole, and
-    // Undo while the copy with all of it clear is under way: when that send ends, a copy with only the explored square
+    // Purpose (review of PR 1613, finding 4; hard rule 5): players have a copy of the ground floor; show it whole, and
+    // hide it while the copy with all of it clear is under way: when that send ends, a copy with only the explored square
     // clear follows, though it is the same as the last one that arrived, so players don't keep the whole level.
     openUp('grid-ground', 'grid-cellar');
     const made: (Square[])[] = [];
@@ -1048,11 +1013,9 @@ describe("the players' copy (sb-1, story 31)", () => {
     open(make);
     await loaded();
     await waitFor(() => expect(tiedCopy('grid-ground')).toBeTruthy(), { timeout: 4000 });
-    const popup = await openReveal();
-    await userEvent.click(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }));
-    await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+    await showWith(LEVEL);
     await waitFor(() => expect(made.map((c) => c.length)).toEqual([1, ALL]), { timeout: 4000 });
-    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await tapEye(LEVEL);
     await waitFor(() => expect(liveReveals()).toEqual([]));
     // The map reads the taken-back reveal while the send is still under way.
     await act(() => new Promise((done) => setTimeout(done, 300)));
@@ -1090,10 +1053,7 @@ describe("the players' copy (sb-1, story 31)", () => {
     // Another device undoes the tie: the row is marked undone and the copy held back (as the database does).
     world.tables.level_grid_views.find((v) => v.asset_id === first)!.undone = true;
     world.tables.assets.find((a) => a.id === first)!.visibility = 'gm';
-    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
-    fireEvent.pointerDown(marker, { pointerId: 1, button: 0, clientX: 750, clientY: 150 });
-    fireEvent.pointerMove(frame, { pointerId: 1, clientX: 850, clientY: 150 });
-    fireEvent.pointerUp(frame, { pointerId: 1, clientX: 850, clientY: 150 });
+    await putDown(frame);
     await waitFor(() => expect(tiedCopy('grid-ground')).toBeTruthy(), { timeout: 9000 });
     expect(tiedCopy('grid-ground')).not.toBe(first);
   }, 15_000);

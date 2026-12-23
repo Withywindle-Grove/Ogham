@@ -1,38 +1,33 @@
 // @vitest-environment jsdom
-// The GM's big map on a dungeon level (dungeon-maps DM4, DM5, DM9; user stories 8-18, 22-27, 33, 34, 38-39; frames
-// 82-2, 82-2 W, 82-2 K, 82-12 of december/82, redrawn and approved 17 Dec 2026; #957 and #958, the screen halves), on
-// the stand-in database. Every map, place and person is invented ("The Gull Tower"). jsdom measures nothing: the frame
-// and the picture are both 1,000 by 600 here, so the map opens fitted at its own size and a square is 100 px.
+// The GM's map of a dungeon level (spec scene-build, SB20 and SB22; pts-7 to pts-14, pts-31; frames 97-G60 to G62, G100;
+// #1792), on the stand-in database. Every map, place and person is invented ("The Gull Tower"). jsdom measures nothing:
+// the frame and the picture are both 1,000 by 600 here, so the map opens fitted at its own size and a square is 100 px.
+// What a turn does with a plan is src/modules/expedition/turnPlans.test.ts's; the line's own rules, planLine.test.ts's.
 // In plain words:
-//   * the big map opens on a level that keeps a grid and on its rooms, not on a level with none; the small map only
-//     opens it and moves nothing;
-//   * the head names the dungeon over the level, the levels as buttons (the shown one pressed), Key at the right;
-//   * a marker dragged to a square walks the shortest open path round the wall: party.step with the path, the foot line
-//     counts the feet, the toast says the move with Undo;
-//   * with no light the move clears only its path, and the whole room it enters (the fog, DM5); a lit light clears as
-//     far as its radius reaches;
-//   * a stop in a numbered room makes the room the party's place (place.set); a stop in a corridor keeps the level;
-//   * Undo from the toast and from the log leave the same state: the marker back, the room's place taken back, what
-//     the move cleared dim again;
-//   * past the turn's distance the foot warns and never blocks;
-//   * a tap moves the marker only when zoomed in; fitted, a tap does nothing;
-//   * Key opens the level's key as a pop-up;
-//   * an unfound secret door is named in the legend; a found one is not;
-//   * a level with no grid says so, with nothing to move; the second group's marker shows its number (82-12).
+//   * the map opens on a level that keeps a grid and on its rooms, not on a level with none; the small map only opens it
+//     and moves nothing;
+//   * the sheet draws no title, Key, Reveal or legend: the levels, the level's eye, the key, the two switches, the feet;
+//   * a drag of the marker draws the group's plan: the marker stays, nothing is walked, and the foot tells the feet;
+//   * the line ends at a wall and at a door that is not open; past the turn's feet it is the grey part;
+//   * a tap draws the shortest way only when zoomed in; a square with no way there says why;
+//   * with no plan the foot says how far the group may go, and there is no Clear; Clear takes the plan and the player's
+//     line away;
+//   * Next turn waits for the plan just drawn, the map closes once the clock has moved, and stays open where it has not;
+//   * a plan the database refuses goes back to the one before, with its words;
+//   * the S of a secret door shows only while it is not found; what players don't see is dim;
+//   * a level with no grid says so, with nothing to move; the second group's marker shows its number.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { findLatestChange, undoChange } from '../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DungeonMap } from './DungeonMap.tsx';
-import { useBigMapHere } from './useBigMapHere.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
-import { registry } from './services.ts';
+import { useBigMapHere } from './useBigMapHere.tsx';
 import { DOORS_FAILED_WORDS } from './useLevelDoors.ts';
 
 vi.mock('./services.ts', async () => {
@@ -60,6 +55,7 @@ afterAll(() => restore.forEach((undo) => undo()));
 
 let world: FakeWorld;
 let gmId: string;
+let oonaId: string;
 let campaign: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 const db = () => world.db as unknown as Db;
@@ -76,7 +72,9 @@ beforeEach(async () => {
   forgetCampaignSetting();
   world = createFakeDb();
   gmId = world.addPerson('priya@gull.example', 'Priya');
+  oonaId = world.addPerson('oona@gull.example', 'Oona');
   campaign = world.addCampaign('The Gull Coast', gmId);
+  world.addMember(campaign, oonaId, 'player');
   world.tables.packs.push({ id: 'pack-gull', owner_user_id: gmId, campaign_id: null, name: 'The Gull Tower', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
   world.tables.campaign_packs.push({ id: 'link-gull', campaign_id: campaign, pack_id: 'pack-gull', pack_name: 'The Gull Tower', option_choices: {}, overrides: {}, priority: 1 });
   const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
@@ -92,29 +90,41 @@ beforeEach(async () => {
   world.tables.expeditions.push({ id: 'trip', campaign_id: campaign, session_id: null, mode: 'delve', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gmId, undone: false, version: 1 });
   world.signInAs(gmId);
   await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-ground`, new Blob(['a map']));
-  // The party stands in the corridor east of the wall.
+  // The party, Wenna in it, stands in the corridor east of the wall.
+  world.tables.actors.push({ id: 'wenna', campaign_id: campaign, name: 'Wenna', kind: 'pc', owner_type: 'user', owner_user_id: oonaId, approval: 'approved', status: 'active' });
+  world.tables.group_places.push({ id: 'visit', campaign_id: campaign, expedition_id: 'trip', group_number: 1, place_id: 'p-ground', shown: true, moved_on: false, undone: false, version: 1, created_at: '2026-12-17T09:59:00.000Z' });
   world.tables.grid_moves.push({ id: 'move-start', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'place', path: [[7, 1]], at_col: 7, at_row: 1, feet: 0, clock_seconds: 0, explored: [[7, 1]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
-function open(props: { distance?: number } = {}) {
-  return render(
-    <ToastHost>
-      <DungeonMap
-        db={db()}
-        user={gm()}
-        campaignId={campaign}
-        place={{ pack: { packId: 'pack-gull', entryId: 'gt-ground' } }}
-        group={1}
-        perStep={{ formula: 'speed', familiarFormula: null, unit: 'ft' }}
-        members={[{ id: 'wenna', name: 'Wenna', speed: props.distance ?? 100 }]}
-        turnAt={0}
-        keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
-        onClose={() => undefined}
-      />
-    </ToastHost>,
-  );
+interface Opened {
+  distance?: number;
+  turnAt?: number;
+  onNextTurn?: () => boolean;
+  onClose?: () => void;
 }
+const theMap = ({ distance = 100, turnAt = 0, onNextTurn = () => true, onClose = () => undefined }: Opened) => (
+  <ToastHost>
+    <DungeonMap
+      db={db()}
+      user={gm()}
+      campaignId={campaign}
+      place={{ pack: { packId: 'pack-gull', entryId: 'gt-ground' } }}
+      group={1}
+      perStep={{ formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' }}
+      members={[{ id: 'wenna', name: 'Wenna', speed: distance }]}
+      turnAt={turnAt}
+      keyOf={(id) => (id === 'gt-ground' ? [{ number: '1', name: 'Gate hall' }] : [])}
+      onNextTurn={onNextTurn}
+      onClose={onClose}
+      makeCopy={async () => null}
+    />
+  </ToastHost>
+);
+const open = (props: Opened = {}) => render(theMap(props));
 
 /** The map once its picture has come. */
 async function loaded() {
@@ -128,16 +138,23 @@ async function loaded() {
 /** A square's middle in the frame (100 px a square, fitted at its own size). */
 const at = (x: number, y: number) => ({ clientX: x * 100 + 50, clientY: y * 100 + 50 });
 
-/** Drags group 1's marker to a square. */
-async function drag(frame: HTMLElement, x: number, y: number) {
-  const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
+const MARKER = { name: 'The party’s marker: drag it to draw a plan' };
+/** Drags group 1's marker from [7, 1] through these squares, and lets go on the last. */
+async function drag(frame: HTMLElement, ...through: [number, number][]) {
+  const marker = await screen.findByRole('img', MARKER);
   fireEvent.pointerDown(marker, { pointerId: 1, button: 0, ...at(7, 1) });
-  fireEvent.pointerMove(frame, { pointerId: 1, ...at(x, y) });
-  fireEvent.pointerUp(frame, { pointerId: 1, ...at(x, y) });
+  for (const [x, y] of through) fireEvent.pointerMove(frame, { pointerId: 1, ...at(x, y) });
+  fireEvent.pointerUp(frame, { pointerId: 1, ...at(...through.at(-1)!) });
 }
 
-const liveSteps = () => world.tables.grid_moves.filter((m) => m.kind === 'step' && !m.undone);
-const key = (s: readonly number[]) => `${s[0]},${s[1]}`;
+/** The plan the database holds of the party's; null: none stands. */
+async function plan() {
+  const { data } = await world.db.rpc('group_plans_now', { campaign } as never);
+  return (data as unknown as { path: number[][] }[])[0]?.path ?? null;
+}
+const foot = () => document.querySelector('.gm-map__feet')?.textContent;
+const nextTurn = () => screen.getByRole('button', { name: 'Next turn' });
+const clear = () => screen.queryByRole('button', { name: 'Clear' });
 
 describe('what opens the big map (DM4, stories 8 and 9)', () => {
   /** Whether the big map opens at a place, as the place page asks. */
@@ -206,169 +223,40 @@ describe('what opens the big map (DM4, stories 8 and 9)', () => {
     await user.click(card);
     expect(opened).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(world.tables.grid_moves.filter((m) => m.kind === 'step')).toHaveLength(0);
+    expect(world.tables.grid_moves).toHaveLength(1);
   });
 });
 
-describe("the GM's big map (82-2)", () => {
-  // Purpose (stories 38, 34): the head names the dungeon and the level, every level is a button in the pack's order
-  // with the shown one pressed, and Key stands at the right.
-  it('shows the dungeon over the level, the levels as buttons, and Key', async () => {
+describe('the sheet (97-G60)', () => {
+  // Purpose (pts-7, pts-25, pts-27, pts-28): the levels in the pack's order with the shown one pressed, the level's eye and
+  // a room's, the two switches; a spoken name only, and none of the old Key, Reveal, Move on or legend.
+  it('shows the levels, the key with its eyes and the switches, and no title, Key, Reveal or legend', async () => {
     open();
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('The Gull Tower')).toBeTruthy();
-    const levels = within(within(dialog).getByRole('group', { name: 'Levels' })).getAllByRole('button');
+    const sheet = await screen.findByRole('dialog', { name: 'Dungeon map' });
+    await loaded();
+    const levels = within(within(sheet).getByRole('group', { name: 'Levels' })).getAllByRole('button');
     expect(levels.map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([
       ['Cellar', 'false'],
       ['Ground floor', 'true'],
     ]);
-    expect(within(dialog).getByRole('button', { name: 'Key' })).toBeTruthy();
+    await waitFor(() => expect(within(sheet).getAllByRole('switch').map((s) => s.getAttribute('aria-label') ?? s.textContent)).toHaveLength(4));
+    expect(within(sheet).getByRole('switch', { name: 'This level shown to the players' })).toBeTruthy();
+    expect(within(within(sheet).getByRole('region', { name: 'Key' })).getByRole('switch', { name: 'Gate hall shown to the players' })).toBeTruthy();
+    expect(within(sheet).getByRole('switch', { name: 'Players’ view' })).toBeTruthy();
+    expect(within(sheet).getByRole('switch', { name: 'Familiar ground' })).toBeTruthy();
+    expect(within(sheet).queryAllByRole('heading')).toEqual([]);
+    expect(within(sheet).queryByText('The Gull Tower')).toBeNull();
+    for (const name of ['Key', 'Reveal', 'Move on', 'Leave the dungeon']) expect(within(sheet).queryByRole('button', { name })).toBeNull();
+    expect(within(sheet).queryByText('Players don’t see')).toBeNull();
   });
 
-  // Purpose (stories 10, 12, 16, 24, 25): a drag walks the shortest open path round the wall into room 1; with no
-  // light it clears only the path and the room it enters; the room becomes the party's place; the foot counts the feet.
-  it('walks a dragged marker round the wall into the room, clears its path and the room, and sets the place', async () => {
+  // Purpose: Familiar ground gives the turn its other distance, and the foot follows it.
+  it('gives the feet of familiar ground', async () => {
     open();
-    const frame = await loaded();
-    await drag(frame, 2, 1);
-    await screen.findByText('Moved 35 ft to 1. Gate hall');
-    const [step] = liveSteps();
-    expect(step).toBeTruthy();
-    // Round the wall's foot, never through it: seven squares (a slanted step counts one), 35 ft. The path crosses
-    // column line 5 only below the wall, between rows 4 and 5.
-    const path = [[7, 1], ...(step!.path as number[][])];
-    expect(path).toHaveLength(8);
-    expect(path.every((s, i) => i === 0 || !((path[i - 1]![0]! >= 5) !== (s[0]! >= 5) && s[1]! < 4))).toBe(true);
-    expect(step!.feet).toBe(35);
-    expect(step!.at_col).toBe(2);
-    // No light: the path and room 1 whole (16 squares), nothing beside the path in the corridor.
-    const cleared = new Set((step!.explored as number[][]).map(key));
-    for (let x = 0; x < 4; x += 1) for (let y = 0; y < 4; y += 1) expect(cleared.has(`${x},${y}`)).toBe(true);
-    expect(cleared.has('9,5')).toBe(false);
-    // The room is the party's place now.
-    const place = world.tables.places.find((p) => p.pack_entry_id === 'gt-1');
-    expect(world.tables.group_places.some((g) => g.place_id === place?.id && !g.moved_on && !g.undone)).toBe(true);
-    await waitFor(() => expect(screen.getByText('Moved 35 ft, 65 of 100 ft left this turn')).toBeTruthy());
-    expect(screen.getByText('No light: the party sees only its own squares')).toBeTruthy();
-  });
-
-  // Purpose (story 17): a stop in a corridor moves the marker and keeps the level as the place (no place.set).
-  it('keeps the level as the place on a stop in the corridor', async () => {
-    open();
-    const frame = await loaded();
-    await drag(frame, 9, 1);
-    await screen.findByText('Moved 10 ft');
-    expect(liveSteps()).toHaveLength(1);
-    expect(world.tables.events.some((e) => e.type === 'place.set')).toBe(false);
-  });
-
-  // Purpose (review of PR 972, finding 6; P-3): a stop in a corridor after a room makes the level the place again,
-  // and the toast's one Undo takes back both the move and the place.
-  it('makes the level the place again on a stop in the corridor after a room', async () => {
-    const user = userEvent.setup();
-    open();
-    const frame = await loaded();
-    await drag(frame, 2, 1);
-    await screen.findByText('Moved 35 ft to 1. Gate hall');
-    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
-    fireEvent.pointerDown(marker, { pointerId: 2, button: 0, ...at(2, 1) });
-    fireEvent.pointerMove(frame, { pointerId: 2, ...at(2, 5) });
-    fireEvent.pointerUp(frame, { pointerId: 2, ...at(2, 5) });
-    await screen.findByText(/^Moved 20 ft/);
-    const placeOf = () => world.tables.places.find((p) => p.id === world.tables.group_places.filter((g) => !g.moved_on && !g.undone).at(-1)?.place_id)?.pack_entry_id;
-    await waitFor(() => expect(placeOf()).toBe('gt-ground'));
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(placeOf()).toBe('gt-1'));
-    expect(liveSteps()).toHaveLength(1);
-  });
-
-  // Purpose (review of PR 972, nit 3): a long press let go on the marker's own square places nothing and logs nothing.
-  it('does nothing when a held marker is let go on its own square', async () => {
-    open();
-    const frame = await loaded();
-    const marker = await screen.findByRole('img', { name: 'The party’s marker: drag it to move' });
-    const before = [world.tables.grid_moves.length, world.tables.events.length];
-    fireEvent.pointerDown(marker, { pointerId: 3, button: 0, ...at(7, 1) });
-    await act(() => new Promise((done) => setTimeout(done, 700)));
-    fireEvent.pointerMove(frame, { pointerId: 3, ...at(7, 1) });
-    fireEvent.pointerUp(frame, { pointerId: 3, ...at(7, 1) });
-    await act(() => new Promise((done) => setTimeout(done, 300)));
-    expect([world.tables.grid_moves.length, world.tables.events.length]).toEqual(before);
-  });
-
-  // Purpose (story 23): a lit light clears the squares in sight within its radius, the wall blocking.
-  it('clears as far as a lit light reaches, the wall blocking', async () => {
-    world.tables.actors.push({ id: 'wenna', campaign_id: campaign, name: 'Wenna', kind: 'pc', owner_type: 'user', owner_user_id: gmId, approval: 'approved', status: 'active' });
-    world.tables.library_entries.push({ id: 'entry-lantern', pack_id: 'pack-gull', kind: 'lightType', pack_entry_id: 'lantern', name: 'Lantern', removed: false, data: { id: 'lantern', name: 'Lantern', radius: '10 ft' } });
-    world.tables.character_lights.push({ id: 'light-1', campaign_id: campaign, actor_id: 'wenna', name: 'Lantern', type_id: 'lantern', lit_at: 0, burn_seconds: 3600, warn_seconds: 600, version: 1 });
-    open();
-    const frame = await loaded();
-    await drag(frame, 8, 1);
-    await screen.findByText('Moved 5 ft');
-    const cleared = new Set((liveSteps()[0]!.explored as number[][]).map(key));
-    // Two squares each way from where it stands: east to the edge, not west through the wall.
-    expect(cleared.has('9,1')).toBe(true);
-    expect(cleared.has('8,3')).toBe(true);
-    expect(cleared.has('4,1')).toBe(false);
-  });
-
-  // Purpose (story 14; the builder brief): Undo from the toast and from the log leave the same state: the marker back
-  // at its start, the room's place taken back, what the move cleared not explored any more.
-  it('Undo from the toast and from the log leave the same state', async () => {
-    const user = userEvent.setup();
-    open();
-    let frame = await loaded();
-    await drag(frame, 2, 1);
-    await screen.findByText('Moved 35 ft to 1. Gate hall');
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(liveSteps()).toHaveLength(0));
-    const afterToast = { moves: liveSteps().length, places: world.tables.group_places.filter((g) => !g.undone && !g.moved_on).length };
-    expect(afterToast.places).toBe(0);
-    cleanup();
-
-    // The same move again, undone from the log: each line's Undo, newest first.
-    open();
-    frame = await loaded();
-    await drag(frame, 2, 1);
-    await screen.findByText('Moved 35 ft to 1. Gate hall');
-    for (const type of ['place.set', 'party.step']) {
-      const found = await findLatestChange(db(), campaign, type, gmId, null);
-      expect(found.kind).toBe('found');
-      if (found.kind !== 'found') return;
-      const undone = await runCommand(registry, db(), gm(), undoChange, { campaignId: campaign, eventId: found.eventId, authorUserId: gmId });
-      expect(undone.ok).toBe(true);
-    }
-    expect({ moves: liveSteps().length, places: world.tables.group_places.filter((g) => !g.undone && !g.moved_on).length }).toEqual(afterToast);
-    // The marker stands where it started.
-    const last = world.tables.grid_moves.filter((m) => !m.undone).at(-1);
-    expect([last?.at_col, last?.at_row]).toEqual([7, 1]);
-  });
-
-  // Purpose (story 13): past the turn's distance the foot warns, with the way on, and the move still goes.
-  it('warns past the turn’s distance and never blocks', async () => {
-    open({ distance: 20 });
-    const frame = await loaded();
-    await drag(frame, 2, 1);
-    await screen.findByText('Moved 35 ft to 1. Gate hall');
-    expect(liveSteps()).toHaveLength(1);
-    await waitFor(() => expect(screen.getByText('Moved 35 ft, 15 ft past this turn. Tap Next turn when the party stops.')).toBeTruthy());
-  });
-
-  // Purpose (story 11): fitted, a tap moves nothing; zoomed in, a tap on a square walks the party's marker there.
-  it('walks to a tapped square only when zoomed in', async () => {
-    const user = userEvent.setup();
-    open();
-    const frame = await loaded();
-    fireEvent.pointerDown(frame, { pointerId: 2, button: 0, ...at(9, 1) });
-    fireEvent.pointerUp(frame, { pointerId: 2, ...at(9, 1) });
-    await new Promise((r) => setTimeout(r, 20));
-    expect(liveSteps()).toHaveLength(0);
-    await user.click(screen.getByRole('button', { name: 'Zoom in' }));
-    // Zoomed 1.5 times about the frame's middle (500, 300): the square under (950, 75) is now column 8, row 1.
-    fireEvent.pointerDown(frame, { pointerId: 3, button: 0, clientX: 950, clientY: 75 });
-    fireEvent.pointerUp(frame, { pointerId: 3, clientX: 950, clientY: 75 });
-    await screen.findByText('Moved 5 ft');
-    expect([liveSteps()[0]?.at_col, liveSteps()[0]?.at_row]).toEqual([8, 1]);
+    await loaded();
+    await userEvent.click(await screen.findByRole('switch', { name: 'Familiar ground' }));
+    await waitFor(() => expect(foot()).toBe('No move yet, up to 200 ft this turn'));
+    await waitFor(() => expect(world.tables.turn_states.some((s) => s.familiar === true)).toBe(true));
   });
 
   // Purpose (fix line 1 of the PR 972 review): on a PC, + zooms in, an arrow moves the picture, − zooms out and 0 is
@@ -391,50 +279,230 @@ describe("the GM's big map (82-2)", () => {
     expect(fit().getAttribute('aria-pressed')).toBe('true');
   });
 
-  // Purpose (story 34; 82-2 K): Key opens the level's key as a pop-up of its own.
-  it('opens the key as a pop-up', async () => {
-    const user = userEvent.setup();
-    open();
-    await user.click(await screen.findByRole('button', { name: 'Key' }));
-    const key = await screen.findByRole('dialog', { name: 'Ground floor: Key' });
-    expect(within(key).getByText('Gate hall')).toBeTruthy();
-  });
-
-  // Purpose (DM9): an unfound secret door is named in the legend; once its way is shown (found), it is an ordinary door.
-  it('names an unfound secret door in the legend, and not a found one', async () => {
+  // Purpose (DM9): a secret door not found has its S on the map; once its way is shown (found), it is an ordinary door.
+  it('marks a secret door with an S only while it is not found', async () => {
     open();
     await loaded();
-    expect(await screen.findByText('Secret, not found')).toBeTruthy();
+    await waitFor(() => expect(document.querySelectorAll('.gm-map__secret')).toHaveLength(1));
     expect(document.querySelectorAll('.big-map__door--secret')).toHaveLength(1);
     cleanup();
     world.tables.way_reveals.push({ id: 'reveal-1', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-store-door', shown: true, undone: false, version: 1 });
     open();
     await loaded();
-    await screen.findByText('Players don’t see');
-    expect(screen.queryByText('Secret, not found')).toBeNull();
-    expect(document.querySelectorAll('.big-map__door--secret')).toHaveLength(0);
+    await screen.findByRole('img', MARKER);
+    expect(document.querySelectorAll('.gm-map__secret, .big-map__door--secret')).toHaveLength(0);
   });
 
   // Purpose (DM5, story 33): the GM sees the squares players don't, dimmed; the explored ones are clear.
   it('dims what players don’t see', async () => {
     open();
     await loaded();
-    await screen.findByText('Players don’t see');
+    await screen.findByRole('img', MARKER);
     const dim = document.querySelector('.big-map__dim')?.getAttribute('d') ?? '';
     // Row 1: columns 0 to 6 dim, 7 clear (explored), 8 and 9 dim.
     expect(dim).toContain('M0 100h700');
     expect(dim).toContain('M800 100h200');
   });
 
-  // Purpose (82-12): a level with no grid says so in the map's place; the second group's marker shows its number.
+  // Purpose: a level with no grid says so in the map's place; the second group's marker shows its number.
   it('says a level has no map file, and numbers a second group', async () => {
-    const user = userEvent.setup();
     world.tables.grid_moves.push({ id: 'move-two', campaign_id: campaign, group_number: 2, grid_id: 'grid-ground', kind: 'place', path: [[1, 1]], at_col: 1, at_row: 1, feet: 0, clock_seconds: 0, explored: [[1, 1]], undone: false, version: 1, created_at: '2026-12-17T10:01:00.000Z' });
     open();
     await loaded();
-    const two = await screen.findByRole('img', { name: 'Group 2’s marker: drag it to move' });
+    const two = await screen.findByRole('img', { name: 'Group 2’s marker: drag it to draw a plan' });
     expect(two.textContent).toContain('2');
-    await user.click(screen.getByRole('button', { name: 'Cellar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cellar' }));
     expect(await screen.findByText('This level has no map file yet. Add it on the level’s place page.')).toBeTruthy();
+    expect(foot()).toBeUndefined();
+  });
+});
+
+describe('a drag draws the plan (pts-9 to pts-12)', () => {
+  // Purpose: the line is the finger's own way; the marker stands where it stood, nothing is walked and no time passes; the
+  // plan is kept as it was drawn, and a new one replaces it.
+  it('keeps the finger’s line as the plan, and moves nobody', async () => {
+    open();
+    const frame = await loaded();
+    await drag(frame, [7, 3], [9, 3]);
+    await waitFor(async () => expect(await plan()).toEqual([[7, 2], [7, 3], [8, 3], [9, 3]]));
+    expect(foot()).toBe('20 ft this turn');
+    expect(world.tables.grid_moves).toHaveLength(1);
+    expect(world.tables.events.some((e) => e.type === 'place.set' || e.type === 'time.advance')).toBe(false);
+    expect((screen.getByRole('img', MARKER) as HTMLElement).style.insetInlineStart).toBe('750px');
+    expect(document.querySelectorAll('.gm-map__line--now')).toHaveLength(1);
+    await drag(frame, [8, 1]);
+    await waitFor(async () => expect(await plan()).toEqual([[8, 1]]));
+    expect(foot()).toBe('5 ft this turn');
+  });
+
+  // Purpose (pts-11): the wall ends the line and the foot says so, with the feet left; no way round is looked for.
+  it('ends at a wall, and says how far it went', async () => {
+    open();
+    await drag(await loaded(), [2, 1]);
+    await waitFor(async () => expect(await plan()).toEqual([[6, 1], [5, 1]]));
+    expect(foot()).toBe('Stops at a wall after 10 ft, 90 ft left');
+  });
+
+  // Purpose (reading 4): a door the GM has as locked ends the line; the same door open lets it through.
+  it('ends at a door that is not open', async () => {
+    world.tables.way_reveals.push({ id: 'found', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-store-door', shown: true, undone: false, version: 1 });
+    Object.assign(world.tables.level_grids[0]!, { walls: WALLS.slice(0, 3) });
+    const state = { id: 'state', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-store-door', grid_id: null, door_number: null, state: 'locked', undone: false, version: 1 };
+    world.tables.door_states.push(state);
+    open();
+    await drag(await loaded(), [7, 3], [3, 3]);
+    await waitFor(() => expect(foot()).toBe('Stops at a door after 20 ft, 80 ft left'));
+    cleanup();
+    world.tables.door_states[0]!.state = 'open';
+    open();
+    await drag(await loaded(), [7, 3], [3, 3]);
+    await waitFor(async () => expect((await plan())?.at(-1)).toEqual([3, 3]));
+    expect(foot()).toBe('30 ft this turn');
+  });
+
+  // Purpose (pts-10): the marker will stop at the turn's feet: the foot splits the plan and the part past them is grey.
+  it('greys the part past the turn’s feet', async () => {
+    open({ distance: 10 });
+    await drag(await loaded(), [7, 5]);
+    await waitFor(() => expect(foot()).toBe('10 ft this turn, 10 ft next turn'));
+    expect(document.querySelectorAll('.gm-map__line--rest')).toHaveLength(1);
+    expect(document.querySelectorAll('.gm-map__ring--rest')).toHaveLength(1);
+  });
+
+  // Purpose (reading 17): fitted, a tap draws nothing; zoomed in, it draws the shortest open way, round the wall; where no
+  // way is open it says why and the plan stays.
+  it('draws the shortest way to a tapped square, only when zoomed in', async () => {
+    const user = userEvent.setup();
+    open();
+    const frame = await loaded();
+    const tap = (point: { clientX: number; clientY: number }) => {
+      fireEvent.pointerDown(frame, { pointerId: 3, button: 0, ...point });
+      fireEvent.pointerUp(frame, { pointerId: 3, ...point });
+    };
+    tap(at(9, 1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await plan()).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+    // Zoomed 1.5 times about the frame's middle (500, 300): the square under (125, 225) is column 2, row 2.
+    tap({ clientX: 125, clientY: 225 });
+    await waitFor(async () => expect((await plan())?.at(-1)).toEqual([2, 2]));
+    const path = [[7, 1], ...(await plan())!];
+    expect(path.every((s, i) => i === 0 || !(path[i - 1]![0]! >= 5 !== s[0]! >= 5 && s[1]! < 4))).toBe(true);
+    // The whole height walled: no way there.
+    cleanup();
+    Object.assign(world.tables.level_grids[0]!, { walls: [0, 1, 2, 3, 4, 5].map((y) => ({ line: [[5, y], [5, y + 1]], squares: [[4, y], [5, y]] })) });
+    const before = await plan();
+    open();
+    const walled = await loaded();
+    await screen.findByRole('img', MARKER);
+    await user.click(screen.getByRole('button', { name: 'Zoom in' }));
+    fireEvent.pointerDown(walled, { pointerId: 4, button: 0, clientX: 125, clientY: 225 });
+    fireEvent.pointerUp(walled, { pointerId: 4, clientX: 125, clientY: 225 });
+    expect(await screen.findByText('No open way there on this map.')).toBeTruthy();
+    expect(await plan()).toEqual(before);
+  });
+
+  // Purpose: a plan the database refuses is not left drawn: the one before is back, and its words are said.
+  it('goes back to the plan before when the new one is refused', async () => {
+    open();
+    const frame = await loaded();
+    await drag(frame, [8, 1]);
+    await waitFor(async () => expect(await plan()).toEqual([[8, 1]]));
+    await waitFor(() => expect(foot()).toBe('5 ft this turn'));
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) =>
+      name === 'set_group_plan' ? Promise.resolve({ data: null, error: { message: 'That path isn’t on this map.', code: 'P0001' } }) : rpc(name as never, args)) as never);
+    await drag(frame, [7, 4]);
+    expect(await screen.findByText('That path isn’t on this map.')).toBeTruthy();
+    await waitFor(() => expect(foot()).toBe('5 ft this turn'));
+  });
+});
+
+describe('Clear and the player’s line (pts-31; reading 12)', () => {
+  // Purpose: with no plan the foot says how far, and there is no Clear, for there is nothing to clear; Clear brings that
+  // back, on the screen and in the database.
+  it('shows Clear only with something to clear', async () => {
+    open();
+    const frame = await loaded();
+    await waitFor(() => expect(foot()).toBe('No move yet, up to 100 ft this turn'));
+    expect(clear()).toBeNull();
+    await drag(frame, [8, 1]);
+    await waitFor(async () => expect(await plan()).toEqual([[8, 1]]));
+    await userEvent.click(clear()!);
+    await waitFor(async () => expect(await plan()).toBeNull());
+    expect(foot()).toBe('No move yet, up to 100 ft this turn');
+    expect(clear()).toBeNull();
+    expect(document.querySelector('.gm-map__line')).toBeNull();
+  });
+
+  // Purpose (pts-12): a line a player sent shows as a guide with its writer's letter, never as the plan and with no button
+  // to take it; Clear puts it away, and then no guide is left.
+  it('shows a player’s line as a guide, and Clear puts it away', async () => {
+    world.tables.scene_suggestions.push({ id: 'line', campaign_id: campaign, player_user_id: oonaId, actor_id: 'wenna', group_number: 1, kind: 'travel', rest_length: null, wait_for: null, route_id: null, way_by: null, grid_id: 'grid-ground', path: [[8, 1], [8, 2]], doors: [], feet: 10, to_gm: true, passed_by: null, passed_at: null, ended_at: null, ended_by: null, undone: false, version: 1, created_at: '2026-12-17T10:02:00.000Z' });
+    open();
+    await loaded();
+    await waitFor(() => expect(document.querySelector('.gm-map__caller')?.textContent).toBe('W'));
+    expect(document.querySelectorAll('.gm-map__line--guide')).toHaveLength(1);
+    expect(foot()).toBe('No move yet, up to 100 ft this turn');
+    expect(await plan()).toBeNull();
+    expect(screen.queryByRole('button', { name: /accept|use/i })).toBeNull();
+    await userEvent.click(clear()!);
+    await waitFor(() => expect(document.querySelector('.gm-map__caller')).toBeNull());
+    expect(world.tables.scene_suggestions_put_away.map((p) => [p.suggestion_id, p.by_user_id])).toEqual([['line', gmId]]);
+    // The player's own map keeps the line.
+    expect(world.tables.scene_suggestions[0]!.ended_at).toBeNull();
+    expect(clear()).toBeNull();
+  });
+});
+
+describe('Next turn (pts-13)', () => {
+  // Purpose: the turn is the strip's own; it goes only when the plan just drawn is kept, and the map closes when the clock
+  // has moved, not at the tap.
+  it('waits for the plan, then closes the map once the clock has moved', async () => {
+    const [onNextTurn, onClose] = [vi.fn(() => true), vi.fn()];
+    const view = open({ onNextTurn, onClose });
+    const frame = await loaded();
+    const rpc = world.db.rpc.bind(world.db);
+    let keep = () => {};
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) =>
+      name === 'set_group_plan' ? new Promise<void>((done) => (keep = done)).then(() => rpc(name as never, args)) : rpc(name as never, args)) as never);
+    await drag(frame, [8, 1]);
+    fireEvent.click(nextTurn());
+    await act(() => new Promise((done) => setTimeout(done, 30)));
+    expect(onNextTurn).not.toHaveBeenCalled();
+    await act(async () => keep());
+    await waitFor(() => expect(onNextTurn).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+    view.rerender(theMap({ onNextTurn, onClose, turnAt: 600 }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  // Purpose: with no plan it works too (time passes, nobody moves); and a clock that another tap moved does not close a map
+  // whose Next turn was refused or never tapped.
+  it('works with no plan, and leaves the map open when the turn was refused', async () => {
+    const [onNextTurn, onClose] = [vi.fn(() => false), vi.fn()];
+    const view = open({ onNextTurn, onClose });
+    await loaded();
+    fireEvent.click(nextTurn());
+    await waitFor(() => expect(onNextTurn).toHaveBeenCalledTimes(1));
+    view.rerender(theMap({ onNextTurn, onClose, turnAt: 600 }));
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // Purpose: a plan that was not kept holds the turn: time must not pass with the marker left behind.
+  it('does not go when the plan just drawn was refused', async () => {
+    const onNextTurn = vi.fn(() => true);
+    open({ onNextTurn });
+    const frame = await loaded();
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) =>
+      name === 'set_group_plan' ? new Promise((done) => setTimeout(() => done({ data: null, error: { message: 'No connection.' } }), 30)) : rpc(name as never, args)) as never);
+    await drag(frame, [8, 1]);
+    fireEvent.click(nextTurn());
+    await act(() => new Promise((done) => setTimeout(done, 80)));
+    expect(onNextTurn).not.toHaveBeenCalled();
+    fireEvent.click(nextTurn());
+    await waitFor(() => expect(onNextTurn).toHaveBeenCalledTimes(1));
   });
 });

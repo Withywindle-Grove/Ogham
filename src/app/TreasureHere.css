@@ -95,6 +95,14 @@
   padding: var(--space-3);
 }
 
+.treasure-item > p {
+  margin: 0;
+}
+
+.treasure-item > .magic-rows {
+  margin-block-start: var(--space-1);
+}
+
 /* The box keeps its own padding on the ✕'s line, and stands as far under the card's top as a title's words do; the
    first row's rule for plain words (Dialog.css) would take the box's top padding. */
 .dialog__first-row > .treasure-item {
@@ -102,10 +110,26 @@
   padding-block-start: var(--space-3);
 }
 
+/* A magic item's many rows are taller than the card: they scroll, and the ✕ alone stays in view (a head that stays,
+   Dialog.css, would keep its last rows under the foot). */
+.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .treasure-item > .magic-rows) {
+  position: relative;
+  top: auto;
+}
+
+.dialog__head:has(> .dialog__first-row > .treasure-item > .magic-rows) > .close-button {
+  position: sticky;
+  top: calc(0px - var(--space-2));
+}
+
 .treasure-item__more {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+.dialog__first-row > .treasure-item__more:not(:empty) {
+  margin-block-start: var(--gap);
 }
 
 .treasure-item__more:empty {

@@ -18,7 +18,7 @@ import { RestSheet, type RestButton } from './RestSheet.tsx';
 
 type Figures = ReturnType<typeof characterFigures>;
 
-/** How the spells come back, in the ⓘ's first sentence (07 `spellcasting.recover`); no time: the pack gives none yet. */
+/** How the spells come back, in the ⓘ's first sentence (07 `spellcasting.recover`); no time: `recoverMinutes` is the new Scene’s to show. */
 const RECOVER_RULE: Record<RecoverKind, string> = {
   restAndStudy: 'Ready after your next rest: a full night’s sleep with no break, then study.',
   rest: 'Ready after your next rest: a full night’s sleep with no break.',

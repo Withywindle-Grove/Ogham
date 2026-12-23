@@ -62,7 +62,6 @@ import {
   symbolOf,
   timerOf,
   timerSeconds,
-  timerUnits,
   type CharacterStatus,
   type Condition,
   type DurationChoice,
@@ -71,6 +70,7 @@ import {
   type StatusSecret,
   type StatusPart,
   type StatusTruth,
+  defaultRoundsTimer,
 } from '../modules/expedition/statusPlay.ts';
 import { playersSeeWords, withTruths } from '../modules/expedition/statusTruth.ts';
 import { SecretPartsGroup } from './StatusSecretParts.tsx';
@@ -938,9 +938,9 @@ const LEVEL_MAX = 99;
  * filled from the last answer for that condition (else 1; the caster's level from the caster picked in "Whose?",
  * #631 ⚑2 ruled A), then, while the length still has dice, a stepper for the
  * roll ("Roll 1d6"; no frame, approved from a picture at sitting C, pp-27); the length it gives, with "Last time";
- * Back, and Add <condition> (the one accent).
+ * Back, and Add <condition> (the one accent). "Who slipped?" asks with it too (#1912, WhoSlippedSheet.tsx).
  */
-function LengthAsk({
+export function LengthAsk({
   condition,
   last,
   casterLevel,
@@ -1096,10 +1096,8 @@ export function AddStatusSheet({
 
   /** The length from the time row (a condition's default rounds first): a timer, until rest, or none. */
   function chosenTime(condition: Condition | null): { timer: { seconds: number; unit: string } | null; untilRest: boolean } | string {
-    if (condition?.defaultRounds && timerUnits(book.units).includes('round')) {
-      const seconds = timerSeconds(condition.defaultRounds, 'round', book.units);
-      if (seconds) return { timer: { seconds, unit: 'round' }, untilRest: false };
-    }
+    const rounds = condition && defaultRoundsTimer(condition, book.units);
+    if (rounds) return { timer: rounds, untilRest: false };
     if (time.amount === null) return { timer: null, untilRest: time.unit === 'rest' };
     const seconds = timerSeconds(time.amount, time.unit, book.units);
     if (seconds === null) return "That time can't be worked out. Pick another.";

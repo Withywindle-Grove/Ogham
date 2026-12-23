@@ -1,8 +1,6 @@
-// Reveal, the Players' view and the players' copy on the GM's big map (dungeon-maps DM6; sb-1; frames 82-2 P and 82-4
-// of december/82, redrawn and approved 17 Dec 2026; #959). DungeonMap.tsx puts these in its seams: Reveal after Key in
-// the head (`tools`; RevealTool.tsx), the Players' view switch in the foot (`footSlot`), and the copy sent from the GM's device.
-//   * Reveal: map.reveal for each ticked row not shown (a room's squares, or a whole level: what can be reached without
-//     an unfound secret door, #1785), map.hide for each reveal of a ticked row shown; the toast names them, with Undo (each, newest first). The log's Undo of each line does the same.
+// The Players' view and the players' copy on the GM's dungeon map (dungeon-maps DM6; sb-1; #959). DungeonMap.tsx puts the
+// Players' view switch at the foot of the key's column and sends the copy from the GM's device. What is shown to the
+// players, and hidden again, is the eyes' (mapEyes.tsx, #1792).
 //   * Players' view (82-2 P): the switch is kept on this screen only (never stored); while on, the map is drawn from
 //     the players' own read (public.level_for_players, as the page's group): only explored and revealed squares, the
 //     rest dark; no room number, no secret door (a printed one painted over, #1593), their markers only; nothing moves.
@@ -13,7 +11,7 @@ import { loadLevelForPlayers, type PlayersLevel } from '../modules/expedition/du
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
 import { Switch } from '../ui/parts.tsx';
 
-/** The Players' view switch (82-2 P), in the foot: kept on this screen only. */
+/** The Players' view switch, at the foot of the key's column: kept on this screen only. */
 export function PlayersViewSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   return <Switch label={REVEAL_WORDS.playersView} on={on} onChange={onChange} />;
 }

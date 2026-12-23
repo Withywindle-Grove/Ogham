@@ -132,7 +132,7 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   const knowledge = async () => ((await loadPlayersKnowledge(asDb(world.playerA), campaignId)) ?? []).map((k) => `${k.placeName}: ${k.section.heading}`).sort();
   const share = (entryId: string, sectionAt: number, on: boolean) => ok(setKnowledgeShare, { campaignId, group: 1, packId, entryId, sectionAt, share: on });
   const undoNewest = async () => {
-    const eventId = await latestChange(asDb(world.gm), campaignId, 'placeKnowledge.eye', world.gm.id, null);
+    const eventId = await latestChange(asDb(world.gm), campaignId, 'placeKnowledge.share', world.gm.id, null);
     if (!eventId) throw new Error('nothing to undo');
     await ok(undoChange, { campaignId, eventId, authorUserId: world.gm.id });
   };
@@ -140,7 +140,7 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   const gmSays = async (storedId: string, sectionAt: number) => {
     const chain = (await loadPlaceChain(asDb(world.gm), packId, storedId))!;
     const shares = (await loadKnowledgeShares(asDb(world.gm), campaignId))!;
-    return shareOf(shares, { group: 1, packId, entryId: chain[0]!.entryId, oldIds: oldIdsOf(chain, chain[0]!), sectionAt }) !== null;
+    return shareOf(shares, { packId, entryId: chain[0]!.entryId, oldIds: oldIdsOf(chain, chain[0]!), sectionAt }) !== null;
   };
   const goAndShow = async (id: string) => {
     const entry = ((await loadCampaignEntries(asDb(world.gm), campaignId)) ?? []).find((e) => e.kind === 'location' && e.packId === packId && e.packEntryId === id)!;
@@ -301,9 +301,10 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   });
 
   // Purpose: hard rule 5 through the rename: a player of another group at the same renamed place is sent no way until it is
-  // shown to that group, then the ways without the name of the weir, which only group 1 explored; never a section shared
-  // with group 1. A signed-in user who isn't in the campaign is sent nothing at all.
-  it('sends a player of another group, and a user outside the campaign, nothing of group 1’s', async () => {
+  // shown to that group, then the ways without the name of the weir, which only group 1 explored. A section shared is
+  // everyone's in the campaign (Francis, 2026-12-23), so it reaches that player too, through the rename. A signed-in user
+  // who isn't in the campaign is sent nothing at all.
+  it('sends a player of another group the shared section and none of group 1’s ways, and a user outside the campaign nothing', async () => {
     await share('mill', 0, true);
     expect(await knowledge()).toContain('The Old Mill: The miller');
     const mill = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'mill').single()).id as string;
@@ -317,7 +318,7 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
       [null, '3', 'The Fen'],
       [null, null, 'elsewhere'],
     ]);
-    expect(must(await world.playerB.db.rpc('knowledge_for_players', { campaign: campaignId }))).toEqual([]);
+    expect(must(await world.playerB.db.rpc('knowledge_for_players', { campaign: campaignId }))).toMatchObject([{ group_number: 2, place_name: 'The Old Mill', heading: 'The miller' }]);
     for (const read of ['campaign_ways_on', 'knowledge_for_players']) expect(must(await world.outsider.db.rpc(read, { campaign: campaignId }))).toEqual([]);
     expect(await ways()).toEqual(WAYS);
   });

@@ -10,6 +10,7 @@
 // device from the campaign's entries (bookReader), never sent.
 import { MEET_DICE_COUNT, type MeetPiece } from '../modules/expedition/encounterPlay.ts';
 import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts';
+import { countAt } from '../modules/expedition/bookRows.ts';
 import { idsInFacts } from '../modules/expedition/pieceNames.ts';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
 import { bookReader, type AtHandPlace, type AtHandRead } from './placeLinesAtHand.ts';
@@ -92,6 +93,14 @@ export function foesToMeet(foes: readonly { statBlockId: string; count: string; 
     const kept = keptCount(count);
     return [{ key: `statBlock/${id}`, name, count, meet: { statBlockId: id, ...(kept !== undefined ? { count: kept } : {}) }, other: { kind: 'statBlock' as const, id, name, data: entry.data } }];
   });
+}
+
+/** Who a creature's or a person's own sheet meets with Fight (#1673): that one, a creature with its count at the place. */
+export function entryToMeet(read: AtHandRead, home: string | null, place: Record<string, unknown>, kind: MeetKind, id: string): Meetable[] {
+  const entry = bookReader(read, home).byRef(`${kind}/${id}`);
+  if (kind === 'statBlock') return foesToMeet([{ statBlockId: id, count: countAt(place, id), entry }]);
+  const name = entry?.name.trim() ?? '';
+  return entry && name ? [{ key: `npc/${id}`, name, count: null, meet: { npcId: id }, other: { kind, id, name, data: entry.data } }] : [];
 }
 
 /**

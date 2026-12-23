@@ -31,14 +31,22 @@ export interface PageStore {
   save: (body: string, from: StoredPage) => Promise<number | 'stale' | null>;
 }
 
+/** Says that a page was not saved, after its sheet has closed. */
+export type Unsaved = (why: 'failed' | 'changed') => void;
+
 export interface PageWriter {
   now: () => PageNow;
   subscribe: (changed: () => void) => () => void;
   /** The sheet opens: the page is read again, unless words typed here wait to be saved; those are sent. */
   open: () => void;
   type: (body: string) => void;
-  /** Save now: the sheet closes, or the app goes to the background. */
+  /** Save now: the app goes to the background, or Try again. */
   flush: () => void;
+  /**
+   * The sheet closes: save now, and `tell` if a save fails from here on, since no sheet says it: 'failed', or 'changed'
+   * when the page was written somewhere else since. Until the sheet opens again.
+   */
+  leave: (tell: Unsaved) => void;
   /** The page changed somewhere else: this one replaces it, or it is taken in this one's place. */
   keepMine: () => void;
   takeOther: () => void;
@@ -52,10 +60,16 @@ export function pageWriter(store: PageStore): PageWriter {
   let timer: ReturnType<typeof setTimeout> | null = null;
   // The newest read: an older one that answers late is dropped.
   let reading = 0;
+  // Set while no sheet shows the page.
+  let tell: Unsaved | null = null;
   const listeners = new Set<() => void>();
   const put = (next: Partial<PageNow>) => {
     now = { ...now, ...next };
     for (const l of listeners) l();
+  };
+  const unsaved = (why: 'failed' | 'changed') => {
+    put({ status: why });
+    tell?.(why);
   };
 
   async function read() {
@@ -86,9 +100,9 @@ export function pageWriter(store: PageStore): PageWriter {
       if (!timer) void save();
       return;
     }
-    if (answer === null) return put({ status: 'failed' });
+    if (answer === null) return unsaved('failed');
     other = await store.load();
-    put({ status: other ? 'changed' : 'failed' });
+    unsaved(other ? 'changed' : 'failed');
   }
 
   return {
@@ -98,6 +112,7 @@ export function pageWriter(store: PageStore): PageWriter {
       return () => listeners.delete(changed);
     },
     open: () => {
+      tell = null;
       if (sending || now.status === 'waiting' || now.status === 'failed' || now.status === 'changed') void save();
       else void read();
     },
@@ -108,6 +123,10 @@ export function pageWriter(store: PageStore): PageWriter {
       timer = setTimeout(() => void save(), PAGE_PAUSE_MS);
     },
     flush: () => void save(),
+    leave: (says) => {
+      tell = says;
+      void save();
+    },
     keepMine: () => {
       if (!other) return;
       kept = other;
