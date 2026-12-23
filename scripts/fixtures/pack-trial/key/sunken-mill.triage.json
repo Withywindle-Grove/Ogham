@@ -11,7 +11,7 @@
  "units": {
   "M006.010": {
    "omit": "structure",
-   "reason": "The label stands for the field \"suits\", which holds its words."
+   "reason": "The label of the line that says whom the hook suits. The line's words are in the hook."
   },
   "M006.017": {
    "omit": "structure",
@@ -270,7 +270,7 @@
    "keep": "The pack's own line of alternative text: it says what the picture shows."
   },
   "images[3].notes": {
-   "keep": "The book's words, then the pack's own line: why the picture is kept from the players."
+   "keep": "The caption's words are the book's. Any other line is the pack's own, on the picture."
   },
   "images[4].alt": {
    "keep": "The pack's own line of alternative text: it says what the picture shows."
@@ -315,6 +315,51 @@
    "keep": "The pack's own line of alternative text: it says what the picture shows."
   },
   "images[18].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[19].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[20].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[21].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[22].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[23].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[24].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[25].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[26].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[27].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[28].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[29].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[30].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[31].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[32].alt": {
+   "keep": "The pack's own line of alternative text: it says what the picture shows."
+  },
+  "images[33].alt": {
    "keep": "The pack's own line of alternative text: it says what the picture shows."
   }
  },

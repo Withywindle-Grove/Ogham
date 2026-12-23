@@ -213,12 +213,17 @@ describe('the row in the results file', () => {
     expect(rows()[0]).toContain('| reader model / b new |');
   });
 
-  // Purpose: a file that does not end with the table gets no row in the wrong place.
-  it('refuses a file that does not end with the table', () => {
-    writeFileSync(results, `${readFileSync(results, 'utf8')}\nA last word.\n`);
+  // Purpose: the row goes to the end of the runs' own table, and what follows it, the reviewers' table included, stays as
+  // it is; a file with no such table gets no row in the wrong place.
+  it('adds the row to its own table, and refuses a file without it', () => {
+    const [before, after] = readFileSync(results, 'utf8').split('\n\n## The reviewer');
+    scoreWith(clean(), ['--save'], { results });
+    expect(readFileSync(results, 'utf8')).toBe(`${before}\n${rows()[0]}\n\n## The reviewer${after}`);
+    writeFileSync(results, 'A last word.\n');
     const out = scoreWith(clean(), ['--save'], { results });
-    expect(out.report).toContain('does not end with the table');
+    expect(out.report).toContain('has no table that starts "| Date | Run |');
     expect(out.code).toBe(1);
+    expect(readFileSync(results, 'utf8')).toBe('A last word.\n');
   });
 
   // Purpose: the real file holds scores against the test book's own right packs only, so --save with other right packs

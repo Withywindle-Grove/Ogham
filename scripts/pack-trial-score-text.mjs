@@ -9,8 +9,17 @@ const EVEN = [
   ['\u2014', '-'], ['\u2032', "'"], ['\u25b6', ' '], ['\u00a0', ' '],
 ];
 
+/** A function of one text that keeps its answers: the score asks for the same few thousand texts again and again. */
+export function remembered(read) {
+  const answers = new Map();
+  return (text) => {
+    if (!answers.has(text)) answers.set(text, read(text));
+    return answers.get(text);
+  };
+}
+
 /** A text with its quotes, dashes, spaces, line-end hyphens and capitals evened out. */
-export function evenedOut(text) {
+export const evenedOut = remembered((text) => {
   let even = text.replace(/\u00ad\s*/gu, '');
   for (const [from, to] of EVEN) even = even.replaceAll(from, to);
   return even
@@ -18,7 +27,7 @@ export function evenedOut(text) {
     .replace(/\s+/gu, ' ')
     .trim()
     .toLowerCase();
-}
+});
 
 /** A link inside a text (07, Links): [[kind:id|label]], [[kind:pack:id|label]] or [[ref:CODE|p. N]]. */
 const LINK = /\[\[([^|\]:]*):([^|\]]*)\|([^\]]*)\]\]/g;

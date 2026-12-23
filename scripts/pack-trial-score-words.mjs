@@ -4,10 +4,10 @@
 // <words> in the answer sheet is a list. Each member alone is enough: a phrase, or a list of phrases that say it only
 // together, all in one thing (["Corrin Ashe", "the miller"]: a picture's title and its alt; one block of book text).
 import { isObject } from './pack-trial-score-shapes.mjs';
-import { evenedOut, readText } from './pack-trial-score-text.mjs';
+import { evenedOut, readText, remembered } from './pack-trial-score-text.mjs';
 
 /** A text's words: letters and numbers alone, in small letters, accents and joined letters (ﬁ) evened out. */
-const splitUp = (text) => evenedOut(text.normalize('NFKD').replace(/\p{M}/gu, '')).match(/[\p{L}\p{N}]+/gu) ?? [];
+const splitUp = remembered((text) => evenedOut(text.normalize('NFKD').replace(/\p{M}/gu, '')).match(/[\p{L}\p{N}]+/gu) ?? []);
 
 /** The words a reader of a text gets: a link in it as its label. */
 export const wordsIn = (text) => splitUp(readText(text).words);

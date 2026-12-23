@@ -5,6 +5,8 @@
 //               each / and .>): they show whether the run opened the right packs, and its tokens
 //   --save      adds the run's row to scripts/fixtures/pack-trial/results.md. Without it the row is only printed
 //   --key       other right packs than those of the test book; their scores are never kept in that file
+// `score <folder> --review [--save]` (TB6, #1940) counts in place of that which planted faults a reviewer found, from the
+// folder that `prepare --review` made (pack-trial-score-review.mjs). It takes neither --records nor --key.
 // Each step is a file of its own. Reading: -read (the packs), -sheet and -plants (the answer sheet), -questions,
 // -records. Judging: -match and -compare (field by field), -leaks, -traps. Printing: -report, -results.
 // Exit code: 0 with a score, however low; 1 with no score that counts (a pack is missing or can't be read, or the run is
@@ -19,13 +21,14 @@ import { judgeQuestions, readAsked } from './pack-trial-score-questions.mjs';
 import { NoScore, readBuilt, readKey, readRun } from './pack-trial-score-read.mjs';
 import { judgeRecords, readRecords, tokensOf } from './pack-trial-score-records.mjs';
 import { scoreLines, scoreOf, stateLines } from './pack-trial-score-report.mjs';
-import { missingFacts, resultRow, RESULTS, runStamp, saveRow } from './pack-trial-score-results.mjs';
+import { missingFacts, resultRow, RESULTS, REVIEW_HEAD, reviewRow, runStamp, saveRow } from './pack-trial-score-results.mjs';
+import { scoreReview } from './pack-trial-score-review.mjs';
 import { selectFrom } from './pack-trial-score-select.mjs';
 import { judgeTraps } from './pack-trial-score-traps.mjs';
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 const KEY_DIR = join(SCRIPTS, 'fixtures', 'pack-trial', 'key');
-const USAGE = "Which run? npm run pack:trial -- score <the run's folder> [--records <the folder of its session records>] [--save] [--key <the folder of the right packs>]";
+const USAGE = "Which run? npm run pack:trial -- score <the run's folder> [--records <the folder of its session records>] [--save] [--key <the folder of the right packs>], or for a reviewer's folder: score <folder> --review [--save]";
 
 /** The report of `pack:check` on the built packs, as a stack: { failed, lines }. */
 function checkPacks(paths) {
@@ -37,8 +40,9 @@ function checkPacks(paths) {
 
 function optionsOf(args) {
   try {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { records: { type: 'string' }, key: { type: 'string' }, save: { type: 'boolean' } } });
-    return positionals.length === 1 && positionals[0] !== '' ? { ...values, folder: positionals[0] } : null;
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { records: { type: 'string' }, key: { type: 'string' }, save: { type: 'boolean' }, review: { type: 'boolean' } } });
+    const apart = !values.review || (values.records === undefined && values.key === undefined);
+    return positionals.length === 1 && positionals[0] !== '' && apart ? { ...values, folder: positionals[0] } : null;
   } catch {
     return null;
   }
@@ -63,6 +67,12 @@ export function run(args, { check = checkPacks, results = null } = {}) {
   }
   try {
     const runFolder = resolve(typedIn, options.folder);
+    if (options.review) {
+      const review = scoreReview(runFolder);
+      const { code, lines } = keepRow({ row: reviewRow(review), head: REVIEW_HEAD, facts: review.facts, isVoid: false, save: options.save === true, file: resultsFile });
+      console.log([...review.report, '', ...lines].join('\n'));
+      return code;
+    }
     const { packs: keyPacks, sheet } = readKey(keyFolder);
     const { packs, notes } = readBuilt(runFolder, keyPacks);
     const facts = readRun(runFolder);
@@ -101,11 +111,11 @@ export function run(args, { check = checkPacks, results = null } = {}) {
 }
 
 /** The report's last lines, about the run's row, with the step's exit code. */
-function keepRow({ row, facts, isVoid, save, file }) {
+function keepRow({ row, head, facts, isVoid, save, file }) {
   if (isVoid) return { code: 1, lines: ['No row for the results: a void run has no score that counts.'] };
   if (!save) return { code: 0, lines: ['The row for the results, not saved (--save adds it to the file):', row] };
   const missing = missingFacts(facts);
-  const saved = missing.length > 0 ? `run.json does not say ${missing.join(', ')}` : saveRow(file, row);
+  const saved = missing.length > 0 ? `run.json does not say ${missing.join(', ')}` : saveRow(file, row, head);
   if (saved === 'saved') return { code: 0, lines: [`The row, added to ${file}:`, row] };
   if (saved === 'there already') return { code: 0, lines: [`The row is the last one of ${file} already:`, row] };
   return { code: 1, lines: [`The row was NOT saved: ${saved}.`, row] };

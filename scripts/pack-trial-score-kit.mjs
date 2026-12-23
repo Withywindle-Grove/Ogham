@@ -12,6 +12,40 @@ export const KEY = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures', 
 export const readKey = (name) => JSON.parse(readFileSync(join(KEY, name), 'utf8'));
 export const byId = (list, id) => list.find((entry) => entry.id === id);
 
+/**
+ * Every id of the packs renamed but those of `keep`, with each link to it, an id in a text or as a field's name
+ * included. A word that is also an id is renamed too: name it in `keep`.
+ */
+export function renamed(packs, keep = []) {
+  const names = new Map();
+  const collect = (value, field) => {
+    if (Array.isArray(value)) value.forEach((member) => collect(member, field));
+    else if (value && typeof value === 'object') {
+      if (typeof value.id === 'string' && field !== 'meta') names.set(value.id, null);
+      if (field === 'currency') names.set(value.key, null);
+      Object.entries(value).forEach(([name, inner]) => collect(inner, name));
+    }
+  };
+  packs.forEach((pack) => collect(pack));
+  keep.forEach((id) => names.delete(id));
+  // Each id takes the next one's place, so an id compared as a word would point at another thing.
+  const ids = [...names.keys()];
+  ids.forEach((id, i) => names.set(id, ids[(i + 1) % ids.length]));
+  const packIds = packs.map(({ meta }) => meta.id);
+  const word = (text) => {
+    const [, pack, id] = /^([^:]+):(.+)$/.exec(text) ?? [];
+    if (packIds.includes(pack) && names.has(id)) return `${pack}:${names.get(id)}`;
+    return names.get(text) ?? text.replace(/\[\[(\w+):([^|\]]+)\|/g, (all, kind, linked) => (names.has(linked) ? `[[${kind}:${names.get(linked)}|` : all));
+  };
+  const change = (value) => {
+    if (typeof value === 'string') return word(value);
+    if (Array.isArray(value)) return value.map(change);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([name, inner]) => [names.get(name) ?? name, change(inner)]));
+    return value;
+  };
+  return packs.map(change);
+}
+
 /** The checker is a program of its own, half a second a run: one test runs it, the others take this in its place. */
 const check = () => ({ failed: false, lines: ['(not run in this test)'] });
 

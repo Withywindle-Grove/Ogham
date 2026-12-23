@@ -31,7 +31,7 @@ const OTHERS = 'others';
 const FIELD_ALONE = new Set(['one of', 'any order', 'left out means']);
 
 /** "locations/rt-3.hazards[Loose stair].effect" as { part, entry, path: [{ name, member }] }; throws when unreadable. */
-function readSelector(text) {
+export function readSelector(text) {
   const [, part, entry, rest] = /^([^./[\]]+)(?:\/([^./[\]]+))?(?:\.(.+))?$/.exec(text ?? '') ?? [];
   const path = [];
   const steps = /([^.[\]]+)(?:\[([^\]]+)\])?(\.|$)/y;

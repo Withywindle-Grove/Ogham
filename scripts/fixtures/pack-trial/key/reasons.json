@@ -60,8 +60,8 @@
     "reason": "The book prints this creature on page 5, so the pack links to mire-rules and has no copy. The checker finds it when it reads the two packs as a stack."
    },
    {
-    "note": "images: 14 crops left out",
-    "reason": "The app does not read crops yet. The skill makes one for each read-aloud box, always."
+    "note": "images: 29 crops left out",
+    "reason": "The app does not read crops yet. The skill makes one for each read-aloud box and one for each room, always."
    }
   ],
   "text_fidelity": []
