@@ -8,6 +8,7 @@
 // Used by scripts/check-pack.mjs; each row's notes are tested in its own module's test (PF1: pack-book-marks.test.mjs).
 import { readFileSync } from 'node:fs';
 import { bookMarkNotes, bookMarkStackNotes } from './pack-book-marks.mjs';
+import { characterRuleNotes } from './pack-character-rules.mjs';
 import { levelNotes } from './pack-levels.mjs';
 import { magicRowNotes } from './pack-magic-rows.mjs';
 import { packPaths } from './pack-paths.mjs';
@@ -25,6 +26,7 @@ export function sceneFormatNotes(file, { stacked = false, previous = null, pictu
     ...magicRowNotes(file), // PF5
     ...pictureNotes(file, { picture }), // PF6: a creature's or a person's picture; `picture`, a bundle's reader
     ...hookRumourNotes(file), // PF7
+    ...characterRuleNotes(file), // PLT6 of spec player-tab (#1829)
   ];
 }
 
