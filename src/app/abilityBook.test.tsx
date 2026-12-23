@@ -8,13 +8,14 @@
 //   A3. A link in it opens the thing's own entry over it, and closing that comes back to the ability.
 //   A4. The same ability opened from the full sheet, which keeps its own form, says the same words and Uses line.
 //   A5. An ability without uses, opened from its pinned row, draws the table its setting holds and no Uses line.
+//   A6. A picked trait's power, on the full sheet, says what is left of its uses and when they come back.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { QUELL, REED_SENSE } from '../testing/layoutP1Ability.ts';
+import { HERON_CALL, QUELL, REED_SENSE } from '../testing/layoutP1Ability.ts';
 import { addP1Character, P1_CAMPAIGN } from '../testing/layoutP1Character.ts';
 import { openFullSheetFromMenu } from '../testing/openFullSheet.ts';
 import { Root } from './App.tsx';
@@ -128,5 +129,15 @@ describe('the same ability on the full sheet (72-B2)', () => {
     expect(within(sheet).getByText('Hold a lit light in one hand.')).toBeTruthy();
     expect(sheet.textContent).toContain('a lit storm lantern and names');
     expect(sheet.querySelector('.book-subhead')).toBeNull();
+  });
+
+  // Purpose A6: a picked trait's power says what is left of its uses and when they come back, as any ability does.
+  it('says what is left of a picked trait’s power, and when its uses come back', async () => {
+    const user = await openPlayer();
+    await openFullSheetFromMenu(user);
+    const abilities = await screen.findByRole('region', { name: 'Abilities' });
+    await user.click(within(abilities).getByRole('button', { name: new RegExp(`^${HERON_CALL}`) }));
+    const sheet = await screen.findByRole('dialog', { name: HERON_CALL });
+    expect(within(sheet).getByText('2 of 3 left, back each rest')).toBeTruthy();
   });
 });

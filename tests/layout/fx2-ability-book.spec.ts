@@ -8,12 +8,14 @@
 //   3. The other kinds of block (labelled lines, a numbered list, a box, the setting's table) take the same faces.
 //   4. The messy case: a 48-letter name, a table of 40 rows with a long last cell, 999 uses with one left: the table
 //      wraps its words and never runs past the pop-up; the name, ✕ and Got it can be reached.
-//   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
+//   5. The full sheet, which keeps its own form, has the same Uses line, and a picked trait's power has one too.
+//   6. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { LONG_QUELL, QUELL, REED_SENSE } from '../../src/testing/layoutP1Ability.ts';
+import { HERON_CALL, LONG_QUELL, QUELL, REED_SENSE } from '../../src/testing/layoutP1Ability.ts';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -22,7 +24,7 @@ const SIZES = [
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
 
-async function openAbility(page: Page, head: string, name: string, size: (typeof SIZES)[number], scheme: 'light' | 'dark') {
+async function openAbility(page: Page, head: string, name: string, size: { width: number; height: number }, scheme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: scheme });
   await page.setViewportSize({ width: size.width, height: size.height });
   await page.goto(`/layout.html?as=player&p1=${head}`);
@@ -42,6 +44,28 @@ const faceOf = (part: Locator) => part.evaluate((el) => getComputedStyle(el).fon
 async function sound(page: Page) {
   expect(await layoutProblems(page)).toEqual([]);
   expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+}
+
+// The full sheet's own page opens from the menu on an upright tablet and a phone only (a wide screen has it in tiles).
+for (const size of [{ name: 'upright', width: 820, height: 1180 }, SIZES[2]] as const) {
+  for (const scheme of SCHEMES) {
+    test(`the full sheet: the ability's Uses line, and a picked trait's power's (${size.name}, ${scheme})`, async ({ page }) => {
+      const player = await openAbility(page, 'abilitybook', QUELL, size, scheme);
+      await player.getByRole('button', { name: 'Got it' }).click();
+      await openFullSheetFromMenu(page);
+      const abilities = page.getByRole('region', { name: 'Abilities', exact: true });
+      const opened = async (name: string, line: string, picture: string) => {
+        await abilities.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+        const dialog = page.getByRole('dialog', { name });
+        await expect(dialog.getByText(line)).toBeVisible();
+        await sound(page);
+        await page.screenshot({ path: `test-results/layout-screens/72-B2-${picture}-${size.name}-${scheme}.png` });
+        await dialog.getByRole('button', { name: /^Close/ }).click();
+      };
+      await opened(QUELL, '1 of 3 left today', 'sheet-uses');
+      await opened(HERON_CALL, '2 of 3 left, back each rest', 'sheet-power-uses');
+    });
+  }
 }
 
 for (const size of SIZES) {
@@ -76,7 +100,7 @@ for (const size of SIZES) {
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-blocks-${size.name}-${scheme}.png` });
     });
 
-    test(`72-B2, messy: a long name, a long table and 999 uses (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`72-B2, messy:a long name, a long table and 999 uses (${size.name}, ${scheme})`, async ({ page }) => {
       const dialog = await openAbility(page, 'abilitybookmessy', LONG_QUELL, size, scheme);
       const table = dialog.getByRole('table', { name: 'Quelling' });
       await expect(table.getByRole('row')).toHaveCount(41);

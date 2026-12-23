@@ -1,9 +1,12 @@
 // An ability written in pf-18's blocks on the shared P1-like character (FX2-9, #750; page 72, frame 72-B2, approved
 // 2026-12-07). `?p1=abilitybook`: the Lantern Warden's Quell the drowned as the frame draws it (sub-headings, a list, a
 // book table, two of its three uses spent), and the Bog folk's Reed sense, a second one without uses, with every other
-// kind of block (labelled lines, a numbered list, a box, a table the setting holds). `?p1=abilitybookmessy`: Quell named
+// kind of block (labelled lines, a numbered list, a box, a table the setting holds); and Heron call, the power of an
+// omen picked from a list, its uses back each rest. `?p1=abilitybookmessy`: Quell named
 // at 48 letters, its table 40 rows long with a wide last row, its uses 999 a day with 998 spent. All invented (hard
 // rule 2). A link to a thing the setting holds (the storm lantern) opens its entry; one to a rule stays its label.
+
+import type { FakeWorld } from './fakeDb.ts';
 
 type Data = Record<string, unknown>;
 
@@ -86,7 +89,19 @@ export const abilityBookPlay = (head: string): Data => {
   if (!isAbilityBookHead(head)) return {};
   const messy = head === 'abilitybookmessy';
   const name = messy ? LONG_QUELL : QUELL;
-  return { pins: [name, REED_SENSE].map((key) => ({ kind: 'trait', key })), uses_spent: { [name]: messy ? 998 : 2 } };
+  return { pins: [name, REED_SENSE].map((key) => ({ kind: 'trait', key })), uses_spent: { [name]: messy ? 998 : 2, [HERON_CALL]: 1 } };
 };
-/** The table entry these heads add to the pack, or none. */
-export const abilityBookTables = (head: string): Data[] => (isAbilityBookHead(head) ? [REED_TABLE] : []);
+
+/** The power of the omen picked from a list (`abilitybook`), whose uses come back each rest: one of three spent. */
+export const HERON_CALL = 'Heron call';
+const OMENS = { id: 'p1-heron-omens', name: 'Heron omens', entries: [{ id: 'heron-marked', name: 'Heron-marked', abilities: [{ name: HERON_CALL, note: 'A heron answers from the reeds.', uses: { count: 3, per: 'rest' } }] }] };
+
+/** What these heads add beside the class and the kindred: the table Reed sense names, and the picked omen. */
+export function addAbilityBook(world: FakeWorld, campaign: string, actorId: string, entry: (kind: string, data: Data) => unknown, head: string): void {
+  if (!isAbilityBookHead(head)) return;
+  entry('table', REED_TABLE);
+  entry('traitList', OMENS);
+  world.tables.field_definitions.push({ id: 'field-p1-marked', campaign_id: campaign, applies_to: 'pc', key: 'marked', label: 'Marked by', type: 'list', choices: [], field_group: 'Who they are', sort_order: 99, show_on_card: false, hidden: false, fill: null, required: false, from_list: OMENS.id, created_at: '2026-11-15T12:00:00Z' });
+  const actor = world.tables.actors.find((a) => a.id === actorId)!;
+  actor.fields = { ...(actor.fields as Data), marked: 'heron-marked' };
+}
