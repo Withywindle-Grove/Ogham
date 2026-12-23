@@ -34,11 +34,8 @@ export function itemPowerUsesWords(power: Pick<LimitedAbility, 'uses' | 'refill'
 }
 
 /**
- * The Uses line of an ability's pop-up (72-B2; FX2-9): "1 of 3 left today", the item power's words; where the pack does
- * not say when they come back, who does. Pure.
+ * The label of an ability's uses, before their dots (72-B2; Francis, 2026-12-23): "Uses per day"; "Uses" alone where the
+ * pack does not say when they come back (Use, with none left, says who does). Pure.
  */
-export function abilityUsesLine(ability: Pick<LimitedAbility, 'uses' | 'refill'>, spent: number): string {
-  const words = itemPowerUsesWords(ability, spent);
-  return ability.refill.trim() ? words : `${words}. Your GM says when they come back.`;
-}
+export const usesLabel = (refill: string): string => (refill.trim() ? `Uses per ${refill.trim()}` : 'Uses');
 

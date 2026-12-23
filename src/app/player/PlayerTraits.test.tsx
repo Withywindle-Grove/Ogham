@@ -269,7 +269,8 @@ describe('PlayerTraits, the right column’s list (row P3, page 28)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: /^Horn charge/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Horn charge' });
     expect(within(sheet).getByText("Your setting doesn't describe this ability.").className).toBe('auth__meta');
-    expect(within(sheet).getByRole('group', { name: 'Horn charge: 5 of 5 left today' })).toBeTruthy();
+    expect(within(sheet).getByRole('group', { name: 'Horn charge: 5 of 5 left' })).toBeTruthy();
+    expect(within(sheet).getByText('Uses per day')).toBeTruthy();
   });
 
   // Purpose P3-8: a pinned one moves by keyboard too, with its hidden slider's arrow keys.

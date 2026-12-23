@@ -11,7 +11,7 @@
 //      Its uses are one ember "×1" and one ring "×998".
 //   5. The full sheet, which keeps its own form, has the same Uses line, and a picked trait's power has one too.
 //   6. Not pinned, as the frame draws it, the pop-up has no "Order in At hand" row.
-//   7. The uses are embers on one line at the right of "Uses", with no count in words (Francis, 2026-12-23).
+//   7. The uses are embers at the right of "Uses per day", on one line with no other words (Francis, 2026-12-23).
 //   8. An ability with uses and no words from the pack says so quietly, over the same Uses line.
 //   9. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -48,11 +48,11 @@ const faceOf = (part: Locator) => part.evaluate((el) => getComputedStyle(el).fon
 const marksOf = (part: Locator) =>
   part.evaluate((el) => [...el.querySelectorAll('.embers--plain .embers__ember, .embers--plain .embers__spent')].map((m) => (m.classList.contains('embers__ember') ? 'ember' : 'ring')));
 
-/** The Uses line: "Uses" alone in words, its marks beside it on one line, each button at least 44 px. */
-async function usesBeside(dialog: Locator, marks: string[], shown = 'Uses') {
+/** The Uses line: "Uses per day" and its marks beside it, on one line with no other words; each button at least 44 px. */
+async function usesBeside(dialog: Locator, marks: string[], words = 'Uses per day') {
   const line = dialog.locator('.book-line').filter({ has: dialog.page().locator('.use-dots') });
   await line.scrollIntoViewIfNeeded();
-  await expect(line).toHaveText(shown);
+  await expect(line).toHaveText(words);
   expect(await marksOf(line)).toEqual(marks);
   const label = (await line.locator('.book-label').boundingBox())!;
   const mark = (await line.locator('.embers__ember, .embers__spent').first().boundingBox())!;
@@ -148,7 +148,7 @@ for (const size of SIZES) {
       // The table's words wrap: its box never scrolls sideways, and every cell is inside the pop-up.
       const box = dialog.locator('.book-table__box');
       expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-      await usesBeside(dialog, ['ember', 'ring'], 'Uses×1×998');
+      await usesBeside(dialog, ['ember', 'ring'], 'Uses per day×1×998');
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-messy-uses-${size.name}-${scheme}.png` });
       const done = dialog.getByRole('button', { name: 'Got it' });
       await done.scrollIntoViewIfNeeded();
@@ -159,7 +159,7 @@ for (const size of SIZES) {
     test(`an ability with uses and no words says so quietly (${size.name}, ${scheme})`, async ({ page }) => {
       const dialog = await openAbility(page, 'abilitybookmessy', MUD_STRIDE, size, scheme);
       await expect(dialog.getByText("Your setting doesn't describe this ability.")).toBeVisible();
-      await usesBeside(dialog, ['ember', 'ember', 'ember', 'ember']);
+      await usesBeside(dialog, ['ember', 'ember', 'ember', 'ember'], 'Uses per rest');
       await sound(page);
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-no-words-${size.name}-${scheme}.png` });
     });

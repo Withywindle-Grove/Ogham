@@ -3,13 +3,13 @@
 // layout page's invented Quell the drowned and Reed sense (layoutP1Ability.ts) in the fixture pack. Invented names only.
 // Purposes, each a plain sentence:
 //   A1. On the Player tab the pop-up of an ability with uses is its entry in the book format: sub-headings, the list,
-//       the book table, "Uses" with its embers beside it and no count in words (Francis, 2026-12-23), the source with
-//       the ability's own page, and Got it, which closes it. A screen reader hears the count and when they come back.
+//       the book table, "Uses per day" with its embers beside it and no other words (Francis, 2026-12-23),
+//       the source with the ability's own page, and Got it, which closes it. A screen reader hears the count.
 //   A2. The embers mark a use and the rings give one back, and the line follows at once.
 //   A3. A link in it opens the thing's own entry over it, and closing that comes back to the ability.
 //   A4. The same ability opened from the full sheet, which keeps its own form, says the same words, with the same embers.
 //   A5. An ability without uses, opened from its pinned row, draws the table its setting holds and no Uses line.
-//   A6. A picked trait's power, on the full sheet, has its embers too; when they come back is heard.
+//   A6. A picked trait's power, on the full sheet, has its embers too, and says when they come back.
 //   A7. A link to a thing this player's read of the setting lacks is its label, with nothing to tap.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -66,7 +66,7 @@ function usesLine(sheet: HTMLElement) {
   const shown = line.cloneNode(true) as HTMLElement;
   shown.querySelectorAll('.visually-hidden').forEach((n) => n.remove());
   return {
-    words: shown.textContent?.trim(),
+    words: [...shown.children].map((part) => part.textContent?.trim()).filter(Boolean),
     marks: [...line.querySelectorAll('.embers--plain .embers__ember, .embers--plain .embers__spent')].map((m) => (m.classList.contains('embers__ember') ? 'ember' : 'ring')),
   };
 }
@@ -86,8 +86,8 @@ describe('an ability in book format on the Player tab (72-B2)', () => {
     expect(words(sheet.querySelectorAll('.book-subhead'))).toEqual(['How it is done', 'What answers']);
     expect(sheet.querySelectorAll('.book-list li')).toHaveLength(3);
     expect(within(sheet).getByRole('table', { name: 'Quelling' })).toBeTruthy();
-    expect(usesLine(sheet)).toEqual({ words: 'Uses', marks: ['ember', 'ring', 'ring'] });
-    expect(within(sheet).getByRole('group', { name: `${QUELL}: 1 of 3 left today` })).toBeTruthy();
+    expect(usesLine(sheet)).toEqual({ words: ['Uses per day'], marks: ['ember', 'ring', 'ring'] });
+    expect(within(sheet).getByRole('group', { name: `${QUELL}: 1 of 3 left` })).toBeTruthy();
     expect(sheet.querySelector('.book-source')?.textContent).toBe('From your setting’s rules: Fen sample, p. 22.');
     expect(within(sheet).getByRole('button', { name: 'Unpin' })).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Got it' }));
@@ -143,21 +143,23 @@ describe('the same ability on the full sheet (72-B2)', () => {
     await user.click(within(abilities).getByRole('button', { name: new RegExp(`^${QUELL}`) }));
     const sheet = await screen.findByRole('dialog', { name: QUELL });
     expect(usesLine(sheet).marks).toEqual(['ember', 'ring', 'ring']);
-    expect(within(sheet).getByText('1 of 3 left today').className).toBe('visually-hidden');
+    expect(within(sheet).getByText('1 of 3 left').className).toBe('visually-hidden');
+    expect(within(sheet).getByText('Uses per day')).toBeTruthy();
     expect(within(sheet).getByText('What answers')).toBeTruthy();
     expect(within(sheet).getByText('Hold a lit light in one hand.')).toBeTruthy();
     expect(sheet.textContent).toContain('a lit storm lantern and names');
     expect(sheet.querySelector('.book-subhead')).toBeNull();
   });
 
-  // Purpose A6: a picked trait's power has its embers, as any ability does; when its uses come back is heard.
-  it('draws a picked trait’s power’s embers, and a screen reader hears when they come back', async () => {
+  // Purpose A6: a picked trait's power has its embers, under a label that says when they come back.
+  it('draws a picked trait’s power’s embers, labelled with when they come back', async () => {
     const user = await openPlayer();
     await openFullSheetFromMenu(user);
     const abilities = await screen.findByRole('region', { name: 'Abilities' });
     await user.click(within(abilities).getByRole('button', { name: new RegExp(`^${HERON_CALL}`) }));
     const sheet = await screen.findByRole('dialog', { name: HERON_CALL });
     expect(usesLine(sheet).marks).toEqual(['ember', 'ember', 'ring']);
-    expect(within(sheet).getByText('2 of 3 left, back each rest').className).toBe('visually-hidden');
+    expect(within(sheet).getByText('2 of 3 left').className).toBe('visually-hidden');
+    expect(within(sheet).getByText('Uses per rest')).toBeTruthy();
   });
 });

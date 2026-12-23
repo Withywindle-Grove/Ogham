@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abilityUsesLine, itemPowerUsesWords, itemPowersOf } from './itemPowers.ts';
+import { itemPowersOf, itemPowerUsesWords, usesLabel } from './itemPowers.ts';
 import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, slotsOf, spellLine, spellListOf, traitsWithUsesOf } from './playState.ts';
 
 // Invented content only (hard rule 2).
@@ -159,12 +159,11 @@ describe("an item's powers with uses (RC-10, #988; 07 items[].abilities {name, n
     expect(itemPowerUsesWords({ uses: 2, refill: '' }, 0)).toBe('2 of 2 left');
   });
 
-  // Purpose: the Uses line of an ability's pop-up (72-B2) says what is left as the frame writes it, and who says when
-  // the uses come back where the pack doesn't.
-  it('writes an ability’s Uses line: what is left, and who gives them back where the pack doesn’t say', () => {
-    expect(abilityUsesLine({ uses: 3, refill: 'day' }, 2)).toBe('1 of 3 left today');
-    expect(abilityUsesLine({ uses: 3, refill: 'day' }, 3)).toBe('None of 3 left today');
-    expect(abilityUsesLine({ uses: 999, refill: 'rest' }, 998)).toBe('1 of 999 left, back each rest');
-    expect(abilityUsesLine({ uses: 2, refill: ' ' }, 0)).toBe('2 of 2 left. Your GM says when they come back.');
+  // Purpose: the label before an ability's dots says when the uses come back (Francis, 2026-12-23), and is "Uses" alone
+  // where the pack doesn't say.
+  it('labels an ability’s uses with when they come back, and plainly where the pack doesn’t say', () => {
+    expect(usesLabel('day')).toBe('Uses per day');
+    expect(usesLabel(' rest ')).toBe('Uses per rest');
+    expect(usesLabel(' ')).toBe('Uses');
   });
 });

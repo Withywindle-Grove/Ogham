@@ -1894,9 +1894,9 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
  * Use dots for a limited-use power (ruled 2026-10-26; one line and close together, Francis, 2026-12-23): the uses as the
  * app's one uses mark (plain `Embers`, lsc-6), an ember a use left, a cold ring a use spent, past five "×N" of each. The
  * embers together are one 44 px button that marks a use; the rings together are another that gives one back: so the marks
- * stand as close as on a row, and each target keeps its size. No words on screen; `heard` is what a screen reader hears.
+ * stand as close as on a row, and each target keeps its size. No count in words on screen: a screen reader hears it.
  */
-export function UseDots({ name, uses, spent, heard, onChange }: { name: string; uses: number; spent: number; heard?: string; onChange: (spent: number) => void }) {
+export function UseDots({ name, uses, spent, onChange }: { name: string; uses: number; spent: number; onChange: (spent: number) => void }) {
   const left = Math.max(0, uses - spent);
   const cold = uses - left;
   const group = useRef<HTMLSpanElement>(null);
@@ -1911,7 +1911,7 @@ export function UseDots({ name, uses, spent, heard, onChange }: { name: string; 
     onChange(next);
   };
   return (
-    <span ref={group} className="use-dots" role="group" aria-label={`${name}: ${heard ?? `${left} of ${uses} left`}`}>
+    <span ref={group} className="use-dots" role="group" aria-label={`${name}: ${left} of ${uses} left`}>
       {left > 0 && (
         <button type="button" className="use-dots__left" aria-label={`Use ${name}`} onClick={() => change(spent + 1)}>
           <Embers left={left} spent={0} of={uses} kind="plain" />

@@ -4,7 +4,7 @@
 //   1. The uses left are plain embers in one button, the uses spent cold rings in another, with no words on screen
 //      (Francis, 2026-12-23); with none left, or none spent, that button is not there.
 //   2. A tap on the embers marks one more use spent; a tap on the rings gives one back.
-//   3. A screen reader hears the group's "Ember ward: 1 of 3 left", or the words given, and each button's action.
+//   3. A screen reader hears the group's "Ember ward: 1 of 3 left" and each button's action.
 //   4. Past five uses in all, both parts are one mark and "×N", so 999 uses are two marks.
 //   5. When the last ember is used by keyboard, its button goes and the place moves to the rings' button.
 import { cleanup, render, screen } from '@testing-library/react';
@@ -63,10 +63,8 @@ describe('UseDots (lsc-b3)', () => {
   });
 
   it('is heard as what is left and each button’s action', () => {
-    const { rerender } = render(<UseDots name="Ember ward" uses={3} spent={2} onChange={() => undefined} />);
+    render(<UseDots name="Ember ward" uses={3} spent={2} onChange={() => undefined} />);
     expect(screen.getByRole('group', { name: 'Ember ward: 1 of 3 left' })).toBeTruthy();
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Use Ember ward', 'Give back a use of Ember ward']);
-    rerender(<UseDots name="Ember ward" uses={3} spent={2} heard="1 of 3 left, back each rest" onChange={() => undefined} />);
-    expect(screen.getByRole('group', { name: 'Ember ward: 1 of 3 left, back each rest' })).toBeTruthy();
   });
 });

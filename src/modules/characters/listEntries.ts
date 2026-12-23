@@ -48,8 +48,8 @@ export interface ValueEntry {
   rolled?: string;
   /** An ability's one fixed chance (07 `roll`, plf-5): its pop-up's Roll line (plf-9); absent without one. */
   roll?: AbilityRoll;
-  /** What is left of a limited ability's uses: its pop-up's Uses line, drawn as embers, `said` heard (72-B2). */
-  uses?: { left: number; spent: number; said: string };
+  /** What is left of a limited ability's uses: its pop-up's Uses line, embers beside its label ("Uses per day"; 72-B2). */
+  uses?: { left: number; spent: number; label: string };
   /**
    * A kindred's trait's or a picked trait-list entry's bonus hit points (07 `grantsTempHp`, ZS-T11), with the id kept as
    * their source: its entry offers "Take bonus hit points" after the Counts line (pp-28, pp-33; page 66). Absent on any

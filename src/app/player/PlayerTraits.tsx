@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { runCommand, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
-import { abilityUsesLine } from '../../modules/characters/itemPowers.ts';
+import { usesLabel } from '../../modules/characters/itemPowers.ts';
 import { movePin, pinToAtHand } from '../../modules/characters/pins.ts';
 import { saidWithRoll } from '../../modules/characters/skillOdds.ts';
 import { noPlayRow, PIN_LIMIT, PIN_LIMIT_WORDS, pinnedNames, pinnedTraits, traitsWithUsesOf, useAbility, type CharacterPlay, type LimitedAbility, type Pin, type PinKind } from '../../modules/characters/playState.ts';
@@ -312,7 +312,7 @@ export function PlayerTraits({
 
   // Its pop-up is the ability's entry in the book format (72-B2), as a row of the sheet's opens it: the words (set out
   // block by block when the pack writes them so), its roll (53-2), its uses, the source and Got it. The uses
-  // are the dots alone, beside "Uses" (Francis, 2026-12-23): tap the embers to mark a use, the rings to give one back.
+  // are the dots alone, beside "Uses per day" (Francis, 2026-12-23): tap the embers to mark a use, the rings to give one back.
   const ofBook = shown && (shown.a.from === 'class' || shown.a.from === 'race') ? shown.a.from : null;
   const home = ofBook ? packOf(ofBook) : null;
   const sheet = shown && (
@@ -328,8 +328,8 @@ export function PlayerTraits({
       headings={[
         ...(shown.a.roll ? [{ label: 'Roll', content: <AbilityRollWords roll={shown.a.roll} />, lineClass: ABILITY_ROLL_LINE }] : []),
         {
-          label: 'Uses',
-          content: <UseDots name={shown.a.name} uses={shown.a.uses} spent={spentOf(shown.a)} heard={abilityUsesLine(shown.a, spentOf(shown.a))} onChange={(spent) => void mark(shown.a.name, spent, shown.a.uses)} />,
+          label: usesLabel(shown.a.refill),
+          content: <UseDots name={shown.a.name} uses={shown.a.uses} spent={spentOf(shown.a)} onChange={(spent) => void mark(shown.a.name, spent, shown.a.uses)} />,
         },
       ]}
       source={(ofBook && source(ofBook, shown.a.page ?? '')) || ''}

@@ -1614,7 +1614,7 @@ describe('invites', () => {
     expect(await abilities.findByRole('button', { name: 'Ember ward, 1 of 2 left, back each day' })).toBeTruthy();
     await user.click(abilities.getByRole('button', { name: /^Ember ward/ }));
     const ward = within(await screen.findByRole('dialog', { name: 'Ember ward' }));
-    expect(ward.getByRole('group', { name: 'Ember ward: 1 of 2 left today' })).toBeTruthy();
+    expect(ward.getByRole('group', { name: 'Ember ward: 1 of 2 left' })).toBeTruthy();
     await user.click(ward.getByRole('button', { name: 'Give back a use of Ember ward' }));
     await vi.waitFor(() => expect(world.tables.character_play[0]!.uses_spent).toEqual({}));
     expect(world.tables.events.filter((e) => e.type === 'character.useAbility').map((e) => e.level)).toEqual(['verbose', 'verbose']);

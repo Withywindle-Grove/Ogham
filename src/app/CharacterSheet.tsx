@@ -107,7 +107,7 @@ import {
   traitGroups,
   usesWords,
 } from "../modules/characters/traitChips.ts";
-import { abilityUsesLine } from "../modules/characters/itemPowers.ts";
+import { usesLabel } from "../modules/characters/itemPowers.ts";
 import { tablesOf } from "../modules/expedition/placeRules.ts";
 import {
   ADVANCEMENT_FILLS,
@@ -1567,7 +1567,7 @@ function SheetView({
         ? {
             left: chip.uses - chip.spent,
             spent: chip.spent,
-            said: abilityUsesLine(chip, chip.spent),
+            label: usesLabel(chip.refill),
           }
         : undefined;
     return {
@@ -2271,10 +2271,7 @@ function SheetView({
             uses: {
               left: p.uses.count - spent,
               spent,
-              said: abilityUsesLine(
-                { uses: p.uses.count, refill: p.uses.per },
-                spent,
-              ),
+              label: usesLabel(p.uses.per),
             },
           }
         : {}),
@@ -2868,8 +2865,15 @@ function SheetView({
               ...(entry.uses
                 ? [
                     {
-                      label: "Uses",
-                      content: <Embers {...entry.uses} kind="plain" />,
+                      label: entry.uses.label,
+                      content: (
+                        <Embers
+                          left={entry.uses.left}
+                          spent={entry.uses.spent}
+                          kind="plain"
+                          said={`${entry.uses.left} of ${entry.uses.left + entry.uses.spent} left`}
+                        />
+                      ),
                     },
                   ]
                 : []),
