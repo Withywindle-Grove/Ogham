@@ -14,8 +14,11 @@ const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 let root;
 afterEach(() => root && rmSync(root, { recursive: true, force: true }));
 
-/** A repository on branch `int` with the real hooks and checked-tree script, and stand-ins for the rest. */
-function repo() {
+/**
+ * A repository on branch `int` with the real hooks, checked-tree and github-check scripts, and stand-ins for the rest.
+ * `loop` is the GitHub check trial's switch in it, as code; off unless a test turns it on.
+ */
+function repo({ loop = 'null' } = {}) {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'checked-tree-')));
   const dir = join(root, 'repo');
   const log = join(root, 'check.log');
@@ -25,8 +28,31 @@ function repo() {
     GIT_COMMITTER_NAME: 'Test',
     GIT_COMMITTER_EMAIL: 'test@example.invalid',
     CHECK_LOG: log,
+    CLAUDE_CODE_REMOTE: 'true',
+    PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+    GH_RUNS: join(root, 'runs.json'),
   });
   mkdirSync(join(dir, 'scripts'), { recursive: true });
+  // A stand-in for `gh`: it notes the call, then answers from GH_RUNS, a list of [commit, result of its full check];
+  // with no such file it fails, as with no network.
+  mkdirSync(join(root, 'bin'));
+  writeFileSync(
+    join(root, 'bin', 'gh'),
+    `#!/usr/bin/env node
+const { appendFileSync, readFileSync } = require('node:fs');
+appendFileSync(process.env.CHECK_LOG, 'gh\\n');
+const runs = JSON.parse(readFileSync(process.env.GH_RUNS, 'utf8'));
+const path = process.argv[3];
+const jobs = ['check', 'check part static', 'check part tests 1/3', 'check part tests 2/3', 'check part tests 3/3'];
+const run = /runs\\/(\\d+)\\/jobs/.exec(path);
+console.log(JSON.stringify(run
+  ? { jobs: jobs.map((name) => ({ name, status: 'completed', conclusion: runs[run[1]][1] })) }
+  : { workflow_runs: runs.map(([head_sha], id) => ({ id, head_sha, event: 'workflow_dispatch', status: 'completed' })) }));
+`,
+  );
+  chmodSync(join(root, 'bin', 'gh'), 0o755);
+  const switched = readFileSync(here('./github-check.mjs'), 'utf8').replace(/export const TRIAL_LOOP = [^;]+;/, `export const TRIAL_LOOP = ${loop};`);
+  writeFileSync(join(dir, 'scripts', 'github-check.mjs'), switched);
   cpSync(here('../.githooks'), join(dir, '.githooks'), { recursive: true });
   for (const hook of ['pre-commit', 'pre-merge-commit', 'commit-msg']) chmodSync(join(dir, '.githooks', hook), 0o755);
   cpSync(here('./checked-tree.mjs'), join(dir, 'scripts', 'checked-tree.mjs'));
@@ -40,7 +66,7 @@ function repo() {
   writeFileSync(join(dir, 'scripts', 'test-repeat.mjs'), "import { appendFileSync } from 'node:fs';\nappendFileSync(process.env.CHECK_LOG, `repeat ${process.argv.slice(2).join(' ')}\\n`);\n");
   writeFileSync(join(dir, 'scripts', 'docs-only.mjs'), "console.log(process.env.DOCS_ONLY ? 'docs' : 'code');\n");
   const note = (what) => `node -e "require('fs').appendFileSync(process.env.CHECK_LOG, '${what}\\n')"`;
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { check: note('check'), 'docs:check': note('docs') } }));
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { check: note('check'), 'check:quick': note('quick'), 'docs:check': note('docs') } }));
   // stderr is kept: a hook's "No Checked-tree trailer…" line must not reach the full check's output, where the check
   // slot takes a lost trailer's reason from the first such line.
   const git = (...args) => execFileSync('git', args, { cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -65,7 +91,9 @@ function repo() {
   const trailer = (ref) => git('log', '-1', '--format=%(trailers:key=Checked-tree,valueonly)', ref).trim();
   // Runs git and returns its exit code, for a step expected to fail.
   const status = (...args) => spawnSync('git', args, { cwd: dir, env, encoding: 'utf8' }).status;
-  return { git, run, status, write, checks, repeats, repeatArgs, migrationChecks, trailer };
+  /** Sets what GitHub answers: a list of [commit, result of its full check]. */
+  const onGitHub = (...runs) => writeFileSync(env.GH_RUNS, JSON.stringify(runs));
+  return { git, run, status, write, checks, repeats, repeatArgs, migrationChecks, trailer, count, onGitHub };
 }
 
 // The hooks are shell scripts with a POSIX shell's paths, as in scripts/check-slot.test.mjs; each test runs a dozen
@@ -231,6 +259,86 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     write('a.txt', 'changed after staging');
     git('commit', '-qm', 'a');
     expect(trailer('HEAD')).toBe('');
+  });
+
+  // Purpose: with the trial's switch off, a branch that would be in it gets the full check, and GitHub is not asked.
+  it('runs the full check on every branch while the trial is off', () => {
+    const { git, write, checks, count } = repo();
+    git('checkout', '-qb', 'bog-loop-7-lamp');
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    git('commit', '-qm', 'a');
+    expect([checks(), count('quick'), count('gh')]).toEqual([1, 0, 0]);
+  });
+
+  // Purpose: with the trial on, only a numbered ticket branch in a cloud session gets the quick check, and no trailer.
+  it("runs the quick check on the trial's ticket branches in the cloud, and the full check elsewhere", () => {
+    const { git, run, write, checks, count, trailer } = repo({ loop: "'bog-loop'" });
+    const commitOn = (branch, name, extra = {}) => {
+      git('checkout', '-q', '-B', branch);
+      write(name, name);
+      git('add', name);
+      return run(extra, 'commit', '-qm', name);
+    };
+    expect(commitOn('bog-loop-7-lamp', 'a.txt')).toMatch(/No Checked-tree trailer for this commit: it gets the quick check only/);
+    expect([checks(), count('quick'), trailer('HEAD')]).toEqual([0, 1, '']);
+    commitOn('bog-loop-7-lamp', 'b.txt', { CLAUDE_CODE_REMOTE: '' });
+    commitOn('bog-loop', 'c.txt');
+    commitOn('mist-loop-7', 'd.txt');
+    expect([checks(), count('quick')]).toEqual([3, 1]);
+    expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
+  });
+
+  // Purpose: a merge into the loop's branch skips the full check only for a green GitHub check on that exact commit.
+  it("skips the full check on a merge of the trial's ticket only when GitHub's check of that commit is green", () => {
+    const { git, run, write, checks, count, repeatArgs, migrationChecks, trailer, onGitHub } = repo({ loop: "'bog-loop'" });
+    git('checkout', '-qb', 'bog-loop');
+    const start = git('rev-parse', 'HEAD');
+    git('checkout', '-qb', 'bog-loop-7-lamp');
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    git('commit', '-qm', 'a');
+    const tip = git('rev-parse', 'HEAD');
+    const merge = () => {
+      git('checkout', '-q', 'bog-loop');
+      git('reset', '-q', '--hard', start);
+      const before = checks();
+      const out = run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
+      return { out, full: checks() - before };
+    };
+    expect(merge().full, 'GitHub gives no answer').toBe(1);
+    onGitHub();
+    expect(merge().full, 'no run').toBe(1);
+    onGitHub([start, 'success']);
+    expect(merge().full, 'a run on another commit').toBe(1);
+    onGitHub([tip, 'failure']);
+    expect(merge().full, 'a red run').toBe(1);
+    expect(migrationChecks()).toBe(0);
+    onGitHub([tip, 'success']);
+    const known = merge();
+    expect(known.full).toBe(0);
+    expect(known.out).toMatch(/Full check skipped/);
+    expect([migrationChecks(), repeatArgs(), count('quick')]).toEqual([3, '--staged', 1]);
+    expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
+  });
+
+  // Purpose: a green ticket does not vouch for a merge that makes a new tree, nor for a merge into a branch outside the trial.
+  it('runs the full check on a new tree, and on a merge outside the trial, whatever GitHub says', () => {
+    const { git, run, write, checks, count, onGitHub } = repo({ loop: "'bog-loop'" });
+    git('checkout', '-qb', 'bog-loop-7-lamp');
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    git('commit', '-qm', 'a');
+    onGitHub([git('rev-parse', 'HEAD'), 'success']);
+    git('checkout', '-q', 'int');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
+    expect([checks(), count('gh')]).toEqual([1, 0]);
+    git('checkout', '-q', '-b', 'bog-loop', 'int~1');
+    write('b.txt', 'b');
+    git('add', 'b.txt');
+    git('commit', '-qm', 'b');
+    run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
+    expect([checks(), count('gh')]).toEqual([3, 0]);
   });
 
   it('reads the message and the untracked files as described', () => {

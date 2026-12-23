@@ -108,6 +108,27 @@ describe('by day, database only; the night run does everything (cq-3)', () => {
     expect(workflow).toContain('          PICTURES: ${{ inputs.pictures }}\n');
   });
 
+  // Purpose: check_only (#1899) runs the full check alone, on a run by hand only, and says the rest was left out, not passed.
+  it('leaves the database tests and the pictures out of a run by hand with check_only', () => {
+    const leftOut = { check: 'run', database: 'left-out', layout: 'left-out' };
+    expect(planJobs({ event: 'workflow_dispatch', ...screenChange, checkOnly: true })).toEqual(leftOut);
+    expect(planJobs({ event: 'workflow_dispatch', ...screenChange, checkOnly: true, pictures: 'run' })).toEqual(leftOut);
+    for (const event of ['schedule', 'push', 'pull_request']) expect(planJobs({ event, ...screenChange, checkOnly: true }).database, event).toBe('run');
+    expect(inputFromEnv({ CHECK_ONLY: 'true' }).checkOnly).toBe(true);
+    for (const value of [undefined, '', 'false']) expect(inputFromEnv({ CHECK_ONLY: value }).checkOnly).toBe(false);
+  });
+
+  // Purpose: after a check_only run no job named "database" is on the commit, and layout is red, so neither is reused as passed.
+  it('gives the left-out database job another name and fails layout, on a check_only run', () => {
+    const database = workflow.slice(workflow.indexOf('\n  database:\n'), workflow.indexOf('\n  layout-shard:\n'));
+    expect(database).toContain("\n    name: ${{ inputs.check_only && 'database (left out)' || 'database' }}\n");
+    expect(database).toMatch(/if \[ "\$PLAN" = "left-out" \]; then\n[^\n]*\n {12}exit 0\n/);
+    const layout = workflow.slice(workflow.indexOf('\n  layout:\n'), workflow.indexOf('\n  triage:\n'));
+    expect(layout).toMatch(/\n {12}left-out\)\n {14}echo "::error::Pictures not checked: [^\n]*\n[^\n]*\n {14}exit 1 ;;\n/);
+    expect(workflow).toMatch(/\n {6}check_only:\n {8}description: [^\n]+\n {8}type: boolean\n {8}default: false\n/);
+    expect(workflow).toContain('          CHECK_ONLY: ${{ inputs.check_only }}\n');
+  });
+
   // An empty or odd kind isn't deferred: unexpected values stay on the safe side and run the work.
   it("doesn't defer when the kind of change is unknown", () => {
     expect(planJobs({ event: 'pull_request', action: 'synchronize', labels: [] }).check).toBe('run');
