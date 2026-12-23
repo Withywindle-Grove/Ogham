@@ -120,6 +120,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       // Purpose: the longest words, 0 and 999 stay inside; the ✕ stays in view at the sheet's end.
       test('the messy creature and person', async ({ page }) => {
         await openJetty(page, 'long');
+        // Its boxes stand under a heading, shut at first (#2038).
+        await page.locator('.book-rows__fold--tap').first().click();
         const creature = await openCreature(page, LONG_NAME);
         await expect(creature.getByRole('switch', { name: EYE })).toBeVisible();
         await checked(page, `1673-creature-long-${width}-${scheme}`);

@@ -1,8 +1,8 @@
-// The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|folds|long`) and the gallery's specimen
-// (#1671): `1` the words of page 97 (97-G1, 97-H2), `folds` the long store of page 102 (102-G1, 102-G2, 102-H1) with its
-// headings, `long` the messy one, with the longest text, names and numbers.
-// Invented (hard rule 2).
-import { CRAB_ALT } from './shownPictures.ts';
+// The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|folds|long|pictures|picturesLong`) and the
+// gallery's specimen (#1671): `1` the words of page 97 (97-G1, 97-H2), `folds` the long store of page 102 (102-G1, 102-G2,
+// 102-H1) with its headings, `long` the messy one, with the longest text, names and numbers; `pictures` and `picturesLong`
+// the last two with pictures in their text (#2043). Invented (hard rule 2).
+import { BINS_ALT, CRAB_ALT, LAMPS_ALT } from './shownPictures.ts';
 
 interface BookPlace {
   /** What the place's pack entry gets on top of its own. */
@@ -179,7 +179,36 @@ const LONG: BookPlace = {
   ],
 };
 
-export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG } as const;
+/** A place with these pictures in its text (#2043): each stands before the block at its place in the text, counted from 0. */
+function withPictures({ place, entries }: BookPlace, pictures: readonly { before: number; id: string; type?: 'art' | 'crop'; alt?: string; title?: string }[]): BookPlace {
+  const blocks = (place.gm as { text: { blocks: Record<string, unknown>[] } }).text.blocks;
+  return {
+    place: {
+      ...place,
+      gm: { text: { blocks: blocks.flatMap((block, at) => [...pictures.filter((p) => p.before === at).map((p) => ({ picture: p.id })), block]) } },
+      // As the import keeps them: one the pack holds no image for has no words here.
+      bookPictures: pictures.filter((p) => p.type).map(({ id, type, alt = '', title = '' }) => ({ id, type, alt, title })),
+    },
+    entries,
+  };
+}
+
+/** Page 102's own (102-G1, 102-G2): the lamps as a picture, the bins as a diagram, and in the crack one that the pack names and has no file of. */
+const PICTURES = withPictures(FOLDS, [
+  { before: 2, id: 'store-art-lamps', type: 'art', alt: LAMPS_ALT, title: 'The drifting lamps' },
+  { before: 6, id: 'store-art-lost', type: 'art', alt: 'A crack in a stone floor.' },
+  { before: 9, id: 'store-crop-bins', type: 'crop', alt: BINS_ALT },
+]);
+
+/** The messy one: a tall picture before any heading, with no title; under the long heading a picture and a diagram, and last an image that the pack doesn't hold. */
+const PICTURES_LONG = withPictures(LONG, [
+  { before: 1, id: 'long-art-tower', type: 'art', alt: `A tower on a sandbank, taller than it should be. ${TIDES}` },
+  { before: 4, id: 'store-art-lamps', type: 'art', alt: LAMPS_ALT, title: `What drifts under the jetty of ${LONG_NAME}` },
+  { before: 5, id: 'store-crop-bins', type: 'crop', alt: BINS_ALT },
+  { before: 6, id: 'long-gone' },
+]);
+
+export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG } as const;
 
 /** Slick planks at its messiest, for "Who slipped?" (#1912; `&caught=ten`): a long question and ending, and hit points. */
 export const LONG_HITS = { ask: `Who slipped off the jetty of ${LONG_NAME}?`, done: 'in the water under the seaward half, with the eels', condition: 'numbed', damage: true };

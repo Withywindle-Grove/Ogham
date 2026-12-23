@@ -33,6 +33,10 @@
 //   (1 a row not shown, 2 its number kept for the GM, 3 a replaced encounter rule, 4 a rule for the GM, 5 the name of a
 //   place never visited, 6 the name of the Area above the two, 7 the number, kept for the GM, of a known place beside it,
 //   8 a section of its Knowledge never shared, 9 one shared and taken back)
+// And the pictures of a place's text (#2043), one shown to the party, one not, and a diagram that no eye can show:
+//   what the shown one's words do not tell   "Q7J000#"            never
+//   (1 the place's name, 2 the shown picture's title, 3 the words of the picture not shown, 4 and 5 the diagram's title
+//   and words); the shown picture's own words are the party's
 // And a rule of that place, kept by the book, that caught a player's character (#1911), once undone and once not:
 //   the rule's id and name         "ledge-q7h0001", "Q7H0001"     never
 // And hooks sent to the party, each from a giver the pack keeps for the GM (#1906), read from a pack's own file, and
@@ -91,6 +95,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { addNote } from '../../src/core/notes.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
+import { showEntryPicture } from '../../src/app/showEntryPicture.ts';
 import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
 import { breakNight, putNightAway, startNight } from '../../src/modules/expedition/groupNights.ts';
 import { hitByRule } from '../../src/modules/expedition/ruleHits.ts';
@@ -111,6 +116,7 @@ import { sendHook } from '../../src/modules/library/callsToAdventure.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
 import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
+import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -169,6 +175,7 @@ const CANARIES = {
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
   Y: { of: 'place', what: 'words of a place not shown', told: 'never' },
+  J: { of: 'place', what: "a place's picture not shown, a diagram, or whose a shown picture is", told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
   H: { of: 'rule', what: 'the rule that caught somebody', told: 'never' },
   V: { of: 'hook', what: 'the giver of a sent hook, kept for the GM', told: 'never' },
@@ -184,10 +191,12 @@ const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 const NIGHT_END = 480417;
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
-const FIND = new RegExp(`Q7([NPDGSTAHKVY])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDGSTAHKVYJ])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
+/** The words that players read with the picture shown to them (#2043). */
+const PICTURE_ALT = 'Two lit lamps under low beams.';
 /** A rule the book keeps for the GM (#1911): the canary is in its id and its name alike. */
 const LEDGE = { id: 'ledge-q7h0001', name: 'The slick ledge Q7H0001', text: 'Save or slip.', gmOnly: true };
 /**
@@ -860,6 +869,13 @@ async function planOnTheMap() {
         { id: 'fen-hush', name: 'The Q7Y0006 Hush', type: 'area' },
         { id: 'fen-nook', name: 'The Fen Nook', type: 'location', parentId: 'fen-hush' },
         { id: 'fen-loft', name: 'The Fen Loft', type: 'location', parentId: 'fen-hush' },
+        // A place with a picture and a diagram (#2043); the party never comes here, and the picture is shown all the same.
+        { id: 'fen-store', name: 'The Q7J0001 Store', type: 'location', gm: { text: { blocks: [{ picture: 'fen-art-lamps' }, { picture: 'fen-art-door' }, { picture: 'fen-crop-bins' }] } } },
+      ],
+      images: [
+        { id: 'fen-art-lamps', file: 'art/lamps.webp', type: 'art', title: 'Q7J0002 lamps', alt: PICTURE_ALT, visibility: 'revealable' },
+        { id: 'fen-art-door', file: 'art/door.webp', type: 'art', title: '', alt: 'Q7J0003 burnt into a door.', visibility: 'revealable' },
+        { id: 'fen-crop-bins', file: 'art/bins.webp', type: 'crop', title: 'Q7J0004 bins', alt: 'Q7J0005 from above.', visibility: 'gm' },
       ],
       routes: [{ id: STAIR, from: 'fen-cellar', to: 'fen-vault', hidden: true, travel: { value: 1, unit: 'turn' } }],
     }),
@@ -882,6 +898,11 @@ async function planOnTheMap() {
   const place = await comeTo('The Fen Cellar', { pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0002', map_asset_id: map });
   await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
   fen.cellar = place;
+  // One picture of a place's text is shown; the diagram beside it is refused (#2043).
+  for (const mapId of ['fen-art-lamps', 'fen-art-door', 'fen-crop-bins']) await did(addPackPicture, { packId: stairPackId, ownerUserId: world.gm.id, mapId, image: new Blob([mapId], { type: 'image/png' }) });
+  const eye = async (entryId: string) => showEntryPicture(registry, asDb(world.gm), await userOf(world.gm), { campaignId, group: 1, entry: { packId: stairPackId, kind: 'image', entryId } });
+  const [lamps, bins] = [await eye('fen-art-lamps'), await eye('fen-crop-bins')];
+  if (!lamps.ok || bins.ok) throw new Error(`the pictures of a place's text: ${lamps.ok ? 'the diagram was shown' : lamps.message}`);
   // Of its Knowledge one section is shared, one never, and one shared and taken back.
   for (const [sectionAt, share] of [[0, true], [2, true], [2, false]] as const) await did(setKnowledgeShare, { campaignId, group: 1, packId: stairPackId, entryId: 'fen-cellar', sectionAt, share });
   gridId = (await did(addLevelGrid, { campaignId, placeId: place, assetId: map, width: 500, height: 400, feet: 5, pixels: 10, walls: [], doors: [] })).id;
@@ -1106,6 +1127,11 @@ describe('the hidden-values canary (#1496)', () => {
     // read its open row, its own encounter rule, the Area above it and the known ledge beside it, and of the two places with
     // nothing shown the name alone (#1924).
     for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9]) expect(gm.hits.some((h) => h.kind === 'Y' && h.index === index), `the GM reads Q7Y000${index}`).toBe(true);
+    // Each word of the pictures is there for the GM, the shown one's title in its record too, and the party reads the shown
+    // one's own words (#2043).
+    for (const index of [1, 2, 3, 4, 5]) expect(gm.hits.some((h) => h.kind === 'J' && h.index === index), `the GM reads Q7J000${index}`).toBe(true);
+    expect(gm.hits.some((h) => h.kind === 'J' && h.index === 2 && h.where === 'table picture_shows, column entry_name'), "the GM reads a shown picture's title in its record").toBe(true);
+    expect(must(await world.playerA.db.rpc('shown_pictures', { campaign: world.campaignId }))).toMatchObject([{ group_number: 1, alt: PICTURE_ALT }]);
     const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Record<string, { kind?: string; key?: string; name?: string; heading?: string; place_id?: string; above?: unknown }[]> };
     expect(scene.parts.scene_place_rows!.map((r) => r.place_id).sort()).toEqual([fen.cellar, fen.ledge].sort());
     expect(scene.parts.place_rules_for_players!.map((r) => r.name)).toEqual(['The drip']);

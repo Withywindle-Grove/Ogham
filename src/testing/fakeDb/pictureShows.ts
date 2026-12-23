@@ -1,7 +1,8 @@
 // The stand-in's copy of a creature's or a person's picture shown to a group, and put away by a player (M3 of the Scene
-// build, #1664; …_m3_1664_shown_picture.sql). Held to the database by src/testing/scenarios/pictureShows.scenario.ts. The
-// copies, checked by the function-lineage check:
-// mirrors: private.entry_picture from 20261223145000_m3_1664_shown_picture.sql
+// build, #1664; …_m3_1664_shown_picture.sql), and of a picture in a place's text (#2043). Held to the database by
+// pictureShows.scenario.ts and placePictures.scenario.ts (src/testing/scenarios). The copies, checked by the
+// function-lineage check:
+// mirrors: private.entry_picture from 20261226010507_scene_2043_place_pictures.sql
 // mirrors: private.put_picture_shows_aside from 20261223145000_m3_1664_shown_picture.sql
 // mirrors: private.carry_picture_shows from 20261223145000_m3_1664_shown_picture.sql
 // mirrors: private.can_read_shown_picture from 20261223145000_m3_1664_shown_picture.sql
@@ -35,17 +36,35 @@ export interface PictureAsked {
   the_entry: unknown;
 }
 
-/** private.entry_picture: the picture the entry has kept as art, from the entry as stored; `kept`: a file of pack-files. */
-export function entryPicture(tables: PictureTables, asked: PictureAsked, kept: (path: string) => boolean, plain: (text: string) => string): { path: string; alt: string; name: string } | null {
-  const entry = tables.library_entries.find((e) => e.pack_id === asked.pack && e.kind === asked.the_kind && e.pack_entry_id === asked.the_entry);
+/** The pictures of a place's text, as its entry stores them (`bookPictures`). */
+const bookPicturesOf = (place: Row): Row[] => {
+  const stored = ((place.data ?? {}) as Row).bookPictures;
+  return Array.isArray(stored) ? stored.filter((p): p is Row => typeof p === 'object' && p !== null) : [];
+};
+
+/** The picture asked for, not checked yet: a stat block's or a person's own, or one of a place's text by its id. */
+function namedPicture(entries: readonly Row[], asked: PictureAsked, plain: (text: string) => string): { id: string; alt: string; name: string } | null {
+  if (asked.the_kind === 'image') {
+    const places = entries.filter((e) => e.kind === 'location').sort((a, b) => (String(a.pack_entry_id) < String(b.pack_entry_id) ? -1 : 1));
+    const found = places.flatMap((place) => bookPicturesOf(place).map((picture) => ({ place, picture }))).find(({ picture }) => picture.id === asked.the_entry && picture.type === 'art' && words(picture.alt, plain));
+    return found ? { id: String(asked.the_entry), alt: words(found.picture.alt, plain), name: words(found.picture.title, plain) || String(found.place.name) } : null;
+  }
+  const entry = entries.find((e) => e.kind === asked.the_kind && e.pack_entry_id === asked.the_entry);
   if (!entry || !['statBlock', 'npc'].includes(String(asked.the_kind))) return null;
-  if (!tables.campaign_packs.some((cp) => cp.campaign_id === asked.campaign && cp.pack_id === asked.pack)) return null;
   const data = (entry.data ?? {}) as Row;
-  const id = typeof data.imageId === 'string' ? data.imageId.trim() : '';
-  const alt = words(data.imageAlt, plain);
-  const path = `${String(asked.pack)}/${id}`;
-  const isMap = tables.library_entries.some((m) => m.pack_id === asked.pack && m.kind === 'map' && String(m.pack_entry_id).trim() === id);
-  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) && alt && !isMap && kept(path) ? { path, alt, name: String(entry.name) } : null;
+  return { id: typeof data.imageId === 'string' ? data.imageId.trim() : '', alt: words(data.imageAlt, plain), name: String(entry.name) };
+}
+
+/** private.entry_picture: the picture kept as art, from the entry as stored, never a map or a crop; `kept`: a file of pack-files. */
+export function entryPicture(tables: PictureTables, asked: PictureAsked, kept: (path: string) => boolean, plain: (text: string) => string): { path: string; alt: string; name: string } | null {
+  const entries = tables.library_entries.filter((e) => e.pack_id === asked.pack);
+  const named = namedPicture(entries, asked, plain);
+  if (!named?.alt || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(named.id)) return null;
+  if (!tables.campaign_packs.some((cp) => cp.campaign_id === asked.campaign && cp.pack_id === asked.pack)) return null;
+  const path = `${String(asked.pack)}/${named.id}`;
+  const isMap = entries.some((m) => m.kind === 'map' && String(m.pack_entry_id).trim() === named.id);
+  const isCrop = entries.some((e) => e.kind === 'location' && bookPicturesOf(e).some((p) => p.id === named.id && p.type === 'crop'));
+  return !isMap && !isCrop && kept(path) ? { path, alt: named.alt, name: named.name } : null;
 }
 
 /** The one live record of an entry's picture for a group. */

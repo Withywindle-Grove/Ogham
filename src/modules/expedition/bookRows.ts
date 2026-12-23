@@ -5,6 +5,7 @@
 // text reader's (library/ruleText.ts), which reads past the marks, so every other reader prints the same words with
 // and without them. Pure: the pack checker (scripts/pack-book-marks.mjs) notes the marks this reader does not read.
 // A place entry is the GM's, so nothing here reaches a player (hard rule 5): what the GM shows is the Scene build's.
+import { bookPictureAt, type BookPicture } from '../library/packArt.ts';
 import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { readPlaceRules, type PlaceRule } from './placeRules.ts';
@@ -70,6 +71,16 @@ export interface BookRow<E> {
   tap: BookTap<E> | null;
 }
 
+/** A picture of a place's book text (#2046), and the part of the text it stands in. */
+export interface BookRowPicture {
+  /** The image's id: its eye's name, and its file's in the pack. */
+  id: string;
+  /** Null: the import kept none, so there is nothing to draw. */
+  kept: BookPicture | null;
+  /** 0: before the first heading; else under that heading, counted from 1. */
+  heading: number;
+}
+
 type Entry = { kind: string; packEntryId: string; data?: unknown };
 
 /** The entry of `kind` an id names (an old id after a rename too), or null. */
@@ -110,6 +121,23 @@ function resolveTap<E extends Entry>(read: TapRead, place: Record<string, unknow
   }
 }
 
+/** The shared reader's one block of a block as written; null when it leaves it out. */
+function blockOf(raw: unknown): RuleBlock | null {
+  const read = readRuleText({ blocks: [raw] }).value;
+  return (read !== null && typeof read !== 'string' ? read.blocks[0] : undefined) ?? null;
+}
+
+/** The pictures of a place's book text, in the book's order (sfm-1, #2043); `bookRowsOf` reads the words beside them. */
+export function bookPicturesOf(place: Record<string, unknown>): BookRowPicture[] {
+  const text = isObject(place.gm) ? place.gm.text : null;
+  let heading = 0;
+  return (isObject(text) ? list(text.blocks) : []).flatMap((raw) => {
+    if (blockOf(raw)?.kind === 'h') heading++;
+    const picture = bookPictureAt(place, raw);
+    return picture ? [{ ...picture, heading }] : [];
+  });
+}
+
 /**
  * A place's book text as rows (PF1): its `gm.text` blocks in order, each with its id (or none), whether it is read
  * aloud, and its tap resolved against `entries` (the pack's library entries: stat blocks, people, items) and the
@@ -127,8 +155,7 @@ export function bookRowsOf<E extends Entry>(place: Record<string, unknown>, entr
   else if (isObject(text) && Array.isArray(text.blocks)) {
     const seen = new Set<string>();
     for (const raw of text.blocks) {
-      const read = readRuleText({ blocks: [raw] }).value;
-      const block = read !== null && typeof read !== 'string' ? read.blocks[0] : undefined;
+      const block = blockOf(raw);
       if (!block || !isObject(raw)) continue;
       const tap = TAP_ON.includes(block.kind) && raw.tap !== undefined ? resolveTap(readTap(raw.tap), place, entries) : null;
       const rawId = isWords(raw.id) ? raw.id.trim() : null;

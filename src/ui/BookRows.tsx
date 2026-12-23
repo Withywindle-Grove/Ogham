@@ -6,13 +6,16 @@
 // no button stands inside another. A table the pack names by id is a tap too, over its words and never its eyes (#1675).
 // Each heading of the text folds what stands under it (sfm-1, #2038; page 102, 102-G1, 102-G2, 102-H1): every section
 // starts shut, and a shut one says how many of its rows players see. What stands before the first heading never folds.
+// The text's pictures (sfm-1, #2043): each above the words of its own section, a picture with its eye in the eyes' column,
+// a diagram with none; a shut section shows a small copy of its first at the heading's right (BookRowPictures.tsx).
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, useId, useState, type ReactNode } from 'react';
-import { bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardTable } from '../modules/expedition/bookCard.ts';
-import type { BookRow, BookTap } from '../modules/expedition/bookRows.ts';
+import { bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection, type BookCardTable } from '../modules/expedition/bookCard.ts';
+import type { BookRow, BookRowPicture, BookTap } from '../modules/expedition/bookRows.ts';
 import type { TableEntry } from '../modules/expedition/placeRules.ts';
 import { linkParts, plainLinks } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
+import { pictureRow, smallCopy, type BookRowPictures } from './BookRowPictures.tsx';
 import { DiceWords } from './dice.tsx';
 import { Icon } from './icons.tsx';
 import { EyeToggle } from './parts.tsx';
@@ -41,6 +44,8 @@ export interface BookRowsProps<E extends NamedEntry> {
   tableEntry: (tableId: string) => TableEntry | null;
   /** Null until the eyes have been read, a failed first read too (#1962): their column stays empty. */
   eyes: BookRowEyes | null;
+  /** Without them the text's pictures are left out. */
+  pictures?: BookRowPictures;
   onTap: (tap: BookTap<E>, button: Element) => void;
   /** A stat line's tap: the creature it names. */
   onCreature: (statBlockId: string, button: Element) => void;
@@ -65,7 +70,7 @@ export function tapWords(tap: BookTap<NamedEntry>, title: string): string {
   }
 }
 
-export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, onCreature, onTable }: BookRowsProps<E>) {
+export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, pictures, onTap, onCreature, onTable }: BookRowsProps<E>) {
   const eyeOf = (row: BookRow<E>, tableRow: number | null = null, name = bookRowName(row)): ReactNode => {
     const { id } = row;
     if (id === null) return null;
@@ -117,14 +122,31 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, 
       </div>
     );
   };
+  const picture = (one: BookRowPicture, key: number) => pictureRow(pictures, one, key);
+  /** How much of a section players see, its pictures too; null while any eye of it is unread. */
+  const shownUnder = ({ parts, pictures: own }: BookCardSection<E>): number | null => {
+    const seen = pictures?.eyes?.shown;
+    // A place whose text has only pictures reads no eyes of rows.
+    if ((!eyes && shownIn(parts, () => 1) > 0) || (pictures && own.length > 0 && !seen)) return null;
+    return (eyes ? shownIn(parts, eyes.shownOf) : 0) + new Set(own.flatMap(({ id }) => (seen?.(id) ? [id] : []))).size;
+  };
   return (
     <div className="book-rows">
+      {card.pictures.map(picture)}
       {card.parts.map(part)}
       {card.sections.length > 0 && (
         <div className="book-rows__sections">
-          {card.sections.map(({ heading, parts }) => (
-            <Section key={heading.at} heading={heading.row} eye={eyeOf(heading.row)} shown={eyes && shownIn(parts, eyes.shownOf)} under={parts.length > 0 ? () => parts.map(part) : null} />
-          ))}
+          {card.sections.map((section) => {
+            const { heading, parts, pictures: own } = section;
+            const hasUnder = parts.length > 0 || own.some((one, i) => picture(one, i) !== null);
+            const under = () => (
+              <>
+                {own.map(picture)}
+                {parts.map(part)}
+              </>
+            );
+            return <Section key={heading.at} heading={heading.row} eye={eyeOf(heading.row)} shown={shownUnder(section)} small={smallCopy(pictures, own)} under={hasUnder ? under : null} />;
+          })}
         </div>
       )}
       {card.sources.map((source, i) => (
@@ -138,9 +160,10 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, 
 
 /**
  * A heading and what it folds, shut at first. `under` draws what stands under it; null: nothing does, and the heading is
- * words alone. `shown`: how many of its rows players see; null while the eyes are unread.
+ * words alone. `shown`: how many of its rows players see; null while the eyes are unread. `small`: the address of the
+ * picture whose small copy a shut one shows; it is part of the heading's own tap, and says nothing.
  */
-function Section({ heading, eye, shown, under }: { heading: BookRow<unknown>; eye: ReactNode; shown: number | null; under: (() => ReactNode) | null }) {
+function Section({ heading, eye, shown, small, under }: { heading: BookRow<unknown>; eye: ReactNode; shown: number | null; small: string | null; under: (() => ReactNode) | null }) {
   const [open, setOpen] = useState(false);
   const underId = useId();
   if (heading.block.kind !== 'h') return null;
@@ -165,6 +188,7 @@ function Section({ heading, eye, shown, under }: { heading: BookRow<unknown>; ey
                   <span className="book-rows__shown">{shown} shown</span>
                 </>
               )}
+              {!open && small && <img className="book-rows__small" src={small} alt="" />}
             </button>
           )}
         </h3>

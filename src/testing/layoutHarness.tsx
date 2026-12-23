@@ -3113,10 +3113,11 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       treasure: [],
     });
   }
-  // &bookRows=1|folds|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `folds` with headings (#2038; page 102), `long` its messy one.
+  // &bookRows=1|folds|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `folds` with headings (#2038; page 102), `long` its messy one;
+  // `pictures`, `picturesLong`: the last two with pictures in their text (#2043).
   const bookRowsFlag = new URLSearchParams(window.location.search).get('bookRows');
-  if (bookRowsFlag === '1' || bookRowsFlag === 'folds' || bookRowsFlag === 'long') {
-    const { place, entries } = BOOK_PLACES[bookRowsFlag];
+  if (bookRowsFlag && Object.hasOwn(BOOK_PLACES, bookRowsFlag)) {
+    const { place, entries } = BOOK_PLACES[bookRowsFlag as keyof typeof BOOK_PLACES];
     Object.assign(spots[0]!, place);
     // &caught=1|ten with bookRows=1 (#1912; 97-G33): Slick planks asks "Who slipped?" of the party and of a hireling and
     // an animal with it; `ten`, ten of them with long names, a rule that takes hit points, its words long.
@@ -3134,6 +3135,12 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     if (new URLSearchParams(window.location.search).get('picture') !== 'missing') {
       world.signInAs(gm);
       await world.db.storage.from('pack-files').upload('pack-reed/art-crab', await (await import('./shownPictures.ts')).crabPng());
+    }
+    // The pictures of the place's text (#2043), kept with the pack; the one that `pictures` names and has no drawing of has no file.
+    if (bookRowsFlag.startsWith('pictures')) {
+      const { PLACE_PICTURE_SVGS, pngOf } = await import('./shownPictures.ts');
+      world.signInAs(gm);
+      for (const [id, svg] of Object.entries(PLACE_PICTURE_SVGS)) await world.db.storage.from('pack-files').upload(`pack-reed/${id}`, await pngOf(svg));
     }
   }
   const nameOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.kind === kind && e.pack_entry_id === id)?.name as string | undefined;

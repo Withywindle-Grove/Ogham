@@ -148,12 +148,31 @@
   font-weight: var(--weight-book-text);
 }
 
+/* A shut section's first picture, small (102-G1): it fits the heading's own height, so no heading moves when it comes. */
+.book-rows__small {
+  flex: none;
+  inline-size: var(--tap-hp);
+  block-size: calc(var(--space-6) + var(--space-2));
+  margin-inline-start: var(--space-2);
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
 .book-rows__under:not([hidden]) {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-inline-size: 0;
   padding-block-end: var(--space-4);
+}
+
+/* A picture of the text (102-G2): as wide as the words at most, a small one in the middle; a tall one still fits a screen. */
+.book-rows__picture {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 80vh;
+  margin-inline: auto;
+  border-radius: var(--radius-card);
 }
 
 .book-rows__aloud {

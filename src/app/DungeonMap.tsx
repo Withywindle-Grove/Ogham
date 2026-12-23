@@ -108,11 +108,11 @@ export function DungeonMap({
     logChanged();
     onChanged?.();
   };
-  const [read, setRead] = useState<{ round: number; value: MapRead | 'none' | null } | undefined>(undefined);
+  const [read, setRead] = useState<{ round: number; turnAt: number; value: MapRead | 'none' | null } | undefined>(undefined);
   const packKey = `${place.pack?.packId ?? ''}:${place.pack?.entryId ?? ''}`;
   useEffect(() => {
     let live = true;
-    void loadMapRead(db, user.id, campaignId, place).then((value) => live && setRead({ round, value }));
+    void loadMapRead(db, user.id, campaignId, place).then((value) => live && setRead({ round, turnAt, value }));
     return () => {
       live = false;
     };
@@ -192,16 +192,20 @@ export function DungeonMap({
     });
   }
 
-  // The turn tapped here: the map closes when the clock has moved.
+  // The turn tapped here: the map closes when the clock has moved, and once it has read what the turn's plans explored:
+  // closing sends the players' copy of that (`usePlayersCopies`, whose effect runs before this one), and no other screen
+  // sends a copy that only grew.
   const [tappedAt, setTappedAt] = useState<number | null>(null);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
   });
   useEffect(() => {
-    if (tappedAt !== null && turnAt !== tappedAt) close.current();
-  }, [tappedAt, turnAt]);
+    if (tappedAt !== null && turnAt !== tappedAt && read?.turnAt === turnAt) close.current();
+  }, [tappedAt, turnAt, read]);
   async function next(button: Element) {
+    // The turn is made and the map is about to close: a second tap would make a second turn.
+    if (tappedAt !== null && turnAt !== tappedAt) return;
     // A plan still on its way is part of this turn.
     if (!(await saving.current)) {
       saving.current = Promise.resolve(true);
@@ -226,7 +230,7 @@ export function DungeonMap({
     const done = await runCommand(registry, db, user, setTurnFamiliar, { campaignId, group, familiar: on });
     if (!done.ok) blocked.explain(done.message, '');
     const fresh = await loadMapRead(db, user.id, campaignId, place);
-    if (fresh && fresh !== 'none') setRead({ round: rounds.current, value: fresh });
+    if (fresh && fresh !== 'none') setRead({ round: rounds.current, turnAt, value: fresh });
     setFamiliarAhead(null);
     logChanged();
     onChanged?.();

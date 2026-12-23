@@ -8135,6 +8135,10 @@ export function createFakeDb(): FakeWorld {
               error: null,
             };
           }
+          if (bucket === 'pack-files') {
+            const kept = await Promise.all(paths.map(async (path) => (await this.list(splitPackPicturePath(path).folder)).data.some((file) => file.name === splitPackPicturePath(path).name)));
+            return { data: paths.map((path, i) => (kept[i] ? { path, signedUrl: `https://files.example/pack-files/${path}?signed`, error: null } : { path, signedUrl: '', error: 'Object not found' })), error: null };
+          }
           return {
             data: paths.map((path) => {
               return mayReadFile(path)
