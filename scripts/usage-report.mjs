@@ -4,9 +4,17 @@
 //
 // What it sums, for every session folder whose name contains the project's name:
 //   - by day, by model, by folder (one per worktree) and thread (the session itself, or a worker it started);
+//   - by who replied, over all folders: the sessions themselves, or their workers;
 //   - by how much history each reply carried (short conversations are cheap, long ones are not);
 //   - by plan row, for every worker whose brief has a line "Row: <id>" (for example "Row: C4").
-// Shares are in rough "input-token equivalents": output x5, cache write x1.25, cache read x0.1.
+// Each table shows the tokens written to the cache in two columns, by how long the cache keeps them: five minutes or
+// one hour. A worker's cache lasts five minutes unless its agent file asks for one hour (.claude/README.md, Budget
+// rules), and a worker that waits longer than its cache lasts writes its whole conversation again. The "workers"
+// lines show that cost: the tokens they wrote, against their replies.
+// Shares are in rough "input-token equivalents": output x5, a cache write x1.25 when the cache keeps it five minutes
+// and x2 when it keeps it one hour, a cache read x0.05 (the prices of Opus and Sonnet 5.5 and 5.6, read 2026-12-22).
+// Before 2026-12-23 every cache write counted x1.25 and a cache read x0.1. A share printed before that date is
+// not comparable with one printed after it: run the report again for the older dates.
 //
 // What it can't see: cloud sessions (their records aren't on this PC); how the plan's own meter weighs each model
 // (so a share here is not a share of the week's allowance); which role a session started in the main folder had.
@@ -23,8 +31,11 @@ import { join, relative, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
-/** How much each kind of token counts, in input-token equivalents. Rough: the same for every model. */
-export const WEIGHTS = { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 };
+/**
+ * How much each kind of token counts, in input-token equivalents. Rough: the same for every model. A cache write
+ * that the cache keeps one hour (`cacheWrite1h`) costs 1.6 times one that it keeps five minutes (`cacheWrite5m`).
+ */
+export const WEIGHTS = { input: 1, cacheWrite5m: 1.25, cacheWrite1h: 2, cacheRead: 0.05, output: 5 };
 
 /** The history bands, smallest first: [label, upper limit in tokens]. */
 export const BANDS = [
@@ -34,11 +45,21 @@ export const BANDS = [
   ['400k and over', Infinity],
 ];
 
-/** One reply's token counts, with missing fields read as 0. */
+/**
+ * One reply's token counts, with missing fields read as 0. The tokens written to the cache are split by how long the
+ * cache keeps them (`cache_creation` in the record). Written tokens that the record does not split count as kept five
+ * minutes: that is what a write gets unless a longer time is asked for.
+ */
 export function countsOf(usage) {
+  const cacheWrite1h = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
+  const cacheWrite5m = Math.max(
+    (usage.cache_creation_input_tokens ?? 0) - cacheWrite1h,
+    usage.cache_creation?.ephemeral_5m_input_tokens ?? 0,
+  );
   return {
     input: usage.input_tokens ?? 0,
-    cacheWrite: usage.cache_creation_input_tokens ?? 0,
+    cacheWrite5m,
+    cacheWrite1h,
     cacheRead: usage.cache_read_input_tokens ?? 0,
     output: usage.output_tokens ?? 0,
   };
@@ -46,17 +67,12 @@ export function countsOf(usage) {
 
 /** The weighted size of a set of counts. */
 export function weightOf(counts) {
-  return (
-    counts.input * WEIGHTS.input +
-    counts.cacheWrite * WEIGHTS.cacheWrite +
-    counts.cacheRead * WEIGHTS.cacheRead +
-    counts.output * WEIGHTS.output
-  );
+  return Object.entries(WEIGHTS).reduce((sum, [kind, weight]) => sum + counts[kind] * weight, 0);
 }
 
 /** The band a reply falls in, by the history it carried (everything it read before answering). */
 export function bandOf(counts) {
-  const carried = counts.input + counts.cacheWrite + counts.cacheRead;
+  const carried = counts.input + counts.cacheWrite5m + counts.cacheWrite1h + counts.cacheRead;
   return BANDS.find(([, limit]) => carried < limit)[0];
 }
 
@@ -113,15 +129,16 @@ export function inDates(day, since, until) {
 
 /**
  * Sums replies into groups. Each reply is { day, model, folder, worker, row, counts }.
- * Returns { total, groups }: groups[kind][name] = { replies, input, cacheWrite, cacheRead, output, weight }.
+ * Returns { total, groups }: groups[kind][name] = { replies, weight, and one sum for each kind of token in WEIGHTS }.
  */
 export function summarise(replies) {
-  const blank = () => ({ replies: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, weight: 0 });
+  const kinds = Object.keys(WEIGHTS);
+  const blank = () => ({ replies: 0, ...Object.fromEntries(kinds.map((kind) => [kind, 0])), weight: 0 });
   const total = blank();
-  const groups = { day: {}, model: {}, session: {}, history: {}, row: {} };
+  const groups = { day: {}, model: {}, thread: {}, session: {}, history: {}, row: {} };
   const add = (sum, counts) => {
     sum.replies += 1;
-    for (const key of ['input', 'cacheWrite', 'cacheRead', 'output']) sum[key] += counts[key];
+    for (const kind of kinds) sum[kind] += counts[kind];
     sum.weight += weightOf(counts);
   };
   for (const reply of replies) {
@@ -129,6 +146,7 @@ export function summarise(replies) {
     const names = {
       day: reply.day || 'unknown',
       model: reply.model,
+      thread,
       session: `${reply.folder}, ${thread}`,
       history: `${thread}, ${bandOf(reply.counts)}`,
       row: reply.row ?? 'no row named',
@@ -147,12 +165,12 @@ export function tableFor(title, group, total, { byName = false } = {}) {
     byName ? nameA.localeCompare(nameB) : b.weight - a.weight,
   );
   return [
-    `| ${title} | Share % | Replies | Output (M) | Cache read (M) | Cache write (M) |`,
-    '|---|---|---|---|---|---|',
-    ...rows.map(
-      ([name, sum]) =>
-        `| ${name} | ${share(sum)} | ${sum.replies} | ${millions(sum.output)} | ${millions(sum.cacheRead)} | ${millions(sum.cacheWrite)} |`,
-    ),
+    `| ${title} | Share % | Replies | Output (M) | Cache read (M) | Cache write 5 min (M) | Cache write 1 hour (M) |`,
+    '|---|---|---|---|---|---|---|',
+    ...rows.map(([name, sum]) => {
+      const tokens = [sum.output, sum.cacheRead, sum.cacheWrite5m, sum.cacheWrite1h].map(millions);
+      return `| ${[name, share(sum), sum.replies, ...tokens].join(' | ')} |`;
+    }),
   ];
 }
 
@@ -220,9 +238,11 @@ async function main() {
   }
   const dates = args.since || args.until ? `${args.since || 'the start'} to ${args.until || 'now'}` : 'all dates';
   console.log(`Usage report: ${files} session records in ${folders} folders, ${total.replies} replies, ${dates}.`);
-  console.log('Shares are rough input-token equivalents; cloud sessions are not counted.\n');
+  console.log('Shares are rough input-token equivalents; cloud sessions are not counted.');
+  console.log('A cache write that is kept 1 hour counts 1.6 times one that is kept 5 minutes.\n');
   console.log([...tableFor('Day', groups.day, total, { byName: true }), ''].join('\n'));
   console.log([...tableFor('Model', groups.model, total), ''].join('\n'));
+  console.log([...tableFor('Who replied (a session itself, or its workers)', groups.thread, total), ''].join('\n'));
   console.log([...tableFor('Session folder, and who replied', groups.session, total), ''].join('\n'));
   console.log([...tableFor('History carried by each reply', groups.history, total), ''].join('\n'));
   console.log(tableFor('Plan row (from "Row: <id>" in a brief)', groups.row, total).join('\n'));
