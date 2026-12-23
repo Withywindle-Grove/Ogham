@@ -37,33 +37,53 @@ export const showItemTruth = defineCommand({
 export const ITEM_TRUTH_COMMANDS = [showItemTruth] as const;
 
 /**
- * The lines a hoard's thing went to (B15: "wherever it is held"), read from the GM's log: each send at this place that
- * names the row (`entry`'s thing row) and wasn't undone. A send's things are made in the order of its thing rows
- * (public.give_find makes one new line per thing, in order), so the row's line is the made line at the row's place among
- * the send's thing rows. A line moved since keeps its id. Only the GM reads the send's rows (rp-4), so for anyone else
- * this is empty. Lines since dropped are still listed: the database names only lines that are there.
+ * The things of each send that stands, and the line each became, read from the GM's log (B15). A send's things are made
+ * in the order of its thing rows (public.give_find makes one new line per thing, in order), so a row's line is the made
+ * line at the row's place among them. A line moved since keeps its id. Only the GM reads the send's rows (rp-4), so for
+ * anyone else this is empty. Lines since dropped are still listed: the database names only lines that are there. A send
+ * that made more or fewer lines than it named things tells nothing: which is which would be a guess.
  */
-export function heldLinesOf(events: readonly LogEvent[], placeId: string, entry: number): string[] {
-  const wanted = rowKey({ entry, kind: 'thing' } as Pick<HoardRow, 'entry' | 'kind'>);
+function sentLinesOf(events: readonly LogEvent[]): { placeId: string; itemKey: string; line: LogEvent & { targetId: string } }[] {
   const reverted = new Set(events.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
   const byRequest = new Map<string, LogEvent[]>();
   for (const e of events) {
     if (e.type !== 'find.give' || e.revertsEventId || !e.requestId) continue;
     byRequest.set(e.requestId, [...(byRequest.get(e.requestId) ?? []), e]);
   }
-  const out: string[] = [];
-  for (const lines of byRequest.values()) {
-    if (lines.some((e) => reverted.has(e.id))) continue;
-    const find = lines.map(findOf).find((f) => f !== null && f.placeId === placeId);
-    if (!find) continue;
-    const things = find.rows.filter((r) => r.endsWith(':thing'));
-    const at = things.indexOf(wanted);
-    if (at < 0) continue;
-    const made = lines.filter((e) => e.targetTable === 'inventory_lines' && e.before === null && e.targetId).sort((a, b) => a.seq - b.seq);
-    const line = made[at]?.targetId;
-    if (line) out.push(line);
-  }
-  return out;
+  return [...byRequest.values()].flatMap((lines) => {
+    if (lines.some((e) => reverted.has(e.id))) return [];
+    const find = lines.map(findOf).find((f) => f !== null && f.placeId !== null);
+    if (!find || find.placeId === null) return [];
+    const { placeId } = find;
+    const made = lines.filter((e): e is LogEvent & { targetId: string } => e.targetTable === 'inventory_lines' && e.before === null && e.targetId !== null).sort((a, b) => a.seq - b.seq);
+    // Coin makes no line: a hoard's coin says so in its key, a person's in its units.
+    const coin = new Set(find.units.flatMap((u) => (u.coin === undefined ? [] : [u.key])));
+    const things = find.rows.filter((key) => !key.endsWith(':coin') && !coin.has(key));
+    return things.length === made.length ? things.map((itemKey, at) => ({ placeId, itemKey, line: made[at]! })) : [];
+  });
+}
+
+/** The lines a hoard's thing went to (B15: "wherever it is held"): `entry`'s thing row, sent from this place. */
+export function heldLinesOf(events: readonly LogEvent[], placeId: string, entry: number): string[] {
+  const wanted = rowKey({ entry, kind: 'thing' } as Pick<HoardRow, 'entry' | 'kind'>);
+  return sentLinesOf(events).flatMap((sent) => (sent.placeId === placeId && sent.itemKey === wanted ? [sent.line.targetId] : []));
+}
+
+/** A thing the GM's send found: where, and what the line was made as. */
+export interface FoundThing {
+  placeId: string;
+  itemKey: string;
+  name: string;
+  /** The setting's item it was made from, by its id in the pack; null for one that went by its words. */
+  entryId: string | null;
+}
+
+/** Where the GM's send found the thing that became this line; null when no send that stands made it. */
+export function foundAtOf(events: readonly LogEvent[], lineId: string): FoundThing | null {
+  const sent = sentLinesOf(events).find((s) => s.line.targetId === lineId);
+  if (!sent) return null;
+  const { name, source_entry_id: entryId } = sent.line.after ?? {};
+  return { placeId: sent.placeId, itemKey: sent.itemKey, name: typeof name === 'string' ? name : '', entryId: typeof entryId === 'string' ? entryId : null };
 }
 
 /**

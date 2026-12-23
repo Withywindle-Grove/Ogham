@@ -22,6 +22,7 @@ import { SkeletonRows, WarningSign } from '../ui/parts.tsx';
 import { RuleSheet } from './PlaceRules.tsx';
 import { PlayersNotices } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
+import { PlayersPicturesContext } from './playersPictures.ts';
 import { FactTile, factName } from './SceneBand.tsx';
 import { useWide } from './useWide.ts';
 import './PlayersScenePage.css';
@@ -31,11 +32,14 @@ import './PlayersScenePage.css';
  * place's card with what stands under it, the map. The stylesheet places them on a wider screen. An empty area takes no
  * room. `card` and `map` are tile grids: what stands in them is a `PlayersTile`, or a row across (`players-page__across`).
  * The player's notices (#1689) come first on a phone (97-Q4), and stand over the place's card on anything wider (97-P1):
- * in two columns inside its area, so their height never stretches the right column's.
+ * in two columns inside its area, so their height never stretches the right column's. `group`: whose pictures stand
+ * first among them (#1673).
  */
-export function PlayersScenePage({ top, bottom, marching, card, map }: { top?: ReactNode; bottom?: ReactNode; marching?: ReactNode; card?: ReactNode; map?: ReactNode }) {
+export function PlayersScenePage({ group, top, bottom, marching, card, map }: { group?: number; top?: ReactNode; bottom?: ReactNode; marching?: ReactNode; card?: ReactNode; map?: ReactNode }) {
   const wide = useWide();
-  const notices = useContext(PlayersNoticesContext) && <PlayersNotices />;
+  const hasNotices = useContext(PlayersNoticesContext) !== null;
+  const hasPictures = useContext(PlayersPicturesContext) !== null;
+  const notices = (hasNotices || hasPictures) && <PlayersNotices group={group} />;
   return (
     <BookFaces>
       <div className="players-page">

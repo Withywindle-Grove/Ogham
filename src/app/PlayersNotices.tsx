@@ -2,15 +2,21 @@
 // 2026-12-21): `PlayersNotices`, one glowing tile each above the place's card, and `NotificationsPopUps`, the menu under
 // the bar's Notices with a row for each one put away, and the hook or the rumour a row reads again. What they hold and
 // what a tap does is playersNotices.ts.
-import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
+// The pictures the GM shows the group stand first in the same box (SB4 "Pictures"; #1673; 97-P21): `PictureTile`.
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { fileLinks, forgetFileLinks } from '../core/files.ts';
+import type { Db } from '../core/supabase.ts';
+import type { ShownPicture } from '../modules/expedition/pictureShows.ts';
 import { noticeKey } from '../modules/expedition/playerMarks.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { noticesWords } from './player/PlayerNotices.tsx';
+import { PictureFailed } from './PlaceCard.tsx';
 import { PlayersVoteContext } from './playersVote.ts';
 import { PlayersVoteTile } from './PlayersVoteTile.tsx';
 import { PlayersNoticesContext, type PlayersNotice, type PlayersNoticesView, type ToldWords } from './playersNotices.ts';
+import { PlayersPicturesContext } from './playersPictures.ts';
 import '../ui/RaisedTile.css';
 import './PlayersNotices.css';
 
@@ -101,15 +107,58 @@ export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPut
 }
 
 /**
- * The tiles, an open vote's first (97-P24), where the players' page puts them; nothing outside `PlayersNoticesContext`. The box stays in the page with
- * no tile in it, without room, so a notice that arrives is announced. When a tile goes with the focus, it moves to the next one's
- * button, else to the bar's Notices, which now holds it.
+ * A picture shown to the group (97-P21), whole and with nothing round it but the tile's edge: the tile is one button, whose
+ * tap puts it away. A screen reader hears its alternative text; nothing says what it is of (hard rule 5). One that can't
+ * be loaded says so, with Try again and ✕.
  */
-export function PlayersNotices() {
+export function PictureTile({ db, picture, onPutAway }: { db: Db; picture: ShownPicture; onPutAway: () => void }) {
+  const [link, setLink] = useState<string | 'failed' | null>(null);
+  const [round, setRound] = useState(0);
+  const { path, alt } = picture;
+  useEffect(() => {
+    let live = true;
+    void fileLinks(db, [path]).then((links) => live && setLink(links.get(path) ?? 'failed'));
+    return () => {
+      live = false;
+    };
+  }, [db, path, round]);
+  const words = `Put away the picture: ${alt}`;
+  if (link === 'failed') {
+    return (
+      <div className="notice-tile raised-tile--glowing notice-tile--failed" role="group" aria-label={alt}>
+        <PictureFailed
+          onRetry={() => {
+            forgetFileLinks(path);
+            setLink(null);
+            setRound((n) => n + 1);
+          }}
+        />
+        <button type="button" className="close-button notice-tile__away" aria-label={words} onClick={onPutAway}>
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+    );
+  }
+  return (
+    <button type="button" className="notice-tile raised-tile--glowing notice-tile--picture notice-tile__away" aria-label={words} onClick={onPutAway}>
+      {link === null ? <span className="notice-picture notice-picture--loading" /> : <img className="notice-picture" src={link} alt={alt} onError={() => setLink('failed')} />}
+    </button>
+  );
+}
+
+/**
+ * The tiles, where the players' page puts them: an open vote's first (97-P24), then `group`'s pictures, then the notices;
+ * nothing outside the contexts. The box stays in the page with no tile in it, without room, so a notice that arrives is
+ * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices, which now
+ * holds it.
+ */
+export function PlayersNotices({ group }: { group?: number | undefined }) {
   const view = useContext(PlayersNoticesContext);
+  const shown = useContext(PlayersPicturesContext);
+  const pictures = (group !== undefined && shown?.of(group)) || [];
   const box = useRef<HTMLDivElement>(null);
   const left = useRef(false);
-  const count = view?.open.length ?? 0;
+  const count = (view?.open.length ?? 0) + pictures.length;
   const vote = useContext(PlayersVoteContext)?.vote?.held.id;
   useLayoutEffect(() => {
     if (!left.current) return;
@@ -119,7 +168,7 @@ export function PlayersNotices() {
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
   }, [count, vote]);
-  if (!view) return null;
+  if (!view && !shown) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
       <PlayersVoteTile
@@ -127,7 +176,19 @@ export function PlayersNotices() {
           left.current = true;
         }}
       />
-      {view.open.map((notice) => (
+      {shown &&
+        pictures.map((picture) => (
+          <PictureTile
+            key={picture.copyId}
+            db={shown.db}
+            picture={picture}
+            onPutAway={() => {
+              left.current = true;
+              shown.putAway(picture);
+            }}
+          />
+        ))}
+      {view?.open.map((notice) => (
         <NoticeTile
           key={noticeKey(notice.ref)}
           notice={notice}

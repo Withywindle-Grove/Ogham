@@ -20,7 +20,6 @@ import {
   lineKey,
   loadCarriers,
   loadInventorySettings,
-  loadInventory,
   mayChangeCarrier,
   moveItem,
   pinItem,
@@ -28,6 +27,7 @@ import {
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
+import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
 import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
 import { PackAddItem } from './PackAddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -391,7 +391,7 @@ function PackTab({
       return null;
     }
     const [inventory, carriers, setting, settings, hidden, treasure, findsRead] = await Promise.all([
-      loadInventory(db, campaign.id),
+      loadInventoryAsShown(db, campaign.id),
       loadCarriers(db, campaign.id),
       loadCampaignSetting(db, user.id, campaign.id),
       loadInventorySettings(db, campaign.id),

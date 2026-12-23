@@ -4,6 +4,8 @@ import { ruleFills, type Filled } from '../library/fills.ts';
 import { readRuleActions, type RuleAction } from '../library/ruleActions.ts';
 import { actionFigure, figureTable, ownChances, type ActionCharacter } from './actionFigures.ts';
 import { skillRollOf, succeedsOn } from './explain.ts';
+import { skillTop } from './explain.ts';
+import { skillOdds } from './skillOdds.ts';
 import { skillsOf } from './play.ts';
 
 const RULES = [{ skills: [{ id: 'hark', name: 'Hark', die: 'd6', default: 1, fill: { races: { 'marsh-born': 2 } } }, { id: 'wade', name: 'Wade', die: 'd6', rollMode: 'equal-or-over', default: 5 }] }];
@@ -38,6 +40,18 @@ describe('an action that names a skill', () => {
       const roll = skillRollOf('hark', { level: 1, filled: who.filled, klass: who.klass, klassName: null, race: null, raceName: null, xpTable: null }, rules)!;
       expect(actionFigure(action({ skill: 'hark' }), who, rules)?.shown).toBe(faces);
       expect(succeedsOn(roll).replace(/^a /, '')).toBe(faces);
+    }
+  });
+
+  // Purpose (#1958, B11): a chance the pack writes as a run of faces is those faces, high or low, in the table as in the
+  // skill's own pop-up: a "5-6" never reads as "1–2", which would pass the wrong rolls. "2-in-6" stays the low faces.
+  it('keeps the faces of a run the pack writes, as the skill’s pop-up does', () => {
+    const klass = { id: 'latch-warden', skills: { names: { locks: 'Locks' }, die: 'd6' } };
+    const locks = (value: string) => actionFigure(action({ skill: 'locks' }), character({ klass, filled: { 'skills.locks': value } }), RULES);
+    expect(locks('2-in-6')).toEqual({ shown: '1–2', said: '1 to 2', sides: 6 });
+    for (const [value, said] of [['1-2', '1 to 2'], ['5-6', '5 to 6'], ['4–6', '4 to 6'], ['6-6', '6']] as const) {
+      expect(locks(value)).toEqual({ shown: value, said, sides: 6 });
+      expect(skillTop(skillOdds(value, 'd6'), null)).toBe(`${value}, as your setting gives it.`);
     }
   });
 
@@ -89,6 +103,18 @@ describe('an action with a chance of its own', () => {
     expect(shown(force, might(1), marked)).toBe('1–2');
     expect(shown(force, might('4-in-8'))).toBe('1–4');
     expect(shown({ die: 'd8', fill: force.fill }, might('3 in 8'))).toBe('1–3');
+  });
+
+  // Purpose (#1958, B11): a run of faces the action's own scale doesn't count is no figure, from a score's row or from a
+  // row by level: written again on that scale it would name the wrong faces ("5-6" as "1–2"). A run it counts is one.
+  it('has none for a run of faces its scale does not count', () => {
+    const latch = { die: 'd6', fill: force.fill };
+    const byLevel = (value: string) => ({ die: 'd6', default: { byLevel: [{ level: 1, value }] } });
+    const target = { rollMode: 'equal-or-over' };
+    expect([shown(latch, might('1-2')), shown(byLevel('1-2'))]).toEqual(['1–2', '1–2']);
+    expect([shown({ ...latch, ...target }, might('5-6')), shown({ ...byLevel('5–6'), ...target })]).toEqual(['5+', '5+']);
+    expect([shown(latch, might('5-6')), shown({ ...latch, default: 1 }, might('5-6')), shown(byLevel('5–6'))]).toEqual([null, null, null]);
+    expect([shown({ ...latch, ...target }, might('1-2')), shown({ ...byLevel('1-2'), ...target })]).toEqual([null, null]);
   });
 
   // Purpose: with the score unknown the app has no figure; it never shows the base as if the score did nothing.

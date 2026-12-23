@@ -1,7 +1,7 @@
 // The player's notices round the Scene (scene-build SB14, "Notifications"; #1689): the reads, the put away and its Undo.
 // What a notice is, and which are put away, is playersNotices.ts. The Quest sheet holds the same hooks and rumours, so it
 // is read here too, with the archive's tap (SB17; #1691; playersQuest.ts).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
@@ -10,18 +10,20 @@ import { archiveHook, loadPlayerMarks, loadSendPlaces, noticeKey, putNoticeAway,
 import { loadPlayerCalls } from '../modules/library/callCards.ts';
 import { loadSentHooks, type SentHooks } from '../modules/library/sentHooks.ts';
 import { useToast } from '../ui/ToastHost.tsx';
-import { useNoticesVersion } from './campaignLog.tsx';
+import { useLogVersion, useNoticesVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { archiveKey, noticesOf, theirs, type LevelTile, type PlayersCalls, type PlayersNotice, type PlayersNoticesView, type VoteTold } from './playersNotices.ts';
 import { questOf, type QuestCard } from './playersQuest.ts';
 import { registry } from './services.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
+import { useOwnTaps } from './useOwnTaps.tsx';
 
 /**
  * The player's notices, read while `active` (the Scene shows). `stored`: the calls from the campaign store on a
  * player's own screen, null until its first answer; undefined in the GM's view, which reads that player's here. The
  * marks, the places, the givers and the ends are read again only after a log line about them (`useNoticesVersion`) or as
- * the Quest sheet opens, so a move of the clock reads nothing.
+ * the Quest sheet opens, so a move of the clock reads nothing; but after a read of the marks that failed, the next log line
+ * of any kind reads them again.
  */
 export function usePlayersNotices({
   db,
@@ -46,12 +48,15 @@ export function usePlayersNotices({
   units: TimeUnits;
 }): PlayersNoticesView {
   const show = useToast();
+  const { tapped, again, reading, tap } = useOwnTaps();
   const playerOnly = usePlayerOnly();
   const version = useNoticesVersion();
   const inView = playerId !== user.id;
   const whose = `${campaignId} ${playerId}`;
 
-  const [again, setAgain] = useState(0);
+  /** Goes up to read again: after a read that failed, and as the Quest sheet opens. */
+  const [retries, setRetries] = useState(0);
+
   // `calls` null: they couldn't be read.
   const [ownCalls, setOwnCalls] = useState<{ whose: string; calls: PlayersCalls | null } | null>(null);
   const onStore = stored !== undefined;
@@ -62,22 +67,20 @@ export function usePlayersNotices({
     return () => {
       current = false;
     };
-  }, [db, campaignId, playerId, whose, active, onStore, version, again]);
+  }, [db, campaignId, playerId, whose, active, onStore, version, again, retries]);
   const calls = onStore ? stored : ownCalls?.whose === whose ? ownCalls.calls : null;
   const sendIds = useMemo(() => theirs(calls, playerId).map((s) => s.id).join(' '), [calls, playerId]);
 
-  const [read, setRead] = useState<{ whose: string; marks: PlayerMarks | null; places: ReadonlyMap<string, SendPlace> | null; sent: SentHooks | null; missed: boolean } | null>(null);
-  // This device's own taps, until a read begun after the last of them answers: a tile goes at once, and a read already
-  // on its way never brings it back.
-  const [tapped, setTapped] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const taps = useRef({ begun: 0, waiting: 0 });
+  const [read, setRead] = useState<{ whose: string; marks: PlayerMarks | null; places: ReadonlyMap<string, SendPlace> | null; sent: SentHooks | null; partly: boolean } | null>(null);
   const hasHook = useMemo(() => theirs(calls, playerId).some((s) => s.kind === 'hook'), [calls, playerId]);
   const wanted = active && (sendIds !== '' || level !== null || vote !== null);
+  // The newest read of the marks got no answer.
+  const missed = useRef(false);
   useEffect(() => {
+    missed.current = false;
     if (!wanted) return;
     let current = true;
-    const begun = taps.current.begun;
-    const settled = taps.current.waiting === 0;
+    const answered = reading();
     void Promise.all([
       loadPlayerMarks(db, campaignId, playerId),
       sendIds === '' ? null : loadSendPlaces(db, campaignId, inView ? playerId : undefined),
@@ -85,23 +88,30 @@ export function usePlayersNotices({
       hasHook ? loadSentHooks(db, campaignId) : null,
     ]).then(([marks, places, sent]) => {
       if (!current) return;
+      missed.current = marks === null;
       // A read that failed keeps the last good one.
       setRead((last) => {
         const kept = last?.whose === whose ? last : null;
-        const missed = !marks || (sendIds !== '' && !places) || (hasHook && !sent);
-        return { whose, marks: marks ?? kept?.marks ?? null, places: places ?? kept?.places ?? null, sent: sent ?? kept?.sent ?? null, missed };
+        const partly = !marks || (sendIds !== '' && !places) || (hasHook && !sent);
+        return { whose, marks: marks ?? kept?.marks ?? null, places: places ?? kept?.places ?? null, sent: sent ?? kept?.sent ?? null, partly };
       });
-      if (marks && settled && begun === taps.current.begun) setTapped(new Map());
+      if (marks) answered();
     });
     return () => {
       current = false;
     };
-  }, [db, campaignId, playerId, whose, inView, wanted, sendIds, hasHook, version, again]);
+  }, [db, campaignId, playerId, whose, inView, wanted, sendIds, hasHook, version, again, reading, retries]);
+
+  const log = useLogVersion();
+  useEffect(() => {
+    if (missed.current) setRetries((n) => n + 1);
+  }, [log]);
 
   const own = read?.whose === whose ? read : null;
-  // Before the first read is in, nothing is drawn: a notice put away on another device never shows for a moment.
+  // Until the marks were read once, nothing is drawn: a notice put away never shows, for a moment or after a read that
+  // failed (#1958).
   const { open, closed } = useMemo(
-    () => (own ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, sent: own.sent, vote, level, units, tapped }) : { open: [], closed: [] }),
+    () => (own?.marks ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, sent: own.sent, vote, level, units, tapped }) : { open: [], closed: [] }),
     [own, calls, playerId, vote, level, units, tapped],
   );
 
@@ -110,21 +120,6 @@ export function usePlayersNotices({
     [own, calls, playerId, units, tapped],
   );
   const callsUnread = !onStore && ownCalls?.whose === whose && ownCalls.calls === null;
-
-  /** Shows `away` at once, sends it, and puts the notice back where it was if it was refused or got no answer. */
-  const tap = useCallback(async (key: string, away: boolean, send: () => Promise<string | null>) => {
-    taps.current.begun += 1;
-    taps.current.waiting += 1;
-    setTapped((now) => new Map(now).set(key, away));
-    const refused = await send();
-    taps.current.waiting -= 1;
-    if (refused !== null) {
-      setTapped((now) => new Map(now).set(key, !away));
-      show({ text: refused, error: true });
-    }
-    setAgain((n) => n + 1);
-    return refused === null;
-  }, [show]);
 
   const { blocked } = playerOnly;
   const putAway = (notice: PlayersNotice) => {
@@ -170,8 +165,8 @@ export function usePlayersNotices({
     quest: {
       ...quest,
       loading: !callsUnread && (calls === null || (sendIds !== '' && !own)),
-      unread: callsUnread || (own?.missed ?? false),
-      open: () => setAgain((n) => n + 1),
+      unread: callsUnread || (own?.partly ?? false),
+      open: () => setRetries((n) => n + 1),
       archive,
     },
     sheet: playerOnly.sheet,

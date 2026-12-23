@@ -4,10 +4,10 @@
 // the pieces out. Since #1672 a find's sheet is Treasure here.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AddPiece, PieceRow, usePieceNames, type DroppedWords } from '../app/PlaceCard.tsx';
-import { numberedName } from '../app/GmPlacePage.tsx';
 import type { OpenCampaign } from '../app/Campaigns.tsx';
+import { entryWordsOf } from '../app/entryWords.ts';
 import { useHoards } from '../app/HoardSheet.tsx';
-import { usePersonThings } from '../app/PersonSheet.tsx';
+import { personIdOf, usePersonThings } from '../app/PersonSheet.tsx';
 import { usePlaceActions } from '../app/placeActions.ts';
 import { useCardLines } from '../app/placeLinesAtHand.ts';
 import type { CurrentUser } from '../core/commands.ts';
@@ -48,13 +48,17 @@ export function OldPieces({ db, user, campaign, row, turns = null, onChanged = n
     setKept(null);
     setEditing(piece);
   };
-  const placeName = place ? numberedName(packId !== null && entryId !== null ? (placeOf(places, packId, entryId)?.key ?? null) : null, place.name) : '';
   const sheets = { db, user, campaign, row, turns, onEdit: edit, onChanged };
   const hoards = useHoards({ ...sheets, place: data });
-  const person = usePersonThings({ ...sheets, placeName, pieces, placePack: packId, keyOf: (pack, id) => placeOf(places, pack, id)?.key ?? null });
+  const person = usePersonThings({ ...sheets, pieces, placePack: packId, keyOf: (pack, id) => placeOf(places, pack, id)?.key ?? null });
   const names = usePieceNames(db, campaign.id, pieces, packId);
   const linesPlace = useMemo(() => (packId !== null && entryId !== null ? { packId, entryId, data: data ?? {} } : null), [packId, entryId, data]);
   const lines = useCardLines(db, campaign.id, pieces, linesPlace);
+  /** The person's sheet as the Scene opens it from a box's tap (#1673). */
+  const openPerson = (piece: Piece) => {
+    const words = lines && entryWordsOf(lines.read, packId, 'npc', personIdOf(piece) ?? '');
+    if (words) person.open({ words, piece, at: { db, user, campaignId: campaign.id, group: 1, explain: blocked.explain, held: null, eyeHeld: null }, onFight: nothing });
+  };
 
   // Read by the Undo of "Changes dropped." when it is tapped, not when its toast was shown.
   const now = useRef({ busy: false, pieces });
@@ -82,7 +86,7 @@ export function OldPieces({ db, user, campaign, row, turns = null, onChanged = n
             eyeClass={actions.eyeGlow(piece.id)}
             onEdit={() => edit(piece)}
             find={hoards.findOf(piece)}
-            onOpen={person.opens(piece) ? () => person.open(piece) : undefined}
+            onOpen={person.opens(piece) ? () => openPerson(piece) : undefined}
             note={hoards.noteOf(piece)}
             carries={person.carriesOf(piece) ? { line: person.carriesOf(piece), first: false } : null}
           />

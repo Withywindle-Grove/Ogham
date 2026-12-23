@@ -7,7 +7,8 @@ import { readPackFile } from '../library/packMarkdown.ts';
 import fixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
 import { readCheck } from './modes.ts';
 import { chainOf, type ChainEntry } from './placeRules.ts';
-import { knowledgeLevels, levelsAt, ruleLevels } from './placeLevels.ts';
+import { knowledgeLevels, levelsAt, ruleLevels, type Level } from './placeLevels.ts';
+import { ENCOUNTER_RULE_CASES, encounterCaseEntry } from '../../testing/encounterRuleCases.ts';
 
 const PACK = 'pack-format-for-the-scene';
 const SETTING_CHECK = readCheck({ id: 'wandering', name: 'Wandering monsters', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] } })!;
@@ -98,6 +99,17 @@ describe("the Region sheet's two tabs (#1742)", () => {
       ['Arrival', ['sl-slick']],
       ['The Slate Hut', ['sl-hut-noise', 'sl-hut-damp']],
     ]);
+  });
+
+  // Purpose (#1924): the GM's reader keeps and replaces encounter rules as the players' read does, on the one case table
+  // both run; the GM reads the kept rules too, so those a player may not are left out here before the two are compared.
+  it.each(ENCOUNTER_RULE_CASES)('leaves the same rules as the players\' read: $what', ({ chain, open }) => {
+    const entries = chain.map((place, depth): ChainEntry => ({ packId: PACK, entryId: `level-${depth}`, name: `Level ${depth}`, data: encounterCaseEntry(place) }));
+    const kept = (level: Level, id: string) => {
+      const data = level.owner!.data as { gmOnly?: string[]; rules?: { id: string; gmOnly?: boolean }[] };
+      return data.gmOnly?.includes('rules') || data.rules?.find((r) => r.id === id)?.gmOnly === true;
+    };
+    expect(ruleLevels(levelsAt(entries)).flatMap((l) => l.rules.filter((r) => !kept(l, r.rule.id)).map((r) => r.rule.name))).toEqual(open);
   });
 
   // Purpose: with no narrower encounter rule or check, the region's own encounter rule holds, so it shows.

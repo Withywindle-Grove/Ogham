@@ -6,6 +6,7 @@
 // line of the GM's, with Undo. Players read the words alone, through public.scene_place_rows: never a row's id, nor
 // that other rows exist (hard rule 5).
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import type { Database } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { bookRowSentence } from './placeLog.ts';
@@ -99,15 +100,13 @@ export interface ShownBookPlace {
   rows: ShownBookRow[];
 }
 
-/**
- * What a player may read of each place's book text, for each of their groups; a place with nothing shown isn't in it.
- * Null if it couldn't be loaded. `asPlayer`: the GM's view as that player (see `readsAs`).
- */
-export async function loadShownBookRows(db: Db, campaignId: string, asPlayer?: string): Promise<ShownBookPlace[] | null> {
-  const { data, error } = await db.rpc('scene_place_rows', readsAs(campaignId, asPlayer));
-  if (error) return null;
+/** A row of public.scene_place_rows. */
+export type ShownBookRowSent = Database['public']['Functions']['scene_place_rows']['Returns'][number];
+
+/** The rows of public.scene_place_rows by place, in the order sent; a place with nothing shown isn't in it. Pure. */
+export function readShownBookRows(rows: readonly ShownBookRowSent[]): ShownBookPlace[] {
   const places = new Map<string, ShownBookPlace>();
-  for (const row of data) {
+  for (const row of rows) {
     const text = readRuleText(row.words).value;
     const block = text !== null && typeof text !== 'string' ? text.blocks[0] : undefined;
     if (!block) continue;
@@ -117,6 +116,15 @@ export async function loadShownBookRows(db: Db, campaignId: string, asPlayer?: s
     places.set(key, place);
   }
   return [...places.values()];
+}
+
+/**
+ * What a player may read of each place's book text, for each of their groups. Null if it couldn't be loaded. `asPlayer`:
+ * the GM's view as that player (see `readsAs`).
+ */
+export async function loadShownBookRows(db: Db, campaignId: string, asPlayer?: string): Promise<ShownBookPlace[] | null> {
+  const { data, error } = await db.rpc('scene_place_rows', readsAs(campaignId, asPlayer));
+  return error ? null : readShownBookRows(data);
 }
 
 /** Whether the database says a row of a magic item these words name is shown (`spark`, private.place_words_read). */

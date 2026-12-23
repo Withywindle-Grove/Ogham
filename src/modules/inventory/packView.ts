@@ -96,7 +96,8 @@ function stashGroups(all: InventoryLine[], byName: (a: InventoryLine, b: Invento
  * while its true name stays told, looks plain to a player. Magic is read from the category, as before; a told "magic"
  * says it whatever the category.
  */
-export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields'>, gm: boolean): boolean {
+export function sparkShown(line: Pick<InventoryLine, 'category' | 'identified' | 'revealedFields' | 'magicShown'>, gm: boolean): boolean {
+  if (line.magicShown) return true; // a row of it is shown (scene-build SB4; #1674)
   const told = line.revealedFields ?? [];
   const magicCategory = /(^|-)magic(-|$)/.test(line.category);
   // The GM's own view: always, on a magic category or a thing told magic whatever its category (spec 10b "to the GM
@@ -117,11 +118,11 @@ export function typeHidden(line: Pick<InventoryLine, 'identified' | 'revealedFie
 }
 
 /**
- * A small marker for magic or treasure: treasure by isTreasure (bq3-9), magic by the spark's rule for who looks
- * (`sparkShown`; a player unless `gm`, so a reader that forgets says less, hard rule 5).
+ * A small marker for magic or treasure: magic once a row of it is shown (#1674), else treasure by isTreasure (bq3-9),
+ * else magic by the spark's rule for who looks (`sparkShown`; a player unless `gm`: a reader that forgets says less).
  */
 export function markerOf(line: InventoryLine, rules: EncumbranceRules, { gm = false }: { gm?: boolean } = {}): 'magic' | 'treasure' | null {
-  if (isTreasure(line, rules)) return 'treasure';
+  if (!line.magicShown && isTreasure(line, rules)) return 'treasure';
   return sparkShown(line, gm) ? 'magic' : null;
 }
 
