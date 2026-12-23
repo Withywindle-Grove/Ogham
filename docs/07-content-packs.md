@@ -338,6 +338,54 @@ A field may carry **`fill`** (ruled 2026-10-25): the filled value it shows, name
 
 *What the app does with it* (fieldTemplates): players read sheet layouts. Creation asks every field marked `required` (never one marked `atCreation: false`), lists a field `from` a table and fills its `alsoFills` field with the pick; the sheet shows each field's `fill` as the worked-out figure, with its breakdown. `abilityModifierColumns` and `alignmentBlurbs` are read from the rules set on the scores' lines and the Name step.
 
+#### The printed sheet (`printed`)
+
+A character layout may carry **`printed`** (spec print-sheets, PRS2; prs-1, `design/rulings/print-sheets-2026-12-23.md`; the fields are Claude's; G-321; the pack's side built, #1976): the setting's own printed sheet, a picture of each page and the boxes the app writes in. Invented:
+```json
+{ "id": "mf-sheet", "appliesTo": "pc", "fields": [],
+  "printed": {
+    "pages": [ { "imageId": "mf-sheet-front" }, { "imageId": "mf-sheet-back", "paper": "a4" } ],
+    "boxes": [
+      { "page": 1, "box": [1480, 1010, 2470, 160], "show": "name" },
+      { "page": 1, "box": [600, 4640, 2350, 2390], "show": "traits", "lines": "many", "title": "Traits" },
+      { "page": 2, "box": [5020, 1130, 350, 170], "show": "stowed", "part": "weight", "align": "right" },
+      { "page": 1, "box": [600, 7320, 330, 290], "show": "skills.pole-a-boat", "usual": "1" } ] } }
+```
+
+| Key | What it is |
+|---|---|
+| `pages` | The pages in order. `imageId` names an image of this pack of `type: "sheet"` (§9); `paper` is `a4` (the default) or `letter` |
+| `page` | The page a box is on, from 1 |
+| `box` | The left edge, the top edge, the width and the height, whole numbers in **tenths of a point** from the page's top left corner. An A4 page is 5953 by 8419, a Letter page 6120 by 7920. A PDF form's own fields give these numbers in points, and count from the bottom |
+| `show` | What the app writes: a word of the table below, or the key of a field of this layout (a field only the GM reads prints nothing). A list, `[ { "show", "label" } ]`, puts more than one thing in a box, one under the other, each `label` in bold |
+| `part` | For a thing carried: `name` or `weight`; both without it |
+| `lines`, `align` | `one` (the default) or `many`; `left` (the default), `center` or `right` |
+| `size` | The largest letters, in points; without it the app takes what suits the box |
+| `join` | How a list is written: `lines` (the default) or `commas` |
+| `with` | On `class`: `race` or `title`, written after it with a comma |
+| `except` | On `skills`: the codes that have a box of their own |
+| `usual` | What prints when the app has no value |
+| `title` | The heading on the extra page when a list runs on. Boxes that share a `show` share the title of the first |
+| `option` | The box counts only while that choice is on, as on a field |
+
+`join`, `with` and `except` may stand on the box or on one thing of its list. Several boxes with the same `show` and `part` are one run: the list goes on from box to box, in the file's order.
+
+| `show` | Writes |
+|---|---|
+| `name`, `class`, `race`, `title`, `company`, `level` | The word or the number the Player tab shows |
+| `portrait` | The character's portrait, cut to the box |
+| `scores.<KEY>`, `abilityModifiers.<KEY>`, `abilityModifiers.<KEY>.<column>` | A score, its modifier, or one column's figure |
+| `saves.<key>`, `skills.<code>` | The number to roll |
+| `skills`, `traits`, `languages`, `spells`, `spellsReady`, `notes` | A list; the notes are text |
+| `hp`, `hpMax`, `ac`, `acUnarmoured`, `attack`, `attackAgainst.<ac>` | The figures of the fight |
+| `movement.<mode>` | The distance of that way of moving |
+| `xp`, `xpNext`, `xpBonus` | Experience |
+| `worn`, `stowed`, `small` | What is worn and in hand; what is carried, with each container's contents; things that weigh nothing |
+| `weapons`, `treasure`, `magicItems` | The things of that kind, wherever they are, as the player knows them |
+| `load`, `coinLoad`, `coin.<key>` | The whole load, the coins' part of it, the count of one coin |
+
+*What the app does with it* (printed): the import keeps `printed` on the layout as written and each page's picture with the pack (§9), and an export and an Update keep both. A page that names no `sheet` image with a `file` leaves the whole `printed` out, named; a box it can't read is left out, named; a wrong word is named and read as the default. Nothing here stops an import, and a pack without `printed` reads as before. The rules browser shows nothing of it. The first layout whose option is on is the one used. The one reader is `readPrintedSheet` (`src/modules/library/printedSheet.ts`). Nothing prints it yet (#1978 to #1980), and players can't read the pages' pictures yet (#1977). `pack:check` reads it too (`docs/pack-checker.md`).
+
 ### calendars (basic calendar in M5; the rest R3)
 ```json
 { "id": "my-world", "name": "Reckoning of the river towns",
@@ -1493,12 +1541,13 @@ It sits on a location and covers everything inside it unless a child location ha
   "visibility": "gm", "playerVersionId": null, "locationIds": [ "mf-abbey-lower" ], "source": "p. 29" }
 ```
 
-- **`type`** is `map`, `handout`, `art` or `crop`. **`visibility`** is `gm` or `revealable`. Crops are always `gm`.
-- **`alt` is required.** **`playerVersionId`** points to a player-safe version of a map.
+- **`type`** is `map`, `handout`, `art`, `crop` or `sheet`. **`visibility`** is `gm` or `revealable`. Crops are always `gm`.
+- **`alt` is required,** except on a `sheet`. **`playerVersionId`** points to a player-safe version of a map.
 - **`imageId`** can be set on locations, NPCs, stat blocks and items, so "Show players" sits right on them.
 - **A creature's or a person's picture** (PF6, G-312; spec pack-format-for-the-scene; built, #1562): a stat block's or a person's `imageId` names an image of `type: "art"` and `visibility: "revealable"`, with its `file` and `alt`. Invented: the stat block `{ "id": "sl-heron-wight", "name": "Heron wight", "imageId": "sl-art-wight" }` and the image `{ "id": "sl-art-wight", "file": "art/heron-wight.webp", "type": "art", "title": "The heron wight", "alt": "A tall grey figure with a heron's head, knee-deep in black water.", "visibility": "revealable" }`. A person's `gm.portrait` stays unread (G-287). *What the app does with it:* the import keeps each `art` picture that a stat block's or a person's `imageId` names, from the bundle, made smaller (up to 1600 px on its long edge), in `pack-files` at `<pack id>/<image id>`, as a map's picture is kept; art that nothing names, art that is not `revealable`, and art with no `file` or no `alt` are not kept. On the stat block or person entry it keeps the image's `alt` and `title` beside `imageId` (`imageAlt`, `imageTitle`; no new entry kind; the import's alone, so any the file writes are dropped; never drawn as a line of the entry, and left out of an export). The reader `pictureOf` (`src/modules/library/packArt.ts`) gives the picture's path, alt and title (empty when the image has none: the entry's name may be the GM's, so the screen that shows it chooses its words), or nothing. Showing it to the players is the Scene build's. `pack:check` notes an `imageId` that names no image, an image not of type `art`, not `revealable`, or with no `file` or `alt`, and, in a bundle, a named picture whose file is missing.
+- **A page of a printed sheet** (`type: "sheet"`; spec print-sheets, PRS2; built, #1976): the page with its boxes empty, named by a layout's `printed.pages` (The printed sheet, above). Invented: `{ "id": "mf-sheet-front", "file": "sheet/front.png", "type": "sheet" }`. It needs no `alt` and no `visibility`: the app gives the page its spoken name. *What the app does with it:* the import keeps each page that a layout prints on, from the bundle, as a JPEG of up to 3508 px on its long edge (A4 at 300 dots an inch), on white, in `pack-files` at **`<pack id>/sheet!<image id>`**. No other picture gets such a name: `library.addPicture` builds each name from what the picture is and its id, and refuses an id that isn't a pack id (lowercase letters, digits and dashes), so art with another id isn't kept, and is named. A `sheet` image no layout prints on is left out, named. The app counts a page that didn't come among the pictures that did not come with the file; "Import the .zip…" and an Update from a .zip bring it.
 - **Which art goes in:** art showing something players could see. Decorative art is skipped and listed in the coverage report.
-- **Files:** WebP; maps up to 2400 px on the long edge, art up to 1600 px, crops at about 160 dpi. Maps open with pinch-to-zoom. Every picture's `file`, a map's or any other type's, is a path from the pack file's folder, as a map's is read today (A picture, below).
+- **Files:** WebP; maps up to 2400 px on the long edge, art up to 1600 px, crops at about 160 dpi; a printed sheet's page PNG or JPEG, 3508 px on the long edge. Maps open with pinch-to-zoom. Every picture's `file`, a map's or any other type's, is a path from the pack file's folder, as a map's is read today (A picture, below).
 - **`pins`** (`[{locationId, x, y}]`, as percentages) are reserved for R2.
 - **`keys`** on a map (F15, sp-16, `design/rulings/loop7-supplement-packs-2026-11-30.md`; built, spec supplement-format, #312): `[{ n, x, y, label, players }]`, the numbered keys written on the picture, so one picture serves the GM and the players. `n` is the number or mark on the map (a number or words), `x` and `y` where it sits, each a percentage of the picture from 0 to 100 (0 at the left or top; #312 ruled "Percentages", 2026-12-01), `label` its words, `players` `true` for a key players may see and `false` for one kept from them. Invented: `"keys": [ { "n": 1, "x": 12, "y": 30, "label": "The upper weir", "players": true }, { "n": 3, "x": 80, "y": 64, "label": "The drowned shrine", "players": false } ]`. *What the app does with it:* the importer reads each key; when any key is kept from players (or doesn't say), it puts `keys` in the map's `gmOnly`, so the database files the whole list with the map's hidden fields (as `provenance`; A-3 A, no migration of its own), and a file exported from the library writes the list back as written. A map is the GM's whole, so no key reaches a player's device today; the GM reads all of them. Nothing draws the keys over the picture yet (F15's screen waits for its own mockup). `pack:check` notes a key with no `players` (read as the GM's), a `players` that isn't true or false (the same), notes a key whose `x` or `y` is outside 0 to 100 (kept; the import preview says so too), and skips with a note a key that isn't one, or has no `n`, no `label`, or an `x` or `y` that isn't a number; a `keys` that isn't a list is read as none.
 - **Storage, planned and not built** (M8b; `02`; today the pictures come in the pack's .zip, below): the files sit in a Google Drive folder the GM picks at import, and the importer checks that each named file is there. A reveal copies the whole image or a GM-cropped rectangle into app storage.
@@ -1506,12 +1555,12 @@ It sits on a location and covers everything inside it unless a child location ha
 - **A pack's pictures arrive with it** (p2p-27, `design/rulings/scene-point-to-point-2026-11-18.md`; built in plan scene-point-to-point B14): one bundled file holds the pack and its pictures, uploaded as a pack is today; the app ties each map to its places and names any picture that is missing; a pack with no pictures imports as now; a map stays the GM's alone until its eye is tapped. Additive: no pack in use stops working.
   - **The bundle is a .zip** the app reads itself, with no library (09, 2026-11-18): files stored or deflated; a locked .zip, one over 4 GB or a picture over 50 MB is refused in plain words. Known by how the file starts, not by its name.
   - **The pack file** is the `.json` nearest the top of the .zip (at the top, or inside the one folder a zipped folder makes); a `.md` pack when there is no `.json`. Two at the same level is refused ("more than one pack file"). Hidden files, a Mac's `__MACOSX` folder and `checker-accepts.json` (the checker's side file, at any depth) are left out.
-  - **A picture** is found by the map's `file` ("images/map-beach.png"), read as a path from the pack file's folder; upper and lower case and the slash's direction don't matter. Only maps' pictures, and the art a stat block or a person names (PF6, above), are read (handouts, other art and crops wait, as above).
+  - **A picture** is found by the map's `file` ("images/map-beach.png"), read as a path from the pack file's folder; upper and lower case and the slash's direction don't matter. Only maps' pictures, the art a stat block or a person names (PF6, above) and a printed sheet's pages are read (handouts, other art and crops wait, as above).
   - **Kept with the pack**, each made smaller as a place's map is (mc-32), in the private bucket `pack-files` at `<pack id>/<map id>`: written by the pack's owner; read by the owner and by the GM of a campaign that uses the pack; never by a player (03). The app ties each map to its places with no tap: the first time the GM opens a place whose map came with the pack (its own, or that of the nearest place it sits in, 05, "A place's map", 2026-11-24), it is copied into the campaign as the GM-only map of 5m-2; a map with no picture kept is asked for by hand ("+ Map"), as before.
   - **The folder a bundle is zipped from** (A-T4; spec adventure-format, #376): one folder, the pack file at its top, the pictures under it at the paths each map's `file` names; the folder is zipped whole. So the pictures a bundle needs are the ones the maps' `file` paths name. Invented: a folder `mf-abbey/` holding `mf-abbey.pack.json` and `maps/abbey-lower.webp`, for the map whose `file` is `"maps/abbey-lower.webp"`.
   - `npm run pack:check` takes a bundle too: it checks the pack file inside and names each map whose picture is missing (a note; the exit code stays).
 
-*What the app does with it* (images): only `type: "map"` is read, as the GM's entry (its `file`, `title`, `alt`, `locationIds` checked against the pack's places, `keys` above); handouts, art and crops are left out, said once (art a stat block or a person names is read, PF6 above), and nothing reads `playerVersionId` or `pins` yet. A .zip bundle's map pictures, and the art a stat block or a person names, are kept with the pack.
+*What the app does with it* (images): only `type: "map"` is read, as the GM's entry (its `file`, `title`, `alt`, `locationIds` checked against the pack's places, `keys` above); handouts, art and crops are left out, said once (art a stat block or a person names is read, PF6 above, and so is a printed sheet's page), and nothing reads `playerVersionId` or `pins` yet. A .zip bundle's map pictures, the art a stat block or a person names, and a printed sheet's pages are kept with the pack.
 
 ### 10. `timeline` (ruling 10)
 

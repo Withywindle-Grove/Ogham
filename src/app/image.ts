@@ -24,6 +24,8 @@ export interface ShrinkOptions {
   /** When the browser's picture reader can't open the file (an SVG, a HEIC outside Safari), open it as a page shows a
    *  picture, through an `<img>`, which runs no script (#454). */
   throughImg?: boolean;
+  /** Drawn on white, so a see-through part doesn't turn black in a JPEG. */
+  onWhite?: boolean;
 }
 
 /** The types every browser shows as they are, so a picture of one that fits needn't be redrawn. The buckets take these
@@ -43,6 +45,10 @@ export async function shrinkImage(file: Blob, max = PORTRAIT_SIZE, options: Shri
     canvas.height = size.height;
     const context = canvas.getContext('2d');
     if (!context) throw new PhotoError("Couldn't prepare that picture on this device.");
+    if (options.onWhite) {
+      context.fillStyle = 'white';
+      context.fillRect(0, 0, size.width, size.height);
+    }
     context.drawImage(picture.source, 0, 0, size.width, size.height);
     // A browser that won't hand back what an <img> drew (a "tainted" canvas) throws here: not prepared, never sent.
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, options.as ?? 'image/jpeg', 0.85)).catch(() => null);
@@ -114,4 +120,12 @@ export const ART_SIZE = 1600;
 /** A pack's art, made smaller as a map is, to 1600 px: a PNG stays a PNG, and art that already fits goes as it came. */
 export async function shrinkArt(file: Blob): Promise<Blob> {
   return shrinkImage(file, ART_SIZE, { as: file.type === 'image/png' ? 'image/png' : 'image/jpeg', keepWhenFits: true });
+}
+
+/** A printed sheet's page kept with its pack (PRS2 of spec print-sheets): 300 dots an inch on A4. */
+export const SHEET_SIZE = 3508;
+
+/** A printed sheet's page, always a JPEG, up to 3508 px: the PDF holds JPEGs. One that is a JPEG and fits goes as it came. */
+export async function shrinkSheet(file: Blob): Promise<Blob> {
+  return shrinkImage(file, SHEET_SIZE, { as: 'image/jpeg', keepWhenFits: file.type === 'image/jpeg', onWhite: true });
 }

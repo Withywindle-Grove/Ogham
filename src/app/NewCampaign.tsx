@@ -29,8 +29,7 @@ import { storedPrefers } from '../modules/library/supplementList.ts';
 import { readSourceTitles } from '../modules/library/sourceTitles.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, shortNameOf } from './CampaignSetupSteps.tsx';
-import { onlyMaps, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, savePackPictures, type ChosenBundle } from './packImport.ts';
-import type { PackMap } from '../modules/library/packMaps.ts';
+import { leftPages, onlyPictures, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, savePackPictures, type ChosenBundle, type LeftPicture } from './packImport.ts';
 import { PackPreview } from './PackPreview.tsx';
 import { SetupRulesStep } from './SetupRulesStep.tsx';
 import { registry } from './services.ts';
@@ -84,7 +83,7 @@ export function NewCampaign({
   const bundle = useRef<ChosenBundle | undefined>(undefined);
   // Packs imported here from a file that was not a .zip, with the maps whose pictures did not come (fxl-9; page 67,
   // frame 67-9): each shows the warning row under its row until a .zip of it is read here, or this screen is left (SB-4).
-  const [leftBehind, setLeftBehind] = useState<Record<string, { pack: ReadPack; maps: PackMap[] }>>({});
+  const [leftBehind, setLeftBehind] = useState<Record<string, { pack: ReadPack; pictures: LeftPicture[] }>>({});
   // The name step's own problem, said in place under the field (step 1); every other step's goes by useRefusal.
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
@@ -263,13 +262,14 @@ export function NewCampaign({
     setBusy(true);
     const made = await runCommand(registry, db, user, importPack, { pack: importing });
     // A bundle's pictures are kept with the pack (B14); one that is missing is asked for at its place, as before.
-    if (made.ok && bundle.current) await savePackPictures(db, user, { id: made.value, ownerUserId: user.id }, importing, bundle.current);
+    const saved = made.ok && bundle.current ? await savePackPictures(db, user, { id: made.value, ownerUserId: user.id }, importing, bundle.current) : null;
     setBusy(false);
     if (!made.ok) return failed(made.message, button);
     const packId = made.value;
-    // A file that was not a .zip keeps no picture yet: the maps it names are left behind (SB-1).
-    const maps = picturesLeftBehind(importing, new Set(), !!bundle.current);
-    if (maps.length > 0) setLeftBehind((all) => ({ ...all, [packId]: { pack: importing, maps } }));
+    // A file that was not a .zip keeps no picture yet: those it names are left behind (SB-1). A .zip leaves behind the
+    // printed sheet's pages it lacks (PRS2).
+    const pictures = saved ? leftPages(saved.missingSheet) : picturesLeftBehind(importing, new Set(), false);
+    if (pictures.length > 0) setLeftBehind((all) => ({ ...all, [packId]: { pack: importing, pictures } }));
     const fresh = await loadLibrary(db, user.id);
     if (fresh) setLibrary(fresh);
     setEntries((all) => ({ ...all, [packId]: importing.entries }));
@@ -291,10 +291,10 @@ export function NewCampaign({
     if (busy) return refuse('One moment: the last pack is still opening.');
     setBusy(true);
     const read = await readPackZip(file, left.pack);
-    if (read.ok) await savePackPictures(db, user, { id: packId, ownerUserId: user.id }, onlyMaps(left.pack, left.maps), read.bundle);
+    const pictures = read.ok ? leftPages((await savePackPictures(db, user, { id: packId, ownerUserId: user.id }, onlyPictures(left.pack, left.pictures), read.bundle)).missingSheet) : [];
     setBusy(false);
     if (!read.ok) return failed(read.message, null);
-    setLeftBehind((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== packId)));
+    setLeftBehind((all) => ({ ...Object.fromEntries(Object.entries(all).filter(([id]) => id !== packId)), ...(pictures.length > 0 ? { [packId]: { ...left, pictures } } : {}) }));
   }
 
   async function create(event?: FormEvent) {
@@ -400,7 +400,7 @@ export function NewCampaign({
           onPick={(pack) => void pick(pack)}
           loadEntries={entriesOf}
           onImport={(event) => void readFile(event)}
-          leftBehind={Object.fromEntries(Object.entries(leftBehind).map(([id, left]) => [id, left.maps.length]))}
+          leftBehind={Object.fromEntries(Object.entries(leftBehind).map(([id, left]) => [id, left.pictures.length]))}
           onImportZip={(packId, event) => void importZip(packId, event)}
           onBack={() => go(0)}
           onNext={nextFromPacks}
