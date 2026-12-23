@@ -47,7 +47,7 @@ describe("a level's map block", () => {
     ]);
   });
 
-  // Purpose: the shapes the app can't read are named: no file, a square size or grid size that isn't a whole number of
+  // Purpose: the shapes the app can't read are named: no file and no complete squares, a square size or grid size that isn't a whole number of
   // 1 or more, a room with no key, a rectangle that isn't four whole numbers running right and down, and a room key
   // that names no place on its level.
   it('names what it cannot read', () => {
@@ -56,31 +56,33 @@ describe("a level's map block", () => {
       rooms: [{ squares: [[0, 0, 1, 1]] }, { key: '2', squares: [[4, 4, 3, 5]] }, { key: '9', squares: [[0, 0, 1, 1]] }],
     })));
     expect(notes).toEqual([
-      'locations: "gt-ground" vtt: no file; the level reads as having no map file. Write the VTT file\'s path, as an image\'s file.',
       'locations: "gt-ground" vtt: squareFeet should be a whole number of feet, 1 or more; the app counts 5 ft.',
       'locations: "gt-ground" vtt: columns should be a whole number of squares, 1 or more; nothing is checked against the grid.',
       'locations: "gt-ground" vtt, room #1: no key; the room is left out.',
       'locations: "gt-ground" vtt, room "2": [4, 4, 3, 5] isn\'t a rectangle of squares [x0, y0, x1, y1] (whole numbers, x1 past x0, y1 past y0); it is left out.',
       'locations: "gt-ground" vtt, room "9": no place on this level has key "9".',
+      'locations: "gt-ground" vtt: no file and no complete squares, so the level has no map. Write the VTT file\'s path, as an image\'s file; or, for a map the app draws, write columns; write doors (an empty list when there is none).',
     ]);
   });
 });
 
 describe('a secret door and its door', () => {
-  // Purpose: a secret or hidden way between two places of one level with a map file, naming no door, is named: the map
-  // couldn't keep its door hidden.
+  // Purpose: a secret or hidden way between two places of one level with a map, naming no door, is named: the map
+  // couldn't keep its door hidden. So it is on a level with no map file, which the app draws.
   it('names a secret door tied to no door', () => {
     const notes = dungeonMapNotes(tower([
       { id: 'gt-r-closet', from: 'gt-2', to: 'gt-closet', type: 'secret' },
       { id: 'gt-r-hidden', from: 'gt-1', to: 'gt-2', hidden: true, door: { x: 'east' } },
     ]));
     expect(notes).toEqual([
-      'routes: "gt-r-closet": a secret way on "gt-ground", which has a map file, is tied to no door; write its door\'s middle as "door": { "x": 12, "y": 5.5 }, in squares from the grid\'s top-left.',
-      'routes: "gt-r-hidden": a secret way on "gt-ground", which has a map file, is tied to no door; write its door\'s middle as "door": { "x": 12, "y": 5.5 }, in squares from the grid\'s top-left.',
+      'routes: "gt-r-closet": a secret way on "gt-ground", which has a map, is tied to no door; write its door\'s middle as "door": { "x": 12, "y": 5.5 }, in squares from the grid\'s top-left.',
+      'routes: "gt-r-hidden": a secret way on "gt-ground", which has a map, is tied to no door; write its door\'s middle as "door": { "x": 12, "y": 5.5 }, in squares from the grid\'s top-left.',
     ]);
+    const drawn = ground({ file: undefined, corridors: [[7, 5, 8, 6]], doors: [{ x: 7, y: 5.5 }, { x: 8, y: 5.5 }] });
+    expect(dungeonMapNotes(tower([{ id: 'gt-r-closet', from: 'gt-2', to: 'gt-closet', type: 'secret' }], drawn))).toEqual(notes.slice(0, 1));
   });
 
-  // Purpose: a door outside its level's grid, or on a route whose `from` is on no level with a map file, is named.
+  // Purpose: a door outside its level's grid, or on a route whose `from` is on no level with a map, is named.
   it('names a door off its grid or on no mapped level', () => {
     const notes = dungeonMapNotes(tower([
       { id: 'gt-r-closet', from: 'gt-2', to: 'gt-closet', type: 'secret', door: { x: 30, y: 5 } },
@@ -88,7 +90,7 @@ describe('a secret door and its door', () => {
     ]));
     expect(notes).toEqual([
       'routes: "gt-r-closet": its door (30, 5) is outside the grid of 24 by 16 squares on "gt-ground".',
-      'routes: "gt-r-yard": its door is on no level with a map file (its from, "gt-yard"); it is tied to no door.',
+      'routes: "gt-r-yard": its door is on no level with a map (its from, "gt-yard"); it is tied to no door.',
     ]);
   });
 });
