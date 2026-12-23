@@ -1321,6 +1321,27 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(clock()).toEqual(before);
   });
 
+  // Purpose (#1681, hard rule 10): a way with no time to a place this page's own list of the pack lacks moves nobody, and says why.
+  it('a way with no time to a place the page’s list of the pack lacks says why, and nobody moves', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    const visits = world.tables.group_places.length;
+    render(<LivePage trip={trip} first={row} />);
+    // The page's own list is read (its card names the Area); then the pack gains a place, which only Travel's fresh read sees.
+    await readAheadAt(user, /^3 The Breakwater/);
+    await user.click(await screen.findByRole('button', { name: 'Back to the Scene' }));
+    const weir = { id: 'reed-weir', key: '12', name: 'The Reed Weir', type: 'location', parentId: 'drowned-cove', identity: 'Wattle and mud.' };
+    world.tables.library_entries.push(
+      { id: 'entry-reed-weir', pack_id: 'pack-reed', kind: 'location', pack_entry_id: weir.id, name: weir.name, data: weir },
+      { id: 'entry-weir-path', pack_id: 'pack-reed', kind: 'route', pack_entry_id: 'weir-path', name: 'weir-path', data: { id: 'weir-path', name: 'weir-path', from: ANCHORAGE.id, to: weir.id } },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Move on' }));
+    await user.dblClick(await screen.findByRole('button', { name: travelRow('12. The Reed Weir', 'no time given') }));
+    expect(await screen.findByRole('dialog', { name: "That place isn't in an attached pack any more." })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
+    expect(world.tables.group_places).toHaveLength(visits);
+  });
+
   // Purpose (hard rule 10): with the campaign's time units unread, a way's time can't be said; Move on says so.
   it('Move on says why when the time units can’t be read', async () => {
     const user = userEvent.setup();

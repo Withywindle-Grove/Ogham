@@ -130,6 +130,20 @@ for (const size of SIZES) {
         await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
         await shoot(page, `${frame}-scene-${scheme}`);
       });
+
+      // The players' suggestions can't be read (SB16): a toast says so, the ways stand, and none glows.
+      test('the suggestions unread: the toast, and no way glows', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&placePage=spot&session=running&ways=1&asksFail=1');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+        await travelOn(page);
+        const sheet = page.getByRole('dialog', { name: 'Travel', exact: true });
+        await expect(sheet.getByRole('button', { name: /^2\. The wreck/ }).first()).toBeVisible();
+        await expect(page.locator('.toast')).toContainText("Couldn't check which way the players asked for.");
+        await expect(sheet.locator('.travel-row--glowing')).toHaveCount(0);
+        await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+        await shoot(page, `${frame}-asks-unread-${scheme}`);
+      });
     });
   }
 }
