@@ -6,8 +6,10 @@
 //   * With no way in marked, the walk starts where the party first stood in the dungeon; a level that is still not
 //     reached is walked from where the party first stood on it. One square each time, so the walk never holds both sides
 //     of an unfound secret door. With neither, nothing of the level is open.
+//   * It is a list of squares on every dungeon, also with nothing left to find: "all of it" would tell players that no
+//     secret is left, and a list that one is (#1791).
 // Pure: the levels, their links and the live moves in, squares out. Every example is invented.
-import { unfoundSecrets, type BigMapLevels, type GridMoveRow } from './bigMap.ts';
+import type { BigMapLevels, GridMoveRow } from './bigMap.ts';
 import type { Square } from './dungeonMaps.ts';
 import { canStep, walkGrid } from './gridPath.ts';
 import type { LinkEnd } from './levelLinks.ts';
@@ -15,12 +17,10 @@ import type { LinkEnd } from './levelLinks.ts';
 /** The most squares one reveal may hold (the database's `grid_reveals.squares`, 1 to 20000). */
 export const REVEAL_MOST_SQUARES = 20000;
 
-/** The squares of level `index` to show as the whole level, row by row; null (all of it) when no secret door or hidden
- *  way of the dungeon is left to find; none when no open way into the level is known. `moves`: oldest first. */
-export function openSquares(dungeon: Pick<BigMapLevels, 'levels' | 'links'>, index: number, moves: readonly GridMoveRow[]): Square[] | null {
-  const unfound = dungeon.levels.map((l) => (l.grid ? unfoundSecrets(l.grid.doors, l.found) : new Set<number>()));
-  if (unfound.every((doors) => doors.size === 0) && !dungeon.links.some((l) => l.hidden)) return null;
-  const grids = dungeon.levels.map((l, i) => (l.grid ? walkGrid(l.grid, unfound[i]!) : null));
+/** The squares of level `index` to show as the whole level, row by row; none when no open way into the level is known.
+ *  `moves`: oldest first. */
+export function openSquares(dungeon: Pick<BigMapLevels, 'levels' | 'links'>, index: number, moves: readonly GridMoveRow[]): Square[] {
+  const grids = dungeon.levels.map((l) => (l.grid ? walkGrid(l.grid, l.unfound) : null));
   const seen = grids.map((g) => new Uint8Array(g ? g.width * g.height : 0));
   const queue: { level: number; square: Square }[] = [];
   const reach = (level: number, square: Square) => {

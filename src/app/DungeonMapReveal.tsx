@@ -15,7 +15,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import { unfoundSecrets, type BigMapLevel, type BigMapLevels, type GridMoveRow, type LevelGridRow } from '../modules/expedition/bigMap.ts';
+import type { BigMapLevel, BigMapLevels, GridMoveRow, LevelGridRow } from '../modules/expedition/bigMap.ts';
 import { hideGridReveal, loadLevelForPlayers, revealGrid, sendLevelView, setLevelView, type PlayersLevel, type Square } from '../modules/expedition/dungeonMaps.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, doorsTakenBack, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type GroupViewRow, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
@@ -125,10 +125,10 @@ export function PlayersViewSwitch({ on, onChange }: { on: boolean; onChange: (on
   return <Switch label={REVEAL_WORDS.playersView} on={on} onChange={onChange} />;
 }
 
-/** What players see of a level: their squares (or the whole level), the doors touching them, their markers. */
-export type PlayersSight = Pick<PlayersLevel, 'squares' | 'whole' | 'doors' | 'markers'>;
+/** What players see of a level: their squares, the doors touching them, their markers. */
+export type PlayersSight = Pick<PlayersLevel, 'squares' | 'doors' | 'markers'>;
 /** A level players don't know: all of it dark. */
-const NOTHING_SEEN: PlayersSight = { squares: [], whole: false, doors: [], markers: [] };
+const NOTHING_SEEN: PlayersSight = { squares: [], doors: [], markers: [] };
 
 /**
  * The level as players see it while Players' view is on (read as `group`): all dark when they don't know it (or the
@@ -157,7 +157,7 @@ export const COPY_WAIT_MS = 1500;
  * Makes the players' copy of a level's picture; null when it couldn't. Tests give their own. `unfound`: the indexes
  * of the grid's secret doors not found yet, each painted over with wall (#1593).
  */
-export type CopyMaker = (grid: LevelGridRow, cleared: Square[] | 'whole', campaignId: string, db: Db, unfound: ReadonlySet<number>) => Promise<Blob | null>;
+export type CopyMaker = (grid: LevelGridRow, cleared: Square[], campaignId: string, db: Db, unfound: ReadonlySet<number>) => Promise<Blob | null>;
 
 /** The fog's colour, from the design token (`--fog`); null when the page has no tokens. */
 function fogColour(): string | null {
@@ -193,7 +193,7 @@ export const COPY_FAILED_WORDS = 'The players’ map didn’t send. Trying again
  * found yet and the copy's asset. */
 interface SentCopy {
   key: string;
-  cleared: Square[] | 'whole';
+  cleared: Square[];
   unfound: ReadonlySet<number>;
   assetId: string;
 }
@@ -238,7 +238,7 @@ export function usePlayersCopies({
   onTied: () => void;
 }): { failed: boolean } {
   // Keyed by grid and group (`copyFor`).
-  const waiting = useRef(new Map<string, { grid: LevelGridRow; group: number; tied: string | null; name: string; cleared: Square[] | 'whole'; unfound: ReadonlySet<number>; key: string }>());
+  const waiting = useRef(new Map<string, { grid: LevelGridRow; group: number; tied: string | null; name: string; cleared: Square[]; unfound: ReadonlySet<number>; key: string }>());
   const sent = useRef(new Map<string, SentCopy>());
   // The copies being sent now: a change is held against these first, so one taken back during a send is not dropped.
   const flying = useRef(new Map<string, Omit<SentCopy, 'assetId'>>());
@@ -323,7 +323,7 @@ export function usePlayersCopies({
     for (const level of levels) {
       const grid = level.grid;
       if (!grid) continue;
-      const unfound = unfoundSecrets(grid.doors, level.found);
+      const { unfound } = level;
       const tiedTo = (group: number) => views.find((v) => v.gridId === grid.id && v.group === group)?.assetId ?? null;
       // The groups to look at: those that should have a copy now, those with one, those this device sent, and those
       // waiting (a change taken back inside the wait drops its copy).

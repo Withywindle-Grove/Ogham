@@ -60,6 +60,7 @@ interface Weir extends Table {
 }
 
 const WALK: [number, number][] = [[2, 1], [3, 1], [4, 1]];
+const ALL_SQUARES = Array.from({ length: 63 }, (_, i): [number, number] => [i % 9, Math.floor(i / 9)]);
 const DUE: Suggested = { kind: 'rest', rest: 'due' };
 const MORNING: Suggested = { kind: 'rest', rest: 'morning' };
 const DUSK: Suggested = { kind: 'wait', wait: 'dusk' };
@@ -94,7 +95,7 @@ async function atTheWeir(ctx: ScenarioContext): Promise<Weir> {
     return (await ctx.as('gm', addLevelGrid, { campaignId, placeId: place.id, assetId: map.id, width: 9, height: 7, feet: 5, pixels: 70, walls, doors })).id;
   };
   const [grid, darkGrid] = [await level(gate), await level(cellar)];
-  await ctx.as('gm', revealGrid, { campaignId, gridId: grid, label: '', squares: null });
+  await ctx.as('gm', revealGrid, { campaignId, gridId: grid, label: '', squares: ALL_SQUARES });
   const routeOf = async (entry: string) => String((await ctx.stored('library_entries', { pack_id: packId, kind: 'route', pack_entry_id: entry }))[0]?.id);
   return { ...t, cellar, grid, darkGrid, open: await routeOf('gate-cellar'), hidden: await routeOf('gate-loft') };
 }
@@ -203,7 +204,7 @@ export const scenarios: Scenario[] = [
       expect(await travel(pathOn(t.grid, [])), `nor is an empty one (${ctx.side})`).toContain("That path isn't on this map.");
 
       // The other level, shown and then taken from the players again: the answer of one that isn't there.
-      const reveal = await ctx.as('gm', revealGrid, { campaignId: t.campaign.id, gridId: t.darkGrid, label: '', squares: null });
+      const reveal = await ctx.as('gm', revealGrid, { campaignId: t.campaign.id, gridId: t.darkGrid, label: '', squares: ALL_SQUARES });
       expect(await travel(pathOn(t.darkGrid)), `shown (${ctx.side})`).toBe('taken');
       await ctx.as('gm', hideGridReveal, { campaignId: t.campaign.id, revealId: reveal.id });
       expect(await travel(pathOn(t.darkGrid)), `hidden again (${ctx.side})`).toBe(mapAnswer);
