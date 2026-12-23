@@ -300,7 +300,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 
 ### SB9: Give and treasure
 - **One Give sheet for the whole app** (srp-8): the party, hirelings, animal companions, and "Someone else" as rows with circles; Send to party stash; Give. It replaces the Pack tab's Give sheet and its stacked foot (page 96, `src/app/ItemMoves.tsx`); Drop and Move keep theirs. "Someone else" then asks who, as built. A person who is too loaded can still be given to, with the built warning.
-- **Part of a stack:** a tap on Give for a stack of two or more first shows the built How-many prompt, starting at all. What is not given stays where it was.
+- **Part of a stack:** the sheet's title holds the count for a stack of two or more, "Give − 3 + dry rations", starting at all (pkb-5, Francis, 2026-12-22, `docs/design/rulings/pack-tab-2026-12-22.md`; page 100, frames 100-P13 and 100-Q13). No How-many prompt comes first. What is not given stays where it was.
 - **Migration M5:** the database's give takes a number of units and accepts an animal as the receiver; the hoard's record of what was sent holds how many of each row; and Destroy for an item found at a place marks its units as gone. Destroy on a carried item is the built removal. Each has Undo. Two GM devices that give the same units at once: the second is refused with how many are left.
 - Treasure here has one row for each stack and "Send all to party stash", one logged change and one Undo.
 
