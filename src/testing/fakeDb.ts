@@ -22,6 +22,7 @@ import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
+import { overSize } from './fakeDb/sizeLimits.ts';
 
 type Row = Record<string, unknown>;
 
@@ -2772,6 +2773,8 @@ export function createFakeDb(): FakeWorld {
       if (stockAnswer && kind === 'buy' && stockAnswer.campaign === campaign && stockAnswer.actor === actor && String(asked.itemId ?? '') === stockAnswer.item) {
         Object.assign(row, { status: 'answered', answer: stockAnswer.answer, answered_at: new Date().toISOString() });
       }
+      const tooLarge = overSize('requests', [row]);
+      if (tooLarge) return { data: null, error: tooLarge };
       tables.requests.push(row);
       log('requests', null, structuredClone(row), tag);
       return copy(row);
@@ -2809,6 +2812,8 @@ export function createFakeDb(): FakeWorld {
         created_by: me(),
         created_at: new Date(Date.now() + nextId).toISOString(),
       }));
+      const tooLarge = overSize('requests', rows);
+      if (tooLarge) return { data: null, error: tooLarge };
       for (const row of rows) {
         tables.requests.push(row);
         log('requests', null, structuredClone(row), tag);
@@ -8070,6 +8075,9 @@ class Query implements PromiseLike<Result> {
       if (!this.inserted.every(allowed)) {
         return { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } };
       }
+      // Like the database (#1605): a value over its size limit is refused, in a new row or a changed one.
+      const tooLarge = overSize(this.table, this.inserted);
+      if (tooLarge) return { data: null, error: tooLarge };
       if (this.table === 'library_entries') for (const row of this.inserted) this.splitHidden(row, false);
       this.tables[this.table].push(...this.inserted);
       if (this.table === 'actors') for (const row of this.inserted) this.splitAlignment(row);
@@ -8389,6 +8397,9 @@ class Query implements PromiseLike<Result> {
       return { data: rows.map((row) => ({ ...row })), error: null };
     }
     if (this.patch) {
+      const patch = this.patch;
+      const tooLarge = overSize(this.table, rows.map((row) => ({ ...row, ...patch })));
+      if (tooLarge) return { data: null, error: tooLarge };
       // Like the database (M5 step 4): a change made from an old copy of a line is refused; a real change raises the version.
       if (this.table === 'inventory_lines' && 'version' in this.patch) {
         const seen = this.patch.version;
