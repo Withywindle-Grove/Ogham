@@ -106,6 +106,12 @@ describe("a place's rules (pf-12, pf-12d)", () => {
     expect(chainOf([loopA, loopB], 'pack-reed', 'loop-a').map((e) => e.entryId)).toEqual(['loop-a', 'loop-b']);
   });
 
+  // Purpose: a link with blanks around it is followed, as loadPlaceChain follows it: a cut chain would miss the switches of the places above (#2064).
+  it('run up through a link with blanks around it', () => {
+    const inner = entry('weir-house', 'The Weir House', { parentId: ' drowned-harbour ' });
+    expect(chainOf([...ALL, inner], 'pack-reed', 'weir-house').map((e) => e.entryId)).toEqual(['weir-house', 'drowned-harbour', 'saltwick-island']);
+  });
+
   it("are open to players unless the pack keeps them for the GM (never opened, rp-3); the GM's eye closes any other (mc-51)", () => {
     const chain = chainOf(ALL, 'pack-reed', 'the-jetty');
     const open = (switches: RuleSwitch[]) => placeRulesOf(chain, switches).map((r) => [r.rule.id, r.open]);
