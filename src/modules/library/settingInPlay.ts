@@ -65,11 +65,12 @@ export interface CampaignSetting {
    * (kindredLines.ts `kindredsOf`). Absent in fixtures built by hand: read as none, and no row has a line.
    */
   racesAsWritten?: ResolvedEntry[];
-  /** The rules sets with their optional rules applied, lowest in the stack first. */
+  /** The rules sets in play with their optional rules applied, lowest in the stack first; one an option switches off is left out (#936). */
   rulesSets: Record<string, unknown>[];
   /**
-   * The same rules sets, in the same order, each with its pack and its `optionOff` mark (the encounter rules' pop-up
-   * reads its pack's name from it, encounterRulesOf.ts). Absent in fixtures built by hand: read as none.
+   * The same rules sets, in the same order, each with its pack; here one an option switches off stays, marked
+   * `optionOff`, so a reader leaves it out itself (encounterRulesOf.ts, usePartyXp.ts `xpPackName`). Absent in
+   * fixtures built by hand: read as none.
    */
   rulesSetsByPack?: { packId: string; optionOff?: string; rules: Record<string, unknown> }[];
   /** The campaign's items after stacking (one per id: the winner), marked as in `all`. */
@@ -262,7 +263,7 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     // Every pack's copy, as the campaign plays it: its own byOption and the attached packs' patches, as for `all`.
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,
-    rulesSets: sets.map((s) => s.rules),
+    rulesSets: sets.filter((s) => !s.optionOff).map((s) => s.rules),
     rulesSetsByPack: sets.map((s) => ({ packId: s.pack.packId, ...(s.optionOff ? { optionOff: s.optionOff } : {}), rules: s.rules })),
     items: resolved.filter((e) => e.kind === 'item').sort((a, b) => a.name.localeCompare(b.name)),
     // The heading and each level's word from the stack (fx2-15, fx2-17): burdenWords.ts.
