@@ -7591,6 +7591,9 @@ export function createFakeDb(): FakeWorld {
         const truths = lines.some((l) => typeof (l.item_data as Row | null | undefined)?.truthPiece === 'string') ? ((await db.rpc('item_truths', { campaign: id })) as Result) : null;
         if (truths?.error) throw truths.error;
         parts.item_truths = truths?.data ?? [];
+        const shownRows = (await db.rpc('magic_rows_shown', { campaign: id })) as Result;
+        if (shownRows.error) throw shownRows.error;
+        parts.magic_rows_shown = shownRows.data ?? [];
         parts.finds_seen = await read(db.from('finds_seen').select('actor_id, seen_at').eq('campaign_id', id));
         parts.members = await read(db.from('members').select('user_id, base_role').eq('campaign_id', id));
         parts.purses = await read(db.from('purses').select('id, actor_id').eq('campaign_id', id));

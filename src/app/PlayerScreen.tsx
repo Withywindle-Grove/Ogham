@@ -17,7 +17,6 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { LogSheet, useLevelVersion, useLogVersion, usePartyXpVersion, useSceneLevelVersion } from './campaignLog.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
-import { useLinesAsShown } from './shownMagicRows.tsx';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { hasSpells, MagicTab } from './MagicTab.tsx';
 import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
@@ -177,14 +176,7 @@ export function PlayerScreen({
   const onStore = !view && !isGm(user, campaign.id);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
   const storeValue = onStore ? fromStore.value : null;
-  // The lines carry what the player was shown of a magic item (#1674), so every tab says the same name.
-  const sharedRead = storeValue?.shared ?? null;
-  const itemsTab = onStore && (tab === 'player' || tab === 'pack' || tab === 'magic') ? tab : null;
-  const linesShown = useLinesAsShown(db, campaign.id, itemsTab, sharedRead?.inventory?.lines ?? null);
-  const shared = useMemo(
-    () => (sharedRead?.inventory && linesShown && linesShown !== sharedRead.inventory.lines ? { ...sharedRead, inventory: { ...sharedRead.inventory, lines: linesShown } } : sharedRead),
-    [sharedRead, linesShown],
-  );
+  const shared = storeValue?.shared ?? null;
   const storeTime = storeValue?.time ?? null;
   const storeRetry = fromStore.retry;
   // The campaign's lines from the store (null until its first read); undefined off the store, where each reads its own.

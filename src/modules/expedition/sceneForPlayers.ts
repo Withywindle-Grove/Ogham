@@ -35,6 +35,7 @@ import { readWaysOn, type WayOn } from '../library/waysOn.ts';
 import type { CampEntry } from './camp.ts';
 import { readCamps, type CampRow } from './campPlay.ts';
 import { readPartyLights, toCharacterLight, type CharacterLight, type PartyLight } from './lightPlay.ts';
+import { asShown, readShownMagicRows } from './magicItemRows.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
@@ -99,7 +100,7 @@ export interface PlayersShared {
   characters: Character[];
   /** loadCharacterPlay, by character (a character with no row reads as `readPlay(null)`). */
   play: Map<string, CharacterPlay>;
-  /** loadInventory; null as it is when its stash read refuses. */
+  /** loadInventoryAsShown; null as it is when loadInventory's stash read refuses. */
   inventory: { lines: InventoryLine[]; stashId: string | null } | null;
   /** loadCarriers. */
   carriers: NamedCarrier[];
@@ -224,11 +225,15 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string): Pl
   if (!Array.isArray(parts.messages)) return null;
   const rows = (name: string) => rowsOf(parts, name);
   const actors = rows('actors');
+  const inventory = inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]);
+  // What this player was shown of each magic item, laid over the lines once (#1953): every tab, the finds card and the
+  // toasts say the same name, and an eye the GM taps reaches them with the next answer.
+  const shown = readShownMagicRows(rows('magic_rows_shown') as { line_id: unknown; name: unknown; properties: unknown }[]);
   return {
     messages: rows('messages').map(toMessage),
     characters: charactersInPlayOf(actors),
     play: new Map(rows('character_play').map((row) => [String(row.actor_id), readPlay(row)])),
-    inventory: inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]),
+    inventory: inventory && { ...inventory, lines: asShown(inventory.lines, shown) },
     lights: rows('character_lights').map(toCharacterLight),
     carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[], rows('stashes') as { id: string; name: string }[]),
     finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),

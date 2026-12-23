@@ -80,6 +80,8 @@ export interface FindLine {
   id: string;
   actorId: string | null;
   name: string;
+  /** The name it is stored under, and so logged under, where `name` is a magic item's real one (#1953). */
+  plainName?: string;
   qty: number;
   libraryEntryId?: string | null;
 }
@@ -146,7 +148,7 @@ export function findsSince(source: FindsSource): FindEntry[] {
       // A whole line merged onto a same-name stack (Q2): the find lives on in that stack, if it is the same thing.
       // The raised line's log copy holds only its count, so it is matched as the device holds it.
       const onto = raised ? lineOf.get(raised.targetId!) : undefined;
-      const same = onto && (e.before.name === onto.name || (e.before.library_entry_id != null && e.before.library_entry_id === onto.libraryEntryId));
+      const same = onto && (e.before.name === (onto.plainName ?? onto.name) || (e.before.library_entry_id != null && e.before.library_entry_id === onto.libraryEntryId));
       if (same && !e.revertsEventId) mergedInto.set(e.targetId!, raised!.targetId!);
     }
   }
