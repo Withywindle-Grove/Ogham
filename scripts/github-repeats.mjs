@@ -20,12 +20,10 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SETTLED } from './checked-tree.mjs';
-import { branchNow, gh, git, inCloud, line } from './github-check.mjs';
+import { branchNow, gh, git, inCloud, line, SCENE_TICKET } from './github-check.mjs';
 
 /** The one switch: the integration branch this covers. Set it to null to turn it off. */
 export const REPEATS_LOOP = 'scene-build';
-/** Its ticket branches: `scene-<number>` or `scene-<number>-<words>`. */
-const TICKET = /^scene-\d+(-|$)/;
 
 /** The jobs of repeats.yml that together are the five runs. */
 export const REPEAT_JOBS = [1, 2, 3, 4, 5].map((n) => `repeat ${n}/5`);
@@ -34,7 +32,7 @@ export const REPEAT_JOBS = [1, 2, 3, 4, 5].map((n) => `repeat ${n}/5`);
 export function repeatsRole(branch, loop = REPEATS_LOOP) {
   if (!loop || !branch) return null;
   if (branch === loop) return 'loop';
-  return TICKET.test(branch) ? 'ticket' : null;
+  return SCENE_TICKET.test(branch) ? 'ticket' : null;
 }
 
 /**
