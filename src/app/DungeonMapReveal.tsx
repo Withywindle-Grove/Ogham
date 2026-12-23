@@ -102,20 +102,23 @@ export const COPY_RETRY_MS = 2000;
 /** How long a sender waits for the one before it: past this, that one's request hangs, and players would wait for ever. */
 const TURN_MOST_MS = 60_000;
 /** Each campaign's newest sender of copies on this device (the big map, or the place page): they take turns (#1910). */
-const turns = new Map<string, Promise<void>>();
+const turns = new Map<string, { ends: Promise<void>; byMap: boolean }>();
 /** Ends when no copy of the campaign is being made on this device. */
 export async function copiesIdle(campaignId: string): Promise<void> {
-  const turn = turns.get(campaignId);
+  const turn = turns.get(campaignId)?.ends;
   if (!turn) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([turn, new Promise<void>((done) => (timer = setTimeout(done, TURN_MOST_MS)))]);
   clearTimeout(timer);
 }
+/** Whether the big map (closed by now) is sending a copy, or sent one after `since`: a read begun then is too old. */
+export const mapSendsSince = (campaignId: string, since: number): boolean =>
+  !!turns.get(campaignId)?.byMap || [...lastSendsOf(campaignId).values()].some((last) => last.byMap && last.ended > since);
 /** Waits for this device's copies under way, then holds the turn until the function it gives back is called. */
-async function takeTurn(campaignId: string): Promise<() => void> {
+async function takeTurn(campaignId: string, byMap: boolean): Promise<() => void> {
   const before = copiesIdle(campaignId);
   let end = () => {};
-  const mine = new Promise<void>((done) => (end = done));
+  const mine = { ends: new Promise<void>((done) => (end = done)), byMap };
   turns.set(campaignId, mine);
   await before;
   return () => {
@@ -144,6 +147,8 @@ interface LastSend {
   ended: number;
   /** It failed, and the screen that sent it does not try again. */
   owed: boolean;
+  /** The big map sent it, not the place page. */
+  byMap: boolean;
 }
 const lastSends = new Map<string, Map<string, LastSend>>();
 /** The campaign's last sends by copy (`copyFor`). */
@@ -151,6 +156,12 @@ export function lastSendsOf(campaignId: string): Map<string, LastSend> {
   let sends = lastSends.get(campaignId);
   if (!sends) lastSends.set(campaignId, (sends = new Map()));
   return sends;
+}
+
+/** Forgets what this device sent and whose turn it is; for tests. */
+export function forgetCopies() {
+  turns.clear();
+  lastSends.clear();
 }
 
 /**
@@ -240,7 +251,7 @@ export function usePlayersCopies({
       if (waiting.current.size === 0) return;
       sending.current = true;
       const now = latest.current;
-      const endTurn = await takeTurn(now.campaignId);
+      const endTurn = await takeTurn(now.campaignId, !now.onlyHeld);
       const jobs = [...waiting.current.values()];
       waiting.current.clear();
       flying.current = new Map(jobs.map((job) => [copyFor(job.grid.id, job.group), job]));
@@ -265,7 +276,7 @@ export function usePlayersCopies({
           flying.current.delete(at);
           continue;
         }
-        if (image) sends.set(at, { cleared: job.cleared, unfound: job.unfound, ended: Infinity, owed: false });
+        if (image) sends.set(at, { cleared: job.cleared, unfound: job.unfound, ended: Infinity, owed: false, byMap: !now.onlyHeld });
         const out = image ? await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId, name: job.name, image, wanted: () => !dropped() }) : null;
         let ok = !!out?.ok;
         if (ok) went.current.add(at);
@@ -283,7 +294,7 @@ export function usePlayersCopies({
           // Tried again later, unless a newer change already waits for this grid and group.
           if (!waiting.current.has(at) && !leaves()) waiting.current.set(at, job);
         }
-        sends.set(at, { cleared: job.cleared, unfound: job.unfound, ended: performance.now(), owed: !(out?.ok && ok) && leaves() });
+        sends.set(at, { cleared: job.cleared, unfound: job.unfound, ended: performance.now(), owed: !(out?.ok && ok) && leaves(), byMap: !now.onlyHeld });
         flying.current.delete(at);
       }
       sending.current = false;
@@ -292,7 +303,7 @@ export function usePlayersCopies({
         setFailed(failures > 0);
         if (tied) now.onTied();
         if (failures > 0) now.onFailed?.();
-        else if (!again.current) now.onSent?.();
+        else now.onSent?.();
       }
       if (again.current) {
         again.current = false;
@@ -326,7 +337,7 @@ export function usePlayersCopies({
         }
         // One that went after that read began is judged by the next read (`onSent`).
         const endedAt = lastSendsOf(campaignId).get(at)?.ended ?? 0;
-        if (heldOnly && (!tied || !heldOnly.copies.has(at) || (endedAt !== Infinity && endedAt > heldOnly.since))) {
+        if (heldOnly && (!heldOnly.copies.has(at) || (endedAt !== Infinity && endedAt > heldOnly.since))) {
           waiting.current.delete(at);
           continue;
         }

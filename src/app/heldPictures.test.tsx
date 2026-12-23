@@ -31,6 +31,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
+import { forgetCopies } from './DungeonMapReveal.tsx';
 import { GmPlacePage, type DungeonTurnParts } from './GmPlacePage.tsx';
 import { HELD_RETRY_MS } from './HeldPictures.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
@@ -81,6 +82,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   forgetPackPlaces();
   forgetFileLinks();
+  forgetCopies();
   sessionStorage.clear();
   document.documentElement.style.setProperty('--fog', '#3b332b');
   vi.stubGlobal('fetch', async () => new Response('the map'));
@@ -412,6 +414,72 @@ describe('what it never does', () => {
     page(t);
     await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
     expect(sorted(made[1]!.cleared)).toEqual(EXPLORED);
+  });
+
+  it('paints over a door hidden again that the page has not heard of', async () => {
+    // Purpose (hard rule 5): a found door is hidden again just after the picture went, and the page reads what is held
+    // before it hears of it: its own dungeon still says "found", so the ways must be read with the rest.
+    const t = await table({ shown: false });
+    const found = await runCommand(registry, t.db, t.user, revealWay, { campaignId: t.campaign, packId: 'pack-gull', route: 'gt-store-door', label: 'The store', shown: true });
+    if (!found.ok) throw new Error(found.message);
+    const rpc = world.db.rpc.bind(world.db);
+    let first = true;
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: never) => {
+      const done = await rpc(name as never, args);
+      if (name === 'send_level_view' && first) {
+        first = false;
+        // As the database has it after the hide, with no word of it to this device.
+        world.tables.way_reveals[0]!.shown = false;
+        copy().visibility = 'gm';
+      }
+      return done;
+    }) as never);
+    page(t);
+    await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
+    expect(made.map((m) => m.unfound)).toEqual([[], [0]]);
+  });
+
+  it('looks again when the closed big map sends once more while the page reads', async () => {
+    // Purpose (hard rule 5): the big map closes with one picture under way and a walk waiting; the walk is undone, and
+    // the closed map then sends it from its old read. The page, which reads between the two, must read once more.
+    const t = await table({ hides: false });
+    page(t);
+    await doorsWent();
+    const finish: (() => void)[] = [];
+    paints((_told, nth) => (nth <= 2 ? new Promise((done) => finish.push(() => done(PICTURE()))) : Promise.resolve(PICTURE())));
+    await travelOn();
+    await waitFor(() => expect(made).toHaveLength(1), { timeout: 4000 });
+    await elsewhere(() => runCommand(registry, t.db, t.user, stepParty, { campaignId: t.campaign, group: 1, gridId: 'grid', path: [[8, 3]], explored: [] }));
+    await settle();
+    await userEvent.click(screen.getByRole('button', { name: /^Close/ }));
+    await act(async () => finish[0]!());
+    await waitFor(() => expect(made).toHaveLength(2), { timeout: 4000 });
+    expect(made[1]!.cleared).toHaveLength(EXPLORED.length + 1);
+    await settle();
+    // The walk undone in the database, with no word of it to this device: only the page's own second look can tell.
+    world.tables.grid_moves.find((m) => m.kind === 'step')!.undone = true;
+    await act(async () => finish[1]!());
+    await waitFor(() => expect(made).toHaveLength(3), { timeout: 4000 });
+    expect(sorted(made[2]!.cleared)).toEqual(EXPLORED);
+  });
+
+  it('makes a group’s first one that the closed big map could not send', async () => {
+    // Purpose: no picture is tied to the group yet, so the database holds none back; the players' card waits all the same.
+    const t = await table({ hides: false });
+    world.tables.level_grid_views.length = 0;
+    page(t);
+    await doorsWent();
+    await settle();
+    expect(made).toEqual([]);
+    let fail = () => {};
+    paints((_told, nth) => (nth === 1 ? new Promise((done) => (fail = () => done(null))) : Promise.resolve(PICTURE())));
+    await travelOn();
+    await waitFor(() => expect(made).toHaveLength(1), { timeout: 4000 });
+    await userEvent.click(screen.getByRole('button', { name: /^Close/ }));
+    await act(async () => fail());
+    await waitFor(() => expect(world.tables.level_grid_views.filter((v) => !v.undone && v.asset_id)).toHaveLength(1), { timeout: 4000 });
+    await settle();
+    expect(made).toHaveLength(2);
   });
 
   it('makes one the closed big map could not send, from a fresh read', async () => {
