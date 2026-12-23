@@ -42,7 +42,9 @@ elif node scripts/github-check.mjs quick; then
   # scripts/check-slot.sh repeats this line at the end of the run.
   echo "No Checked-tree trailer for this commit: it gets the quick check only (the GitHub check trial). Push it, then start its full check on GitHub (docs/testing.md, The GitHub check trial)."
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
-  npm run check:quick || { echo "Nothing was committed: npm run check:quick failed. Fix what it names above, then commit again."; exit 1; }
+  # For a merge, lint and the unit tests read what it brings, not the branch's whole work again: that took 27 minutes
+  # on a branch of joined tickets. The GitHub run lints and tests everything; no other step is narrowed.
+  npm run check:quick ${MERGED:+-- --merge} || { echo "Nothing was committed: npm run check:quick failed. Fix what it names above, then commit again."; exit 1; }
 else
   # Tests build throwaway repositories with plain git: git's hook variables would point them at this one.
   unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR GIT_ALTERNATE_OBJECT_DIRECTORIES
