@@ -71,8 +71,9 @@ export interface ChainEntry {
   data: Record<string, unknown>;
   /**
    * The ids the place had before that now read as it, judged across the whole pack (`loadPlaceChain`; ticket #469): an
-   * old id still one of the pack's places, or claimed by another place too, is left out, as the players' reads do
-   * (20261203180000_switch_match_469.sql). Absent on a chain built without the pack: `oldIdsOf` then reads the chain.
+   * old id still one of the pack's places, or claimed by another place too, is left out. The players' reads do the same
+   * (private.switch_names_place, 20261226020325_fix_2064_switch_after_rename.sql), but keep one that two places claim for
+   * the place they find by it. Absent on a chain built without the pack: `oldIdsOf` then reads the chain.
    */
   oldIds?: readonly string[];
 }
@@ -282,7 +283,7 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
   let at = entries.find((e) => e.packId === packId && e.entryId === entryId);
   while (at && chain.length < CHAIN_MAX && !chain.includes(at)) {
     chain.push(at);
-    const parent = typeof at.data.parentId === 'string' ? at.data.parentId : '';
+    const parent = typeof at.data.parentId === 'string' ? at.data.parentId.trim() : '';
     at = parent ? entries.find((e) => e.packId === packId && e.entryId === parent) : undefined;
   }
   return chain;
@@ -290,8 +291,7 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
 
 /**
  * The ids a place's entry had before (its `replaces`), under which a switch set before a rename is stored (#315 part c):
- * the ones `loadPlaceChain` judged across the whole pack (`oldIds`), as the players' reads do
- * (20261203180000_switch_match_469.sql; ticket #469). A chain built without the pack is judged by itself, by the one
+ * the ones `loadPlaceChain` judged across the whole pack (`oldIds`; ticket #469). A chain built without the pack is judged by itself, by the one
  * rename reader (renamedChoices.ts' `oldIdsByEntry`): trimmed, an old id two places both claim going to neither.
  */
 export function oldIdsOf(chain: readonly ChainEntry[], owner: ChainEntry): string[] {
@@ -302,7 +302,7 @@ export function oldIdsOf(chain: readonly ChainEntry[], owner: ChainEntry): strin
 
 /**
  * The GM's switch, if there is one: naming the entry's id or one it had before (`oldIds`), the first in the list, which
- * `loadRuleSwitches` gives newest first, as the players' reads take it (20261203180000_switch_match_469.sql).
+ * `loadRuleSwitches` gives newest first, as the players' reads take it.
  */
 export function switchOf(switches: readonly RuleSwitch[], packId: string, entryId: string, ruleId: string, which: RuleSwitch['which'], oldIds: readonly string[] = []): boolean | null {
   return switches.find((s) => s.packId === packId && (s.entryId === entryId || oldIds.includes(s.entryId)) && s.ruleId === ruleId && s.which === which)?.value ?? null;

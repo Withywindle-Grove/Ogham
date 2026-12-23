@@ -107,7 +107,7 @@ describe("a place's rules (pf-12, pf-12d)", () => {
   });
 
   // Purpose: a link with blanks around it is followed, as loadPlaceChain follows it: a cut chain would miss the switches of the places above (#2064).
-  it.fails('run up through a link with blanks around it', () => {
+  it('run up through a link with blanks around it', () => {
     const inner = entry('weir-house', 'The Weir House', { parentId: ' drowned-harbour ' });
     expect(chainOf([...ALL, inner], 'pack-reed', 'weir-house').map((e) => e.entryId)).toEqual(['weir-house', 'drowned-harbour', 'saltwick-island']);
   });

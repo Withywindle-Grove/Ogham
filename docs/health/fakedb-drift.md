@@ -6,6 +6,7 @@ Format: `- YYYY-MM-DD — #<issue or PR> — what differed (stand-in vs real) �
 
 ## Lines
 
+- 2026-12-23 — #2064 — the stand-in found a place, and a GM's switch on it, by an old id with blanks around it, where the real `private.location_now`, `place_rules_for_players` and `encounter_check_for_players` needed it as written, so no app test could show the closed rule players still read. The two reads find the switch by the whole entry, trimmed, now (`private.switch_names_place`), and the stand-in follows them; its `private.location_now` and its `make_place_from_pack` take an old id as written — the review of #2053 (points 1 and 5)
 - 2026-12-23 — #1924 — the stand-in's `choose_party_group` lets a player join a group that is in another place, where the real one leaves that to the GM (`private.groups_together`). Left as it is — the first run of `placeReads.scenario.ts` on the real database
 - 2026-12-23 — #1924 (review fixes) — the stand-in has no `private.follow_into_group`: a new group gets no visit to the place it came from, and its number keeps the last place of the earlier group until it moves. Left as it is: the scenarios assert no place of a new group before it moves — found writing the scenarios of the review's fix round
 - 2026-12-23 — #1924 — the stand-in's players' encounter check took a list for a check, where the real `encounter_check_for_players` takes an object only; it follows the real one now — the review of #1924 (nit 12)

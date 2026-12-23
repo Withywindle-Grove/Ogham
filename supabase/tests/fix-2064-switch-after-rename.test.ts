@@ -126,11 +126,11 @@ const OPEN = { device: { rule: [true], check: true }, players: { rule: ['The mil
 const gate = spot('mill-gate', { parentId: 'mill-yard' });
 
 describe('a rule and a check the GM closed, after the place has a new id (#2064)', () => {
-  it.fails('stay closed when the pack writes blanks around the old id', async () => {
+  it('stay closed when the pack writes blanks around the old id', async () => {
     expect(await afterTheUpdate([yard('mill-yard', { replaces: [' old-yard\u00a0'] }), gate])).toEqual(CLOSED);
   }, 60_000);
 
-  it.fails('stay closed when the pack keeps the old ids for the GM', async () => {
+  it('stay closed when the pack keeps the old ids for the GM', async () => {
     expect(await afterTheUpdate([yard('mill-yard', { replaces: ['old-yard'], gmOnly: ['replaces'] }), gate])).toEqual(CLOSED);
   }, 60_000);
 

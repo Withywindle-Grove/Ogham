@@ -45,7 +45,7 @@ const OPEN = { rules: ['The mill race'], checks: 1 };
 
 describe("the fake's switches after a place has a new id (#2064)", () => {
   // Purpose: what the GM closed under the old id stays closed for players, where the pack keeps the list of old ids for the GM.
-  it.fails('closes by an old id the pack keeps for the GM', async () => {
+  it('closes by an old id the pack keeps for the GM', async () => {
     expect(await readAtTheYard({ kept: { replaces: ['old-yard'] } })).toEqual(CLOSED);
   });
 
