@@ -3,7 +3,7 @@
 // Quest on the layout page's invented character (`&notices=1&quest=1`, =many: src/testing/layoutPlayersQuest.ts),
 // Adventure on its invented harbour (`&region=1`, =messy: layoutRegion.ts). What it checks, in plain words:
 //   * the two tabs share the ✕'s line, one size, each word and count whole;
-//   * a hook's box is at its card's right end; the fold opens under the open hooks; a rumour's place stands over its cards;
+//   * a hook's box is at its card's right end; the fold opens under the open hooks; a rumour's area stands over its cards;
 //   * the toast's Undo and the GM's "Only Sam can archive this" stand over the sheet, where a finger reaches them;
 //   * a player's own chances stand over the rule's words, every figure on one line at the right;
 //   * the longest words, names and counts stay inside their card;
@@ -95,12 +95,13 @@ for (const size of SIZES) {
         await checked(page, sheet, '97-P10-quest-hooks');
       });
 
-      // Purpose (97-P11): a heading over each place's rumours, the newest place open, the next and the older ones folded.
+      // Purpose (97-P11; #2055): a heading over each area's rumours, the newest area open, each card with its own place; the
+      // next and the older ones folded.
       test('Quest: the rumours', async ({ page }) => {
         const sheet = await openQuest(page, '1');
         await sheet.getByRole('button', { name: 'Rumours, 14' }).click();
-        await expect(sheet.locator('.quest-sheet__place')).toHaveText(['The jetty, newest first', 'Saltwick Island', 'Older places']);
-        await expect(sheet.locator('.quest-card')).toHaveCount(2);
+        await expect(sheet.locator('.quest-sheet__place')).toHaveText(['Saltwick, newest first', 'Saltwick Island', 'Older places']);
+        await expect(sheet.locator('.quest-card .notice-origin')).toHaveText(['The Tarred Door, Day 4', 'The jetty, Day 3']);
         await settled(page);
         await checked(page, sheet, '97-P11-quest-rumours');
       });
@@ -153,8 +154,9 @@ for (const size of [SIZES[0], SIZES[4]]) {
       await expect(sheet.locator('.quest-card')).toHaveCount(14);
       await settled(page);
       await clean(page, sheet, 'quest-rumours-open');
-      // The foot of the fold: the place that the player may not know, by no name.
-      await sheet.getByRole('heading', { name: 'The chapel of reeds' }).scrollIntoViewIfNeeded();
+      // The foot of the fold: a place that the player may not know, and an area whose place they may not.
+      await sheet.getByText('The priest buys candles by the crate.').scrollIntoViewIfNeeded();
+      await expect(sheet.getByRole('heading', { name: 'The Reed Fens' })).toBeInViewport();
       await expect(sheet.getByRole('heading', { name: 'Place not known' })).toBeInViewport();
       await clean(page, sheet, 'quest-place-not-known');
     });
