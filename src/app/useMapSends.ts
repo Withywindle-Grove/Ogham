@@ -26,15 +26,16 @@ export function useMapSends({
 }): { doorsFailed: boolean; copiesFailed: boolean } {
   const painted = useMemo(() => read && { ...read, levels: read.levels.levels }, [read]);
   const copies = usePlayersCopies({ db, user, campaignId, read: painted, make, onReadAgain });
-  // Which door is which way, sent before anything players see of the levels.
+  // Which door is which way. A copy may go before them; the effect below covers that.
   const doors = useSentDoors(db, user, campaignId, read?.levels ?? null);
-  // A door they prove to be hidden holds back a copy that went just before them, with no line in the log: read again.
+  // A door they prove to be hidden holds back a copy that went just before them, with no line in the log: read again. Read
+  // again too when that can't be told, so players are not left with no picture until the GM's next change.
   useEffect(() => {
     if (!doors.sent || !read) return;
     let live = true;
     const grids = read.levels.levels.flatMap((l) => (l.grid ? [l.grid.id] : []));
     void loadTakeBacks(db, campaignId).then((now) => {
-      if (live && now && tookBackBetween(read.asOf, now, grids)) onReadAgain();
+      if (live && (!now || tookBackBetween(read.asOf, now, grids))) onReadAgain();
     });
     return () => {
       live = false;

@@ -37,7 +37,7 @@ import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
 import { PlayersViewSwitch, usePlayersView } from './DungeonMapReveal.tsx';
 import { usePutDown } from './DungeonMapWays.tsx';
 import { TURN_TILE_WORDS } from './GmTurnTile.tsx';
-import { useMapEyes } from './mapEyes.tsx';
+import { useLiveReveals, useMapEyes } from './mapEyes.tsx';
 import { registry } from './services.ts';
 import { DOORS_FAILED_WORDS } from './useLevelDoors.ts';
 import { useMapSends } from './useMapSends.ts';
@@ -161,7 +161,8 @@ export function DungeonMap({
   const sends = useMapSends({ db, user, campaignId, read: loaded, make: makeCopy, onReadAgain: again });
 
   const now = useMemo(() => (loaded && level ? levelNow(level, loaded.levels.packDoors, loaded.doors) : null), [loaded, level]);
-  const eyes = useMapEyes({ db, user, campaignId, dungeon: loaded?.levels ?? null, index, reveals, moves: loaded?.moves ?? [], keyOf, explain: blocked.explain, onChanged: changed });
+  const eyesRead = useLiveReveals(db, campaignId, reads);
+  const eyes = useMapEyes({ db, user, campaignId, dungeon: loaded?.levels ?? null, index, reveals: eyesRead, moves: loaded?.moves ?? [], keyOf, explain: blocked.explain, onChanged: changed });
   const busy = useRef(false);
   const putDown = usePutDown({ db, user, campaignId, group, levels: loaded?.levels ?? null, index, now, moves: loaded?.moves ?? [], radii: loaded?.radii ?? new Map(), busyRef: busy, changed });
 

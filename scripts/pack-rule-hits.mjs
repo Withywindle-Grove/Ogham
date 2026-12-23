@@ -1,4 +1,4 @@
-// The pack checker's notes on what a place's rule does to whoever it catches (`hits` on a rule; #1912, G-321; 07, "What
+// The pack checker's notes on what a place's rule does to whoever it catches (`hits` on a rule; #1912, G-322; 07, "What
 // a place's rule does"), read with the app's own reader (src/modules/expedition/ruleHitField.ts): a `hits` that is no
 // object, each part the app can't read, a key it doesn't know, and a `condition` the packs do not have. Notes only:
 // nothing blocks an import, and the exit code stays.
