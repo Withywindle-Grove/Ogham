@@ -5,7 +5,7 @@
 //     a grid can't be shown to players, and a grid is refused for a copy shown to them (sb-1);
 //   * players read a level only once it is known (their group was shown its place, or anything of it is revealed),
 //     and then only the explored squares of their own group, the revealed squares, the walls and doors touching one of
-//     them (never a secret door), their own group's marker, and the players' copy of the picture, never the original;
+//     them (a secret door only as plain wall), their own group's marker, and the players' copy of the picture, never the original;
 //   * a move keeps its feet and the clock; Undo of a move removes only what that move explored and puts the marker back;
 //   * a reveal and its hiding, with Undo; a new grid replaces the old one, and its Undo puts the old one back;
 //   * the caller's path rides the `moveOn` ask: checked against the grid, its feet worked out here; only the caller's
@@ -61,7 +61,7 @@ const WALLS: GridWall[] = [
 ];
 const DOORS: GridDoor[] = [
   { ...wall([[3, 1], [4, 1]]), closed: true }, // on the corridor
-  { ...wall([[1, 1], [1, 2]]), closed: true, secret: true }, // a secret door beside the start: never sent
+  { ...wall([[1, 1], [1, 2]]), closed: true, secret: true }, // a secret door beside the start: sent as wall, by its line
   { ...wall([[5, 5]]), closed: false }, // far off
 ];
 
@@ -217,8 +217,9 @@ describe("the players' map (DM6): nothing outside explored and revealed", () => 
     expect(await loadLevelForPlayers(asDb(world.outsider), deeper)).toBeNull();
   });
 
-  it('players read the explored and revealed squares, the walls and doors touching them (no secret door), and their marker', async () => {
-    // Purpose: DM6's read, set by set: only what touches explored ∪ revealed reaches a player.
+  it('players read the explored and revealed squares, the walls and doors touching them (a secret door as plain wall), and their marker', async () => {
+    // Purpose: DM6's read, set by set: only what touches explored ∪ revealed reaches a player; the secret door is one
+    // more piece of wall, with a wall's own fields, not a gap (#1791, hard rule 5).
     const t = await freshTable();
     const grid = (await keepGrid(t)).id;
     await ok(as(world.gm, placeParty, { campaignId: t.campaignId, group: 1, gridId: grid, at: [1, 1] as const }));
@@ -226,9 +227,9 @@ describe("the players' map (DM6): nothing outside explored and revealed", () => 
     await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: '9. The Bone Larder', squares: [[9, 7], [8, 7]] as const }));
     for (const person of [world.playerA, world.playerB]) {
       const read = (await loadLevelForPlayers(asDb(person), grid))!;
-      expect(read.whole).toBe(false);
       expect(read.squares).toEqual([[2, 0], [1, 1], [2, 1], [3, 1], [8, 7], [9, 7]]);
-      expect(read.walls.map((w) => w.squares)).toEqual([[[2, 0], [2, 1]], [[9, 7]]]);
+      expect(read.walls.map((w) => w.squares)).toEqual([[[1, 0], [1, 1]], [[2, 0], [2, 1]], [[9, 7]]]);
+      for (const w of read.walls) expect(Object.keys(w).sort()).toEqual(['line', 'squares']);
       expect(read.doors.map((d) => d.squares)).toEqual([[[3, 1], [4, 1]]]);
       expect(JSON.stringify(read)).not.toMatch(/secret|\[6,6\]|\[5,5\]/);
       expect(read.markers).toEqual([{ group: 1, at: [3, 1] }]);
@@ -251,20 +252,22 @@ describe("the players' map (DM6): nothing outside explored and revealed", () => 
     expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.markers).toEqual([{ group: 1, at: [1, 1] }]);
   });
 
-  it('a whole level revealed sends every square, wall and door but the secret one; hidden again, and Undo shows it again', async () => {
-    // Purpose: map.reveal of a level, map.hide, and the hide's Undo from the log.
+  it('every square of a level revealed sends every wall and door, the secret one as wall; hidden again, and Undo shows it again', async () => {
+    // Purpose: map.reveal of a level, map.hide, and the hide's Undo from the log. What is sent never says that it is
+    // all of the level (#1791, hard rule 5): the three walls, and a fourth where the secret door is.
     const t = await freshTable();
     const grid = (await keepGrid(t)).id;
-    const shown = await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'The Reed Stair', squares: null }));
-    expect((await as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'Again', squares: null })).ok).toBe(false);
+    const all = Array.from({ length: 80 }, (_, i) => [i % 10, Math.floor(i / 10)] as const);
+    const shown = await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'The Reed Stair', squares: all }));
+    expect((await as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: 'Again', squares: all })).ok).toBe(false);
     const whole = (await loadLevelForPlayers(asDb(world.playerA), grid))!;
-    expect(whole.whole).toBe(true);
-    expect(whole.walls).toHaveLength(3);
+    expect(whole.squares).toHaveLength(80);
+    expect(whole.walls).toHaveLength(4);
     expect(whole.doors.map((d) => d.squares)).toEqual([[[3, 1], [4, 1]], [[5, 5]]]);
     await ok(as(world.gm, hideGridReveal, { campaignId: t.campaignId, revealId: shown.id }));
     expect(await loadLevelForPlayers(asDb(world.playerA), grid)).toBeNull();
     await undo(world.gm, t.campaignId, await changeEvent('grid_reveals', shown.id));
-    expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.whole).toBe(true);
+    expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.squares).toHaveLength(80);
   });
 });
 

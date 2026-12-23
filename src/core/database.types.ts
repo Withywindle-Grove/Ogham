@@ -1962,11 +1962,14 @@ export type Database = {
           campaign_id: string
           created_at: string
           created_by: string | null
+          door_number: number | null
+          grid_id: string | null
           id: string
           label: string | null
-          pack_id: string
-          route_entry_id: string
+          pack_id: string | null
+          route_entry_id: string | null
           state: string
+          under: string | null
           undone: boolean
           updated_at: string
           version: number
@@ -1975,11 +1978,14 @@ export type Database = {
           campaign_id: string
           created_at?: string
           created_by?: string | null
+          door_number?: number | null
+          grid_id?: string | null
           id?: string
           label?: string | null
-          pack_id: string
-          route_entry_id: string
+          pack_id?: string | null
+          route_entry_id?: string | null
           state: string
+          under?: string | null
           undone?: boolean
           updated_at?: string
           version?: number
@@ -1988,11 +1994,14 @@ export type Database = {
           campaign_id?: string
           created_at?: string
           created_by?: string | null
+          door_number?: number | null
+          grid_id?: string | null
           id?: string
           label?: string | null
-          pack_id?: string
-          route_entry_id?: string
+          pack_id?: string | null
+          route_entry_id?: string | null
           state?: string
+          under?: string | null
           undone?: boolean
           updated_at?: string
           version?: number
@@ -2010,6 +2019,119 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "door_states_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_sights: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          grid_id: string
+          group_number: number | null
+          id: string
+          looks: Json
+          rooms: Json
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          grid_id: string
+          group_number?: number | null
+          id?: string
+          looks?: Json
+          rooms?: Json
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          grid_id?: string
+          group_number?: number | null
+          id?: string
+          looks?: Json
+          rooms?: Json
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_sights_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_sights_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_sights_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: false
+            referencedRelation: "level_grids"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      level_door_ties: {
+        Row: {
+          campaign_id: string
+          grid_id: string
+          pack_id: string | null
+          ties: Json
+          updated_at: string
+          ways: Json
+        }
+        Insert: {
+          campaign_id: string
+          grid_id: string
+          pack_id?: string | null
+          ties?: Json
+          updated_at?: string
+          ways?: Json
+        }
+        Update: {
+          campaign_id?: string
+          grid_id?: string
+          pack_id?: string | null
+          ties?: Json
+          updated_at?: string
+          ways?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "level_door_ties_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "level_door_ties_grid_id_fkey"
+            columns: ["grid_id"]
+            isOneToOne: true
+            referencedRelation: "level_grids"
             referencedColumns: ["id"]
           },
         ]
@@ -7242,7 +7364,15 @@ export type Database = {
         }[]
       }
       place_party: {
-        Args: { campaign: string; explored?: Json; grid: string; party_group: number; x: number; y: number }
+        Args: {
+          campaign: string
+          explored?: Json
+          grid: string
+          party_group: number
+          sight?: Json
+          x: number
+          y: number
+        }
         Returns: {
           at_col: number
           at_row: number
@@ -7652,6 +7782,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      send_door_ties: {
+        Args: { grid: string; sights?: Json; ties: Json; ways: Json }
+        Returns: undefined
+      }
       send_level_view: {
         Args: { asset: string; grid: string }
         Returns: undefined
@@ -7739,7 +7873,14 @@ export type Database = {
         }
       }
       step_party: {
-        Args: { campaign: string; explored?: Json; grid: string; party_group: number; path: Json }
+        Args: {
+          campaign: string
+          explored?: Json
+          grid: string
+          party_group: number
+          path: Json
+          sight?: Json
+        }
         Returns: {
           at_col: number
           at_row: number
@@ -10618,7 +10759,14 @@ export type Database = {
         }
       }
       reveal_way: {
-        Args: { campaign: string; label?: string; pack: string; route: string; shown?: boolean }
+        Args: {
+          campaign: string
+          label?: string
+          pack: string
+          route: string
+          shown?: boolean
+          sights?: Json
+        }
         Returns: {
           campaign_id: string
           created_at: string
@@ -11020,16 +11168,29 @@ export type Database = {
         }
       }
       set_door_state: {
-        Args: { campaign: string; label?: string; pack: string; route: string; state: string }
+        Args: {
+          campaign: string
+          door?: number
+          grid?: string
+          label?: string
+          pack: string
+          route: string
+          seen?: string
+          sights?: Json
+          state: string
+        }
         Returns: {
           campaign_id: string
           created_at: string
           created_by: string | null
+          door_number: number | null
+          grid_id: string | null
           id: string
           label: string | null
-          pack_id: string
-          route_entry_id: string
+          pack_id: string | null
+          route_entry_id: string | null
           state: string
+          under: string | null
           undone: boolean
           updated_at: string
           version: number
