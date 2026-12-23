@@ -1955,6 +1955,8 @@ export function createFakeDb(): FakeWorld {
   // Of the places made from one entry, the one under its own id, else the oldest.
   const byOwnId = (places: Row[], entryId: unknown): Row | undefined =>
     [...places].sort((a, b) => Number(b.pack_entry_id === entryId) - Number(a.pack_entry_id === entryId) || String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')))[0];
+  /** An id the pack wrote, without the blanks around it (private.stock_trim). */
+  const trimId = (value: unknown): string => String(value ?? '').trim();
   // A GM's switch on a place, read through a rename like the players' reads (…_switch_match_469.sql): one naming the
   // entry's id or an old id it alone of the pack's places claims, the newest first.
   const switchOf = (campaign: unknown, pack: unknown, entry: Row, ruleId: unknown, which: string): Row | undefined => {
@@ -2788,25 +2790,28 @@ export function createFakeDb(): FakeWorld {
     // switches; the rules of the place a group is shown and the places it sits in, less those not open; the last
     // shown place's check when it stands in for the setting's.
     set_place_rule_switch: ({ campaign, pack, entry_id, rule_id, which, value }, tag) => {
+      // Matched and kept without the blanks around it (#2053), as the GM's device sends it.
+      const ruleId = trimId(rule_id);
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
+      if (!ruleId) return plain("That isn't a switch on a rule.");
       const entry = tables.library_entries.find((e) => e.pack_id === pack && e.kind === 'location' && e.pack_entry_id === entry_id);
       if (!entry || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === pack)) return plain("That place isn't in an attached pack.");
       const data = (entry.data ?? {}) as Row;
       const rules = Array.isArray(data.rules) ? (data.rules as Row[]) : [];
       const check = data.encounterCheck && typeof data.encounterCheck === 'object' ? (data.encounterCheck as Row) : null;
-      const theRule = rules.find((r) => r && typeof r === 'object' && r.id === rule_id);
+      const theRule = rules.find((r) => r && typeof r === 'object' && trimId(r.id) === ruleId);
       // Like the database: a switch names a rule the place has, or a place with its own check; a rule the pack keeps
       // for the GM is never opened.
       // The Region's two switches (M4 of the Scene build): any place of the pack may have them; they name themselves.
       const region = which === 'encounters' || which === 'resting';
-      if (region && rule_id !== which) return plain("That isn't a switch on a rule.");
+      if (region && ruleId !== which) return plain("That isn't a switch on a rule.");
       if (which === 'inForce' && !check) return plain('That place has no encounter check of its own.');
       if (which === 'eye' && !theRule) return plain("That rule isn't in that place.");
       if (which === 'eye' && value === true && theRule!.gmOnly === true) return plain('The book keeps this for the GM: players never see it.');
       const ruleName = region ? String(which) : which === 'inForce' ? String(check!.name ?? '').trim() || 'Encounter check' : String(theRule!.name ?? '');
-      const row = tables.place_rule_switches.find((s) => s.campaign_id === campaign && s.pack_id === pack && s.entry_id === entry_id && s.rule_id === rule_id && s.which === which && !s.undone);
+      const row = tables.place_rule_switches.find((s) => s.campaign_id === campaign && s.pack_id === pack && s.entry_id === entry_id && s.rule_id === ruleId && s.which === which && !s.undone);
       if (!row) {
-        const made: Row = { id: newId('rule-switch'), campaign_id: campaign, pack_id: pack, entry_id, rule_id, which, value: value === true, rule_name: ruleName, place_name: String(entry.name ?? ''), undone: false, updated_at: new Date(Date.now() + nextId).toISOString() };
+        const made: Row = { id: newId('rule-switch'), campaign_id: campaign, pack_id: pack, entry_id, rule_id: ruleId, which, value: value === true, rule_name: ruleName, place_name: String(entry.name ?? ''), undone: false, updated_at: new Date(Date.now() + nextId).toISOString() };
         tables.place_rule_switches.push(made);
         log('place_rule_switches', null, structuredClone(made), tag);
         return copy(made);
@@ -2827,8 +2832,8 @@ export function createFakeDb(): FakeWorld {
         return chain.flatMap((entry, depth) => {
           const rules = Array.isArray((entry.data as Row).rules) ? ((entry.data as Row).rules as Row[]) : [];
           return rules.flatMap((r) => {
-            if (!r || typeof r !== 'object' || !r.id || !r.name || replaced(depth, r)) return [];
-            const eye = switchOf(campaign, place.pack_id, entry, r.id, 'eye');
+            if (!r || typeof r !== 'object' || !trimId(r.id) || !r.name || replaced(depth, r)) return [];
+            const eye = switchOf(campaign, place.pack_id, entry, trimId(r.id), 'eye');
             // Never a rule the pack keeps for the GM, whatever a switch says; else open unless the GM closed it.
             if (r.gmOnly === true || (eye && eye.value !== true)) return [];
             const own = plainText(String(place.players_name || place.name));
@@ -2971,7 +2976,7 @@ export function createFakeDb(): FakeWorld {
         if (!entry) return false;
         if (fakeChain(place.pack_id, place.pack_entry_id).some((e) => e.pack_entry_id === entry.pack_entry_id)) return true;
         const parent = String(place.pack_parent_id ?? '');
-        const sitsIn = ((entry.data ?? {}) as Row).parentId;
+        const sitsIn = trimId(((entry.data ?? {}) as Row).parentId);
         return !!parent && (sitsIn === parent || sitsIn === entryNow(place.pack_id, parent));
       };
       // Each open section once, whichever group it was shared with, while a group in play is at a place that holds it
