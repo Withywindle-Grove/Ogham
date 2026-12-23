@@ -55,6 +55,8 @@
   --map-plan: #6e2a1f; /* the plan's part of this turn, and the markers */
   --map-plan-rest: #6b655c; /* the part that waits for the turn after */
   --map-guide: #8f5600; /* a player's line, a secret door */
+  --on-picture: #ffffff; /* the eye on a creature's picture (97-G32; #1673), with its dark halo: the same in light and dark, it stands on the picture */
+  --halo-picture: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 1px 3px rgb(0 0 0 / 70%));
   /* a level the app draws (crosshatch-maps CM2, #1861; page 98): the GM's ground is light, the players' dark in both themes */
   --map-ground: #f3ecdf;
   --map-hatch: #8b8172;

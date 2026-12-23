@@ -26,6 +26,8 @@ export interface BookRowEyes {
 /** An entry a box names, as its button says it. */
 export interface NamedEntry {
   name: string;
+  /** The entry as the pack has it: a person's `statBlockId` is read here. */
+  data?: unknown;
 }
 
 export interface BookRowsProps<E extends NamedEntry> {
@@ -197,18 +199,27 @@ function Block({ block, aloud, title = null }: { block: RuleBlock; aloud: boolea
   }
 }
 
+/** The stat block a person uses, from their entry as the pack has it; null: none named. */
+function ownStatBlock(data: unknown): string | null {
+  const id = typeof data === 'object' && data !== null && 'statBlockId' in data ? data.statBlockId : null;
+  return typeof id === 'string' ? id.trim() || null : null;
+}
+
 /**
  * A box's words. A Danger box, a rule's and a plain one lead their first words with the title; a person's, an item's and
- * a creature's set it as the entry's name, a dash and the first words in italics (97-H2).
+ * a creature's set it as the entry's name, a dash and the first words in italics (97-H2). A person's own stat line in
+ * their box is the box's words: a tap on it opens the person (#1673), as anywhere on the box.
  */
-function Box<E>({ row, tableEntry, onCreature }: { row: BookRow<E>; tableEntry: (tableId: string) => TableEntry | null; onCreature: (statBlockId: string, button: Element) => void }) {
+function Box<E extends NamedEntry>({ row, tableEntry, onCreature }: { row: BookRow<E>; tableEntry: (tableId: string) => TableEntry | null; onCreature: (statBlockId: string, button: Element) => void }) {
   if (row.block.kind !== 'box') return null;
   const { title, blocks } = row.block;
   const named = !row.aloud && row.tap?.kind !== 'fight' && (row.tap?.kind === 'npc' || row.tap?.kind === 'item' || blocks.some((b) => b.kind === 'statLine'));
   const [first] = blocks;
+  // Only the same id as the line's makes it their own line; trimmed, as the line's is (`ruleText.ts`).
+  const own = row.tap?.kind === 'npc' ? ownStatBlock(row.tap.entry?.data) : null;
   const leads = !!title && first !== undefined && (first.kind === 'p' || (first.kind === 'lead' && !named));
   const inner = blocks.map((block, i) => {
-    if (block.kind === 'statLine') return <StatLine key={i} block={block} onCreature={onCreature} />;
+    if (block.kind === 'statLine') return <StatLine key={i} block={own !== null && block.statBlockId === own ? { ...block, statBlockId: null } : block} onCreature={onCreature} />;
     if (block.kind === 'table' || block.kind === 'tableRef') {
       const table = bookCardTable(block, tableEntry);
       return table && <Table key={i} table={table} />;

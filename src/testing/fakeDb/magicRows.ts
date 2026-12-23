@@ -11,6 +11,7 @@
 // mirrors: public.show_magic_row from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_item_rows from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_rows_shown from 20261226000105_fix_1960_magic_item_names.sql
+// mirrors: private.keep_magic_names from 20261226000105_fix_1960_magic_item_names.sql
 // mirrors: private.keep_names_in_place_row from 20261226000105_fix_1960_magic_item_names.sql
 // mirrors: private.place_words_read from 20261223120000_m2_1665_magic_rows_shown.sql
 import { magicRowsOf, type MagicRow } from '../../modules/library/magicRows.ts';
