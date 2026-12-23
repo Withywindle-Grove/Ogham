@@ -209,7 +209,7 @@ describe('a step of time with plans', () => {
 
   // Purpose (#2085): the room a plan ends in, never made before, is made with the region its check names, by the regional
   // tables the app reads from the setting; the turn is asked with the app's own reads, none handed in.
-  it.fails('makes the room the plan ends in with its region', async () => {
+  it('makes the room the plan ends in with its region', async () => {
     const t = await tower();
     const dataOf = (id: string) => world.tables.library_entries.find((e) => e.pack_entry_id === id)!.data as Record<string, unknown>;
     dataOf('fen-rules').wildEncounters = { regionalTables: { 'low-fen': 'enc-low-fen' } };

@@ -12,6 +12,7 @@ import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { campaignUnits, type SceneState, type TravelDayStart } from '../modules/expedition/play.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { Choices } from '../modules/library/options.ts';
+import { regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
 import { stepSeconds, weatherNow } from '../modules/expedition/procedure.ts';
 import type { TravelMorning } from '../modules/expedition/stepAdvance.ts';
 import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type WeatherTags } from '../modules/expedition/travel.ts';
@@ -275,7 +276,8 @@ export function dayStartWords(travel: Pick<Travel, 'name' | 'unit'>, who: string
 
 /**
  * What a step of time asks of the groups' travel (`advanceStep`): in a day-by-day mode the view at the time reached, its
- * days and words; in a mode whose turn has a distance, each group's speeds and lights (#1792), and no days.
+ * days and words; in a mode whose turn has a distance, each group's speeds and lights (#1792) and the regional tables
+ * (#2085), and no days.
  */
 export async function loadTravelMorning(...at: Parameters<typeof loadTravelView>): Promise<TravelMorning | null> {
   const view = await loadTravelView(...at);
@@ -284,7 +286,7 @@ export async function loadTravelMorning(...at: Parameters<typeof loadTravelView>
   const mode = scene.expedition && modeById(readExploration(setting.rulesSets).modes, scene.expedition.mode);
   if (mode?.pace !== 'turn') return null;
   const [travellers, lights] = await Promise.all([loadTurnTravellers(db, campaignId, setting, settings, members, marchers, viewer), loadPartyLights(db, campaignId)]);
-  return lights && { rows: new Map(), starts: () => [], words: () => '', turn: { travellers, radii: lightRadii(setting, lights, members) } };
+  return lights && { rows: new Map(), starts: () => [], words: () => '', turn: { travellers, radii: lightRadii(setting, lights, members), regionalTables: regionalTablesOfRulesSets(setting.rulesSets) } };
 }
 
 /** The radius text of each lit light, by the group that carries it. */

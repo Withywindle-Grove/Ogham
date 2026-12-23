@@ -65,6 +65,7 @@ export function DungeonMap({
   onNextTurn,
   onClose,
   onChanged,
+  regionalTables,
   makeCopy,
 }: {
   db: Db;
@@ -89,6 +90,7 @@ export function DungeonMap({
   onClose: () => void;
   /** Something changed: the page reads its place again. */
   onChanged?: () => void;
+  regionalTables?: Record<string, unknown>;
   /** How the players' copy is made (#959, sb-1): the device's canvas, unless a test gives its own. */
   makeCopy?: CopyMaker;
 }) {
@@ -163,7 +165,7 @@ export function DungeonMap({
   const now = useMemo(() => (loaded && level ? levelNow(level, loaded.levels.packDoors, loaded.doors) : null), [loaded, level]);
   const eyes = useMapEyes({ db, user, campaignId, dungeon: loaded?.levels ?? null, index, reveals, moves: loaded?.moves ?? [], keyOf, explain: blocked.explain, onChanged: changed });
   const busy = useRef(false);
-  const putDown = usePutDown({ db, user, campaignId, group, levels: loaded?.levels ?? null, index, now, moves: loaded?.moves ?? [], radii: loaded?.radii ?? new Map(), busyRef: busy, changed });
+  const putDown = usePutDown({ db, user, campaignId, group, levels: loaded?.levels ?? null, index, now, moves: loaded?.moves ?? [], radii: loaded?.radii ?? new Map(), busyRef: busy, changed, regionalTables });
 
   // The plans: the line under the finger, what this device has drawn and not read back yet, else what is stored.
   const [drawing, setDrawing] = useState<{ group: number; line: DrawnLine } | null>(null);

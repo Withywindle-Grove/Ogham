@@ -108,7 +108,7 @@ const eyeOf = async (name: string) => within(await screen.findByRole('group', { 
 describe('the region of a place made on the GM’s Scene (#2085)', () => {
   // Purpose: showing a pack's shop from the town's list makes its place, with the region its check names; a shop whose
   // check names no region's table has none.
-  it.fails('is kept on a shop made by its eye in the town’s list', async () => {
+  it('is kept on a shop made by its eye in the town’s list', async () => {
     await at('reedmouth');
     draw();
     const user = userEvent.setup();
@@ -120,7 +120,7 @@ describe('the region of a place made on the GM’s Scene (#2085)', () => {
   });
 
   // Purpose: the eye on a part of a place in town, never made before, makes the place with its region too.
-  it.fails('is kept on a place in town made by the eye on one of its parts', async () => {
+  it('is kept on a place in town made by the eye on one of its parts', async () => {
     await at('reedmouth');
     draw();
     const user = userEvent.setup();
@@ -131,7 +131,7 @@ describe('the region of a place made on the GM’s Scene (#2085)', () => {
   });
 
   // Purpose: the party put down in a room on the dungeon map makes the room's place, with its region.
-  it.fails('is kept on a room the party is put down in on the dungeon map', async () => {
+  it('is kept on a room the party is put down in on the dungeon map', async () => {
     await at('gt-ground');
     const place = world.tables.places.find((p) => p.pack_entry_id === 'gt-ground')!;
     Object.assign(place, { map_asset_id: 'asset-ground' });
