@@ -78,7 +78,8 @@ const NAME_FIELDS = ['title', 'file', 'alt', 'locationIds', 'source', 'playerVie
 
 /**
  * The name for a copy of this map made at this place now, from the campaign's places as they stand (those of the same
- * pack first) and the pack's own places: one the campaign has no row for yet has its name for players in the pack (`playerView.name`).
+ * pack first) and the places of every pack the campaign uses: one with no row yet has its name for players in its pack
+ * (`playerView.name`), and one the GM renamed is found by its pack's name for it too.
  * A map its pack gives no title comes with its id for one (packMaps.ts): no words. It is then called after the one
  * place it is the map of, or, being the map of several, plainly: one group must not read the name of another's place.
  */
@@ -89,28 +90,34 @@ export async function loadMapCopyName(db: Db, campaignId: string, placeId: strin
   if (!at) return notAllowed(); // Only the GM reads places.
   const namesOf = (p: (typeof rows)[number]): PlaceNames => ({ name: String(p.name ?? ''), playersName: String(p.players_name ?? '') });
   const packId = at.pack_id ? String(at.pack_id) : null;
-  const inPack = packId ? rows.filter((p) => p.pack_id === packId).sort((x, y) => Number(x.undone === true) - Number(y.undone === true)) : [];
   // A place taken back and made again has two rows: the one in use counts.
-  const rowOf = new Map([...inPack].reverse().map((p) => [p.pack_entry_id, p]));
-  const entries = packId && title ? rowsOf(await readEntries(db, { packIds: [packId], kinds: ['map', 'location'], fields: NAME_FIELDS })) : [];
-  if (!entries) return failed(MAP_NOT_SAVED_WORDS);
+  const inUseFirst = [...rows].sort((x, y) => Number(x.undone === true) - Number(y.undone === true));
+  const inPack = packId ? inUseFirst.filter((p) => p.pack_id === packId) : [];
+  const rowOf = new Map([...inUseFirst].reverse().map((p) => [`${p.pack_id} ${p.pack_entry_id}`, p]));
+  const used = title ? await db.from('campaign_packs').select('pack_id').eq('campaign_id', campaignId) : { data: [], error: null };
+  if (used.error) return failed(MAP_NOT_SAVED_WORDS);
+  const packIds = title ? [...new Set([...rows, ...(used.data ?? [])].flatMap((p) => (p.pack_id ? [String(p.pack_id)] : [])))] : [];
+  const read = rowsOf(await readEntries(db, { packIds, kinds: ['map', 'location'], fields: NAME_FIELDS }));
+  if (!read) return failed(MAP_NOT_SAVED_WORDS);
+  // The map, and what it is the map of, are of the place's own pack.
+  const entries = read.filter((e) => e.packId === packId);
   // A place keeps the entry id it was made with: an Update that gives the entry a new id names the old one (`replaces`).
-  const rowOfEntry = (entry: (typeof entries)[number]) => idsOfEntry(entry).map((id) => rowOf.get(id)).find((row) => row !== undefined);
+  const rowOfEntry = (entry: (typeof read)[number]) => idsOfEntry(entry).map((id) => rowOf.get(`${entry.packId} ${id}`)).find((row) => row !== undefined);
   // No title: its id stands in for one; so too with a title the pack keeps for the GM, which isn't in this read.
   const map = entryByRef(entries, 'map', title) ?? entries.find((e) => e.kind === 'map' && e.name === title && !e.data.title);
   if (map) {
     const { locationIds } = readStoredMap({ packEntryId: map.packEntryId, name: map.name, data: map.data });
     const place = locationIds.length === 1 ? entryByRef(entries, 'location', locationIds[0]) : undefined;
-    const only = place ? rowOfEntry(place) : locationIds.length === 1 ? rowOf.get(locationIds[0]!) : undefined;
+    const only = place ? rowOfEntry(place) : locationIds.length === 1 ? rowOf.get(`${packId} ${locationIds[0]!}`) : undefined;
     return ok(only ? mapCopyName('', namesOf(only)) : PLAIN_MAP_NAME);
   }
-  // The pack's title may hold the pack's name of a place the GM has renamed since: it gives way to the name as it is now.
-  const ofPack = entries.filter((e) => e.kind === 'location').map((e): PlaceNames => {
+  // The title may hold a pack's name of a place the GM has renamed since: it gives way to the name as it is now.
+  const ofPacks = [...entries, ...read.filter((e) => e.packId !== packId)].filter((e) => e.kind === 'location').map((e): PlaceNames => {
     const row = rowOfEntry(e);
     const view = (e.data.playerView ?? {}) as { name?: unknown };
     return { name: e.name, playersName: row ? nameForPlayers(namesOf(row)) : typeof view.name === 'string' ? view.name : '' };
   });
-  return ok(mapCopyName(title, namesOf(at), [...inPack.map(namesOf), ...ofPack, ...rows.filter((p) => !inPack.includes(p)).map(namesOf)]));
+  return ok(mapCopyName(title, namesOf(at), [...inPack.map(namesOf), ...ofPacks, ...rows.filter((p) => !inPack.includes(p)).map(namesOf)]));
 }
 
 /** The place's names as they stand now, for a name players may read. No row to read is a refusal: only the GM reads places. */

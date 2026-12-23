@@ -1,7 +1,7 @@
 // Add item's readers (spec pack-tab-lists-and-rules, The readers; seam A; ticket LR-2 #1023): the table of every
 // attached pack's items for a search, the packs ticked and a type, and the places an added thing can go with the one
 // chosen first (B5). Pure, no words of the screen's own: the screen (85-C1, 85-P2) holds the words. The creation shop
-// (`ShopMode`, src/app/StartingGear.tsx) does not read these.
+// (`ShopMode`, src/app/shopMode.ts) does not read these.
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { entriesInPlay } from '../library/optionGate.ts';
 import { idsOfEntry, type ResolvedEntry } from '../library/stack.ts';

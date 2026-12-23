@@ -442,6 +442,26 @@ describe('a map or a picture with no title of its own is named as players read t
     expect(added.ok && nameOf(added.value)).toBe(expected);
   });
 
+  // Purpose (#2016's last review): a place of another pack of the campaign counts by its pack's name for it too, also when
+  // the GM renamed it or it has no row yet; a pack the campaign doesn't use counts for nothing.
+  it.each([
+    ['the GM renamed', [{ name: 'Fen house', players_name: 'A ruin' }], true, 'Ways to A ruin'],
+    ['has no row yet', [], true, 'Ways to A ruin'],
+    ['is of a pack not in the campaign', [], false, 'Ways to the Sunken Mill'],
+  ])("a pack map's title naming another pack's place that %s", async (_what, rows, used, expected) => {
+    const place = { campaign_id: campaign, description: '', map_asset_id: null, version: 1, undone: false };
+    world.tables.places.push({ ...place, id: 'p-well', pack_id: 'pack-marsh', pack_entry_id: 'well', name: 'The well', players_name: '' });
+    rows.forEach((row, i) => world.tables.places.push({ ...place, id: `p-mill-${i}`, pack_id: 'pack-core', pack_entry_id: 'mill', ...row }));
+    for (const id of ['pack-marsh', 'pack-core']) world.tables.packs.push({ id, owner_user_id: gm.id, campaign_id: null, name: id, version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    if (used) world.tables.campaign_packs.push({ id: 'link-core', campaign_id: campaign, pack_id: 'pack-core', pack_name: 'pack-core', option_choices: {}, overrides: {}, priority: 1 });
+    world.tables.library_entries.push(
+      { id: 'e-map', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'ways', name: 'Ways to the Sunken Mill', data: { file: 'w.png', title: 'Ways to the Sunken Mill', alt: 'Ways', locationIds: ['well'] } },
+      { id: 'e-mill', pack_id: 'pack-core', kind: 'location', pack_entry_id: 'mill', name: 'The Sunken Mill', data: { playerView: { name: 'A ruin' } } },
+    );
+    const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'Ways to the Sunken Mill', image });
+    expect(added.ok && nameOf(added.value)).toBe(expected);
+  });
+
   // Purpose (#2016's last review): a title that the pack keeps for the GM counts as no title, so players never read it.
   it('a title the pack keeps for the GM is not the name', async () => {
     world.tables.places.push({ id: 'p-well', campaign_id: campaign, description: '', pack_id: 'pack-marsh', pack_entry_id: 'well', map_asset_id: null, version: 1, undone: false, name: 'The well', players_name: '' });

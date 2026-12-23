@@ -753,8 +753,8 @@ describe('Gear (cr-14)', () => {
     expect((tam().creation as { givenGear?: unknown[] }).givenGear).toHaveLength(2);
   });
 
-  /** From now on the pack's reads (`read`), or the saves of the character's record (`save`), wait until the function given back is called. */
-  function hold(what: 'read' | 'save'): () => void {
+  /** From now on the pack's reads (`read`), every read (`any read`), or the saves of the character's record (`save`), wait until the function given back is called. */
+  function hold(what: 'read' | 'any read' | 'save'): () => void {
     let go: () => void = () => undefined;
     const held = new Promise<void>((done) => (go = done));
     type Query = { select: (columns: string) => unknown; update: (v: Record<string, unknown>) => unknown; then: (done: never, fail: never) => unknown };
@@ -770,7 +770,7 @@ describe('Gear (cr-14)', () => {
         return update(v);
       };
       query.select = (columns) => {
-        if (what === 'read' && table === 'inventory_lines' && !writes && !!tam()) wait();
+        if ((what === 'any read' || (what === 'read' && table === 'inventory_lines')) && !writes && !!tam()) wait();
         return select(columns);
       };
       return query;
@@ -850,21 +850,212 @@ describe('Gear (cr-14)', () => {
     expect(mineNames()).toEqual(['Storm lantern']);
   });
 
+  // Purpose (#1986, its last review): a buy in the hands is checked first; that check is part of the buy, so Back waits
+  // for it too, and nothing goes into the pack unlisted after the step was left.
+  it('Back during the check of a buy In hand waits for the buy', async () => {
+    fenWorld();
+    world.tables.library_entries.push({ id: 'entry-item-eel-dart', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'eel-dart', name: 'Eel dart', data: { id: 'eel-dart', name: 'Eel dart', category: 'weapon', slot: 'hand', stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    await user.type(screen.getByLabelText('Search items'), 'dart');
+    await user.click(await screen.findByRole('button', { name: 'Buy Eel dart, 1 gp' }));
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    const go = hold('any read');
+    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await user.click(screen.getByRole('button', { name: '‹ Gear' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
+    expect(heading()).toBe('Gear');
+    go();
+    await screen.findByRole('heading', { name: 'Who they are' });
+    await next(user);
+    await screen.findByRole('heading', { name: 'Gear' });
+    await waitFor(() => expect(coin()).toBe('100 rolled, 1 gp spent: 99 gp left'));
+    expect(mineNames()).toEqual(['Eel dart']);
+  });
+
+  /** The shop's count screen of a thing for the hand that the setting warns about, with In hand picked. */
+  async function toWarnedDart(user: User) {
+    const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-${kind}-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    entry('item', 'eel-dart', 'Eel dart', { category: 'weapon', slot: 'hand', stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } });
+    entry('hook', 'warn-hand', 'warn-hand', { kind: 'warn', when: 'equip', test: 'item.slot == "hand"', message: '{item.name} is slippery.' });
+    await toGear(user);
+    await typeMoney(user, '100');
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    await user.type(screen.getByLabelText('Search items'), 'dart');
+    await user.click(await screen.findByRole('button', { name: 'Buy Eel dart, 1 gp' }));
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+  }
+
+  // Purpose (#1986, its last review): the warning of a buy In hand belongs to that buy: "Do it anyway" buys as many as
+  // were asked for when Buy was tapped, whatever the count says by then.
+  it('"Do it anyway" buys the count that was tapped', async () => {
+    fenWorld();
+    const user = openApp();
+    await toWarnedDart(user);
+    const go = hold('any read');
+    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await user.click(screen.getByRole('button', { name: 'One more' }));
+    go();
+    await user.click(within(await screen.findByRole('dialog', { name: 'Put on Eel dart?' })).getByRole('button', { name: 'Do it anyway' }));
+    await waitFor(() => expect(tam().creation).toMatchObject({ spentBase: 10, bought: [{ label: 'Eel dart' }] }));
+    expect(world.tables.inventory_lines.filter((l) => l.actor_id === tam().id).map((l) => [l.name, l.qty, l.equipped])).toEqual([['Eel dart', 1, true]]);
+  });
+
+  // Purpose (#1986, its last review): a warning that comes after another thing's card was opened never shows on that
+  // card, where its "Do it anyway" gave the first thing at the second one's price.
+  it("a warning never lands on another thing's card", async () => {
+    fenWorld();
+    const user = openApp();
+    await toWarnedDart(user);
+    const go = hold('any read');
+    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await user.click(screen.getByRole('button', { name: '‹ Back to the list' }));
+    await user.clear(screen.getByLabelText('Search items'));
+    await user.type(screen.getByLabelText('Search items'), 'rations');
+    await user.click(await screen.findByRole('button', { name: 'Buy Dry rations, 1 gp' }));
+    expect(screen.getByRole('button', { name: 'Buy 1' })).toBeTruthy();
+    go();
+    await new Promise((done) => setTimeout(done, 100));
+    expect(screen.queryByRole('dialog', { name: 'Put on Eel dart?' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await waitFor(() => expect(mineNames()).toEqual(['Dry rations']));
+  });
+
+  // Purpose (#1986, its last review): the coins a trait pick adds count for a kit as they do in the sum on the step.
+  it('a kit that the coin of a trait pick covers is taken', async () => {
+    fenWorld();
+    let user = openApp();
+    await toGear(user);
+    await typeMoney(user, '20');
+    await next(user);
+    await screen.findAllByRole('button', { name: 'Send to the GM' });
+    Object.assign(tam().creation as object, { traitMoney: { 'fen-backgrounds': 5 } });
+    cleanup();
+    user = openApp();
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await user.click((await screen.findAllByRole('button', { name: /Tam/ }))[0]!);
+    await user.click(await screen.findByRole('button', { name: 'Change Gear' }));
+    await screen.findByText('Your picks add 5 gp.');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(coin()).toBe('20 rolled, 22 gp spent: 3 gp left'));
+  });
+
+  // Purpose (#1986, its last review): once the coin left has gone down the first buy looks done, so a tap on Buy after it is
+  // never dropped, though the save is still on its way: the same thing once more, and another thing, wait their turn.
+  it('a tap on Buy after the first shows as bought waits its turn and is bought', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    await user.click(screen.getByRole('button', { name: /Adventuring gear/ }));
+    const go = hold('save');
+    await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
+    await waitFor(() => expect(shopLeft()).toBe('92 gp to spend'));
+    // Two more taps on the lantern: the first waits, the second is the same buy tapped twice.
+    await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
+    await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
+    await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
+    await user.click(await screen.findByRole('button', { name: 'Buy 1' }));
+    go();
+    const labels = () => (tam().creation as { bought?: { label: string }[] }).bought?.map((p) => p.label);
+    await waitFor(() => expect(labels()).toEqual(['Storm lantern', 'Storm lantern', 'Dry rations']));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(labels()).toHaveLength(3);
+    expect(shopLeft()).toBe('83 gp to spend');
+  });
+
+  // Purpose (#1986, its last review): while a buy waits or is saved, a second tap on the same Buy buys nothing, so a slow
+  // line never sells a thing twice or past the coin left.
+  it.each([
+    ['the list', 'Storm lantern', '8 gp', null, 'Storm lantern'],
+    ['the count screen', 'Dry rations', '1 gp', 'Buy 10', 'Dry rations ×10'],
+  ])('a second tap on Buy in %s while the first is saved buys nothing', async (_where, thing, price, buy, name) => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    // The kit is still being saved, so the first tap waits its turn.
+    const go = hold('save');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(mineNames()).toHaveLength(5));
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    await user.click(await screen.findByRole('button', { name: /Adventuring gear/ }));
+    await user.click(screen.getByRole('button', { name: `Buy ${thing}, ${price}` }));
+    if (buy) for (let n = 1; n < 10; n++) await user.click(await screen.findByRole('button', { name: 'One more' }));
+    const tap = () => user.click(screen.getByRole('button', { name: buy ? /^Buy 10$|^Buying/ : `Buy ${thing}, ${price}` }));
+    if (buy) await tap();
+    await tap();
+    go();
+    const labels = () => (tam().creation as { bought?: { label: string }[] }).bought?.map((p) => p.label);
+    await waitFor(() => expect(labels()).toEqual(["Warden's kit", name]));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(labels()).toEqual(["Warden's kit", name]);
+  });
+
+  /** A kit of five things whose put-back, begun by `tap`, stops with two of them out; from then on nothing is saved. */
+  async function stopHalfWay(tap: () => Promise<void>) {
+    let out = 0;
+    let dead = false;
+    failWrites((write) => dead || (write === 'out' && ++out > 2 && (dead = true)));
+    await tap();
+    expect((await screen.findAllByText('The connection dropped.')).length).toBeGreaterThan(0);
+  }
+
   // Purpose (#1986, its last review): a put-back that stopped with some of the kit out is finished before the step is
-  // left, so no one pays for a kit that is only partly there.
-  it('a put-back that stopped half way is finished by Next', async () => {
+  // left, so no one pays for a kit that is only partly there; also after one more try that failed, and after another
+  // purchase was put back meanwhile.
+  it.each(['at once', 'after a try that failed', 'after another purchase was put back'])('a put-back that stopped half way is finished by Next, %s', async (when) => {
     fenWorld();
     const user = openApp();
     await toGear(user);
     await typeMoney(user, '100');
     await pick(user, "Warden's kit");
     await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
-    let out = 0;
-    failWrites((write) => write === 'out' && ++out > 2);
-    await user.click(screen.getByRole('button', { name: 'Undo last' }));
-    expect(await screen.findByText('The connection dropped.')).toBeTruthy();
-    expect(mineNames()).toHaveLength(3);
+    const another = when === 'after another purchase was put back';
+    if (another) {
+      await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+      await user.click(screen.getByRole('button', { name: /Adventuring gear/ }));
+      await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
+      await waitFor(() => expect(shopLeft()).toBe('70 gp to spend'));
+      await user.click(screen.getByRole('button', { name: 'Done shopping' }));
+    }
+    await stopHalfWay(() =>(another ? pick(user, "Warden's kit") : user.click(screen.getByRole('button', { name: 'Undo last' }))));
+    await waitFor(() => expect(mineNames()).toHaveLength(another ? 4 : 3));
+    if (when === 'after a try that failed') {
+      await next(user);
+      await new Promise((done) => setTimeout(done, 50));
+      expect(heading()).toBe('Gear');
+    }
     vi.mocked(world.db.from).mockRestore();
+    if (another) {
+      // The first tap closes the open toast.
+      await tapUntil(() => user.click(screen.getByRole('button', { name: 'Undo last' })), () => mineNames().length === 3);
+      expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left');
+    }
+    await tapUntil(() => next(user), () => screen.queryAllByRole('button', { name: 'Send to the GM' }).length > 0);
+    expect(mineNames()).toEqual([]);
+    expect(tam().creation).toMatchObject({ spentBase: 0, bought: [] });
+  });
+
+  // Purpose (#1986, its last review): Back holds no one on the step, so its second tap leaves with that put-back not
+  // finished; the step opened again still finishes it.
+  it('a put-back that stopped half way before Back left is finished when the step is left again', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
+    await stopHalfWay(() => user.click(screen.getByRole('button', { name: 'Undo last' })));
+    await waitFor(() => expect(mineNames()).toHaveLength(3));
+    await tapUntil(() => user.click(screen.getByRole('button', { name: 'Back to the step before' })), () => heading() === 'Who they are');
+    vi.mocked(world.db.from).mockRestore();
+    await next(user);
+    await screen.findByRole('heading', { name: 'Gear' });
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
     await tapUntil(() => next(user), () => screen.queryAllByRole('button', { name: 'Send to the GM' }).length > 0);
     expect(mineNames()).toEqual([]);
     expect(tam().creation).toMatchObject({ spentBase: 0, bought: [] });

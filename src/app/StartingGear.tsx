@@ -79,6 +79,7 @@ import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { AddItem } from './AddItem.tsx';
 import { bundleOf, copyOf, oneOffCopy, forSale } from './itemCopy.ts';
+import { gearUnfinished } from './gearUnfinished.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
@@ -445,15 +446,15 @@ export function StartingGear({
   // All of a kit, of the given gear or of a picked row goes in, or none of it (#1986): what an add put in before the one
   // that failed comes back out. What could not come back out either (the connection is gone) waits here, and comes out
   // before the next thing goes in, so trying again never gives it twice.
-  const leftIn = useRef<Purchase['lines']>([]);
+  const unfinished = useRef(gearUnfinished(db, user.id, character.campaignId, character.id));
   const takenBack = useRef(new Set<string>());
   async function takeBack(lines: Purchase['lines'] = []): Promise<boolean> {
-    leftIn.current = [...leftIn.current, ...lines];
+    unfinished.current.leftIn = [...unfinished.current.leftIn, ...lines];
     let inventory: Awaited<ReturnType<typeof loadInventory>> = null;
     const changed = new Set<string>();
     // The last in first (what is in the backpack before the backpack), and one at a time: one that is out is never
     // taken a second time from a stack it had joined.
-    for (let last = leftIn.current.at(-1); last; last = leftIn.current.at(-1)) {
+    for (let last = unfinished.current.leftIn.at(-1); last; last = unfinished.current.leftIn.at(-1)) {
       const { id: lineId, qty } = last;
       const lineNow = () => inventory?.lines.find((l) => l.id === lineId);
       if (!inventory || changed.has(lineId)) {
@@ -483,7 +484,7 @@ export function StartingGear({
         if (isContainer(now)) inventory = null;
       }
       if (!now || qty >= now.qty) takenBack.current.add(lineId);
-      leftIn.current = leftIn.current.slice(0, -1);
+      unfinished.current.leftIn = unfinished.current.leftIn.slice(0, -1);
     }
     return true;
   }
@@ -549,14 +550,19 @@ export function StartingGear({
 
   // Puts a purchase back: its full price refunded and the record saved without it first, then its things out of the pack
   // (only as many as it added), as a given pick's (#1986): a save that doesn't go changes nothing, and with a thing that
-  // can't come out the purchase is listed and paid again, so the next try finishes it. With `one` (caf-1), only one of a
+  // can't come out the purchase is listed and paid again, so the next try finishes it: it stays in
+  // `halfOut` until it is wholly out, whatever fails or is put back meanwhile. With `one` (caf-1), only one of a
   // purchase of several: its share of the lines and the price, the entry kept with what is left.
-  const halfOut = useRef<Purchase | null>(null);
   async function remove(asked: Purchase, one = false): Promise<boolean> {
     const was = live.current;
     // The entry as it is now: one may have been put back since the toast's Undo was drawn.
-    const purchase = was.bought.includes(asked) ? asked : was.bought.findLast((p) => p.lines[0]?.id === asked.lines[0]?.id);
-    if (!purchase) return true;
+    const isIt = (p: Purchase) => p.lines[0]?.id === asked.lines[0]?.id;
+    const purchase = was.bought.includes(asked) ? asked : was.bought.findLast(isIt);
+    const others = unfinished.current.halfOut.filter((p) => !isIt(p));
+    if (!purchase) {
+      unfinished.current.halfOut = others;
+      return true;
+    }
     const part = one ? takeOneOut(purchase) : { refund: purchase.price, lines: purchase.lines, left: null };
     const keep = (now: Partial<typeof was>) => {
       live.current = { ...live.current, ...now };
@@ -566,16 +572,18 @@ export function StartingGear({
     };
     // Only this one entry leaves the record, or what is left of it stays (caf-1).
     keep({ spent: Math.max(0, was.spent - part.refund), bought: withoutEntry(was.bought, purchase, part.left) });
-    const before = leftIn.current;
+    const before = unfinished.current.leftIn;
     const saved = await save(live.current.spent, live.current.bought);
     if (saved) await takeBack(part.lines);
     setPackVersion((v) => v + 1);
-    halfOut.current = null;
     // What waited there before is not this purchase's.
-    const stillIn = leftIn.current.length - before.length;
-    if (saved && stillIn <= 0) return true;
-    if (saved && stillIn < part.lines.length) halfOut.current = purchase;
-    leftIn.current = before;
+    const stillIn = unfinished.current.leftIn.length - before.length;
+    if (saved && stillIn <= 0) {
+      unfinished.current.halfOut = others;
+      return true;
+    }
+    if (saved && stillIn < part.lines.length) unfinished.current.halfOut = [...others, purchase];
+    unfinished.current.leftIn = before;
     keep({ spent: was.spent, bought: was.bought, record: was.record });
     // Said already. Not saved now either, the next save of the step writes it.
     if (saved) await save(was.spent, was.bought);
@@ -583,7 +591,11 @@ export function StartingGear({
   }
 
   /** Before the step is left: a put-back that stopped with some of its things out is finished, and what a failed try left comes out. */
-  const allOut = async () => (!halfOut.current || (await remove(halfOut.current))) && (await takeBack());
+  async function allOut(): Promise<boolean> {
+    // Approved since: what is listed is the character's, and changes go through the Pack.
+    if (refunds) for (const purchase of [...unfinished.current.halfOut]) if (!(await remove(purchase))) return false;
+    return takeBack();
+  }
 
   // Busy as a ref too: an Undo's closure would read a stale `busy` while Next is still saving (#786's review).
   const working = useRef(false);
@@ -601,12 +613,21 @@ export function StartingGear({
     return done.then(() => undefined);
   }
   async function run(work: () => Promise<unknown>) {
-    if (!busy && !working.current) await start(work);
+    if (busy || working.current) return;
+    backTried.current = false;
+    await start(work);
   }
   // Back and a toast's Undo are never dropped (#1986): tapped while something is still saved they wait for its end, and
   // Next or Decide later then doesn't go on. `wentOn`: one of them had already.
   const waiting = useRef(0);
+  // Back was tapped, and what is half done couldn't be finished: the next tap leaves, if nothing else was tried since.
+  const backTried = useRef(false);
   const wentOn = useRef(false);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
   /** As `run`, after what is being saved; false, with nothing done, when the step was left meanwhile. */
   async function runAfter(work: () => Promise<unknown>): Promise<boolean> {
     if (!working.current) wentOn.current = false;
@@ -615,7 +636,7 @@ export function StartingGear({
     for (const go of packWaits.current.splice(0)) go();
     while (working.current) await ended.current;
     waiting.current -= 1;
-    if (wentOn.current) return false;
+    if (wentOn.current || gone.current) return false;
     await start(work);
     return true;
   }
@@ -794,7 +815,7 @@ export function StartingGear({
   /** A kit taken with its rolled rows: its price checked against what's left first (answered, never greyed). */
   async function takeKit(kit: ResolvedEntry, picks: number[][]) {
     const price = kitPrice(kit.data, coins, unit) ?? 0;
-    const short = shortOf(price, (moneyNow ?? 0) * unit.valueInBase - live.current.spent, moneyNow !== null, show);
+    const short = shortOf(price, left + spent - live.current.spent, moneyNow !== null, show);
     if (short) return refuse(short, tapped.current);
     const pieces = placed(entriesOf(kitTaken(kit.data, picks, ctx)));
     const carried = cantUse(pieces);
@@ -1050,7 +1071,6 @@ export function StartingGear({
     });
   }
 
-  const backTried = useRef(false);
   /**
    * Back: what is still being saved ends first, and what a failed try left in the pack comes out, as at Next; with
    * neither, at once. When it can't come out the problem line says why, and the next tap leaves all the same: no one is
@@ -1063,7 +1083,7 @@ export function StartingGear({
       wentOn.current = true;
       onBack({ ...live.current.record, moneyTouched: !live.current.isUsual });
     };
-    if (!working.current && leftIn.current.length === 0 && !halfOut.current) return leave();
+    if (!working.current && unfinished.current.leftIn.length === 0 && unfinished.current.halfOut.length === 0) return leave();
     backWaits.current = true;
     const goBack = async () => {
       backWaits.current = false;
@@ -1129,7 +1149,8 @@ export function StartingGear({
               const price = priced(entry);
               return price === null ? null : show(price);
             },
-            short: (entry, qty) => shortOf((priced(entry) ?? 0) * qty, left, moneyNow !== null, show),
+            // By what is spent now: a buy that waited its turn was tapped before the one ahead of it was paid.
+            short: (entry, qty) => shortOf((priced(entry) ?? 0) * qty, left + spent - live.current.spent, moneyNow !== null, show),
             cost: (entry, qty) => show((priced(entry) ?? 0) * qty),
             note: (entry) => {
               // A thing the class may not use is listed and says so, and Buy still works (cr-14): "A Reed Witch can't use
