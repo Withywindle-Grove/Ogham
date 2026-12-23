@@ -3,9 +3,13 @@
 // database can keep a hidden way's door from players until the way is shown (way.reveal).
 //   * A way's door is the nearest within half a square of its point (`doorOfRoute`).
 //   * A hidden way whose point misses every door hides each door that touches its square.
-//   * A hidden door or secret way with no point hides each door that no plain way names: the app can't tell which is its
-//     own, so it says nothing of them.
-//   * A hidden way from a place the pack doesn't have may be on any level: it counts on each.
+//   * A way is on the level it starts on, a hidden one on the level it ends on too (#1961). Its point is written on the
+//     level it starts on: it is read on the other only when the way starts on no level (the moor, outside the front door).
+//   * A hidden door-way (a door, a secret way, or any way with a door point, as a hidden stair behind a secret door) with
+//     no point here hides each door that no plain way names: the app can't tell which is its own (`guess`), so players are
+//     told of none of them. The GM's own marker is not stopped there (`walledDoors`).
+//   * A hidden way from or to a place the pack doesn't have may be on any level, and so may its point: it counts on each,
+//     with no point.
 // Pure. Every example is invented.
 import type { GridDoor } from './dungeonMaps.ts';
 import { levelOf, type LevelPlace } from './levelFile.ts';
@@ -19,6 +23,8 @@ export interface DoorTie {
   route: string;
   /** The pack hides the way, found since or not. */
   hidden: boolean;
+  /** The way gives no point on this level, so this door may not be its own: the device's alone, never sent. */
+  guess?: true;
 }
 
 /** A pack's route as read: whole, `keptAsHidden`, its ends as they are now. */
@@ -47,11 +53,19 @@ function lost(id: string, byId: ReadonlyMap<string, LevelPlace>): boolean {
 /** The ties of a level's doors, in the order of the doors; a door has one for each way that names it. */
 export function doorTies(doors: readonly GridDoor[], levelId: string, places: ReadonlyMap<string, LevelPlace>, routes: readonly PackWay[]): DoorTie[] {
   const middles = doors.map((d) => ({ at: doorMiddle(d) }));
+  /** Whether a way is, or may be, on this level (null: it is not), and whether its point is on this level. */
+  const reads = (data: Record<string, unknown>, hidden: boolean): { point: boolean } | null => {
+    const [from, to] = [data.from, data.to].map((id) => (typeof id === 'string' ? id : '')) as [string, string];
+    const start = levelOf(from, places);
+    if (start === levelId) return { point: true };
+    if (start === null && (!from || lost(from, places))) return hidden ? { point: false } : null;
+    if (levelOf(to, places) === levelId) return hidden || start === null ? { point: start === null } : null;
+    return hidden && lost(to, places) ? { point: false } : null;
+  };
   const here = routes.flatMap(({ packEntryId: route, data }) => {
-    const from = typeof data.from === 'string' ? data.from : '';
     const hidden = isHiddenWay(data);
-    const on = levelOf(from, places) === levelId || (hidden && (!from || lost(from, places)));
-    return on ? [{ route, hidden, isDoor: data.type === 'door' || data.type === 'secret', point: readDoorPoint(data.door) }] : [];
+    const on = reads(data, hidden);
+    return on ? [{ route, hidden, isDoor: data.type === 'door' || data.type === 'secret' || data.door != null, point: on.point ? readDoorPoint(data.door) : null }] : [];
   });
   const plain = new Set<number>();
   const ties = here.flatMap(({ route, hidden, point }): DoorTie[] => {
@@ -67,7 +81,7 @@ export function doorTies(doors: readonly GridDoor[], levelId: string, places: Re
     return doors.flatMap((d, i) => (d.squares.some(holds) ? [{ door: i, route, hidden }] : []));
   });
   for (const { route, hidden, isDoor, point } of here)
-    if (hidden && isDoor && !point) doors.forEach((_, door) => plain.has(door) || ties.push({ door, route, hidden }));
+    if (hidden && isDoor && !point) doors.forEach((_, door) => plain.has(door) || ties.push({ door, route, hidden, guess: true }));
   return ties.sort((a, b) => a.door - b.door);
 }
 
@@ -83,6 +97,16 @@ export function unfoundDoors(doors: readonly GridDoor[], ties: readonly DoorTie[
       return ways.some((t) => !shown.has(t.route)) || (door.secret && ways.length === 0) ? [i] : [];
     }),
   );
+}
+
+/**
+ * The doors that stop the GM's own marker, and that its map marks as secret, by number: those of `unfoundDoors` that a
+ * hidden way not shown names by its point, or that the file marks secret. One held from players only because the app
+ * can't tell which door is a hidden way's own is an ordinary door to the GM (#1961): else one such way shut the party in.
+ */
+export function walledDoors(doors: readonly GridDoor[], ties: readonly DoorTie[], shown: ReadonlySet<string>): Set<number> {
+  const known = new Set(ties.filter((t) => t.hidden && !t.guess && !shown.has(t.route)).map((t) => t.door));
+  return new Set([...unfoundDoors(doors, ties, shown)].filter((i) => known.has(i) || doors[i]!.secret));
 }
 
 /**

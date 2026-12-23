@@ -61,6 +61,16 @@ export function hitButtonWords(names: readonly string[], { done, condition, dama
   return `${hitPeopleWords(names)} ${one ? 'is' : 'are'} hit`;
 }
 
+/**
+ * What the GM must take off by hand at a rest, for the toast; null with nothing. A length until a rest that is secret is
+ * put on with no end (#1274), and an animal has no rest of its own.
+ */
+export function restWarning(condition: string, ends: boolean, people: readonly { name: string; kind: string }[]): string | null {
+  if (!ends) return `${condition} won’t end at a rest by itself. Take it off then.`;
+  const animals = people.filter((p) => p.kind === 'animal').map((p) => p.name);
+  return animals.length === 0 ? null : `${condition} won’t end on ${hitPeopleWords(animals)} at a rest. Take it off then.`;
+}
+
 /** The toast's words once it is done: the button's, in the past ("Logged Ash", "Ash got Soaked", "Ash is in the water"). */
 export function hitToastWords(names: readonly string[], effect: HitEffect): string {
   if (effect.condition === null && !effect.damage) return `Logged ${hitPeopleWords(names)}.`;

@@ -19,7 +19,7 @@ const door = (x: number, y: number, secret: boolean): GridDoor => ({ ...upright(
 function level(id: string, doors: GridDoor[], found: readonly number[] = []): BigMapLevel {
   const unfound = new Set(doors.flatMap((d, i) => (d.secret && !found.includes(i) ? [i] : [])));
   const walls = [3, 6].flatMap((x) => [0, 1].map((y) => upright(x, y))).filter((w) => !doors.some((d) => d.line[0]![0] === w.line[0]![0] && d.line[0]![1] === w.line[0]![1]));
-  return { entryId: id, name: id, placeId: `p-${id}`, grid: { id: `grid-${id}`, placeId: `p-${id}`, assetId: `asset-${id}`, width: 9, height: 2, feet: 5, pixels: 100, walls, doors, viewAssetId: null }, rooms: [], ties: [], unfound };
+  return { entryId: id, name: id, placeId: `p-${id}`, grid: { id: `grid-${id}`, placeId: `p-${id}`, assetId: `asset-${id}`, width: 9, height: 2, feet: 5, pixels: 100, walls, doors, viewAssetId: null }, rooms: [], ties: [], unfound, walled: unfound };
 }
 const PLAIN_THEN_SECRET = [door(3, 0, false), door(6, 0, true)];
 const part = (n: number): Square[] => [0, 1].flatMap((y) => [0, 1, 2].map((x): Square => [n * 3 + x, y]));
@@ -125,6 +125,13 @@ describe('the open squares of a level (#1785)', () => {
     const open = (found: readonly number[]) => openSquares({ levels: [level('ground', doors, found)], links: [link(null, end(0, 0))] }, 0, []);
     expect(sorted(open([]))).toEqual(sorted(part(0)));
     expect(sorted(open([0]))).toEqual(sorted([...part(0), ...part(1)]));
+  });
+
+  it('stops at a door the app can’t tell from a hidden one, though the GM’s own marker goes through', () => {
+    // Purpose (hard rule 5; #1961): players are sent these squares. The third part may be the secret room, so it stays out
+    // while the door is kept from players, whether or not it stops the GM's marker (`walled`).
+    const ground: BigMapLevel = { ...level('ground', PLAIN_THEN_SECRET), walled: new Set() };
+    expect(sorted(openSquares({ levels: [ground], links: [link(null, end(0, 0))] }, 0, []))).toEqual(sorted([...part(0), ...part(1)]));
   });
 
   it('gives the squares a party can reach also when nothing secret is left to find in the dungeon', () => {

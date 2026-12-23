@@ -13,7 +13,7 @@ import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { readArea } from './areas.ts';
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
-import { doorTies, hiddenWays, unfoundDoors, type DoorTie } from './doorTies.ts';
+import { doorTies, hiddenWays, unfoundDoors, walledDoors, type DoorTie } from './doorTies.ts';
 import { inLevelOrder, levelOf } from './levelFile.ts';
 import { readRoute, type RouteLock } from '../library/routes.ts';
 import { levelFinder, levelLinks, type DungeonPlace, type LevelLink } from './levelLinks.ts';
@@ -59,6 +59,9 @@ export interface BigMapLevel {
   ties: DoorTie[];
   /** The grid's doors that players may not know of yet, by number (`unfoundDoors`). */
   unfound: ReadonlySet<number>;
+  /** Those of them that stop the GM's own marker and show as secret on the GM's map (`walledDoors`). What players are
+   *  sent, and "the whole level", go by `unfound`. */
+  walled: ReadonlySet<number>;
 }
 
 /** A way between two levels (07 `fromSquare`, `toSquare`; DM2, DM7): a square on each level's map, by the levels' indexes. */
@@ -169,8 +172,9 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     const onLevel = places.filter((q) => q.id !== p.id && levelOf(q.id, byId) === p.id);
     const rooms = (map?.rooms ?? []).map((room) => ({ ...room, entryId: onLevel.find((q) => q.key === room.key)?.id ?? null }));
     const grid = placeId ? (gridOf.get(placeId) ?? null) : null;
-    const ties = doorTies(grid?.doors ?? [], p.id, byId, routes);
-    return { entryId: p.id, name: p.name, placeId, grid, rooms, ties, unfound: unfoundDoors(grid?.doors ?? [], ties, reveals) };
+    const doors = grid?.doors ?? [];
+    const ties = doorTies(doors, p.id, byId, routes);
+    return { entryId: p.id, name: p.name, placeId, grid, rooms, ties, unfound: unfoundDoors(doors, ties, reveals), walled: walledDoors(doors, ties, reveals) };
   });
   const area = level.parentId ? byId.get(level.parentId) : undefined;
   const indexOf = new Map(siblings.map((p, i) => [p.id, i]));

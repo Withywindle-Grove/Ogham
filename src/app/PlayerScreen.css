@@ -238,7 +238,14 @@
 }
 
 .char-statuses--head .status-ring-row {
-  gap: var(--space-2);
+  gap: var(--space-4);
+}
+
+/* A phone (97-H60): closer, so three rings and the + stand on one line. */
+@media (max-width: 699px) {
+  .char-statuses--head .status-ring-row {
+    gap: var(--space-2);
+  }
 }
 
 .player__later {

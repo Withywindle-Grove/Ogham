@@ -1451,7 +1451,7 @@
 
 .add-item__search-row--stuck {
   position: sticky;
-  top: calc(var(--add-item-head, 0px) - var(--pad));
+  top: calc(var(--add-item-head, 0px) - var(--dialog-pad));
   z-index: 1;
   padding-block: var(--space-1);
   background: var(--dialog-ground);

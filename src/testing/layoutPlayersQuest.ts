@@ -2,7 +2,7 @@
 // 97-Q7), on the P1-like character's own campaign with its notices (layoutPlayersNotices.ts puts the party's call there):
 //   &quest=1     what the pictures hold: a second open call, for the character; two archived and one the GM ended; and
 //                fourteen rumours, two at the newest place, nine at the next, one at each of three others, one of them a
-//                place the player may not know;
+//                place the party was at and was shown nothing of;
 //   &quest=many  the same, with a call, a name, a giver and a place as long as they come;
 //   &quest=unread the same as 1, the ends' read failing.
 // The rows are the ones the commands leave, put there at once. Every name and word is invented (hard rule 2).
@@ -25,7 +25,12 @@ export function addPlayersQuest(world: FakeWorld, { gm, player, campaign, charac
   let count = 0;
   const place = (id: string, called: string, known = true) => {
     tables.places.push({ ...structuredClone(tables.places[0] ?? {}), id, campaign_id: campaign, name: called, players_name: '', pack_id: null, pack_entry_id: null, pack_parent_id: null, undone: false });
-    if (known) tables.place_row_shows.push({ id: `show-${id}`, campaign_id: campaign, place_id: id, group_number: 1, row_id: 'known', book_order: 1, shown: true, undone: false, replaced: false, created_at: new Date(newest).toISOString() });
+    // The party was there and moved on; a place it was shown has its one piece shown, as the notices' own place has.
+    tables.group_places.push({ ...structuredClone(tables.group_places[0] ?? {}), id: `visit-${id}`, campaign_id: campaign, group_number: 1, place_id: id, moved_on: true, undone: false, created_at: new Date(newest - 86_400_000).toISOString() });
+    if (known) {
+      tables.place_pieces.push({ ...structuredClone(tables.place_pieces[0] ?? {}), id: `piece-${id}`, campaign_id: campaign, place_id: id });
+      tables.piece_shows.push({ ...structuredClone(tables.piece_shows[0] ?? {}), id: `show-${id}`, campaign_id: campaign, group_place_id: `visit-${id}`, piece_id: `piece-${id}` });
+    }
     return id;
   };
   const send = (kind: 'hook' | 'rumour', body: string, { own = false, at, day = 1, pays = '', giver }: { own?: boolean; at?: string; day?: number; pays?: string; giver?: [name: string, role: string] }) => {

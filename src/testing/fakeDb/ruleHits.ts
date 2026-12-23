@@ -1,11 +1,11 @@
-// The stand-in's copy of a rule's hit and the harm it does (M14 of the Scene build, #1911; …_m14_1911_rule_hits.sql). Held
-// to the database by src/testing/scenarios/ruleHits.scenario.ts.
+// The stand-in's copy of a rule's hit and the harm it does (M14 of the Scene build, #1911; …_m14_1911_rule_hits.sql,
+// and #1954's …_m14_1954_until_rest.sql). Held to the database by src/testing/scenarios/ruleHits.scenario.ts.
 // The copies, checked by the function-lineage check:
-// mirrors: private.harm_part_ok from 20261223233000_m14_1911_rule_hits.sql
-// mirrors: private.harm_people from 20261223233000_m14_1911_rule_hits.sql
-// mirrors: private.condition_to_put_on from 20261223233000_m14_1911_rule_hits.sql
+// mirrors: private.harm_part_ok from 20261226010112_m14_1954_until_rest.sql
+// mirrors: private.harm_people from 20261226010112_m14_1954_until_rest.sql
+// mirrors: private.condition_to_put_on from 20261226010112_m14_1954_until_rest.sql
 // mirrors: private.keep_rule_hit from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
-// mirrors: public.hit_by_rule from 20261223233000_m14_1911_rule_hits.sql
+// mirrors: public.hit_by_rule from 20261226010112_m14_1954_until_rest.sql
 import { bonusHpNow, shownHp, splitHpChange, type BonusHpColumns } from '../../modules/characters/hp.ts';
 
 type Row = Record<string, unknown>;
@@ -50,23 +50,26 @@ const whole = (value: unknown, least: number, most: number): value is number => 
 const words = (value: unknown, most: number) => typeof value === 'string' && value.length <= most;
 const maybe = (value: unknown, is: (v: unknown) => boolean) => value === undefined || value === null || is(value);
 const flag = (value: unknown) => value === undefined || typeof value === 'boolean';
+/** Until a rest, or not; never beside a timer (#1954). */
+const untilRestOk = ({ untilRest, seconds }: Row) => flag(untilRest) && !(untilRest === true && typeof seconds === 'number');
 const trimmed = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
 
 const statusOk = (s: unknown): boolean =>
-  isRow(s) && only(s, ['name', 'conditionId', 'icon', 'stacks', 'levels', 'seconds', 'unit', 'secret', 'note']) && typeof s.name === 'string' &&
+  isRow(s) && only(s, ['name', 'conditionId', 'icon', 'stacks', 'levels', 'seconds', 'unit', 'secret', 'note', 'untilRest']) && typeof s.name === 'string' &&
   maybe(s.conditionId, (v) => words(v, 200)) && maybe(s.icon, (v) => words(v, 40)) && flag(s.stacks) && maybe(s.levels, Array.isArray) &&
-  maybe(s.seconds, (v) => whole(v, 1, 9999999999)) && maybe(s.unit, (v) => words(v, 40)) && flag(s.secret) && maybe(s.note, (v) => words(v, 2000));
+  maybe(s.seconds, (v) => whole(v, 1, 9999999999)) && maybe(s.unit, (v) => words(v, 40)) && flag(s.secret) && maybe(s.note, (v) => words(v, 2000)) && untilRestOk(s);
 
 // The stand-in's ids are no uuids, so only that there is one.
 const partOk = (part: unknown): part is Row =>
   isRow(part) && only(part, ['actor', 'damage', 'statuses']) && typeof part.actor === 'string' && part.actor !== '' && whole(part.damage, 0, 9999) &&
   (!('statuses' in part) || (Array.isArray(part.statuses) && part.statuses.length <= 20 && part.statuses.every(statusOk)));
 
-export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>): Record<string, (args: Row, tag: Tag) => Result> {
-  const denied: Result = { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
-  const plain = (message: string): Result => ({ data: null, error: { message, code: 'P0001' } });
-  const unread = plain("That harm can't be read.");
+const denied: Result = { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+const plain = (message: string): Result => ({ data: null, error: { message, code: 'P0001' } });
+const unread = plain("That harm can't be read.");
 
+/** The two built steps a rule's hit and a sprung trap (./traps.ts, #1796) both call. */
+export function harmSteps<Tag>(tables: Pick<RuleHitTables, 'actors' | 'character_statuses'>, parts: Pick<RuleHitParts<Tag>, 'named' | 'clock' | 'change' | 'addStatus' | 'condition'>) {
   /** private.harm_people: hit points off, then statuses on. Its caller runs it inside `allOrNothing`. */
   const harmPeople = (campaign: unknown, people: unknown, tag: Tag): Result => {
     if (!Array.isArray(people)) return unread;
@@ -100,7 +103,7 @@ export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>
         const put = parts.addStatus(
           {
             campaign, actors: [body.id], status_name: status.name, condition_id: status.conditionId ?? null, icon: status.icon ?? null, stacking: status.stacks === true, levels: status.levels ?? null,
-            timer_seconds: status.seconds ?? null, timer_unit: status.unit ?? null, secret: status.secret === true, note: status.note ?? null, source: named ? 'condition' : 'typed',
+            timer_seconds: status.seconds ?? null, timer_unit: status.unit ?? null, secret: status.secret === true, note: status.note ?? null, source: named ? 'condition' : 'typed', until_rest: status.untilRest === true,
           },
           harmed,
         );
@@ -117,7 +120,7 @@ export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>
 
   /** private.condition_to_put_on: a status part from one of the campaign's conditions, every word the setting's own. */
   const toPutOn = (campaign: unknown, condition: unknown): Row | Result => {
-    if (!isRow(condition) || !only(condition, ['id', 'seconds', 'unit', 'hidden']) || !words(condition.id, 200) || !maybe(condition.seconds, (v) => whole(v, 1, 9999999999)) || !maybe(condition.unit, (v) => words(v, 40)) || !flag(condition.hidden)) {
+    if (!isRow(condition) || !only(condition, ['id', 'seconds', 'unit', 'hidden', 'untilRest']) || !words(condition.id, 200) || !maybe(condition.seconds, (v) => whole(v, 1, 9999999999)) || !maybe(condition.unit, (v) => words(v, 40)) || !flag(condition.hidden) || !untilRestOk(condition)) {
       return plain("That condition can't be read.");
     }
     const asked = String(condition.id).trim();
@@ -133,8 +136,16 @@ export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>
       name: trimmed(open.name).slice(0, 80), conditionId: trimmed(open.id) || asked, stacks: open.stacks === true, secret: condition.hidden === true,
       ...(icon ? { icon } : {}), ...(levels ? { levels } : {}), ...(note ? { note: note.slice(0, 2000) } : {}),
       ...(typeof condition.seconds === 'number' ? { seconds: condition.seconds } : {}), ...(typeof condition.unit === 'string' ? { unit: condition.unit } : {}),
+      // No secret place for it (#1274), so a secret one is left out.
+      ...(condition.untilRest === true && condition.hidden !== true && !kept.includes('duration') && open.durationHidden !== true ? { untilRest: true } : {}),
     };
   };
+
+  return { harmPeople, toPutOn };
+}
+
+export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>): Record<string, (args: Row, tag: Tag) => Result> {
+  const { harmPeople, toPutOn } = harmSteps(tables, parts);
 
   /** private.keep_rule_hit: the record, its names read from the pack's entry. */
   const keep = ({ campaign, party_group, place, entry_id, rule_id, people }: Row, condition: Row | null, tag: Tag): Result => {
@@ -173,7 +184,7 @@ export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>
       if (status && 'error' in status) return status as Result;
       const put = status as Row | null;
       const kept = put && {
-        id: put.conditionId, name: put.name, ...('seconds' in put ? { seconds: put.seconds } : {}), ...('unit' in put ? { unit: put.unit } : {}),
+        id: put.conditionId, name: put.name, ...('seconds' in put ? { seconds: put.seconds } : {}), ...('unit' in put ? { unit: put.unit } : {}), ...('untilRest' in put ? { untilRest: true } : {}),
         ...(put.secret === true && 'seconds' in put ? { hidden: true } : {}),
       };
       return parts.allOrNothing(() => {
