@@ -63,7 +63,7 @@ const PARTY_A: NonNullable<EncounterRunProps['party']> = {
 const PARTY_B: NonNullable<EncounterRunProps['party']> = {
   characters: [
     { id: 'wren', name: 'Wren', filled: score(1) },
-    { id: 'bart', name: 'Bartholomew Underhill', filled: score(2) },
+    { id: 'bart', name: 'Bartholomew Underhill', filled: score(2) }, // words: names
     { id: 'moss', name: 'Moss', filled: score(2) },
   ],
   caller: null,

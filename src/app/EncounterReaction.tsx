@@ -13,6 +13,10 @@ import { RuleText } from '../ui/RuleText.tsx';
 import { settingSourceLine } from '../ui/SpreadPages.tsx';
 import { circleInitials } from './partyCircles.ts';
 
+// The two boxes' words as frame 97-G17 has them, approved.
+const CALLER = 'Modifier (Caller)'; // words: names
+const HIGHEST = 'Modifier (Highest)'; // words: names
+
 /** Who the sheet reads the modifiers of: the encounter's characters and their caller, with the setting's own words for them. */
 export interface ReactionParty {
   characters: readonly ReactionCharacter[];
@@ -68,14 +72,14 @@ export function ReactionModifiers({ party, column, words, source }: { party: Rea
     <div className="encounter-run__boxes">
       <button type="button" className="encounter-run__box encounter-run__box--button" aria-haspopup="dialog" onClick={() => setReading(true)}>
         <span className="encounter-run__modifier">
-          <strong>Modifier (Caller)</strong>
+          <strong>{CALLER}</strong>
           <span className="encounter-run__who">{said(caller)}</span>
         </span>
         <Icon name="chevron" size={20} />
       </button>
       {highest && (
         <div className="encounter-run__box encounter-run__modifier">
-          <strong>Modifier (Highest)</strong>
+          <strong>{HIGHEST}</strong>
           <span className="encounter-run__who">{said(highest)}</span>
         </div>
       )}

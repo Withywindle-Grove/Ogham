@@ -1,5 +1,5 @@
 // The Move on tile's two and the Encounter tile on the GM's Scene page (#1669; 97-G1, 97-G25), for tests that tap through the whole Scene.
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const named = (name: string | RegExp) => screen.queryByRole('button', { name });
@@ -19,8 +19,14 @@ export function nextStep(name: string | RegExp = 'Next turn'): Promise<HTMLEleme
   return behindMoveOn(name);
 }
 
-/** The Encounter tile, a check due or not: with none due, a tap runs the check now. */
+/** The Encounter tile, a check due or not: a tap opens its sheet. */
 export const encounterTile = () => screen.findByRole('button', { name: /^Encounter(: a check is due)?$/ });
+
+/** The Encounter tile's sheet (#1678), opened on its table: a row's tap answers the check due, else makes one now. */
+export async function encounterSheet() {
+  await userEvent.click(await encounterTile());
+  return within(await screen.findByRole('dialog', { name: 'Encounter' }));
+}
 
 /** Move on, then Travel where the tile has two behind it; with Travel alone, Move on opens it at once. */
 export async function travelOn(): Promise<void> {

@@ -38,7 +38,7 @@ import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers } from '../modules/expedition/marchingPlay.ts';
 import { checkPrompt, isEncounterCheck, type TableCandidate } from '../modules/expedition/checks.ts';
 import { calendarStartOf, dateAfter, dueStep, elapsedSteps, dateOnClock, isPartOfDay, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, unitName, type CalendarStart, type TimeUnits } from '../modules/expedition/clock.ts';
-import { FALLBACK_MODES, isPointToPoint, methodsOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Icon, type Mode } from '../modules/expedition/modes.ts';
+import { FALLBACK_MODES, isPointToPoint, methodsOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Chance, type Icon, type Mode } from '../modules/expedition/modes.ts';
 import { hookSchedules, rechargeSchedules, reminderSchedules } from '../modules/expedition/reminders.ts';
 import {
   addReminder,
@@ -2650,26 +2650,44 @@ export function SceneTime({
     onDismissCheck: dismissCheck,
   };
   /**
-   * What the Encounter tile's Table tab opens on (97-G11): the tables of the check that is due, else of the place, else of
-   * the mode, the likely one first; and that check's chance and when it is rolled, by the narrowest rule.
+   * What the Encounter tile's Table tab opens on (97-G11): the check that is due, else the one a tapped row would make now
+   * (the hour's; `checkNow`), with its odds, when it is rolled, and its tables by the ground, the likely one first. A
+   * place's own tables stand alone.
    */
   function encounterNow(): EncounterNow {
     const line = dueLine(null);
+    const base = gm ? checkEngine(running()) : null;
+    const prompts = base ? checkNow(base).prompts.flatMap((p) => (p.kind === 'check' ? [p] : [])) : [];
     const due = line?.check?.hit.candidates.length ? line.check.hit : null;
-    const list = whichTables({ pins: [], candidates: due?.candidates ?? sceneCandidates, known: knownTable, seasonName });
-    const base = checkEngine(running());
-    const inForce = base && !noneHere ? encounterCheckOf(base) : null;
-    const when = inForce && checkWhenWords({ eachMove: inForce.eachMove, every: inForce.check.every }, stepWord);
-    const chance = inForce && checkChanceWords(inForce.check.chance);
+    const modeHits = prompts.flatMap((p) => (p.source === 'mode' ? [p.hit] : []));
+    const candidates = due?.candidates ?? [...modeHits.flatMap((h) => h.candidates), ...sceneCandidates];
+    const list = whichTables({ pins: [], candidates, known: knownTable, seasonName });
+    const first = due ?? modeHits[0];
     // A place's own tables stand alone: the mode's, kept in the list with no tag (d5-13), are not this place's.
     const rows = list.rows.some((row) => row.why !== null) ? list.rows.filter((row) => row.why !== null) : list.rows;
     return {
       tables: rows.map((row) => row.tableId),
       missing: list.missing,
-      column: due ? (due.column ?? due.columns[0] ?? null) : sceneColumn,
+      column: first ? (first.column ?? first.columns[0] ?? null) : sceneColumn,
       ground: groundNow,
-      check: when ? { words: chance ? `${chance}, ${when.charAt(0).toLowerCase()}${when.slice(1)}.` : `${when}.`, die: inForce?.check.chance?.die ?? null } : null,
+      check: base && !noneHere ? checkWords(base, line?.check ?? prompts[0] ?? null) : null,
     };
+  }
+
+  /**
+   * "2 in 6, every day." and the die, of the check asked (its odds are the ground's); of the check in force where none is
+   * asked, or where it is a reminder of the GM's own.
+   */
+  function checkWords(base: Running, asked: { checkId: string; source: 'mode' | 'location' | 'gm'; chance: Chance | null } | null): EncounterNow['check'] {
+    const inForce = encounterCheckOf(base);
+    const own = asked?.source === 'mode' ? mode?.checks.find((c) => c.id === asked.checkId) : undefined;
+    const every = own ? own.every : inForce?.check.every;
+    if (every === undefined) return null;
+    const when = checkWhenWords({ eachMove: !own && inForce?.eachMove === true, every }, stepWord);
+    if (!when) return null;
+    const odds = asked && (own || asked.source === 'location') ? asked.chance : (inForce?.check.chance ?? null);
+    const chance = checkChanceWords(odds);
+    return { words: chance ? `${chance}, ${when.charAt(0).toLowerCase()}${when.slice(1)}.` : `${when}.`, die: odds?.die ?? null };
   }
 
   const cardItemsShown = cardShown;
