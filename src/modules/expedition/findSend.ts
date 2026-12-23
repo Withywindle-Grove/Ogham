@@ -14,8 +14,21 @@ import { thingPieces, type Coins, type HoardRow } from './hoard.ts';
 import { giveFindSentence, undoFindSentence } from './findLog.ts';
 import { ALL, destroyTreasure, giveOutside, taken, unitKey, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
 
-/** One thing to send: an item of the setting rules by its library entry, or a one-off by its words. */
-export type FindThing = { libraryEntryId: string; qty: number } | { name: string; qty: number };
+/**
+ * One thing to send: an item of the setting rules by its library entry, or a one-off by its words. A magic item that is
+ * one of the setting's goes with the plain name the book gives it (#2075), so it arrives under that name; the database
+ * leaves the name out when the item starts unidentified.
+ */
+export type FindThing = { libraryEntryId: string; name?: string; qty: number } | { name: string; qty: number };
+
+/** The most letters a line's name holds (public.give_find refuses more). */
+const NAME_MAX = 200;
+
+/** A thing of the setting as a send carries it; `bookName`: the book's plain name of a magic item, null for any other. */
+export function settingThing(libraryEntryId: string, bookName: string | null, qty: number): FindThing {
+  const name = bookName?.trim().slice(0, NAME_MAX).trim();
+  return name ? { libraryEntryId, name, qty } : { libraryEntryId, qty };
+}
 
 /** A hoard row's key in the log ("2:thing", "0:coin"): where it sits in the place's treasure list, and which row. */
 export const rowKey = (row: Pick<HoardRow, 'entry' | 'kind'>): string => `${row.entry}:${row.kind}`;
@@ -62,7 +75,7 @@ export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string
       const of = thingPieces(row);
       const units = taken({ key: rowKey(row), qty: of, of }, take);
       if (!units) continue;
-      things.push(entry ? { libraryEntryId: entry, qty: units.qty } : { name: row.text, qty: units.qty });
+      things.push(entry ? settingThing(entry, row.magic ? row.text : null, units.qty) : { name: row.text, qty: units.qty });
       sent.push(units);
     } else sent.push(...coinUnits(rowKey(row), row.coins, coins, take));
   }

@@ -2,7 +2,7 @@
 // send of her rows carries, and the toasts' words. What she holds is `personHolds.ts`. Pure: no database, no screen.
 import { withThe } from '../../core/nameWords.ts';
 import type { Denomination } from '../inventory/coinWords.ts';
-import { coinUnits, type FindThing } from './findSend.ts';
+import { coinUnits, settingThing, type FindThing } from './findSend.ts';
 import { ALL, taken, type SentRow, type Take } from './hoardUnits.ts';
 import { heldCoinUnits, heldCoinWords, heldPieces, heldThingWords, lowerArticle, type HeldState, type HeldThing } from './personHolds.ts';
 
@@ -60,7 +60,7 @@ export function heldSendOf(rows: readonly HeldThing[], take: Take = ALL): { thin
       const of = heldPieces(row);
       const units = taken({ key: row.key, qty: of, of }, take);
       if (!units) continue;
-      things.push(row.libraryEntryId ? { libraryEntryId: row.libraryEntryId, qty: units.qty } : { name: row.name, qty: units.qty });
+      things.push(row.libraryEntryId ? settingThing(row.libraryEntryId, row.bookName ?? null, units.qty) : { name: row.name, qty: units.qty });
       sent.push(units);
     }
   }
