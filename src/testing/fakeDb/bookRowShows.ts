@@ -125,16 +125,16 @@ export function rowWords(tables: BookRowTables, place: Row, rowId: string, tappe
   }
   if (tapped !== null) return "That row isn't a table.";
   if (block.kind !== 'box') return answer(kept(block, plain));
-  const trap = list(placeData(tables, place).hazards).some((h) => isObject(h) && typeof h.row === 'string' && h.row.trim() === rowId);
   if ('npc' in tap) {
     const person = personForPlayers(tables, place.pack_id, tap.npc, plain);
-    return person ? { words: { blocks: [{ ...person, ...(trap ? {} : { named: true }) }] }, at: index + 1 } : "The pack doesn't have this person, or keeps their name from players.";
+    return person ? { words: { blocks: [{ ...person, named: true }] }, at: index + 1 } : "The pack doesn't have this person, or keeps their name from players.";
   }
   const creature = block.blocks.some((b) => b.kind === 'statLine');
+  const namesCreature = list(raw.box).some((b) => isObject(b) && 'statLine' in b && isWords(b.statBlockId));
   const item = Object.keys(tap).length === 1 && isWords(tap.item);
   const ids = list(raw.box).flatMap((b) => (isObject(b) && typeof b.statBlockId === 'string' ? [b.statBlockId] : []));
-  const title = block.title ? creatureTitle(tables, [place.pack_id, ...attachedPacks(tables, place.campaign_id)], block.title, ids, plain) : block.title;
-  const named = title && raw.aloud !== true && ((creature && Object.keys(tap).length === 0) || item) && !trap ? { named: true } : {};
+  const title = block.title ? creatureTitle(tables, place.pack_id, attachedPacks(tables, place.campaign_id), block.title, ids, plain) : block.title;
+  const named = title && raw.aloud !== true && ((namesCreature && Object.keys(tap).length === 0) || item) ? { named: true } : {};
   const left = creature ? ['p', 'h'] : ['p', 'h', 'lead', 'list'];
   const inner = block.blocks.filter((b) => left.includes(b.kind));
   if (inner.length === 0 && !title) return 'That row has no words players may read.';

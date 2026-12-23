@@ -100,9 +100,12 @@ describe("the checker's notes on a person's box", () => {
     const notes = (creature) => personBoxNotes({ ...pack([veiled], []), statBlocks: [creature] });
     const told = 'npcs: "wren": playerView.description has the printed name, and players read it; write it with playerView.name.';
     expect(notes({ id: 'wren-stats', name: 'wren ' })).toEqual([
-      'statBlocks: "wren-stats" has the printed name of person "wren", who has a playerView.name, and none of its own; players read the printed name in an encounter and in the party\'s XP.',
+      'statBlocks: "wren-stats" is person "wren", who has a playerView.name, and has none of its own; players read the stat block\'s name in an encounter and in the party\'s XP.',
       told,
     ]);
+    // One whose name the pack keeps for the GM is given to nobody; one the person names is theirs under any name.
+    expect(notes({ id: 'wren-stats', name: 'Wren', gmOnly: ['name'] })).toEqual([told]);
+    expect(personBoxNotes({ ...pack([{ ...veiled, statBlockId: 'odd' }], []), statBlocks: [{ id: 'odd', name: 'Lantern Warden' }] })).toHaveLength(2);
     expect(notes({ id: 'wren-stats', name: 'Wren', playerView: { name: 'A wet traveller' } })).toEqual([told]);
     expect(notes({ id: 'wren-stats', name: 'A warden', shortName: 'the warden' })).toHaveLength(2);
     // A short name inside the name for players is no fault, and hides no other note.

@@ -81,7 +81,7 @@ export const BOOK_ROW_CREATURES = [
 ];
 
 /** The traps of the place, each tied to the row that tells of it (07 §2, a hazard's `row`). */
-export const BOOK_ROW_HAZARDS = [{ name: 'Slate trap', appearance: 'Slates sit loose above the door.', row: 'snare' }, { name: 'False beggar', appearance: 'A beggar sits by the wheel.', row: 'beggar' }];
+export const BOOK_ROW_HAZARDS = [{ name: 'Slate trap', appearance: 'Slates sit loose above the door.', row: 'snare' }, { name: 'False beggar', appearance: 'A beggar sits by the wheel.', row: 'beggar' }, { name: 'False heron', appearance: 'A heron in the reeds.', row: 'mimic' }, { name: 'Chest needle', appearance: 'A chest.', row: 'chest' }];
 
 export const BOOK_ROW_CASES: BookRowCase[] = [
   {
@@ -142,7 +142,7 @@ export const BOOK_ROW_CASES: BookRowCase[] = [
   },
   {
     what: 'a creature with only a stat line under its name: the name alone',
-    blocks: [{ id: 'newt', title: 'Grey newt', box: [{ statLine: 'Grey newt: armour 9' }] }],
+    blocks: [{ id: 'newt', title: 'Grey newt', box: [{ statLine: 'Grey newt: armour 9', statBlockId: 'sb-newt' }] }],
     rowId: 'newt',
     named: true,
     reads: { kind: 'h', text: 'Grey newt' },
@@ -153,8 +153,10 @@ export const BOOK_ROW_CASES: BookRowCase[] = [
   { what: "two creatures, one with a name for players: no title", blocks: [{ id: 'riders', title: 'The drowned king and his hound', box: [{ p: 'Hooves, and a bark.' }, { statLine: 'King: armour 3', statBlockId: 'sb-king' }, { statLine: 'Hound: armour 7', statBlockId: 'sb-hound' }] }], rowId: 'riders', reads: { kind: 'box', title: null, blocks: [{ kind: 'p', text: 'Hooves, and a bark.' }] }, hidden: ['drowned king', 'King', 'Hound:'] },
   { what: "a creature with no name for players: the box's title", blocks: [{ id: 'hound', title: 'Weir hound', box: [{ p: 'It shakes itself.' }, { statLine: 'Hound: armour 7', statBlockId: 'sb-hound' }] }], rowId: 'hound', named: true, reads: { kind: 'box', title: 'Weir hound', blocks: [{ kind: 'p', text: 'It shakes itself.' }] }, hidden: ['Hound:'] },
   { what: "an item's box: its words, its title marked as a name", blocks: [{ id: 'whistle', title: 'Tin whistle', tap: { item: 'tin-whistle' }, box: [{ p: 'Dented, and damp.' }] }], rowId: 'whistle', named: true, reads: { kind: 'box', title: 'Tin whistle', blocks: [{ kind: 'p', text: 'Dented, and damp.' }] }, hidden: ['tin-whistle'] },
-  { what: "a trap's box with a stat line (a hazard's row): no mark that tells it from another box", blocks: [{ id: 'snare', title: 'Loose slates', box: [{ p: 'The slates shift.' }, { statLine: 'Falling slates: 1d6' }] }], rowId: 'snare', reads: { kind: 'box', title: 'Loose slates', blocks: [{ kind: 'p', text: 'The slates shift.' }] }, hidden: ['Falling slates', 'Slate trap'] },
-  { what: "a person's box that is a trap's row: the person, and no mark", blocks: [{ id: 'beggar', title: 'Pell, bait', tap: { npc: 'npc-isolde-blank' }, box: [{ p: 'Pell springs the net.' }] }], rowId: 'beggar', reads: { kind: 'box', title: 'Pell Rushcutter', blocks: [{ kind: 'p', text: 'Wet to the knees.' }] }, hidden: ['bait', 'springs the net', 'False beggar'] },
+  { what: "a trap's box whose stat line names no creature: no mark, as a rule's box", blocks: [{ id: 'snare', title: 'Loose slates', box: [{ p: 'The slates shift.' }, { statLine: 'Falling slates: 1d6' }] }], rowId: 'snare', reads: { kind: 'box', title: 'Loose slates', blocks: [{ kind: 'p', text: 'The slates shift.' }] }, hidden: ['Falling slates', 'Slate trap'] },
+  { what: "a trap's box that names a creature: marked as any creature's, so its look tells nothing", blocks: [{ id: 'mimic', title: 'Reed heron', box: [{ p: 'It stands very still.' }, { statLine: 'Heron: armour 6', statBlockId: 'sb-heron' }] }], rowId: 'mimic', named: true, reads: { kind: 'box', title: 'Reed heron', blocks: [{ kind: 'p', text: 'It stands very still.' }] }, hidden: ['Heron: armour', 'False heron'] },
+  { what: "an item's box that is a trap's row: marked as any item's, so its look tells nothing", blocks: [{ id: 'chest', title: 'Tarred chest', tap: { item: 'tarred-chest' }, box: [{ p: 'It smells of fish.' }] }], rowId: 'chest', named: true, reads: { kind: 'box', title: 'Tarred chest', blocks: [{ kind: 'p', text: 'It smells of fish.' }] }, hidden: ['Chest needle'] },
+  { what: "a person's box that is a trap's row: the person, marked as any other, so their look tells nothing", blocks: [{ id: 'beggar', title: 'Pell, bait', tap: { npc: 'npc-isolde-blank' }, box: [{ p: 'Pell springs the net.' }] }], rowId: 'beggar', named: true, reads: { kind: 'box', title: 'Pell Rushcutter', blocks: [{ kind: 'p', text: 'Wet to the knees.' }] }, hidden: ['bait', 'springs the net', 'False beggar'] },
   { what: "a rule's box with a stat line", blocks: [{ id: 'tide-rule', title: 'High water', tap: { rule: 'bar-the-door' }, box: [{ p: 'The mill floods.' }, { statLine: 'Flood: 1d4' }] }], rowId: 'tide-rule', reads: { kind: 'box', title: 'High water', blocks: [{ kind: 'p', text: 'The mill floods.' }] }, hidden: ['Flood: 1d4'] },
   { what: "an item's box read aloud", blocks: [{ id: 'bell-aloud', aloud: true, title: 'A frayed bell rope', tap: { item: 'tin-whistle' }, box: [{ p: 'It is wet.' }] }], rowId: 'bell-aloud', aloud: true, reads: { kind: 'box', title: 'A frayed bell rope', blocks: [{ kind: 'p', text: 'It is wet.' }] } },
   { what: 'a box with neither name nor words players may read', blocks: [{ id: 'nameless', box: [{ statLine: 'Unnamed thing: armour 5' }] }], rowId: 'nameless', refused: 'That row has no words players may read.', hidden: ['armour 5'] },

@@ -8,7 +8,8 @@
 //   the GM by `gmOnly`);
 // - the printed name of one with a `playerView.name` in words players may get: their description, their picture's
 //   words, or a row of a place's text the GM can show (a table named by id is not looked into);
-// - a stat block with the printed name of a person who has a `playerView.name`, and none of its own.
+// - a stat block of a person who has a `playerView.name` (named by the person's `statBlockId`, or with their name), and
+//   none of its own.
 // Notes only: nothing blocks an import, and the exit code stays.
 //
 // Used by scripts/check-pack.mjs through scripts/pack-scene-format.mjs; tested in scripts/pack-person-boxes.test.mjs.
@@ -97,10 +98,11 @@ export function personBoxNotes(file) {
   }
   // An encounter and the party's XP name a person by their stat block, where they have one.
   const veiled = people.filter((p) => isText(p.name) && isObject(p.playerView) && isText(p.playerView.name));
-  for (const block of listOf(file.statBlocks).filter((b) => isObject(b) && isText(b.name) && !(isObject(b.playerView) && isText(b.playerView.name)))) {
+  const nameKept = (b) => Array.isArray(b.gmOnly) && b.gmOnly.includes('name');
+  for (const block of listOf(file.statBlocks).filter((b) => isObject(b) && isText(b.name) && !nameKept(b) && !(isObject(b.playerView) && isText(b.playerView.name)))) {
     const called = (entry) => [entry.name, entry.shortName].filter(isText).map(plain);
-    const same = veiled.find((p) => called(p).some((name) => called(block).includes(name)));
-    if (same) notes.push(`statBlocks: "${label(block)}" has the printed name of person "${label(same)}", who has a playerView.name, and none of its own; players read the printed name in an encounter and in the party's XP.`);
+    const same = veiled.find((p) => (isText(p.statBlockId) && p.statBlockId.trim() === label(block)) || called(p).some((name) => called(block).includes(name)));
+    if (same) notes.push(`statBlocks: "${label(block)}" is person "${label(same)}", who has a playerView.name, and has none of its own; players read the stat block's name in an encounter and in the party's XP.`);
   }
   return [...notes, ...aliasNotes('npcs', people, rows), ...aliasNotes('statBlocks', listOf(file.statBlocks).filter((b) => isObject(b) && isText(b.id)), rows)];
 }

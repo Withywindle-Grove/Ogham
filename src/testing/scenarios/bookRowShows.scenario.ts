@@ -22,7 +22,7 @@ const PERSON_BOX = 'supabase/migrations/20261226010405_scene_2058_person_box.sql
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m1-1657-place-rows-shown.test.ts' });
 
 /** The invented pack: the mill whose text is `blocks`, its people, and a town with a place in it. */
-function millPack(blocks: Row[], npcs: Row[] = BOOK_ROW_PEOPLE): ReadPack {
+function millPack(blocks: Row[], npcs: Row[] = BOOK_ROW_PEOPLE, hazards: Row[] = BOOK_ROW_HAZARDS): ReadPack {
   const read = readPackJson(
     JSON.stringify({
       format: 'tabletop-pack',
@@ -32,7 +32,7 @@ function millPack(blocks: Row[], npcs: Row[] = BOOK_ROW_PEOPLE): ReadPack {
       npcs,
       statBlocks: BOOK_ROW_CREATURES,
       locations: [
-        { id: 'mill', name: 'The Heron Mill', type: 'location', hazards: BOOK_ROW_HAZARDS.filter((h) => blocks.some((b) => b.id === h.row)), gm: { text: { blocks } } },
+        { id: 'mill', name: 'The Heron Mill', type: 'location', hazards: hazards.filter((h) => blocks.some((b) => b.id === h.row)), gm: { text: { blocks } } },
         { id: 'fenwick', name: 'Fenwick', type: 'settlement' },
         { id: 'chapel', name: 'The Lantern Chapel', type: 'location', parentId: 'fenwick', public: true, gm: { text: { blocks: [{ id: 'glass', p: 'Candles in green glass.' }] } } },
       ],
@@ -161,6 +161,30 @@ export const scenarios: Scenario[] = [
       expect(leaksIn(all, BOOK_ROW_CASES.flatMap((c) => c.hidden ?? [])), `nothing a case hides is read (${ctx.side})`).toEqual([]);
       const kept = readText((await ctx.stored('place_row_shows', { campaign_id: m.campaign.id })).map((r) => r.words));
       expect(leaksIn(kept, BOOK_ROW_CASES.flatMap((c) => c.hidden ?? [])), `nor kept in the store's words (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    // Purpose: a player can't tell which row is a trap. The words kept for a box (its mark too) are the same with and
+    // without a hazard that points at it.
+    says: "the words sent for a trap's row are the same as with no trap on it",
+    mirrors: mirrors('private.place_row_words'),
+    async run(ctx) {
+      const trapped = BOOK_ROW_HAZARDS.map((h) => h.row);
+      const blocks = BOOK_ROW_BLOCKS.filter((b) => trapped.includes(String(b.id)));
+      const m = await atTheMill(ctx, blocks);
+      const shown = async () => {
+        const kept: unknown[] = [];
+        for (const rowId of trapped) {
+          const [stored] = await ctx.stored('place_row_shows', { id: await ctx.as('gm', showBookRow, m.row(rowId)) });
+          kept.push(stored!.words);
+          await ctx.as('gm', hideBookRow, m.row(rowId));
+        }
+        return kept;
+      };
+      const withTraps = await shown();
+      expect(withTraps, `each trap's row is shown (${ctx.side})`).toHaveLength(4);
+      await ctx.as('gm', updatePack, { packId: m.packId, ownerUserId: ctx.who('gm').userId, pack: millPack(blocks, BOOK_ROW_PEOPLE, []) });
+      expect(await shown(), `the same words with no trap (${ctx.side})`).toEqual(withTraps);
     },
   },
   {

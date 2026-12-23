@@ -48,7 +48,7 @@ const BOXES = [boxOf('swan', 'Isolde’s swan', 'sb-far'), boxOf('hound', 'Weir 
 
 function packOf(id: string, version: string, npcs: readonly Record<string, unknown>[]): ReadPack {
   const read = readPackJson(
-    JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id, name: `The pack ${id}`, version, kind: 'adventure' }, npcs, statBlocks: id === 'the-sluice' ? CREATURES : FAR_CREATURES, locations: [{ id: 'sluice', name: 'The Sluice House', type: 'location', gm: { text: { blocks: BOXES } } }] }),
+    JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id, name: `The pack ${id}`, version, kind: 'adventure' }, npcs, statBlocks: id === 'the-sluice' ? CREATURES : id === 'the-weir' ? FAR_CREATURES : [{ id: 'sb-white', name: 'Grey swan', replaces: ['sb-far'], hp: '1d8', fields: { Armour: '8' } }], locations: [{ id: 'sluice', name: 'The Sluice House', type: 'location', gm: { text: { blocks: BOXES } } }] }),
   );
   if (!read.ok) throw new Error(read.message);
   return read.pack;
@@ -151,13 +151,18 @@ export const scenarios: Scenario[] = [
   },
   {
     // Purpose: a creature's box may name a stat block of another pack in play; its name for players is the title there
-    // too. The place's own pack is asked first, so another pack's creature of the same id changes nothing. One whose name
-    // the pack keeps for the GM gives no title.
+    // too. The place's own pack is asked first, so another pack's creature of the same id changes nothing. Of the others,
+    // the one with that id stands before one that only replaced it in a pack above it, here and in an encounter. One whose
+    // name the pack keeps for the GM gives no title.
     says: "a shown creature's box is titled with the name for players of a creature from another pack too",
-    mirrors: mirrors('private.place_row_words'),
+    mirrors: mirrors('private.place_row_words, private.encounter_players_name'),
     async run(ctx) {
       const { campaign, sluice } = await atTheSluice(ctx);
-      await ctx.as('gm', attachPack, { campaignId: campaign.id, packId: await ctx.as('gm', importPack, { pack: packOf('the-weir', '1.0.0', []) }) });
+      for (const id of ['the-weir', 'the-mere']) await ctx.as('gm', attachPack, { campaignId: campaign.id, packId: await ctx.as('gm', importPack, { pack: packOf(id, '1.0.0', []) }) });
+      const card = await ctx.as('gm', meetEncounter, { campaignId: campaign.id, placeId: sluice.id, pieces: [{ statBlockId: 'sb-far' }] });
+      await ctx.as('gm', answerSurprise, { campaignId: campaign.id, encounterId: String(card.id), run: 1, otherName: 'Isolde’s swan', answer: 'others' });
+      const [answer] = await ctx.stored('encounter_answers', { encounter_id: card.id });
+      expect(answer!.other_name, `the swan met (${ctx.side})`).toBe('A white bird');
       for (const rowId of ['swan', 'hound', 'shade']) await ctx.as('gm', showBookRow, { campaignId: campaign.id, placeId: sluice.id, group: 1, rowId });
       const [place] = (await ctx.read('playerA', (db) => loadShownBookRows(db, campaign.id))) ?? [];
       expect(place!.rows.map((r) => ('title' in r.block ? r.block.title : r.block)).sort(), `the titles Player A reads (${ctx.side})`).toEqual(['A white bird', 'Weir hound', null].sort());
@@ -182,7 +187,7 @@ export const scenarios: Scenario[] = [
         ['cut short', 'foes', `${filler}, Isolde’s…`, `${filler}, …`],
         ['cut just after the name’s comma', 'foes', 'Fen toad, Isolde’s drowned king,…', 'Fen toad, A pale rider,…'],
         ['longer with the name for players than the line’s limit', 'foes', `${filler}, Isol`, `${filler}, A grey sh…`],
-        ['the GM’s own words', 'gm', 'Weir hound', 'Weir hound'],
+        ['the GM’s own words', 'gm', 'Isol', 'Isol'],
       ];
       for (const [why, source, what, reads] of lines) {
         const line = await ctx.as('gm', addToPartyXp, { campaignId: campaign.id, source, amount: 5, what });

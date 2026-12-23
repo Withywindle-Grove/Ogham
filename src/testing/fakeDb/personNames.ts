@@ -44,6 +44,12 @@ function packBeing(tables: PersonTables, pack: unknown, kind: Being, being: unkn
   return !id ? undefined : (ofKind.find((e) => e.pack_entry_id === id) ?? (claimed.length === 1 ? claimed[0] : undefined));
 }
 
+/** The person or stat block a campaign's packs (in their order) have for this id: the home pack's, else the one with that id, else the first that replaced it. */
+function beingInPacks(tables: PersonTables, home: unknown, packs: readonly unknown[], kind: Being, id: string): Row | undefined {
+  const found = [...new Set([home, ...packs])].flatMap((pack) => packBeing(tables, pack, kind, id) ?? []) as Row[];
+  return found.find((e) => e.pack_id === home) ?? found.find((e) => e.pack_entry_id === id.trim()) ?? found[0];
+}
+
 /** private.person_shown_name: a person's name as players read it; null when players can't be given one. */
 function shownName(tables: PersonTables, person: Row, plain: (words: string) => string): string | null {
   if (personIsGms(dataOf(person))) return null;
@@ -77,8 +83,8 @@ export const attachedPacks = (tables: { campaign_packs: Row[] }, campaign: unkno
     .map((c) => c.pack_id);
 
 /** A creature's box in private.place_row_words: its title, the name for players where the pack wrote one; null for no title. */
-export function creatureTitle(tables: PersonTables, packs: readonly unknown[], title: string, statBlockIds: readonly string[], plain: (words: string) => string): string | null {
-  const beings = [...new Set(statBlockIds.map((id) => packs.map((pack) => packBeing(tables, pack, 'statBlock', id)).find((e) => e !== undefined)))].filter((e) => e !== undefined);
+export function creatureTitle(tables: PersonTables, home: unknown, packs: readonly unknown[], title: string, statBlockIds: readonly string[], plain: (words: string) => string): string | null {
+  const beings = [...new Set(statBlockIds.map((id) => beingInPacks(tables, home, packs, 'statBlock', id)))].filter((e) => e !== undefined);
   const aliases = beings.flatMap((e) => playersAlias(tables, e, plain) ?? []);
   return aliases.length === 0 ? title : beings.length === 1 ? aliases[0]! || null : null;
 }
@@ -96,11 +102,10 @@ export function otherSideForPlayers(tables: PersonTables & { places: Row[]; camp
   const [one] = met.size === 1 ? met.values() : [];
   const home = tables.places.find((p) => p.id === card.place_id)?.pack_id;
   const attached = attachedPacks(tables, card.campaign_id);
-  const byHome = [...attached].sort((a, b) => Number(b === home) - Number(a === home));
   const kept = (e: Row) => e.kind === 'npc' && shownName(tables, e, plain) === null;
   const goesBy = (e: Row) => (e.kind === 'npc' || e.kind === 'statBlock') && [e.name, dataOf(e).shortName, secretOf(tables, e).name, secretOf(tables, e).shortName].some((name) => said(name).toLowerCase() === sent.trim().toLowerCase());
   const being: Row | undefined =
-    (one && byHome.map((pack) => packBeing(tables, pack, ...one)).find((e) => e !== undefined)) ??
+    (one && beingInPacks(tables, attached.includes(home) ? home : undefined, attached, ...one)) ??
     attached.flatMap((pack) => tables.library_entries.filter((e) => e.pack_id === pack && goesBy(e) && (playersAlias(tables, e, plain) !== null || kept(e))))[0];
   if (!being) return sent;
   const alias = playersAlias(tables, being, plain);
@@ -119,7 +124,7 @@ export function foesForPlayers(tables: PersonTables & { campaign_packs: Row[] },
       if (alias === null) return [];
       return [e.name, secretOf(tables, e).name].flatMap((name) => (typeof name === 'string' && name.trim() ? [{ printed: name.trim(), alias: alias || 'The others' }] : []));
     })
-    .sort((a, b) => b.printed.length - a.printed.length || a.alias.localeCompare(b.alias));
+    .sort((a, b) => [...b.printed].length - [...a.printed].length || a.alias.localeCompare(b.alias));
   let said = what;
   for (const { printed, alias } of foes) {
     said = said.replace(new RegExp(`(^|, )${inPattern(printed)}\\s*(?=$|, | ×|,…$)`, 'g'), (_all, before: string) => before + alias);
@@ -130,5 +135,6 @@ export function foesForPlayers(tables: PersonTables & { campaign_packs: Row[] },
       break;
     }
   }
-  return said.length > 200 ? `${said.slice(0, 199)}…` : said;
+  const letters = [...said];
+  return letters.length > 200 ? `${letters.slice(0, 199).join('')}…` : said;
 }

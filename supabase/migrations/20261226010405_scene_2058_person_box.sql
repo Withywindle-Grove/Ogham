@@ -8,8 +8,9 @@
 --      gives its words as before, its title the name for players where the pack wrote one. Every other row is as before.
 --   3. The same function marks a box whose title is an entry's name with `named`: a person's, an item's (its tap opens
 --      one) and a creature's (it holds a stat line), so the players' card can set the name as the picture draws it
---      (97-P2, #1688). It says no kind. Never on a rule's box, a read-aloud box or the row of a trap (a hazard's `row`):
---      a mark there would tell a player something the words do not.
+--      (97-P2, #1688). It says no kind. Never on a rule's box, a read-aloud box or a stat line that names no creature. It
+--      depends on the box alone: a row that a trap (a hazard's `row`) points at gets the same words as any other, or the
+--      look would tell a player which row is the trap.
 --   4. The other ways such a name reaches players give the name for players too: a sent hook's giver
 --      (private.keep_send_giver), a mentor shown to players (a trigger on public.mentors), an encounter's other side (a
 --      trigger on public.encounter_answers) and the party XP of foes (a trigger on public.party_xp_lines).
@@ -92,7 +93,6 @@ declare
   block jsonb;
   tap jsonb;
   creature boolean;
-  trap boolean;
   beings integer;
   alias text;
   named boolean;
@@ -165,22 +165,19 @@ begin
   elsif tapped_row is not null then
     raise exception 'That row isn''t a table.';
   elsif block ? 'box' then
-    trap := exists (
-      select 1 from private.location_now(pack, entry_id) e
-      cross join lateral jsonb_array_elements(case when jsonb_typeof(e.data -> 'hazards') = 'array' then e.data -> 'hazards' else '[]'::jsonb end) h(value)
-      where private.stock_trim(h.value ->> 'row') = book_row
-    );
     if tap ? 'npc' then
       block := private.person_for_players(pack, tap -> 'npc');
       if block is null then
         raise exception 'The pack doesn''t have this person, or keeps their name from players.';
       end if;
-      words := jsonb_build_object('blocks', jsonb_build_array(block || case when trap then '{}'::jsonb else '{"named": true}'::jsonb end));
+      words := jsonb_build_object('blocks', jsonb_build_array(block || '{"named": true}'::jsonb));
       return;
     end if;
     creature := exists (select 1 from jsonb_array_elements(block -> 'box') b where b.value ? 'statLine');
     -- A box that names a creature (a stat line's `statBlockId`, whatever the line says; the place's own pack's, else an
-    -- attached pack's, in the packs' order) with a name for players: that one is the title. With two creatures, or one whose name for players can't be given, no title: it may hold the printed name.
+    -- attached pack's: the one with that id before one that replaced it, then in the packs' order) with a name for
+    -- players: that one is the title. With two creatures, or one whose name for players can't be given, no title: it may
+    -- hold the printed name.
     if block ? 'title' then
       select count(distinct k.id), max(k.alias) into beings, alias
       from jsonb_array_elements(raw -> 'box') b(value)
@@ -188,7 +185,7 @@ begin
         select e.id, private.players_alias(e) as alias
         from (select pack as id, null::integer as priority union all select cp.pack_id, cp.priority from public.campaign_packs cp where cp.campaign_id = campaign) p
         cross join lateral private.pack_being(p.id, 'statBlock', b.value ->> 'statBlockId') e
-        order by (p.id = pack) desc, p.priority desc, p.id::text
+        order by (p.id = pack) desc, (e.pack_entry_id = private.stock_trim(b.value ->> 'statBlockId')) desc, p.priority desc, p.id::text
         limit 1
       ) k
       where jsonb_typeof(b.value) = 'object';
@@ -198,8 +195,11 @@ begin
         block := block - 'title';
       end if;
     end if;
-    named := block ? 'title' and raw -> 'aloud' is distinct from 'true'::jsonb and not trap
-      and ((creature and tap = '{}'::jsonb) or ((select count(*) from jsonb_object_keys(tap)) = 1 and private.book_words(tap -> 'item') is not null));
+    named := block ? 'title' and raw -> 'aloud' is distinct from 'true'::jsonb
+      and ((tap = '{}'::jsonb and exists (
+        select 1 from jsonb_array_elements(raw -> 'box') b(value)
+        where jsonb_typeof(b.value) = 'object' and b.value ? 'statLine' and jsonb_typeof(b.value -> 'statBlockId') = 'string' and private.stock_trim(b.value ->> 'statBlockId') <> ''
+      )) or ((select count(*) from jsonb_object_keys(tap)) = 1 and private.book_words(tap -> 'item') is not null));
     select coalesce(jsonb_agg(b.value order by b.ord), '[]'::jsonb) into cells
     from jsonb_array_elements(block -> 'box') with ordinality b(value, ord)
     where b.value ?| case when creature then array['p', 'h'] else array['p', 'h', 'lead', 'list'] end;
@@ -292,8 +292,8 @@ create trigger mentor_players_name before insert or update of name on public.men
   for each row execute function private.mentor_players_name();
 
 -- An encounter with one person or one creature is answered under its name, and players read three of the answers
--- (docs/03). A card made at a place says who is met: the place's own pack is asked first, then the others in the packs'
--- order. Where the card names nobody (a check's: the table's row does, on the GM's device), or more than one (the device
+-- (docs/03). A card made at a place says who is met: the place's own pack is asked first, then the others: the one with
+-- that id before one that replaced it, then in the packs' order. Where the card names nobody (a check's: the table's row does, on the GM's device), or more than one (the device
 -- leaves out whom it doesn't find), the name sent is looked up: whoever in the campaign's packs goes by it, with a name for
 -- players or a name kept from them (where another pack has a plain being of that name, the kept one still counts). One whose name players can't be given is "The others", as two kinds are: the answer is
 -- still kept.
@@ -320,7 +320,7 @@ begin
     left join public.places p on p.id = card.place_id
     cross join lateral private.pack_being(cp.pack_id, met_kind, met_id) e
     where cp.campaign_id = card.campaign_id
-    order by (e.pack_id = p.pack_id) desc nulls last, cp.priority desc, e.pack_id::text
+    order by (e.pack_id = p.pack_id) desc nulls last, (e.pack_entry_id = met_id) desc, cp.priority desc, e.pack_id::text
     limit 1;
   end if;
   if being.id is null then
