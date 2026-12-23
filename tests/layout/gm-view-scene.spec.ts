@@ -4,7 +4,7 @@
 // Purposes, in plain words:
 //   1. Scene on Wren in the view (layout.html?as=gm&placePage=spot&ways=1&activities=1&viewScene=1) is the players'
 //      Scene: the character's title in the Menu bar on a tablet (mpd-1), the band saying whose it is, the jetty's card
-//      with the players' Move on (#914), Activities, the marching order, and Sam’s waiting request in the prompt slot; no Recently log lines
+//      with the players' Move on (#914), the marching order, and Sam’s waiting request in the prompt slot; no Recently log lines
 //      (⚑ 52, ruled 2026-11-24). No sideways scrolling,
 //      no text under 14 px, no small targets, no serious accessibility problem.
 //   2. The request's Cancel opens "Only Sam can take back this request": the sheet from the foot on a phone, centred on

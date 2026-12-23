@@ -68,13 +68,13 @@ import { registry } from './services.ts';
 import { usePhone } from './useWide.ts';
 import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeRules.ts';
 import { useLastGoodRules } from './PlaceRules.tsx';
-import { PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, SomewhereNew } from './PlayersScenePage.tsx';
+import { PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage } from './PlayersScenePage.tsx';
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
 import { activitiesWithRules, readPlayerActions } from '../modules/expedition/playerActions.ts';
-import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
+import { turnPartyOf } from './PlayerTurnActions.tsx';
 import { usePlayersWaysOn } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
-import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
+import { PlayersPlaceCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
@@ -168,6 +168,9 @@ function withStore(read: Loaded | null | 'error', status: 'unread' | 'read' | 'r
     placeRules: under ? scene.rules : [],
   };
 }
+
+/** A failed first read of the players' card, in the GM's view as the player. */
+const PLACE_UNREAD_WORDS = "Couldn't load this place. Check your connection and try again.";
 
 /** The scene's pictures (pa-9: outside the store); none when unreadable. */
 const scenePictures = (db: Db, campaignId: string) => loadScenePictures(db, campaignId).then((found) => found ?? new Map<number, string>());
@@ -328,7 +331,7 @@ export function PartyGroups({
   const readAs = player !== undefined && player !== user.id ? player : undefined;
   const ways = usePlayersWaysOn(db, campaign.id, !gm, storeUser);
   // The players' place card (P4): the Area's card's read and what the GM has shared (a player's only).
-  const areaCards = usePlayersPlaceCards(db, campaign.id, !gm, readAs, storeUser);
+  const placeCards = usePlayersPlaceCards(db, campaign.id, !gm, readAs, storeUser);
   // The players' map (P5): the shared map of the last place shown to each of a player's groups. Its read has no form
   // naming a player yet, so in the GM's view as another player it isn't made: no map and no dashed frame show (not a
   // stuck skeleton, and never "No map shared yet." on a guess: the player may still see the last place's map).
@@ -730,41 +733,13 @@ export function PartyGroups({
   );
 
   const moveOnCaller = callerRow ? { id: callerRow.id, name: callerRow.name, ownerUserId: callerRow.ownerUserId } : null;
-  // A group's place's own activities, then its Area's (SC4, SC5; #915): from the card's read, once something of the
-  // place is shown and the read is of the place the group stands at now (matched by the place's id), else none.
-  const ownActivitiesOf = (n: number) => {
-    const here = scene.get(n);
-    const read = areaCards.cards.get(n);
-    return here && placeLineShows(here) && read && read.here.placeId === here.placeId ? read.activities : [];
-  };
-  // Player Actions (DT2, #947; sb-1; 82-13 C): "What do you do?" in the turn tile, in a dungeon mode only, for each of
-  // the player's characters in play; then the place's own activities and its Area's (as the Activities tile lists them).
-  const turnParty = !gm && tripMode?.forArea === 'dungeon' ? turnPartyOf(marchers, members, me, campaign.id) : null;
-  const turnActions =
-    turnParty && turnParty.actors.length > 0 ? (
-      <PlayerTurnActions
-        db={db}
-        user={user}
-        campaignId={campaign.id}
-        storeUser={storeUser}
-        actors={turnParty.actors}
-        party={turnParty.party}
-        setting={readPlayerActions(setting?.rulesSets ?? [])}
-        placeActivities={ownActivitiesOf(shownFocus)}
-        step={stepNowOf(tripMode, expedition, now, units)}
-        placeName={(placeId) => [...scene.values()].find((p) => p?.placeId === placeId && placeLineShows(p))?.name ?? null}
-      />
-    ) : null;
   // The players' page (SB14, #1683; 97-P1, 97-Q1): one group, in the GM's frame, whatever the party does: in a dungeon,
   // on a day's travel, in town, between expeditions. What no tile opens yet stands under the place's card.
   const playersPageOf = (n: number) => {
-    const here = scene.get(n);
-    const shownHere = placeLineShows(here);
-    // The Location's card (P4, ppf-6): the card's read gives the number and the trail; until it comes, while it fails,
-    // or while it is still of the place before a move (matched by the place's id), the place's name as the scene's
-    // read gives it, with no trail.
-    const read = areaCards.cards.get(n);
-    const card = read && here?.placeId && read.here.placeId === here.placeId ? read : { here: { placeId: '', key: '', name: here?.name ?? '' }, trail: [] };
+    // The place the group is at, named on arrival by the card's read; one that read leaves out (its pack is no longer
+    // attached), as the scene's read names it once something of it is shown.
+    const at = scene.get(n);
+    const here = placeCards.read?.cards.get(n)?.here ?? (at && placeLineShows(at) ? { placeId: at.placeId ?? '', key: '', name: at.name } : null);
     const townHere = townsHere.has(n);
     // Between expeditions the town the party stayed in is the player's town read (ST3), as townsHere is during one.
     const inTown = expedition ? townHere : towns.has(n);
@@ -775,22 +750,23 @@ export function PartyGroups({
           <TownLine town={towns.get(n) ?? null} rules={townRules} named />
         </PlayersSceneCard>
       )
-    ) : here && shownHere ? (
-      <PlayersLocationCard
-        card={card}
-        pieces={here.pieces.map((p) => ({ id: p.id, kind: p.kind, text: p.text, lead: p.lead ?? '' }))}
-        rules={placeRules.filter((r) => r.group === n)}
-        // sf-10, sc-2: Knowledge and Area Rules under the place's words (a town's above them, 54-1).
-        knowledge={areaCards.knowledge.filter((k) => k.group === n)}
-        turns={turns}
-        picture={here.pictureAssetId ? { db, campaignId: campaign.id, assetId: here.pictureAssetId } : null}
-        pairFirst={townHere}
-      >
-        {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the shown description (l5b-3). */}
-        {townHere && <PlacesYouKnow key={here.placeId ?? ''} db={db} campaignId={campaign.id} group={n} townName={card.here.name || here.name} rules={townRules} asPlayer={readAs} storeUser={storeUser} />}
-      </PlayersLocationCard>
+    ) : !placeCards.read ? (
+      // The GM's view as the player, which reads the card on its own; a player's page waits for the store's first read.
+      <PlayersSceneCard label="Where you are">
+        {placeCards.failed ? <RefreshFailedRow words={PLACE_UNREAD_WORDS} onRetry={placeCards.retry} /> : <SkeletonRows rows={3} label="Loading where you are" />}
+      </PlayersSceneCard>
     ) : (
-      <SomewhereNew />
+      <PlayersPlaceCard
+        here={here}
+        bookRows={placeCards.read.bookRows.filter((p) => p.group === n)}
+        visited={placeCards.read.visited.filter((p) => p.group === n)}
+        knowledge={placeCards.read.knowledge.filter((k) => k.group === n)}
+        rules={placeRules.filter((r) => r.group === n)}
+        picture={at?.pictureAssetId ? { db, campaignId: campaign.id, assetId: at.pictureAssetId } : null}
+      >
+        {/* K1 (TC14; 54-1): "Places you know" in a town's card, under the place's words (l5b-3). */}
+        {here && townHere && <PlacesYouKnow key={here.placeId} db={db} campaignId={campaign.id} group={n} townName={here.name} rules={townRules} asPlayer={readAs} storeUser={storeUser} />}
+      </PlayersPlaceCard>
     );
     // The map (P5): the shared map of the last place shown to the group, so it stays through a move to a place not shown
     // yet (mc-39b's rule); in a dungeon, the level it stands on (#959). None shared: nothing. Not read yet: still bars.
@@ -801,7 +777,7 @@ export function PartyGroups({
     const mapCard =
       mapsUnread || !expedition ? null : dungeon ? (
         <PlayersSceneCard rows={2} className="players-page__map">
-          <PlayersDungeonCard db={db} campaignId={campaign.id} dungeon={dungeon} label="The map" who={split ? groupName(n) : 'The party'} where={here && shownHere ? here.name : null} />
+          <PlayersDungeonCard db={db} campaignId={campaign.id} dungeon={dungeon} label="The map" who={split ? groupName(n) : 'The party'} where={here?.name ?? null} />
         </PlayersSceneCard>
       ) : map ? (
         <PlayersSceneCard rows={2} className="players-page__map">
@@ -842,7 +818,7 @@ export function PartyGroups({
                 campaignId: campaign.id,
                 read: ways,
                 group: n,
-                here: shownHere ? card.here.name || here!.name : null,
+                here: here?.name ?? null,
                 caller: moveOnCaller,
                 viewing: readAs !== undefined,
                 lineAbove: errorLine,
@@ -856,8 +832,8 @@ export function PartyGroups({
         card={
           <>
             {placeCard}
-            {/* The time, with Rest while due (sl-2; 81-1 R), for the player's own group. */}
-            <PlayersSceneFacts view={pageFacts} rest={pageFacts?.restDue ? restButton?.(mine[0]?.number ?? n, true) : null} turn={turnActions} />
+            {/* The time, with Rest while due (sl-2; 81-1 R), for the player's own group: until the header and Rest due (#1670, #1684). */}
+            <PlayersSceneFacts view={pageFacts} rest={pageFacts?.restDue ? restButton?.(mine[0]?.number ?? n, true) : null} />
             {/* A day's travel, its activities and its camp (M5b steps 1, 4), the day's Rest, and what we know (S4-4). */}
             {travel && (
               <div className="players-page__across groups__group">
@@ -886,10 +862,6 @@ export function PartyGroups({
                 />
               </PlayersSceneCard>
             )}
-            <PlayersActivities own={ownActivitiesOf(n)} />
-            {/* The Area's other known places (P4; PL1b), once something of this place is shown. */}
-            {shownHere && read && <PlayersAreaCard db={db} campaignId={campaign.id} card={read} asPlayer={readAs} />}
-            {marchers.length > 0 && <div className="players-page__across">{groupActions}</div>}
           </>
         }
         map={mapCard}

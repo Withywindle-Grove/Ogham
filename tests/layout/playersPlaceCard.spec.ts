@@ -1,124 +1,79 @@
-// The players' place card (plan dec-9-the-players-scene, P4; page 24 PL1b to PL1d, set 9's PR1 to PR7c, page 01 frame
-// 7b), in a real browser on the layout page's invented harbour (`?placeCard=1`; `bare` the Area never shown, `messy`
-// long names and 999; `gm` the GM's Knowledge with its eyes). What it checks, in plain words:
-//   * the two cards stand in the page's columns (one column on a phone, the Location first), the Area's rows each a
-//     44 px target; nothing scrolls sideways and axe finds no serious problem, in light and dark;
-//   * Knowledge and Area Rules under the place's words (sf-10, sb4-5, sl-10, sl-11, sc-2; page 44, PS1, PS3 A; page 81): one
-//     button group (la-4, #897 part B), side by side at one width or, where they don't fit, the group's list; each word
-//     on one line, a 44 px target; Knowledge with nothing shared too; on the players' Scene too, at 375 px;
-//   * a known Location opens its shown pieces in the standard sheet, Area Rules its list, Knowledge its list;
+// The players' place card (scene-build SB14, #1688; page 97, frames 97-P2 and 97-P22, approved 2026-12-21 and 22, and the
+// phone's 97-Q10), in a real browser: alone on the layout page (`?placeCard=1`; `bare` nothing shown, `nameless` a section
+// of a place not known, `messy` long names and 999; `gm` the GM's Knowledge with its eyes), and on the players' Scene at the
+// invented harbour (`?as=player&placePage=spot&ways=1&kinds=p2p`). What it checks, in plain words:
+//   * alone, in each state: nothing to tap but the trail's places, no eye and no shaded box, and with nothing shown no
+//     empty box; nothing scrolls sideways and axe finds no serious problem, at five widths, light, and two of them dark;
 //   * the GM's eye on an unfolded section is a 44 px switch, and a tap shares it (its line and the count change);
-//   * on the players' Scene itself (ppf-6; `?as=player&placePage=spot&ways=1&picture=1`): the Location's card at the
-//     left, "1. The jetty" under the trail, the shown picture a small square button at the head's right, level with the
-//     name, that opens it whole; the Area's card at the right, "Shared, turn N." where a step is known (ppf-6 a), each
-//     known Location's first shown piece on one line under its name (ppf-4), however long; at 375 px and on a tablet,
-//     light and dark, with long names (`ways=messy`). Each saves its picture.
-import { expect, type Locator, type Page } from '@playwright/test';
+//   * on the Scene: the trail, the numbered name, the shown picture a small square button at the head's right that opens it
+//     whole, the rows shown, then the shared sections and the open rules, in that order, each in the card's width;
+//   * a section of a place the group doesn't know stands last with no place's name (rgs-2, #1924);
+//   * a place in the trail opens the places visited; a row reads one again under "Back to the Scene", the row's width, and
+//     Back brings the party's own place back (97-P22).
+// Each test on the Scene saves its picture.
+import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
-/**
- * The pair under the place's words (sf-10; sc-2, 81-1 and 81-P1): its buttons' words in order; each a 44 px target with its
- * word on one line inside it; the card's words under the name, and the row under them; the row's box.
- */
-async function expectPair(location: Locator, words: string[]) {
-  const pair = location.locator('.players-place__pair');
-  await expect(pair.getByRole('button')).toHaveText(words);
-  const buttons = await pair.getByRole('button').evaluateAll((all) =>
-    all.map((b) => {
-      const box = b.getBoundingClientRect();
-      const word = b.querySelector('span')!;
-      return { x: box.x, y: box.y, width: box.width, height: box.height, fits: b.scrollWidth <= b.clientWidth + 1, lines: Math.round(word.getBoundingClientRect().height / parseFloat(getComputedStyle(word).lineHeight)) };
-    }),
-  );
-  // Both standing, the pair is a button group (la-4; page 79, 79-4 G2; #897 part B): side by side at one width where
-  // both words fit their halves, else the group's list, one under the other the row's width, in reading order.
-  const listed = await pair.locator('.button-group--list').count();
-  for (const [i, b] of buttons.entries()) {
-    expect(b.height).toBeGreaterThanOrEqual(44);
-    expect(b.fits).toBe(true);
-    expect(b.lines).toBe(1);
-    if (listed) {
-      expect(Math.abs(b.x - buttons[0]!.x)).toBeLessThan(1);
-      if (i > 0) expect(b.y).toBeGreaterThanOrEqual(buttons[i - 1]!.y + buttons[i - 1]!.height);
-    } else {
-      expect(Math.abs(b.y - buttons[0]!.y)).toBeLessThan(1);
-      expect(Math.abs(b.width - buttons[0]!.width)).toBeLessThan(1);
-    }
-  }
-  const [row, name, text] = await Promise.all([pair.boundingBox(), location.locator('.players-place__name').boundingBox(), location.locator('.players-place__pieces').boundingBox()]);
-  expect(text!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1);
-  expect(row!.y).toBeGreaterThanOrEqual(text!.y + text!.height - 1);
-  return { row: row!, buttons };
-}
-
-/** The players' Scene at the jetty, its picture shown, with the ways of `ways` (`1`, or `messy` for long names), and two
- * sections of its knowledge shared. */
-async function openPlayersScene(page: Page, ways: '1' | 'messy') {
+/** The players' Scene at the jetty; `extra` adds the layout page's flags. */
+async function openPlayersScene(page: Page, extra: string) {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-  await page.goto(`/layout.html?as=player&placePage=spot&session=running&ways=${ways}&picture=1&shared=2`);
+  await page.goto(`/layout.html?as=player&placePage=spot&session=running&kinds=p2p&map=shown${extra}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
+  const card = page.locator('.players-page__area[data-area="card"]').getByRole('region', { name: 'Where you are: 1. The jetty' });
+  await expect(card).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  return card;
+}
+
+async function checked(page: Page, name: string, fullPage = true) {
+  await page.screenshot({ path: `test-results/layout-screens/${name}.png`, fullPage });
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page)).toEqual([]);
+}
+
+for (const [width, height, scheme] of [
+  [375, 812, 'light'],
+  [375, 812, 'dark'],
+  [820, 1180, 'light'],
+  [1024, 768, 'light'],
+  [1180, 820, 'light'],
+  [1180, 820, 'dark'],
+  [1440, 900, 'light'],
+] as const) {
+  test.describe(`the players' place card alone (${width} px, ${scheme})`, () => {
+    test.use({ viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' });
+
+    // Purpose (97-P2; hard rule 5): in each state the card has no eye, no shaded box and nothing to tap but the trail's
+    // places, each a 44 px target; with nothing shown it is the trail and the name, with no empty box.
+    test('each state', async ({ page }) => {
+      for (const state of ['1', 'bare', 'nameless', 'messy']) {
+        await page.goto(`/layout.html?placeCard=${state}`);
+        const card = page.getByRole('region', { name: /^Where you are: / });
+        await card.waitFor();
+        await expect(card.locator('.book-rows__box, .book-rows__eye, [role="switch"]')).toHaveCount(0);
+        const taps = card.getByRole('button');
+        await expect(taps).toHaveCount(2);
+        for (const tap of await allOf(taps, { atLeast: 2 })) expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await expect(card.locator('.book-rows, .headed-piece')).toHaveCount(state === 'bare' ? 0 : state === '1' ? 5 : 3);
+        expect(await layoutProblems(page), state).toEqual([]);
+        expect(await accessibilityProblems(page), state).toEqual([]);
+      }
+    });
+  });
 }
 
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
-  { name: 'tablet', width: 1024, height: 768 },
+  { name: 'tablet', width: 1180, height: 820 },
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`the players' place card (${size.name}, ${scheme})`, () => {
-      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
-
-      // Purpose: the Location's card and the Area's under it, every row a 44 px target, and pass the checks,
-      // with the Area shown, never shown, and with long names and 999.
-      test('both cards, in each state', async ({ page }) => {
-        for (const state of ['1', 'bare', 'messy']) {
-          await page.goto(`/layout.html?placeCard=${state}`);
-          const location = page.getByRole('region', { name: /^Where you are: / });
-          await location.waitFor();
-          const over = await location.boundingBox();
-          const area = page.locator('.players-area');
-          await expect(area).toBeVisible();
-          const under = await area.boundingBox();
-          // One under the other in the card's area, the Location first (#1683).
-          expect(under!.y).toBeGreaterThanOrEqual(over!.y + over!.height);
-          // sf-10, sc-2: the pair under the place's words, not in the Area's card; Knowledge stands with nothing shared
-          // too (sl-11: the bare card), beside Area Rules (sl-10).
-          await expect(area.getByRole('button', { name: /Knowledge|Rules/ })).toHaveCount(0);
-          await expectPair(location, ['Knowledge', 'Area Rules']);
-          for (const box of await Promise.all((await allOf(area.getByRole('button'), { atLeast: 1 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
-          expect(await layoutProblems(page), state).toEqual([]);
-          expect(await accessibilityProblems(page), state).toEqual([]);
-        }
-      });
-
-      // Purpose: a known Location opens the standard sheet with its shown pieces; the Rules row opens its list, headed by
-      // place when two places have rules.
-      test('opens a known Location and the Rules list', async ({ page }) => {
-        await page.goto('/layout.html?placeCard=1');
-        await page.getByRole('button', { name: /2\. The Wreck/ }).click();
-        const sheet = page.getByRole('dialog', { name: '2. The Wreck' });
-        await expect(sheet.getByText(/A cog on her side/)).toBeVisible();
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await sheet.getByRole('button', { name: 'Close' }).click();
-        await page.getByRole('button', { name: 'Area Rules', exact: true }).click();
-        const list = page.getByRole('dialog', { name: /Rules/ });
-        await expect(list.locator('.players-rules__heading')).toHaveCount(2);
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await list.getByRole('button', { name: 'Close' }).click();
-        // sf-10: two sections shared open their list, each row naming its turn (ppf-6 a), then a section's words.
-        await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
-        const known = page.getByRole('dialog', { name: /Knowledge/ });
-        await expect(known.getByText('Shared, turn 9.')).toBeVisible();
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await known.getByRole('button', { name: /^The jetty: / }).click();
-        await expect(page.getByRole('dialog', { name: /The jetty/ }).getByText(/old ferry guild/)).toBeVisible();
-      });
+      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
+      const picture = (what: string) => `players-place-card-${what}-${size.width}-${scheme}`;
 
       // Purpose: the GM's eye is a 44 px switch on each unfolded section's heading, none while folded (sf-13, KN1); a tap
       // shares the section and the count follows.
@@ -140,92 +95,98 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (ppf-6, ppf-4, ppf-1): on the players' Scene the Location's card stands with the trail, its numbered name
-      // and the picture as a small square button at the head's right (Move on is a tile of its own, #1683), a tap opening
-      // it whole; the Area's card under it, headed by the Area's name, each known Location's first shown piece on
-      // one line under it; with long names too. Nothing scrolls sideways, every tap is 44 px, axe finds nothing.
-      for (const ways of ['1', 'messy'] as const) {
-        test(`on the players' Scene (${ways === '1' ? 'the jetty' : 'long names'})`, async ({ page }) => {
-          await openPlayersScene(page, ways);
-          const card = page.locator('.players-page__area[data-area="card"]');
-          const location = card.getByRole('region', { name: 'Where you are: 1. The jetty' });
-          await expect(location).toBeVisible();
-          await expect(location.getByRole('navigation', { name: 'Where this is' })).toContainText('The Drowned Harbour');
-          const picture = location.getByRole('button', { name: 'Open the picture of 1. The jetty' });
-          await expect(picture.locator('img')).toBeVisible();
-          // sf-10 (PS1, PS3 A; sl-10, sl-11, sc-2): Knowledge and Area Rules side by side under the place's words, each
-          // word on one line.
-          await expectPair(location, ['Knowledge', 'Area Rules']);
-          await page.screenshot({ path: `test-results/layout-screens/players-place-card-page-${ways}-${size.width}-${scheme}.png`, fullPage: true });
-          await expect(location.getByRole('button', { name: 'Move on' })).toHaveCount(0);
-          const [nameBox, pictureBox, cardBox] = await Promise.all([location.locator('.players-place__name').boundingBox(), picture.boundingBox(), location.boundingBox()]);
+      // Purpose (97-P2, 97-Q10; rgs-2; ppf-6 c): on the players' Scene the card reads from top to bottom: the trail, the
+      // name with the shown picture's square button at the card's right padding, the rows shown, the two shared sections,
+      // the open rule; a hidden box is nowhere, and the picture opens whole. With long names and numbers too.
+      for (const [words, extra] of [
+        ['the jetty', '&ways=1&bookRows=1&picture=1&shared=2'],
+        ['long names', '&ways=messy&bookRows=long&picture=1&shared=2'],
+      ] as const) {
+        test(`on the players' Scene (${words})`, async ({ page }) => {
+          const card = await openPlayersScene(page, extra);
+          await expect(card.getByRole('navigation', { name: 'Where it sits' })).toContainText('The Drowned Harbour');
+          const small = card.getByRole('button', { name: 'Open the picture of 1. The jetty' });
+          await expect(small.locator('img')).toBeVisible();
+          await expect(card.locator('.headed-piece__heading')).toHaveText(['What everyone knows', 'The ferry guild', /^Slick planks$|^Falling into the harbour$/, ...(words === 'the jetty' ? [/^Falling into the harbour$/] : [])]);
+          await expect(card).not.toContainText(/Danger|armour|10 XP/);
+          const parts = card.locator('.place-trail, .players-place__name, .book-rows, .headed-piece');
+          const [cardBox, pictureBox, nameBox] = await Promise.all([card.boundingBox(), small.boundingBox(), card.locator('.players-place__name').boundingBox()]);
+          let under = cardBox!.y;
+          for (const part of await allOf(parts, { atLeast: 5 })) {
+            const box = (await part.boundingBox())!;
+            expect(box.y).toBeGreaterThanOrEqual(under - 1);
+            expect(box.x + box.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
+            under = box.y + box.height;
+          }
           // Square, a tap's size, the head's last button, at the card's right padding, no higher than the name (ap-16).
           expect(Math.abs(pictureBox!.width - pictureBox!.height)).toBeLessThanOrEqual(1);
           expect(pictureBox!.height).toBeGreaterThanOrEqual(44);
-          const inset = await location.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight) + parseFloat(getComputedStyle(el).borderRightWidth));
+          const inset = await card.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight) + parseFloat(getComputedStyle(el).borderRightWidth));
           expect(Math.abs(cardBox!.x + cardBox!.width - inset - (pictureBox!.x + pictureBox!.width))).toBeLessThanOrEqual(1);
           expect(pictureBox!.y).toBeGreaterThanOrEqual(nameBox!.y - 1);
-          // The Area's card: the Area's name, and each known Location's line on one line, cut with an ellipsis.
-          const area = card.locator('.players-area');
-          await expect(area.getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
-          const subs = area.locator('.list-row__sub');
-          await expect(subs.first()).toBeVisible();
-          for (const sub of await allOf(subs, { atLeast: 1 })) {
-            const one = await sub.evaluate((el) => ({ height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight) || 0, wraps: getComputedStyle(el).whiteSpace }));
-            expect(one.wraps).toBe('nowrap');
-            if (one.line) expect(one.height).toBeLessThanOrEqual(one.line + 1);
-          }
-          for (const box of await Promise.all((await allOf(area.getByRole('button'), { atLeast: 1 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
-          expect(await layoutProblems(page)).toEqual([]);
-          expect(await accessibilityProblems(page)).toEqual([]);
-          await picture.click();
-          const whole = page.getByRole('dialog', { name: 'The picture of 1. The jetty' });
-          await expect(whole.locator('img')).toBeVisible();
+          await checked(page, picture(words === 'the jetty' ? '97-P2' : 'long'));
+          await small.click();
+          await expect(page.getByRole('dialog', { name: 'The picture of 1. The jetty' }).locator('img')).toBeVisible();
           expect(await accessibilityProblems(page)).toEqual([]);
         });
       }
-    });
-  }
-}
 
-// 77-B1 (fx3-5, F-006; page 77, approved 2026-12-09): on the players' Scene the Area's card is not drawn
-// while it has no row; from its first row it shows as today. At 1180 × 820 and 375 px, light and dark; each saves its
-// picture.
-for (const size of [
-  { name: 'tablet', width: 1180, height: 820 },
-  { name: 'phone', width: 375, height: 812 },
-] as const) {
-  for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`the players' Area card, none while empty (77-B1, ${size.width} px, ${scheme})`, () => {
-      test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
-
-      // Purpose: at the harbour, its Area shown and no other place of it known, the Area's card is not drawn (77-B1), and
-      // the page passes the checks.
-      test('no Area card while it has no row', async ({ page }) => {
-        await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-        await page.goto('/layout.html?as=player&placePage=spots&session=running&map=shown');
-        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await openTab(page, 'Scene');
-        await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
-        await expect(page.getByRole('region', { name: 'The map' }).locator('img')).toBeVisible();
-        await expect(page.locator('.players-area')).toHaveCount(0);
-        await page.screenshot({ path: `test-results/layout-screens/players-area-none-77-B1-${size.width}-${scheme}.png`, fullPage: true });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
+      // Purpose (rgs-2): a section shared of a place the group has left stands after the place's own, under a hair rule and
+      // that place's name.
+      test('a section of a place the group has left stands under its name', async ({ page }) => {
+        const card = await openPlayersScene(page, '&ways=1&shared=1&elsewhere=1');
+        const wreck = card.getByRole('region', { name: 'The wreck' });
+        await expect(wreck.getByRole('heading')).toHaveText(['The wreck', 'The cog’s last cargo']);
+        const [last, own] = await Promise.all([wreck.boundingBox(), card.locator('.headed-piece').first().boundingBox()]);
+        expect(last!.y).toBeGreaterThan(own!.y);
+        await checked(page, picture('elsewhere'));
       });
 
-      // Purpose: at the jetty, with another place of the Area known, the card is back as today: the Area's name and
-      // its row, a 44 px target.
-      test('the card with its first row', async ({ page }) => {
-        await openPlayersScene(page, '1');
-        const area = page.locator('.players-page__area[data-area="card"] .players-area');
-        await expect(area.getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
-        const rows = area.getByRole('button');
-        expect(await rows.count()).toBeGreaterThan(0);
-        for (const box of await Promise.all((await allOf(rows, { atLeast: 1 })).map((b) => b.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
-        await page.screenshot({ path: `test-results/layout-screens/players-area-row-77-B1-${size.width}-${scheme}.png`, fullPage: true });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
+      // Purpose (rgs-2): at no place the reads name, what is shared stands under "Somewhere new", each place's under its name.
+      test('at no place, with sections shared', async ({ page }) => {
+        await page.goto('/layout.html?placeCard=new');
+        await expect(page.getByRole('heading', { name: 'Somewhere new' })).toBeVisible();
+        await expect(page.locator('.players-place__elsewhere')).toHaveCount(2);
+        await checked(page, picture('new'));
+      });
+
+      // Purpose (rgs-2; #1924; hard rule 5): a section shared of a place the group has never been told of stands last in the
+      // card, under a hair rule, its heading and its words, with no place's name and no word that one is missing.
+      test('a section of a place not known names no place', async ({ page }) => {
+        const card = await openPlayersScene(page, '&ways=1&shared=1&nameless=1');
+        const last = card.locator('.players-place__elsewhere');
+        await expect(last).toHaveCount(1);
+        expect(await last.innerText()).toMatch(/^The drowned bell\s+It rings on the ebb, for those the sea has kept\.$/);
+        await expect(page.locator('.players-page')).not.toContainText(/bell house|Ebb Moor/i);
+        const [rule, own] = await Promise.all([last.boundingBox(), card.locator('.headed-piece').first().boundingBox()]);
+        expect(rule!.y).toBeGreaterThan(own!.y);
+        await checked(page, picture('nameless'));
+      });
+
+      // Purpose (97-P22): the Areas and the Locations hold the places visited alone; a row reads that place again, its own
+      // shown words under "Back to the Scene", as wide as the card's words; Back brings the party's own place back.
+      test('reading a place visited again', async ({ page }) => {
+        const card = await openPlayersScene(page, '&ways=1&bookRows=1&areas=1&shared=1');
+        await card.getByRole('button', { name: 'Saltwick Island' }).click();
+        const areas = page.getByRole('dialog', { name: /Areas/ });
+        await expect(areas.locator('.place-row__name')).toHaveText(['Gull Cliffs', 'The Drowned Harbour']);
+        await checked(page, picture('areas'), false);
+        await areas.getByRole('button', { name: 'Close' }).click();
+        await card.getByRole('button', { name: 'The Drowned Harbour' }).click();
+        const places = page.getByRole('dialog', { name: /Locations/ });
+        await expect(places.locator('.place-row__name')).toHaveText(['The jetty', 'The wreck', 'The breakwater']);
+        await checked(page, picture('locations'), false);
+        await places.getByRole('button', { name: /The wreck/ }).click();
+        const again = page.getByRole('region', { name: 'Reading again: 2. The wreck' });
+        await expect(again.locator('.book-rows')).toHaveText('A cog on her side on the bar, decks awash.');
+        await expect(again.locator('.headed-piece')).toHaveCount(0);
+        const back = again.getByRole('button', { name: 'Back to the Scene' });
+        const [backBox, rows] = await Promise.all([back.boundingBox(), again.locator('.book-rows').boundingBox()]);
+        expect(Math.abs(backBox!.width - rows!.width)).toBeLessThanOrEqual(1);
+        expect(backBox!.height).toBeGreaterThanOrEqual(44);
+        await checked(page, picture('97-P22'));
+        await back.click();
+        await expect(card).toBeVisible();
       });
     });
   }

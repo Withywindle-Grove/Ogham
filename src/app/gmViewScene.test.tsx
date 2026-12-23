@@ -22,7 +22,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { chooseGroup } from '../modules/expedition/groupPlay.ts';
-import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
+import { showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { forgetPackPlaces, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { MarchingOrder } from './MarchingOrder.tsx';
@@ -88,11 +89,17 @@ async function table({ split = false, shownTo = null as number | null } = {}) {
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'creep' } as never)) as unknown as { data: { id: string } };
   if (split) await runCommand(registry, world.db, users.gm, chooseGroup, { character: { id: ash, campaignId: campaign, ownerUserId: gm }, group: null });
   if (shownTo !== null) {
-    await runCommand(registry, world.db, users.gm, setPlace, { campaignId: campaign, group: shownTo, name: PLACE, placeId: null, packEntry: null });
-    const rowNow = async () => (await loadGroupPlaces(world.db, campaign, started.data.id))!.get(shownTo)!;
-    await runCommand(registry, world.db, users.gm, addPiece, { campaignId: campaign, placeId: (await rowNow()).place!.id, kind: 'description', text: 'Dusty frames and a draught.' });
-    const row = await rowNow();
+    // The place's description and its book row say the same words; the GM shows both.
+    const words = 'Dusty frames and a draught.';
+    const GALLERY = { id: 'moth-gallery', name: PLACE, type: 'location', playerView: { text: words }, gm: { text: { blocks: [{ id: 'dust', p: words }] } } };
+    forgetPackPlaces();
+    world.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
+    world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, overrides: {}, priority: 2 });
+    world.tables.library_entries.push({ id: 'entry-gallery', pack_id: 'pack-reed', kind: 'location', pack_entry_id: GALLERY.id, name: PLACE, data: GALLERY });
+    await runCommand(registry, world.db, users.gm, setPlace, { campaignId: campaign, group: shownTo, name: '', packEntry: { packId: 'pack-reed', packEntryId: GALLERY.id, name: PLACE, data: GALLERY } });
+    const row = (await loadGroupPlaces(world.db, campaign, started.data.id))!.get(shownTo)!;
     expect((await runCommand(registry, world.db, users.gm, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! })).ok).toBe(true);
+    expect((await runCommand(registry, world.db, users.gm, showBookRow, { campaignId: campaign, placeId: row.place!.id, group: shownTo, rowId: 'dust' })).ok).toBe(true);
   }
   return { gm, sam, jo, campaign, wren, moss, ash, users };
 }

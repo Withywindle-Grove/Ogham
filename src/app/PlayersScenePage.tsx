@@ -3,20 +3,17 @@
 // row of tiles, the map, the marching order and the bottom row (PlayersSceneTiles.tsx). On a phone one column: the two
 // rows of tiles, the marching order, the card, the map. `PartyGroups` fills it.
 //
-// Until their own tickets (#1684 to #1692) today's other parts stand under the card: the time and its lines, a town's
-// parts, a day's travel and camp, the known places, the place's own activities, Split party. No frame draws them.
+// Until their own tickets (#1670, #1684) today's other parts stand under the card: the time and its lines, a town's
+// parts, a day's travel and camp. No frame draws them.
 //
-// Before anything of the place is shown to the group (mc-28b, mc-50) the card says so without a name (`SomewhereNew`),
-// so nothing of an unshown place can reach the screen through it (hard rule 5).
+// The card is PlayersPlaceCard.tsx (#1688). A group at no place the players' reads name has `SomewhereNew` in its stead.
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock } from '../modules/expedition/placeRules.ts';
 import { groupActions, type PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { DiceWords } from '../ui/dice.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { Icon } from '../ui/icons.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
 import { ListRow, RowList, SkeletonRows, WarningSign } from '../ui/parts.tsx';
@@ -132,7 +129,7 @@ export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | nu
  * The time tile, under the place's card until the header and Rest have their own tickets (#1670, #1684): the mode's name
  * over its count, then the facts the top row has no tile for, Rest and the Encounter check, as its lines. `rest`: the
  * Rest button (the Scene's `restButton(group, true)`), drawn while `restDue`. `turn`: the players' turn button (DT2,
- * #947), in a dungeon mode only.
+ * #947), which no Scene gives since #1688; it goes with Player Actions (#1693).
  */
 export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: PlayersSceneFactsView | null; rest?: ReactNode; turn?: ReactNode }) {
   if (!view) return null;
@@ -146,7 +143,6 @@ export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: Pl
     <div role="group" aria-label="The time" className="players-facts tile-grid">
       {time ? (
         <Tile cols={4} phone="full" label={time.label} figure={time.figure} className="players-facts__time">
-          {/* "What do you do?" under the turn, in a dungeon mode (DT2, sb-1; 82-13 C): the Scene's caller places it. */}
           {turn}
           {lines.map((f) => (
             <button key={f.id} type="button" className="players-facts__line" aria-label={factName(f)} onClick={() => onOpen(f.id)}>
@@ -179,8 +175,8 @@ export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: Pl
   );
 }
 
-/** The place's card before anything of the place is shown: no name, said in one line. */
-export function SomewhereNew() {
+/** The place's card of a group at no place it can read of: said in one line, then what is shared with it (`children`). */
+export function SomewhereNew({ children }: { children?: ReactNode }) {
   return (
     <PlayersSceneCard label="Where you are">
       <p className="players-page__over" aria-hidden="true">
@@ -188,6 +184,7 @@ export function SomewhereNew() {
       </p>
       <h3 className="players-page__name">Somewhere new</h3>
       <p className="players-page__line">Your GM hasn’t described this place yet.</p>
+      {children}
     </PlayersSceneCard>
   );
 }
@@ -199,30 +196,6 @@ export function SomewhereNew() {
 export function activityBlocks(action: PlayerAction): RuleBlock[] {
   const source: RuleBlock[] = action.source ? [{ kind: 'source', text: `From your setting: ${action.source}` }] : [];
   return [...blocksOfRead(action.blocks ?? action.text), ...source];
-}
-
-/**
- * The place's own activities, then its Area's (SC5 of docs/specs/scene-loop.md; sb-2; `PlayersPlaceCard.activities`), a
- * button each that opens its words; none, no card. The setting's common activities are behind the Adventure tile.
- * Nothing on the card or its sheets proposes, rolls or sends anything.
- */
-export function PlayersActivities({ own }: { own: readonly PlayerAction[] }) {
-  const [open, setOpen] = useState<PlayerAction | null>(null);
-  if (own.length === 0) return null;
-  return (
-    <PlayersSceneCard label="Activities">
-      <h3 className="players-page__heading">Activities</h3>
-      <ButtonGroup className="players-activities">
-        {own.map((action) => (
-          <button key={action.id} type="button" className="button-secondary button-secondary--small players-activities__button" onClick={() => setOpen(action)}>
-            <Icon name="open-book" size={20} />
-            <span>{action.name}</span>
-          </button>
-        ))}
-      </ButtonGroup>
-      {open && <RuleSheet placeName="" line="Activities" name={open.name} blocks={activityBlocks(open)} onClose={() => setOpen(null)} />}
-    </PlayersSceneCard>
-  );
 }
 
 /**

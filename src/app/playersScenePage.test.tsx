@@ -7,13 +7,14 @@
 //   * ⋯ holds "Edit marching order" only, and opens the list;
 //   * one group at a time, with the chips where a player's characters are in more than one;
 //   * the band's own facts are left out from the first draw, the loading too, and come back when the page can't be read;
-//   * before anything of the place is shown: "Somewhere new", no empty box, nothing of the place's name on the page;
+//   * before anything of the place is shown: the place's name alone, no empty box, and nothing that says more exists;
 //   * loading: still bars where the marching order and the card will be.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { chooseGroup } from '../modules/expedition/groupPlay.ts';
+import { showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -104,31 +105,19 @@ describe("the players' Scene, the page's structure (SB14)", () => {
 });
 
 describe("the players' Scene on the party's page (SB14)", () => {
-  // Purpose (mc-28b, mc-50; hard rule 5): before the GM shows anything of the place, a player reads "Somewhere new" with
-  // no empty box beside it, in words with no "Spot" or "Site" (p2p-1); the place's name is nowhere on the page.
-  it('before anything is shown: Somewhere new, no empty box, no name of the place', async () => {
+  // Purpose (#1688; #1663's ruling; hard rule 5): before the GM shows anything of the place, a player reads its name, on
+  // arrival, with no empty box and no words that say more exists, and in no "Spot" or "Site" (p2p-1). The card holds no
+  // button: "Split party" is the GM's (97-P2).
+  it('before anything is shown: the place’s name alone, no empty box, no word of more', async () => {
     const t = await table();
     const { container } = open(t, 'sam');
-    const card = within((await screen.findByRole('heading', { name: 'Somewhere new' })).closest<HTMLElement>('[data-area="card"]')!);
-    expect(card.getByText('Your GM hasn’t described this place yet.')).toBeTruthy();
+    await screen.findByRole('heading', { name: PLACE });
     await waitFor(() => expect(area(container, 'map').childElementCount).toBe(0));
     expect(await within(area(container, 'marching')).findByRole('heading', { name: 'Marching order' })).toBeTruthy();
+    expect(area(container, 'card').textContent).toBe(PLACE);
+    expect(within(area(container, 'card')).queryByRole('button')).toBeNull();
     expect(container.textContent).not.toMatch(/\b(spot|site)s?\b/i);
-    expect(container.textContent).not.toContain(PLACE);
-    expect(container.textContent).not.toContain('Dusty frames');
-  });
-
-  // Purpose (97-P1): once the GM shows a piece, the place and that piece stand in the card's area, with today's Split
-  // party under them.
-  it('once a piece is shown: the place in the card, Split party under it', async () => {
-    const t = await table();
-    await t.showFirst();
-    const { container } = open(t, 'sam');
-    const place = await screen.findByRole('heading', { name: PLACE });
-    const card = within(area(container, 'card'));
-    expect(card.getByText('Dusty frames and a draught.')).toBeTruthy();
-    expect(card.queryByRole('heading', { name: 'Somewhere new' })).toBeNull();
-    expect(place.compareDocumentPosition(card.getByRole('button', { name: 'Split party' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.textContent).not.toMatch(/Dusty frames|Somewhere new|hasn’t described/);
   });
 
   // Purpose ("A tile with nothing behind it yet is not drawn"): with no facts and no rules to open, the rows hold the
@@ -137,14 +126,14 @@ describe("the players' Scene on the party's page (SB14)", () => {
   it('draws only the tiles with something behind them, and a fact’s tile opens the fact', async () => {
     const t = await table();
     const bare = open(t, 'sam');
-    await screen.findByRole('heading', { name: 'Somewhere new' });
+    await screen.findByRole('heading', { name: PLACE });
     expect(tilesOf(area(bare.container, 'top'))).toEqual(['No caller']);
     expect(tilesOf(area(bare.container, 'bottom'))).toEqual(['Move on']);
     bare.unmount();
     const fact = (id: Fact['id'], label: string, value: string): Fact => ({ id, label, value, sub: null, state: 'quiet', warn: false, die: null });
     const onOpen = vi.fn();
     const { container } = open(t, 'sam', { view: { time: { label: 'Dungeon', figure: 'Turn 3' }, facts: [fact('light', 'Light', 'Rushlight'), fact('weather', 'Weather', 'Drizzle'), fact('check', 'Encounter check', 'Every 2 turns')], onOpen, claim: () => undefined } });
-    await screen.findByRole('heading', { name: 'Somewhere new' });
+    await screen.findByRole('heading', { name: PLACE });
     const top = area(container, 'top');
     expect(tilesOf(top)).toEqual(['No caller', 'Drizzle', 'Light']);
     await userEvent.click(within(top).getByRole('button', { name: 'Light: Rushlight.' }));
@@ -196,7 +185,7 @@ describe("the players' Scene on the party's page (SB14)", () => {
     const page = open(t, 'sam', { view });
     expect(screen.getByRole('status', { name: 'Loading where you are' })).toBeTruthy();
     expect(claim.mock.calls).toEqual([[true]]);
-    await screen.findByRole('heading', { name: 'Somewhere new' });
+    await screen.findByRole('heading', { name: PLACE });
     expect(claim).toHaveBeenLastCalledWith(true);
     page.unmount();
     expect(claim).toHaveBeenLastCalledWith(false);
@@ -237,7 +226,7 @@ describe("the players' Scene on the party's page (SB14)", () => {
   it('keeps the players’ page when the towns can’t be read', async () => {
     const t = await table();
     const { container } = open(t, 'sam');
-    expect(await screen.findByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: PLACE })).toBeTruthy();
     const real = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
     const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) =>
       name === 'scene_town' || name === 'scene_town_here' ? Promise.resolve({ data: null, error: { message: 'The network dropped.' } }) : real(name, args)) as never);
@@ -246,7 +235,7 @@ describe("the players' Scene on the party's page (SB14)", () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith('scene_town', expect.anything()));
     await waitFor(() => expect(spy.mock.results.length).toBeGreaterThan(3));
     expect(container.querySelector('.players-page')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: PLACE })).toBeTruthy();
     expect(screen.queryByText("Couldn't load the party's groups. Check your connection and try again.")).toBeNull();
   });
 
@@ -268,7 +257,7 @@ describe("the players' Scene on the party's page (SB14)", () => {
     };
     await alone(t.users.sam, moss);
     await alone(joUser, ash);
-    // Moss moves on alone, to a place not shown.
+    // Moss moves on alone, to a place with nothing shown: its name alone.
     world.signInAs(t.gm);
     expect((await runCommand(createAppRegistry(), world.db, t.users.gm, setPlace, { campaignId: t.campaign, group: 2, name: 'The Weir’s Throat', placeId: null, packEntry: null })).ok).toBe(true);
     const { container } = open(t, 'sam');
@@ -276,9 +265,9 @@ describe("the players' Scene on the party's page (SB14)", () => {
     const chips = within(screen.getByRole('group', { name: 'Group in focus' }));
     expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual(['✓ Group 1, 1', 'Group 2, 1']);
     await userEvent.click(chips.getByRole('button', { name: 'Group 2, 1' }));
-    expect(await screen.findByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'The Weir’s Throat' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: PLACE })).toBeNull();
-    expect(container.textContent).not.toContain('Weir');
+    expect(container.querySelector('.book-rows')).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Move on' }).map((b) => b.classList.contains('raised-tile--accent'))).toEqual([true]);
   });
 });
@@ -366,7 +355,7 @@ describe("the players' place card on the page (P4)", () => {
   async function packTable() {
     const t = await table();
     const AREA = { id: 'drowned-harbour', name: 'The Drowned Harbour', type: 'area', playerView: { text: 'Black water.' }, gm: { sections: [{ heading: 'What everyone knows', text: 'Nobody crosses at slack water.' }, { heading: 'The eel-mother', text: 'She sleeps under the third pile.' }] } };
-    const JETTY = { id: 'the-jetty', name: 'The Jetty', key: '1', type: 'location', parentId: 'drowned-harbour', playerView: { text: 'Black piles and a slick deck.' } };
+    const JETTY = { id: 'the-jetty', name: 'The Jetty', key: '1', type: 'location', parentId: 'drowned-harbour', playerView: { text: 'Black piles and a slick deck.' }, gm: { text: { blocks: [{ id: 'piles', aloud: true, p: 'Black piles and a slick deck.' }, { id: 'hollow', p: 'The third pile is hollow.' }] } } };
     world.tables.packs.push({ id: 'pack-reed', owner_user_id: t.gm, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
     world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: t.campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
     for (const data of [AREA, JETTY]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
@@ -374,53 +363,64 @@ describe("the players' place card on the page (P4)", () => {
     const registry = createAppRegistry();
     const moved = await runCommand(registry, world.db, t.users.gm, setPlace, { campaignId: t.campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: JETTY.id, name: JETTY.name, data: JETTY } });
     expect(moved.ok).toBe(true);
-    return { ...t, registry };
+    /** The GM opens the eye of a row of the place the party is at. */
+    const showRow = async (rowId: string) => {
+      world.signInAs(t.gm);
+      const visit = (await loadGroupPlaces(world.db, t.campaign, (world.tables.expeditions[0] as { id: string }).id))!.get(1)!;
+      expect((await runCommand(registry, world.db, t.users.gm, showBookRow, { campaignId: t.campaign, placeId: visit.place!.id, group: 1, rowId })).ok).toBe(true);
+    };
+    return { ...t, registry, showRow };
   }
 
-  // Purpose (ppf-6, ppf-1, sf-10): once the jetty is shown and the GM has shared one section of the Area, the page
-  // holds the Location's card ("1. The Jetty" under the trail, in place of today's place line) with Knowledge
-  // (sl-11) under its name, which opens the section's words; no Area card while no other Location is known
-  // (fx3-5, 77-B1: its heading alone only repeated the map's title); nothing of the section not shared is anywhere.
-  it("shows the Location's card with Knowledge, no empty Area card, and nothing of what was not shared", async () => {
+  // Purpose (#1688; 97-P2; rgs-2): with one row shown and one section of the Area shared, the card's area holds the
+  // place's card, "1. The Jetty" under its trail: the shown row, then the shared section, its heading and its words.
+  // Nothing of the row not shown, nor of the section not shared, is anywhere on the page.
+  it("shows the place's card with the shown row and the shared section, and nothing of the rest", async () => {
     const t = await packTable();
-    const visit = (await loadGroupPlaces(world.db, t.campaign, (world.tables.expeditions[0] as { id: string }).id))!.get(1)!;
-    expect((await runCommand(t.registry, world.db, t.users.gm, showPiece, { campaignId: t.campaign, row: visit, piece: visit.pieces[0]! })).ok).toBe(true);
+    await t.showRow('piles');
     const { setKnowledgeShare } = await import('../modules/expedition/placeKnowledge.ts');
     expect((await runCommand(t.registry, world.db, t.users.gm, setKnowledgeShare, { campaignId: t.campaign, group: 1, packId: 'pack-reed', entryId: 'drowned-harbour', sectionAt: 0, share: true })).ok).toBe(true);
     const { container } = open(t, 'sam');
-    // Once loaded (the loading bars give way to the page), the card's area holds the Location's card.
-    const location = await screen.findByRole('region', { name: 'Where you are: 1. The Jetty' });
-    expect(area(container, 'card').contains(location)).toBe(true);
-    expect(within(location).getByRole('navigation', { name: 'Where this is' }).textContent).toBe('The Drowned Harbour');
-    expect(within(location).getByText('Black piles and a slick deck.')).toBeTruthy();
+    // Once loaded (the loading bars give way to the page), the card's area holds the place's card.
+    const card = await screen.findByRole('region', { name: 'Where you are: 1. The Jetty' });
+    expect(area(container, 'card').contains(card)).toBe(true);
+    expect(within(card).getByRole('navigation').textContent).toContain('The Drowned Harbour');
+    expect(card.querySelector('.book-rows')!.textContent).toBe('Black piles and a slick deck.');
+    expect([...card.querySelectorAll('.headed-piece')].map((p) => p.textContent)).toEqual(['What everyone knowsNobody crosses at slack water.']);
     expect(container.querySelector('.place-line')).toBeNull();
-    const known = await within(location).findByRole('button', { name: 'Knowledge' });
-    expect(container.querySelector('.players-area')).toBeNull();
-    expect(container.textContent).not.toContain('eel-mother');
-    await userEvent.setup().click(known);
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    expect(document.body.textContent).not.toContain('eel-mother');
+    expect(document.body.textContent).not.toMatch(/eel-mother|third pile/);
   });
 
-  // Purpose (ppf-4; p4s-1): a Location of the Area the group was shown before stands on the Area card by number, its
-  // first shown piece on the line under it; a piece of it never shown is nowhere on the page.
-  it("lists a known Location with its first shown piece, and nothing of it not shown", async () => {
+  // Purpose (#1688, SB14; 97-P22): a place the party has been to is read again from the trail, its shown row alone; the
+  // place never visited is not listed, a row never shown is nowhere, and the reading moves nobody.
+  it('reads a place visited again from the trail, lists none not visited, and moves nobody', async () => {
     const t = await packTable();
-    const WRECK = { id: 'the-wreck', name: 'The Wreck', key: '2', type: 'location', parentId: 'drowned-harbour', playerView: { text: 'A cog on her side on the bar.', aspects: [{ lead: 'Ribs', text: 'A tarred box under her ribs.' }] } };
-    world.tables.library_entries.push({ id: 'entry-the-wreck', pack_id: 'pack-reed', kind: 'location', pack_entry_id: WRECK.id, name: WRECK.name, data: WRECK });
-    const trip = (world.tables.expeditions[0] as { id: string }).id;
+    const WRECK = { id: 'the-wreck', name: 'The Wreck', key: '2', type: 'location', parentId: 'drowned-harbour', gm: { text: { blocks: [{ id: 'cog', p: 'A cog on her side on the bar.' }, { id: 'ribs', p: 'A tarred box under her ribs.' }] } } };
+    const LEDGE = { id: 'the-ledge', name: 'The Ledge', key: '3', type: 'location', parentId: 'drowned-harbour' };
+    for (const data of [WRECK, LEDGE]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
     const JETTY = world.tables.library_entries.find((e) => e.pack_entry_id === 'the-jetty')!.data as { id: string; name: string };
-    for (const data of [WRECK, JETTY]) {
+    const moveTo = async (data: { id: string; name: string }) => {
       world.signInAs(t.gm);
       expect((await runCommand(t.registry, world.db, t.users.gm, setPlace, { campaignId: t.campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: data.id, name: data.name, data } })).ok).toBe(true);
-      const row = (await loadGroupPlaces(world.db, t.campaign, trip))!.get(1)!;
-      if (!row.pieces[0]!.shown) expect((await runCommand(t.registry, world.db, t.users.gm, showPiece, { campaignId: t.campaign, row, piece: row.pieces[0]! })).ok).toBe(true);
-    }
+    };
+    await moveTo(WRECK);
+    await t.showRow('cog');
+    await moveTo(JETTY);
+    await t.showRow('piles');
     const { container } = open(t, 'sam');
-    await screen.findByRole('region', { name: 'Where you are: 1. The Jetty' });
-    const row = await within(area(container, 'card')).findByRole('button', { name: /^2\. The Wreck/ });
-    expect(row.querySelector('.list-row__sub')?.textContent).toBe('A cog on her side on the bar.');
+    const user = userEvent.setup();
+    const here = await screen.findByRole('region', { name: 'Where you are: 1. The Jetty' });
+    const events = world.tables.events.length;
+    await user.click(within(here).getByRole('button', { name: 'The Drowned Harbour' }));
+    const sheet = await screen.findByRole('dialog', { name: /Locations/ });
+    expect(sheet.textContent).not.toContain('The Ledge');
+    await user.click(within(sheet).getByRole('button', { name: /The Wreck/ }));
+    const again = await screen.findByRole('region', { name: 'Reading again: 2. The Wreck' });
+    expect(again.querySelector('.book-rows')!.textContent).toBe('A cog on her side on the bar.');
     expect(container.textContent).not.toContain('tarred box');
+    await user.click(within(again).getByRole('button', { name: 'Back to the Scene' }));
+    expect(await screen.findByRole('region', { name: 'Where you are: 1. The Jetty' })).toBeTruthy();
+    expect(world.tables.events).toHaveLength(events);
   });
 });
 
@@ -511,13 +511,13 @@ describe("the players' map (P5; mc-37, dp-3; 01-08, 01-08c, PL1, PL2)", () => {
     const t = await table();
     await t.addMap(true);
     let page = open(t, 'sam');
-    await screen.findByRole('heading', { name: 'Somewhere new' });
+    await screen.findByRole('heading', { name: PLACE });
     await waitFor(() => expect(area(page.container, 'map').childElementCount).toBe(0));
     cleanup();
     await t.showFirst();
     await t.moveOn();
     page = open(t, 'sam');
-    await screen.findByRole('heading', { name: 'Somewhere new' });
+    await screen.findByRole('heading', { name: 'The Cellar Stair' });
     expect(await within(area(page.container, 'map')).findByRole('region', { name: 'The map' })).toBeTruthy();
   });
 

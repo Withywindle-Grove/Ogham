@@ -138,7 +138,7 @@ describe("a player's Move on on the Scene (SC2)", () => {
   it('opens before anything is shown and says there is no way on, showing no way', async () => {
     const t = await harbour();
     const { container } = open(t, 'sam');
-    const where = await sheet('Where to?');
+    const where = await sheet('From The jetty, where to?');
     await waitFor(() => expect(within(where).getByText('No way on from here that you know of.')).toBeTruthy());
     expect(document.body.textContent).not.toMatch(/Rowing|Swimming|Walking|Clambering|wreck|customs|sea cave/i);
     expect(container.querySelector('.where-to')).toBeNull();

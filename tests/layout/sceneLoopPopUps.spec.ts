@@ -1,12 +1,11 @@
 // The scene loop's pop-ups that had no built picture (review of PR 1056, finding 4; docs/specs/scene-loop.md SC2,
-// SC3; page 81, frames 81-3 B, 81-6 A and 81-6 B, approved 2026-12-09), in a real browser on the layout page's invented
-// harbour (?placePage=spot&ways=1). Sam plays Wren. What it checks, in plain words:
+// SC3; page 81, frame 81-3 B, approved 2026-12-09), in a real browser on the layout page's invented harbour
+// (?placePage=spot&ways=1). Sam plays Wren. The Knowledge pop-ups of 81-6 went with their button (#1688: the shared
+// sections stand in the place's card). What it checks, in plain words:
 //   * 81-3 B: Ash is the caller (&caller=other); Sam's tap on a way sends nothing and opens "Ash moves the party",
 //     "Move on" over it, with the sentence that the caller's tap tells the GM where the party wants to go;
 //   * no caller (sb-1): the tap sends nothing and opens "The GM chooses a caller";
 //   * the GM's view as a player (⚑ 17 of the GM's view): the tap sends nothing and opens "Only the caller asks";
-//   * 81-6 A: Knowledge with nothing shared opens "Knowledge" over the place's name, and says nothing is shared yet;
-//   * 81-6 B: with two sections shared (&shared=2), Knowledge lists them;
 //   * the Caller tile in the GM's view as a player opens the circles to choose from;
 //   * each pop-up stays whole on the screen; nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and
 //     axe finds no serious problem, at 375 and 1180 px, light. Each test saves its picture for sitting C.
@@ -89,51 +88,6 @@ for (const width of [375, 1180] as const) {
       const told = page.getByRole('dialog', { name: 'Move on: Only the caller asks' });
       await expect(told.getByText("The caller's own tap tells you where the party wants to go. In a player's view a tap sends nothing.")).toBeVisible();
       await checked(page, told, `81-3-gm-view-${width}-light`);
-    });
-
-    // Purpose (81-6 A; sl-10): Knowledge with nothing shared opens, over the place's name, and says nothing is shared yet.
-    test('81-6 A: Knowledge with nothing shared', async ({ page }) => {
-      await playersScene(page, '&caller=1');
-      await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
-      const known = page.getByRole('dialog', { name: /Knowledge/ });
-      await expect(known.getByText(/Nothing shared/)).toBeVisible();
-      await checked(page, known, `81-6-A-knowledge-none-${width}-light`);
-    });
-
-    // Purpose (delta review of PR 1056, finding 1): 81-6 A draws the standard pop-up, its one line body text in ink, not muted.
-    test('81-6 A: nothing shared is the standard pop-up with a body line', async ({ page }) => {
-      await playersScene(page, '&caller=1');
-      await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
-      const known = page.getByRole('dialog', { name: /Knowledge/ });
-      await expect(known).not.toHaveClass(/dialog--wide/);
-      await expect(known.getByText(/Nothing shared/)).not.toHaveClass(/auth__meta/);
-    });
-
-    // Purpose (covering review of PR 1056, finding 1): as drawn in 81-6 A, the pop-up ends at its one line, body size in
-    // the ink of its title, with no empty list under it.
-    test('81-6 A: nothing shared ends at its line, body size in ink', async ({ page }) => {
-      await playersScene(page, '&caller=1');
-      await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
-      const known = page.getByRole('dialog', { name: /Knowledge/ });
-      const line = known.getByText(/Nothing shared/);
-      await expect(line).toBeVisible();
-      await expect(known.locator('.players-area__rows')).toHaveCount(0);
-      const drawn = await line.evaluate((el) => {
-        const title = el.closest('[role="dialog"]')!.querySelector('h1, h2, h3');
-        const style = getComputedStyle(el);
-        return { size: parseFloat(style.fontSize), ink: style.color === getComputedStyle(title ?? el).color };
-      });
-      expect(drawn.size).toBeGreaterThanOrEqual(16);
-      expect(drawn.ink).toBe(true);
-    });
-
-    // Purpose (81-6 B; sl-11): with two sections shared, Knowledge lists them.
-    test('81-6 B: Knowledge with two sections shared', async ({ page }) => {
-      await playersScene(page, '&caller=1&shared=2');
-      await page.getByRole('button', { name: 'Knowledge', exact: true }).click();
-      const known = page.getByRole('dialog', { name: /Knowledge/ });
-      await expect(known.getByText(/Nothing shared/)).toHaveCount(0);
-      await checked(page, known, `81-6-B-knowledge-two-${width}-light`);
     });
 
     // Purpose (hard rule 7, one accent a screen; finding 2): while the rest is due the slot's Rest holds the accent, so

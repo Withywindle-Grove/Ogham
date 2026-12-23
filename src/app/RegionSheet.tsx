@@ -15,6 +15,7 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { HeadedPiece } from '../ui/HeadedPiece.tsx';
 import { EyeToggle } from '../ui/parts.tsx';
 import { PlaceFactLines, SectionWords, type FactLinks } from './PlaceFacts.tsx';
 import type { PieceEye, RegionEyes } from './regionEyes.tsx';
@@ -103,15 +104,9 @@ const LevelPart = ({ name, children }: { name: string; children: ReactNode }) =>
 
 /** One headed piece, its heading in the accent, its eye at the right; a piece the book gives no heading is its words. */
 const Piece = ({ heading, eye, children }: { heading: string; eye: PieceEye | null; children: ReactNode }) => (
-  <div className="region-sheet__piece">
-    {(heading || eye) && (
-      <div className="region-sheet__head">
-        {heading && <h4 className="region-sheet__heading">{heading}</h4>}
-        {eye && <Eye eye={eye} />}
-      </div>
-    )}
+  <HeadedPiece heading={heading} end={eye && <Eye eye={eye} />}>
     {children}
-  </div>
+  </HeadedPiece>
 );
 
 /** The piece's eye, open or shut; for a rule the book keeps for the GM, the crossed eye, whose tap says so (ds-2). */
