@@ -335,7 +335,7 @@ Once a day, Francis's PC makes a locked (encrypted) copy of the main database in
 
 | Command, in the fixed clone's folder | What it does |
 |---|---|
-| `node scripts/daily-backup.mjs setup --folder="<Drive folder>" [--at=13:00]` | Francis types it in a terminal. It asks for the backup password twice, saves the settings, sets the two Windows tasks and shows a test notice. Typed again, it keeps the password, and the folder and time you do not name. Type it again after Node is moved or reinstalled |
+| `node scripts/daily-backup.mjs setup --folder="<Drive folder>" [--at=13:00]` | Francis types it in a terminal. `--at` is the PC’s own time. It asks for the backup password twice, saves the settings, sets the two Windows tasks and shows a test notice. Typed again, it keeps the password, and the folder and time you do not name. Type it again after Node is moved or reinstalled |
 | `node scripts/daily-backup.mjs run` | Makes one copy now (what the first task does) |
 | `node scripts/daily-backup.mjs check` | Shows a notice if the newest good copy is more than 3 days old, or if it can't delete a killed run's unlocked files (what the second task does) |
 | `node scripts/daily-backup.mjs open --file="<copy>" [--to=<folder>]` | Asks for the password and writes the unlocked file, for a restore; without `--to`, into `backups/opened/`. Delete that file afterwards |
