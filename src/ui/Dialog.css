@@ -14,22 +14,42 @@
 /* Pop-ups fit the screen (FX2-7, #748; item 11; frame 72-B3, approved 2026-12-07): every form but the full screen is
    never taller than the screen less its margins and the safe areas (B20), wherever the page is scrolled; a short one is
    as high as its words. `--dialog-ground` is the card's colour, which its head and foot take while they stay in view
-   (below); `--dialog-pad-end` its bottom padding, which a form changes (the safe area under it) and its foot matches. */
+   (below); `--dialog-pad`, `--dialog-pad-side` and `--dialog-pad-foot` the space inside it at the top, the sides and the
+   foot; `--dialog-pad-end` its bottom padding, which a form changes (the safe area under it) and its foot matches. */
 .dialog {
   --dialog-ground: var(--popup);
-  --dialog-pad-end: var(--pad);
+  --dialog-pad: var(--pad);
+  --dialog-pad-side: var(--pad);
+  --dialog-pad-foot: var(--pad);
+  --dialog-pad-end: var(--dialog-pad-foot);
   display: flex;
   flex-direction: column;
   gap: var(--gap);
   width: min(var(--popup-width-min), 100%);
   max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
-  padding: var(--pad) var(--pad) var(--dialog-pad-end);
+  padding: var(--dialog-pad) var(--dialog-pad-side) var(--dialog-pad-end);
   border-radius: var(--radius-sheet);
   background: var(--dialog-ground);
   color: var(--ink);
   box-shadow: var(--shadow-popup);
   outline: none;
+}
+
+/* The Scene's own pop-ups (`ScenePopUpScope`; page 97: 97-G8, 97-H7): more space inside. Francis approved it for the Scene
+   alone, so every other pop-up keeps `--pad`. */
+.dialog--scene {
+  --dialog-pad: calc(var(--space-4) + var(--space-1));
+  --dialog-pad-side: var(--space-5);
+  --dialog-pad-foot: var(--space-5);
+}
+
+@media (max-width: 699px) {
+  .dialog--scene {
+    --dialog-pad: var(--space-4);
+    --dialog-pad-side: var(--space-4);
+    --dialog-pad-foot: calc(var(--space-5) + var(--space-1));
+  }
 }
 
 /* The title and Close (✕) on one line, Close at the top right (tf-8). */
@@ -56,10 +76,10 @@
    unscrolled is unchanged. */
 .dialog:not(.dialog--preview) > .dialog__head {
   position: sticky;
-  top: calc(0px - var(--pad));
+  top: calc(0px - var(--dialog-pad));
   z-index: 2;
-  margin-block-start: calc(0px - var(--pad));
-  padding-block-start: calc(var(--pad) - var(--space-2));
+  margin-block-start: calc(0px - var(--dialog-pad));
+  padding-block-start: calc(var(--dialog-pad) - var(--space-2));
   background: var(--dialog-ground);
 }
 
@@ -123,11 +143,11 @@
   padding-block-start: var(--space-2);
 }
 
-/* Tabs or a way of Travel's (#1681) in it are taller than the ✕: they keep the card's own edge above them, and the ✕
-   stands at their middle. */
-.dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs, .travel-row) {
+/* Tabs, a way of Travel's (#1681) or Rest's button (#1690) in it are taller than the ✕: they keep the card's own edge
+   above them, and the ✕ stands at their middle. */
+.dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs, .travel-row, .suggest-rest__send) {
   align-items: center;
-  padding-block-start: var(--pad);
+  padding-block-start: var(--dialog-pad);
 }
 
 /* A time row in it (#1682, 97-G3) keeps the same edge above it. The ✕ stands at its middle while it is one line, and at
@@ -151,7 +171,7 @@
 
 /* Its fields are taller than a title, so they keep the card's whole padding over them. */
 .dialog:not(.dialog--preview) > .dialog__head--row {
-  padding-block-start: var(--pad);
+  padding-block-start: var(--dialog-pad);
 }
 
 /* Variant "Figure head" (plan dec-player-figure-sheet; mockup december/14, P7 and P7b): a figure's sheet (a save, a
@@ -334,8 +354,8 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 
   .dialog--picture.dialog--preview {
@@ -353,8 +373,8 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 }
 
@@ -372,8 +392,8 @@
     height: auto;
     max-height: 90dvh;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-    padding-top: var(--pad);
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    padding-top: var(--dialog-pad);
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
     animation: sheet-up 200ms ease-out;
   }
 }
@@ -401,7 +421,7 @@
 @media (min-width: 700px) {
   .dialog--sheet {
     max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 }
 
@@ -543,7 +563,7 @@
   border-radius: 0;
   --dialog-ground: var(--sheet);
   border-inline-end: var(--line-hair) solid var(--rule);
-  padding-top: calc(var(--pad) + env(safe-area-inset-top));
+  padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
   --dialog-pad-end: env(safe-area-inset-bottom);
   overscroll-behavior: contain;
 }

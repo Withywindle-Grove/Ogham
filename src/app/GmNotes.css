@@ -3,7 +3,7 @@
   display: grid;
   gap: var(--space-2);
   /* The widest the card fits, whatever is written: the box never grows with its words. */
-  inline-size: calc(var(--popup-width-max) - 2 * var(--pad));
+  inline-size: calc(var(--popup-width-max) - 2 * var(--dialog-pad-side, var(--pad)));
   max-inline-size: 100%;
 }
 

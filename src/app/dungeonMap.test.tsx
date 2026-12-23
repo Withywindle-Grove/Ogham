@@ -15,6 +15,7 @@
 //   * Next turn waits for the plan just drawn, the map closes once the clock has moved, and stays open where it has not;
 //   * a plan the database refuses goes back to the one before, with its words;
 //   * the S of a secret door shows only while it is not found; what players don't see is dim;
+//   * a door held from players only because the app can't tell which is a hidden way's own lets the plan through, with no S;
 //   * a level with no grid says so, with nothing to move; the second group's marker shows its number.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -291,6 +292,27 @@ describe('the sheet (97-G60)', () => {
     await loaded();
     await screen.findByRole('img', MARKER);
     expect(document.querySelectorAll('.gm-map__secret, .big-map__door--secret')).toHaveLength(0);
+  });
+
+  // Purpose (#1961, B1): the pack says there is a hidden door and gives no point, so the app can't tell which door it is.
+  // Players are told of none of them. The GM's marker goes through, and the map marks none as secret: before this, one
+  // such way shut the party in. A door tied by the way's point, or marked secret in the map's file, stops the marker.
+  it.each([
+    { name: 'draws the plan through a door the app can’t tell from a hidden one', point: false, secret: false, ends: [2, 3], marked: 0 },
+    { name: 'ends the plan at a door that a hidden way names by its point', point: true, secret: false, ends: [5, 3], marked: 1 },
+    { name: 'ends the plan at a door that the file marks secret', point: false, secret: true, ends: [5, 3], marked: 1 },
+  ])('$name', async ({ point, secret, ends, marked }) => {
+    const grid = world.tables.level_grids[0]!;
+    grid.walls = WALLS.slice(0, 3);
+    grid.doors = [{ line: SECRET_DOOR.line, squares: SECRET_DOOR.squares, closed: true, ...(secret ? { secret: true } : {}) }];
+    if (!point) delete (world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-store-door')!.data as Record<string, unknown>).door;
+    open();
+    const frame = await loaded();
+    await waitFor(() => expect(world.tables.level_door_ties[0]?.ties).toEqual([{ door: 0, route: 'gt-store-door', hidden: true }]));
+    expect(document.querySelectorAll('.big-map__door--secret')).toHaveLength(marked);
+    expect(document.querySelectorAll('.gm-map__secret')).toHaveLength(marked);
+    await drag(frame, [7, 3], [2, 3]);
+    await waitFor(async () => expect((await plan())?.at(-1)).toEqual(ends));
   });
 
   // Purpose (DM5, story 33): the GM sees the squares players don't, dimmed; the explored ones are clear.

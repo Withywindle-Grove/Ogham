@@ -262,6 +262,21 @@ describe('Hidden here outside a dungeon (#1669)', () => {
     await waitFor(() => expect(button()).toBeTruthy());
   });
 
+  // Purpose (#1961): a pack may give a hidden way no travel time. It is as hidden as another: the button stands for it
+  // alone, the sheet lists it, and its eye shows it to players.
+  it('lists a hidden way that has no travel time, and shows it', async () => {
+    const entryOf = (id: string) => world.tables.library_entries.find((e) => e.pack_entry_id === id)!;
+    entryOf('gate').data = { id: 'gate', name: 'Gate hall', key: '1', hazards: [] };
+    delete (entryOf('gate-store').data as Record<string, unknown>).travel;
+    render(<ToastHost>{await there()}</ToastHost>);
+    await userEvent.click(await screen.findByRole('button', { name: HIDDEN_HERE_WORDS.open }));
+    const sheet = await screen.findByRole('dialog', { name: /Hidden here/ });
+    const eye = await within(sheet).findByRole('switch', { name: /^Show players: / });
+    expect(within(sheet).getAllByRole('listitem').map((r) => r.textContent)).toContain('A secret door, north wall of 1, to 5. Hidden store, 1–2 on d8');
+    await userEvent.click(eye);
+    await waitFor(() => expect(world.tables.way_reveals).toMatchObject([{ route_entry_id: 'gate-store', shown: true }]));
+  });
+
   // Purpose (#1962, B7): a place whose one hidden way has its mark kept for the GM still brings the button.
   it('stands where the pack keeps the way’s hidden mark for the GM', async () => {
     world.tables.library_entries.find((e) => e.pack_entry_id === 'gate-store')!.data = { id: 'gate-store', name: 'gate-store', from: 'gate', to: 'store', type: 'secret', travel: { value: 1, unit: 'turn' } };

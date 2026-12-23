@@ -34,8 +34,35 @@
   position: absolute;
 }
 
-/* A tablet held upright: the top row, the card, the marching order, the bottom row (97-U1). The map comes last until it
-   is a tile of the top row (#1676). */
+/* The map tile stands across its area (97-P1, 97-Q2). */
+.players-page__area > .map-tile {
+  grid-column: 1 / -1;
+}
+
+/* A tablet held upright (97-U1): the top row, the card, the marching order, the bottom row. The map is the top row's
+   fourth tile once there is one to draw; what stands for it before is words, so it keeps a line of its own, last. */
+@media (min-width: 600px) and (max-width: 1023px) {
+  .players-page:has(.map-tile) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: var(--space-3);
+  }
+
+  .players-page:has(.map-tile) > .players-page__area {
+    grid-column: 1 / -1;
+  }
+
+  .players-page:has(.map-tile) > [data-area='top'] {
+    grid-column: 1 / span 3;
+    grid-row: 1;
+  }
+
+  .players-page:has(.map-tile) > [data-area='map'] {
+    grid-column: 4;
+    grid-row: 1;
+  }
+}
+
 @media (min-width: 600px) {
   .players-page__area[data-area='notices'],
   .players-page__area[data-area='card'] {
@@ -88,6 +115,11 @@
   .players-page__area[data-area='bottom'] {
     grid-row: 4;
   }
+
+  /* Larger than the GM's (97-P1 beside 97-G1). */
+  .players-page .map-tile__open {
+    block-size: var(--map-tile-height);
+  }
 }
 
 /* The areas set the space between their parts: today's parts bring no outer space of their own. */
@@ -107,16 +139,6 @@
   border: 0;
   background: var(--tile-fill);
   box-shadow: var(--shadow-tile);
-}
-
-/* The map's own card is the lifted one: no second edge inside it. */
-.players-page__map > .players-page__card:has(> .map-card) {
-  padding: 0;
-}
-
-.players-page__map .map-card {
-  border: 0;
-  background: none;
 }
 
 /* A card in its tile (la-7): the tile gives the tint and the corner; the card its padding and the space between its
@@ -191,6 +213,12 @@
   overflow-wrap: break-word;
 }
 
+@media (max-width: 599px) {
+  .players-page__name {
+    font-size: var(--text-place-phone); /* 97-H1 */
+  }
+}
+
 .players-page__line {
   margin: 0;
   font-size: var(--text-16);
@@ -212,21 +240,6 @@
    size. */
 .players-activities {
   min-width: 0;
-}
-
-/* The common activities' pop-up (81-5): a group's name over its rows, as the pop-up's own small line over its title. */
-.players-common__group + .players-common__group {
-  margin-block-start: var(--space-4);
-}
-
-.players-common__group-name {
-  margin: 0 0 var(--space-1);
-  color: var(--muted);
-  font-size: var(--text-14);
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
 }
 
 .players-activities__button {

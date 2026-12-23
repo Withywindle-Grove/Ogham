@@ -59,6 +59,7 @@ import { PlaceMapPart } from './PlaceMap.tsx';
 import { TableListItem } from './EncounterTables.tsx';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { levelsAt } from '../modules/expedition/placeLevels.ts';
+import { GmSuggestions } from './GmSuggestions.tsx';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
 import { DungeonMap } from './DungeonMap.tsx';
@@ -888,6 +889,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {meeting.sheet}
       {editSheet}
       {bookEntry && <BookDetailPopUp detail={bookEntry} onClose={() => setBookEntry(null)} />}
+      {/* What the players suggest (SB16, #1690): a line of the GM's notices. */}
+      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} onTravel={travelOn} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
       {hoards.sheets}

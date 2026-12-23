@@ -2701,7 +2701,7 @@ export function PlayerCampaign({
     </>
   );
   const wrap = (screen: ReactNode) => (
-    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows} rules={() => go('rules')}>
+    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows}>
       {screen}
     </CampaignMenuProvider>
   );

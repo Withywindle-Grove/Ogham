@@ -81,6 +81,7 @@ import type { PlayerTab } from './navTabs.ts';
 import { PlayerScreen } from './PlayerScreen.tsx';
 import { PlayerViewContext, type PlayerView, type WaitingTarget } from './playerView.ts';
 import { PartyGroups } from './PartyGroups.tsx';
+import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneLightProvider } from './sceneLight.tsx';
@@ -682,6 +683,7 @@ export function GmCampaign({
             {/* A Move…'s checks (alsoWhen) go from the travel card to the time strip's card (build order 8). */}
             {/* Move on (5b-0) runs its moves through the time strip's advance; the GM's place page (5b) mounts it, and
                 its "Waiting for you" holds the strip's encounter cards (sceneWaiting.tsx). */}
+            <ScenePopUpScope.Provider value>
             <SceneCardProvider>
               <SceneMoveProvider>
                 <SceneLightProvider>
@@ -702,6 +704,7 @@ export function GmCampaign({
                 </SceneLightProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
+            </ScenePopUpScope.Provider>
           </>
         ) : section === 'rules' ? (
           <>

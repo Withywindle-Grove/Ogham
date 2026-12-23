@@ -15,6 +15,8 @@ import { noticesWords } from './player/PlayerNotices.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
 import { PlayersRestContext, PlayersRestTile } from './PlayersRestTile.tsx';
 import { PlayersVoteContext } from './playersVote.ts';
+import { PlayersSuggestionsContext } from './playersSuggestions.ts';
+import { SuggestionTiles } from './PlayersSuggestionTile.tsx';
 import { PlayersVoteTile } from './PlayersVoteTile.tsx';
 import { PlayersNoticesContext, type PlayersNotice, type PlayersNoticesView, type ToldWords } from './playersNotices.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
@@ -32,8 +34,8 @@ export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   );
 }
 
-/** The words told and what it pays, in the tile and in the pop-up alike. */
-function Told({ told }: { told: ToldWords }) {
+/** The words told and what it pays, in the tile, the pop-up and the Quest sheet alike. */
+export function Told({ told }: { told: ToldWords }) {
   return (
     <>
       <p className="notice-words">{told.words}</p>
@@ -48,7 +50,7 @@ function Told({ told }: { told: ToldWords }) {
 }
 
 /** Who gave it, then where and when, a line each; nothing where neither is known. */
-const Origin = ({ told }: { told: ToldWords }) =>
+export const Origin = ({ told }: { told: ToldWords }) =>
   told.origin.length > 0 ? (
     <div className="notice-origins">
       {told.origin.map((line, n) => (
@@ -148,10 +150,10 @@ export function PictureTile({ db, picture, onPutAway }: { db: Db; picture: Shown
 }
 
 /**
- * The tiles, where the players' page puts them: an open vote's first (97-P24), then a rest's (97-P19), then `group`'s
- * pictures, then the notices; nothing outside the contexts. The box stays in the page with no tile in it, without room, so
- * a notice that arrives is announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's
- * Notices, which now holds it.
+ * The tiles, where the players' page puts them: an open vote's first (97-P24), then a rest's (97-P19), then what the
+ * players suggest to the caller (97-P17), then `group`'s pictures, then the notices; nothing outside the contexts. The
+ * box stays in the page with no tile in it, without room, so a notice that arrives is announced. When a tile goes with
+ * the focus, it moves to the next one's button, else to the bar's Notices, which now holds it.
  */
 export function PlayersNotices({ group }: { group?: number | undefined }) {
   const view = useContext(PlayersNoticesContext);
@@ -159,7 +161,8 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
   const pictures = (group !== undefined && shown?.of(group)) || [];
   const box = useRef<HTMLDivElement>(null);
   const left = useRef(false);
-  const count = (view?.open.length ?? 0) + pictures.length;
+  const suggested = useContext(PlayersSuggestionsContext)?.asked.length;
+  const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0);
   const vote = useContext(PlayersVoteContext)?.vote?.held.id;
   const rest = useContext(PlayersRestContext)?.asks.join();
   const leaves = () => {
@@ -173,11 +176,12 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
   }, [count, vote, rest]);
-  if (!view && !shown) return null;
+  if (!view && !shown && suggested === undefined) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
       <PlayersVoteTile onGone={leaves} />
       <PlayersRestTile onGone={leaves} />
+      <SuggestionTiles onGone={leaves} />
       {shown &&
         pictures.map((picture) => (
           <PictureTile

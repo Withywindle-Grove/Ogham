@@ -6,8 +6,8 @@
 // dark:
 //   1. 97-G76 (97-Q40 on a phone), for a player: the rings alone, 84 px, every top on one line (within 1 px), no +; on a
 //      phone three to a line.
-//   2. 97-G76 (97-H60), for the GM: the same rings and the + at the row's end, on the last ring's line: 84 px, and 52 px
-//      on a phone.
+//   2. 97-G76 (97-H60), for the GM: the same rings and the + at the row's end, on the last ring's line: 78 px and all 16 px
+//      apart, on a phone 52 px and 8 px apart (#1952).
 //   3. The crowded head (`p1=messy`, nine statuses; 97-H61): four rings and "+5", on a phone on two lines; "+N" and the +
 //      stand on the middle of the last line.
 //   4. A caster whose coat stops the casting (`p1=spells&nocast=1`): the casting ring leads, 84 px, its words spoken only.
@@ -78,11 +78,13 @@ for (const size of SIZES) {
         const marks = await boxesOf(page, '.status-ring__mark');
         expect(marks).toHaveLength(3);
         const add = (await boxesOf(page, '.status-ring-add'))[0]!;
-        const across = size.name === 'phone' ? 52 : 84;
+        // 97-G76's sizes; a phone's smaller + and closer rings keep the four on its one line (97-H60).
+        const [across, apart] = size.name === 'phone' ? [52, 8] : [78, 16];
         expect([Math.round(add.width), Math.round(add.height)]).toEqual([across, across]);
         expect(add.right).toBeLessThanOrEqual(size.width);
         const last = marks[marks.length - 1]!;
-        expect(add.left).toBeGreaterThanOrEqual(last.right + 7.5);
+        expect(marks.slice(1).map((m, i) => Math.round(m.left - marks[i]!.right))).toEqual([apart, apart]);
+        expect(Math.round(add.left - last.right)).toBe(apart);
         expect(Math.abs(add.top + add.height / 2 - (last.top + last.height / 2))).toBeLessThanOrEqual(1);
         await page.screenshot({ path: shot(`97-G76-rings-gm-${size.width}-${scheme}`) });
         expect(await layoutProblems(page)).toEqual([]);
