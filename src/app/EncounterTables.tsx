@@ -176,6 +176,7 @@ export function TableRows({
   switchTable,
   onTap,
   book = false,
+  sheet = false,
 }: {
   table: ReadTable;
   trail: string[];
@@ -194,6 +195,8 @@ export function TableRows({
   onTap?: (tap: TableTap, column: string | null) => void;
   /** The book's tapped table (sf-14): the encounter tables' pages, whose rows are taps. */
   book?: boolean;
+  /** With `book`, the Encounter tile's sheet (#1678; 97-G11): the die and the table's name over the rows, as a place's table has them, with no "Roll…" line and no bar. */
+  sheet?: boolean;
 }) {
   const columns = pickColumns(table);
   const [column, setColumn] = useState<string | null>(columns.length ? (startColumn && columns.includes(startColumn) ? startColumn : columns[0]!) : (table.columns[0] ?? null));
@@ -217,8 +220,8 @@ export function TableRows({
   const lead = [context, table.description].filter(Boolean).join(', ');
   return (
     <div className="table-rows">
-      {lead && <p className="table-rows__lead">{lead}</p>}
-      {table.note && <p className="table-rows__lead">{table.note}</p>}
+      {lead && !sheet && <p className="table-rows__lead">{lead}</p>}
+      {table.note && !sheet && <p className="table-rows__lead">{table.note}</p>}
       {switchTable && switchTable.choices.length > 1 && (
         <div className="table-rows__chips" role="group" aria-label="Table by terrain">
           {switchTable.choices.map((c) => (
@@ -250,11 +253,12 @@ export function TableRows({
         />
       )}
       {inBook && onTap ? (
-        <div ref={bookRows} className="table-rows__book">
-          <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>
+        <div ref={bookRows} className={sheet ? 'table-rows__sheet roll-pop--place' : 'table-rows__book'}>
+          {sheet ? <PlaceTableHead die={table.die ?? ''} name={table.name} /> : <RollRow die={die}>{table.die ? `Roll ${table.die}, then tap the row.` : 'Roll, then tap the row.'}</RollRow>}
           <BookType>
             <BookTapTable
               dash
+              head={!sheet}
               title={table.name}
               die={table.die ?? ''}
               column={column ?? 'Encounter'}

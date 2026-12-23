@@ -1,13 +1,13 @@
 // Every sheet opens in the middle (FX3-3, ticket #813; ruling fx3-7; frame 77-E1 of
 // docs/design/mockups/december/77-fixes-loop-3-sitting-a.html, approved 2026-12-09), in a real browser on the layout
 // page. Each pop-up that opened as the Side panel at the right until this ticket is opened here: Give and its steps
-// (the find, Send, Send to), a person's sheet, Who do they meet?, a place in town on the GM's screen and on the players'.
+// (the find, Send, Send to), a person's sheet, a place in town on the GM's screen and on the players'. (Who do they meet?
+// is the Encounter tile's sheet since #1678: encounterSheet.spec.ts.)
 // What it checks, in plain words:
 //   * at 1,180 × 820 and the PC (1,440 × 900) each is the centred card: its middle is the screen's middle, it is
 //     440 to 720 px wide (a place in town the Wide card, 720 px, so a shop's stock table keeps TW3's one row), and the
 //     dimmed page shows on both sides of it;
-//   * at 375 × 812 each rises from the foot: the screen's width, its bottom at the screen's bottom; Who do they meet?
-//     keeps the phone's card it had before (it was the Side panel only from 700 px), inside the screen;
+//   * at 375 × 812 each rises from the foot: the screen's width, its bottom at the screen's bottom;
 //   * in light and dark, nothing runs past the screen and axe finds no serious problem in the pop-up.
 // Its pictures go to test-results/layout-screens/fx3-3-<pop-up>-<size>-<scheme>.png for sitting C, beside 77-E1.
 // The imported pack's card (IM1b) is checked the same way in packBundle.spec.ts; About this app has no route on the
@@ -46,7 +46,7 @@ async function settled(page: Page) {
 }
 
 /** The pop-up is the centred card from 700 px and the sheet from the foot on a phone; the page passes the checks; its picture is saved. */
-async function expectCentred(page: Page, card: Locator, size: Size, scheme: string, name: string, phoneSheet = true) {
+async function expectCentred(page: Page, card: Locator, size: Size, scheme: string, name: string) {
   await expect(card).toBeVisible();
   await settled(page);
   const box = (await card.boundingBox())!;
@@ -58,10 +58,6 @@ async function expectCentred(page: Page, card: Locator, size: Size, scheme: stri
     expect(box.width, `${name}: at most 720 px`).toBeLessThanOrEqual(720);
     expect(box.x, `${name}: the dimmed page at its left`).toBeGreaterThan(0);
     expect(box.x + box.width, `${name}: the dimmed page at its right`).toBeLessThan(size.width);
-  } else if (!phoneSheet) {
-    await expect(card).not.toHaveClass(/dialog--sheet/);
-    expect(box.x, `${name}: inside the screen`).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, `${name}: inside the screen`).toBeLessThanOrEqual(size.width);
   } else {
     await expect(card).toHaveClass(/dialog--sheet/);
     expect(box.width, `${name}: the screen's width`).toBe(size.width);
@@ -94,15 +90,6 @@ for (const size of SIZES) {
         await openCampaign(page, size, scheme, 'as=gm&placePage=wreck&session=running&carries=1');
         await page.getByRole('button', { name: 'Open Mother Sedge' }).click();
         await expectCentred(page, page.getByRole('dialog', { name: /Mother Sedge$/ }), size, scheme, 'person');
-      });
-
-      // Purpose (user story 12): with four to meet at the wreck, Start encounter's "Who do they meet?" opens in the middle;
-      // on a phone it keeps the card it had (user story 15, the phone as today).
-      test('Who do they meet?', async ({ page }) => {
-        await openCampaign(page, size, scheme, 'as=gm&placePage=wreck&session=running&details=1');
-        await expect(page.getByText('Opening…')).toHaveCount(0);
-        await page.locator('.place-page__card').getByRole('button', { name: 'Start encounter' }).click();
-        await expectCentred(page, page.getByRole('dialog', { name: /Who do they meet\?$/ }), size, scheme, 'meet', false);
       });
 
       // Purpose (user stories 13 and 14): a place in town on the GM's screen, with its picture, opens in the middle and

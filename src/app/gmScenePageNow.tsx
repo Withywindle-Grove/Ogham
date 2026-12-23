@@ -5,6 +5,7 @@
 // test with the strip or the page alone) nothing is shared, and the band keeps its own.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
+import type { TerrainKey } from '../modules/expedition/tables.ts';
 import { urgencyOf } from '../modules/expedition/waitingModel.ts';
 import { useWaitingPopUps, useWaitingState } from './sceneWaiting.tsx';
 
@@ -13,8 +14,24 @@ export interface GmSceneNow {
   weather: Fact | null;
   /** The expedition's next step in its mode's words ("Next turn"); null with none for the Move on tile to take. */
   step: string | null;
-  /** The keys of the checks waiting on the reminder card. */
+  /** The keys of the encounter checks due, none while encounters are off where the party is. */
   checks: readonly string[];
+  /** What the Encounter tile's sheet opens on. */
+  encounter: EncounterNow;
+}
+
+/** The Encounter tile's Table tab, as the strip works it out (#1678; page 97, frame 97-G11). */
+export interface EncounterNow {
+  /** The ids of the tables to offer, the likely one first. */
+  tables: readonly string[];
+  /** Those the setting rules don't have, by id. */
+  missing: readonly string[];
+  /** The column picked to start; null for the first. */
+  column: string | null;
+  /** Where the party is, for a row that opens a table by terrain. */
+  ground: TerrainKey | null;
+  /** The check in force: "1 in 6, on every move." and its die; null with none, or with encounters off. */
+  check: { words: string; die: string | null } | null;
 }
 
 interface Shared {
@@ -67,8 +84,8 @@ export function checkDueFor(checks: readonly string[], group: number): string | 
 }
 
 /**
- * The Encounter tile's tap with a check due: opens it in the Menu bar's pop-up that holds it, Urgent (a check that rolls
- * its table) or Notices. False when none is due for the group.
+ * Opens a check that is due in the Menu bar's pop-up that holds it, Urgent (a check that rolls its table) or Notices: the
+ * Encounter tile's tap where the check has no table for its sheet to show. False when none is due for the group.
  */
 export function useOpenDueCheck(): (checks: readonly string[], group: number) => boolean {
   const waiting = useWaitingState();

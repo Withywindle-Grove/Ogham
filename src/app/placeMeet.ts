@@ -1,6 +1,6 @@
 // Who the party can meet at a place (the encounter loop, EN5: docs/specs/encounter-loop.md, "EN5. The place"; page 65,
-// 65-2 and 65-11 C, approved 2026-12-05). The piece-kind rule, said once for a place and read by Start encounter on the
-// place card's foot and by "Who do they meet?":
+// 65-2 and 65-11 C, approved 2026-12-05). The piece-kind rule, said once for a place and read by the Encounter
+// tile's Location (#1678):
 //   * a piece counts when it is a person or a creature: its GM facts name one of the packs' people ("NPC: <id>") or a
 //     stat block ("<id> ×3"), and it isn't a treasure, a hazard or a description;
 //   * the place's own pack entry adds its contents entries that have a stat block, and the packs' people whose place it
@@ -14,7 +14,7 @@ import { idsInFacts } from '../modules/expedition/pieceNames.ts';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
 import { bookReader, type AtHandPlace, type AtHandRead } from './placeLinesAtHand.ts';
 
-/** One the party can meet at a place: its row in "Who do they meet?", what `encounter.meet` is given, and its name for the other side. */
+/** One the party can meet at a place: its box in the Encounter tile's Location, what `encounter.meet` is given, and its name for the other side. */
 export interface Meetable {
   /** Unique at the place: `<piece id>:<kind>/<id>` for a piece's, else the entry's `<kind>/<id>`. */
   key: string;

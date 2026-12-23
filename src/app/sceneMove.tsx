@@ -9,7 +9,9 @@ import type { Check } from '../modules/expedition/modes.ts';
 import { timeWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
 import type { WayTaken } from '../modules/expedition/placeMove.ts';
+import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
+import type { TableTap } from './EncounterTables.tsx';
 
 /** One move, as Move on asks the strip to make it. */
 export interface MoveRequest {
@@ -92,8 +94,16 @@ export interface SceneMover {
    * strip says why, from the tapped button).
    */
   next: (button?: Element | null) => boolean;
-  /** The Encounter tile (#1669): the check due for the group opens where it waits; with none due, a check now. */
-  check: (group: number, tile?: Element | null) => void;
+  /** The setting's tables and a row's one-line description, for the Encounter tile's sheet (#1678). */
+  encounterTables: () => { tables: ReadonlyMap<string, ReadTable>; describe: (row: TableRow) => string | null };
+  /** The Encounter tile's tap where no table is in play (#1678): opens the check that is due where it waits. False with none due, or with a table for the tile's sheet. */
+  openCheckWithNoTable: (group: number) => boolean;
+  /**
+   * The Encounter tile's table (#1678): the GM tapped the row rolled for the group, from the table `from` the sheet began
+   * with. It answers the check that is due, else a check now; with no wandering check at all the row is kept as rolled by hand. False when it was refused (the strip says
+   * why, from the tapped row).
+   */
+  rollEncounter: (group: number, tap: TableTap, from: string, row?: Element | null) => boolean;
   /** The Weather tile (#1669): the weather's sheet. */
   weather: () => void;
 }

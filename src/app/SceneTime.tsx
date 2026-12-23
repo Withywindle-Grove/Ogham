@@ -27,7 +27,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { lightNow } from '../modules/expedition/light.ts';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
-import { GmSceneNowOffer, useOpenDueCheck, useGmScenePage } from './gmScenePageNow.tsx';
+import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow } from './gmScenePageNow.tsx';
 import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { SceneLightOffer } from './sceneLight.tsx';
 import { chainAreaOf } from '../modules/expedition/areas.ts';
@@ -156,7 +156,7 @@ import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButt
 import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
 import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
 import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
-import { blocksOfRead, chainAfterRead, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
+import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
 import { placeFromPack, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
@@ -174,6 +174,7 @@ import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
+import { whoIsInEncounter } from '../modules/expedition/encounterWho.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
@@ -1508,6 +1509,11 @@ export function SceneTime({
       });
       return;
     }
+    await readByHand(tap, unlight);
+  }
+
+  /** A row "rolled by hand" (tables.readByHand, Simple); Undo on the toast. */
+  async function readByHand(tap: TableTap, unlight: () => void = () => undefined) {
     const read = await actOn(readTableByHand, { campaignId: campaign.id, tableId: tap.table.id, roll: tap.roll, rowText: tap.rowText });
     if (!read) return unlight();
     show({ text: tapToast(tap), onUndo: () => void undoNewest('tables.readByHand', read.on, unlight) });
@@ -1814,14 +1820,43 @@ export function SceneTime({
       advanceNow();
       return true;
     },
-    check: (group, tile) => {
-      refusal.from(tile);
-      if (openDueCheck(checksDue, group)) return;
-      if (sessionNow !== 'running' || !expedition || !mode) refusal.refuse(CHECK_HELD);
-      else if (!bandHeld) checkNowNow();
+    encounterTables: () => ({ tables, describe: describeRow }),
+    openCheckWithNoTable: (group) => encounterNow().tables.length === 0 && openDueCheck(checksDue, group),
+    rollEncounter: (group, tap, from, row) => {
+      refusal.from(row);
+      if (sessionNow !== 'running' || !expedition || !mode) {
+        refusal.refuse(CHECK_HELD);
+        return false;
+      }
+      if (bandHeld || busy.current || rollingRow.current) {
+        refusal.refuse(STILL_SAVING);
+        return false;
+      }
+      const due = dueLine(group);
+      const now = due ?? checkNowOf(group, from);
+      if (now) void rollRow(now, tap, due !== null);
+      else void readByHand(tap);
+      return true;
     },
     weather: () => setWeatherOpen(true),
   };
+
+  /** The encounter check due that the Encounter tile's sheet shows and a tapped row answers: one with a table first. `group` null: whichever group's. */
+  function dueLine(group: number | null): CardLine | null {
+    const lines = cardShown.filter((l) => checksDue.includes(l.key) && (group === null || checkDueFor([l.key], group) !== null));
+    return lines.find((l) => l.check?.hit.candidates.some((c) => tables.has(c.tableId))) ?? lines[0] ?? null;
+  }
+
+  /** With no check due, the wandering check a tapped row answers for the group: the one that rolls the table opened, else the first; null with none. */
+  function checkNowOf(group: number, tableId: string): CardLine | null {
+    const engine = checkEngine(running());
+    if (!engine) return null;
+    const found = checkNowLines(checkNow(engine), { info: scheduleInfo, mode, units, startedAt: expedition?.startedAt }).filter((l) => l.check?.encounter && !l.check.lost);
+    const own = found.find((l) => l.check?.hit.candidates.some((c) => c.tableId === tableId)) ?? found[0];
+    if (!own) return null;
+    const lines = perGroup([own], groupNumbers);
+    return lines.find((l) => l.key.endsWith(`@group${group}`)) ?? lines[0] ?? null;
+  }
 
   /**
    * Encounter check (DG3; "Check now" until the M5 gate, B12): the wandering checks in play now go on the card (one per group after a split), each logged when
@@ -2550,9 +2585,10 @@ export function SceneTime({
    * commands, as a hit and its tapped row are recorded from the tables full screen: the check's result (check.record,
    * a hit: with no chance the table is always rolled) and the row read (check.setRoll). No new command. The toast never
    * says "a hit" (p2p-19: there is no hit or miss): "14–15: A seal, curious", as a tapped row says it. Its Undo
-   * takes back both, the row first.
+   * takes back both, the row first. `fromCard` false: the check was not on the card (the Encounter tile's table with none
+   * due, #1678), so its Undo puts none there.
    */
-  async function rollRow(line: CardLine, tap: TableTap) {
+  async function rollRow(line: CardLine, tap: TableTap, fromCard = true) {
     if (!line.check || rollingRow.current) return;
     rollingRow.current = true;
     // The pop-up closes on the tap, before the commands are saved (sf-5: the tap is the answer, at once). So a tap that
@@ -2583,7 +2619,7 @@ export function SceneTime({
       setRecorded((m) => new Map(m).set(line.key, saved ? `Rolled: ${tap.rowText}` : 'Rolled'));
       setHit({ line, result: saved ?? result });
       const restore = () => {
-        setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
+        if (fromCard) setCard((c) => mergeCard(c, [{ ...line, count: 1 }]));
         setHit(null);
         setTablesOpen(null);
       };
@@ -2613,8 +2649,33 @@ export function SceneTime({
     onRollRow: (line: CardLine, tap: TableTap) => void rollRow(line, tap),
     onDismissCheck: dismissCheck,
   };
+  /**
+   * What the Encounter tile's Table tab opens on (97-G11): the tables of the check that is due, else of the place, else of
+   * the mode, the likely one first; and that check's chance and when it is rolled, by the narrowest rule.
+   */
+  function encounterNow(): EncounterNow {
+    const line = dueLine(null);
+    const due = line?.check?.hit.candidates.length ? line.check.hit : null;
+    const list = whichTables({ pins: [], candidates: due?.candidates ?? sceneCandidates, known: knownTable, seasonName });
+    const base = checkEngine(running());
+    const inForce = base && !noneHere ? encounterCheckOf(base) : null;
+    const when = inForce && checkWhenWords({ eachMove: inForce.eachMove, every: inForce.check.every }, stepWord);
+    const chance = inForce && checkChanceWords(inForce.check.chance);
+    // A place's own tables stand alone: the mode's, kept in the list with no tag (d5-13), are not this place's.
+    const rows = list.rows.some((row) => row.why !== null) ? list.rows.filter((row) => row.why !== null) : list.rows;
+    return {
+      tables: rows.map((row) => row.tableId),
+      missing: list.missing,
+      column: due ? (due.column ?? due.columns[0] ?? null) : sceneColumn,
+      ground: groundNow,
+      check: when ? { words: chance ? `${chance}, ${when.charAt(0).toLowerCase()}${when.slice(1)}.` : `${when}.`, die: inForce?.check.chance?.die ?? null } : null,
+    };
+  }
+
   const cardItemsShown = cardShown;
-  const checksDue = cardShown.filter((l) => l.decision === 'check').map((l) => l.key);
+  // The Encounter tile's glow (SB7, #1678): the encounter checks due. The narrowest rule decides: with encounters off where
+  // the party is, a line that came due before the switch glows no more; it stays on the card.
+  const checksDue = noneHere ? [] : cardShown.filter((l) => l.decision === 'check' && l.check?.encounter && !l.check.lost).map((l) => l.key);
   const stepsByPart = !expedition || isPartOfDay(mode?.step.unit ?? '');
   const cardClearable = cardItemsShown.some((l) => l.decision !== 'check' && l.decision !== 'recharge');
   const accentOn = (id: string) => owner === 'waiting' && waitingAccent === id;
@@ -3095,7 +3156,7 @@ export function SceneTime({
   const gmBand = (
     <BookFaces>
       <SceneLightOffer light={lightOffer} />
-      <GmSceneNowOffer now={{ weather: sessionNow === 'none' ? null : bandWeather(), step: mode && !stepsByPart ? advanceLabel(mode, units) : null, checks: checksDue }} />
+      <GmSceneNowOffer now={{ weather: sessionNow === 'none' ? null : bandWeather(), step: mode && !stepsByPart ? advanceLabel(mode, units) : null, checks: checksDue, encounter: encounterNow() }} />
       {onTopActions ? <SendSceneTop to={onTopActions} session={barSession} date={barDate} /> : <SceneBandTopLine session={barSession} date={barDate} />}
       {/* One row (pp93-1; 93-18C): the turn title and its buttons. During an expedition no facts, no strip and no fold
           mark (gpp-5); in town and downtime the facts stay under it, with the tap that moves the day on (gpp-4). */}
@@ -3354,9 +3415,7 @@ export function SceneTime({
               setting={setting}
               mode={mode}
               settings={settings}
-              // The encounter's group's characters (a split party), else the whole party's (SB-6). A card that names no
-              // group (made before a split, or the party's own check) is group 1's, as the database sends its lines.
-              partyOf={(card) => (groupsInPlay.length > 1 ? (groupsInPlay.find((g) => g.number === (card.encounter.groupNumber ?? (card.hit ? groupOfCheckName(card.hit.name) : null) ?? 1))?.ids ?? []) : groupsInPlay.flatMap((g) => g.ids))}
+              partyOf={(card) => whoIsInEncounter(groupsInPlay, card)}
               metPieces={(card) => metPartsOf(card).others}
               refresh={`${logVersion}:${version}`}
             >

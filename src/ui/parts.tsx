@@ -173,6 +173,7 @@ export function ButtonRow<T extends string>({
   grid = false,
   tick = false,
   answers = false,
+  joined = false,
   reaction = false,
 }: {
   label: string;
@@ -180,7 +181,7 @@ export function ButtonRow<T extends string>({
    * `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). `icon`: the option's icon
    * from the app's set, at the left of its word (09 `la-1130-icon-left`; training's Alone and With a mentor, #1330).
    */
-  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: SetIconName }[];
+  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: IconName | SetIconName }[];
   value: T | null;
   onChange: (value: T) => void;
   /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
@@ -200,10 +201,11 @@ export function ButtonRow<T extends string>({
    * vertical list**, one answer under another the row's whole width, a long name wrapping (B19). Measured in the row.
    */
   answers?: boolean;
+  /** Variant **joined answers** (with `answers`; the encounter's sheets, #1678; page 97, 97-G14 and 97-G16): the answers one pill, a line between. */
+  joined?: boolean;
   /**
-   * Variant **reaction rows** (with `answers`; the encounter's Actions sheet, EN3b; page 65, 65-6, 65-12 D): always the
-   * vertical list, each answer two lines of words, the row's range at its left, its result in bold and its meaning
-   * under it, each row 52 px or more.
+   * Variant **reaction rows** (with `answers`; the encounter's Reaction sheet, EN3b; page 97, 97-G17, #1678): always the
+   * vertical list, each answer its range at the left, then its result in bold and its meaning on one line of words.
    */
   reaction?: boolean;
 }) {
@@ -216,7 +218,7 @@ export function ButtonRow<T extends string>({
           <button key={o.value} type="button" className="button-secondary" aria-label={[o.range, o.label, o.meaning].filter(Boolean).join(', ')} onClick={() => onChange(o.value)}>
             <span className="button-row__range">{o.range}</span>
             <span className="button-row__words">
-              <span className="button-row__result">{o.label}</span>
+              <span className="button-row__result">{o.label}</span>{' '}
               {o.meaning && <span className="button-row__meaning">{o.meaning}</span>}
             </span>
           </button>
@@ -226,7 +228,7 @@ export function ButtonRow<T extends string>({
   }
   if (answers) {
     return (
-      <div ref={listRef} className={`button-row button-row--answers${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
+      <div ref={listRef} className={`button-row button-row--answers${joined ? ' button-row--joined' : ''}${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
         {options.map((o) => (
           <button key={o.value} type="button" className="button-secondary" onClick={() => onChange(o.value)}>
             {o.label}

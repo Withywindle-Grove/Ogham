@@ -326,10 +326,10 @@ describe("the GM's encounter card reads from his Scene's slice (ST3b, #1202)", (
     await settle();
     const card = within(document.querySelector<HTMLElement>('.waiting-encounter')!);
     await user.click(await card.findByRole('button', { name: 'Start encounter' }));
-    const sheet = await screen.findByRole('dialog', { name: /1 of \d/ });
+    const sheet = await screen.findByRole('dialog', { name: 'Surprise' });
     const reads = countReads();
-    await user.click(within(sheet).getByRole('button', { name: 'Lurkers' }));
-    await screen.findByRole('dialog', { name: /2 of \d/ });
+    await user.click(within(sheet).getByRole('button', { name: 'Foes' }));
+    await screen.findByRole('dialog', { name: 'Distance' });
     await settle();
     expect(world.tables.events.some((e) => e.type === 'encounter.surprise')).toBe(true);
     expect(reads('rpc:scene_for_gm')).toBe(1);

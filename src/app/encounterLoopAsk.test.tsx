@@ -92,7 +92,7 @@ describe('A run asked for over a new card', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(page([SEDGE]));
-    expect(await screen.findByRole('dialog', { name: /^Encounter, stage 1 of \d+: Surprise$/ })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Surprise' })).toBeTruthy();
   });
 });
 
@@ -129,7 +129,7 @@ describe("The Distance sheet's unit from the way of exploring (SB1, EB3)", () =>
   it('reads feet in a dungeon Area', async () => {
     where.chain = inArea('dungeon');
     open();
-    const sheet = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
+    const sheet = await screen.findByRole('dialog', { name: 'How far' });
     expect((within(sheet).getByRole('textbox', { name: 'Distance in feet' }) as HTMLInputElement).value).toBe('45');
     expect(within(sheet).queryByRole('radio')).toBeNull();
     expect(within(sheet).queryByRole('switch')).toBeNull();
@@ -139,7 +139,7 @@ describe("The Distance sheet's unit from the way of exploring (SB1, EB3)", () =>
   it('reads yards in any other Area', async () => {
     where.chain = inArea('pointToPoint');
     open();
-    const sheet = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
+    const sheet = await screen.findByRole('dialog', { name: 'How far' });
     expect((within(sheet).getByRole('textbox', { name: 'Distance in yards' }) as HTMLInputElement).value).toBe('70');
   });
 
@@ -149,12 +149,12 @@ describe("The Distance sheet's unit from the way of exploring (SB1, EB3)", () =>
     where.chain = inArea('pointToPoint');
     where.chain[0]!.data.exploration = 'dungeon';
     open(modes[0]);
-    const marked = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
+    const marked = await screen.findByRole('dialog', { name: 'How far' });
     expect(within(marked).getByRole('textbox', { name: 'Distance in feet' })).toBeTruthy();
     cleanup();
     where.chain = inArea('pointToPoint');
     open(modes[0]);
-    const plain = await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 1: How far' });
+    const plain = await screen.findByRole('dialog', { name: 'How far' });
     expect(within(plain).getByRole('textbox', { name: 'Distance in yards' })).toBeTruthy();
   });
 });

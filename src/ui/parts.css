@@ -184,36 +184,75 @@
   overflow-wrap: anywhere;
 }
 
-/* The reaction rows (EN3b; page 65, 65-6, 65-12 D): the range at the left, the result in bold, its meaning under it. */
+/* Button row, variant "joined answers" (page 97, 97-G14, 97-G16; #1678): the answers one pill, a line between them; as
+   the vertical list, one card. */
+.button-row--joined {
+  gap: 0;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--selected-edge);
+  border-radius: var(--radius-pill);
+}
+
+.button-row--joined.button-row--list {
+  border-radius: var(--radius-card);
+}
+
+.button-row--joined > button {
+  min-block-size: calc(var(--tap) + var(--space-3));
+  border: 0;
+  border-radius: 0;
+  font-weight: var(--weight-bold);
+}
+
+.button-row--joined > button + button {
+  border-inline-start: var(--line-hair) solid var(--selected-edge);
+}
+
+.button-row--joined.button-row--list > button + button {
+  border-inline-start: 0;
+  border-block-start: var(--line-hair) solid var(--selected-edge);
+}
+
+/* The end answers are round with the pill, so their focus ring is; it stands inside, or the pill would cut it. */
+.button-row--joined:not(.button-row--list) > button:first-child {
+  border-start-start-radius: var(--radius-pill);
+  border-end-start-radius: var(--radius-pill);
+}
+
+.button-row--joined:not(.button-row--list) > button:last-child {
+  border-start-end-radius: var(--radius-pill);
+  border-end-end-radius: var(--radius-pill);
+}
+
+.button-row--joined > button:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+/* The reaction rows (page 97, 97-G17; #1678): the range at the left, then the result in bold and its meaning on one
+   line of words. */
 .button-row--reaction > button {
   display: grid;
-  grid-template-columns: 4em minmax(0, 1fr);
+  grid-template-columns: 3.5em minmax(0, 1fr);
   gap: var(--space-3);
   align-items: center;
-  min-block-size: calc(var(--tap) + var(--space-2));
+  min-block-size: calc(var(--tap) + var(--space-1));
   padding: var(--space-1) var(--space-3);
+  font-weight: 400;
   text-align: start;
 }
 
-.button-row__range,
-.button-row__meaning {
-  color: var(--muted);
-  font-size: var(--text-14);
-  font-weight: 400;
-}
-
 .button-row__range {
+  font-weight: 700;
+  text-align: center;
   white-space: nowrap;
 }
 
 .button-row__words {
-  display: flex;
-  flex-direction: column;
   min-inline-size: 0;
 }
 
 .button-row__result {
-  font-weight: var(--weight-bold);
+  font-weight: 700;
 }
 
 .stepper {
