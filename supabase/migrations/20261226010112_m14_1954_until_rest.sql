@@ -6,8 +6,9 @@
 --     (private.apply_rest_flow, unchanged). A length that is both a timer and until a rest is refused.
 --   * public.spring_trap (#1796) calls the first three functions below, so a trap's condition may last until a rest too;
 --     it needs no change.
---   * NOT HIDDEN: that a status lasts until a rest is on its row, which players read, for a secret length too, as + Status
---     has it (#1274).
+--   * HIDDEN MEANS HIDDEN (hard rule 5): that a status lasts until a rest is on its row, which players read. So a length the
+--     GM keeps, by the condition's own `gmOnly` or by `hidden`, is not put on: the condition goes on with no end, as before,
+--     and the record says no `untilRest`, so the app tells the GM to take it off. #1274 will give such a length a secret place.
 --
 -- Replaces four functions, with the same arguments, answers and grants. No table, column or read rule changes; nothing is
 -- dropped, renamed or deleted; no stored row changes.
@@ -145,7 +146,7 @@ grant execute on function private.harm_people(uuid, jsonb) to authenticated, ser
 
 -- builds on: private.condition_to_put_on from 20261223233000_m14_1911_rule_hits.sql
 -- As there, and: `condition` may say `untilRest`, {id, seconds?, unit?, hidden?, untilRest?}; the status part says it only
--- when it is true.
+-- when it is true and no secret: public.add_status has no secret place for it (#1274).
 create or replace function private.condition_to_put_on(campaign uuid, condition jsonb) returns jsonb
 language plpgsql stable security invoker set search_path = '' as $$
 declare
@@ -187,7 +188,8 @@ begin
     'levels', levels,
     'seconds', condition -> 'seconds',
     'unit', condition -> 'unit',
-    'untilRest', case when (condition ->> 'untilRest')::boolean then true end,
+    'untilRest', case when (condition ->> 'untilRest')::boolean and not coalesce((condition ->> 'hidden')::boolean, false)
+      and not ('duration' = any (private.status_secret_parts(whole))) then true end,
     'secret', coalesce((condition ->> 'hidden')::boolean, false),
     'note', left(coalesce(
       case when jsonb_typeof(whole -> 'notes') = 'string' then nullif(private.stock_trim(whole ->> 'notes'), '') end,
@@ -200,7 +202,7 @@ revoke execute on function private.condition_to_put_on(uuid, jsonb) from public,
 grant execute on function private.condition_to_put_on(uuid, jsonb) to authenticated, service_role;
 
 -- builds on: public.hit_by_rule from 20261223233000_m14_1911_rule_hits.sql
--- As there, and: the condition in the record says `untilRest` when it is true: {id, name, seconds?, unit?, hidden?, untilRest?}.
+-- As there, and: the condition in the record says `untilRest` when it was put on so: {id, name, seconds?, unit?, hidden?, untilRest?}.
 create or replace function public.hit_by_rule(campaign uuid, party_group integer, place uuid, entry_id text, rule_id text, people jsonb, condition jsonb default null)
 returns public.rule_hits
 language plpgsql security invoker set search_path = '' as $$

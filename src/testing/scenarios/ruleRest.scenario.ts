@@ -8,8 +8,8 @@ import { loadScene, startExpedition } from '../../modules/expedition/play.ts';
 import type { RuleHit } from '../../modules/expedition/ruleHits.ts';
 import { addStatus, readCondition } from '../../modules/expedition/statusPlay.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
-import type { Scenario } from './scenario.ts';
-import { atTheCellar, CHILLED, hit, hitOf, kept, mirrors, newest, SINGED, SOAKED, statusesOf, targetOf, undoEvent } from './ruleHits.scenario.ts';
+import { readText, type Scenario, type Who } from './scenario.ts';
+import { atTheCellar, CHILLED, hit, hitOf, HUSH, kept, mirrors, newest, SINGED, SOAKED, statusesOf, targetOf, undoEvent } from './ruleHits.scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261226010112_m14_1954_until_rest.sql';
 
@@ -45,6 +45,8 @@ export const scenarios: Scenario[] = [
       // Two beside it that the rest leaves on: one with no end, one whose time is longer than the night.
       await hit(ctx, hitOf(t, [[t.wren, 0]], { condition: { id: SINGED.id } }));
       await hit(ctx, hitOf(t, [[t.moss, 0]], { condition: { id: CHILLED.id, timer: { seconds: 86400, unit: 'day' } } }));
+      // An animal has no rest of its own, so the sheet's toast tells the GM to take it off.
+      await hit(ctx, hitOf(t, [[t.heron, 0]], { condition: { id: SOAKED.id, untilRest: true } }));
       const clock = () => ctx.read('gm', async (db) => (await loadScene(db, campaignId))!.clock!);
       const night = await ctx.as('gm', startNight, { campaignId, group: 1, endsAt: (await clock()).seconds + 9 * 3600 });
       await ctx.as('gm', endNight, { campaignId, nightId: night.id, clock: await clock(), results: [] });
@@ -53,6 +55,30 @@ export const scenarios: Scenario[] = [
         const [ended] = (await ctx.stored('character_statuses', { actor_id: c.id })).filter((s) => !s.undone && s.ended_at !== null);
         expect(ended, `${c.name} (${ctx.side})`).toMatchObject({ name: SOAKED.name, end_reason: 'rested' });
       }
+      expect((await statusesOf(ctx, t.heron)).map((s) => s.name), `the animal (${ctx.side})`).toEqual([SOAKED.name]);
+    },
+  },
+  {
+    says: "a length until a rest that is the GM's alone, by the pack or by the GM's device, is not put on: no player reads it in a status or a line, and the record says that no rest ends it",
+    mirrors: { ...mirrors('private.condition_to_put_on'), rule: `private.condition_to_put_on in ${MIGRATION}` },
+    async run(ctx) {
+      const t = await atTheCellar(ctx);
+      const campaign = { campaign_id: t.campaign.id };
+      const read = (who: Who) => ctx.read(who, async (db) => readText([
+        (await db.from('character_statuses').select('*').eq('campaign_id', t.campaign.id)).data,
+        (await db.from('events').select('*').eq('campaign_id', t.campaign.id).in('type', ['rule.hit', 'character.harmed'])).data,
+      ]));
+      const told = /"until_rest": ?true/;
+      for (const [who, condition] of [[t.wren, { id: HUSH.id, untilRest: true }], [t.ash, { id: SOAKED.id, untilRest: true, hidden: true }]] as const) {
+        const done = await hit(ctx, hitOf(t, [[who, 0]], { condition }));
+        expect(done.condition, `${condition.id} (${ctx.side})`).toMatchObject({ id: condition.id, untilRest: false });
+        expect((await statusesOf(ctx, who)).map((s) => [s.name, s.until_rest, s.ends_at]), `${condition.id} (${ctx.side})`).toEqual([[done.condition!.name, false, null]]);
+      }
+      expect((await ctx.stored('rule_hits', campaign)).map((h) => Object.keys(h.condition as object).sort()), ctx.side).toEqual([['id', 'name'], ['id', 'name']]);
+      for (const who of ['playerA', 'playerB'] as Who[]) expect(await read(who), `${who} (${ctx.side})`).not.toMatch(told);
+      // The sweep finds it where it is told: an open length.
+      await hit(ctx, hitOf(t, [[t.moss, 0]], { condition: { id: SOAKED.id, untilRest: true } }));
+      expect(await read('playerA'), ctx.side).toMatch(told);
     },
   },
 ];

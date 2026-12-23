@@ -954,7 +954,7 @@ A patron whose followers' alignments can't meet the class's own limit is closed 
 |---|---|---|
 | `ask` | words | The title of the GM's sheet ("Who slipped?"). Absent, the rule's `name`. |
 | `done` | words | The end of the button's words, after the names and "is" or "are": "in the water" gives "Ash is in the water", "Ash and Wren are in the water". Read only beside a `condition` or `damage`. |
-| `condition` | the id of a condition, in this pack or in another pack in play | Put on everyone caught, with its own length, "until rest" too. A length with a figure or a roll is asked for next. Not one with `appliesTo: "item"`. |
+| `condition` | the id of a condition, in this pack or in another pack in play | Put on everyone caught, with its own length, "until rest" too. A secret "until rest" length is put on with no end, and a rest does not end it on an animal: the toast tells the GM. A length with a figure or a roll is asked for next. Not one with `appliesTo: "item"`. |
 | `damage` | `true` | A figure of hit points for each one caught, from 0, set by the GM. The app rolls nothing. |
 
 With no `condition` that the packs have and no `damage`, the app only logs who the rule caught, and the button says so ("Log Ash and Wren"). The dice and the save stay in the rule's `text`: the GM reads them. `hits` never reaches a player's device, open rule or not. Invented: `{ "id": "slick-planks", "name": "Slick planks", "text": "Anyone who runs saves or falls in: 1d4 damage.", "hits": { "ask": "Who slipped?", "done": "in the water", "condition": "soaked", "damage": true } }`. *What the app does with it:* `readRuleHits` (`src/modules/expedition/ruleHitField.ts`), the GM's "Who slipped?" sheet and the command `rule.hit`.

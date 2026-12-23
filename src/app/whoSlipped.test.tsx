@@ -202,6 +202,27 @@ describe('a tap on a rule’s box', () => {
     expect(statuses()).toEqual([['Ash', 'Soaked']]);
     expect(world.tables.character_statuses[0]).toMatchObject({ until_rest: true, ends_at: null });
   });
+
+  // Purpose (#1954; hard rule 5): a length until a rest that the pack keeps from players, either way it can say so, is not
+  // on the row they read, and the toast tells the GM to take the condition off.
+  it.each([{ gmOnly: ['duration'] }, { durationHidden: true }])('keeps a secret length until a rest off the row, and says so: %o', async (secret) => {
+    const user = await atTheJetty({ ...HITS, damage: false }, { condition: { duration: { value: 1, unit: 'rest' }, ...secret } });
+    const at = await opened(user);
+    await user.click(at.getByRole('button', { name: 'Ash' }));
+    await user.click(at.getByRole('button', { name: 'Ash is in the water' }));
+    expect(await screen.findByText('Soaked won’t end at a rest by itself. Take it off then.')).toBeTruthy();
+    expect(world.tables.character_statuses.map((s) => [s.name, s.until_rest])).toEqual([['Soaked', false]]);
+  });
+
+  // Purpose (#1954): an animal has no rest of its own, so the toast names the animal, and not the character beside it.
+  it('tells the GM which animal a rest won’t help', async () => {
+    const user = await atTheJetty({ ...HITS, damage: false }, { condition: { duration: { value: 1, unit: 'rest' } } });
+    const at = await opened(user);
+    await user.click(at.getByRole('button', { name: 'Ash' }));
+    await user.click(at.getByRole('button', { name: 'Mutt' }));
+    await user.click(at.getByRole('button', { name: 'Ash and Mutt are in the water' }));
+    expect(await screen.findByText('Soaked won’t end on Mutt at a rest. Take it off then.')).toBeTruthy();
+  });
 });
 
 describe('a tap that can’t act', () => {
