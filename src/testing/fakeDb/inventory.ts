@@ -3,7 +3,8 @@
 // whole and left the line identified, where the real rule makes a line that starts unidentified its face at its making
 // (K22a; MG-4 ⚑ 1, #1034). The copies, the trigger private.copy_item_details and what it calls, checked by the
 // function-lineage check (#1546):
-// mirrors: private.copy_item_details from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
+// mirrors: private.copy_item_details from 20261225010000_fix_1510_undo_removal_told.sql
+// mirrors: private.same_face from 20261122100000_k22_unidentified_face.sql
 // mirrors: private.item_face_data from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
 // mirrors: private.face_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
 // mirrors: private.is_magic from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
@@ -75,6 +76,30 @@ function faceName(appears: string, category: string, categories: Row[]): string 
   if (named) return (said(named, 'singular') || said(named, 'name')).slice(0, 200);
   const tidy = btrim(category.replace(/[-_]/g, ' '));
   return (tidy ? `${tidy.charAt(0).toUpperCase()}${tidy.slice(1)}` : 'Item').slice(0, 200);
+}
+
+/** private.same_face: the same facts told of the same item, under the same look (or both identified with nothing told). */
+function sameFace(a: Row, b: Row): boolean {
+  // A row seeded without these columns takes the table's defaults: identified, nothing told, no look.
+  const face = (line: Row) => ({
+    identified: line.identified !== false,
+    told: [...new Set(Array.isArray(line.revealed_fields) ? (line.revealed_fields as string[]) : [])].sort().join(' '),
+    look: [line.appears_as ?? '', line.noticed ?? ''].join('\n'),
+    item: [line.source_pack_id ?? '', line.source_entry_id ?? ''].join(' '),
+  });
+  const [one, two] = [face(a), face(b)];
+  if (one.identified && two.identified && one.told === '' && two.told === '') return true;
+  return !!a.source_entry_id && one.item === two.item && one.identified === two.identified && one.told === two.told && one.look === two.look;
+}
+
+/**
+ * A line a move merged into a stack, made again by the move's Undo (#1510): as the log kept it, or as the stack stands
+ * now where what is told of the stack has changed since.
+ */
+export function backFromStack(line: Row, stack: Row | undefined): Row {
+  if (!line.library_entry_id || !stack || sameFace(line, stack)) return line;
+  const { name, category, item_data, identified, appears_as, noticed, revealed_fields } = structuredClone(stack);
+  return { ...line, name, category, item_data, identified, appears_as, noticed, revealed_fields };
 }
 
 /**

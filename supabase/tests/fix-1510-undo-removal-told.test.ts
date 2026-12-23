@@ -46,7 +46,7 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
 }
 
 type Row = Record<string, unknown>;
-type LogLine = { id: string; type: string; before: Row | null; after: Row | null };
+type LogLine = { id: string; type: string; target_table: string; before: Row | null; after: Row | null };
 
 let packId = '';
 let entries: Record<string, string> = {};
@@ -63,15 +63,16 @@ const stored = async (id: string) => {
   return row && Object.fromEntries(Object.entries(row).filter(([key]) => !STAMPS.includes(key)));
 };
 const eventsOn = async (person: Person, target: string) =>
-  must(await person.db.from('events').select('id, type, before, after').eq('campaign_id', world.campaignId).eq('target_id', target).order('seq')) as LogLine[];
-/** What a reader can read of a line: the row, every log line on it, and the names the log gives. */
+  must(await person.db.from('events').select('id, type, target_table, before, after').eq('campaign_id', world.campaignId).eq('target_id', target).order('seq')) as LogLine[];
+/** What a reader can read of a line: the row, and every log line on it. */
 const sees = async (person: Person, id: string) =>
   JSON.stringify({ line: (await lineRow(person, id)) ?? null, log: await eventsOn(person, id) });
 const leaksIn = (text: string, secrets: readonly string[]) => secrets.filter((word) => text.includes(word));
 const noPlayerReads = async (id: string, secrets: readonly string[]) => {
   for (const person of [world.playerA, world.playerB]) expect(leaksIn(await sees(person, id), secrets), person === world.playerA ? 'Player A' : 'Player B').toEqual([]);
 };
-const lastOfType = async (id: string, type: string) => (await eventsOn(world.gm, id)).filter((e) => e.type === type).pop()!;
+/** The newest log line of one type on the line itself (its GM-only charges have their own log line, under the same id). */
+const lastOfType = async (id: string, type: string) => (await eventsOn(world.gm, id)).filter((e) => e.type === type && e.target_table === 'inventory_lines').pop()!;
 const undoAs = (person: Person, eventId: string, author: Person = person) => as(person, undoChange, { campaignId: world.campaignId, eventId, authorUserId: author.id });
 
 const give = async (entry: string, qty = 1, carrier: CarrierRef = wren(), chargesHidden = false) =>
@@ -140,7 +141,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe('B. the Undo of a removal gives the item back as it was (#1510)', () => {
-  it.fails('B1: a told name comes back told, the line the same column by column', async () => {
+  it('B1: a told name comes back told, the line the same column by column', async () => {
     const rod = await give('rod-09');
     await tell(rod, 'name');
     const was = await stored(rod);
@@ -149,7 +150,7 @@ describe('B. the Undo of a removal gives the item back as it was (#1510)', () =>
     expect(await lineRow(world.playerA, rod)).toMatchObject({ name: NAME, identified: true, category: 'magic-rod', revealed_fields: ['magic', 'name'] });
   });
 
-  it.fails('B2: everything told and the look edited: the power, the copy and the edited look come back', async () => {
+  it('B2: everything told and the look edited: the power, the copy and the edited look come back', async () => {
     const rod = await give('rod-09');
     await ok(as(world.gm, editItemLook, { line: refOf(rod), appearsAs: 'Mossy rod', noticed: 'It drips.' }));
     await tell(rod, 'everything');
@@ -160,7 +161,7 @@ describe('B. the Undo of a removal gives the item back as it was (#1510)', () =>
     expect(leaksIn(JSON.stringify(await lineRow(world.playerA, rod)), ROD_TRUTH)).toEqual(ROD_TRUTH);
   });
 
-  it.fails("B3: a player's own Undo of their own removal gives the same line", async () => {
+  it("B3: a player's own Undo of their own removal gives the same line", async () => {
     const rod = await give('rod-09');
     await tell(rod, 'name');
     const was = await stored(rod);
@@ -168,7 +169,7 @@ describe('B. the Undo of a removal gives the item back as it was (#1510)', () =>
     expect(await stored(rod)).toEqual(was);
   });
 
-  it.fails('B4: the true name hidden again, the power still told: the name stays hidden everywhere, the power stays told', async () => {
+  it('B4: the true name hidden again, the power still told: the name stays hidden everywhere, the power stays told', async () => {
     const rod = await give('rod-09');
     await tell(rod, 'everything');
     await hide(rod, 'name');
@@ -192,7 +193,7 @@ describe('B. the Undo of a removal gives the item back as it was (#1510)', () =>
     expect(leaksIn(await sees(world.gm, rod), ROD_TRUTH)).toEqual(ROD_TRUTH);
   });
 
-  it.fails('B6: hidden charges: the count comes back for the GM alone, with the uses counted', async () => {
+  it('B6: hidden charges: the count comes back for the GM alone, with the uses counted', async () => {
     const rod = await give('rod-10', 1, wren(), true);
     await ok(as(world.gm, setCharges, { line: refOf(rod), value: 7, hidden: true }));
     await tell(rod, 'name');
@@ -235,7 +236,7 @@ describe('M. a line merged into a stack comes back as the stack stands (#1510)',
     return { stack, part, was, moveId: move.id };
   };
 
-  it.fails('M1: the stack still told: the line comes back told', async () => {
+  it('M1: the stack still told: the line comes back told', async () => {
     const { stack, part, was, moveId } = await merged('m1');
     await ok(undoAs(world.playerB, moveId));
     expect(await stored(part)).toEqual(was);

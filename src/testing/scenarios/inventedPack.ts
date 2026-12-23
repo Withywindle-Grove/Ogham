@@ -5,6 +5,7 @@
 //   - "ring-07", an item that starts unidentified (its category "magic-ring" is marked so) with a face: players see a
 //     "Tarnished band", what they notice and its look; its true name is "Ring of the stilled heron".
 //   - "ring-08", a second ring in "magic-ring" with no face of its own: players see it named "Ring" (SC-2).
+//   - "arrows-01", arrows that start unidentified and stack: players see "Grey-fletched arrows" (SC-5).
 //   - "lantern-01", a plain item: a "Hooded lantern" (SC-2).
 //   - "magic-ring", a magic category: "Rings of power", one is a "Ring of power".
 // `SECRETS` lists the words no player's read may hold while each is hidden.
@@ -40,6 +41,9 @@ export const STILLED_HERON_RING = {
 /** A second ring that starts unidentified, with no "appears as": players see it named by its face's word ("Ring"). */
 export const REED_WARBLER_RING = { id: 'ring-08', name: 'Ring of the reed warbler', category: 'magic-ring' };
 
+/** Arrows that start unidentified and stack: two lines of them join into one (SC-5). */
+export const BITTERN_ARROWS = { id: 'arrows-01', name: 'Arrows of the grey bittern', category: 'ammunition', stack: 20, appearsAs: 'Grey-fletched arrows', startsUnidentified: true };
+
 /** A plain item: nothing about it starts hidden. */
 export const HOODED_LANTERN = { id: 'lantern-01', name: 'Hooded lantern', category: 'light' };
 
@@ -57,7 +61,7 @@ export const INVENTED_PACK = {
   meta: { name: 'Heronmere Oddments', version: '1.0.0' },
   rulesSets: [{ id: 'heronmere-rules', name: 'Heronmere rules', itemCategories: [MAGIC_RING] }],
   conditions: [HERON_FEVER, SOAKED],
-  items: [STILLED_HERON_RING, REED_WARBLER_RING, HOODED_LANTERN],
+  items: [STILLED_HERON_RING, REED_WARBLER_RING, BITTERN_ARROWS, HOODED_LANTERN],
 };
 
 /** The invented pack read as the app reads a file; throws if the app would refuse it. */
