@@ -27,6 +27,8 @@
 // And one drawn plan of the party on a level's map (#1790), a turn of it carried out: what is left of it is the GM's alone.
 //   a square of the plan left      [473,306] to [476,306]         never (471 and 472 are walked, so the party's)
 //   the way at the plan's end      "stair-q7w0001"                never
+// And a rule of that place, kept by the book, that caught a player's character (#1911), once undone and once not:
+//   the rule's id and name         "ledge-q7h0001", "Q7H0001"     never
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -80,6 +82,7 @@ import { addNote } from '../../src/core/notes.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
 import { breakNight, putNightAway, startNight } from '../../src/modules/expedition/groupNights.ts';
+import { hitByRule } from '../../src/modules/expedition/ruleHits.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { confirmLevel, giveLevel } from '../../src/modules/characters/levelUpData.ts';
 import { useCharge } from '../../src/modules/inventory/charges.ts';
@@ -152,7 +155,8 @@ const CANARIES = {
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
-} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night'; what: string; told: Told }>;
+  H: { of: 'rule', what: 'the rule that caught somebody', told: 'never' },
+} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night' | 'rule'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
 const KINDS = Object.keys(CANARIES) as Kind[];
 const toldOf = (kind: Kind): Told => CANARIES[kind].told;
@@ -164,10 +168,12 @@ const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 const NIGHT_END = 480417;
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
-const FIND = new RegExp(`Q7([NPDGSTA])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDGSTAH])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
+/** A rule the book keeps for the GM (#1911): the canary is in its id and its name alike. */
+const LEDGE = { id: 'ledge-q7h0001', name: 'The slick ledge Q7H0001', text: 'Save or slip.', gmOnly: true };
 /**
  * A rules set's own list of item categories names each category by its id ({"id":"magic-q7c0001","name":"Grey rods",…}):
  * players read the rules sets (07, rulesSets), and that list says no line is magic. Only that shape is taken out before
@@ -816,7 +822,7 @@ async function planOnTheMap() {
   const read = readPackJson(
     JSON.stringify({
       format: 'tabletop-pack', formatVersion: 4, meta: { name: 'Canary Fen Stairs', kind: 'adventure' },
-      locations: [{ id: 'fen-cellar', name: 'The Fen Cellar', type: 'location' }, { id: 'fen-vault', name: 'The Fen Vault', type: 'location' }],
+      locations: [{ id: 'fen-cellar', name: 'The Fen Cellar', type: 'location', rules: [LEDGE] }, { id: 'fen-vault', name: 'The Fen Vault', type: 'location' }],
       routes: [{ id: STAIR, from: 'fen-cellar', to: 'fen-vault', hidden: true, travel: { value: 1, unit: 'turn' } }],
     }),
   );
@@ -837,6 +843,14 @@ async function planOnTheMap() {
   await did(putNightAway, { campaignId, nightId: night.id });
   await did(undoChange, { campaignId, eventId: String(await latestChange(asDb(world.gm), campaignId, 'night.putAway', world.gm.id, { table: 'group_nights', id: night.id })), authorUserId: world.gm.id });
   await did(breakNight, { campaignId, nightId: night.id });
+  // A rule of the place catches Wren (#1911): once undone, with the GM's note on its line, and once left as it is. What
+  // players read is the hit points and the condition, and nothing of the rule.
+  const caught = { campaignId, group: 1, placeId: place, entryId: 'fen-cellar', ruleId: LEDGE.id, people: [{ characterId: world.wrenId, damage: 1 }] };
+  const hit = await did(hitByRule, caught);
+  const line = String(await latestChange(asDb(world.gm), campaignId, 'rule.hit', world.gm.id, { table: 'rule_hits', id: hit.id }));
+  await did(addNote, { campaignId, text: `${LEDGE.name} did it.`, annotatesEventId: line });
+  await did(undoChange, { campaignId, eventId: line, authorUserId: world.gm.id });
+  await did(hitByRule, caught);
 }
 
 beforeAll(async () => {
@@ -1007,6 +1021,12 @@ describe('the hidden-values canary (#1496)', () => {
     for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
       expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);
     }
+    // So is the rule that caught Wren, by its name and by its id, in the record, its lines and a note; and a player reads
+    // that it happened (the people's own lines).
+    for (const where of ['table rule_hits, column rule_name', 'table rule_hits, column rule_id', 'table events, column after', 'table notes, column text']) {
+      expect(gm.hits.some((h) => h.kind === 'H' && h.where === where), `the GM reads ${CANARIES.H.what} in ${where}`).toBe(true);
+    }
+    expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', world.campaignId).eq('type', 'character.harmed')).length).toBeGreaterThan(0);
     const level = await loadLevelForPlayers(asDb(world.playerA), gridId);
     expect(level?.squares).toEqual([[470, 306], ...PLAN.slice(0, 2)]);
     // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).

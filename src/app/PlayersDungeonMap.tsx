@@ -126,7 +126,8 @@ export function PlayersDungeonCard({ db, campaignId, dungeon, label, who, where 
             doors: level.doors,
             unfound: new Set<number>(),
             rooms: [],
-            dim: dimRuns(level.width, level.height, level.squares),
+            // A found map (#1816): the copy itself holds what players see, and nothing says what it leaves out.
+            dim: level.found ? [] : dimRuns(level.width, level.height, level.squares),
             fog: 'dark',
           }}
           markers={level.markers}
