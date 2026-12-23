@@ -23,6 +23,7 @@ import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWor
 import { isRowKey, isRowUnits, unitsRefusal, type Asked } from './fakeDb/treasure.ts';
 import { keepSendPlace, liveMark, liveNotes, OWN_ROW_TABLES, ownRowReadable, readsSend, sendPlaces } from './fakeDb/playerMarks.ts';
 import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
+import { timerRpcs } from './fakeDb/timers.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
@@ -153,6 +154,7 @@ export interface FakeWorld {
     | 'player_notes'
     | 'scene_votes'
     | 'scene_ballots'
+    | 'campaign_timers'
     | 'scene_suggestions'
     | 'scene_suggestions_put_away'
     | 'hook_send_givers'
@@ -383,6 +385,8 @@ export function createFakeDb(): FakeWorld {
     // M8 of the Scene build (…_m8v_1660_votes.sql): a group's votes, and each player's ballot (theirs alone to read).
     scene_votes: [],
     scene_ballots: [],
+    // M9 (…_m9_1666_timers.sql): the GM's timer and the length of a vote, one row a campaign; every member reads it.
+    campaign_timers: [],
     // M8 part 2 (…_m8s_1661_suggestions.sql): the players' suggestions, and who put one away from their own view.
     scene_suggestions: [],
     scene_suggestions_put_away: [],
@@ -657,6 +661,8 @@ export function createFakeDb(): FakeWorld {
             table === 'level_grid_views' ||
             // Like the database (M10 of the Scene build): a plan holds squares, so its lines are the GM's alone.
             table === 'group_plans' ||
+            // Like the database (M9 of the Scene build): what the GM did with a timer is the GM's alone; members read the row.
+            table === 'campaign_timers' ||
             // Like the database (M13 of the Scene build): that a night is open, and whether it is broken, is the GM's alone.
             table === 'group_nights' ||
             // Like the database (M14 of the Scene build): which rule caught whom is the GM's alone, an open rule's too.
@@ -1127,8 +1133,8 @@ export function createFakeDb(): FakeWorld {
       if (!change.before || (!change.after && !(drop && ['inventory_lines', 'inventory_line_secrets'].includes(String(change.target_table))))) {
         return refused("Making or deleting things can't be undone.");
       }
-      // Like the database's undoable tables: a seen mark (K20) is not among them.
-      if (change.target_table === 'finds_seen') return refused("That can't be undone.");
+      // Like the database's undoable tables: a seen mark (K20) and the GM's timer (M9 of the Scene build) are not among them.
+      if (['finds_seen', 'campaign_timers'].includes(String(change.target_table))) return refused("That can't be undone.");
       if (tables.events.some((e) => e.reverts_event_id === change.id)) return refused('That was already undone.');
       const row = rowOf(change);
       if (!change.after) {
@@ -1532,6 +1538,7 @@ export function createFakeDb(): FakeWorld {
       | 'requests'
       | 'sheet_changes'
       | 'scene_suggestions'
+      | 'campaign_timers'
       | 'travel_groups'
       | 'travel_group_secrets'
       | 'group_lost'
@@ -3268,6 +3275,18 @@ export function createFakeDb(): FakeWorld {
         tables.events.push(event);
         for (const watcher of watchers) if (watcher.campaignId === vote.campaign_id && (watcher.ticks || mayRead(event, watcher.me))) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
       },
+    }),
+    // The GM's timer and a vote's pause (M9 of the Scene build), whose event is on the timer's row, never on the vote.
+    ...timerRpcs<Tag>(tables, {
+      newId: () => newId('campaign-timer'),
+      isGm: isGmOf,
+      isMember: isMemberOf,
+      isRetired: (campaign) => tables.campaigns.some((c) => c.id === campaign && c.retired_at),
+      retired: { data: null, error: { message: RETIRED } },
+      repeated,
+      change: (row, patch, tag) => changeRow('campaign_timers', row, patch, tag),
+      logPause: (vote, timer, paused, tag) =>
+        log('campaign_timers', { id: timer.id, campaign_id: timer.campaign_id, paused_seconds: vote.paused_seconds }, { id: timer.id, campaign_id: timer.campaign_id, vote: vote.id, paused_seconds: paused }, tag),
     }),
     // A player's suggestions (M8 part 2 of the Scene build): sent, passed on and put away; and the read.
     ...sceneSuggestionRpcs<Tag>(tables, {
@@ -8615,7 +8634,7 @@ class Query implements PromiseLike<Result> {
     // So do who gave a hook, and its end (#1728).
     // And a magic item's record and its rows (M2 of the Scene build).
     // And a picture shown, or put away (M3 of the Scene build).
-    if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || this.table === 'trap_answer_rows' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || SCENE_SUGGESTION_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
+    if ((PICTURE_TABLES.includes(this.table) || SENT_HOOK_TABLES.includes(this.table) || MAGIC_TABLES.includes(this.table) || this.table === 'place_units_gone' || this.table === 'finds_seen' || this.table === 'calls_seen' || this.table === 'check_reveals' || this.table === 'trap_answer_rows' || OWN_ROW_TABLES.includes(this.table) || SCENE_VOTE_TABLES.includes(this.table) || this.table === 'campaign_timers' || SCENE_SUGGESTION_TABLES.includes(this.table) || DUNGEON_DOOR_TABLES.includes(this.table)) && (this.inserted || this.patch || this.deleting)) {
       return { data: null, error: { message: `permission denied for table ${this.table}`, code: '42501' } };
     }
     if (this.inserted && this.duplicate) {
@@ -8872,6 +8891,7 @@ class Query implements PromiseLike<Result> {
     if (this.table === 'calls_seen') {
       rows = rows.filter((row) => !this.patch && !this.deleting && (this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.player_user_id === this.me())));
     }
+    if (this.table === 'campaign_timers') rows = rows.filter((row) => this.isMember(row.campaign_id));
     if (SCENE_VOTE_TABLES.includes(this.table)) rows = rows.filter((row) => sceneVoteReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (SCENE_SUGGESTION_TABLES.includes(this.table)) rows = rows.filter((row) => sceneSuggestionReadable(this.tables, this.table, row, this.me(), this.isGm(row.campaign_id)));
     if (OWN_ROW_TABLES.includes(this.table) || this.table === 'picture_put_aways') rows = rows.filter((row) => ownRowReadable(this.table, row, this.me(), this.isGm(row.campaign_id), this.isMember(row.campaign_id)));
@@ -9196,7 +9216,7 @@ const LOGGED = [
   'expedition_places', 'places', 'place_notes', 'group_places', 'place_pieces', 'piece_shows', 'town_piece_shows', 'place_row_shows', 'place_units_gone', 'magic_row_shows', 'picture_shows', 'picture_put_aways', 'place_rule_switches', 'exploration_choices', 'knowledge_shares', 'requests', 'sheet_changes', 'table_pins', 'table_reads', 'messages', 'character_alignments', 'waiting_encounters', 'check_dismissals', 'way_states', 'encounter_answers',
   'turn_actions', 'turn_states', 'way_reveals', 'door_states', 'group_sights',
   'level_grids', 'grid_moves', 'grid_reveals', 'level_grid_views', 'group_plans', 'group_nights', 'rule_hits',
-  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'scene_suggestions', 'scene_suggestions_put_away', 'place_moves', 'purses',
+  'travel_groups', 'travel_group_secrets', 'group_lost', 'camps', 'camp_entries', 'activity_runs', 'sheet_changes', 'hook_sends', 'hook_send_ends', 'player_marks', 'player_notes', 'scene_votes', 'campaign_timers', 'scene_suggestions', 'scene_suggestions_put_away', 'place_moves', 'purses',
   'finds_seen', 'calls_seen', 'shop_stock', 'party_xp_lines', 'xp_shares', 'given_levels',
   // LU10 (#832): the trainings and the GM's mentor list (LU7's tables), so their changes are logged and undone here too.
   'trainings', 'mentors',

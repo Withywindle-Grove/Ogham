@@ -6,6 +6,7 @@ import { createFakeDb } from '../../testing/fakeDb.ts';
 import { MODES_READ, MODES_WRITTEN } from '../../testing/wayModeCases.ts';
 import { packFile } from './exportPack.ts';
 import { comparePacks, PLAYER_FACING, readPackJson } from './packFile.ts';
+import sceneFixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
 import { obstacleOf, readBarrier, readRoute, ROUTE_UNITS, routeOpen, routeWays } from './routes.ts';
 import { readWaysOn } from './waysOn.ts';
 
@@ -195,6 +196,15 @@ describe('a route that opens after a visit, and ways only some can use (F5, F6; 
     expect(readRoute('mt-a', { ...at, locked: {} })?.locked).toEqual({ keyItemId: null, note: '' });
     expect(readRoute('mt-a', { ...at, locked: { keyItemId: 7, note: 'Barred.' } })?.locked).toEqual({ keyItemId: null, note: 'Barred.' });
     for (const locked of [undefined, true, 'iron-key', ['iron-key']]) expect(readRoute('mt-a', { ...at, ...(locked === undefined ? {} : { locked }) })).not.toHaveProperty('locked');
+  });
+
+  // Purpose (#1795): the import keeps the test pack's stuck door as the pack wrote it, and says nothing about it.
+  it('keeps the test pack’s stuck door through the import', () => {
+    const pack = read(sceneFixture);
+    const door = pack.entries.find((e) => e.kind === 'route' && e.packEntryId === 'sl-swollen-door')!;
+    expect(door.data.stuck).toBe(true);
+    expect(readRoute('sl-swollen-door', door.data)?.stuck).toBe(true);
+    expect(pack.warnings.filter((w) => /stuck|swollen/i.test(w))).toEqual([]);
   });
 
   // Purpose (G-314, pts-18; #1791): only a plain `stuck: true` on a door or a secret way reads as stuck; another word, or

@@ -22,8 +22,8 @@ export interface SceneVote extends SceneVoteRef {
   group: number;
   /** Null while it is open. */
   result: SceneVoteResult | null;
-  /** When it ends, by the database's clock. */
-  endsAt: string;
+  /** When it ends, by the database's clock; null while the GM has it paused, and for one its last ballot ended then. */
+  endsAt: string | null;
 }
 
 /** The result in words, on the tile and in the log. */
@@ -41,7 +41,7 @@ interface VoteRow {
   campaign_id: string;
   group_number: number;
   result: string | null;
-  ends_at: string;
+  ends_at: string | null;
 }
 const toVote = (row: VoteRow): SceneVote => ({ id: row.id, campaignId: row.campaign_id, group: row.group_number, result: row.result as SceneVoteResult | null, endsAt: row.ends_at });
 
@@ -99,8 +99,10 @@ export const SCENE_VOTE_COMMANDS = [callSceneVote, castSceneBallot, endSceneVote
 /** A group's newest vote, as the reader has it. */
 export interface SceneVoteNow extends SceneVote {
   calledBy: string | null;
-  /** By the database's clock when it was read; 0 once it is over. */
+  /** By the database's clock when it was read; it stands still while the vote is paused, and is 0 once it is over. */
   secondsLeft: number;
+  /** The whole length it was called with; a pause does not change it. */
+  lengthSeconds: number;
   /** The reader's own ballot; null before it is given, and always for the GM. */
   myChoice: SceneVoteChoice | null;
 }
@@ -110,9 +112,11 @@ export async function loadSceneVotes(db: Db, campaignId: string): Promise<SceneV
   const { data, error } = await db.rpc('scene_votes_now', { campaign: campaignId });
   if (error) return null;
   return data.map((row) => ({
-    ...toVote({ ...row, id: row.vote_id, campaign_id: campaignId }),
+    // `ends_at` is empty while the vote is paused, whatever the generated type says.
+    ...toVote({ ...row, id: row.vote_id, campaign_id: campaignId, ends_at: row.ends_at as string | null }),
     calledBy: row.called_by,
     secondsLeft: row.seconds_left,
+    lengthSeconds: row.length_seconds,
     myChoice: row.my_choice as SceneVoteChoice | null,
   }));
 }

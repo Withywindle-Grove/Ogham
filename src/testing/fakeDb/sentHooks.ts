@@ -1,6 +1,7 @@
-// The stand-in's copy of who gave a sent hook, and of the GM ending one (#1728; …_hook_1728_giver_and_end.sql). Held to
-// the database by src/testing/scenarios/sentHooks.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.keep_send_giver from 20261223110000_hook_1728_giver_and_end.sql
+// The stand-in's copy of who gave a sent hook, and of the GM ending one (#1728; …_hook_1728_giver_and_end.sql;
+// #1951, …_hook_1951_giver_guard.sql). Held to the database by src/testing/scenarios/sentHooks.scenario.ts. The copies,
+// checked by the function-lineage check:
+// mirrors: private.keep_send_giver from 20261225110000_hook_1951_giver_guard.sql
 // mirrors: public.end_hook from 20261223110000_hook_1728_giver_and_end.sql
 type Row = Record<string, unknown>;
 
@@ -21,20 +22,26 @@ export const sentHookRowReadable = (row: Row, gm: boolean, readsSend: (send: Row
 
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** private.keep_send_giver. The entries' readable part alone: what a pack marks as the GM's is not copied. `plain`: private.plain_link_text. */
+/**
+ * private.keep_send_giver. The entries' readable part alone: what a pack marks as the GM's is not copied, nor a person it
+ * marks whole, nor the role of a person it has no entry of. `plain`: private.plain_link_text.
+ */
 export function keepSendGiver(tables: SentHookTables, send: Row, plain: (words: string) => string): void {
   const entry = (kind: string, id: unknown) => tables.library_entries.find((e) => e.pack_id === send.pack_id && e.kind === kind && e.pack_entry_id === id);
   const hook = entry('adventureHook', send.hook_key)?.data;
   const giver = isRow(hook) && isRow(hook.giver) ? hook.giver : null;
   if (!giver || typeof giver.name !== 'string') return;
-  const person = isRow(hook) ? entry('npc', hook.giverNpcId) : undefined;
+  const npcId = isRow(hook) ? (hook.giverNpcId ?? null) : null;
+  const person = npcId === null ? undefined : entry('npc', String(npcId));
+  const mark = isRow(person?.data) ? person.data.gmOnly : undefined;
+  if (mark !== undefined && mark !== false && !Array.isArray(mark)) return;
   const hidden = tables.library_entry_secrets.find((x) => x.id === person?.id)?.data;
   const hides = (field: string) => !!person && isRow(hidden) && field in hidden;
   // In characters, as Postgres's length(): an emoji is one.
   const long = (words: string) => [...words].length > 200;
   const name = plain(giver.name).trim();
   if (!name || long(name) || hides('name')) return;
-  const role = typeof giver.role === 'string' && !hides('role') ? plain(giver.role).trim() : '';
+  const role = typeof giver.role === 'string' && !hides('role') && (npcId === null || person) ? plain(giver.role).trim() : '';
   tables.hook_send_givers.push({ send_id: send.id, campaign_id: send.campaign_id, name, role: long(role) ? '' : role, created_at: send.created_at });
 }
 

@@ -2,7 +2,8 @@
 // `bookRowsOf`, whole (a long GM fact too, pfs-3), and an eye on each row the GM may show. An eye's tap shows or hides
 // the row to the group on the page at once (place.showRow, place.hideRow); a refusal puts the eye back and says why. No
 // toast: the eye glows once and a second tap undoes it (92-6); the log keeps the change's Undo. The eyes are read again
-// when a row's show, its Undo or a group's members change, never on a Next turn (`useBookRowVersion`).
+// when a row's show, its Undo or a group's members change, never on a Next turn (`useBookRowVersion`). Until one read has
+// succeeded no eye is drawn: a shut eye would say that players don't read a row they may be reading (#1962).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -57,8 +58,8 @@ export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, expl
   if (card.parts.length === 0) return <p className="place-page__hint">{NO_BOOK_TEXT}</p>;
   return (
     <>
-      <BookRows card={card} tableEntry={tableEntry} eyes={'blocked' in eyes ? shutEyes(eyes.blocked) : live.eyes} onTap={onTap} onCreature={onCreature} onTable={onTable} />
       {live.failed && <PictureFailed words={EYES_UNREAD} onRetry={live.retry} />}
+      <BookRows card={card} tableEntry={tableEntry} eyes={'blocked' in eyes ? shutEyes(eyes.blocked) : live.eyes} onTap={onTap} onCreature={onCreature} onTable={onTable} />
     </>
   );
 }
@@ -77,7 +78,8 @@ function useEyes({ db, user, campaignId, at, explain }: Pick<PlaceBookProps, 'db
   const { glow, glowClass } = useTapGlow();
   const version = useBookRowVersion();
   const [tries, setTries] = useState(0);
-  const [stored, setStored] = useState<{ at: string; shown: ReadonlySet<string>; failed: boolean } | null>(null);
+  // `shown` is null while no read of this place and group has succeeded.
+  const [stored, setStored] = useState<{ at: string; shown: ReadonlySet<string> | null; failed: boolean } | null>(null);
   const [asked, setAsked] = useState<ReadonlyMap<string, boolean>>(new Map());
   const wanted = useRef(new Map<string, boolean>());
   const here = at ? `${at.placeId}|${at.group}` : '';
@@ -89,7 +91,7 @@ function useEyes({ db, user, campaignId, at, explain }: Pick<PlaceBookProps, 'db
     const mine = ++reads.current;
     void loadBookRowEyes(db, at.placeId, at.group).then((found) => {
       if (mine !== reads.current) return;
-      setStored((was) => (found ? { at: here, shown: new Set(found.map((eye) => eyeKey(eye.rowId, eye.tableRow))), failed: false } : { at: here, shown: was?.at === here ? was.shown : new Set(), failed: true }));
+      setStored((was) => (found ? { at: here, shown: new Set(found.map((eye) => eyeKey(eye.rowId, eye.tableRow))), failed: false } : { at: here, shown: was?.at === here ? was.shown : null, failed: true }));
     });
     const newest = reads;
     return () => {
@@ -100,7 +102,7 @@ function useEyes({ db, user, campaignId, at, explain }: Pick<PlaceBookProps, 'db
 
   const now = stored?.at === here ? stored : null;
   const askedKey = (key: string) => `${here}|${key}`;
-  const isShown = (key: string) => asked.get(askedKey(key)) ?? now?.shown.has(key) ?? false;
+  const isShown = (key: string) => asked.get(askedKey(key)) ?? now?.shown?.has(key) ?? false;
 
   async function toggle(rowId: string, tableRow: number | null) {
     if (!at) return;
@@ -122,7 +124,7 @@ function useEyes({ db, user, campaignId, at, explain }: Pick<PlaceBookProps, 'db
         const shown = sent;
         // A read under way was asked before this answer.
         reads.current++;
-        setStored((was) => (was?.at === here ? { ...was, shown: withKey(was.shown, key, shown) } : was));
+        setStored((was) => (was?.at === here && was.shown ? { ...was, shown: withKey(was.shown, key, shown) } : was));
       }
     }
     wanted.current.delete(ask);
@@ -131,7 +133,7 @@ function useEyes({ db, user, campaignId, at, explain }: Pick<PlaceBookProps, 'db
     glow(ask);
   }
 
-  const eyes: BookRowEyes | null = now
+  const eyes: BookRowEyes | null = now?.shown
     ? { shown: (rowId, tableRow) => isShown(eyeKey(rowId, tableRow)), onToggle: (rowId, tableRow) => void toggle(rowId, tableRow), glowClass: (className, rowId, tableRow) => glowClass(className, askedKey(eyeKey(rowId, tableRow))) }
     : null;
   return { eyes, failed: now?.failed ?? false, retry: () => setTries((n) => n + 1) };

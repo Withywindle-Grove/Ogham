@@ -8,9 +8,10 @@
 // that shows a stat block's field ("7, 10 in its lair, 12 at night"), so the object never reaches a screen as
 // "[object Object]". A plain value gives itself in both.
 //
-// A rules set's `pursuit.parts: [{ heading, text }]` holds the book's several pursuit procedures, kept as written beside
-// the built `note`, `evade` and `drop`. No screen shows the parts yet (⚑ A-2, ruled A: their screens, and the reader
-// they call, come with a later page; review finding 8 took out a reader only tests called).
+// A rules set's `pursuit.parts: [{ heading, text, tableId? }]` holds the book's several pursuit procedures, each with its
+// chance table's id where it has one, kept as written beside the built `note`, `evade` and `drop`. No screen shows the
+// parts yet (⚑ A-2, ruled A: their screens, and the reader they call, come with a later page; review finding 8 took out
+// a reader only tests called).
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
