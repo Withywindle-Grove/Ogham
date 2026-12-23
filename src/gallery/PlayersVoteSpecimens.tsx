@@ -13,7 +13,7 @@ const nothing = () => {};
 const FAR = 8_000_000_000_000;
 function vote(secondsLeft: number, over: Partial<PlayersVote> = {}, paused = false): PlayersVote {
   const clock = { overAt: paused ? null : FAR + secondsLeft * 1000, secondsLeft, readAt: FAR };
-  return { held: { id: 'gallery-vote', campaignId: 'gallery', group: 1, result: null, endsAt: '', calledBy: null, secondsLeft, myChoice: null, clock }, caller: 'Briar', mine: false, choice: null, ...over }; // words: names
+  return { held: { id: 'gallery-vote', campaignId: 'gallery', group: 1, result: null, endsAt: '', calledBy: null, secondsLeft, lengthSeconds: 180, myChoice: null, clock }, caller: 'Briar', mine: false, choice: null, ...over }; // words: names
 }
 const LONG = 'Fenna of the Long Causeway below the Old Lantern'; // words: names
 

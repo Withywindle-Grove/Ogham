@@ -6,7 +6,7 @@
 //   &vote=last     the same, 19 seconds left (97-P25);
 //   &vote=ready    Wren the caller, and none called yet;
 //   &vote=over     its time is over and the database has not answered yet: 0:00, every rune dark;
-//   &vote=paused   the GM holds it (#1666's answer, which the stand-in has no part for yet);
+//   &vote=paused   the GM holds it (#1666);
 //   &vote=result   it has ended: the Yays have it.
 // Made through the app's own commands, as the caller's player.
 import type { FakeWorld } from './fakeDb.ts';
@@ -35,11 +35,9 @@ export async function addPlayersVote(world: FakeWorld, { campaign, sams, flag }:
   const secondsLeft = flag === 'over' ? 0 : flag === 'last' ? 19 : 161;
   vote.ends_at = new Date(Date.now() + secondsLeft * 1000).toISOString();
   if (flag === 'result') Object.assign(vote, { state: 'ended', result: 'yays' });
-  if (flag !== 'over' && flag !== 'paused') return;
-  const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => PromiseLike<{ data: Record<string, unknown>[] }>;
-  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => {
-    if (name === 'end_scene_vote') return new Promise(() => undefined);
-    const answer = rpc(name, args);
-    return flag === 'paused' && name === 'scene_votes_now' ? answer.then(({ data }) => ({ data: data.map((row) => ({ ...row, ends_at: null, seconds_left: 100 })), error: null })) : answer;
-  };
+  if (flag === 'paused') Object.assign(vote, { ends_at: null, paused_seconds: 100 });
+  if (flag !== 'over') return;
+  // The database's answer to the ask for the end never comes.
+  const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+  (world.db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) => (name === 'end_scene_vote' ? new Promise(() => undefined) : rpc(name, args));
 }

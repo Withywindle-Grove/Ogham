@@ -6,7 +6,7 @@ import type { SceneVoteChoice } from '../modules/expedition/sceneVotes.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Runes, TimerFigure, useSecondsLeft } from '../ui/RuneTimer.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
-import { PLAYERS_VOTE_WORDS, PlayersVoteContext, VOTE_SECONDS, type PlayersVote, type PlayersVoteView } from './playersVote.ts';
+import { PLAYERS_VOTE_WORDS, PlayersVoteContext, type PlayersVote, type PlayersVoteView } from './playersVote.ts';
 import { Mark } from './PlayersNotices.tsx';
 import { usePartRefusal } from './refusal.tsx';
 import { usePhone } from './useWide.ts';
@@ -88,7 +88,7 @@ export function VoteTile({ vote, cast, onGone }: { vote: PlayersVote; cast: Play
           );
         })}
       </div>
-      <Runes share={seconds / VOTE_SECONDS} count={phone ? 12 : 24} />
+      <Runes share={seconds / vote.held.lengthSeconds} count={phone ? 12 : 24} />
       {refusal.sheet}
       {playerOnly.sheet}
     </section>

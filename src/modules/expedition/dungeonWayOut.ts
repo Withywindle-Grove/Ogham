@@ -108,11 +108,12 @@ export async function loadWayOut(db: Db, campaignId: string, expeditionId: strin
   const packId = String(place.data.pack_id);
   const madeAs = String(place.data.pack_entry_id);
   const oldIdsReads: PackLocationReads = new Map();
+  const routeRead = readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }).then(rowsOf);
   const [here, whole, renames, reveals] = await Promise.all([
     loadPlaceChain(db, packId, madeAs, oldIdsReads),
-    readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }).then(rowsOf),
+    routeRead,
     loadRenames(db, packId, oldIdsReads),
-    loadWayReveals(db, campaignId, packId),
+    loadWayReveals(db, campaignId, packId, routeRead),
   ]);
   if (!here || !whole || !renames || !reveals) return null;
   // The entry's id now: the chain reads a place made before a rename through its `replaces` (#315 part c).

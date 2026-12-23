@@ -85,7 +85,7 @@ describe('the ways opened in a campaign (EB8)', () => {
     row('a', 'to-strongroom', 'open');
     row('b', 'to-gate', 'opened');
     row('c', 'to-loft', 'opened', true);
-    const states = await loadWayStates(q.db, q.campaign, 'pack-quay');
+    const states = await loadWayStates(q.db, q.campaign, 'pack-quay', Promise.resolve([]));
     expect([...states!.open]).toEqual(['to-strongroom']);
     expect([...states!.opened]).toEqual(['to-gate']);
   });

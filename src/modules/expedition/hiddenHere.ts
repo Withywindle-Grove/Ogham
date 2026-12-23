@@ -16,6 +16,7 @@ import type { Piece } from './placePlay.ts';
 import { loadPlaceChain } from './placeRules.ts';
 import { keyedName } from './placeTree.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
+import { loadRouteIds } from './renamedWays.ts';
 import { loadWayReveals } from './wayStates.ts';
 
 /**
@@ -164,7 +165,7 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
   const reads: PackLocationReads = new Map();
   const [read, reveals, lines, trip] = await Promise.all([
     readHiddenWays(db, place, reads),
-    loadWayReveals(db, campaignId, place.packId),
+    loadWayReveals(db, campaignId, place.packId, loadRouteIds(db, place.packId)),
     db.from('turn_actions').select('actor_id, clock_seconds, action_id, closed').eq('campaign_id', campaignId).eq('place_id', place.id).eq('undone', false),
     // The expedition under way: its turns count from its start, so only its own searches are said (review of #973, nit 3).
     db.from('expeditions').select('started_at').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).maybeSingle(),

@@ -8,7 +8,7 @@ import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import type { SceneVoteNow } from '../modules/expedition/sceneVotes.ts';
 import { callerName, heldVote, voteFor } from './playersVote.ts';
 
-const vote = (over: Partial<SceneVoteNow> = {}): SceneVoteNow => ({ id: 'vote-1', campaignId: 'fen', group: 1, result: null, endsAt: '2026-12-23T18:03:00Z', calledBy: 'tess', secondsLeft: 180, myChoice: null, ...over });
+const vote = (over: Partial<SceneVoteNow> = {}): SceneVoteNow => ({ id: 'vote-1', campaignId: 'fen', group: 1, result: null, endsAt: '2026-12-23T18:03:00Z', calledBy: 'tess', secondsLeft: 180, lengthSeconds: 180, myChoice: null, ...over });
 const held = (over: Partial<SceneVoteNow> = {}) => heldVote(vote(over), 0, undefined);
 const marcher = (id: string, ownerUserId: string, over: Partial<Marcher> = {}) => ({ id, name: id, ownerUserId, kind: 'pc', archived: false, ...over }) as Marcher;
 

@@ -9,7 +9,8 @@
 //   4. secret (hard rule 5): no count, and no other player's name or ballot, is on the page or in what is sent to it;
 //   5. the last ballot ends it: the result is a notice, put away like the others, and its row opens nothing;
 //   6. at 0:00 the buttons stay and say that the vote has ended;
-//   7. in the GM's view of a player nothing says whether they voted, and a tap says whose it is; his own Scene has none.
+//   7. in the GM's view of a player nothing says whether they voted, and a tap says whose it is; the GM's own Scene has none;
+//   8. the GM's pause and go on show here, and the runes share out the length that the GM set (#1666).
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +19,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { undoLatest } from '../core/undo.ts';
 import { callSceneVote, castSceneBallot, type SceneVoteChoice } from '../modules/expedition/sceneVotes.ts';
+import { goOnTimer, pauseTimer, setVoteLength } from '../modules/expedition/timers.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
 import { openTab } from '../testing/playerTabs.ts';
@@ -247,7 +249,7 @@ describe('another player answers (3, 4; 97-P24)', () => {
     const answers = await Promise.all(read.mock.results.filter((_, i) => String(read.mock.calls[i]![0]) === 'scene_votes_now').map((r) => r.value as Promise<{ data: Record<string, unknown>[] }>));
     expect(answers.length).toBeGreaterThan(0);
     for (const { data } of answers) {
-      for (const row of data) expect(Object.keys(row).sort()).toEqual(['called_by', 'ends_at', 'group_number', 'my_choice', 'result', 'seconds_left', 'state', 'vote_id']);
+      for (const row of data) expect(Object.keys(row).sort()).toEqual(['called_by', 'ends_at', 'group_number', 'length_seconds', 'my_choice', 'result', 'seconds_left', 'state', 'vote_id']);
       expect(JSON.stringify(data)).not.toContain(ana);
     }
   });
@@ -306,6 +308,34 @@ describe('at 0:00 (6; 97-P29)', () => {
     expect(await screen.findByText('That vote has ended.')).toBeTruthy();
     expect(pressed(theirs)).toEqual([]);
     expect(ballotOf(sam)).toBeNull();
+  });
+});
+
+describe('the GM’s clock (8; #1666)', () => {
+  const asGm = (act_: () => Promise<{ ok: boolean }>) => meanwhile(gm, sam, act_);
+
+  // Purpose: the GM pauses the vote and goes on with it, each on the GM's own device: the player's clock stands and says
+  // so, a ballot is still taken, and then the clock runs again.
+  it('a pause shows on the player’s screen, and so does its end', async () => {
+    await tessCalls();
+    const user = await openScene();
+    const theirs = await tile(THEIRS);
+    const vote = { id: String(world.tables.scene_votes[0]!.id), campaignId: campaign };
+    expect(await asGm(() => runCommand(registry, world.db, as(gm), pauseTimer, { campaignId: campaign, vote }))).toMatchObject({ ok: true });
+    expect(await theirs.findByText('Paused')).toBeTruthy();
+    await user.click(theirs.getByRole('button', { name: 'Nay' }));
+    await waitFor(() => expect(ballotOf(sam)).toBe('nay'));
+    expect(await asGm(() => runCommand(registry, world.db, as(gm), goOnTimer, { campaignId: campaign, vote }))).toMatchObject({ ok: true });
+    await waitFor(() => expect(theirs.queryByText('Paused')).toBeNull());
+  });
+
+  // Purpose: a vote of 1 minute begins with every rune alight, not with a third of them.
+  it('the runes share out the length that the GM set', async () => {
+    await asGm(() => runCommand(registry, world.db, as(gm), setVoteLength, { campaignId: campaign, minutes: 1 }));
+    await tessCalls();
+    await openScene();
+    await tile(THEIRS);
+    expect(document.querySelectorAll('.rune--out')).toHaveLength(0);
   });
 });
 

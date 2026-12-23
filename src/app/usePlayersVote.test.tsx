@@ -180,7 +180,7 @@ describe('when it reads (3, 5)', () => {
 
     await called();
     const id = world.tables.scene_votes[0]!.id;
-    const paused = { data: [{ vote_id: id, group_number: 1, called_by: tess, state: 'open', result: null, ends_at: null, seconds_left: 100, my_choice: null }], error: null };
+    const paused = { data: [{ vote_id: id, group_number: 1, called_by: tess, state: 'open', result: null, ends_at: null, seconds_left: 100, length_seconds: 180, my_choice: null }], error: null };
     const again = asks((name, nth) => (name === 'scene_votes_now' && nth > 1 ? paused : undefined));
     const { result, rerender } = open();
     await pass(0);

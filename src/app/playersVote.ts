@@ -8,9 +8,6 @@ import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import type { TimerClock } from '../ui/timerClock.ts';
 import { groupOf, type GroupOf } from '../core/partyGroups.ts';
 
-/** How long a vote runs (scn-6): 3 minutes, until the GM's own length comes with the read (#1666). */
-export const VOTE_SECONDS = 180;
-
 /** A vote as read, with its end by this device's clock. */
 export type HeldVote = SceneVoteNow & { clock: TimerClock };
 

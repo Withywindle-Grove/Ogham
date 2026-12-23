@@ -865,6 +865,13 @@ beforeAll(async () => {
       must(await world.admin.from('scene_ballots').insert([ballot(world.playerA.id, 'yay'), ballot(world.playerB.id, null)]).select('id'));
       return { id, campaignId: caller.campaignId };
     },
+    async freshTimer(state) {
+      // #1666: written as the GM's commands leave it.
+      const { caller } = await this.freshCaller();
+      const clock = { none: {}, running: { ends_at: new Date(Date.now() + 300_000).toISOString() }, paused: { paused_seconds: 90 } }[state];
+      must(await world.admin.from('campaign_timers').insert({ campaign_id: caller.campaignId, ...clock }).select('id'));
+      return caller.campaignId;
+    },
     async freshSceneSuggestion() {
       // #1661: Player B's own, sent as the app sends it, so it is with the caller.
       const { caller, other } = await this.freshCaller();
