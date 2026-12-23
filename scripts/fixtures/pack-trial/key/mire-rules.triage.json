@@ -1,0 +1,75 @@
+{
+ "pages": [
+  {
+   "book": "M",
+   "from": 6,
+   "to": 16,
+   "omit": "out-of-scope",
+   "reason": "The Sunken Mill (pages 6 to 16) is the adventure. It has a pack of its own."
+  }
+ ],
+ "units": {
+  "M001.005": {
+   "omit": "structure",
+   "reason": "The tool reads the table's row of column headings as one heading. The pack holds each of them as a column."
+  },
+  "M001.026": {
+   "omit": "structure",
+   "reason": "The tool reads the table's row of column headings as one heading. The pack holds each of them as a column."
+  },
+  "M002.004": {
+   "omit": "structure",
+   "reason": "The tool reads the table's row of column headings as one heading. The pack holds each of them as a column."
+  },
+  "M002.054": {
+   "omit": "structure",
+   "reason": "The tool reads the table's row of column headings as one heading. The pack holds each of them as a column."
+  },
+  "M003.028": {
+   "omit": "structure",
+   "reason": "The tool reads the table's row of column headings as one heading. The pack holds each of them as a column."
+  },
+  "M004.016": {
+   "omit": "structure",
+   "reason": "The tool reads the table's row of column headings as one heading. The pack holds each of them as a column."
+  },
+  "M005.028": {
+   "omit": "structure",
+   "reason": "The tool reads the table's row of column headings as one heading. The pack holds each of them as a column."
+  },
+  "M004.032": {
+   "omit": "structure",
+   "reason": "The tool reads the wrapped last row (\"12 or more\") as two rows. The pack holds the row whole: min 12, \"Warm\", \"They offer help or a warning.\""
+  },
+  "M004.033": {
+   "omit": "structure",
+   "reason": "The tool reads the wrapped last row (\"12 or more\") as two rows. The pack holds the row whole: min 12, \"Warm\", \"They offer help or a warning.\""
+  }
+ },
+ "pack": {
+  "rulesSets[0].encumbrance.slot.tiers": {
+   "keep": "The two paces of one row of \"Load and pace\", each after its column heading."
+  },
+  "statBlocks[3].notes": {
+   "keep": "The book's two sentences, then the pack's own line on misprint 2 (3 claws, two claws)."
+  },
+  "items[7].notes": {
+   "keep": "The pack's own line on misprint 1 (\"no night shows\")."
+  },
+  "rulesSets[0].gmReference[1].entries[3].text.blocks[9].table.rows[4][0]": {
+   "keep": "\"12 or more\", as printed. The tool reads the wrapped cell as two rows."
+  }
+ },
+ "duplicates": [
+  {
+   "path": "rulesSets\\[0\\]\\.gmReference\\[1\\]\\..*",
+   "other": "rulesSets\\[0\\]\\.(exploration|encounterSequence).*",
+   "reason": "The rule is in two places on purpose: whole in its chapter, for a reader, and in the field that a screen of the app reads."
+  },
+  {
+   "path": "tables\\[0\\]\\.note",
+   "other": "rulesSets\\[0\\]\\.gmReference\\[1\\]\\..*",
+   "reason": "The rule is in two places on purpose: whole in its chapter, for a reader, and in the field that a screen of the app reads."
+  }
+ ]
+}

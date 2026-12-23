@@ -58,8 +58,10 @@
   }
 
   const symbols = {
+    /** A cave's outline is one closed line: the floor goes over it where the cave opens into the next part. */
+    opening: ({ x, y }) => rect(Number.isInteger(x) ? [x - 0.2, y - 0.5, x + 0.2, y + 0.5] : [x - 0.5, y - 0.2, x + 0.5, y + 0.2], 'floor'),
     door: ({ x, y }) => rect(Number.isInteger(x) ? [x - 0.17, y - 0.4, x + 0.17, y + 0.4] : [x - 0.4, y - 0.17, x + 0.4, y + 0.17], 'door'),
-    secret: ({ x, y }) => `<circle class="secret" cx="${x}" cy="${y}" r="0.46"/>${letter(x, y + 0.27, 'S', 'mark')}`,
+    secret: ({ x, y }) => `${rect([x - 0.4, y - 0.4, x + 0.4, y + 0.4], 'secret')}${letter(x, y + 0.27, 'S', 'mark')}`,
     pillar: ({ at: [x, y] }) => `<circle class="pillar" cx="${x}" cy="${y}" r="0.28"/>`,
     water: ({ squares: [x0, y0, x1, y1] }) => {
       const waves = [];
@@ -99,9 +101,10 @@
       ...level.features.filter(({ kind, seen }) => kind !== 'water' && (forGm || seen)).map((feature) => symbols[feature.kind](feature)),
       ...level.stairs.map(symbols.stairs),
       ...shaped.map((room) => roundOrCave(level, room, 'wall outline')),
+      ...level.doors.filter((door) => door.opening).map(symbols.opening),
       walls(level),
       ...level.doors.filter((door) => !door.opening).map((door) => (door.secret && forGm ? symbols.secret(door) : symbols.door(door))),
-      ...(forGm ? level.rooms.map(({ key, squares: [[x0, y0, x1, y1]], label = [(x0 + x1) / 2, (y0 + y1) / 2] }) => letter(label[0], label[1] + 0.4, key, 'number')) : []),
+      ...(forGm ? level.rooms.map(({ key, squares: [[x0, y0, x1, y1]], label = [(x0 + x1) / 2, (y0 + y1) / 2] }) => `<circle class="disc" cx="${label[0]}" cy="${label[1]}" r="0.7"/>${letter(label[0], label[1] + 0.4, key, 'number')}`) : []),
     ].join('');
   }
 
