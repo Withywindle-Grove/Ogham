@@ -207,6 +207,19 @@ describe('a step of time with plans', () => {
     expect(data).toMatchObject([{ path: [[8, 1]], way: 'gt-stair' }]);
   });
 
+  // Purpose (#2085): the room a plan ends in, never made before, is made with the region its check names, by the regional
+  // tables the app reads from the setting; the turn is asked with the app's own reads, none handed in.
+  it.fails('makes the room the plan ends in with its region', async () => {
+    const t = await tower();
+    const dataOf = (id: string) => world.tables.library_entries.find((e) => e.pack_entry_id === id)!.data as Record<string, unknown>;
+    dataOf('fen-rules').wildEncounters = { regionalTables: { 'low-fen': 'enc-low-fen' } };
+    dataOf('gt-1').encounterCheck = { tableRef: 'fen:enc-low-fen' };
+    await plan(t, 1, row(8, 2));
+    const { got } = await stepAsker(world, t).ask();
+    expect([got.result, placeOf(1)]).toEqual(['moved', 'gt-1']);
+    expect(world.tables.places.find((p) => p.pack_entry_id === 'gt-1' && !p.undone)?.region_id).toBe('low-fen');
+  });
+
   // Purpose (#1638): a slow count of what the group brought never holds the turn.
   it('does not wait for a slow count', async () => {
     const t = await tower();
