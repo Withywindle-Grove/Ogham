@@ -145,6 +145,19 @@ for (const { name, width, height } of [
       await page.getByRole('button', { name: /^Hit points/ }).first().click();
       expect(await spaceIn(page.getByRole('dialog'))).toEqual([12, 12, 12, 12]);
     });
+
+    // Purpose (97-G11, 97-H6): the Encounter sheet's switch, in its title's place, stands the drawn space under the card's
+    // top; and "Light which?", asked from the Scene, is that page's pop-up too (#1678 and #1692 joined to #1952).
+    test('the space inside the Encounter sheet and Light which?', async ({ page }) => {
+      await open(page, 'as=gm&placePage=wreck&details=1&session=running&check=table');
+      await page.getByRole('button', { name: 'Encounter', exact: true }).click();
+      const encounter = page.getByRole('dialog').filter({ has: page.locator('.encounter-sheet') });
+      expect(await spaceIn(encounter)).toEqual(phone ? [16, 16, 16, 28] : [20, 24, 24, 24]);
+      expect(Math.round((await box(encounter.locator('.button-row--switch'))).y - (await box(encounter)).y)).toBe(phone ? 16 : 20);
+      await open(page, 'as=player&placePage=spots&session=running&lights=several');
+      await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Light/ }).click();
+      expect(await spaceIn(sheet(page, 'Light which?'))).toEqual(phone ? [16, 16, 16, 28] : [20, 24, 24, 24]);
+    });
   });
 }
 

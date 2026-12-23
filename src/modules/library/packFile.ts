@@ -10,7 +10,7 @@ import { raceOptionNotes } from './raceOptions.ts';
 import { hookEntries } from './adventureHooks.ts';
 import { mapEntries } from './packMaps.ts';
 import { readNamedArt, withArtWords, type PackArt } from './packArt.ts';
-import { ID } from './entryId.ts';
+import { ID, NAME_MAX, nameLength } from './entryId.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
 import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
@@ -193,7 +193,7 @@ const startsWithSteps = (path: string[], start: string[]) => start.length <= pat
 
 const VERSION_2_PARTS: PackPart[] = ['options', 'races', 'spells', 'spellLists', 'treasureTypes', 'startingKits', 'hooks', 'traitLists'];
 /** A valid entry id: lowercase letters, digits and dashes (its own file, entryId.ts, shared with adventureHooks.ts). */
-export { ID } from './entryId.ts';
+export { ID, NAME_MAX } from './entryId.ts';
 
 export interface PackEntry {
   kind: EntryKind;
@@ -265,13 +265,6 @@ function valueOfNotes(at: string, treasure: unknown[]): string[] {
  * checker's note (scripts/pack-additions.mjs, rowTreasureNotes) names the same field; change both together (cs-23).
  */
 const OPEN_TABLE_HIDDEN = 'treasure';
-
-/**
- * The longest name the library stores, for a pack and for each entry (library_entries.name and packs.name, 1 to 200, in
- * 20261022120000_m3_library.sql). Counted as the database counts: by character, not by UTF-16 unit.
- */
-export const NAME_MAX = 200;
-const nameLength = (name: string) => [...name].length;
 
 /** The entry-level problem for a name the library can't store; the entry is left out. */
 const tooLongName = (key: string, id: string, name: string) =>

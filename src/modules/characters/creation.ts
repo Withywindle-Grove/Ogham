@@ -131,6 +131,15 @@ export function raceDataAsPlayed(race: Record<string, unknown> | null, raceId: s
   return Object.fromEntries(KINDRED_KEEPS.flatMap((key) => (key in race ? [[key, race[key]]] : [])));
 }
 
+/**
+ * The race whose chances count for a character of this class (cs-4), where the rules give a skill or an action a chance
+ * by race id (`fill.races`): none when the class replaces the race's traits, its own chance (`fill.classes`) or the
+ * base then counting.
+ */
+export function raceRefAsPlayed(raceRef: string | null, raceId: string | readonly string[] | null | undefined, klass: Record<string, unknown> | null | undefined): string | null {
+  return replacesKindredTraits(klass, raceId) ? null : raceRef;
+}
+
 /** A race entry as a character of this class plays it (raceDataAsPlayed): the same entry when nothing is replaced. */
 export function raceAsPlayed<T extends CreationEntry>(race: T | null, klass: { data: Record<string, unknown> } | null | undefined): T | null {
   if (!race || !replacesKindredTraits(klass?.data, idsOfEntry(race))) return race;

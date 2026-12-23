@@ -87,7 +87,10 @@ export type IconName =
   // The Give sheet and Treasure here (97-G27, 97-G28; #1672): an animal companion, someone else, a thing of worth.
   | 'paw'
   | 'someone'
-  | 'gem';
+  | 'gem'
+  // The Encounter tile's sheet (#1678; frames 97-G12, 97-G45): a wand for Ad-hoc, a small house for what isn't built yet.
+  | 'wand'
+  | 'house';
 
 const PATHS: Record<IconName, ReactNode> = {
   // A paw print, filled: four toes and the pad.
@@ -120,6 +123,21 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="2.5" />
       <circle cx="19" cy="12" r="2.5" />
       <path d="M3 18h18M17 15l3 3-3 3" />
+    </>
+  ),
+  // A wand rising to the right, three sparks at its tip.
+  wand: (
+    <>
+      <path d="M4 20L15 9" />
+      <path d="M17.5 6.5l1.5-1.5M14 6V3.5M18 10h2.5" />
+    </>
+  ),
+  // A house: its roof wider than its walls, its door.
+  house: (
+    <>
+      <path d="M2.5 11.5L12 4l9.5 7.5" />
+      <path d="M5 9.5V20h14V9.5" />
+      <path d="M9 20v-6h6v6" />
     </>
   ),
   // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).

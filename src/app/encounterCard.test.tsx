@@ -133,8 +133,9 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
 const card = (title = 'Bog lurkers rise from the weed') =>
   document.querySelector<HTMLElement>(`.waiting-pop__item[data-title="${title}"] .waiting-encounter`)!;
 /** The run's sheet, drawn over the Urgent pop-up. */
-const sheet = () => screen.getByRole('dialog', { name: /^Encounter, stage/ });
-const noSheet = () => expect(screen.queryByRole('dialog', { name: /^Encounter, stage/ })).toBeNull();
+const STEP = /^(Surprise|Distance|Initiative|Reaction)$/;
+const sheet = () => screen.getByRole('dialog', { name: STEP });
+const noSheet = () => expect(screen.queryByRole('dialog', { name: STEP })).toBeNull();
 const log = () => within(screen.getByRole('region', { name: 'The log' }));
 /** The card's results as "<step>: <result>", one a line (78-4). */
 const results = () => [...card().querySelectorAll('.waiting-encounter__results dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`);
@@ -150,15 +151,15 @@ async function openLurkers(tap: ReturnType<typeof userEvent.setup>) {
 
 /** A whole run by taps: the other side surprised, the distance two steps up from 45, the party first, Neutral. */
 async function fullRun(tap: ReturnType<typeof userEvent.setup>) {
-  await tap.click(within(sheet()).getByRole('button', { name: 'Lurkers' }));
-  await screen.findByRole('dialog', { name: /2 of 4/ });
+  await tap.click(within(sheet()).getByRole('button', { name: 'Foes' }));
+  await screen.findByRole('dialog', { name: 'Distance' });
   expect((within(sheet()).getByRole('textbox') as HTMLInputElement).value).toBe('45');
   await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
   await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
-  await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
-  await screen.findByRole('dialog', { name: /3 of 4/ });
+  await tap.click(within(sheet()).getByRole('button', { name: 'Set distance' }));
+  await screen.findByRole('dialog', { name: 'Initiative' });
   await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
-  await screen.findByRole('dialog', { name: /4 of 4/ });
+  await screen.findByRole('dialog', { name: 'Reaction' });
   await tap.click(within(sheet()).getByRole('button', { name: /Neutral/ }));
   await waitFor(noSheet);
 }
@@ -190,7 +191,7 @@ describe('The "An encounter" card with Start encounter', () => {
     const lurkers = await openLurkers(tap);
     const events = world.tables.events.length;
     await tap.click(await lurkers.findByRole('button', { name: 'Start encounter' }));
-    expect(await screen.findByRole('dialog', { name: /1 of 4/ })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Surprise' })).toBeTruthy();
     expect(world.tables.events.length).toBe(events);
     await fullRun(tap);
     // No closing toast: the run ends quietly, its Undo in the log (notices-for-the-gm, #1334).
@@ -221,17 +222,15 @@ describe('The "An encounter" card with Start encounter', () => {
     expect(log().getByText(/The party won initiative\./).closest('.log__line')!.textContent).not.toMatch(/Only you/);
   });
 
-  // Purpose: every step closed by its ✕ logs nothing and leaves the card as before (65-7: no line, Start encounter
-  // there, the card's accent, F-059's tiers).
-  it('leaves the card as before when every step is skipped', async () => {
+  // Purpose: a run ended at its first sheet's ✕ logs nothing and leaves the card as before (65-7: no line, Start
+  // encounter there, the card's accent, F-059's tiers).
+  it('leaves the card as before when the run is ended with nothing answered', async () => {
     const t = await table();
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
     await tap.click(await lurkers.findByRole('button', { name: 'Start encounter' }));
-    for (const n of [1, 2, 3, 4]) {
-      await screen.findByRole('dialog', { name: new RegExp(`${n} of 4`) });
-      await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    }
+    await screen.findByRole('dialog', { name: 'Surprise' });
+    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
     await waitFor(noSheet);
     expect(world.tables.encounter_answers).toHaveLength(0);
     await openWaiting(tap, 'Bog lurkers rise from the weed');
@@ -242,27 +241,24 @@ describe('The "An encounter" card with Start encounter', () => {
   });
 
   // Purpose: Again is a complete do-over (SB-1): every sheet shows again from Surprise, Distance at the average again;
-  // the old list stays until the new run's first answer, then the new run's replaces it whole (the skipped steps left
-  // out); the first run's lines stay in the log.
+  // the old list stays until the new run's first answer, then the new run's replaces it whole (the steps after its ✕
+  // left out); the first run's lines stay in the log.
   it('runs Again from Surprise, keeping the old list until the new run’s first answer', async () => {
     const t = await table();
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
     await tap.click(await lurkers.findByRole('button', { name: 'Start encounter' }));
-    await screen.findByRole('dialog', { name: /1 of 4/ });
+    await screen.findByRole('dialog', { name: 'Surprise' });
     await fullRun(tap);
     await openWaiting(tap, 'Bog lurkers rise from the weed');
     await tap.click(await within(card()).findByRole('button', { name: /^Again/ }));
-    await screen.findByRole('dialog', { name: /1 of 4/ });
+    await screen.findByRole('dialog', { name: 'Surprise' });
     expect(results()).toEqual(['Surprise: Lurkers surprised', 'Distance: 65 feet', 'Initiative: Party first', 'Reaction: Neutral']);
     await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));
-    await screen.findByRole('dialog', { name: /2 of 4/ });
+    await screen.findByRole('dialog', { name: 'Distance' });
     expect((within(sheet()).getByRole('textbox') as HTMLInputElement).value).toBe('45');
     await waitFor(() => expect(results()).toEqual(['Surprise: Both surprised']));
-    for (const n of [2, 3, 4]) {
-      await screen.findByRole('dialog', { name: new RegExp(`${n} of 4`) });
-      await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    }
+    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
     await waitFor(noSheet);
     expect(results()).toEqual(['Surprise: Both surprised']);
     expect(world.tables.encounter_answers.map((a) => [a.run, a.kind])).toEqual([
@@ -283,7 +279,7 @@ describe('The "An encounter" card with Start encounter', () => {
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
     await tap.click(await lurkers.findByRole('button', { name: 'Start encounter' }));
-    await screen.findByRole('dialog', { name: /1 of 4/ });
+    await screen.findByRole('dialog', { name: 'Surprise' });
     await fullRun(tap);
     await waitFor(() => expect(world.tables.encounter_answers).toHaveLength(4));
     cleanup();
