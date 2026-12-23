@@ -35,6 +35,11 @@
 //   8 a section of its Knowledge never shared, 9 one shared and taken back)
 // And a rule of that place, kept by the book, that caught a player's character (#1911), once undone and once not:
 //   the rule's id and name         "ledge-q7h0001", "Q7H0001"     never
+// And a trap of that place (#1796), sprung on a player's character, once undone and twice not, then armed again and disarmed:
+//   the trap's row and name        "hatch-q7m0001", "Q7M0001"     never here (its row is never shown); its state is only
+//                                                                 ever sent beside its row
+//   the name of the secret         "Q7M0001"                      never at the sweep (shown while the trap sprang, then
+//   condition it puts on                                          hidden again)
 // And hooks sent to the party, each from a giver the pack keeps for the GM (#1906), read from a pack's own file, and
 // again from hook entries with no mark of their own, as a pack imported before #1906 holds them (#1951):
 //   the giver's name and role      "Q7V0001"                      never
@@ -94,6 +99,7 @@ import { latestChange, undoChange } from '../../src/core/undo.ts';
 import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
 import { breakNight, putNightAway, startNight } from '../../src/modules/expedition/groupNights.ts';
 import { hitByRule } from '../../src/modules/expedition/ruleHits.ts';
+import { disarmTrap, loadTrapAlerts, rearmTrap, springTrap } from '../../src/modules/expedition/trapState.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { confirmLevel, giveLevel } from '../../src/modules/characters/levelUpData.ts';
 import { useCharge } from '../../src/modules/inventory/charges.ts';
@@ -104,7 +110,7 @@ import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.t
 import { setPlace } from '../../src/modules/expedition/placePlay.ts';
 import { advanceTime, endExpedition, loadScene, startDowntime, startExpedition } from '../../src/modules/expedition/play.ts';
 import { recordCheck } from '../../src/modules/expedition/reminderPlay.ts';
-import { addStatus, hideStatusPart, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
+import { addStatus, hideStatusPart, loadStatuses, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { sendHook } from '../../src/modules/library/callsToAdventure.ts';
@@ -171,8 +177,9 @@ const CANARIES = {
   Y: { of: 'place', what: 'words of a place not shown', told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
   H: { of: 'rule', what: 'the rule that caught somebody', told: 'never' },
+  M: { of: 'trap', what: 'a trap that sprang (its row, its state and its name)', told: 'never' },
   V: { of: 'hook', what: 'the giver of a sent hook, kept for the GM', told: 'never' },
-} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'place' | 'night' | 'rule' | 'hook'; what: string; told: Told }>;
+} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'place' | 'night' | 'rule' | 'trap' | 'hook'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
 const KINDS = Object.keys(CANARIES) as Kind[];
 const toldOf = (kind: Kind): Told => CANARIES[kind].told;
@@ -184,12 +191,16 @@ const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 const NIGHT_END = 480417;
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
-const FIND = new RegExp(`Q7([NPDGSTAHKVY])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDGSTAHKMVY])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
 /** A rule the book keeps for the GM (#1911): the canary is in its id and its name alike. */
 const LEDGE = { id: 'ledge-q7h0001', name: 'The slick ledge Q7H0001', text: 'Save or slip.', gmOnly: true };
+/** A trap of the same place (#1796): the canary is in its row's id and in its name. */
+const HATCH = { name: 'The hatch Q7M0001', row: 'hatch-q7m0001' };
+/** A secret condition that the trap puts on and steps up: its name is shown when the trap springs, and hidden at the sweep. */
+const GRIP = { id: 'grip-q7m0001', name: 'Marsh grip Q7M0001', appearsAs: 'Held', stacks: true, gmOnly: ['name'] };
 /**
  * A rules set's own list of item categories names each category by its id ({"id":"magic-q7c0001","name":"Grey rods",…}):
  * players read the rules sets (07, rulesSets), and that list says no line is magic. Only that shape is taken out before
@@ -844,15 +855,17 @@ async function planOnTheMap() {
   const read = readPackJson(
     JSON.stringify({
       format: 'tabletop-pack', formatVersion: 4, meta: { name: 'Canary Fen Stairs', kind: 'adventure' },
+      conditions: [GRIP],
       locations: [
         { id: 'fen-deep', name: 'The Fen Deep', type: 'area', rules: [{ id: 'deep-walk', name: 'Q7Y0003 walkers', text: 'They walk.', encounter: true }, { id: 'deep-keep', name: 'Q7Y0004 keeping', text: 'Kept.', gmOnly: true }] },
         {
           id: 'fen-cellar', name: 'The Fen Cellar', type: 'location', parentId: 'fen-deep', key: 'Q7Y0002', gmOnly: ['key'],
           gm: {
-            text: { blocks: [{ id: 'step', p: 'A wet step.' }, { id: 'niche', p: 'Q7Y0001 waits in the niche.' }] },
+            text: { blocks: [{ id: 'step', p: 'A wet step.' }, { id: 'niche', p: 'Q7Y0001 waits in the niche.' }, { id: HATCH.row, p: 'A hatch, Q7M0001, under the straw.' }] },
             sections: [{ heading: 'The old damp', text: 'It has always dripped.' }, { heading: 'A tale kept', text: 'Q7Y0008 dug it.' }, { heading: 'A tale taken back', text: 'Q7Y0009 sealed it.' }],
           },
           rules: [{ id: 'cellar-drip', name: 'The drip', text: 'It drips.', encounter: true }, LEDGE],
+          hazards: [HATCH],
         },
         { id: 'fen-vault', name: 'The Fen Vault', type: 'location' },
         { id: 'fen-well', name: 'The Q7Y0005 Well', type: 'location', parentId: 'fen-deep', key: '3' },
@@ -903,6 +916,27 @@ async function planOnTheMap() {
   await did(addNote, { campaignId, text: `${LEDGE.name} did it.`, annotatesEventId: line });
   await did(undoChange, { campaignId, eventId: line, authorUserId: world.gm.id });
   await did(hitByRule, caught);
+  // A trap of the place (#1796): sprung on Wren, which puts a secret condition on, and armed again; with that condition's
+  // name shown, sprung, noted and undone; sprung again and noted; armed again; and disarmed and noted, the name hidden
+  // again, as it is at the sweep. Player A reads two alerts of it, and nothing of the trap or of the true name.
+  const trap = { campaignId, placeId: place, rowId: HATCH.row };
+  const spring = { ...trap, people: [{ characterId: world.wrenId, damage: 1, conditions: [{ id: GRIP.id }], words: ['Hold on'] }] };
+  await did(springTrap, spring);
+  await did(rearmTrap, trap);
+  const held = must(await world.admin.from('status_hidden_parts').select('id').eq('campaign_id', campaignId).eq('condition_id', GRIP.id).single()).id as string;
+  const status = (await loadStatuses(asDb(world.gm), campaignId))!.find((s) => s.id === held)!;
+  await did(showStatusPart, { character: wrenRef, status, part: 'name' });
+  const trapLine = async (type: string, id: string) => String(await latestChange(asDb(world.gm), campaignId, type, world.gm.id, { table: 'trap_changes', id }));
+  const sprung = await trapLine('trap.spring', (await did(springTrap, spring)).id);
+  await did(addNote, { campaignId, text: `${HATCH.name} dropped.`, annotatesEventId: sprung });
+  await did(undoChange, { campaignId, eventId: sprung, authorUserId: world.gm.id });
+  await did(springTrap, spring);
+  const told = must(await world.admin.from('events').select('id').eq('campaign_id', campaignId).eq('target_table', 'trap_spring_lines').order('seq', { ascending: false }).limit(1))[0]!.id as string;
+  await did(addNote, { campaignId, text: `${HATCH.name} dropped again.`, annotatesEventId: told });
+  await did(rearmTrap, trap);
+  const disarmed = await did(disarmTrap, trap);
+  await did(addNote, { campaignId, text: `${HATCH.name} is wedged.`, annotatesEventId: await trapLine('trap.disarm', disarmed.id) });
+  await did(hideStatusPart, { character: wrenRef, status, part: 'name' });
 }
 
 /**
@@ -1130,6 +1164,14 @@ describe('the hidden-values canary (#1496)', () => {
       expect(gm.hits.some((h) => h.kind === 'H' && h.where === where), `the GM reads ${CANARIES.H.what} in ${where}`).toBe(true);
     }
     expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', world.campaignId).eq('type', 'character.harmed')).length).toBeGreaterThan(0);
+    // So is the trap that sprang on Wren, in each place that holds it, the GM's Scene (its state) and three notes with it;
+    // and the players' sweep reached the alerts of the two springs that stand, the second with a name shown then.
+    for (const where of ['table trap_changes, column row_id', 'table trap_changes, column trap_name', 'table trap_spring_lines, column trap_name', 'table events, column after', 'table notes, column text', 'function scene_for_gm']) {
+      expect(gm.hits.some((h) => h.kind === 'M' && h.where === where), `the GM reads ${CANARIES.M.what} in ${where}`).toBe(true);
+    }
+    expect((await loadTrapAlerts(asDb(world.playerA), world.campaignId))?.map(({ characterId, damage, effects }) => ({ characterId, damage, effects }))).toEqual(
+      [2, 1].map((stacks) => ({ characterId: world.wrenId, damage: 1, effects: [{ name: GRIP.appearsAs, stacks, time: null }, { words: 'Hold on' }] })),
+    );
     const level = await loadLevelForPlayers(asDb(world.playerA), gridId);
     expect(level?.squares).toEqual([[470, 306], ...PLAN.slice(0, 2)]);
     // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).

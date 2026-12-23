@@ -62,11 +62,12 @@ const partOk = (part: unknown): part is Row =>
   isRow(part) && only(part, ['actor', 'damage', 'statuses']) && typeof part.actor === 'string' && part.actor !== '' && whole(part.damage, 0, 9999) &&
   (!('statuses' in part) || (Array.isArray(part.statuses) && part.statuses.length <= 20 && part.statuses.every(statusOk)));
 
-export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>): Record<string, (args: Row, tag: Tag) => Result> {
-  const denied: Result = { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
-  const plain = (message: string): Result => ({ data: null, error: { message, code: 'P0001' } });
-  const unread = plain("That harm can't be read.");
+const denied: Result = { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+const plain = (message: string): Result => ({ data: null, error: { message, code: 'P0001' } });
+const unread = plain("That harm can't be read.");
 
+/** The two built steps a rule's hit and a sprung trap (./traps.ts, #1796) both call. */
+export function harmSteps<Tag>(tables: Pick<RuleHitTables, 'actors' | 'character_statuses'>, parts: Pick<RuleHitParts<Tag>, 'named' | 'clock' | 'change' | 'addStatus' | 'condition'>) {
   /** private.harm_people: hit points off, then statuses on. Its caller runs it inside `allOrNothing`. */
   const harmPeople = (campaign: unknown, people: unknown, tag: Tag): Result => {
     if (!Array.isArray(people)) return unread;
@@ -135,6 +136,12 @@ export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>
       ...(typeof condition.seconds === 'number' ? { seconds: condition.seconds } : {}), ...(typeof condition.unit === 'string' ? { unit: condition.unit } : {}),
     };
   };
+
+  return { harmPeople, toPutOn };
+}
+
+export function ruleHitRpcs<Tag>(tables: RuleHitTables, parts: RuleHitParts<Tag>): Record<string, (args: Row, tag: Tag) => Result> {
+  const { harmPeople, toPutOn } = harmSteps(tables, parts);
 
   /** private.keep_rule_hit: the record, its names read from the pack's entry. */
   const keep = ({ campaign, party_group, place, entry_id, rule_id, people }: Row, condition: Row | null, tag: Tag): Result => {
