@@ -2,23 +2,32 @@
 // 2026-12-21): `PlayersNotices`, one glowing tile each above the place's card, and `NotificationsPopUps`, the menu under
 // the bar's Notices with a row for each one put away, and the hook or the rumour a row reads again. What they hold and
 // what a tap does is playersNotices.ts.
-import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
+// The pictures the GM shows the group stand above the notices in the same box (SB4 "Pictures"; #1673; 97-P21): `PictureTile`.
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { fileLinks, forgetFileLinks } from '../core/files.ts';
+import type { Db } from '../core/supabase.ts';
+import type { ShownPicture } from '../modules/expedition/pictureShows.ts';
 import { noticeKey } from '../modules/expedition/playerMarks.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { noticesWords } from './player/PlayerNotices.tsx';
+import { PictureFailed } from './PlaceCard.tsx';
+import { PlayersRestContext, PlayersRestTile } from './PlayersRestTile.tsx';
+import { PlayersVoteContext } from './playersVote.ts';
+import { PlayersVoteTile } from './PlayersVoteTile.tsx';
 import { PlayersNoticesContext, type PlayersNotice, type PlayersNoticesView, type ToldWords } from './playersNotices.ts';
+import { PlayersPicturesContext } from './playersPictures.ts';
 import '../ui/RaisedTile.css';
 import './PlayersNotices.css';
 
-const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown' } as const;
+const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote: 'vote' } as const;
 
-/** A notice's mark, in its colour: a call's or a rumour's in the accent, a level's crown in the light's gold. */
-function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
+/** A notice's mark, in its colour: a call's, a rumour's or a vote's in the accent, a level's crown in the light's gold. */
+export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   return (
     <span className={`notice-mark${kind === 'level' ? ' notice-mark--level' : ''}`} aria-hidden="true">
-      <Icon name={MARK[kind]} size={32} />
+      <Icon name={MARK[kind]} size={kind === 'vote' ? 36 : 32} />
     </span>
   );
 }
@@ -51,19 +60,29 @@ const Origin = ({ told }: { told: ToldWords }) =>
   ) : null;
 
 /**
- * One tile (97-P1). A hook or a rumour: its heading, its words, who gave it, where and when, "Got it". A level: its one line,
- * whose tap opens its pop-up, and ✕. Got it and ✕ do the same: they put the tile away.
+ * One tile (97-P1). A hook or a rumour: its heading, its words, who gave it, where and when, "Got it". A level: its one
+ * line, whose tap opens its pop-up, and ✕. A vote's result (97-P8): its one line, which opens nothing, and ✕. Got it and ✕
+ * do the same: they put the tile away.
  */
 export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPutAway: () => void }) {
   // The accent's edge and the glow are the raised tile's own.
   const look = 'notice-tile raised-tile--glowing';
-  if (notice.kind === 'level') {
+  if (notice.kind === 'level' || notice.kind === 'vote') {
+    const line = (
+      <>
+        <Mark kind={notice.kind} />
+        <span className="notice-tile__title">{notice.title}</span>
+      </>
+    );
     return (
       <div className={`${look} notice-tile--line`} role="group" aria-label={notice.title}>
-        <button type="button" className="notice-tile__open" onClick={notice.open}>
-          <Mark kind="level" />
-          <span className="notice-tile__title">{notice.title}</span>
-        </button>
+        {notice.kind === 'level' ? (
+          <button type="button" className="notice-tile__open" onClick={notice.open}>
+            {line}
+          </button>
+        ) : (
+          <span className="notice-tile__open notice-tile__open--still">{line}</span>
+        )}
         <button type="button" className="close-button notice-tile__away" aria-label={`Put away: ${notice.title}`} onClick={onPutAway}>
           <span aria-hidden="true">✕</span>
         </button>
@@ -89,15 +108,63 @@ export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPut
 }
 
 /**
- * The tiles, where the players' page puts them; nothing outside `PlayersNoticesContext`. The box stays in the page with
- * no tile in it, without room, so a notice that arrives is announced. When a tile goes, focus moves to the next one's
- * button, else to the bar's Notices, which now holds it.
+ * A picture shown to the group (97-P21), whole and with nothing round it but the tile's edge: the tile is one button, whose
+ * tap puts it away. A screen reader hears its alternative text; nothing says what it is of (hard rule 5). One that can't
+ * be loaded says so, with Try again and ✕.
  */
-export function PlayersNotices() {
+export function PictureTile({ db, picture, onPutAway }: { db: Db; picture: ShownPicture; onPutAway: () => void }) {
+  const [link, setLink] = useState<string | 'failed' | null>(null);
+  const [round, setRound] = useState(0);
+  const { path, alt } = picture;
+  useEffect(() => {
+    let live = true;
+    void fileLinks(db, [path]).then((links) => live && setLink(links.get(path) ?? 'failed'));
+    return () => {
+      live = false;
+    };
+  }, [db, path, round]);
+  const words = `Put away the picture: ${alt}`;
+  if (link === 'failed') {
+    return (
+      <div className="notice-tile raised-tile--glowing notice-tile--failed" role="group" aria-label={alt}>
+        <PictureFailed
+          onRetry={() => {
+            forgetFileLinks(path);
+            setLink(null);
+            setRound((n) => n + 1);
+          }}
+        />
+        <button type="button" className="close-button notice-tile__away" aria-label={words} onClick={onPutAway}>
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+    );
+  }
+  return (
+    <button type="button" className="notice-tile raised-tile--glowing notice-tile--picture notice-tile__away" aria-label={words} onClick={onPutAway}>
+      {link === null ? <span className="notice-picture notice-picture--loading" /> : <img className="notice-picture" src={link} alt={alt} onError={() => setLink('failed')} />}
+    </button>
+  );
+}
+
+/**
+ * The tiles, where the players' page puts them: an open vote's first (97-P24), then a rest's (97-P19), then `group`'s
+ * pictures, then the notices; nothing outside the contexts. The box stays in the page with no tile in it, without room, so
+ * a notice that arrives is announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's
+ * Notices, which now holds it.
+ */
+export function PlayersNotices({ group }: { group?: number | undefined }) {
   const view = useContext(PlayersNoticesContext);
+  const shown = useContext(PlayersPicturesContext);
+  const pictures = (group !== undefined && shown?.of(group)) || [];
   const box = useRef<HTMLDivElement>(null);
   const left = useRef(false);
-  const count = view?.open.length ?? 0;
+  const count = (view?.open.length ?? 0) + pictures.length;
+  const vote = useContext(PlayersVoteContext)?.vote?.held.id;
+  const rest = useContext(PlayersRestContext)?.asks.join();
+  const leaves = () => {
+    left.current = true;
+  };
   useLayoutEffect(() => {
     if (!left.current) return;
     left.current = false;
@@ -105,11 +172,25 @@ export function PlayersNotices() {
     if (at && at !== document.body) return;
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
-  }, [count]);
-  if (!view) return null;
+  }, [count, vote, rest]);
+  if (!view && !shown) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
-      {view.open.map((notice) => (
+      <PlayersVoteTile onGone={leaves} />
+      <PlayersRestTile onGone={leaves} />
+      {shown &&
+        pictures.map((picture) => (
+          <PictureTile
+            key={picture.copyId}
+            db={shown.db}
+            picture={picture}
+            onPutAway={() => {
+              left.current = true;
+              shown.putAway(picture);
+            }}
+          />
+        ))}
+      {view?.open.map((notice) => (
         <NoticeTile
           key={noticeKey(notice.ref)}
           notice={notice}
@@ -152,7 +233,7 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { vie
               key={noticeKey(notice.ref)}
               icon={<Mark kind={notice.kind} />}
               title={notice.title}
-              {...(notice.kind !== 'level' && notice.told.origin.length > 0
+              {...('told' in notice && notice.told.origin.length > 0
                 ? {
                     sub: notice.told.origin.map((line, n) => (
                       <span key={n} className="notifications__origin">
@@ -164,12 +245,15 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { vie
                   }
                 : {})}
               chevron={false}
-              onOpen={() => {
-                if (notice.kind === 'level') {
-                  close();
-                  notice.open();
-                } else setAt(notice);
-              }}
+              // A vote's result is all in its row: it opens nothing.
+              {...(notice.kind !== 'vote' && {
+                onOpen: () => {
+                  if (notice.kind === 'level') {
+                    close();
+                    notice.open();
+                  } else setAt(notice);
+                },
+              })}
             />
           ))}
           {others > 0 && (

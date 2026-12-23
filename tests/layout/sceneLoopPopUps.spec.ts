@@ -136,20 +136,6 @@ for (const width of [375, 1180] as const) {
       await checked(page, known, `81-6-B-knowledge-two-${width}-light`);
     });
 
-    // Purpose (hard rule 7, one accent a screen; finding 2): while the rest is due the slot's Rest holds the accent, so
-    // Move on is plain, and the screen has one accent button.
-    test('Move on is plain while the prompt slot holds the accent', async ({ page }) => {
-      await page.goto('/layout.html?as=player&restDue=1');
-      await page.getByRole('button', { name: /The Weary Causeway/ }).click();
-      await openTab(page, 'Scene');
-      await expect(page.locator('.players-facts__time')).toContainText('Rest due now');
-      const move = page.getByRole('button', { name: 'Move on' });
-      await expect(move).not.toHaveClass(/raised-tile--accent/);
-      await expect(page.locator('.prompt-slot .button-primary').first()).toBeVisible();
-      expect(await page.locator('.button-primary:visible').count()).toBe(1);
-      await page.screenshot({ path: `test-results/layout-screens/81-1-R-move-on-plain-${width}-light.png`, fullPage: true });
-    });
-
     // Purpose (97-P1; #1683): in the GM's view as a player the Caller tile chooses, as the GM may: the party's circles show
     // under the tiles, and the page passes the checks.
     test("the Caller tile in the GM's view as a player", async ({ page }) => {

@@ -9,8 +9,10 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readPackJson } from '../src/modules/library/packFile.ts';
+import { readStoredMap } from '../src/modules/library/packMaps.ts';
 import { allowedRequest, BENCH_CAMPAIGN, BenchStop, checkBenchProject, loadBenchEnv, readBenchAccount, sessionKeyFor, signInBench } from './bench.mjs';
 import { pickScreens, runBenchSteps } from './bench-steps.mjs';
+import { watchUploads } from './bench-uploads.mjs';
 import { readPackOrBundle } from './pack-bundle.mjs';
 
 const stop = (message) => {
@@ -57,7 +59,10 @@ export async function readBenchFile(path) {
   if (!opened.ok) stop(`${name}: ${opened.message}`);
   const read = readPackJson(opened.text);
   if (!read.ok) stop(`${name}: ${read.message}`);
-  return { packName: read.pack.meta.name, bundle: opened.picture !== null, file: { name, mimeType: opened.picture ? 'application/zip' : 'application/json', buffer: bytes } };
+  // The pictures the app sends from a bundle: its maps', then the art its stat blocks and people name (savePackPictures).
+  const maps = read.pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap);
+  const pictures = opened.picture && [...maps.map((map) => ({ ...map, map: true })), ...(read.pack.art ?? [])].map(({ id, file, map = false }) => ({ id, map, inBundle: Boolean(opened.picture(file)) }));
+  return { packName: read.pack.meta.name, bundle: opened.picture !== null, pictures, file: { name, mimeType: opened.picture ? 'application/zip' : 'application/json', buffer: bytes } };
 }
 
 export function readArgs(argv) {
@@ -119,7 +124,7 @@ async function openBrowser(kind, project, session) {
     },
     [sessionKeyFor(project.url), JSON.stringify(session)],
   );
-  return { page: await context.newPage(), refused, close: () => browser.close() };
+  return { page: await context.newPage(), refused, uploads: watchUploads(context), close: () => browser.close() };
 }
 
 /** The real steps; the tests give their own to check the order and that nothing starts before the checks. */
@@ -139,12 +144,23 @@ export async function run({ argv, env, log = console.log, steps = benchRunSteps 
   try {
     const browser = await steps.openBrowser(args.browser, project, session);
     try {
-      const result = await steps.runSteps(browser.page, { home: app.url, file: file.file, packName: file.packName, campaign: BENCH_CAMPAIGN, out, screens: args.screens });
+      const sayPictures = async () => {
+        if (file.pictures) for (const line of await browser.uploads.lines(file.pictures)) log(`  ${line}`);
+      };
+      let result;
+      try {
+        result = await steps.runSteps(browser.page, { home: app.url, file: file.file, packName: file.packName, campaign: BENCH_CAMPAIGN, out, screens: args.screens });
+      } catch (error) {
+        // A run that stops part way still says what became of the pictures.
+        await sayPictures();
+        throw error;
+      }
       if (browser.refused.length > 0) stop(`The app tried to reach another project, refused: ${[...new Set(browser.refused.map((u) => new URL(u).host))].join(', ')}`);
       log('');
       log(`Pack bench: ${file.packName}${file.bundle ? ' (a bundle)' : ''}`);
       if (result.namedAs) log(`  first run: the account was asked what to call it, and is now "${result.namedAs}"`);
       for (const note of result.notes) log(`  ${note}`);
+      await sayPictures();
       log(`  ${result.saved.length} picture${result.saved.length === 1 ? '' : 's'} in ${out}:`);
       for (const path of result.saved) log(`    ${basename(path)}`);
       return { ...result, out };

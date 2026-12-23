@@ -28,7 +28,7 @@ export function startWords(months: readonly CalendarMonth[], start: CalendarStar
 /** The time step's how-to words, behind their ⓘ (#1133 R4-6, R4-7, R4-8, Francis 2026-12-19). */
 export const START_WORDS = {
   season: 'This step reads the season. Pick it, and today becomes its first day; change the date later in Rules for this campaign.',
-  moved: 'The clock has moved since, so this only shows. To change the time, use Advance by → To a time on Scene.',
+  moved: 'The clock has moved since, so this only shows. To change the time, use Advance time on Scene.',
   notMoved: "The time the adventure's first day starts. The clock hasn't moved yet, so setting it puts the clock there.",
 } as const;
 
@@ -150,7 +150,7 @@ export function WhichSeason({
  * The first day's start time (B13; ruled 2026-11-01, g1's scope check, option A), in Rules for this campaign's Time
  * and calendar group. While the clock hasn't moved (Day 1, no expedition, no advances), saving it puts the clock at
  * that time (logged); once the clock has moved, the start time only shows, and the way to change the time is Advance
- * by… → To a time. The hour runs to the campaign's day length, the minute to its hour.
+ * time. The hour runs to the campaign's day length, the minute to its hour.
  */
 export function StartTimeForm({
   start,
@@ -244,7 +244,7 @@ export function StartHourFields({ hour, minute, onHour, onMinute, info }: { hour
  * Set the date (S10; st-3; page 16, T6), the band's date line while it is unset: one sheet for the day, the month and
  * the hour play starts, asking only what isn't known (mc-24). The day is a field; the month is one field that opens a
  * sheet of the calendar's months in order (a tap picks one); the hour is today's Hour and Minute (`StartHourFields`),
- * asked only while the clock hasn't moved (once it has, the time changes through Advance by…). Its one accent is the
+ * asked only while the clock hasn't moved (once it has, the time changes through Advance time). Its one accent is the
  * stacked "Set the date". Today's options are kept: a pack's default start prefills it; a day past the month's last
  * names one of its extra days.
  */

@@ -4,9 +4,7 @@
 // prompts, camp and watches, what the app does by itself), the checks that fall due with their modifiers and what a
 // hit rolls, the rest reminder, the GM's own reminders (merged, with counts), lights burning down, timed effects
 // and status timers ending, the weather, the hour track (turn modes) and the activities usable now.
-//   +N and Advance by… run the procedure once per step that passes and sum it up; Advance by… is a normal advance,
-// never a correction. Set time… is the one correction: it jumps the clock, moves status timers and lights with it,
-// and runs no step or check. Engine rulings of 2026-10-29: a check runs at most once per its `every` period (a later
+//   +N and Advance time run the procedure once per step that passes and sum it up. Engine rulings of 2026-10-29: a check runs at most once per its `every` period (a later
 // reference is the optional "Check again"); an encounter check that ran counts as the GM's own encounter-check
 // reminder for that period; with weather's option off, weather and its steps are skipped. Everything here is plain
 // data for the screens to show; nothing is written. Pure.
@@ -595,8 +593,8 @@ export function nextSteps(expedition: Expedition, n: number): Summary | null {
 }
 
 /**
- * Advance by… (an amount and a unit, for odd amounts like "40 minutes"): the procedure runs for each whole step
- * that passes; what's left over moves the timers only (lights, effects, statuses, reminders). Not a correction.
+ * Advance time (an amount and a unit): the procedure runs for each whole step that passes; what's left over moves the
+ * timers only (lights, effects, statuses, reminders).
  * Null when the amount can't be read or is 0.
  */
 export function advanceBy(expedition: Expedition, amount: Amount): Summary | null {
@@ -608,58 +606,4 @@ export function advanceBy(expedition: Expedition, amount: Amount): Summary | nul
   const pieces = Array.from({ length: whole }, () => ({ seconds: per, procedure: true }));
   if (left > 0) pieces.push({ seconds: left, procedure: false });
   return chain(expedition, pieces);
-}
-
-export interface Correction {
-  from: number;
-  to: number;
-  /** Logged as a correction; nothing in the procedure runs, no checks, no reminders, no prompts. */
-  correction: true;
-  /** Every status timer after the jump, moved by the same amount as the clock (feed these to the next advance). */
-  statuses: { id: string; name: string; timer: StatusTimer }[];
-  /** The status timers as they were, so Undo puts them back. */
-  statusesBefore: { id: string; name: string; timer: StatusTimer }[];
-  /**
-   * What ran out during a forward jump: lights, timed effects and status timers. They end quietly, with one log
-   * line ("Ran out with the clock: …"), never a prompt.
-   */
-  ranOut: { kind: 'light' | 'effect' | 'status'; id: string; name: string }[];
-}
-
-/** A status timer moved by `seconds` (back when negative: time comes back, up to its full length). */
-function shiftTimer(timer: StatusTimer, seconds: number): StatusTimer {
-  if (timer.remaining === null) return timer;
-  if (seconds >= 0) return tickTimer(timer, seconds).timer;
-  const back = timer.remaining - seconds;
-  return { ...timer, remaining: timer.total !== null ? Math.min(timer.total, back) : back };
-}
-
-/**
- * Set time… (genuine corrections only; engine ruling 5): the clock jumps, forwards or back, and no step or check
- * runs. Status timers and lights move with the clock by the same amount (lights burn from when they were lit, so
- * they follow by themselves); lights, timed effects and status timers that run out end quietly, listed in `ranOut`
- * for one log line. It can be undone (undoSetTime). Null for a time before 0.
- */
-export function setTime(expedition: Pick<Expedition, 'now' | 'lights' | 'effects' | 'statuses'>, to: number): Correction | null {
-  if (!Number.isInteger(to) || to < 0) return null;
-  const from = expedition.now;
-  const before = [...(expedition.statuses ?? [])];
-  const statuses = before.map((s) => ({ ...s, timer: shiftTimer(s.timer, to - from) }));
-  const ranOut: Correction['ranOut'] = [];
-  if (to > from) {
-    for (const l of burnOnJump(expedition.lights ?? [], from, to)) if (l.outAt !== null) ranOut.push({ kind: 'light', id: l.id, name: expedition.lights!.find((x) => x.id === l.id)!.name });
-    for (const e of endingOnJump(expedition.effects ?? [], from, to)) ranOut.push({ kind: 'effect', id: e.id, name: e.name });
-    for (const s of before) if (tickTimer(s.timer, to - from).ended) ranOut.push({ kind: 'status', id: s.id, name: s.name });
-  }
-  return { from, to, correction: true, statuses, statusesBefore: before, ranOut };
-}
-
-/** Undo for Set time…: the clock goes back to where it was and the status timers to what they were; nothing runs out. */
-export function undoSetTime(correction: Correction): Correction {
-  return { from: correction.to, to: correction.from, correction: true, statuses: correction.statusesBefore, statusesBefore: correction.statuses, ranOut: [] };
-}
-
-/** The quiet log line for what ran out during Set time…; null when nothing did. */
-export function ranOutLine(correction: Pick<Correction, 'ranOut'>): string | null {
-  return correction.ranOut.length ? `Ran out with the clock: ${correction.ranOut.map((r) => r.name).join(', ')}.` : null;
 }

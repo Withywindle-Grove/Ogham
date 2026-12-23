@@ -38,13 +38,14 @@ for (const width of [375, 680, 834, 1024] as const) {
       // no turn and the day; the part of the day named, and no Light fact.
       test('in town', async ({ page }) => {
         await openQuay(page, 'town');
-        await expect(townTime(page).getByRole('button', { name: 'Advance time' })).toHaveClass(/button-secondary/);
+        // Exact: the part of the day's tile ends with "Advance time" too, what its tap opens (#1682).
+        await expect(townTime(page).getByRole('button', { name: 'Advance time', exact: true })).toHaveClass(/button-secondary/);
         await expect(accents(page)).toHaveCount(0);
         await expect(page.locator('.top-row .scene-bar__session')).toHaveText('Session 1');
         await expect(page.locator('.top-row .scene-bar__date')).toHaveText('Day 2');
         await expect(page.locator('.top-row .time-diagram')).toBeVisible();
         const facts = townTime(page).getByRole('group', { name: 'Scene facts' });
-        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance by' })).toBeVisible();
+        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance time' })).toBeVisible();
         await expect(facts.locator('.scene-fact--light')).toHaveCount(0);
         // Its own width, never stretched (ap-8; T4).
         const area = (await page.locator('.scene-page__area[data-area="card"]').boundingBox())!;
@@ -90,7 +91,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await openQuay(page, 'town');
         await timeOption(page, 'End session');
         await expect(page.locator('.scene-page').getByRole('button', { name: 'Resume session' })).toHaveText('Resume');
-        await expect(townTime(page).getByRole('button', { name: 'Advance time' })).toHaveCount(0);
+        await expect(townTime(page).getByRole('button', { name: 'Advance time', exact: true })).toHaveCount(0);
         await expect(accents(page)).toHaveText(['Resume']);
         await page.screenshot({ path: `test-results/layout-screens/town-paused-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);

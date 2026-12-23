@@ -3,7 +3,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { Root } from '../app/App.tsx';
-import { timeOption } from './depart.ts';
 import type { FakeWorld } from './fakeDb.ts';
 import { nextStep, travelOn } from './nextStep.ts';
 import { closePopUp, waitingTitles } from './openWaiting.ts';
@@ -31,14 +30,26 @@ export async function openScene(world: FakeWorld, table: StepTable): Promise<Ope
 /** The band (the time strip), whole or compact. */
 export const band = () => within(screen.getByRole('region', { name: 'Time' }));
 
-/** Advance by 1 day, from Time options: a step whose toast keeps its Undo. The record holds the step alone. */
+/**
+ * Advance time, from Time options, set to `amount` turns, hours or days (below zero: a roll back) and not yet tapped.
+ * Answers its button.
+ */
+export async function advanceTimeAt(user: UserEvent, amount: number, unit: 'turn' | 'hour' | 'day' = 'turn'): Promise<HTMLElement> {
+  await user.click(screen.getByRole('button', { name: 'Time options' }));
+  // The menu's own row: in a town the band's step (the next part of the day) has these words too.
+  await user.click(within(document.querySelector<HTMLElement>('.more-menu__panel')!).getByRole('button', { name: 'Advance time' }));
+  const sheet = within(await screen.findByRole('dialog', { name: 'Advance time' }));
+  await user.click(sheet.getByRole('button', { name: `${unit[0]!.toUpperCase()}${unit.slice(1)}s` }));
+  // It opens at 1.
+  for (let at = 1; at !== amount; at += Math.sign(amount - at)) await user.click(sheet.getByRole('button', { name: `${amount > at ? 'More' : 'Less'} ${unit}s` }));
+  return sheet.getByRole('button', { name: `${amount < 0 ? 'Roll back' : 'Advance'} ${Math.abs(amount)} ${unit}${Math.abs(amount) === 1 ? '' : 's'}` });
+}
+
+/** Advance time by 1 day: a step whose toast keeps its Undo. The record holds the step alone. */
 export async function advanceADay({ user, record }: OpenScene): Promise<void> {
-  await timeOption(user, 'Advance time');
-  const by = within(screen.getByRole('dialog', { name: 'Advance by…' }));
-  await user.type(by.getByLabelText('How much'), '1');
-  await user.click(by.getByRole('button', { name: 'days' }));
+  const go = await advanceTimeAt(user, 1, 'day');
   record.lines.length = 0;
-  await user.click(by.getByRole('button', { name: 'Advance 1 day' }));
+  await user.click(go);
   await record.quiet();
 }
 

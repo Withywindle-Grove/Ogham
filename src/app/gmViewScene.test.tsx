@@ -10,14 +10,15 @@
 //   4. Asked as Sam by someone other than the GM (Jo), the reads give nothing; asked as Sam by the GM, exactly Sam's.
 //   5. Sam's waiting request shows in the view's prompt slot (Jo's does not), and its Cancel opens "Only Sam can take
 //      back this request" and writes nothing.
-//   6. The GM's Rest in the view rests Wren's group (not the other), logged as his, and Undo takes it back.
+//   6. A rest due shows in the view on Sam's tile, as the caller's player; a tap opens "Only Sam can answer here" and
+//      writes nothing.
 //   7. With "players see hit points" off, the view's marching order shows hit points as Sam sees them: Wren's (his own),
 //      never Moss's (Jo's) nor Ash's (the GM's own); the GM's own Scene shows everyone's.
 //   8. With a place shown to Wren's group, the view of Sam's Scene never stays on "Loading the map" (the players' map
 //      read has no form naming a player yet, so the view makes none and shows no map).
 //   9. Before anything is shown to Wren's group, the view of Sam's Scene never says "No map shared yet." (unread, Sam may
 //      still see the map of the last place shown), and has nothing in the map's place.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -29,6 +30,7 @@ import { MarchingOrder } from './MarchingOrder.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
+import { PlayersRestTile } from './PlayersRestTile.tsx';
 import { PlayerViewContext } from './playerView.ts';
 import { PlayerRequests } from './RequestCard.tsx';
 import { SceneTime } from './SceneTime.tsx';
@@ -215,9 +217,15 @@ describe("the Scene in the GM's view (C15f)", () => {
     expect({ events: world.tables.events.length, requests: JSON.stringify(world.tables.requests) }).toEqual(before);
   });
 
-  it("rests Wren's group with the GM's Rest, logged as his, and Undo takes it back", async () => {
+  // Purpose (SB11, #1684; bridge answer 5): the view shows the caller's tile as Sam sees it; a tap answers nothing and says
+  // that only Sam can.
+  it("shows Sam's rest tile in the view, and its answer is Sam's alone", async () => {
     const t = await table({ split: true });
+    world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { caller: t.wren };
     world.signInAs(t.gm);
+    const called = await world.db.rpc('call_rest', { actor: t.moss });
+    if (called.error) throw new Error(called.error.message);
+    const before = JSON.stringify(world.tables.character_rests);
     render(
       <PlayerViewContext.Provider value={VIEW}>
         <ToastHost>
@@ -228,32 +236,16 @@ describe("the Scene in the GM's view (C15f)", () => {
             player={t.sam}
             tableView={{
               prompts: null,
-              body: (restButton) => (
-                <>
-                  <div data-testid="group-1">{restButton(1)}</div>
-                  <div data-testid="group-2">{restButton(2)}</div>
-                </>
-              ),
+              body: () => <PlayersRestTile onGone={() => undefined} />,
             }}
           />
         </ToastHost>
       </PlayerViewContext.Provider>,
     );
-    const user = userEvent.setup();
-    // Rest stands under Wren's group only: Sam has nobody in Ash's.
-    // (The strip draws its body again as its reads arrive: each look finds the group afresh.)
-    const rest = await waitFor(() => within(screen.getByTestId('group-1')).getByRole('button', { name: 'Rest' }), { timeout: 3000 });
-    expect(within(screen.getByTestId('group-2')).queryByRole('button', { name: 'Rest' })).toBeNull();
-    await user.click(rest);
-    expect(await screen.findByText('You called a rest for the group. Everyone answers Rest or Push on.')).toBeTruthy();
-    const restOf = (id: string) => world.tables.character_rests.find((r) => r.actor_id === id);
-    await waitFor(() => expect(restOf(t.wren)?.called_at).toBe(0));
-    expect(restOf(t.moss)?.called_at).toBe(0);
-    expect(restOf(t.ash)?.called_at ?? null).toBeNull();
-    const call = world.tables.events.find((e) => e.type === 'rest.call');
-    expect(call?.actor_user_id).toBe(t.gm);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(restOf(t.wren)?.called_at ?? null).toBeNull());
+    const tile = within(await screen.findByRole('region', { name: 'Rest due' }));
+    await userEvent.setup().click(tile.getByRole('button', { name: 'Rest' }));
+    expect(await screen.findByRole('dialog', { name: 'Only Sam can answer here' })).toBeTruthy();
+    expect(JSON.stringify(world.tables.character_rests)).toBe(before);
   });
 
   it("shows hit points in the view's marching order as Sam sees them, and the GM's own as the GM's", async () => {

@@ -58,16 +58,43 @@ export async function loadGroupWays(db: Db, campaignId: string, asPlayer?: strin
   return error ? null : readGroupWays((data ?? []) as Record<string, unknown>[]);
 }
 
-/** A place a group has visited, by the name its players know; nothing else of it. */
+/** A place that holds a visited one, whose name the group may know. */
+export interface PlaceAbove {
+  /** Its number in this answer, among its group's: the visited place of the same number, if there is one, is this one. */
+  at: number;
+  name: string;
+  /** What it is in the pack's words (region, area, floor…); null when the pack doesn't say, or keeps it for the GM. */
+  kind: string | null;
+}
+
+/** A place a group has visited, by what its players may know of it: no id of the pack's, no sign of a place not known. */
 export interface VisitedPlace {
   group: number;
+  /** Its number in this answer, counted from 1 for each group in the order it first came. Never kept: it can change. */
+  at: number;
   placeId: string;
   name: string;
+  /** The place's number on the map ("12b"); null when it has none, or the pack keeps it for the GM. */
+  number: string | null;
+  kind: string | null;
+  /** The places it sits in that the group may know, outermost first. */
+  above: PlaceAbove[];
 }
+
+const wordOrNull = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
 
 /** The rows of public.visited_place_names, in the order each group first came. Pure. */
 export const readVisitedPlaces = (rows: readonly Record<string, unknown>[]): VisitedPlace[] =>
-  rows.map((r) => ({ group: Number(r.group_number), placeId: String(r.place_id), name: String(r.place_name ?? '') }));
+  rows.map((r, index) => ({
+    group: Number(r.group_number),
+    // An answer from before #1924, a copy kept on the device say, has no numbers and no places above: its order stands in.
+    at: r.at === undefined ? index + 1 : Number(r.at),
+    placeId: String(r.place_id),
+    name: String(r.place_name ?? ''),
+    number: wordOrNull(r.place_number),
+    kind: wordOrNull(r.kind),
+    above: (Array.isArray(r.above) ? (r.above as Record<string, unknown>[]) : []).map((a) => ({ at: Number(a.at), name: String(a.name ?? ''), kind: wordOrNull(a.kind) })),
+  }));
 
 /** The places the reader's groups have visited; null when they can't be read. `asPlayer`: see `readsAs`. */
 export async function loadVisitedPlaces(db: Db, campaignId: string, asPlayer?: string): Promise<VisitedPlace[] | null> {

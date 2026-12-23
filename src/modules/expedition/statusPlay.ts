@@ -705,17 +705,15 @@ export function timerUnits(units: TimeUnits): string[] {
   return ['round', 'turn', 'hour', 'day'].filter((u) => units[unitName(u, units)] !== undefined);
 }
 
-/** "Blessed on Ash": a status named with its character, for the hour track and Set time…'s line. */
-export function statusOnWords(status: Pick<CharacterStatus, 'name' | 'levels' | 'level'>, who: string): string {
-  return `${shownName(status)} on ${who.trim() || 'someone'}`;
+/** A condition's `defaultRounds` as a timer, where the campaign's clock has rounds; null for none. */
+export function defaultRoundsTimer(condition: Pick<Condition, 'defaultRounds'>, units: TimeUnits): { seconds: number; unit: string } | null {
+  const seconds = condition.defaultRounds && timerUnits(units).includes('round') ? timerSeconds(condition.defaultRounds, 'round', units) : null;
+  return seconds ? { seconds, unit: 'round' } : null;
 }
 
-/** The timed statuses as the engine runs them (Set time…'s "ran out" line), named with their characters. */
-export function engineStatuses(statuses: readonly CharacterStatus[], secrets: ReadonlyMap<string, StatusSecret>, now: number, nameOf: (actorId: string) => string) {
-  return statuses.flatMap((s) => {
-    const timer = timerOf(s, secrets, now);
-    return timer && timer.remaining !== null ? [{ id: s.id, name: statusOnWords(s, nameOf(s.actorId)), timer }] : [];
-  });
+/** "Blessed on Ash": a status named with its character, for the hour track. */
+export function statusOnWords(status: Pick<CharacterStatus, 'name' | 'levels' | 'level'>, who: string): string {
+  return `${shownName(status)} on ${who.trim() || 'someone'}`;
 }
 
 /** The timed statuses as hour-track events (docs/05 "The hour track": effects ending); a secret one is the GM's. */
@@ -796,17 +794,14 @@ export function restNow(mode: Mode | null, units: TimeUnits, startedAt: number, 
   return { every, due, button: day ? 'Rest today' : 'Rest this turn', resting: day ? 'Resting today' : 'Resting this turn', condition: mode.rest.condition };
 }
 
-/** The rule in the pack's words for ⓘ: its note, else "Rest 1 turn every 6 turns. Pushing on marks Weary." */
+/** The rest rule: the pack's note where it has one, then "Rest 1 turn every 6 turns. Pushing on marks Weary on those who didn't rest." */
 export function restRuleWords(mode: Mode, conditionName: string | null): string[] {
   const rest = mode.rest;
   if (!rest) return [];
   const amount = (a: Amount) => plural(a.value, a.unit.replace(/s$/, ''));
   const plain = `Rest${rest.length ? ` ${amount(rest.length)}` : ''} every ${amount(rest.every)}.${conditionName ? ` Pushing on marks ${conditionName} on those who didn't rest.` : ''}`;
-  return [...(rest.note ? [rest.note] : []), plain, REST_ANSWER_WORDS];
+  return [...(rest.note ? [rest.note] : []), plain];
 }
-
-/** The app's own line on how a rest is answered, last of `restRuleWords`; a player's Rest pop-up leaves it out (PL8). */
-export const REST_ANSWER_WORDS = 'When a rest is due, answer Rest or Push on before the GM moves on: resting counts that step as rest (checks still run); pushing on, or not answering, marks the condition.';
 
 // Commands ---------------------------------------------------------------------------------------------------------
 

@@ -67,7 +67,7 @@ const LINE_MAX = 10_000_000;
 /** The lead line, behind the first ⓘ (#1133 C-53; Francis's pick of 19 Dec 2026). */
 export const FOES_XP_LEAD = 'Beaten or got past? Their XP goes to party XP, given out back in safety.';
 /** The no-XP how-to, behind ⓘ (D6, Francis's #1133 B picks; spec, "App-wide rules"; #1330). */
-export const FOE_NO_XP_HOW = 'A foe with no XP in the pack counts nothing here. Give its XP by hand from the console’s ⋯, Give XP or a level.';
+export const FOE_NO_XP_HOW = 'A foe with no XP in the pack counts nothing here. Give its XP by hand from ⋯, Grant XP.';
 
 /**
  * Foes' XP (86-A2, A4; 86-P1 on a phone, the sheet from the foot): the GM sets how many of each, then No XP (the card

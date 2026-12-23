@@ -1,40 +1,43 @@
-// Rest as a shared flow (M5b step g6; ruled 2026-11-01, M5 gate B5; docs/05 "Rest"; docs/06 "Rest flow"; mockup
-// docs/design/mockups/m5-gate/b5-rest-flow.html; supabase/migrations/20261102330000_m5b_g6_rest_flow.sql). One flow
-// per group: the rest falls due when the group's countdown runs out (or a player calls one with the Rest button);
-// each character answers Rest or Push on (or is still waiting); the GM's Next turn applies the answers in the same
-// request as the clock's move (resting counts as rest; Push on and unanswered get the pack's condition, stacked),
-// restarts the countdown and writes one log line. A character who pushed on keeps "Rest due · you pushed on" on their
-// strip until they rest. The pure part (who is in which flow, the marker's words, what Next turn sends) and the three
-// commands (answer, call, answer for the whole group) live here.
+// Rest on an expedition (docs/specs/scene-build.md, SB11; docs/05 "Rest"; docs/06 "Rest flow";
+// supabase/migrations/20261102330000_m5b_g6_rest_flow.sql). One flow per group: the rest falls due when the group's
+// countdown runs out, or the GM calls one from ⋯. The group has one answer, Rest or Push on: the caller's player or the
+// GM gives it for everyone. The GM's Next turn applies it in the same request as the clock's move (Push on and unanswered
+// get the pack's condition, stacked), restarts the countdown and writes one log line. A character who pushed on keeps
+// "Rest due, you pushed on" until they rest. The database keeps a row for each character, so the one answer is read from
+// the rows (`answerOfGroup`). The pure part and the three commands live here.
 import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import { mayChangeStatus, restStoreChange, toCharacterRest, type CharacterRest, type Condition } from './statusPlay.ts';
+import type { PartyGroup } from '../../core/partyGroups.ts';
+import { mayChangeStatus, restNow, restStoreChange, toCharacterRest, type CharacterRest, type Condition } from './statusPlay.ts';
 import type { CharacterRef } from '../characters/commands.ts';
-import { dueStep } from './clock.ts';
+import { dueStep, type TimeUnits } from './clock.ts';
+import type { Mode } from './modes.ts';
+import { stepSeconds } from './procedure.ts';
 import { answerRestSentence, callRestSentence } from './clockLog.ts';
 import { playsAs } from './sceneSuggestions.ts';
+import type { WayOfExploring } from './wayOfExploring.ts';
 
-/** What a character answered for the rest under way. */
+/** What a character's own row says for the rest under way. */
 export type RestAnswer = 'resting' | 'pushing' | 'waiting';
 
 export const answerOf = (rest: CharacterRest | undefined): RestAnswer =>
   !rest ? 'waiting' : rest.chosenAt !== null ? 'resting' : rest.pushingAt !== null ? 'pushing' : 'waiting';
 
-/** Whether a character answered Rest or Push on at or after `from` (the countdown's start). */
-export const answeredSince = (rest: CharacterRest | undefined, from: number): boolean => {
-  const at = rest?.chosenAt ?? rest?.pushingAt ?? null;
-  return at !== null && at >= from;
-};
+/** The group's one answer to an open rest. */
+export type GroupAnswer = 'rest' | 'push';
 
-/** The words and symbol for an answer, as the GM's rows show it (B5: ☾ Resting · → Pushing on · … waiting). */
-export const ANSWER_WORDS: Record<RestAnswer, { symbol: string; words: string }> = {
-  resting: { symbol: '☾', words: 'Resting' },
-  pushing: { symbol: '→', words: 'Pushing on' },
-  waiting: { symbol: '…', words: 'waiting' },
-};
-
-/** A tap on the GM's row flips it: resting ↔ pushing on; waiting becomes resting. */
-export const flipped = (answer: RestAnswer): 'rest' | 'push' => (answer === 'resting' ? 'push' : 'rest');
+/**
+ * The one answer the group's rows hold: every member's the same, given at or after `from` (one from before the countdown
+ * started, an earlier expedition's, counts for nothing, #1505). Null while nobody answered, and while the rows differ, as
+ * when somebody joins the group after its answer.
+ */
+export function answerOfGroup(rows: readonly (CharacterRest | undefined)[], from: number): GroupAnswer | null {
+  const first = answerOf(rows[0]);
+  if (first === 'waiting') return null;
+  const same = rows.every((r) => answerOf(r) === first && ((first === 'resting' ? r?.chosenAt : r?.pushingAt) ?? -1) >= from);
+  if (!same) return null;
+  return first === 'resting' ? 'rest' : 'push';
+}
 
 /** One group's rest flow now. */
 export interface RestFlow {
@@ -45,19 +48,19 @@ export interface RestFlow {
   from: number;
   /** The countdown ran out: the rest is due this step (B8: due now, not next turn). */
   due: boolean;
-  /** A rest called out of turn since the countdown started (the Rest button), and by which character. */
+  /** A rest called out of turn since the countdown started (⋯ Rest), and the character it was called on. */
   called: { at: number; by: string | null } | null;
   /**
    * The group forced the march today and has made camp tonight: rest is due in camp's Sleep step (ruled 2026-11-03,
    * SC-4-3 A; the forced march no longer opens the flow at once). Undoing the march closes it again.
    */
   forced: boolean;
-  /** Due, called or forced: answers are asked for, and the GM's Next turn applies them. */
+  /** Due, called or forced: an answer is asked for, and the GM's Next turn applies it. */
   open: boolean;
   /** Steps until it falls due (0 when open). */
   stepsLeft: number;
-  /** How many have answered (while open). */
-  answered: number;
+  /** The group's answer while it is open; null: it waits for one. */
+  answer: GroupAnswer | null;
   /** Resting is switched off here: only a called rest opens it. */
   restingOff?: true;
 }
@@ -88,18 +91,69 @@ export function restFlows(input: {
     const forced = !input.restingOff && (input.forcedGroups?.has(number) ?? false);
     const open = due || called !== null || forced;
     const stepsLeft = open ? 0 : Math.max(1, Math.ceil((from + every - now) / step));
-    // An answer from before the countdown started (an earlier expedition's, never applied) counts for nothing (#1505).
-    const answered = open ? rows.filter((r) => answeredSince(r, from)).length : 0;
-    return { group: number, members: [...members], from, due, called, forced, open, stepsLeft, answered, ...(input.restingOff ? { restingOff: true as const } : {}) };
+    const answer = open ? answerOfGroup(rows, from) : null;
+    return { group: number, members: [...members], from, due, called, forced, open, stepsLeft, answer, ...(input.restingOff ? { restingOff: true as const } : {}) };
+  });
+}
+
+/** Every group's flow now by the mode's rest rule: the one reading that the Scene and the player's "!" share. None without a rule. */
+export function restFlowsNow(input: {
+  mode: Mode | null;
+  /** How the place is explored (SB1): whose rule of the mode's counts. */
+  way: WayOfExploring | null;
+  units: TimeUnits;
+  startedAt: number;
+  now: number;
+  groups: readonly PartyGroup[];
+  rests: readonly CharacterRest[];
+  travel: Iterable<{ group: number; day: number; forced: number }>;
+  camps: Iterable<{ group: number; day: number; appliedAt?: number | null }>;
+  restingOff?: boolean;
+}): RestFlow[] {
+  const { mode, way, units, startedAt, now, rests } = input;
+  const step = mode ? stepSeconds(mode, units) : null;
+  const rule = restNow(mode, units, startedAt, now, step, way);
+  if (!rule) return [];
+  return restFlows({
+    groups: input.groups.map((g) => ({ number: g.number, members: g.ids })),
+    rests,
+    startedAt,
+    now,
+    every: rule.every,
+    step: step ?? rule.every,
+    forcedGroups: forcedRestGroups(input.travel, input.camps),
+    restingOff: input.restingOff,
   });
 }
 
 /**
- * Whether an open flow still waits for answers (#1505, Francis's game feedback, 20 Dec): once every member has
- * answered, nothing waits for the GM, so the "Rest is due" item leaves the "!"; the answers still apply with the next
- * move (B5).
+ * Whether an open flow still waits for its answer (#1505, Francis's game feedback, 20 Dec): once it is given, nothing
+ * waits for the GM, so the "Rest is due" item leaves the "!"; the answer still applies with the next move (B5).
  */
-export const restAwaitsAnswers = (flow: RestFlow): boolean => flow.open && flow.answered < flow.members.length;
+export const restAwaitsAnswer = (flow: RestFlow): boolean => flow.open && flow.answer === null;
+
+/** What an open rest asks of a player: the answer ('due', the caller's), or to elect a caller ('elect'). */
+export type RestAsk = 'due' | 'elect';
+
+/** The campaign's caller, where that character is in the flow's group: who answers for it (as private.scene_caller). */
+export const callerIn = (flow: RestFlow, caller: string | null): string | null => (caller !== null && flow.members.includes(caller) ? caller : null);
+
+/**
+ * What the flow asks of the player of the characters `mine` (SB11): the caller's player gives the answer; with no caller
+ * in the group, every player in it is told to elect one. Null: nothing waits, or it waits for somebody else.
+ */
+export function restAsks(flow: RestFlow, caller: string | null, mine: readonly string[]): RestAsk | null {
+  if (!restAwaitsAnswer(flow)) return null;
+  const theirs = callerIn(flow, caller);
+  if (theirs !== null) return mine.includes(theirs) ? 'due' : null;
+  return flow.members.some((id) => mine.includes(id)) ? 'elect' : null;
+}
+
+/** What all the flows ask of the player, each thing once, the answer first. */
+export function restAsksOf(flows: readonly RestFlow[], caller: string | null, mine: readonly string[]): RestAsk[] {
+  const asked = flows.map((flow) => restAsks(flow, caller, mine));
+  return (['due', 'elect'] as const).filter((ask) => asked.includes(ask));
+}
 
 /**
  * The groups whose rest a forced march makes due tonight (D4, ruled 2026-11-03 SC-4-3 A): today's travel row counts a
@@ -195,9 +249,9 @@ export interface RestAnswerTarget {
 }
 
 /**
- * Rest, Push on, or back to waiting, for the rest under way: a player for their own characters and hirelings; the GM
- * for anyone (a tap on a row flips it; Everyone rests / No one rests answer the whole list). Logged (Verbose): the
- * applied rest's one line is the record.
+ * Rest, Push on, or back to waiting, character by character: a player for their own characters and hirelings; the GM for
+ * anyone. The Scene answers with `answerGroupRest`; its ⋯ Rest uses this one to take back the answer `callRest` gives.
+ * Logged (Verbose): the applied rest's one line is the record.
  */
 export const answerRest = defineCommand({
   name: 'rest.answer',
@@ -206,14 +260,15 @@ export const answerRest = defineCommand({
   target: (input: { target: RestAnswerTarget; answer: 'rest' | 'push' | 'wait' }) => input.target,
   allowed: (user: CurrentUser, target: RestAnswerTarget) =>
     target.characters.length > 0 && target.characters.every((c) => c.campaignId === target.campaignId && mayChangeStatus(user, c)),
+  wrote: (_input, rests: CharacterRest[]): ChangeTarget | null => (rests[0] ? { table: 'character_rests', id: rests[0].id } : null),
   // The rest's target by name, not as `input.target`: a call beside `.target` reads as an answered row's (undoNamesItsRow.test.ts).
   change: ({ target, answer }) => restStoreChange('rest.answer', target, { actorIds: target.characters.map((c) => c.id), answer }),
   run: (db, _user, input) => restRows(db.rpc('answer_rest', { actors: input.target.characters.map((c) => c.id), answer: input.answer })),
 });
 
 /**
- * The Rest button under the marching order (B18): calls a rest for the character's whole group, opening the flow
- * now (merged with a due one); the caller answers Rest. Logged (Simple); the applied line says who called it.
+ * Calls a rest for the character's whole group, opening the flow now (merged with a due one). The database also answers
+ * Rest for that one character. Logged (Simple); the applied line names the character.
  */
 export const callRest = defineCommand({
   name: 'rest.call',
@@ -235,6 +290,8 @@ export interface GroupRestTarget {
   campaignId: string;
   group: number;
   caller: CharacterRef | null;
+  /** The group's characters, whose rows show the answer at once; left out, it shows once the database answers. */
+  members?: readonly string[];
 }
 
 /**
@@ -246,8 +303,9 @@ export const answerGroupRest = defineCommand({
   name: 'rest.answerGroup',
   describe: answerRestSentence,
   log: 'verbose',
-  target: (input: { target: GroupRestTarget; answer: 'rest' | 'push' }) => input.target,
+  target: (input: { target: GroupRestTarget; answer: GroupAnswer }) => input.target,
   allowed: (user: CurrentUser, { campaignId, caller }: GroupRestTarget) => isGm(user, campaignId) || playsAs(user, campaignId, caller),
+  change: ({ target, answer }) => (target.members ? restStoreChange('rest.answerGroup', target, { actorIds: [...target.members], answer }) : null),
   wrote: (_input, rests: CharacterRest[]): ChangeTarget | null => (rests[0] ? { table: 'character_rests', id: rests[0].id } : null),
   run: (db, _user, input) => restRows(db.rpc('answer_group_rest', { campaign: input.target.campaignId, group_no: input.target.group, answer: input.answer })),
 });

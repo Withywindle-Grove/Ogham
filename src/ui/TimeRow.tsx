@@ -1,7 +1,7 @@
 // The time row (scene-build, SB25 and SB10; page 97, 97-G3, 97-G77, 97-G80): how long, as a number between − and + and
 // one joined group of units. Two uses: a status's time (Turns, Hours, Days, Until rest, Until removed, and an eye at
-// the row's end) and Advance time (Turns, Hours, Days). On a phone the group stands under the number, three to a row
-// (97-H32); at a large text size a word that does not fit takes the next line, whole.
+// the row's end) and Advance time (Turns, Hours, Days; below zero with a real minus, 97-G4). On a phone the group stands
+// under the number, three to a row (97-H32); at a large text size a word that does not fit takes the next line, whole.
 import type { ReactNode } from 'react';
 import { Stepper } from './parts.tsx';
 import './TimeRow.css';
@@ -32,12 +32,15 @@ export function TimeRow<U extends string>({
   value,
   onChange,
   onLimit,
+  min = 1,
   end,
 }: {
   units: readonly TimeUnit<U>[];
   value: TimeChosen<U>;
   onChange: (value: TimeChosen<U>) => void;
   onLimit: (side: 'min' | 'max') => void;
+  /** The least the number goes to: Advance time goes below zero, a roll back (SB10; #1682). */
+  min?: number;
   /** At the row's end: the eye that hides the time from players. */
   end?: ReactNode;
 }) {
@@ -49,15 +52,15 @@ export function TimeRow<U extends string>({
     else onLimit('max');
   };
   return (
-    <div className="time-row">
+    <div className={`time-row${min < 0 ? ' time-row--signed' : ''}`}>
       <Stepper
         label={value.amount === null ? 'time' : (now?.label ?? '').toLowerCase()}
         value={value.amount ?? 0}
-        min={value.amount === null ? 0 : 1}
+        min={value.amount === null ? 0 : min}
         max={TIME_ROW_MAX}
         onChange={step}
         onLimit={onLimit}
-        {...(value.amount === null ? { figure: '–' } : {})}
+        {...(value.amount === null ? { figure: '–' } : value.amount < 0 ? { figure: `−${-value.amount}` } : {})}
       />
       <div className="time-row__units" role="group" aria-label="How long">
         {units.map((u) => (

@@ -3,7 +3,7 @@
 //   Start session is one tap; End session (⋯) ends it, with Undo.
 //   Start expedition is one tap plus a mode; the strip then says "Dungeon · turn 1", and Next turn moves it on.
 //   Undo puts the clock back; a long press takes several turns in one step.
-//   Advance by is a normal advance; Set time… is a correction; Downtime's +1 day, +1 week and To day move the clock.
+//   Advance time is a normal advance; Downtime's +1 day, +1 week and To day move the clock.
 //   End expedition has no confirm: its summary shows with Undo and Full rest; the full rest gives back the rest and
 //   day uses of those who went and shows the setting's healing rule with Heal for each.
 //   A player sees the strip read only, and it follows the GM's change without reloading.
@@ -30,7 +30,7 @@ import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { departModes, startExpedition, timeOption } from '../testing/depart.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
-import { undoClockInLog } from '../testing/stepScene.tsx';
+import { advanceTimeAt, undoClockInLog } from '../testing/stepScene.tsx';
 import fenTrek from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 
 vi.mock('./services.ts', async () => {
@@ -248,65 +248,21 @@ describe('the time strip (M5 step 5)', () => {
     expect(clock().seconds).toBe(600);
   });
 
-  it('Advance by is a normal advance; its To a time (Set time…, folded in, B12) is logged as a correction', async () => {
+  // Purpose (SB10; #1682): Advance time offers an amount alone; "Set the time" is gone. Roll back: sceneRollBack.test.tsx.
+  it('Advance time is a normal advance, and no control sets the clock to a time', async () => {
     const { gm, clock } = table();
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: 'Advance time' }));
-    const by = within(screen.getByRole('dialog', { name: 'Advance by…' }));
-    await user.click(by.getByRole('button', { name: 'Advance' }));
-    expect(by.getByRole('alert').textContent).toBe('Type a whole number above 0, like 40.');
-    await user.type(by.getByLabelText('How much'), '40');
-    await user.click(by.getByRole('button', { name: 'Advance 40 minutes' }));
+    const go = await advanceTimeAt(user, 4);
+    const sheet = within(screen.getByRole('dialog', { name: 'Advance time' }));
+    expect(sheet.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Less turns', 'More turns', 'Turns', 'Hours', 'Days', 'Close', 'Advance 4 turns']);
+    expect(sheet.queryByRole('textbox')).toBeNull();
+    await user.click(go);
     // The date line shows no clock time now (st-1): the clock itself says it moved.
     await waitFor(() => expect(clock().seconds).toBe(2400));
-
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    expect(screen.queryByRole('button', { name: 'Set time…' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Advance time' }));
-    const set = within(screen.getByRole('dialog', { name: 'Advance by…' }));
-    await user.click(set.getByRole('button', { name: 'To a time' }));
-    await user.clear(set.getByLabelText('Hour'));
-    await user.type(set.getByLabelText('Hour'), '30');
-    await user.click(set.getByRole('button', { name: 'Set the time' }));
-    expect(set.getByRole('alert').textContent).toBe('The hour is a whole number from 0 to 23.');
-    await user.clear(set.getByLabelText('Hour'));
-    await user.type(set.getByLabelText('Hour'), '6');
-    // Forwards: the sheet says timers and lights move with the clock, and nothing about going back.
-    expect(set.getByText(/Timers and lights move with the clock\./)).toBeTruthy();
-    expect(set.queryByText(/stay gone/)).toBeNull();
-    await user.click(set.getByRole('button', { name: 'Set the time' }));
-    await waitFor(() => expect(clock().seconds).toBe(6 * 3600 + 40 * 60));
-    expect(loggedTypes()).toEqual(['time.advanceBy', 'time.set']);
-  });
-
-  // Purpose (92-7; #1342): the band shows the time set, so no toast; the log's Undo puts the clock back.
-  it('To a time backwards (in Downtime, the only way Advance by offers) says burnt-out lights and ended statuses stay gone; it is logged Simple, with no toast, and the log’s Undo puts the clock back', async () => {
-    const { gm, campaign, clock } = table();
-    const user = await openGmScene(gm);
-    // Downtime's one band button is Next day (st-1), which does what "+1 day" did; it needs a running session.
-    await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
-    expect(await screen.findByText('Day 2')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: 'Advance time' }));
-    const set = within(screen.getByRole('dialog', { name: 'Advance by…' }));
-    expect(set.queryByRole('button', { name: 'Forward by' })).toBeNull();
-    await user.clear(set.getByLabelText('Day'));
-    await user.type(set.getByLabelText('Day'), '1');
-    await user.clear(set.getByLabelText('Hour'));
-    await user.type(set.getByLabelText('Hour'), '8');
-    expect(set.getByText('Burnt-out lights and ended statuses stay gone. Use Undo to reverse a move exactly.')).toBeTruthy();
-    await user.click(set.getByRole('button', { name: 'Set the time' }));
-    expect(await screen.findByText('Day 1')).toBeTruthy();
-    expect(world.tables.events.filter((e) => e.type === 'time.set').map((e) => e.level)).toEqual(['simple']);
-    expect(document.querySelector('.toast')).toBeNull();
-    expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'time.set')).ok).toBe(true);
-    expect(clock().seconds).toBe(86400);
+    expect(loggedTypes()).toEqual(['time.advanceBy']);
   });
 
   // Purpose (st-1): Downtime's Next day (the band's one button, once "+1 day"), and +1 week and To day (now items in
@@ -1365,7 +1321,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
 
 // The first day's start time (B13; g1's scope check, ruled 2026-11-01, option A): the GM sets it in Rules for this
 // campaign; it moves a clock that hasn't moved yet (Day 1, no expedition, no advances), logged; once the clock has
-// moved, it only shows, and the time changes with Advance by → To a time. No display offset.
+// moved, it only shows, and the time changes with Advance time. No display offset.
 describe('the start time (B13, ruled 2026-11-01)', () => {
   const settingsOf = (campaign: string) => world.tables.campaigns.find((c) => c.id === campaign)!.settings as Record<string, unknown>;
 
@@ -1460,7 +1416,7 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     expect(clock().seconds).toBe(0);
   });
 
-  it('once the clock has moved (an expedition started), the start time only shows and points to Advance by → To a time', async () => {
+  it('once the clock has moved (an expedition started), the start time only shows and points to Advance time', async () => {
     const { gm, campaign } = table();
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
@@ -1470,9 +1426,9 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     await openTimeGroup(gm);
     expect(await screen.findByText(/^The first day started at 06:00\./)).toBeTruthy();
     // #1133 R4-7: the way to change the time sits behind the start time's ⓘ, not on the face.
-    expect(screen.queryByText(/To change the time, use Advance by → To a time on Scene\./)).toBeNull();
+    expect(screen.queryByText(/To change the time, use Advance time on Scene\./)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'About Start time' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Start time' })).getByText(/To change the time, use Advance by → To a time on Scene\./)).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Start time' })).getByText(/To change the time, use Advance time on Scene\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Set start time' })).toBeNull();
     expect(screen.queryByLabelText('Hour')).toBeNull();
     expect(settingsOf(campaign)?.startTime).toBeUndefined();

@@ -1,0 +1,1 @@
+- 2026-12-23 — [ui] An encounter shows a creature with two lines and two hit points as one box with all the numbers, "Hit points 9, 4, 4" (chp-1, `design/rulings/creature-hit-points-2026-12-23.md`; #2010) — Francis chose it over a box for each line, which repeats the stat line; the place card keeps its two rows

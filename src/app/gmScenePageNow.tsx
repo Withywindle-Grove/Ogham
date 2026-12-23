@@ -42,6 +42,9 @@ interface Shared {
   /** The page stands, its loading too, so nothing shows in the band first and then moves. */
   stands: boolean;
   setStands: (on: boolean) => void;
+  /** The group whose page shows; null before the page has drawn one. */
+  group: number | null;
+  setGroup: (group: number | null) => void;
   timeSlot: HTMLElement | null;
   setTimeSlot: (el: HTMLElement | null) => void;
   /** Opens the page's Split party, for the ⋯ menu's row (97-G2); null while there is no one to split, or the party is split. */
@@ -57,16 +60,17 @@ const PageContext = createContext<Shared | null>(null);
 export function GmScenePageProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState<GmSceneNow | null>(null);
   const [stands, setStands] = useState(false);
+  const [group, setGroup] = useState<number | null>(null);
   const [timeSlot, setTimeSlot] = useState<HTMLElement | null>(null);
   const [split, setSplitNow] = useState<(() => void) | null>(null);
   const [switches, setSwitches] = useState(false);
   const setSplit = useCallback((open: (() => void) | null) => setSplitNow(() => open), []);
-  const shared = useMemo(() => ({ now, setNow, stands, setStands, timeSlot, setTimeSlot, split, setSplit, switches, setSwitches }), [now, stands, timeSlot, split, setSplit, switches]);
+  const shared = useMemo(() => ({ now, setNow, stands, setStands, group, setGroup, timeSlot, setTimeSlot, split, setSplit, switches, setSwitches }), [now, stands, group, timeSlot, split, setSplit, switches]);
   return <PageContext.Provider value={shared}>{children}</PageContext.Provider>;
 }
 
 /** The page's side and the strip's: what is shared now; null without the provider. */
-export function useGmScenePage(): Omit<Shared, 'setNow' | 'setStands' | 'setSplit' | 'setSwitches'> | null {
+export function useGmScenePage(): Omit<Shared, 'setNow' | 'setStands' | 'setGroup' | 'setSplit' | 'setSwitches'> | null {
   return useContext(PageContext);
 }
 
@@ -108,6 +112,15 @@ export function useOfferSplit(open: (() => void) | null): boolean {
     return () => setSplit(null);
   }, [setSplit, open]);
   return setSplit !== undefined;
+}
+
+/** The page's side: whose page it is, so what the strip says of one group shows on that group's page alone. */
+export function useGmScenePageGroup(group: number): void {
+  const setGroup = useContext(PageContext)?.setGroup;
+  useLayoutEffect(() => {
+    setGroup?.(group);
+    return () => setGroup?.(null);
+  }, [setGroup, group]);
 }
 
 /** The first check due for a group: a split party's checks name their group at the end of their key (`perGroup`, card.ts). */

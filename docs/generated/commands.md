@@ -199,7 +199,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.showItemTruth` | simple | GM: the GM can show a magic item's truth | Player A: a player can't show a magic item's truth<br>Outsider: an outsider can't show a magic item's truth |
 | `place.showPiece` | verbose | GM: the GM can show players one piece | Player B: a player can't show a piece |
 | `place.showRow` | verbose | GM: the GM can show players a row of a place's book text | Player A: a player can't show a row of a place's book text |
-| `placeKnowledge.eye` | simple | GM: the GM can share a section of a place's knowledge with a group | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
+| `placeKnowledge.share` | simple | GM: the GM can share a section of a place's knowledge | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
 | `placeRule.eye` | simple | GM: the GM can open or close a place's rule to players | Player A: a player can't open a place's rule<br>Outsider: an outsider can't open a place's rule |
 | `placeRule.inForce` | simple | GM: the GM can switch a place's own check off | Player B: a player can't switch a place's own check |
 | `plan.clear` | verbose | GM: the GM can clear a group's plan | Player A: a player can't clear their group's plan<br>Outsider: an outsider can't clear a group's plan |
@@ -284,6 +284,9 @@ Every change goes through one of these commands, which checks `can(user, command
 | `training.allow` | simple | GM: the GM can allow a training | Player A: a player can't allow their own training |
 | `training.ask` | simple | Player A: a player can ask to train their own character | Player B: a player can't ask to train another player's character<br>GM: the GM can't ask to train a player's character |
 | `training.notYet` | simple | GM: the GM can say not yet to a training | Player B: a player can't say not yet to a training |
+| `trap.disarm` | simple | GM: the GM can disarm a trap | Player A: a player can't disarm a trap<br>Outsider: an outsider can't disarm a trap |
+| `trap.rearm` | simple | GM: the GM can arm a sprung trap again | Player A: a player can't arm a trap again<br>Outsider: an outsider can't arm a trap again |
+| `trap.spring` | simple | GM: the GM can spring a trap on somebody | Player A: a player can't spring a trap, on their own character neither<br>Outsider: an outsider can't spring a trap |
 | `travel.dayStart` | simple | GM: the GM can start the day's budget | Player A: a player can't start the day's budget |
 | `travel.forceMarch` | simple | Player A: a player can force march their own group<br>GM: the GM can force march a group | Player B: a player can't force march a group they aren't in<br>Outsider: an outsider can't force march |
 | `travel.lost.resolve` | simple | GM: the GM can say Found the way | Player A: a player can't say Found the way, even while Open |

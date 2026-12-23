@@ -155,9 +155,9 @@ describe("the players' Scene on the party's page (SB14)", () => {
     expect(within(time).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Encounter check: Every 2 turns.']);
   });
 
-  // Purpose (97-P1, 97-P5): the caller's whole name is on the tile; a player's tap opens Notes under the row, never the
-  // choice of a caller, which is the GM's, and a second tap folds it away.
-  it('names the caller, and a player’s tap opens Notes, never the choice of a caller', async () => {
+  // Purpose (97-P1, 97-P5): the caller's whole name is on the tile; a player's tap opens Vote and Notes under the row,
+  // never the choice of a caller, which is the GM's, and a second tap folds them away.
+  it('names the caller, and a player’s tap opens Vote and Notes, never the choice of a caller', async () => {
     const t = await table();
     const wren = world.tables.actors.find((a) => a.name === 'Wren')!.id;
     const campaign = world.tables.campaigns.find((c) => c.id === t.campaign)!;
@@ -165,7 +165,7 @@ describe("the players' Scene on the party's page (SB14)", () => {
     open(t, 'sam');
     const caller = await screen.findByRole('button', { name: 'Caller: Wren', expanded: false });
     await userEvent.click(caller);
-    expect(within(screen.getByRole('group', { name: 'Caller' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Notes']);
+    expect(within(screen.getByRole('group', { name: 'Caller' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Vote', 'Notes']);
     expect(screen.queryByRole('group', { name: 'Choose the caller' })).toBeNull();
     await userEvent.click(caller);
     expect(screen.queryByRole('button', { name: 'Notes' })).toBeNull();
@@ -424,35 +424,8 @@ describe("the players' place card on the page (P4)", () => {
   });
 });
 
-describe("Rest on the turn tile (SC6; sl-2; page 81, 81-1 R)", () => {
-  const facts = (state: 'due' | 'quiet'): Fact[] => [
-    { id: 'rest', label: 'Rest', value: state === 'due' ? 'Rest due' : 'In 2 turns', sub: null, state, warn: false } as Fact,
-    { id: 'check', label: 'Encounter check', value: 'Every 2 turns', sub: null, state: 'quiet', warn: false } as Fact,
-  ];
-  const view = (state: 'due' | 'quiet') => ({ time: { label: 'Dungeon', figure: 'Turn 16' }, facts: facts(state), onOpen: vi.fn(), claim: vi.fn(), restDue: state === 'due' });
-  /** The Scene's Rest button as `restButton(group, true)` draws it: the tent beside the word. */
-  const restButton = (onTap: () => void) => (
-    <button type="button" onClick={onTap}>
-      <svg aria-hidden="true" />
-      <span>Rest</span>
-    </button>
-  );
-
-  // Purpose (81-1 R; 06 rule 12): while rest is due, the turn tile says "Rest due now" after the warning sign and has
-  // the Rest button with the tent; a tap on it calls the rest.
-  it('shows "Rest due now" and Rest while rest is due, and the tap calls it', async () => {
-    const rest = vi.fn();
-    const { container } = render(<PlayersSceneFacts view={view('due')} rest={restButton(rest)} />);
-    const tile = container.querySelector<HTMLElement>('.players-facts__time')!;
-    expect(tile.textContent).toContain('Rest due now');
-    expect(tile.querySelector('.players-facts__warn .warning-sign')).toBeTruthy();
-    const button = within(tile).getByRole('button', { name: 'Rest' });
-    expect(button.querySelector('svg')).toBeTruthy();
-    await userEvent.setup().click(button);
-    expect(rest).toHaveBeenCalledTimes(1);
-    // The other lines stay as la-7 draws them.
-    expect(tile.textContent).toContain('Encounter check');
-  });
+describe('the time tile’s lines (la-7)', () => {
+  const view = (facts: Fact[]) => ({ time: { label: 'Dungeon', figure: 'Turn 16' }, facts, onOpen: vi.fn(), claim: vi.fn() });
 
   // Purpose (#1133 B, S2; Francis, 2026-12-17: "keep, needs [die icon]"): the Encounter check's line draws its die
   // before "x in y"; the Rest line, with no chance in it, draws none.
@@ -461,7 +434,7 @@ describe("Rest on the turn tile (SC6; sl-2; page 81, 81-1 R)", () => {
       { id: 'rest', label: 'Rest', value: 'In 2 turns', sub: null, state: 'quiet', warn: false } as Fact,
       { id: 'check', label: 'Encounter check', value: 'On every move', sub: '1 in 6', state: 'quiet', warn: false } as Fact,
     ];
-    const { container } = render(<PlayersSceneFacts view={{ ...view('quiet'), facts: withChance }} rest={restButton(vi.fn())} />);
+    const { container } = render(<PlayersSceneFacts view={view(withChance)} />);
     const lines = [...container.querySelectorAll<HTMLElement>('.players-facts__line')];
     const check = lines.find((l) => l.textContent?.startsWith('Encounter check'))!;
     expect(check.textContent).toContain('On every move, 1 in 6');
@@ -469,13 +442,13 @@ describe("Rest on the turn tile (SC6; sl-2; page 81, 81-1 R)", () => {
     expect(lines.find((l) => l.textContent?.startsWith('Rest'))!.querySelector('.die-glyph')).toBeNull();
   });
 
-  // Purpose (sl-2): with no rest due there is no Rest button, and the Rest line reads as la-7 draws it.
-  it('has no Rest button while rest is not due', () => {
-    const { container } = render(<PlayersSceneFacts view={view('quiet')} rest={restButton(vi.fn())} />);
-    const tile = container.querySelector<HTMLElement>('.players-facts__time')!;
-    expect(within(tile).queryByRole('button', { name: 'Rest' })).toBeNull();
-    expect(tile.textContent).not.toContain('Rest due now');
-    expect(tile.textContent).toContain('In 2 turns');
+  // Purpose (SB11, #1684): the Rest line only counts; the answer has its own tile, so a due rest is one plain line here.
+  it('has the Rest line only, with no Rest button, while rest is due', () => {
+    const due = { id: 'rest', label: 'Rest', value: 'Rest due', sub: null, state: 'due', warn: false } as Fact;
+    const { container } = render(<PlayersSceneFacts view={view([due])} />);
+    const tile = within(container.querySelector<HTMLElement>('.players-facts__time')!);
+    expect(tile.getByRole('button', { name: /^Rest: Rest due/ })).toBeTruthy();
+    expect(tile.queryByRole('button', { name: 'Rest' })).toBeNull();
   });
 });
 

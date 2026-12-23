@@ -8,7 +8,6 @@
 //
 // A part: the GM's place page (5b) mounts it where the map will stand, and reads the place's map again on `onAdded`.
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
@@ -177,7 +176,6 @@ export function PlaceMapPart({
   nameOf,
   keyOf,
   onOpen,
-  eyeSlot,
 }: {
   db: Db;
   user: CurrentUser;
@@ -185,8 +183,6 @@ export function PlaceMapPart({
   place: Pick<Place, 'id' | 'name' | 'version' | 'pack'>;
   /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The tile only opens it. */
   onOpen?: () => void;
-  /** Where the big map keeps the eye, which the pop-up holds elsewhere (#1669: the tile has no tools). */
-  eyeSlot?: HTMLElement | null;
   upTrail?: UpTrail;
   /** The name of a pack place by its entry id (the place whose map a spot shows). */
   nameOf?: (entryId: string) => string | null;
@@ -353,7 +349,6 @@ export function PlaceMapPart({
   return (
     <>
       <MapTile source={source} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} />
-      {eyeSlot && createPortal(eyeButton, eyeSlot)}
       {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onClose={() => setOpen(false)} onRetry={retry} />}
       {addLevelFile(state.title, state.from ? null : state.assetId)}
     </>

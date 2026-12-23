@@ -14,6 +14,7 @@ import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { encounterKey, hitKey, revealKey, shownWordsKey } from '../modules/expedition/encounterTaps.ts';
 import { undoChange, undoLatest, type ChangeTarget } from '../core/undo.ts';
+import { whenQueueEmpty } from '../core/commandQueue.ts';
 import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
 import { addToPartyXp } from '../modules/characters/partyXp.ts';
@@ -35,7 +36,7 @@ import { groupName, groupsOf, type GroupOf } from '../core/partyGroups.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers } from '../modules/expedition/marchingPlay.ts';
 import { checkPrompt, isEncounterCheck, type TableCandidate } from '../modules/expedition/checks.ts';
-import { calendarStartOf, dateAfter, dueStep, elapsedSteps, dateOnClock, isPartOfDay, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, unitName, type CalendarStart, type TimeUnits } from '../modules/expedition/clock.ts';
+import { calendarStartOf, dateAfter, dueStep, elapsedSteps, dateOnClock, isPartOfDay, partOfDay, monthsOf, seasonsOf, showDate, startForToday, startIndex, type CalendarStart } from '../modules/expedition/clock.ts';
 import { FALLBACK_MODES, isPointToPoint, methodsOf, modeById, optionOn, pointToPoint, readExploration, terrainOf, type Chance, type Icon, type Mode } from '../modules/expedition/modes.ts';
 import { hookSchedules, rechargeSchedules, reminderSchedules } from '../modules/expedition/reminders.ts';
 import {
@@ -53,6 +54,8 @@ import {
   type Reminder,
 } from '../modules/expedition/reminderPlay.ts';
 import { undoClockMove } from '../modules/expedition/clockUndo.ts';
+import { timeWords as amountWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
+import { loadClockMoves, rollBack, rollBackPlan, rolledBackWords, ROLL_BACK_WORDS } from '../modules/expedition/rollBack.ts';
 import { advanceStep, type StepAsked, type StepUndoChain } from '../modules/expedition/stepAdvance.ts';
 import { campaignDay, expeditionDay, minuteOfDay, sceneReading } from '../modules/expedition/sceneReading.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
@@ -63,6 +66,7 @@ import { sceneCandidatesOf, whichTables } from '../modules/expedition/tableList.
 import { recharge } from '../modules/inventory/charges.ts';
 import {
   advanceTime,
+  advanceTimeBy,
   advanceLabel,
   betweenLine,
   endDowntime,
@@ -74,7 +78,6 @@ import {
   setStartTime,
   startTimeOf,
   type StartTime,
-  clockWords,
   answerSafePlace,
   endExpedition,
   endSession,
@@ -89,7 +92,6 @@ import {
   restRefills,
   whoWentOf,
   seasonNotNow,
-  setTime,
   startExpedition,
   startSession,
   setSessionNumber,
@@ -105,10 +107,15 @@ import {
 } from '../modules/expedition/play.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { lightDueIn, lightItemTitle, loadClockNow, loadPartyLightRows, type CharacterLight, type PartyLight } from '../modules/expedition/lightPlay.ts';
-import { engineStatuses, loadRests, REST_ANSWER_WORDS, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
-import { answerOf, answerRest, callRest, flipped, forcedRestGroups, pushedOn, restAwaitsAnswers, restFlows, type RestFlow } from '../modules/expedition/restFlow.ts';
+import { durationChoices, loadRests, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
+import { answerGroupRest, answerRest, callerIn, callRest, pushedOn, restAsksOf, restAwaitsAnswer, restFlowsNow, type GroupAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
-import { RestPanel, RestPrompt, RestRule, type RestLine } from './RestPrompt.tsx';
+import { answeringCaller } from './partyCircles.ts';
+import { GmNoticeSource } from './gmNotices.tsx';
+import { GmRestAnswers, GmRestFirstLine, restNotices, restWaitsForWords } from './GmRest.tsx';
+import { PlayersRestContext, type PlayersRestView } from './PlayersRestTile.tsx';
+import type { RestRuleText } from './RestRule.tsx';
+import { restAnswerWords } from './restWords.ts';
 import { PromptSlot } from './PromptSlot.tsx';
 import { PlayersSceneFactsContext, stepFigure } from './PlayersScenePage.tsx';
 import { CallsInPromptSlot, RevealedCard } from './CallCard.tsx';
@@ -118,11 +125,11 @@ import { useSceneFinds } from './SceneFinds.tsx';
 import { groupInDark } from '../modules/expedition/darkness.ts';
 import { loadTownSwitches, setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
 import { ACTIVE_NIGHT, afterFlip, OUT_DAY, runsNow, switchesLine, SWITCHES_OFF, type TownSwitches } from '../modules/expedition/townSwitches.ts';
-import { statusWordsOf } from './Statuses.tsx';
 import { useStatusBook } from './Statuses.tsx';
 import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { clockMovedOf, type GmCard, type GmPlace } from '../modules/expedition/sceneForGm.ts';
-import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, ranOutLine, setTime as correctTime, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
+import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
+import { AdvanceTimeSheet, type AdvanceUnit } from '../ui/AdvanceTimeSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { createPortal } from 'react-dom';
@@ -158,7 +165,6 @@ import { placeFromPack, regionalTablesOfRulesSets } from '../modules/expedition/
 import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOnWays.ts';
 import { loadRecharging } from '../modules/expedition/recharging.ts';
 import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
-import type { MoveCheck } from '../modules/expedition/moveOn.ts';
 import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { useToast, useToastSwap, type ToastRequest } from '../ui/ToastHost.tsx';
@@ -226,6 +232,13 @@ const AT_ONCE_ON_SCENE: ReadonlySet<string> = new Set([
 /** Start downtime's words when the characters or what they carry can't be read (one sentence for each read that fails). */
 const CHARACTERS_UNREAD = "Couldn't read the characters. Check your connection and try again.";
 // Refusals said in the pop-up from the tapped button (92-8; #1342), in the words the toasts used.
+/** One step this device took: the time it came to and the lines it brought. */
+interface CardStep {
+  at: number;
+  lines: CardLine[];
+}
+/** The most steps whose lines are kept for a clock that goes back. */
+const STEPS_KEPT = 100;
 const STEP_UNREAD = "This mode's step can't be read. Check its setting rules.";
 const PLACE_GONE = "That place isn't in an attached pack any more.";
 const STILL_SAVING = 'Still saving…';
@@ -250,16 +263,15 @@ export function SceneTime({
   /** The find card's "and N more" on the players' Scene (K18d): the host opens the Pack at the new rows. */
   onOpenPack?: () => void;
   /**
-   * The players' live table view (B18, M5 gate): `prompts` join the prompt slot under the time band (the rest prompt
-   * and the weather card are the strip's own); `body` is the marching order and the place, given the Rest button
-   * for a group (B5: calls a rest out of turn).
+   * The players' live table view (B18, M5 gate): `prompts` join the prompt slot under the time band (the weather card is
+   * the strip's own); `body` is the marching order and the place.
    */
   /**
    * The GM's view as the player (C15f, pg32-5; page 32, M3i): whose Scene this is. The strip is then the player's, their
    * characters' group and Rest; what the GM does here still runs as his, through `can()`.
    */
   player?: string;
-  tableView?: { /** The slot's other prompts, one keyed element each (the slot orders them, newest on top). */ prompts: ReactNode; /** The player's own light, for the Light pop-up's "Light" (PL8). */ light?: CharacterLightView; body: (restButton: (group: number, tile?: boolean) => ReactNode, dark?: (group: number) => boolean) => ReactNode };
+  tableView?: { /** The slot's other prompts, one keyed element each (the slot orders them, newest on top). */ prompts: ReactNode; /** The player's own light, for the Light pop-up's "Light" (PL8). */ light?: CharacterLightView; body: (dark?: (group: number) => boolean) => ReactNode };
 }) {
   const gm = isGm(user, campaign.id) && player === undefined;
   // Whose characters are "mine": the player's in the GM's view, else the reader's.
@@ -393,6 +405,8 @@ export function SceneTime({
   // December dec-7 piece 3 (rg-4, pf-12b, rg-5): the check of the place the party is in, when it stands in for the
   // mode's scheduled encounter checks (the GM's; null: none, or the setting's is in force there). Read here as the
   // place's chain and switches; the check itself is worked out once the setting's tables are known, for its name (B9).
+  /** Resting switched off where the party is (SB8): the GM's read alone knows it, and nothing falls due on it. */
+  const [restingOff, setRestingOff] = useState(false);
   const [placeCheckRead, setPlaceCheckRead] = useState<{ chain: ChainEntry[]; switches: RuleSwitch[] } | null>(null);
   // The party's place and the places it sits in, as the pack gives them (the GM's): the strip's procedure, where a
   // place carries one (S7, mc-54). Empty: none read.
@@ -460,12 +474,20 @@ export function SceneTime({
   }, [db, dismissedHere, setDismissedHere, setCard, undoneOnSlice, version, logVersion]);
 
   const [cardTitle, setCardTitle] = useSticky<string | null>(sticky('cardTitle'), null);
-  const [lastFresh, setLastFresh] = useSticky<CardLine[]>(sticky('lastFresh'), []);
-  // The same lines, read by a toast's Undo: the toast is made during its advance, before this render's lastFresh
-  // holds that advance's lines, so it reads them here (fix-toast-undo-stale-lines).
-  const lastFreshNow = useRef(lastFresh);
-  // The time the last step came to: a clock put back before it (its Undo in the log, #1681) takes its lines off.
-  const [cameTo, setCameTo] = useSticky<number | null>(sticky('cameTo'), null);
+  // This device's steps, oldest first: the time each came to and the lines it brought. A clock put back before a step (its
+  // Undo in the log, #1681; a roll back over several, #1682) takes that step's lines off.
+  const [steps, setSteps] = useSticky<CardStep[]>(sticky('steps'), []);
+  // The same steps, read by a toast's Undo: the toast is made during its advance, before this render's steps hold that
+  // advance's lines, so it reads them here (fix-toast-undo-stale-lines).
+  const stepsNow = useRef(steps);
+  const keepSteps = useCallback(
+    (next: CardStep[]) => {
+      stepsNow.current = next.slice(-STEPS_KEPT);
+      setSteps(stepsNow.current);
+    },
+    [setSteps],
+  );
+  const cameTo = steps.at(-1)?.at ?? null;
   // The ended expedition and its last advance's lines as End expedition found them, given back when any expedition is
   // in play again (that one's end undone, from the summary or the log, or a new one, from any GM device): the screen
   // then reads as on main, where those lines were still held.
@@ -484,21 +506,22 @@ export function SceneTime({
   const [notes, setNotes] = useSticky(sticky('notes'), '');
   // Since End expedition, until the next advance: the card says nothing about the expedition's last turn (ap-11).
   const [endedQuiet, setEndedQuiet] = useSticky(sticky('endedQuiet'), false);
-  /** What the last step brought comes off the card again: its Undo, from its toast or from the log. */
-  const takeStepOff = useCallback(() => {
-    // Read now: the card's update runs after the ref is cleared.
-    const taking = lastFreshNow.current;
+  /** What the last step brought comes off the card again (its toast's Undo), or every step's after the time the clock went back to. */
+  const takeStepOff = useCallback((backTo?: number) => {
+    // Read now: the card's update runs after the ref is changed.
+    const were = stepsNow.current;
+    const left = backTo === undefined ? were.slice(0, -1) : were.filter((step) => step.at <= backTo);
+    const taking = were.filter((step) => !left.includes(step)).flatMap((step) => step.lines);
     setCard((c) => {
       let left = c;
       for (const line of taking) for (let i = 0; i < line.count; i += 1) left = takeOne(left, line.key);
       return left;
     });
-    setLastFresh([]);
-    lastFreshNow.current = [];
+    keepSteps(left);
     // Set-aside lines (an ended expedition) are none now too, as main's last lines are: none come back later.
     setEndedLines((e) => (e ? { ...e, lines: [] } : e));
     setNotes('');
-  }, [setCard, setLastFresh, setEndedLines, setNotes]);
+  }, [setCard, keepSteps, setEndedLines, setNotes]);
   const [hit, setHit] = useSticky<{ line: CardLine; result: CheckResult } | null>(sticky('hit'), null);
   // A check that is a roll on its table (p2p-19, B9; page 24, WY1b): the card line whose table is open in its card.
   const [rollingKey, setRollingKey] = useState<string | null>(null);
@@ -523,7 +546,7 @@ export function SceneTime({
   const [tablesOpen, setTablesOpen] = useState(false);
   const [pins, setPins] = useState<TablePin[] | null>(null);
   // Everyone's lit lights (M5 step 7), named with their characters: they burn on the clock (the database burns them
-  // out as it moves); the engine says which warn or burn out on an advance, and what Set time… runs out.
+  // out as it moves); the engine says which warn or burn out on an advance.
   const [ownLights, setLights] = useState<PartyLight[] | null>([]);
   const lights = sliceTime ? sliceTime.lights : ownLights;
   // Every light row as stored (GP5 #1389): the GM's Light tile lists those put out or burnt out too.
@@ -531,7 +554,7 @@ export function SceneTime({
   const lightRows = sliceTime ? (sliceTime.lightRows ?? []) : ownLightRows;
   // The party's groups in play (DG14): with a split, each group gets its own wandering checks on the same schedule.
   const [groupNumbers, setGroupNumbers] = useState<number[]>([1]);
-  // Statuses and rest (M5 step 9): the statuses on now (their timers on the hour track and in Set time…'s line), who
+  // Statuses and rest (M5 step 9): the statuses on now (their timers on the hour track), who
   // is in play (names, and a player's own characters for Rest this turn), and everyone's rest choices.
   // On the store (perf P3a) it reads again with each answer, not with the log.
   // The GM's own Scene (ST3c, #1203): from his Scene's slice, with the secret timers; null until its first answer.
@@ -544,12 +567,13 @@ export function SceneTime({
   const [ownRests, setRests] = useState<CharacterRest[]>([]);
   const rests = sliceTime ? sliceTime.rests : ownRests;
   const [restAbout, setRestAbout] = useState(false);
-  // The rest flow (B5): which group each character is in (one flow per group), and the GM's Minimise on this device.
+  // The rest (SB11): which group each character is in (one flow per group).
   const [ownMembers, setMembers] = useState<GroupOf | null>(null);
   const members = sliceTime ? sliceTime.members : ownMembers;
-  const [restMinimised, setRestMinimised] = useSticky<boolean>(sticky('restMinimised'), false);
-  // The rest panel as a sheet (S8b; T2: a row's Answer… opens it), by the group it answers for.
-  const [restSheet, setRestSheet] = useState<number | null>(null);
+  // The GM's answer to a rest as a sheet: the "!" item's Answer (S8b) and ⋯ Rest open it.
+  const [restSheet, setRestSheet] = useState(false);
+  // The GM's rest notices closed on this device (97-G39).
+  const [restNoticesClosed, setRestNoticesClosed] = useSticky<string[]>(sticky('restNoticesClosed'), []);
   // Whether "Waiting for you" holds what waits (the GM's place page, or one loading).
   const panelOn = useWaitingPanelOn();
   const busy = useRef(false);
@@ -594,11 +618,11 @@ export function SceneTime({
     shownExpeditionRef.current = expeditionId;
     // An expedition in play after none was shown, not merely still shown as End expedition is sent.
     if (!endedLines || before !== null || expeditionId === null) return;
-    setLastFresh(endedLines.lines);
-    lastFreshNow.current = endedLines.lines;
+    const last = stepsNow.current.at(-1);
+    if (last) keepSteps([...stepsNow.current.slice(0, -1), { ...last, lines: endedLines.lines }]);
     setEndedQuiet(false);
     setEndedLines(null);
-  }, [expeditionId, endedLines, setLastFresh, setEndedQuiet, setEndedLines, shownExpeditionRef]);
+  }, [expeditionId, endedLines, keepSteps, setEndedQuiet, setEndedLines, shownExpeditionRef]);
   // Set start time › (B13, ruled 2026-11-01, A): whether the clock has moved, for the GM's quiet Set start time ›. The
   // GM's full strip reads the log's facts from his Scene's slice (ST3a, #1200); null until both are read.
   const sceneClock = scene && scene !== 'error' ? scene.clock : null;
@@ -609,13 +633,12 @@ export function SceneTime({
     // Read as it stands: a slice still answering from before the step never takes the step's lines.
     void loadClockNow(db, campaign.id).then((at) => {
       if (!live || at === null || at >= cameTo) return;
-      takeStepOff();
-      setCameTo(null);
+      takeStepOff(at);
     });
     return () => {
       live = false;
     };
-  }, [db, campaign.id, clockWentBack, cameTo, setCameTo, takeStepOff, logVersion]);
+  }, [db, campaign.id, clockWentBack, cameTo, takeStepOff, logVersion]);
   const clockMoved = gm && !compact && sceneClock && settings && gmValue ? clockMovedOf(sceneClock.seconds, campaignUnits(settings, setting?.rulesSets ?? []), gmValue.clockMoves) : null;
   // The place's own check standing in (dec-7 piece 3), the GM's: on the Scene and in the compact strip alike, so an
   // advance from either sets the mode's encounter checks aside there (review of a5e54923).
@@ -625,6 +648,8 @@ export function SceneTime({
     setPlaceRead(trip ? { expedition: trip, ok: read !== 'unread' } : null);
     const found = read === 'unread' ? null : read;
     setPlaceCheckRead(found ? { chain: found.chain, switches: found.switches } : null);
+    // Resting off stays off through a failed read, so no rest falls due by a blip (#1684).
+    if (read !== 'unread') setRestingOff(found !== null && !regionAllows(found.chain, found.switches, 'resting').on);
   }, []);
   // The compact strip keeps its own read.
   useEffect(() => {
@@ -987,7 +1012,7 @@ export function SceneTime({
         <section className="time-strip" aria-label="Time">
           <SkeletonRows rows={2} label="Loading the time" />
         </section>
-        {tableView?.body(() => null)}
+        {tableView?.body()}
       </>
     );
   if (scene === 'error') {
@@ -1008,7 +1033,7 @@ export function SceneTime({
           Try again
         </button>
         {/* B18: the marching order and the place still show when only the time can't load. */}
-        {tableView?.body(() => null)}
+        {tableView?.body()}
       </section>
     );
   }
@@ -1041,8 +1066,6 @@ export function SceneTime({
   // method. The rest and camp rules are that way's (`exploredAs`); the step stays the method's.
   const way = method && wayOfExploring({ chain: placeChain, known: firstWay(sliceTime?.exploring), method });
   const mode: Mode | null = method && way && (isPointToPoint(method) ? pointToPoint(exploration.modes, unitHere, way) : exploredAs(method, way, chainAreaOf(placeChain), exploration.modes));
-  // The GM's Resting switch, where the party is (SB8): off, no rest falls due; one a player calls still opens.
-  const restingOff = !!expedition && !!placeCheckRead && !regionAllows(placeCheckRead.chain, placeCheckRead.switches, 'resting').on;
   // In town the current mode (its step is the main advance): the mode the last expedition ended in (dt-2: after End
   // expedition the party stays in that mode, a town's parts of the day). The Depart sheet starts on it, except (fno-1)
   // on the town way when no expedition was ever started or the party is in a settlement (`departSheetModeOf`); the
@@ -1116,13 +1139,13 @@ export function SceneTime({
   // The table a hit rolls (engine ruling 3): the GM's pick, then the place's default (none until the current
   // location is built later in M5), then the terrain's, then the check's own. The season is the date's (or the
   // answer to "Which season?" just given).
-  // Timed statuses (M5 step 9): on the hour track as effects ending (a secret one only on the GM's), and in Set time…'s
+  // Timed statuses (M5 step 9): on the hour track as effects ending (a secret one only on the GM's) and in a move's
   // "ran out" line. The database ends them as the clock moves.
   const nameOf = (id: string) => marchers.find((m) => m.id === id)?.name ?? 'someone';
   const liveStatuses = statusBook && statusBook !== 'error' ? statusBook.statuses : [];
 
-  // Rest (B5, the shared flow): the mode's rule now, the pack's condition for Push on, the rule in the pack's words
-  // for ⓘ, and one flow per group in play: due when its countdown runs out, or called with the Rest button.
+  // Rest (SB11): the rule now of the way the place is explored (SB1), the pack's condition for Push on, the rule in the
+  // pack's words, and one flow per group in play: due when its countdown runs out, or called from the GM's ⋯.
   const rest = expedition && mode ? restNow(mode, units, expedition.startedAt, now, perStep, way) : null;
   const restCondition = (() => {
     const id = rest?.condition ?? null;
@@ -1133,19 +1156,9 @@ export function SceneTime({
   const restWords = mode ? restRuleWords(mode, restCondition?.name ?? null) : [];
   const restDay = way !== null && way !== 'dungeon';
   const groupsInPlay = members ? groupsOf(members, marchers.map((m) => m.id)) : [{ number: 1, ids: marchers.map((m) => m.id) }];
-  const flows: RestFlow[] =
-    rest && expedition
-      ? restFlows({
-          groups: groupsInPlay.map((g) => ({ number: g.number, members: g.ids })),
-          rests,
-          startedAt: expedition.startedAt,
-          now,
-          every: rest.every,
-          step: perStep ?? rest.every,
-          forcedGroups: forcedRestGroups(travelRows?.values() ?? [], (openCamps ?? []).map((c) => c.camp)),
-          restingOff,
-        })
-      : [];
+  const flows: RestFlow[] = expedition
+    ? restFlowsNow({ mode, way, units, startedAt: expedition.startedAt, now, groups: groupsInPlay, rests, travel: travelRows?.values() ?? [], camps: (openCamps ?? []).map((c) => c.camp), restingOff })
+    : [];
   const mineIds = marchers.filter((m) => m.ownerUserId === me).map((m) => m.id);
   const myFlows = gm ? flows : flows.filter((f) => f.members.some((id) => mineIds.includes(id)));
   const splitFlows = flows.length > 1;
@@ -1249,12 +1262,11 @@ export function SceneTime({
     return true;
   }
 
-  /** Fresh lines join the card (a line already there counts up; a note that can't be checked shows once). */
-  function addToCard(unsplit: CardLine[], title: string, split = true) {
+  /** A step's fresh lines (it came to `at`) join the card (a line already there counts up; a note that can't be checked shows once). */
+  function addToCard(unsplit: CardLine[], title: string, at: number, split = true) {
     const fresh = withLightNames(split ? perGroup(unsplit, groupNumbers) : unsplit, lights ?? []);
     setCard((c) => mergeCard(c, fresh.filter((l) => l.decision !== 'info' || !c.some((x) => x.key === l.key))));
-    setLastFresh(fresh);
-    lastFreshNow.current = fresh;
+    keepSteps([...stepsNow.current, { at, lines: fresh }]);
     setEndedQuiet(false);
     // These are the last lines now (a Downtime day, say): an expedition starting later doesn't bring the old ones back.
     setEndedLines(null);
@@ -1284,7 +1296,7 @@ export function SceneTime({
   }
 
   /**
-   * One step of the expedition's clock (Next turn, the compact strip, Advance by, Move on): the module works it out and
+   * One step of the expedition's clock (Next turn, the compact strip, Advance time, Move on): the module works it out and
    * sends it (`advanceStep`); here the time shows at the tap, the command is queued, and what came back is drawn. True
    * once the clock moved.
    */
@@ -1348,11 +1360,9 @@ export function SceneTime({
       return false;
     }
     if (got.townOff) setSwitches({ ...SWITCHES_OFF });
-    if (got.rested) setRestMinimised(false);
-    addToCard(got.lines, title, false);
+    addToCard(got.lines, title, got.at, false);
     setRecorded(new Map());
     setNotes(settings?.hideProcedureNotes === true ? '' : got.notes);
-    setCameTo(got.at);
     const onUndo = () => void takeBack(got.undo);
     got.toasts.map(({ undo, ...toast }): ToastRequest => (undo ? { ...toast, onUndo } : toast)).forEach(show);
     return true;
@@ -1396,18 +1406,54 @@ export function SceneTime({
     return true;
   }
 
-  async function downtime(seconds: number, words: string) {
+  async function downtime(seconds: number, words: string, command: typeof passDowntime | typeof advanceTimeBy = passDowntime) {
     if (!clock) return;
     // The step plan (CS1): the jump, the reminders that fell due in the gap (one card with counts) and its words. A jump
     // past a morning turns the town switches off with it, in its request (ap5-6, sw-3; CS2): its Undo puts them back.
     const plan = stepPlan({ ...stepScene(), nightResults: [] }, { kind: 'downtime', from: now, seconds, words, schedules, info: scheduleInfo });
     if (!plan) return;
-    const moved = await actOn(passDowntime, { campaignId: campaign.id, clock, seconds: plan.seconds, resetTown: plan.town !== null });
+    const moved = await actOn(command, { campaignId: campaign.id, clock, seconds: plan.seconds, resetTown: plan.town !== null });
     if (!moved) return;
     townOff(plan.town);
-    if (gm && plan.lines.length > 0) addToCard(plan.lines, plan.title);
+    if (gm && plan.lines.length > 0) addToCard(plan.lines, plan.title, plan.to);
     // Kept: the step's toast carries the band's Undo, as Next turn's does (mc-57, st-1; #1342).
-    show({ text: plan.toast, onUndo: () => void undoNewest('time.downtime', moved.on) });
+    show({ text: plan.toast, onUndo: () => void undoNewest(command.name, moved.on) });
+  }
+
+  /** Advance time, above zero: a normal advance during an expedition; else the plain jump, with the reminders it passed. */
+  function advanceFor(value: number, unit: AdvanceUnit) {
+    setAsking(null);
+    const words = amountWords(value, unit);
+    if (expedition && mode) void withSeason((engine) => advanceBy(engine, { value, unit }), words, 'advanceBy');
+    else void downtime(value * units[unit]!, words, inDowntime ? passDowntime : advanceTimeBy);
+  }
+
+  /**
+   * Advance time, below zero (SB10; #1682): whole moves of the clock go back, newest first, each its own Undo
+   * (rollBack.ts). Answers why none can; else the sheet closes and a toast, with no Undo, says how far it went.
+   */
+  async function rollTimeBack(value: number, unit: AdvanceUnit): Promise<string | null> {
+    // A tap still on its way may be a move of the clock.
+    await whenQueueEmpty(db, campaign.id);
+    if (busy.current) return ROLL_BACK_WORDS.saving;
+    busy.current = true;
+    try {
+      const asked = value * units[unit]!;
+      const moves = await loadClockMoves(db, campaign.id, asked);
+      if (!moves) return ROLL_BACK_WORDS.unread;
+      const plan = rollBackPlan(moves, { value, unit, units });
+      if ('refused' in plan) return plan.refused;
+      setAsking(null);
+      const done = await rollBack({ moves: plan.moves, db, campaignId: campaign.id, userId: user.id, expeditionId, split: groupsInPlay.length > 1, run: ({ input }) => runCommand(registry, db, user, undoChange, input) });
+      const at = done.seconds > 0 ? await loadClockNow(db, campaign.id) : null;
+      if (at !== null) takeStepOff(at);
+      setVersion((v) => v + 1);
+      logChanged();
+      show({ text: rolledBackWords(done, plan.seconds, { unit, units }), error: done.stopped !== null });
+      return null;
+    } finally {
+      busy.current = false;
+    }
   }
 
   // The card's buttons --------------------------------------------------------------------------------------------
@@ -1650,51 +1696,68 @@ export function SceneTime({
 
   const party = marchers.map((m) => ({ id: m.id, campaignId: m.campaignId, ownerUserId: m.ownerUserId }));
 
-  /** An answer for the rest under way (a player's own characters; the GM's flip, Everyone rests, No one rests). */
-  async function answerFor(ids: string[], answer: 'rest' | 'push') {
-    const characters = party.filter((p) => ids.includes(p.id));
-    if (characters.length === 0) return;
-    await act(answerRest, { target: { campaignId: campaign.id, characters }, answer });
+  // The caller, whose player answers a rest for their group (SB11); null: none, or the settings are not read yet.
+  const caller = answeringCaller(settings, marchers);
+  /** Rest or Push on for a whole group, with its Undo: the caller's player's, or the GM's. */
+  async function answerRestFor(flow: RestFlow, answer: GroupAnswer) {
+    const theirs = marchers.find((m) => m.id === callerIn(flow, caller));
+    const ref = theirs && { id: theirs.id, campaignId: campaign.id, ownerType: 'user' as const, ownerUserId: theirs.ownerUserId, approval: 'approved' as const, archived: false };
+    const done = await actOn(answerGroupRest, { target: { campaignId: campaign.id, group: flow.group, caller: ref ?? null, members: flow.members }, answer });
+    if (done) show({ text: restAnswerWords(splitFlows ? groupName(flow.group) : 'The party', answer), onUndo: () => void undoNewest('rest.answerGroup', done.on) });
   }
-
-  /** The Rest button (B5): calls a rest for the group (or, with one open, answers Rest for the player's own). */
-  async function restCalled(group: number) {
-    const flow = flows.find((f) => f.group === group);
-    const own = party.filter((p) => p.ownerUserId === me && (flow?.members.includes(p.id) ?? true));
-    if (!flow || own.length === 0) return refusal.refuse('None of your characters is in this group.');
-    // The answer shows in the rest's own rows (92-T): no toast.
-    if (flow.open) return void (await act(answerRest, { target: { campaignId: campaign.id, characters: own }, answer: 'rest' }));
-    const done = await actOn(callRest, { character: own[0]! });
-    if (done) show({ text: 'You called a rest for the group. Everyone answers Rest or Push on.', onUndo: () => void undoNewest('rest.call', done.on) });
-  }
-
-  /** "Wren called a rest." for a flow called out of turn. */
-  const calledWords = (flow: RestFlow) =>
-    flow.called && !flow.due ? `${flow.called.by ? nameOf(flow.called.by) : 'Someone'} called a rest.` : flow.forced && !flow.due ? 'Rest due (forced march)' : null;
-  /** A flow's rows: each character with their answer and statuses in words. */
-  const restLines = (flow: RestFlow): RestLine[] =>
-    flow.members.map((id) => ({ id, name: nameOf(id), answer: answerOf(restOf(id)), statuses: statusWordsOf(statusBook, id) || undefined }));
-  /** The rest prompt and the GM's panel for the flows this person sees. */
-  const restViews = myFlows.filter((f) => f.open);
-  const restSummary = restWords[0] ?? null;
   /**
-   * The Rest button under a group's marching order (B5, B18): for a player with a character in it, while the mode has a
-   * rest rule. `tile`: the players' turn tile's Rest while due (sl-2; 81-1 R), small, the tent beside its word.
+   * The GM's ⋯ Rest: "One turn" of SB26, for every group in play (SB11: who rests is always everyone). It opens the rest
+   * and asks for the answer; the clock stays. With a rest open for everyone it opens that answer.
+   * #1805 puts its Rest sheet first here: "One turn" then calls this, and "Until morning" is its own.
    */
-  const restButton = (group: number, tile = false) => {
-    const flow = flows.find((f) => f.group === group);
-    if (gm || !flow || !flow.members.some((id) => mineIds.includes(id))) return null;
-    return tile ? (
-      <button type="button" className="button-secondary button-secondary--small players-facts__rest-button" onClick={() => void restCalled(group)}>
-        <UiIcon name="camping-tent" size={20} />
-        <span>Rest</span>
-      </button>
-    ) : (
-      <button type="button" className="button-secondary rest-call" onClick={() => void restCalled(group)}>
-        Rest
-      </button>
-    );
-  };
+  async function openRest() {
+    const closed = flows.filter((f) => !f.open);
+    if (closed.length === 0) return setRestSheet(true);
+    // The database answers Rest for the character a rest is called on, so that answer is taken back: nobody has answered.
+    const made: { type: string; on: ChangeTarget | null }[] = [];
+    for (const flow of closed) {
+      const character = party.find((p) => flow.members.includes(p.id));
+      const called = character && (await actOn(callRest, { character }));
+      if (!called) break;
+      made.unshift({ type: 'rest.call', on: called.on });
+      const waits = await actOn(answerRest, { target: { campaignId: campaign.id, characters: [character] }, answer: 'wait' });
+      if (!waits) break;
+      made.unshift({ type: 'rest.answer', on: waits.on });
+    }
+    const undoInTurn = ([next, ...others]: typeof made): void => {
+      if (next) void undoNewest(next.type, next.on, () => undoInTurn(others));
+    };
+    if (made.length > 0) show({ text: 'You called a rest', onUndo: () => undoInTurn(made) });
+  }
+
+  const openFlows = flows.filter((f) => f.open);
+  // A rest applied or taken back closes its sheet, so the next one does not open it by itself.
+  if (restSheet && openFlows.length === 0) setRestSheet(false);
+  const waitingFlows = flows.filter(restAwaitsAnswer);
+  const restWaitsWords = (flow: RestFlow) => restWaitsForWords(flow, caller, nameOf, splitFlows);
+  /** The rest rule as the pack writes it, its marks and its page; without a note, the app's plain line. */
+  const restRule: RestRuleText | null =
+    mode?.rest && restWords[0]
+      ? {
+          text: restWords[0],
+          home: setting?.rulesSetsByPack?.findLast((set) => readExploration([set.rules]).modes.some((m) => m.id === mode.id))?.packId ?? null,
+          links: settingLinks,
+          source: mode.rest.source ?? null,
+          plain: !mode.rest.note,
+        }
+      : null;
+  const restAnswerParts = { rule: restRule, waitsFor: restWaitsWords, split: splitFlows, step: mode ? advanceLabel(mode, units) : 'Next turn' };
+  /** The rest on the players' Scene: what it asks of this player (97-P19, 97-P20). */
+  const playersRest: PlayersRestView | null = gm
+    ? null
+    : {
+        asks: settings === null ? [] : restAsksOf(flows, caller, mineIds),
+        rule: restRule,
+        answer: (answer) => {
+          const flow = waitingFlows.find((f) => callerIn(f, caller) !== null);
+          if (flow) void answerRestFor(flow, answer);
+        },
+      };
   // The time band's light (B18): the player's own lit light and its time left; "◑ No light" when their group (the
   // GM: any group) has none lit in a dark mode (05: the "in darkness" symbol; the screen never dims).
   // The scene reading at now (CS3): the lit lights with their steps left, the minute of day, the campaign's day.
@@ -1872,8 +1935,7 @@ export function SceneTime({
     const town = townOff(plan.town);
     const reset = town.length ? `, ${town[0]!.name}` : '';
     // The step put nothing on the card, so its Undo takes nothing off it.
-    setLastFresh([]);
-    lastFreshNow.current = [];
+    keepSteps([...stepsNow.current, { at: plan.to, lines: [] }]);
     setEndedLines((e) => (e ? { ...e, lines: [] } : e));
     show({ text: `${plan.words}${reset}`, onUndo: () => void undoClock((run) => undoClockMove({ db, campaignId: campaign.id, userId: user.id, expeditionId: expedition?.id ?? null, split: groupsInPlay.length > 1, run })) });
   }
@@ -2035,9 +2097,8 @@ export function SceneTime({
     // So are the encounter checks dismissed on it: an Undo of one now rebuilds no line (SB-2).
     setDismissedHere({});
     // Those lines are gone, so an Undo after this takes nothing off the card (the GM's lines stay).
-    setEndedLines({ id: expedition.id, lines: lastFreshNow.current });
-    setLastFresh([]);
-    lastFreshNow.current = [];
+    setEndedLines({ id: expedition.id, lines: stepsNow.current.at(-1)?.lines ?? [] });
+    keepSteps(stepsNow.current.map((step) => ({ ...step, lines: [] })));
     setEndedQuiet(true);
     setHit(null);
     setNotes('');
@@ -2330,7 +2391,7 @@ export function SceneTime({
     if (id === 'weather') setWeatherOpen(true);
     else if (id === 'light') setLightAbout(true);
     else if (id === 'rest') setRestAbout(true);
-    // The part of the day opens Advance by… (the lead, 2026-11-15; its words in sceneTop.ts, PART_FACT_TAP).
+    // The part of the day opens Advance time (the lead, 2026-11-15; its words in sceneTop.ts, PART_FACT_TAP).
     // A player's opens its words to read (S15: players don't move the clock).
     else if (id === 'part') setAsking(gm ? 'by' : 'part');
     else setAsking('check');
@@ -2362,12 +2423,12 @@ export function SceneTime({
       ? // No toast: the Move on tile offers Resume (92-7); the Undo is in the log.
         { id: 'session', icon: 'power-button', words: 'End session', onTap: () => void actOn(endSession, { campaignId: campaign.id, session }) }
       : { id: 'session', icon: 'campfire', words: sessionNow === 'none' ? 'Start session' : 'Resume session', onTap: () => !bandHeld && void beginSession() },
-    // The Rest pop-up, where the mode has a rest rule, with the waiting tag while the move's read is out (DC4).
-    !!expedition && !!bandRest && { id: 'rest', icon: 'night-sleep', words: 'Rest', onTap: () => setRestAbout(true), waiting: restWaiting },
+    // Rest: on an expedition only, where the mode has a rest rule (SB11, #1684), waiting while the move's read is out (DC4).
+    !!expedition && !!bandRest && { id: 'rest', icon: 'night-sleep', words: 'Rest', onTap: () => void openRest(), waiting: restWaiting },
     sessionNow === 'running' && !!campRule && { id: 'camp', icon: 'camping-tent', words: 'Camp', onTap: () => !bandHeld && campTap() },
     // The GM's exception (lu-28, LU6).
     { id: 'xp', icon: 'crown', words: 'Grant XP', onTap: () => setAsking('giveXp') },
-    // Forward by an amount, or a chosen time as a correction (B12); the time diagram's tap opens the same.
+    // Forward by an amount, or back by whole moves of the clock (#1682); the time diagram's tap opens the same.
     { id: 'advance', icon: 'hourglass', words: 'Advance time', onTap: () => setAsking('by') },
     // Timers (SB19).
     !!page?.split && { id: 'split', icon: 'marching', words: 'Split party', onTap: page.split },
@@ -2623,12 +2684,12 @@ export function SceneTime({
         };
       })
     : [];
-  // A rest everyone has answered waits for no one (#1505): its item leaves; an open sheet stays (restSheetFlow).
+  // A rest that has its answer waits for no one (#1505): its item leaves; an open sheet stays.
   const restItems: WaitingSourceItem[] = waitingOn
-    ? restViews.filter(restAwaitsAnswers).map((flow): WaitingSourceItem => {
+    ? waitingFlows.map((flow): WaitingSourceItem => {
         const id = `rest:${flow.group}`;
         const title = `${splitFlows ? `${groupName(flow.group)}: ` : ''}Rest is due`;
-        const words = `${restDay ? 'A rest day. ' : ''}${flow.answered} of ${flow.members.length} answered.`;
+        const words = restWaitsWords(flow);
         return {
           id,
           kind: 'rest',
@@ -2636,19 +2697,19 @@ export function SceneTime({
           words,
           // ic-4 (2026-11-14): "Answer…" with the scroll and quill (it was night-sleep), its words unchanged.
           actions: [{ id: 'answer', label: 'Answer', icon: 'scroll-quill' }],
-          onAction: () => setRestSheet(flow.group),
+          onAction: () => setRestSheet(true),
           card: (
             <section className="waiting-rest" aria-label={title}>
               <h3 className="waiting-rest__title">{title}</h3>
               <p className="waiting-rest__words">{words}</p>
-              {calledWords(flow) && <p className="waiting-rest__words">{calledWords(flow)}</p>}
-              <StackedButton icon="scroll-quill" label="Answer" aria-label={`Answer, ${title}`} variant={accentOn(id) ? 'primary' : 'secondary'} onClick={() => setRestSheet(flow.group)} />
+              <StackedButton icon="scroll-quill" label="Answer" aria-label={`Answer, ${title}`} variant={accentOn(id) ? 'primary' : 'secondary'} onClick={() => setRestSheet(true)} />
             </section>
           ),
         };
       })
     : [];
-  const restSheetFlow = waitingOn && restSheet !== null ? (restViews.find((f) => f.group === restSheet) ?? null) : null;
+  // A split party's notices are those of the group on the page (SB2).
+  const restNoticesAll = gm && !compact ? restNotices(flows, rests) : [];
   // The hit: today's hit panel, whole, as the first encounter item (it is what the check just brought). One encounter,
   // one card (sf-4; page 44, F5 a): a hit that queued an encounter has that encounter's card alone, which carries
   // "Reveal…" and "Message…"; the hit's own item (and, where no panel shows, its card) stands only for a hit that queues
@@ -2996,16 +3057,12 @@ export function SceneTime({
   // The players' page (la-7; LA6; 79-12; the driver's ruling on #902): its left column takes the facts as tiles, and
   // says so (`claim`), so no row of them shows here. They are given whatever the party does (#1683's hand-off); with no page to
   // take them (its groups can't be read) the row stands here.
-  // Rest on the turn tile (sl-2; 81-1 R): only while the rules say the player's group must rest (the Rest fact due);
-  // the page draws `restButton(group, true)` there, never under the marching order.
-  const restDue = !gm && myFlows.length > 0 && bandRest?.state === 'due';
   const pageFacts = !gm && tableView
     ? {
         time: sessionNow === 'none' || !expedition || !mode ? null : { label: mode.name, figure: stepFigure(stepOfLine(title, mode.name), mode.name) },
         facts: bandFacts,
         onOpen: openFact,
         claim: setFactsInPage,
-        restDue,
         slotAccent,
       }
     : null;
@@ -3017,7 +3074,7 @@ export function SceneTime({
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
       {weatherOpen && <WeatherSheet db={db} user={user} view={weather.view} over={[bandDate.words, bandDate.season].filter(Boolean).join(', ')} onChanged={weather.reload} onClose={() => setWeatherOpen(false)} />}
       {/* A player's tap on Light, Rest or the Encounter check (P10; page 18, PL8): the state, then the rule where the
-          player's copy of the setting has its words. The Rest prompt's ⓘ opens the same Rest pop-up. */}
+          player's copy of the setting has its words. */}
       {lightAbout && (
         <LightFactSheet
           lines={lightSheetLines(lightGroups, stepWord)}
@@ -3034,7 +3091,7 @@ export function SceneTime({
         />
       )}
       {restAbout && bandRest && (
-        <FactSheet title="Rest" lines={restSheetLines(bandRest, mode?.rest ? restEveryWords(mode.rest) : null)} rule={settingRule(restWords.filter((w) => w !== REST_ANSWER_WORDS), mode?.rest?.source)} onClose={() => setRestAbout(false)} />
+        <FactSheet title="Rest" lines={restSheetLines(bandRest, mode?.rest ? restEveryWords(mode.rest) : null)} rule={settingRule(restWords, mode?.rest?.source)} onClose={() => setRestAbout(false)} />
       )}
       {asking === 'check' && bandCheck && <FactSheet title={bandCheck.label} lines={playersNone ? noneSheetLines(playersNone.placeName) : checkSheetLines(bandCheck)} rule={playersCheckRule} onClose={() => setAsking(null)} />}
     </BookFaces>
@@ -3062,22 +3119,10 @@ export function SceneTime({
           {!gm && (
             <>
               {/* B18: the prompt slot, between the time band and the marching order (space reserved), newest on top
-                  (SC-g6-4): the rest prompt, the screen's other prompts (a request, a message, No light), the weather;
+                  (SC-g6-4): the screen's prompts (a request, a message, No light), the weather;
                   what is there when the screen opens keeps that order. The calls to adventure come last, always (p7-9); a
                   find card takes their one place, one of the two at a time (K18d, p45-23). */}
               <PromptSlot after={<CallsInPromptSlot calls={playerCalls.calls} onGotIt={playerCalls.gotIt} find={findCard} />} onAccent={setSlotAccent}>
-                {restViews.map((flow) => (
-                  <RestPrompt
-                    key={`rest-${flow.group}`}
-                    promptId={`rest-${flow.group}-${flow.from}-${flow.called?.at ?? 'due'}`}
-                    lines={restLines(flow).filter((l) => mineIds.includes(l.id))}
-                    day={restDay}
-                    summary={restSummary}
-                    called={calledWords(flow)}
-                    onAnswer={(id, answer) => void answerFor([id], answer)}
-                    onRule={() => setRestAbout(true)}
-                  />
-                ))}
                 {tableView?.prompts}
                 {/* sf-7b (EN5): a revealed encounter result, under the top; the slot's own order puts a new one on top. */}
                 {revealed.cards.map((reveal) => (
@@ -3095,7 +3140,9 @@ export function SceneTime({
                   onFold={weatherFold.fold}
                 />
               </PromptSlot>
-              <PlayersSceneFactsContext.Provider value={pageFacts}>{tableView?.body(restButton, darkGroup)}</PlayersSceneFactsContext.Provider>
+              <PlayersSceneFactsContext.Provider value={pageFacts}>
+                <PlayersRestContext.Provider value={playersRest}>{tableView?.body(darkGroup)}</PlayersRestContext.Provider>
+              </PlayersSceneFactsContext.Provider>
             </>
           )}
 
@@ -3108,7 +3155,7 @@ export function SceneTime({
           {gm && (expedition ? !waitingOn && cardItemsShown.length > 0 : !waitingOn || cardItemsShown.length === 0) && (
             <ReminderCard
               // "nothing due" only when the last advance brought nothing; a card emptied by the GM just collapses.
-              title={card.length === 0 && (lastFresh.length > 0 || endedQuiet) ? null : cardTitle}
+              title={card.length === 0 && ((steps.at(-1)?.lines.length ?? 0) > 0 || endedQuiet) ? null : cardTitle}
               // Once today's weather is in (from anyone's device), its line leaves the card (A8).
               card={cardItemsShown}
               stepSeconds={perStep}
@@ -3120,38 +3167,18 @@ export function SceneTime({
             />
           )}
           {waitingOn && <WaitingSource sourceKey="strip" items={[...restItems, ...lightItems, ...lineItems]} />}
-          {restSheetFlow && (
-            <Dialog label={`${splitFlows ? `${groupName(restSheetFlow.group)}: ` : ''}Rest is due`} onClose={() => setRestSheet(null)}>
-              <RestPanel
-                flow={restSheetFlow}
-                lines={restLines(restSheetFlow)}
-                group={splitFlows ? groupName(restSheetFlow.group) : null}
-                day={restDay}
-                called={calledWords(restSheetFlow)}
-                onFlip={(line) => void answerFor([line.id], flipped(line.answer))}
-                onAll={(answer) => void answerFor(restSheetFlow.members, answer)}
-                onRule={() => setRestAbout(true)}
-              />
+          <GmNoticeSource
+            source="rest"
+            notices={restNoticesAll
+              .filter((n) => (page?.group == null || n.group === page.group) && !restNoticesClosed.includes(n.id))
+              .map((n) => ({ ...n, onClose: () => setRestNoticesClosed((ids) => [...ids.filter((id) => restNoticesAll.some((now) => now.id === id)), n.id]) }))}
+          />
+          {gm && restSheet && openFlows.length > 0 && (
+            <Dialog label="Rest is due" firstRow={<GmRestFirstLine flow={openFlows[0]!} {...restAnswerParts} />} onClose={() => setRestSheet(false)}>
+              <GmRestAnswers inSheet flows={openFlows} {...restAnswerParts} onAnswer={(flow, answer) => void answerRestFor(flow, answer)} />
             </Dialog>
           )}
-          {gm &&
-            !waitingOn &&
-            !restMinimised &&
-            restViews.map((flow) => (
-              <RestPanel
-                key={flow.group}
-                flow={flow}
-                lines={restLines(flow)}
-                group={splitFlows ? groupName(flow.group) : null}
-                day={restDay}
-                called={calledWords(flow)}
-                onFlip={(line) => void answerFor([line.id], flipped(line.answer))}
-                onAll={(answer) => void answerFor(flow.members, answer)}
-                onMinimise={() => setRestMinimised(true)}
-                onRule={() => setRestAbout(true)}
-              />
-            ))}
-          {restAbout && (gm || !bandRest) && <RestRule head={bandRest ? `${bandRest.value}.${bandRest.sub && bandRest.sub !== restWords[0] ? ` ${bandRest.sub}` : ''}` : null} words={restWords} onClose={() => setRestAbout(false)} />}
+          {gm && !waitingOn && waitingFlows.length > 0 && <GmRestAnswers flows={waitingFlows} {...restAnswerParts} onAnswer={(flow, answer) => void answerRestFor(flow, answer)} />}
           {lightAbout && gm && (
             <Dialog label="Light" onClose={() => setLightAbout(false)}>
               <p className="time-strip__notes">
@@ -3287,28 +3314,13 @@ export function SceneTime({
               <p className="time-strip__notes">{`${bandPart.value}. ${bandPart.sub ?? ''}`.trim()}</p>
             </Dialog>
           )}
-          {/* Advance by… moves the clock: the GM's alone (S15). */}
+          {/* Advance time (#1682) moves the clock and carries out no plan: the GM's alone (S15). */}
           {asking === 'by' && gm && clock && (
-            <AdvanceByDialog
-              units={units}
-              now={now}
-              forward={!!(expedition && mode)}
+            <AdvanceTimeSheet
+              units={durationChoices(units).filter((u): u is typeof u & { value: AdvanceUnit } => u.counted)}
+              onForward={advanceFor}
+              onBack={rollTimeBack}
               onClose={() => setAsking(null)}
-              onConfirm={(value, unit) => {
-                setAsking(null);
-                void withSeason((engine) => advanceBy(engine, { value, unit }), `${value} ${unit}${value === 1 ? '' : 's'}`, 'advanceBy');
-              }}
-              onSetTime={async (to) => {
-                setAsking(null);
-                // A correction (05, Set time…, folded into Advance by… at the M5 gate, B12): nothing in the procedure
-                // runs; timers and lights move with the clock, and what runs out ends quietly with one line (the database
-                // burns the lights out in the same request, so the log line says it too), and so are status timers.
-                const correction = correctTime({ now, lights: lights ?? [], effects: [], statuses: engineStatuses(liveStatuses, statusSecrets, now, nameOf) }, to);
-                const moved = await actOn(setTime, { campaignId: campaign.id, clock, to });
-                const ranOut = correction ? ranOutLine(correction) : null;
-                // The band shows the time (92-7): a toast only when something ran out with it, out of sight (92-9).
-                if (moved && ranOut) show({ text: `Set the time to ${clockWords(to, units)}, ${ranOut}`, onUndo: () => void undoNewest('time.set', moved.on) });
-              }}
             />
           )}
           {asking === 'day' && clock && (
@@ -3421,122 +3433,6 @@ function NumberField({ label, value, onChange }: { label: string; value: string;
       <span className="label">{label}</span>
       <input className="field__input" inputMode="numeric" pattern="[0-9]*" value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
-  );
-}
-
-/**
- * Advance by… (05; Set time… folded in at the M5 gate, B12): one sheet. **Forward by** an amount runs the procedure
- * for each step that passes (a normal advance, during an expedition); **To a time** is the logged correction, for
- * genuine mistakes (ruled 2026-10-29): timers and lights move with the clock; moving back, burnt-out lights and ended
- * statuses stay gone, and Undo reverses a move exactly. Outside an expedition only To a time is offered.
- */
-function AdvanceByDialog({
-  units,
-  now,
-  forward,
-  onClose,
-  onConfirm,
-  onSetTime,
-}: {
-  units: TimeUnits;
-  now: number;
-  /** Forward by an amount is offered (an expedition is under way). */
-  forward: boolean;
-  onClose: () => void;
-  onConfirm: (value: number, unit: string) => void;
-  onSetTime: (to: number) => void;
-}) {
-  const [how, setHow] = useState<'forward' | 'to'>(forward ? 'forward' : 'to');
-  return (
-    <Dialog label="Advance by…" onClose={onClose}>
-      {forward && (
-        <ButtonRow
-          label="How"
-          options={[
-            { value: 'forward', label: 'Forward by' },
-            { value: 'to', label: 'To a time' },
-          ]}
-          value={how}
-          onChange={setHow}
-        />
-      )}
-      {how === 'forward' ? <ForwardBy units={units} onConfirm={onConfirm} /> : <ToATime units={units} now={now} onConfirm={onSetTime} />}
-    </Dialog>
-  );
-}
-
-/** Forward by an amount and a unit ("40 minutes"): the procedure runs for each step that passes. */
-function ForwardBy({ units, onConfirm }: { units: TimeUnits; onConfirm: (value: number, unit: string) => void }) {
-  const [amount, setAmount] = useState('');
-  const [unit, setUnit] = useState('minute');
-  const [problem, setProblem] = useState<string | null>(null);
-  const choices = ['minute', 'turn', 'hour', 'day'].filter((u) => units[u] !== undefined);
-  return (
-    <>
-      <NumberField label="How much" value={amount} onChange={setAmount} />
-      <ButtonRow label="Unit" options={choices.map((u) => ({ value: u, label: `${u}s` }))} value={unit} onChange={setUnit} />
-      {problem && (
-        <p className="form-error" role="alert">
-          {problem}
-        </p>
-      )}
-      <ActionBar>
-        <button
-          type="button"
-          className="button-primary"
-          onClick={() => {
-            const value = wholeOf(amount);
-            if (!value) return setProblem('Type a whole number above 0, like 40.');
-            onConfirm(value, unitName(unit, units));
-          }}
-        >
-          {wholeOf(amount) ? `Advance ${wholeOf(amount)} ${unit}${wholeOf(amount) === 1 ? '' : 's'}` : 'Advance'}
-        </button>
-      </ActionBar>
-    </>
-  );
-}
-
-/** To a time: a correction (the old Set time…): the day, hour and minute; nothing in the procedure runs. */
-function ToATime({ units, now, onConfirm }: { units: TimeUnits; now: number; onConfirm: (to: number) => void }) {
-  const day = units.day!;
-  const hour = units.hour!;
-  const [days, setDays] = useState(String(Math.floor(now / day) + 1));
-  const [hours, setHours] = useState(String(Math.floor((now % day) / hour)));
-  const [minutes, setMinutes] = useState(String(Math.floor((now % hour) / 60)));
-  const [problem, setProblem] = useState<string | null>(null);
-  const d = wholeOf(days);
-  const h = wholeOf(hours);
-  const m = wholeOf(minutes);
-  // The time typed so far, when it reads (for the backwards line); null while it doesn't.
-  const typed = d && d >= 1 && h !== null && h * 3600 < day && m !== null && m * 60 < hour ? (d - 1) * day + h * hour + m * 60 : null;
-  return (
-    <>
-      <p className="time-strip__notes">A correction, for mistakes: nothing in the procedure runs. Timers and lights move with the clock.</p>
-      <NumberField label="Day" value={days} onChange={setDays} />
-      <NumberField label="Hour" value={hours} onChange={setHours} />
-      <NumberField label="Minute" value={minutes} onChange={setMinutes} />
-      {typed !== null && typed < now && <p className="time-strip__notes">Burnt-out lights and ended statuses stay gone. Use Undo to reverse a move exactly.</p>}
-      {problem && (
-        <p className="form-error" role="alert">
-          {problem}
-        </p>
-      )}
-      <ActionBar>
-        <button
-          type="button"
-          className="button-primary"
-          onClick={() => {
-            if (!d || d < 1) return setProblem('The day starts at 1.');
-            if (h === null || h * 3600 >= day) return setProblem(`The hour is a whole number from 0 to ${Math.floor(day / 3600) - 1}.`);
-            if (m === null || m * 60 >= hour) return setProblem(`The minute is a whole number from 0 to ${Math.floor(hour / 60) - 1}.`);
-            onConfirm((d - 1) * day + h * hour + m * 60);
-          }}
-        >
-          Set the time
-        </button>
-      </ActionBar>
-    </>
   );
 }
 

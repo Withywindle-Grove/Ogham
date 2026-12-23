@@ -147,25 +147,22 @@ for (const width of [1180, 375] as const) {
   });
 }
 
-// Purpose (sl-2; page 81, 81-1 R): while the rest is due, the time tile under the card reads "Rest due now" after the
-// warning sign, with the Rest button on its last line, nothing past the tile's edge.
+// Purpose (#1684; 97-P19): while the rest is due, the time tile under the card says so in words only; the buttons are on
+// the Rest due tile above, once.
 for (const width of [1180, 375] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`Rest on the players' time tile (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
-      test('while the rest is due', async ({ page }) => {
+      test('while the rest is due, words and no button', async ({ page }) => {
         await page.goto('/layout.html?as=player&restDue=1');
         await page.getByRole('button', { name: /The Weary Causeway/ }).click();
         await openTab(page, 'Scene');
         const tile = page.locator('.players-facts__time');
-        await expect(tile).toContainText('Rest due now');
-        const rest = tile.getByRole('button', { name: 'Rest', exact: true });
-        await expect(rest.locator('svg')).toBeVisible();
-        const [restBox, tileBox] = [(await rest.boundingBox())!, (await tile.boundingBox())!];
-        expect(restBox.height).toBeGreaterThanOrEqual(44);
-        expect(restBox.x + restBox.width).toBeLessThanOrEqual(tileBox.x + tileBox.width + 0.5);
-        // Rest is on the time tile only: none by the marching order.
-        await expect(area(page, 'marching').getByRole('button', { name: 'Rest', exact: true })).toHaveCount(0);
+        await expect(tile).toContainText('Rest due, 1 turn in 3.');
+        await expect(tile.getByRole('button', { name: 'Rest', exact: true })).toHaveCount(0);
+        // One Rest button on the page: the tile's.
+        await expect(page.getByRole('button', { name: 'Rest', exact: true })).toHaveCount(1);
+        await expect(page.getByRole('region', { name: 'Rest due' }).getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
         await shot(page, `rest-due-${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

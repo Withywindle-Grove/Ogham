@@ -220,9 +220,9 @@ describe("the town's and downtime's top (S5)", () => {
     expect(TOWN_STEP_LABEL).toBe('Advance time');
   });
 
-  // Purpose: the part of the day says now and next, and its tap is said as Advance by; the date line's words end in a stop.
+  // Purpose: the part of the day says now and next, and its tap is said as Advance time; the date line's words end in a stop.
   it('says the part of the day and the next', () => {
-    expect(partOfDayFact('morning', 'afternoon')).toMatchObject({ id: 'part', label: 'Part of the day', value: 'Morning', sub: 'Afternoon comes next.', state: 'quiet', tap: 'Advance by' });
+    expect(partOfDayFact('morning', 'afternoon')).toMatchObject({ id: 'part', label: 'Part of the day', value: 'Morning', sub: 'Afternoon comes next.', state: 'quiet', tap: 'Advance time' });
     expect(partOfDayFact('night', 'morning')).toMatchObject({ value: 'Night', sub: 'Morning comes next.' });
     expect(partOfDayWords('afternoon')).toBe('Afternoon.');
   });

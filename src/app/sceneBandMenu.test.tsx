@@ -2,7 +2,7 @@
 // The GM's ⋯ menu during an expedition (gpp-12, Francis's sitting C answer, 19 Dec 2026; #1416; SB2 of
 // docs/specs/scene-build.md, #1670), clicked through against the stand-in database. Invented setting rules and places
 // only. What it checks, in plain words:
-//   * Rest opens the Rest pop-up the GM's Rest fact opened, with the rule's words;
+//   * Rest opens a rest for the party at once; tapped again, it opens its answer, with the rule's words (#1684);
 //   * after Next turn, while the rest the move brings waits for the Scene's read, the waiting tag stands on Rest's row;
 //     when the read lands it goes;
 //   * there is no Procedure row; a procedure step the pack keeps in its hidden part never reaches a player's device.
@@ -129,13 +129,18 @@ function holdRpc(rpc: string): () => void {
 }
 
 describe("the GM's ⋯ menu during an expedition (gpp-12)", () => {
-  // Purpose: the ⋯'s Rest opens the Rest pop-up the GM's Rest fact opened, with the rule's words.
-  it('Rest opens the Rest pop-up with the rule', async () => {
+  // Purpose (SB11, #1684): the ⋯'s Rest opens a rest for the party at once; tapped again, it opens the sheet to answer
+  // it, with the rule's words.
+  it('Rest opens a rest, and then its answer with the rule', async () => {
     const t = await table();
     const user = gmScene(t);
     await screen.findByRole('heading', { name: /^Creeping, turn 1/ });
     await user.click((await openMenu(user)).getByRole('button', { name: /^Rest/ }));
-    const rest = within(await screen.findByRole('dialog', { name: 'Rest' }));
+    expect(await screen.findByText('You called a rest')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await screen.findByRole('region', { name: 'Rest due' });
+    await user.click((await openMenu(user)).getByRole('button', { name: /^Rest/ }));
+    const rest = within(await screen.findByRole('dialog', { name: 'Rest is due' }));
     expect(rest.getByText(/Sit a turn in every three, or grow weary\./)).toBeTruthy();
   });
 

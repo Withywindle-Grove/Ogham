@@ -132,7 +132,7 @@ export interface Fact {
   warn: boolean;
   /** The die named in the small line ("d6"), drawn as its glyph (ds-3). */
   die: string | null;
-  /** What the tap does, said after the fact in its accessible name ("Advance by…"); absent where it opens the fact's own rule. */
+  /** What the tap does, said after the fact in its accessible name ("Advance time"); absent where it opens the fact's own rule. */
   tap?: string;
   /** The weather's state as an icon (DT2: a weather tag's `icon`, weatherIconOf); absent: the built cloud. */
   icon?: WeatherIcon;
@@ -485,8 +485,8 @@ export const TOWN_STEP_LABEL = 'Advance time';
 /** The ⋯ menu's row and the sheet it opens, in town and in downtime (scene-build SB2; #1670; the band's "Depart" before). */
 export const DEPART_LABEL = 'Start expedition';
 
-/** What a tap on the part of the day does (the lead, 2026-11-15): it opens Advance by…. */
-export const PART_FACT_TAP = 'Advance by';
+/** What a tap on the part of the day does (the lead, 2026-11-15): it opens Advance time. */
+export const PART_FACT_TAP = 'Advance time';
 
 type Part = 'morning' | 'afternoon' | 'night';
 const PART_WORDS: Record<Part, string> = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' };
@@ -496,9 +496,9 @@ export function partOfDayWords(part: Part): string {
   return `${PART_WORDS[part]}.`;
 }
 
-/** The part of the day fact (T4): "Morning", with "Afternoon comes next." under it; the tap opens Advance by…. */
+/** The part of the day fact (T4): "Morning", with "Afternoon comes next." under it; the tap opens Advance time. */
 export function partOfDayFact(part: Part, next: Part, options: { advance?: boolean } = {}): Fact {
-  // The GM's tile opens Advance by… and says so; a player's opens its own words to read (S15: players don't move the clock).
+  // The GM's tile opens Advance time and says so; a player's opens its own words to read (S15: players don't move the clock).
   const advance = options.advance ?? true;
   return fact({ id: 'part', label: 'Part of the day', value: PART_WORDS[part], sub: `${PART_WORDS[next]} comes next.`, ...(advance ? { tap: PART_FACT_TAP } : {}) });
 }

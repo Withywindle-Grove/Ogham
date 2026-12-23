@@ -7,7 +7,7 @@
 //   2. A step over the night check stops: a line on the card, nothing sent; the same tap again goes on, and a check
 //      already answered on another device doesn't stop it.
 //   3. "Which season?" saves the start first, then steps. Next day's Undo in the Log takes back the clock, and the start
-//      keeps a log line of its own; the toast of Advance by takes back both with one Undo, the clock first.
+//      keeps a log line of its own; the toast of Advance time takes back both with one Undo, the clock first.
 //   4. A split party's new day starts each group's travel day, and puts each group's lines on the card.
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -157,7 +157,7 @@ describe('the map of a step: "Which season?"', () => {
   });
 
   // Purpose 3 (one Undo for both, where the toast stays).
-  it('Advance by into the season: one Undo takes back the clock, then the start', async () => {
+  it('Advance time into the season: one Undo takes back the clock, then the start', async () => {
     const t = stepTable(world);
     fenRules(world, t);
     await underWay(world, t, 'wade');

@@ -341,7 +341,7 @@ export function FactTile({ fact, onOpen, shift = 0, waiting = false }: { fact: F
       className={`scene-fact scene-fact--${fact.state} scene-fact--${fact.id}`}
       style={shift ? ({ '--fact-shift': shift } as CSSProperties) : undefined}
       // The whole value and small line, always (tv-1), and what the tap does where it opens something other than the
-      // fact's own rule (the part of the day: Advance by…).
+      // fact's own rule (the part of the day: Advance time).
       aria-label={factName(fact)}
       onClick={onOpen}
     >

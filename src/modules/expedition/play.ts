@@ -1,7 +1,7 @@
 // The clock, sessions and expeditions as the campaign keeps them (M5 step 5; docs/04 "Session", "Expedition",
 // "Campaign clock"; docs/05 "Expeditions, time and light"; ruled 2026-10-29: D18–D23, D32, E36, afternoon ruling 1).
 // One seconds counter per campaign moves only when the GM moves it: the mode's main advance (+N on a long press),
-// Advance by… (not a correction), Downtime's +1 day, +1 week or a later day, and Set time… (a correction). A
+// Advance time, Downtime's +1 day, +1 week or a later day; it goes back by Undo alone (roll back, rollBack.ts). A
 // session marks play, never the clock. An expedition keeps where the clock was when it started and who went, and
 // its end keeps how long it took; a full rest gives back the ability uses that come back on a rest or a day.
 // Each command is an intent with a request id, and names the copy it was made from, so two devices can't
@@ -693,13 +693,17 @@ export interface TravelDayStart {
 /** What a step into a new day takes with it, whichever command makes it. */
 export type StepExtras = { camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
 type Advance = StepExtras & { campaignId: string; clock: Clock; seconds: number; rest?: Json | null };
-/** `plans` (M10 of the Scene build, #1790): what the turn does with each group's plan on a dungeon map, in the clock's own call: all of it or none. */
-type Turn = Advance & { plans?: readonly TurnPart[] };
+/** `plans` (M10 of the Scene build, #1790): what the turn does with each group's plan on a dungeon map, in the clock's own call: all of it or none.
+ *  Still being read when the command is made, as `days` are (#1792): a read that failed refuses the turn. */
+type Turn = Advance & { plans?: readonly TurnPart[] | Promise<CommandResult<readonly TurnPart[]>> };
 const advance = async (db: Db, input: Turn, meta?: RunMeta) => {
   // Read before the send on Next day (Command.ready below): here at once.
   const days = await input.days;
+  const read = await input.plans;
+  if (read && 'ok' in read && !read.ok) return read;
+  const plans = read && 'ok' in read ? read.value : read;
   const step = { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) };
-  const moved = await rpcRow(input.plans?.length ? db.rpc('take_turn', { ...step, plans: turnPartsSent(input.plans) }) : db.rpc('advance_clock', step), toClock);
+  const moved = await rpcRow(plans?.length ? db.rpc('take_turn', { ...step, plans: turnPartsSent(plans) }) : db.rpc('advance_clock', step), toClock);
   return afterMove(db, input, moved, meta);
 };
 /** The parts of a step that follow the clock's own call, in its request: tonight's camps, then the town switches' reset. */
@@ -744,7 +748,7 @@ export const advanceTime = defineCommand({
     const payload: AdvanceChange = { to: input.clock.seconds + input.seconds };
     return { campaignId: input.campaignId, kind: 'time.advance', values: [clockKey(input.campaignId)], payload };
   },
-  ready: (input: Turn) => readyDays(input),
+  ready: (input: Turn) => (input.plans instanceof Promise ? Promise.all([input.days, input.plans]) : readyDays(input)),
   wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input, meta) => advance(db, input, meta),
 });
@@ -756,6 +760,8 @@ export const advanceTime = defineCommand({
 export const nextPartOfDay = defineCommand({
   name: 'time.partOfDay',
   describe: partOfDaySentence,
+  // As advanceTime's (#1682, audit row 86): Undo puts back a light it burnt out and takes back a status it made.
+  undo: ['making', 'deletion'],
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
@@ -792,7 +798,7 @@ export const endDowntime = defineCommand({
   },
 });
 
-/** Advance by… (an amount and a unit): a normal advance, never a correction. */
+/** Advance time (an amount and a unit): a normal advance. */
 export const advanceTimeBy = defineCommand({
   name: 'time.advanceBy',
   describe: advanceSentence,
@@ -816,7 +822,7 @@ export const passDowntime = defineCommand({
   run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
-/** Set time… (genuine corrections only): the clock jumps, and nothing in the procedure runs. */
+/** Set time…: the clock jumps, and nothing in the procedure runs. No screen sends it since #1682; the log still words and undoes the ones made before. */
 export const setTime = defineCommand({
   name: 'time.set',
   describe: setTimeSentence,
@@ -857,9 +863,9 @@ export function startSeconds(start: StartTime, units: TimeUnits): number | null 
 
 /**
  * The clock has moved (ruled 2026-11-01, B13 option A): past Day 1, or an expedition has been started (and not
- * undone), or a move of the clock (an advance, Advance by…, Downtime, To a time) stands in the log, not undone.
+ * undone), or a move of the clock (an advance, Advance time, Downtime) stands in the log, not undone.
  * Setting the start time isn't a move. Until it has moved, the start time puts the clock at that time; after, the
- * start time only shows, and the time changes with Advance by… → To a time. Null if it couldn't be read.
+ * start time only shows, and the time changes with Advance time. Null if it couldn't be read.
  */
 export async function clockHasMoved(db: Db, campaignId: string, seconds: number, units: TimeUnits): Promise<boolean | null> {
   if (seconds >= units.day!) return true;
@@ -886,7 +892,7 @@ export async function loadStartClock(db: Db, campaignId: string, units: TimeUnit
   return moved === null ? null : { clock, moved };
 }
 
-export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by → To a time.";
+export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change it with Advance time.";
 
 /**
  * Start time (B13, ruled 2026-11-01): saves the first day's start time into the campaign's settings and, while the

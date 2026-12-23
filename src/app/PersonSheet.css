@@ -15,9 +15,28 @@
   font-weight: var(--weight-bold);
 }
 
-/* "Carries" over her rows, the small-capitals label; the sheet's own gap above it. */
+/* What stands under the pack's box (97-G29); with nothing in it, no room. */
+.person-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.person-sheet:empty {
+  display: none;
+}
+
+/* "Carries" over her rows, the small-capitals label. */
 .person-sheet__label {
-  margin-block-end: calc(-1 * var(--space-2));
+  margin: 0;
+}
+
+/* The book's note under what a thing does. */
+.person-sheet__note {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-14);
 }
 
 /* The quiet line among her rows for things not in the packs (page 50, 50-4 C). */

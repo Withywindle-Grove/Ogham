@@ -53,7 +53,7 @@ import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
-import { callerOf, circleInitials } from './partyCircles.ts';
+import { callerOf, callersOf, circleInitials } from './partyCircles.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -215,7 +215,7 @@ async function loadPlaces(db: Db, user: CurrentUser, campaignId: string, members
   // The GM's turn tile (DT1, DT6): read only in a mode whose turn has a distance.
   const turnMode = expedition && setting ? modeById(readExploration(setting.rulesSets).modes, expedition.mode) : null;
   const turnTravellers =
-    gm && turnMode?.forArea === 'dungeon' && turnMode.perStep && setting && settings && members && marchers ? await loadTurnTravellers(db, campaignId, setting, settings, members, marchers, { userId: me, gm }) : new Map<number, Traveller[]>();
+    gm && turnMode?.perStep && setting && settings && members && marchers ? await loadTurnTravellers(db, campaignId, setting, settings, members, marchers, { userId: me, gm }) : new Map<number, Traveller[]>();
   const camps = !travel ? new Map<number, { camp: CampRow; entries: CampEntry[] }>() : stored ? campsOn(stored.camps, travel.day) : await loadCamps(db, campaignId, travel.expeditionId, travel.day);
   return scene && places && meeting && shown && camps && lastPlaces
     ? {
@@ -248,7 +248,6 @@ export function PartyGroups({
   db,
   user,
   campaign,
-  restButton,
   dark,
   actor,
   lead,
@@ -261,8 +260,6 @@ export function PartyGroups({
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
-  /** The players' Rest button under a group's marching order (B5, B18), from the time strip's rest flow. */
-  restButton?: (group: number, tile?: boolean) => ReactNode;
   /** Whether a group is in darkness (no light lit in a dark mode), from the time strip: its tiles read "◑ No light". */
   dark?: (group: number) => boolean;
   /** The players' screen's own character (M5b step 3): what they may do; their activity buttons join Force march's group. */
@@ -606,7 +603,7 @@ export function PartyGroups({
     />
   );
   // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
-  const callerId = callerOf(settings, marchers.filter((m) => m.kind === 'pc' && !m.archived).map((m) => m.id));
+  const callerId = callerOf(settings, callersOf(marchers));
   const callerRow = marchers.find((m) => m.id === callerId);
   const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
   const callerInitials = circleInitials(callerPeopleRows);
@@ -657,8 +654,7 @@ export function PartyGroups({
             nameOf: (id) => marchers.find((m) => m.id === id)?.name ?? null,
           }
         : null;
-    // The turn's parts (DT6, #952; 82-1), which the page draws in a Dungeon (`wayOfExploring`, SB1). The distance tile
-    // keeps to a mode the pack marks for dungeons: only there are the travellers' speeds read.
+    // The turn's parts (DT6, #952; 82-1), which the page draws in a Dungeon (`wayOfExploring`, SB1).
     const dungeon: DungeonTurnParts | null =
       searching && expedition && tripMode && units
         ? {
@@ -666,8 +662,9 @@ export function PartyGroups({
             modeName: tripMode.name,
             step: stepNowOf(tripMode, expedition, now, units),
             turnAt: now,
-            perStep: tripMode.forArea === 'dungeon' ? tripMode.perStep : null,
+            perStep: tripMode.perStep,
             members: turnTravellers.get(n) ?? [],
+            membersOf: (other) => turnTravellers.get(other) ?? [],
             party: turnPartyOf(marchers, members, me, campaign.id).party,
             placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
           }
@@ -820,6 +817,7 @@ export function PartyGroups({
       <PlayersScenePage
         // One group's page at a time: another group's opens nothing the first had open.
         key={n}
+        group={n}
         top={
           <PlayersTopTiles
             db={db}
@@ -827,6 +825,7 @@ export function PartyGroups({
             campaignId={campaign.id}
             people={callerPeople}
             caller={callerId}
+            callerRow={moveOnCaller}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
             ownLight={light}
@@ -859,13 +858,11 @@ export function PartyGroups({
         card={
           <>
             {placeCard}
-            {/* The time, with Rest while due (sl-2; 81-1 R), for the player's own group. */}
-            <PlayersSceneFacts view={pageFacts} rest={pageFacts?.restDue ? restButton?.(mine[0]?.number ?? n, true) : null} turn={turnActions} />
-            {/* A day's travel, its activities and its camp (M5b steps 1, 4), the day's Rest, and what we know (S4-4). */}
+            <PlayersSceneFacts view={pageFacts} turn={turnActions} />
+            {/* A day's travel, its activities and its camp (M5b steps 1, 4), and what we know (S4-4). */}
             {travel && (
               <div className="players-page__across groups__group">
                 {controlsOf(n)}
-                {restButton?.(n)}
                 <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} storeUser={storeUser} />
               </div>
             )}

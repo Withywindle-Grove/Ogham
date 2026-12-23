@@ -128,7 +128,7 @@ describe("the Foes' XP pop-up (86-A2, A4)", () => {
     expect(dialog().getByText('No XP in the pack')).toBeTruthy();
     expect(dialog().queryByRole('textbox', { name: 'How many Mother Sedge' })).toBeNull();
     expect(dialog().queryByText(/counts nothing here/)).toBeNull();
-    const how = 'A foe with no XP in the pack counts nothing here. Give its XP by hand from the console’s ⋯, Give XP or a level.';
+    const how = 'A foe with no XP in the pack counts nothing here. Give its XP by hand from ⋯, Grant XP.';
     await userEvent.setup().click(dialog().getByRole('button', { name: how }));
     expect(within(screen.getByRole('dialog', { name: 'A foe with no XP' })).getByText(how)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Add 1,248,820 XP' })).toHaveLength(1);

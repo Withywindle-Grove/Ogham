@@ -133,7 +133,7 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
-    // The GM's rest panel (C-10): Minimise, Everyone rests and No one rests with their icons.
+    // The GM's answer to a rest (C-10; #1684): Rest and Push on with their icons.
     name: 'rest-panel',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
@@ -142,12 +142,12 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await (await stepTile(page)).click();
       await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
       await page.getByRole('dialog', { name: 'Urgent' }).getByRole('button', { name: 'Answer, Rest is due' }).click();
-      const panel = page.getByRole('dialog', { name: /Rest is due$/ });
-      for (const name of ['Everyone rests', 'No one rests']) await expect(panel.getByRole('button', { name }).locator('svg')).toHaveCount(1);
+      const panel = page.getByRole('dialog', { name: 'Rest is due' });
+      for (const name of ['Rest', 'Push on']) await expect(panel.getByRole('button', { name, exact: true }).locator('svg')).toHaveCount(1);
     },
   },
   {
-    // The player's rest prompt (C-9): Rest and Push on with their icons.
+    // The caller's rest tile (C-9; 97-P19): Rest and Push on with their icons.
     name: 'rest-prompt',
     open: async (page) => {
       await page.goto('/layout.html?as=player&restDue=1');
@@ -281,8 +281,6 @@ const LONE: Lone[] = [
     await expect(page.getByText(/4 more tomorrow$/)).toBeVisible();
     await iconOn(page, 'Force march');
   }],
-  // The rest panel (C-10): Minimise with its icon.
-  ['rest-minimise', async (page) => iconOn(page, 'Minimise')],
 ];
 
 /** The rows no app scene reaches, drawn alone (src/testing/la1133cEScenes.tsx; the driver's ask of 19 Dec 2026). */

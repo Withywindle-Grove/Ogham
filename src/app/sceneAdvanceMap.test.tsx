@@ -6,19 +6,19 @@
 // (src/testing/stepRecorder.ts says how a line reads). Part 2: sceneAdvanceSteps.test.tsx (a step into a new day);
 // part 3: sceneAdvanceMoves.test.tsx (Move on); part 4: sceneAdvanceOrder.test.tsx (what must not change places).
 // Invented names only (hard rule 2). In plain words:
-//   1. Next turn shows the new time before it sends, and no toast (pts-14); what it brought is on the card. Its Undo in
-//      the Log puts the time back and takes those lines off the card.
+//   1. Next turn shows the new time before it sends, and no toast (pts-14); it reads only the groups' plans on a dungeon
+//      map before that (#1792); what it brought is on the card. Its Undo in the Log puts the time back and takes those
+//      lines off the card.
 //   2. Next turn from Player Actions, through the Scene's mover, does the same: one step, and no toast (#1213).
-//   3. Advance by sends first and shows after; what came due is on the card and its Undo takes it off.
+//   3. Advance time sends first and shows after; what came due is on the card and its Undo takes it off.
 //   4. The next part of the day in a town, during an expedition and between two: a morning turns the town's switch off
 //      and says so (the card, or the toast between expeditions).
 //   5. The compact strip's step says what came due in its toast alone.
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeOption } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';
-import { cardLines, openScene, shownButLog, tapStep, undoInLog, undoStep, type OpenScene } from '../testing/stepScene.tsx';
+import { advanceTimeAt, cardLines, openScene, shownButLog, tapStep, undoInLog, undoStep, type OpenScene } from '../testing/stepScene.tsx';
 import { DAY, drownedMill, fenRules, stepTable, TURN, underWay } from '../testing/stepWorlds.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -63,7 +63,8 @@ describe('the map of a step: Next turn', () => {
     const s = await openScene(world, t);
     await tapStep(s, 'Next turn');
     expect(s.record.shown()).toEqual(NEXT_TURN);
-    expect(s.record.readsBefore('send time.advance')).toEqual([]);
+    // The plans alone (#1792): with none standing, nothing more is read.
+    expect(s.record.readsBefore('send time.advance')).toEqual(['group_plans_now']);
     expect(s.record.readsAfter('saved time.advance')).toContain('scene_for_gm');
     expect(t.clock()).toBe(TURN);
     await undoInLog(s);
@@ -105,14 +106,12 @@ describe('the map of a step: Next turn', () => {
   });
 });
 
-describe('the map of a step: Advance by', () => {
-  /** Advance by 20 minutes (two turns: the Lurkers' check falls due). */
-  async function advanceBy20({ user, record }: OpenScene) {
-    await timeOption(user, 'Advance time');
-    const by = within(screen.getByRole('dialog', { name: 'Advance by…' }));
-    await user.type(by.getByLabelText('How much'), '20');
+describe('the map of a step: Advance time', () => {
+  /** Advance time by two turns: the Lurkers' check falls due. */
+  async function advanceTwoTurns({ user, record }: OpenScene) {
+    const go = await advanceTimeAt(user, 2);
     record.lines.length = 0;
-    await user.click(by.getByRole('button', { name: 'Advance 20 minutes' }));
+    await user.click(go);
     await record.quiet();
   }
 
@@ -120,7 +119,7 @@ describe('the map of a step: Advance by', () => {
   it('sends first; the card’s line, its toast and the time follow; Undo takes the line off', async () => {
     const t = await fenTable('creep');
     const s = await openScene(world, t);
-    await advanceBy20(s);
+    await advanceTwoTurns(s);
     expect(s.record.shown()).toEqual(['send time.advanceBy', 'saved time.advanceBy', 'waiting Notices, 1 waiting', 'toast Turn 3. [Undo]', 'band Creeping, turn 3']);
     expect(s.record.readsBefore('send time.advanceBy')).toEqual([]);
     expect(t.clock()).toBe(2 * TURN);
@@ -133,7 +132,7 @@ describe('the map of a step: Advance by', () => {
   // Purpose 3 (the card's line, by its title: opening the card closes the toast, so it is a case of its own).
   it('puts what came due on the card', async () => {
     const s = await openScene(world, await fenTable('creep'));
-    await advanceBy20(s);
+    await advanceTwoTurns(s);
     expect(await cardLines(s.user)).toEqual(['Lurkers']);
   });
 });
