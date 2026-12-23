@@ -16,7 +16,7 @@ import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
-import { addPackPicture } from '../modules/library/packPictures.ts';
+import { addPackPicture, PICTURE_LOST } from '../modules/library/packPictures.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { PhotoError, shrinkArt, shrinkMap } from './image.ts';
 import { packKindLabel, type Preview } from './PackPreview.tsx';
@@ -134,9 +134,14 @@ export async function savePicture(db: Db, user: CurrentUser, pack: SavedPack, ma
   return saved.ok ? null : saved.message;
 }
 
+/** After this many pictures in a row are lost, each with all its tries, the line is down: the rest aren't sent. */
+const LOST_IN_A_ROW = 2;
+
 /**
  * Keeps the bundle's pictures with the saved pack, one for each map the pack names. A map whose picture the bundle
- * doesn't hold, or holds in a form that can't be read or saved, is `missing`: the pack is imported all the same.
+ * doesn't hold, or holds in a form that can't be read or saved, is `missing`: the pack is imported all the same. One
+ * lost on the way has been sent several times by then (`addPackPicture`); after LOST_IN_A_ROW of those the rest are
+ * `missing` without a send, so a dead line doesn't hold the import for a quarter of an hour.
  * `onPicture` hears after each picture how many are done, of how many (B11, FX2-15).
  */
 export async function savePackPictures(
@@ -151,8 +156,16 @@ export async function savePackPictures(
   const art = { kept: [] as string[], missing: [] as string[] };
   const pictures: PackPictures = { found: [], missing: [], art };
   const maps = pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap);
+  let lost = 0;
+  const keep = async (picture: { id: string; file: string }, smaller?: (file: Blob) => Promise<Blob>): Promise<boolean> => {
+    if (lost >= LOST_IN_A_ROW) return false;
+    const why = await saveFromBundle(db, user, saved, bundle, picture, smaller);
+    if (why === 'lost') lost += 1;
+    else if (why === null) lost = 0;
+    return why === null;
+  };
   for (const map of maps) {
-    const kept = await saveFromBundle(db, user, saved, bundle, map, shrink);
+    const kept = await keep(map, shrink);
     (kept ? pictures.found : pictures.missing).push(map);
     // The import's card reads it (B11; 72-H1): "Saving its maps: 3 of 5." after each picture, kept or not.
     onPicture?.(pictures.found.length + pictures.missing.length, maps.length);
@@ -160,22 +173,26 @@ export async function savePackPictures(
   // A creature's or a person's picture (PF6): the art an `imageId` names, kept as a map's is, made smaller to 1600 px.
   // The card's count stays the maps' (72-H1 names maps); art nothing names is never kept.
   for (const named of pack.art ?? []) {
-    const kept = await saveFromBundle(db, user, saved, bundle, named, shrink ?? shrinkArt);
+    const kept = await keep(named, shrink ?? shrinkArt);
     (kept ? art.kept : art.missing).push(named.id);
   }
   return pictures;
 }
 
-/** Keeps one picture the bundle holds at `file` with the pack, at <pack id>/<id>; false when it isn't there or can't be kept. */
-async function saveFromBundle(db: Db, user: CurrentUser, saved: SavedPack, bundle: ChosenBundle, picture: { id: string; file: string }, shrink?: (file: Blob) => Promise<Blob>): Promise<boolean> {
+/** Why a bundle's picture isn't kept: lost on the way (another try may work), or absent, unreadable or refused. */
+type NotKept = 'lost' | 'no';
+
+/** Keeps one picture the bundle holds at `file` with the pack, at <pack id>/<id>: null once kept, else why not. */
+async function saveFromBundle(db: Db, user: CurrentUser, saved: SavedPack, bundle: ChosenBundle, picture: { id: string; file: string }, shrink?: (file: Blob) => Promise<Blob>): Promise<NotKept | null> {
   const read = bundle.picture(picture.file);
-  if (!read) return false;
+  if (!read) return 'no';
   try {
     const type = PICTURE_TYPES[picture.file.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/jpeg';
-    return (await savePicture(db, user, saved, picture, new Blob([(await read()) as BlobPart], { type }), shrink)) === null;
+    const problem = await savePicture(db, user, saved, picture, new Blob([(await read()) as BlobPart], { type }), shrink);
+    return problem === null ? null : problem === PICTURE_LOST ? 'lost' : 'no';
   } catch {
     // The .zip couldn't give this picture: named as missing, and a map's can be added by hand.
-    return false;
+    return 'no';
   }
 }
 

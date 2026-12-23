@@ -1,6 +1,6 @@
 // Choosing a pack file: the one helper the Rules library, Setting rules and New campaign share (health item 5).
 import type { ChangeEvent } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibraryPack } from '../modules/library/library.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
@@ -170,6 +170,7 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
     world.tables.packs.push({ id: 'pack-salt', owner_user_id: gm, campaign_id: null, name: 'Saltwick Island', version: '1', kind: 'adventure', format_version: 2, source: '', notes: '', updated_at: '2026-11-22T12:00:00Z' });
     world.signInAs(gm);
   });
+  afterEach(() => vi.useRealTimers());
 
   // Purpose: a .zip is read by the app itself: the pack file inside gives the pack, as a plain pack file would.
   it('a bundle gives its pack, read from the pack file inside, and the bundle with its name', async () => {
@@ -225,6 +226,66 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-salt', ownerUserId: gm }, read.pack, read.bundle, shrink);
     expect(pictures.found.map((m) => m.id)).toEqual(['map-harbour']);
     expect(pictures.missing.map((m) => m.id)).toEqual(['map-beach']);
+  });
+
+  /** Imports both maps while Storage loses the sends `isLost` names (by count, from 1); the pauses pass at once. */
+  async function importWhile(isLost: (nth: number) => boolean, files: Record<string, string> = { 'images/map-harbour.png': 'harbour', 'images/map-beach.png': 'beach' }, text = saltwick) {
+    const read = await readChosenPack(chosen([await bundleOf({ 'saltwick-island.pack.json': text, ...files })]).event);
+    if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
+    const from = world.db.storage.from.bind(world.db.storage);
+    const sent: string[] = [];
+    vi.spyOn(world.db.storage, 'from').mockImplementation((bucket) => {
+      const real = from(bucket);
+      const upload = real.upload.bind(real);
+      return Object.assign(real, {
+        upload: (...args: Parameters<typeof upload>) => {
+          sent.push(args[0].split('/')[1]!);
+          return isLost(sent.length) ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : upload(...args);
+        },
+      });
+    });
+    const realTimeout = globalThis.setTimeout;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let over = false;
+    const saving = savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-salt', ownerUserId: gm }, read.pack, read.bundle, asItCame).finally(() => (over = true));
+    // Unpacking the .zip runs on real time, so the pauses are passed as they come up.
+    while (!over) {
+      await vi.advanceTimersByTimeAsync(1000);
+      await new Promise((done) => realTimeout(done, 0));
+    }
+    return { pictures: await saving, sent };
+  }
+
+  // Purpose (#2015): a map lost once on the way is sent again by itself and counts as in; nothing is missing.
+  it('a map lost once on the way still goes in', async () => {
+    const { pictures, sent } = await importWhile((nth) => nth === 1);
+    expect(sent).toEqual(['map-harbour', 'map-harbour', 'map-beach']);
+    expect(pictures.found.map((m) => m.id)).toEqual(['map-harbour', 'map-beach']);
+    expect(pictures.missing).toEqual([]);
+  });
+
+  // Purpose (#2015): a map lost at every try is missing, and the next one is still sent.
+  it('a map lost at every try is missing, and the next still goes in', async () => {
+    const { pictures } = await importWhile((nth) => nth <= 4);
+    expect(pictures.missing.map((m) => m.id)).toEqual(['map-harbour']);
+    expect(pictures.found.map((m) => m.id)).toEqual(['map-beach']);
+  });
+
+  // Purpose (#2015): a picture the bundle doesn't hold is never sent, so never tried again.
+  it('a map absent from the .zip is never sent', async () => {
+    const { pictures, sent } = await importWhile(() => false, { 'images/map-beach.png': 'beach' });
+    expect(sent).toEqual(['map-beach']);
+    expect(pictures.missing.map((m) => m.id)).toEqual(['map-harbour']);
+  });
+
+  // Purpose (#2015): with the line down, two maps lost in a row end the sending: the third is missing without a wait.
+  it('after two maps lost in a row the rest are not sent', async () => {
+    const three = JSON.parse(saltwick) as { images: { id: string; file: string }[] };
+    three.images.push({ ...three.images[0]!, id: 'map-cove', file: 'images/map-cove.png' });
+    const { pictures, sent } = await importWhile(() => true, { 'images/map-harbour.png': 'harbour', 'images/map-beach.png': 'beach', 'images/map-cove.png': 'cove' }, JSON.stringify(three));
+    expect(sent).toHaveLength(8);
+    expect(sent).not.toContain('map-cove');
+    expect(pictures.missing.map((m) => m.id)).toEqual(['map-harbour', 'map-beach', 'map-cove']);
   });
 
   // Purpose (B11; FX2-15): the picture save reports after each picture how many are done, of how many, a missing one
