@@ -54,8 +54,11 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     // rc-3 (2026-11-03): a line by name is allowed and noted, so the pack prefers an item id.
     expect(additionNotes(good())).toEqual([`traitLists: "trades", "eel-catcher", item 3: "A jar of eels" is a one-off by name (no weight or price; it joins the new character's pack at once, covered by the character's approval); give an itemId if the pack has the item.`]);
     // The full checker agrees (the pack has no blurbs or descriptions to complain about beyond these).
-    // Its materials are replaced since #1868: one warning (scripts/pack-things.mjs).
-    expect(formatNotes(good()).filter((n) => !/description|blurb|notes|one-off by name/.test(n))).toEqual([expect.stringMatching(/^Warning: rulesSets: "fen-rules": the app reads nothing from materials/)]);
+    // Its item-count mode is not built and its materials are replaced (#1868): one warning each (scripts/pack-things.mjs).
+    expect(formatNotes(good()).filter((n) => !/description|blurb|notes|one-off by name/.test(n))).toEqual([
+      expect.stringMatching(/^Warning: rulesSets: "fen-rules": encumbrance: mode "items"/),
+      expect.stringMatching(/^Warning: rulesSets: "fen-rules": the app reads nothing from materials/),
+    ]);
   });
 
   it('counts the additions a pack holds', () => {
@@ -73,8 +76,6 @@ describe('the pack format checks (2026-11-01 additions)', () => {
       'stat blocks with variants': 1,
       'stat blocks with parts': 1,
       'rules sets with level zero': 1,
-      'rules sets with materials': 1,
-      'rules sets with item-count encumbrance': 1,
     });
   });
 
@@ -667,17 +668,13 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(additionNotes(pack).some((n) => /the app's own/.test(n))).toBe(false);
   });
 
-  it('checks levelZero and item-count encumbrance on a rules set', () => {
+  it('checks levelZero on a rules set', () => {
     const pack = good();
     pack.rulesSets[0].levelZero = { hitDie: 'd4ish' };
-    pack.rulesSets[0].encumbrance = { mode: 'items', bands: { equipped: [{ max: 3, effect: 'Fast' }, { max: 2, effect: 'Slow' }], packed: [{ max: 'ten' }] }, strengthAdjust: 'yes' };
     const notes = additionNotes(pack);
     expect(notes).toEqual(expect.arrayContaining([
       expect.stringMatching(/levelZero.hitDie should be dice/),
       expect.stringMatching(/levelZero has no attack/),
-      expect.stringMatching(/bands.equipped should go up/),
-      expect.stringMatching(/bands.packed should be a list like/),
-      expect.stringMatching(/strengthAdjust should be an object/),
     ]));
   });
 

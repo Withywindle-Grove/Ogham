@@ -345,7 +345,7 @@ export function conditionsOf(entries: readonly ConditionEntry[]): Condition[] {
 }
 
 /**
- * What is OFFERED for a character (pp-4): + Status, the camp's list and At hand's "inflicts" read this one, so they agree.
+ * What is OFFERED for a character (pp-4): + Status and the camp's list read this one, so they agree.
  * A condition for things (`appliesTo: "item"`, PKT3) is not among them; `conditionsOf` still finds one already on.
  */
 export function offeredConditions(entries: readonly ConditionEntry[]): Condition[] {

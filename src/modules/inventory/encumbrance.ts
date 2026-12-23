@@ -197,6 +197,7 @@ function readUnit(value: unknown): { unit?: LoadUnit } {
   return one && many ? { unit: { one, many } } : {};
 }
 
+/** An empty table gives none: a higher pack or an option switches a rule off with it. */
 function readScoreLimit(value: unknown): { scoreLimit?: ScoreLimit } {
   if (!isObject(value) || !Array.isArray(value.table)) return {};
   const ability = text(value.ability).trim();
@@ -255,7 +256,7 @@ export function combineEncumbrance(sections: unknown[]): EncumbranceRules {
           overMax: text(slotRaw.overMax),
           bands: readBands(slotRaw, raw.labels),
           ...readUnit(slotRaw.unit),
-          ...(wholeOrNull(slotRaw.coinsPerSlot) ? { coinsPerSlot: wholeOrNull(slotRaw.coinsPerSlot)! } : {}),
+          ...(isWhole(slotRaw.coinsPerSlot) && slotRaw.coinsPerSlot > 0 ? { coinsPerSlot: slotRaw.coinsPerSlot } : {}),
         }
       : null,
     ...readScoreLimit(raw.scoreLimit),

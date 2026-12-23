@@ -24,7 +24,7 @@ const good = () => ({
         coin: { unit: { one: 'stone', many: 'stones' }, tiers: [{ label: 'Light', max: 400, effect: 'Normal pace' }] },
         slot: { unit: { one: 'peg', many: 'pegs' }, coinsPerSlot: 100, tiers: [{ label: 'Light', maxSlots: 8, effect: 'Normal pace' }] },
         scoreLimit: { ability: 'MUS', table: [{ min: 3, add: -50 }, { min: 16, add: 50 }] },
-        byOption: { 'load=pegs': { mode: 'slot', scoreLimit: { table: [{ min: 16, add: 1 }] } }, 'load=plain': { scoreLimit: null } },
+        byOption: { 'load=pegs': { mode: 'slot', scoreLimit: { table: [{ min: 16, add: 1 }] } }, 'load=plain': { scoreLimit: { table: [] } } },
       },
     },
   ],
@@ -52,7 +52,7 @@ function run(...packs) {
 }
 
 describe('the load’s fields', () => {
-  // Purpose: a pack that writes every field as 07 says, a byOption's part and a null included, gets no line.
+  // Purpose: a pack that writes every field as 07 says, a byOption's part and its empty table included, gets no line.
   it('is silent on the shapes of 07', () => {
     expect(thingNotes(good())).toEqual([]);
     expect(thingReferenceNotes([good()])).toEqual([]);
@@ -79,9 +79,37 @@ describe('the load’s fields', () => {
 
   // Purpose: a scoreLimit of another shape is said, never passed over.
   it('warns on a scoreLimit of another shape', () => {
-    expect(thingNotes(withLoad({ scoreLimit: [] }))).toEqual([expect.stringContaining('scoreLimit should be {')]);
+    for (const scoreLimit of [[], null]) expect(thingNotes(withLoad({ scoreLimit }))).toEqual([expect.stringMatching(/scoreLimit should be \{.*To switch the rule off, write "table": \[\]\./)]);
     expect(thingNotes(withLoad({ scoreLimit: {} }))).toEqual([expect.stringContaining('scoreLimit.ability should be'), expect.stringContaining('scoreLimit.table should be a list')]);
     expect(thingNotes(withLoad({ scoreLimit: { ability: 'MUS', table: [{ min: 16, add: 1.5 }] } }))).toEqual([expect.stringContaining('scoreLimit.table should be a list')]);
+  });
+
+  // Purpose: a pack on top of one it requires may give the table alone, as the app then takes the ability from the pack below.
+  it('is silent on a supplement’s table with no ability of its own', () => {
+    const table = [{ min: 15, add: 40 }];
+    expect(thingNotes({ ...withLoad({ scoreLimit: { table } }), meta: { id: 'reed-zine', requires: [{ packId: 'fen-rules' }] } })).toEqual([]);
+    expect(thingNotes(withLoad({ scoreLimit: { table } }))).toHaveLength(1);
+  });
+
+  // Purpose: an empty table is the off switch, so a pack that requires none may write it with no ability.
+  it('is silent on an empty table with no ability', () => {
+    expect(thingNotes(withLoad({ scoreLimit: { table: [] } }))).toEqual([]);
+  });
+
+  // Purpose: a supplement's table that no pack given with it has an ability for is said, as the app then reads no rule; its
+  // empty table is not, nor one checked alone.
+  it('warns on a table when no pack given names an ability', () => {
+    const supplement = (table) => ({ ...withLoad({ scoreLimit: { table } }), meta: { id: 'reed-zine', requires: [{ packId: 'fen-rules' }] } });
+    const rows = supplement([{ min: 15, add: 40 }]);
+    expect(thingReferenceNotes([withLoad({}), rows], true)).toEqual(['Warning: rulesSets: "fen": encumbrance: scoreLimit has a table, but no scoreLimit in any of these packs names an ability; the app reads none.']);
+    expect(thingReferenceNotes([good(), rows], true)).toEqual([]);
+    expect(thingReferenceNotes([withLoad({}), supplement([])], true)).toEqual([]);
+    expect(thingReferenceNotes([rows])).toEqual([]);
+  });
+
+  // Purpose: the rule that counts things in place of weight is not built, so its mode gets one warning.
+  it('warns on the mode "items"', () => {
+    expect(thingNotes(withLoad({ mode: 'items', bands: 'x' }))).toEqual([expect.stringContaining('encumbrance: mode "items" (things counted in place of weight) is not built; the app reads no mode from it. Write "none", "armour", "coin" or "slot".')]);
   });
 
   // Purpose: an ability no rules set names is a warning, in a byOption too.

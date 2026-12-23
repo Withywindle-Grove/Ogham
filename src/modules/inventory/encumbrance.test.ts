@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveRules } from '../library/options.ts';
 import { bagFill, carriedLoad, combineEncumbrance, fillWords, isTreasure, modesOffered, speedOf, speedUnitOf, toLoadLine, type CarriedLoad, type LoadLine } from './encumbrance.ts';
 
 const loadOf = (carried: CarriedLoad) => ('load' in carried ? carried.load : null);
@@ -230,9 +231,21 @@ describe('which modes a campaign can use', () => {
     for (const scoreLimit of [undefined, null, { table }, { ability: 'MUS' }, { ability: 'MUS', table: [] }]) expect(combineEncumbrance([{ scoreLimit }])).not.toHaveProperty('scoreLimit');
   });
 
-  // Purpose (PKT3): an option in a higher pack can switch a lower pack's scoreLimit off with null.
-  it('a null scoreLimit higher in the stack takes it away', () => {
-    expect(combineEncumbrance([{ scoreLimit: { ability: 'MUS', table: [{ min: 16, add: 50 }] } }, { scoreLimit: null }])).not.toHaveProperty('scoreLimit');
+  // Purpose (PKT3): an empty table switches the rule off from each place a pack may write it: the rules set's own option,
+  // a higher pack, and a higher pack's option in the section or at the top; with the option not chosen the rule stays.
+  it('an empty scoreLimit table takes the rule away, in an option or in a higher pack', () => {
+    const rule = { ability: 'MUS', table: [{ min: 16, add: 50 }] };
+    const off = { scoreLimit: { table: [] } };
+    const read = (sets: Record<string, unknown>[], load: string) => combineEncumbrance(sets.map((set) => resolveRules(set, { load }).encumbrance)).scoreLimit;
+    const fen = { id: 'fen', encumbrance: { mode: 'coin', scoreLimit: rule } };
+    const own = [{ id: 'fen', encumbrance: { mode: 'coin', scoreLimit: rule, byOption: { 'load=plain': off } } }];
+    const inSection = [fen, { id: 'reed', encumbrance: { heading: 'Load', byOption: { 'load=plain': off } } }];
+    const atTop = [fen, { id: 'reed', encumbrance: { heading: 'Load' }, byOption: { 'load=plain': { encumbrance: off } } }];
+    for (const sets of [own, inSection, atTop]) {
+      expect(read(sets, 'plain')).toBeUndefined();
+      expect(read(sets, 'full')).toEqual(rule);
+    }
+    expect(read([fen, { id: 'reed', encumbrance: off }], 'full')).toBeUndefined();
   });
 
   it('not tracked carries no load', () => {
