@@ -72,7 +72,7 @@ function leakLines({ leaks, unseen }, secrets) {
   if (secrets.length === 0) return ['', 'Leaks: not looked for. The answer sheet names no secret'];
   return [
     '',
-    leaks.length === 0 ? 'Leaks: none' : `LEAKS (${leaks.length}):`,
+    leaks.length === 0 ? `Leaks: none${unseen.length > 0 ? ` found, but ${unseen.length} not checked` : ''}` : `LEAKS (${leaks.length}):`,
     ...leaks.map((leak) => `- ${where(leak)}: ${leak.path || 'all of it'} tells "${leak.secret}": ${cutShort(leak.text)}`),
     ...unseen.map((line) => `- ${line}`),
   ];

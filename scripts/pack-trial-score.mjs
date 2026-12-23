@@ -93,7 +93,7 @@ export function run(args, { check = checkPacks, results = null } = {}) {
       run: facts,
       stamp: runStamp(packs),
       state: state.state,
-      leaks: found.leaks.length,
+      leaks: `${found.leaks.length}${found.unseen.length > 0 ? `, ${found.unseen.length} not checked` : ''}`,
       share: scoreOf(compared.fields),
       traps: [traps.filter(({ why }) => why.length === 0).length, traps.length],
       questions: [questions.asked.length, plants.questions.length],

@@ -3,10 +3,13 @@
 // for the run's folder: one for the session, and one for each worker in the folders under it.
 //
 // The void rule reads what the run asked for: the input of each tool call, never its result, because the run's own
-// documents may name our repository. Records that are missing, cut off, of another folder or without a worker that was
+// documents may name our repository. A call that opens some other place outside the run's folder does not make it void:
+// the report shows the call, and says "not checked", so that a person reads it. Records that are missing, cut off, of another folder or without a worker that was
 // started prove nothing: the report then says "not checked for reading the key", never "valid".
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { asAddress, openedBy, outside } from './pack-trial-score-outside.mjs';
 import { isObject, own } from './pack-trial-score-shapes.mjs';
 import { readLine, summarise } from './usage-report.mjs';
 
@@ -56,7 +59,7 @@ function readRecord(folder, path) {
     const read = readLine(line);
     if (read?.row) record.row ??= read.row;
     if (read?.reply) record.replies.push(read.reply);
-    record.calls.push(...callsIn(entry));
+    for (const call of callsIn(entry)) record.calls.push({ ...call, cwd: own(entry, 'cwd') });
     record.failed.push(...failedIn(entry));
   }
   return record;
@@ -73,20 +76,20 @@ export function readRecords(folder) {
   }
 }
 
-/** A text as an address: one kind of slash, no quotes, small letters. */
-const asAddress = (text) => text.replace(/%2f/gi, '/').replaceAll('\\', '/').replace(/["'`]/g, '').replace(/\/(?:\.?\/)+/g, '/').toLowerCase();
+const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+const escaped = (address) => address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * What a run has no reason to name: the key's folder, the folder that holds it, and the owner of our two repositories
- * (the app's holds the key, the notes say what is planted).
+ * What a run has no reason to name: the key's folder, the folder that holds it, the owner of our two repositories (the
+ * app's holds the key, the notes say what is planted), and a checkout of either (`opens`: asked only of what a call
+ * opens, because the name alone may stand in a text).
  */
-const signsOf = (keyFolder) => {
-  const escaped = asAddress(keyFolder).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return [
-    ['the folder of the right packs', new RegExp(`(?<![\\w-])(?:(?:fixtures/)?pack-trial/key|fixtures/pack-trial)(?![\\w-])|${escaped}(?![\\w-])`)],
-    ['our repositories', /(?<![\w-])withywindle-grove(?![\w-])/],
-  ];
-};
+const signsOf = (keyFolder) => [
+  { what: 'the folder of the right packs', sign: new RegExp(`(?<![\\w-])(?:(?:fixtures/)?pack-trial/key|fixtures/pack-trial)(?![\\w-])|${escaped(asAddress(keyFolder))}(?![\\w-])`) },
+  { what: 'our repositories', sign: /(?<![\w-])withywindle-grove(?![\w-])/ },
+  { what: 'a checkout of our repositories', opens: true, sign: new RegExp(`${escaped(asAddress(CHECKOUT))}(?![\\w-])|(?<![\\w-])(?:ogham|grimoire-notes)/|/(?:ogham|grimoire-notes)(?![\\w-])`) },
+];
 
 /**
  * Whether the run is void: { state: 'void' | 'valid' | 'not checked', why: [lines] }. `read` is what readRecords gives,
@@ -96,28 +99,34 @@ export function judgeRecords(read, runFolder, keyFolder) {
   if (read === null) return { state: 'not checked', why: ['the score got no session records (--records <folder>)'] };
   const { records, fault } = read;
   const signs = signsOf(keyFolder);
+  const lastName = (path) => path.split(/[\\/]/).filter(Boolean).at(-1);
+  // The run's folder, as it is here and as it was called when the run worked in it.
+  const worked = records.flatMap(({ folders }) => [...folders]).filter((path) => lastName(path) === basename(runFolder));
+  const roots = [...new Set([runFolder, ...worked].map(asAddress))];
+  const run = new RegExp(`(?:${roots.map(escaped).join('|')})(?![\\w-])`, 'g');
   const opened = records.flatMap(({ name, calls }) =>
     calls.flatMap(({ tool, input }) => {
-      const asked = asAddress([...stringsIn(input)].join('\n'));
-      return signs.filter(([, sign]) => sign.test(asked)).map(([what]) => `${name}: a call of ${tool} names ${what}`);
+      const [asked, named] = [[...stringsIn(input)], openedBy(tool, input)].map((texts) => asAddress(texts.join('\n')).replace(run, '.'));
+      return signs.filter(({ sign, opens }) => sign.test(opens ? named : asked)).map(({ what }) => `${name}: a call of ${tool} names ${what}`);
     }),
   );
   if (opened.length > 0) return { state: 'void', why: [...new Set(opened)] };
 
-  const lastName = (path) => path.split(/[\\/]/).filter(Boolean).at(-1);
   const sessions = records.filter(({ worker, replies, folders }) => !worker && replies.length > 0 && [...folders].some((path) => lastName(path) === basename(runFolder)));
   const failed = new Set(records.flatMap((record) => record.failed));
   const started = new Set(records.flatMap(({ calls }) => calls).filter(({ id, tool }) => STARTS_WORKER.has(tool) && !failed.has(id)).map(({ id }) => id)).size;
   const workers = records.filter(({ worker }) => worker).length;
   const unread = records.filter((record) => record.unread > 0);
+  const left = records.flatMap(({ name, calls }) => calls.flatMap((call) => outside(call, roots).map((place) => `${name}: a call of ${call.tool} opens ${place}, outside the run's folder: read it`)));
   const why = [
+    ...new Set(left),
     ...(fault ? [fault] : []),
     ...unread.map((record) => `${record.name} has ${record.unread} ${record.unread === 1 ? 'line' : 'lines'} that can't be read`),
     ...(!fault && sessions.length === 0 ? [`the records hold no session that worked in a folder named "${basename(runFolder)}"`] : []),
     ...(workers < started ? [`the run started ${started} ${started === 1 ? 'worker' : 'workers'}, and the records hold ${workers}`] : []),
   ];
   if (why.length > 0) return { state: 'not checked', why };
-  return { state: 'valid', why: [`no tool call in ${records.length} session ${records.length === 1 ? 'record' : 'records'} (${workers} of workers) names the folder of the right packs or our repositories`] };
+  return { state: 'valid', why: [`no tool call in ${records.length} session ${records.length === 1 ? 'record' : 'records'} (${workers} of workers) names the right packs, our repositories or another place outside the run's folder`] };
 }
 
 /** The run's tokens by role, as scripts/usage-report.mjs sums them (its `summarise`), or null with no reply. */

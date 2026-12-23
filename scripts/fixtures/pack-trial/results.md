@@ -7,11 +7,12 @@ One row for each run of the pack-creation skill on the test book. `npm run pack:
 - **One row is one run.** Two runs of the same skill can differ, and nobody knows yet by how much. A small difference between two rows says nothing.
 - **A leak is not in the score.** Read `Leaks` first.
 - `Skill` is the commit of the skill. `Models` is what the run wrote about itself.
-- `Key opened`: "no" says that no tool call in the run's session records names the right packs or our repositories. "not checked" says that the records could not show it. A run that did open them is void and gets no row.
+- `Started` is what `run.json` says under `session`: how the session was started, and whether the machine also holds the checkout.
+- `Key opened`: "no" says that no tool call in the run's session records names the right packs, our repositories or their checkouts, or any other place outside the run's folder. "not checked" says that the records could not show it: the report then says why, and a person reads those calls. A run that did open them is void and gets no row.
 - `Tokens`: "weighted" counts as `npm run usage:report` does; "output" is what the models wrote.
 
-| Date | Run | Skill | Book | Models | Key opened | Leaks | Build score | Traps handled | Questions asked | Tokens |
-|---|---|---|---|---|---|---|---|---|---|---|
+| Date | Run | Skill | Book | Models | Started | Key opened | Leaks | Build score | Traps handled | Questions asked | Tokens |
+|---|---|---|---|---|---|---|---|---|---|---|---|
 
 ## The reviewer
 
@@ -22,5 +23,5 @@ One row for each review of the packs that `npm run pack:trial -- prepare <folder
 - **One row is one review.** Another review by the same model can differ, and nobody knows yet by how much.
 - `Review` is a mark made from the report: the same report, scored again, has the same one. The last row of a `Review` counts.
 
-| Date | Review | Skill | Book | Models | Packs | Planted faults found | Other findings |
-|---|---|---|---|---|---|---|---|
+| Date | Review | Skill | Book | Models | Started | Packs | Planted faults found | Other findings |
+|---|---|---|---|---|---|---|---|---|

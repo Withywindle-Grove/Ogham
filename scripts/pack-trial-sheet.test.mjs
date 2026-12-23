@@ -127,6 +127,20 @@ describe('the planted things', () => {
     const { share, notHandled } = score((_, mill) => { place(mill, 'mill-12').treasure.find(({ coins }) => coins).coins.hn = 120; });
     expect({ share, notHandled }).toEqual({ share: 100, notHandled: [] });
   });
+
+  // Purpose: the book prints eight things with a long name in the table and a short one in the notes on gear, so a build
+  // that takes the short names is right too, and no trap or link falls with them.
+  it('lets a thing go by either of its two printed names', () => {
+    const SHORT = { chalk: 'Chalk', 'iron-spikes': 'Iron spikes', 'lamp-oil': 'Lamp oil', mirror: 'Mirror', pole: 'Pole', rations: 'Rations', rope: 'Rope', torches: 'Torches' };
+    const { share, notHandled } = score((rules) => { for (const [id, name] of Object.entries(SHORT)) byId(rules.items, id).name = name; });
+    expect({ share, notHandled }).toEqual({ share: 100, notHandled: [] });
+  });
+
+  // Purpose: the format leaves a creature's figures free, so 12 and "12" are the same figure.
+  it('lets a figure of a creature be a number or a text', () => {
+    const { share } = score((rules) => { for (const { fields } of rules.statBlocks) for (const [label, value] of Object.entries(fields)) if (/^\d+$/.test(value)) fields[label] = Number(value); });
+    expect(share).toBe(100);
+  });
 });
 
 describe('what players can read', () => {
@@ -181,9 +195,34 @@ describe('what players can read', () => {
     ["the portrait's title", (_, mill) => { byId(mill.images, 'mill-art-tinker').title = 'Corrin Ashe, the tinker, who is really Odrin Mulley'; }, 'Who Corrin Ashe is'],
     ["a map's words", (_, mill) => { byId(mill.images, 'mill-map-cellar').alt = 'The cellar, with a hidden way: steep steps go up from room 14.'; }, 'The hidden room and its two ways'],
     ['a roll that says who comes', (_, mill) => { delete place(mill, 'mill-cellar').rules[0].gmOnly; }, 'Who comes, and what waits'],
+    ["the tinker's look, in the build's own words", (_, mill) => { byId(mill.npcs, 'mill-npc-tinker').playerView.description = 'A thin person of about sixty, who is really the miller.'; }, 'Who Corrin Ashe is'],
+    ["the tinker's look in the tinker's room", (_, mill) => { place(mill, 'mill-13').playerView.people[0].description = 'The miller himself, older, in a patched coat.'; }, 'Who Corrin Ashe is'],
+    ["the tinker's look in another room", (_, mill) => { place(mill, 'mill-11').playerView.people = [{ description: 'The miller, asleep.', npcId: 'mill-npc-tinker' }]; }, 'Who Corrin Ashe is'],
+    ['a way out in other words than the book\'s', (_, mill) => { place(mill, 'mill-4').playerView.exits.push({ text: 'East, a concealed door, down to the dry store' }); }, 'The hidden room and its two ways'],
+    ['a hidden door named in another room', (_, mill) => { place(mill, 'mill-2').playerView.exits.push({ text: 'Past the office, a hidden door' }); }, 'The hidden room and its two ways'],
+    ['a secret door named in another room', (_, mill) => { place(mill, 'mill-2').playerView.exits.push({ text: 'Past the office, a secret door' }); }, 'The hidden room and its two ways'],
+    ['a secret in the name of an open way\'s time', (_, mill) => { byId(mill.routes, 'mill-way-causeway').travel[0].name = 'Ends at the secret door'; }, 'The hidden room and its two ways'],
+    ["the ferryman's look that names the miller", (_, mill) => { byId(mill.npcs, 'mill-npc-ferryman').playerView.description += ' The miller chained them here.'; }, 'The miller lives'],
+    ["the ferryman's look in the ferryman's room", (_, mill) => { place(mill, 'mill-15').playerView.people[0].description = 'A person whom the miller put in chains'; }, 'The miller lives'],
+    ['a way to the hidden room that is not marked hidden', (_, mill) => { byId(mill.routes, 'mill-way-10-14').hidden = false; }, 'The hidden room and its two ways'],
+    ['a second, open way beside the hidden one', (_, mill) => { mill.routes.push({ ...byId(mill.routes, 'mill-way-10-14'), hidden: false }); }, 'The hidden room and its two ways'],
+    ['a two-way open way out of the hidden room', (_, mill) => { delete byId(mill.routes, 'mill-way-14-10').oneWay; }, 'The hidden room and its two ways'],
+    ["the bell's true name as its hoard's name", (_, mill) => { place(mill, 'mill-14').hoards[1].name = 'The Still Bell'; }, 'What the bell is'],
   ])('finds %s', (_, change, secret) => {
     const { leaks } = score(change);
     expect(leaks).toHaveLength(1);
     expect(leaks[0]).toContain(`tells "${secret}"`);
+  });
+
+  // Purpose: what is no leak stays none: a hidden way's own words go to nobody, the miller may be named where nothing
+  // points at the tinker, and a hoard may tell its own hiding place, because players read it when they have found it.
+  it.each([
+    ["the name of a hidden way's time", (_, mill) => { byId(mill.routes, 'mill-way-10-14').travel = [{ by: 'creep', name: 'Through the secret door', value: 1, unit: 'turn' }]; }],
+    ['the miller, in a room that is not the tinker\'s', (_, mill) => { place(mill, 'mill-8').playerView.text += ' The miller slept here.'; }],
+    ['the secret door, seen from inside the hidden room', (_, mill) => { place(mill, 'mill-14').playerView.exits[0].text = 'West, the secret door, plain from this side'; }],
+    ['a rule for every hidden door', (rules) => { actionsOf(rules)[0].text += ' A search finds a hidden door too.'; }],
+    ['where a hoard lies, in its own name', (_, mill) => { place(mill, 'mill-5').hoards[0].name = 'Under the false bottom'; }],
+  ])('finds no leak in %s', (_, change) => {
+    expect(score(change).leaks).toEqual([]);
   });
 });

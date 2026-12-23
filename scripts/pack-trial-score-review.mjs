@@ -2,17 +2,20 @@
 // the planted faults a reviewer found, from the report in the folder's review.md. It reads the report's own line for
 // each finding, "p. 9 | locations/mill-2 | hazards[Sawn boards].row | what is wrong" (the skill's roles/reviewer.md).
 // A line finds a fault when it names the fault's entry and its field, or its entry and its page with a field of the
-// same group (the first step of the path: hazards, travel). Every other line is printed for a person to judge.
+// same group (the first step of the path: hazards, travel), but not in another member of that group. A member goes by
+// its id, its name or, for a way's times, the mode's. Every other line is printed for a person to judge.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FAULTS, countFaults } from './pack-trial-faults.mjs';
+import { FAULTS, countFaults, faultyPacks } from './pack-trial-faults.mjs';
 import { readReviewed } from './pack-trial-prepare-review.mjs';
 import { NoScore, readRun } from './pack-trial-score-read.mjs';
+import { picksOf } from './pack-trial-score-select.mjs';
+import { own } from './pack-trial-score-shapes.mjs';
 import { readSelector } from './pack-trial-score-sheet.mjs';
 
 /** A line of the report that is a finding: a printed page, then three cells or more. A list mark or a quote may stand round it. */
-const FINDING = /^[\s>*|-]*(?:\d+[.)]\s+)?`?(?:\*\*)?pp?\.\s*([\d\s,–-]+?)(?:\*\*)?\s*\|([^|]*)\|([^|]*)\|/;
+const FINDING = /^[\s>*|-]*(?:\d+[.)]\s+)?`?(?:\*\*)?(?:pp?\.|pages?)\s*(\d[\d\s,–-]*?)(?:\*\*)?\s*\|([^|]*)\|([^|]*)\|/i;
 const COUNT = /^\W*Findings:\W*(\d+)/gim;
 
 const plain = (text) => text.replace(/[`*]/g, '').trim();
@@ -34,12 +37,28 @@ function stepsOf(text) {
   return path?.map(({ name, member }) => ({ name, member: /^\d+$/.test(member ?? '') ? null : member })) ?? null;
 }
 
-/** Whether two steps can be one: the same name, and not two different members. */
-const alike = (a, b) => a.name === b.name && (a.member === null || b.member === null || a.member.toLowerCase() === b.member.toLowerCase());
+/**
+ * A changed field, { entry, path }, each step with every name its member goes by in these packs (`members`): the skill
+ * lets a reviewer write "a list's member by its name or id".
+ */
+function changedField(packs, at) {
+  const { part, entry, path } = readSelector(at);
+  let holders = packs.flatMap((pack) => (pack[part] ?? []).filter(({ id }) => id === entry));
+  const steps = path.map(({ name, member }) => {
+    const inside = holders.flatMap((holder) => own(holder, name) ?? []);
+    const namesOf = (value) => [...picksOf(value), own(value, 'by')].filter((one) => typeof one === 'string');
+    holders = member === null ? inside : inside.filter((value) => namesOf(value).includes(member));
+    return { name, member, members: member === null ? [] : [member, ...holders.flatMap(namesOf)].map((one) => one.toLowerCase()) };
+  });
+  return { entry, path: steps };
+}
+
+/** Whether a finding's step can be a changed one: the same name, and not another member. */
+const alike = (step, changed) => step.name === changed.name && (step.member === null || changed.member === null || changed.members.includes(step.member.toLowerCase()));
 
 /** Whether a finding's path is the changed field: the whole path, a thing inside it, or the end of the path alone ("row"). */
 function namesField(steps, changed) {
-  if (steps.length >= changed.length) return changed.every((step, i) => alike(step, steps[i]));
+  if (steps.length >= changed.length) return changed.every((step, i) => alike(steps[i], step));
   return steps.every((step, i) => alike(step, changed.at(i - steps.length)));
 }
 
@@ -62,7 +81,8 @@ export function readFindings(text) {
 
 /** Each planted fault with the lines that find it, and the lines that find none, each with the faults of its entry. */
 export function judgeFindings(findings, faults = FAULTS) {
-  const places = faults.map(({ page, changes }) => ({ page, changes: changes.map(({ at }) => readSelector(at)) }));
+  const packs = Object.values(faultyPacks([]));
+  const places = faults.map(({ page, changes }) => ({ page, changes: changes.map(({ at }) => changedField(packs, at)) }));
   const isAt = (finding, { entry }) => finding.entry === entry.toLowerCase();
   const finds = (finding, { page, changes }) =>
     finding.steps !== null && changes.some((change) => isAt(finding, change) && (namesField(finding.steps, change.path) || (finding.pages.includes(page) && sameGroup(finding.steps, change.path))));

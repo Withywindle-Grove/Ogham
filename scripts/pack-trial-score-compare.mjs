@@ -105,6 +105,8 @@ export function compareBuilds(keyPacks, builtPacks, sheet) {
     return a.words === b.words && a.links.length === b.links.length && a.links.every((link, i) => links.sameTextLink(link, b.links[i], at));
   };
   const sameWord = (field, key, built, at) => {
+    // 07 leaves a figure of a creature free: 12 and "12" say the same. Everywhere else a number is not a text.
+    if (at.path[0]?.name === 'fields' && (at.key ?? at.built).part === 'statBlocks') return sameText(String(key), String(built), at);
     if (typeof key !== 'string' || typeof built !== 'string') return key === built;
     if (isLinkField(field)) return links.sameLink(field, key, built, at);
     return sameText(key, built, at) || links.sameThing(key, built, at);
@@ -131,7 +133,10 @@ export function compareBuilds(keyPacks, builtPacks, sheet) {
   const one = (at, key, built, same, show = shown) => {
     if (isEmpty(key) && isEmpty(built)) return;
     const verdict = isEmpty(key) ? 'extra' : isEmpty(built) ? 'missing' : same ? 'right' : 'wrong';
-    tell(verdict, at, isEmpty(key) ? null : show(key, 'key'), isEmpty(built) ? null : show(built, 'built'));
+    // A number and the same number as a text look alike, so the report names the kind.
+    const alike = verdict === 'wrong' && typeof key !== typeof built && show(key, 'key') === show(built, 'built');
+    const showed = (value, side) => (isEmpty(value) ? null : `${show(value, side)}${alike ? ` (a ${typeof value === 'string' ? 'text' : typeof value})` : ''}`);
+    tell(verdict, at, showed(key, 'key'), showed(built, 'built'));
   };
 
   /** The pairs of two lists of things: the same name or the likest words; a block of book text by its words alone. */

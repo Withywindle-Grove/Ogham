@@ -36,14 +36,6 @@
   "M005.028": {
    "omit": "structure",
    "reason": "The tool reads the table's row of column headings as one heading. The pack holds each of them as a column."
-  },
-  "M004.032": {
-   "omit": "structure",
-   "reason": "The tool reads the wrapped last row (\"12 or more\") as two rows. The pack holds the row whole: min 12, \"Warm\", \"They offer help or a warning.\""
-  },
-  "M004.033": {
-   "omit": "structure",
-   "reason": "The tool reads the wrapped last row (\"12 or more\") as two rows. The pack holds the row whole: min 12, \"Warm\", \"They offer help or a warning.\""
   }
  },
  "pack": {
@@ -55,9 +47,6 @@
   },
   "items[7].notes": {
    "keep": "The pack's own line on misprint 1 (\"no night shows\")."
-  },
-  "rulesSets[0].gmReference[1].entries[3].text.blocks[9].table.rows[4][0]": {
-   "keep": "\"12 or more\", as printed. The tool reads the wrapped cell as two rows."
   }
  },
  "duplicates": [

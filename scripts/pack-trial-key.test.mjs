@@ -130,6 +130,16 @@ describe.each([
     expect([paths, tables]).toEqual([[], []]);
   });
 
+  // Purpose: a reviewer gets the triage, so a line of it that names a unit or a text of an older book, which the scorecard
+  // passes over, would be a finding on nothing planted.
+  it('names in its triage only what the book and the pack have', () => {
+    const { units, pack: kept } = readJson(join(KEY_DIR, `${id}.triage.json`));
+    const pack = readJson(path);
+    const at = (name) => name.split(/[.[\]]+/).filter(Boolean).reduce((value, step) => value?.[step], pack);
+    expect(Object.keys(units).filter((unit) => !printed.units.some((one) => one.id === unit))).toEqual([]);
+    expect(Object.keys(kept).filter((name) => at(name) === undefined)).toEqual([]);
+  });
+
   // Purpose: every rules text is in the book's own words, but those on the list of reasons.
   it("has the book's words in its rules texts", () => {
     const text = join(folder, `${id}.txt`);
