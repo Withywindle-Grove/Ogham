@@ -1891,30 +1891,38 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
 }
 
 /**
- * Use dots for a limited-use power (ruled 2026-10-26): one mark per use, an ember while it's left, a cold ring once
- * spent (lsc-b3: the plain `Embers`, the app's one uses mark, lsc-6). Tap an ember to mark a use; tap a ring to give it
- * back. Each mark is a 44 px target; the words say what's left.
+ * Use dots for a limited-use power (ruled 2026-10-26; one line and close together, Francis, 2026-12-23): the uses as the
+ * app's one uses mark (plain `Embers`, lsc-6), an ember a use left, a cold ring a use spent, past five "×N" of each. The
+ * embers together are one 44 px button that marks a use; the rings together are another that gives one back: so the marks
+ * stand as close as on a row, and each target keeps its size. No words on screen; `heard` is what a screen reader hears.
  */
-export function UseDots({ name, uses, spent, onChange }: { name: string; uses: number; spent: number; onChange: (spent: number) => void }) {
+export function UseDots({ name, uses, spent, heard, onChange }: { name: string; uses: number; spent: number; heard?: string; onChange: (spent: number) => void }) {
   const left = Math.max(0, uses - spent);
+  const cold = uses - left;
+  const group = useRef<HTMLSpanElement>(null);
+  const tapped = useRef(false);
+  // The last ember's (or ring's) button goes with it: a keyboard's place moves to the button that is left.
+  useEffect(() => {
+    if (tapped.current && !group.current?.contains(document.activeElement)) group.current?.querySelector('button')?.focus();
+    tapped.current = false;
+  }, [left]);
+  const change = (next: number) => {
+    tapped.current = group.current?.contains(document.activeElement) ?? false;
+    onChange(next);
+  };
   return (
-    <div className="use-dots" role="group" aria-label={`${name}: ${left} of ${uses} left`}>
-      {Array.from({ length: uses }, (_, i) => {
-        const isLeft = i < left;
-        return (
-          <button
-            key={i}
-            type="button"
-            className={isLeft ? 'use-dots__dot' : 'use-dots__dot use-dots__dot--spent'}
-            aria-label={isLeft ? `Use ${name}` : `Give back a use of ${name}`}
-            onClick={() => onChange(isLeft ? spent + 1 : spent - 1)}
-          >
-            <Embers left={isLeft ? 1 : 0} spent={isLeft ? 0 : 1} kind="plain" />
-          </button>
-        );
-      })}
-      <span className="use-dots__left">{left === 0 ? 'None left' : `${left} left`}</span>
-    </div>
+    <span ref={group} className="use-dots" role="group" aria-label={`${name}: ${heard ?? `${left} of ${uses} left`}`}>
+      {left > 0 && (
+        <button type="button" className="use-dots__left" aria-label={`Use ${name}`} onClick={() => change(spent + 1)}>
+          <Embers left={left} spent={0} of={uses} kind="plain" />
+        </button>
+      )}
+      {cold > 0 && (
+        <button type="button" className="use-dots__spent" aria-label={`Give back a use of ${name}`} onClick={() => change(spent - 1)}>
+          <Embers left={0} spent={cold} of={uses} kind="plain" />
+        </button>
+      )}
+    </span>
   );
 }
 

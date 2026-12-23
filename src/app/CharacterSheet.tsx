@@ -1558,17 +1558,21 @@ function SheetView({
       countsContext(rulesSets, character.level),
     );
     const packId = entryByRef(setting?.all, kind, ref)?.packId;
-    // What is left of its uses, a labelled line after its words (72-B2); none for one not gained yet.
+    // What is left of its uses, a labelled line of embers after its words (72-B2); none for one not gained yet.
     const chip = traitChipGroups
       .flatMap((g) => g.chips)
       .find((c) => c.key === key);
     const uses =
       chip && chip.uses > 0
-        ? [{ label: "Uses", text: abilityUsesLine(chip, chip.spent) }]
-        : [];
+        ? {
+            left: chip.uses - chip.spent,
+            spent: chip.spent,
+            said: abilityUsesLine(chip, chip.spent),
+          }
+        : undefined;
     return {
       ...opened,
-      headings: [...uses, ...opened.headings],
+      ...(uses ? { uses } : {}),
       ...(packId ? { packId } : {}),
     };
   };
@@ -2262,18 +2266,19 @@ function SheetView({
       meta: `${p.entry.name}, ${p.list.name}`,
       lead: p.note,
       ...(p.roll ? { roll: p.roll } : {}),
+      ...(p.uses
+        ? {
+            uses: {
+              left: p.uses.count - spent,
+              spent,
+              said: abilityUsesLine(
+                { uses: p.uses.count, refill: p.uses.per },
+                spent,
+              ),
+            },
+          }
+        : {}),
       headings: [
-        ...(p.uses
-          ? [
-              {
-                label: "Uses",
-                text: abilityUsesLine(
-                  { uses: p.uses.count, refill: p.uses.per },
-                  spent,
-                ),
-              },
-            ]
-          : []),
         ...(p.spellId
           ? [
               {
@@ -2850,16 +2855,26 @@ function SheetView({
           description={entry.description}
           // An ability's roll (plf-9; frame 53-2): one labelled line, "Roll", between its words and "From".
           headings={withBonusTake(
-            entry.roll
-              ? [
-                  {
-                    label: "Roll",
-                    content: <AbilityRollWords roll={entry.roll} />,
-                    lineClass: ABILITY_ROLL_LINE,
-                  },
-                  ...entry.headings,
-                ]
-              : entry.headings,
+            [
+              ...(entry.roll
+                ? [
+                    {
+                      label: "Roll",
+                      content: <AbilityRollWords roll={entry.roll} />,
+                      lineClass: ABILITY_ROLL_LINE,
+                    },
+                  ]
+                : []),
+              ...(entry.uses
+                ? [
+                    {
+                      label: "Uses",
+                      content: <Embers {...entry.uses} kind="plain" />,
+                    },
+                  ]
+                : []),
+              ...entry.headings,
+            ],
             // After its Counts line, a trait's bonus hit points to take (pp-33; page 66, 66-A1).
             bonusTake?.(entry, {
               asking: false,

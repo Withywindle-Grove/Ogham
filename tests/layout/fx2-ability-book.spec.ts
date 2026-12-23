@@ -8,14 +8,17 @@
 //   3. The other kinds of block (labelled lines, a numbered list, a box, the setting's table) take the same faces.
 //   4. The messy case: a 48-letter name, a table of 40 rows with a long last cell, 999 uses with one left: the table
 //      wraps its words and never runs past the pop-up; the name, ✕ and Got it can be reached.
+//      Its uses are one ember "×1" and one ring "×998".
 //   5. The full sheet, which keeps its own form, has the same Uses line, and a picked trait's power has one too.
 //   6. Not pinned, as the frame draws it, the pop-up has no "Order in At hand" row.
-//   7. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
+//   7. The uses are embers on one line at the right of "Uses", with no count in words (Francis, 2026-12-23).
+//   8. An ability with uses and no words from the pack says so quietly, over the same Uses line.
+//   9. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
 // Named pictures go to test-results/layout-screens for sitting C.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { HERON_CALL, LONG_QUELL, QUELL, REED_SENSE } from '../../src/testing/layoutP1Ability.ts';
+import { HERON_CALL, LONG_QUELL, MUD_STRIDE, QUELL, REED_SENSE } from '../../src/testing/layoutP1Ability.ts';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
 const SIZES = [
@@ -42,6 +45,25 @@ async function openAbility(page: Page, head: string, name: string, size: { width
 const top = async (part: Locator) => (await part.boundingBox())!.y;
 const faceOf = (part: Locator) => part.evaluate((el) => getComputedStyle(el).fontFamily.split(',')[0]);
 
+const marksOf = (part: Locator) =>
+  part.evaluate((el) => [...el.querySelectorAll('.embers--plain .embers__ember, .embers--plain .embers__spent')].map((m) => (m.classList.contains('embers__ember') ? 'ember' : 'ring')));
+
+/** The Uses line: "Uses" alone in words, its marks beside it on one line, each button at least 44 px. */
+async function usesBeside(dialog: Locator, marks: string[], shown = 'Uses') {
+  const line = dialog.locator('.book-line').filter({ has: dialog.page().locator('.use-dots') });
+  await line.scrollIntoViewIfNeeded();
+  await expect(line).toHaveText(shown);
+  expect(await marksOf(line)).toEqual(marks);
+  const label = (await line.locator('.book-label').boundingBox())!;
+  const mark = (await line.locator('.embers__ember, .embers__spent').first().boundingBox())!;
+  expect(mark.x).toBeGreaterThan(label.x + label.width);
+  expect(Math.abs(mark.y + mark.height / 2 - (label.y + label.height / 2))).toBeLessThanOrEqual(4);
+  for (const button of await allOf(line.getByRole('button'), { atLeast: 1 })) {
+    const box = (await button.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
+  }
+}
+
 async function sound(page: Page) {
   expect(await layoutProblems(page)).toEqual([]);
   expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
@@ -55,16 +77,17 @@ for (const size of [{ name: 'upright', width: 820, height: 1180 }, SIZES[2]] as 
       await player.getByRole('button', { name: 'Got it' }).click();
       await openFullSheetFromMenu(page);
       const abilities = page.getByRole('region', { name: 'Abilities', exact: true });
-      const opened = async (name: string, line: string, picture: string) => {
+      const opened = async (name: string, marks: string[], picture: string) => {
         await abilities.getByRole('button', { name: new RegExp(`^${name}`) }).click();
         const dialog = page.getByRole('dialog', { name });
-        await expect(dialog.getByText(line)).toBeVisible();
+        await expect(dialog.locator('.embers--plain')).toBeVisible();
+        expect(await marksOf(dialog)).toEqual(marks);
         await sound(page);
         await page.screenshot({ path: `test-results/layout-screens/72-B2-${picture}-${size.name}-${scheme}.png` });
         await dialog.getByRole('button', { name: /^Close/ }).click();
       };
-      await opened(QUELL, '1 of 3 left today', 'sheet-uses');
-      await opened(HERON_CALL, '2 of 3 left, back each rest', 'sheet-power-uses');
+      await opened(QUELL, ['ember', 'ring', 'ring'], 'sheet-uses');
+      await opened(HERON_CALL, ['ember', 'ember', 'ring'], 'sheet-power-uses');
     });
   }
 }
@@ -78,7 +101,7 @@ for (const size of SIZES) {
       const parts = [dialog.locator('.book-paragraph'), dialog.getByText('How it is done'), dialog.locator('ul.book-list'), dialog.getByText('What answers'), dialog.getByRole('table', { name: 'Quelling' }), dialog.locator('.book-line').first(), dialog.locator('.book-source'), dialog.getByRole('button', { name: 'Got it' })];
       const tops = await Promise.all(parts.map(top));
       expect(tops).toEqual([...tops].sort((a, b) => a - b));
-      await expect(dialog.locator('.book-line').first()).toHaveText('Uses 1 of 3 left today');
+      await usesBeside(dialog, ['ember', 'ring', 'ring']);
       await expect(dialog.getByRole('button', { name: /roll/i })).toHaveCount(0);
       // One face for the text's own parts and the entry's.
       expect(await faceOf(dialog.locator('.book-list li').first())).toBe(await faceOf(dialog.locator('.book-paragraph')));
@@ -101,7 +124,7 @@ for (const size of SIZES) {
       const dialog = page.getByRole('dialog', { name: QUELL });
       await expect(dialog.getByRole('button', { name: 'Pin to top' })).toBeVisible();
       await expect(dialog.getByText('Order in At hand')).toHaveCount(0);
-      await expect(dialog.locator('.book-line').first()).toHaveText('Uses 1 of 3 left today');
+      await usesBeside(dialog, ['ember', 'ring', 'ring']);
       await sound(page);
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-unpinned-${size.name}-${scheme}.png` });
     });
@@ -125,14 +148,20 @@ for (const size of SIZES) {
       // The table's words wrap: its box never scrolls sideways, and every cell is inside the pop-up.
       const box = dialog.locator('.book-table__box');
       expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-      const uses = dialog.locator('.book-line').filter({ hasText: '1 of 999 left today' });
-      await uses.scrollIntoViewIfNeeded();
-      await expect(uses).toBeVisible();
+      await usesBeside(dialog, ['ember', 'ring'], 'Uses×1×998');
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-messy-uses-${size.name}-${scheme}.png` });
       const done = dialog.getByRole('button', { name: 'Got it' });
       await done.scrollIntoViewIfNeeded();
       await done.click();
       await expect(dialog).toHaveCount(0);
+    });
+
+    test(`an ability with uses and no words says so quietly (${size.name}, ${scheme})`, async ({ page }) => {
+      const dialog = await openAbility(page, 'abilitybookmessy', MUD_STRIDE, size, scheme);
+      await expect(dialog.getByText("Your setting doesn't describe this ability.")).toBeVisible();
+      await usesBeside(dialog, ['ember', 'ember', 'ember', 'ember']);
+      await sound(page);
+      await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-no-words-${size.name}-${scheme}.png` });
     });
   }
 }

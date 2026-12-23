@@ -741,7 +741,7 @@ export function PlayerScreen({
   const sourceOf = (kind: string, ref: string | null, page: string) => {
     const entry = ref ? entryByRef(setting?.all, kind, ref) : undefined;
     const pack = entry && setting?.packs.find((p) => p.packId === entry.packId);
-    return pack ? packAndPage(pack.shortName, page, pack.sourceTitles) : null;
+    return packAndPage(pack?.shortName ?? '', page, pack?.sourceTitles) || null;
   };
   // The head's words (dec-13 C2, ps-3, ps-5): the name, "the" kindred, the title. For race-as-class the kindred is the
   // one the class names (ruled 2026-10-29). The class and level are the level block's (C3). Without a class, the card

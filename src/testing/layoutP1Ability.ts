@@ -18,6 +18,8 @@ export const QUELL = 'Quell the drowned';
 /** The same named at 48 letters (`abilitybookmessy`). */
 export const LONG_QUELL = 'Quell the drowned of the Seven Sunken Causeways!';
 export const REED_SENSE = 'Reed sense';
+/** An ability with four uses, none spent, and no words from its pack (`abilitybookmessy`). */
+export const MUD_STRIDE = 'Mud stride';
 
 const QUELLING = [
   ['3 or less', 'Nothing answers.'],
@@ -55,7 +57,7 @@ export const reedSense = (): Data => ({
     blocks: [
       { lead: 'Range', text: 'As far as the reeds stand.' },
       { lead: 'It fails.', text: 'In a dead calm.' },
-      { p: 'Bog folk read the reeds as others read a road.' },
+      { p: 'Bog folk read the reeds as others read a road, by a [[item:storm-lantern|storm lantern]].' },
       { list: ['Kneel at the water.', 'Listen for ten breaths.'], numbered: true },
       { box: [{ p: 'The reed bends before the [[item:sunken-bell|sunken bell]] rings.' }], title: 'Old saying' },
       { tableRef: REED_TABLE.id },
@@ -81,7 +83,7 @@ export function withAbilityBook(head: string, kind: string, data: Data): Data {
   if (!isAbilityBookHead(head)) return data;
   const abilities = Array.isArray(data.abilities) ? (data.abilities as Data[]) : [];
   if (kind === 'class' && data.id === 'lantern-warden') return { ...data, abilities: [...abilities, quell(head === 'abilitybookmessy')] };
-  if (kind === 'race' && data.id === 'bog-folk') return { ...data, abilities: [...abilities, reedSense()] };
+  if (kind === 'race' && data.id === 'bog-folk') return { ...data, abilities: [...abilities, reedSense(), ...(head === 'abilitybookmessy' ? [{ name: MUD_STRIDE, uses: { count: 4, per: 'rest' } }] : [])] };
   return data;
 }
 
