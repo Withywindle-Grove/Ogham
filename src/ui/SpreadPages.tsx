@@ -11,12 +11,11 @@
 // Its parts are the pop-up's body (the children of a Dialog), or of creation's side panel beside the list (FX2-11b,
 // #758; frame 72-B7, with Pick at its foot): the pages, the source line, the foot.
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { plainLinks, type LinkMark } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
 import { pageOf, pagesOf, topOf, type BlockMeasure, type Page, type PagePiece } from '../modules/library/spreadPages.ts';
-import { BookTable } from './creation.tsx';
+import { BookWords, type BookLinks } from './BookBlocks.tsx';
+import { BookTable } from './BookTable.tsx';
 import { Icon } from './icons.tsx';
-import { LinkInText } from './LinkInText.tsx';
 import { RuleText } from './RuleText.tsx';
 import './SpreadPages.css';
 
@@ -37,14 +36,8 @@ function useSheet(): boolean {
   return on;
 }
 
-/** A link the caller can open, and what a tap does (the Link in text, pw-5). Without it every link is its label. */
 /** The source line under a book entry's words (cef-6): "From your setting’s rules: Fen Rules, p. 41.", a full stop added. */
 export const settingSourceLine = (source: string): string => `From your setting’s rules: ${source}${/[.!?]$/.test(source) ? '' : '.'}`;
-
-export interface SpreadLinks {
-  canOpen: (link: LinkMark) => boolean;
-  onOpen: (link: LinkMark) => void;
-}
 
 /** A level as a table's first cell gives it: "3", "1 to 4", "1-4", "1–4", "9+"; null for anything else. */
 function levelSpan(cell: string): [number, number] | null {
@@ -81,15 +74,9 @@ const headerLength = (blocks: readonly RuleBlock[]) => {
   return run > 1 ? run : 0;
 };
 
-/** Words with their link marks: a link the caller can open is a tap (the Link in text), else its label. */
-function Words({ text, links }: { text: string; links: SpreadLinks | undefined }) {
-  if (!links || !text.includes('[[')) return <>{plainLinks(text)}</>;
-  return <LinkInText text={text} canOpen={links.canOpen} onOpen={links.onOpen} />;
-}
-
 /** One block whole (out of sight, to be measured) or one piece of it on a page. */
-function Block({ block, piece, measure, level, links, measuring }: { block: RuleBlock; piece: PagePiece | null; measure: BlockMeasure | undefined; level: number | undefined; links: SpreadLinks | undefined; measuring: boolean }) {
-  const words = (text: string) => <Words text={text} links={measuring ? undefined : links} />;
+function Block({ block, piece, measure, level, links, measuring }: { block: RuleBlock; piece: PagePiece | null; measure: BlockMeasure | undefined; level: number | undefined; links: BookLinks | undefined; measuring: boolean }) {
+  const words = (text: string) => <BookWords text={text} links={measuring ? undefined : links} />;
   switch (block.kind) {
     case 'h':
       return <h3 className="book-subhead spread-pages__heading">{block.text}</h3>;
@@ -179,7 +166,7 @@ function measureOf(block: RuleBlock, el: HTMLElement, gap: number): BlockMeasure
  * pop-up's own button (Got it; Pick in creation). `level`: the character's, for its row in a level table (the Player
  * tab; not in creation).
  */
-export function SpreadPages({ name, blocks, source, foot, level, links }: { name: string; blocks: readonly RuleBlock[]; source: string; foot: ReactNode; level?: number; links?: SpreadLinks }) {
+export function SpreadPages({ name, blocks, source, foot, level, links }: { name: string; blocks: readonly RuleBlock[]; source: string; foot: ReactNode; level?: number; links?: BookLinks }) {
   const sheet = useSheet();
   const pagerRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -274,7 +261,7 @@ export function SpreadPages({ name, blocks, source, foot, level, links }: { name
               <Fragment key={i}>
                 <span className="book-label">{b.lead}</span>
                 <span>
-                  <Words text={b.text} links={measuring ? undefined : links} />
+                  <BookWords text={b.text} links={measuring ? undefined : links} />
                 </span>
               </Fragment>
             ) : null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemPowerUsesWords, itemPowersOf } from './itemPowers.ts';
+import { abilityUsesLine, itemPowerUsesWords, itemPowersOf } from './itemPowers.ts';
 import { limitedAbilities, powersWithUses, preparedByLevel, preparedProblem, readPlay, slotsOf, spellLine, spellListOf, traitsWithUsesOf } from './playState.ts';
 
 // Invented content only (hard rule 2).
@@ -78,6 +78,19 @@ describe('what a character has prepared and spent (Player screen redesign, ruled
     ]);
     expect(limitedAbilities(null, null, 3)).toEqual([]);
   });
+
+  // Purpose: a power keeps its note's blocks for its pop-up (72-B2), its words on one line for its row, and the page
+  // the pack names: its own, else its class's or kindred's.
+  it('limited-use powers keep a note’s blocks and the page it is from', () => {
+    const note = { blocks: [{ p: 'Raise the light.' }, { h: 'What answers' }] };
+    const klass = { source: 'p. 20', abilities: [{ name: 'Quell the drowned', uses: 3, note, source: 'p. 22' }, { name: 'Ember ward', uses: 1, note: 'Plain words.' }] };
+    const [quell, ward] = limitedAbilities(klass, null, 1);
+    expect(quell!.noteBlocks?.blocks.map((b) => b.kind)).toEqual(['p', 'h']);
+    expect(quell!.note).toMatch(/^Raise the light\./);
+    expect(quell!.page).toBe('p. 22');
+    expect(ward).not.toHaveProperty('noteBlocks');
+    expect(ward!.page).toBe('p. 20');
+  });
 });
 
 describe('the Traits rows with uses (dec-13 C12; the automatic review of #1021)', () => {
@@ -144,5 +157,14 @@ describe("an item's powers with uses (RC-10, #988; 07 items[].abilities {name, n
     expect(itemPowerUsesWords({ uses: 1, refill: 'day' }, 1)).toBe('None of 1 left today');
     expect(itemPowerUsesWords({ uses: 3, refill: 'rest' }, 1)).toBe('2 of 3 left, back each rest');
     expect(itemPowerUsesWords({ uses: 2, refill: '' }, 0)).toBe('2 of 2 left');
+  });
+
+  // Purpose: the Uses line of an ability's pop-up (72-B2) says what is left as the frame writes it, and who says when
+  // the uses come back where the pack doesn't.
+  it('writes an ability’s Uses line: what is left, and who gives them back where the pack doesn’t say', () => {
+    expect(abilityUsesLine({ uses: 3, refill: 'day' }, 2)).toBe('1 of 3 left today');
+    expect(abilityUsesLine({ uses: 3, refill: 'day' }, 3)).toBe('None of 3 left today');
+    expect(abilityUsesLine({ uses: 999, refill: 'rest' }, 998)).toBe('1 of 999 left, back each rest');
+    expect(abilityUsesLine({ uses: 2, refill: ' ' }, 0)).toBe('2 of 2 left. Your GM says when they come back.');
   });
 });

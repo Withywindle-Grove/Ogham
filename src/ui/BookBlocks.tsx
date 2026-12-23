@@ -1,0 +1,109 @@
+// Rule text in blocks (pf-18) in the book format's own faces (FX2-9, #750; fx2-10, cef-1; mockup december/72, frame
+// 72-B2, approved 2026-12-07): what an entry's pop-up (`EntryPanel`) draws for an ability its pack writes in blocks. A
+// heading is the book's sub-heading, a lead-in a labelled line, a table the Book table, a list the book's list, and a
+// link the reader can open the Link in text. No look of its own: each part is the one the entry's other lines use. The
+// blocks have no box round them, so the card spaces them as it spaces its own lines.
+import { Fragment } from 'react';
+import { blocksOfRead, type TableOf } from '../modules/expedition/placeRules.ts';
+import { plainLinks, type LinkMark } from '../modules/library/linkMarks.ts';
+import type { RuleBlock, RuleTextBlocks } from '../modules/library/ruleText.ts';
+import { BookTable } from './BookTable.tsx';
+import { LinkInText } from './LinkInText.tsx';
+import './BookBlocks.css';
+import './RuleText.css';
+
+/** The links the caller can open, and what a tap does (the Link in text, pw-5). Without it every link is its label. */
+export interface BookLinks {
+  canOpen: (link: LinkMark) => boolean;
+  onOpen: (link: LinkMark) => void;
+}
+
+/** Words with their link marks: a link the caller can open is a tap (the Link in text), else its label. */
+export function BookWords({ text, links }: { text: string; links: BookLinks | undefined }) {
+  if (!links || !text.includes('[[')) return <>{plainLinks(text)}</>;
+  return <LinkInText text={text} canOpen={links.canOpen} onOpen={links.onOpen} />;
+}
+
+/** The longest cell that stays on one line: "3 or less", "9 to 11", "+4 to hit". A column with a longer one is words. */
+const ONE_LINE = 16;
+
+/** A table's columns of words, which wrap; its columns of figures and short ranges do not. */
+const wordsColumns = (rows: readonly (readonly string[])[]): number[] => {
+  const count = Math.max(0, ...rows.map((row) => row.length));
+  return Array.from({ length: count }, (_, m) => m).filter((m) => rows.some((row) => plainLinks(row[m] ?? '').length > ONE_LINE));
+};
+
+function Table({ title, columns, rows, links }: { title: string; columns: readonly string[]; rows: readonly (readonly string[])[]; links: BookLinks | undefined }) {
+  return (
+    <BookTable
+      title={plainLinks(title) || 'Table'}
+      bar={title !== ''}
+      titleStart
+      head={columns.map(plainLinks)}
+      rows={rows.map((row) => row.map((cell, m) => <BookWords key={m} text={cell} links={links} />))}
+      wordsColumn={wordsColumns(rows)}
+    />
+  );
+}
+
+/** A text's blocks, in the pack's order, every one drawn (mc-34). `tableOf`: the tables the reader's setting holds. */
+export function BookBlocks({ text, tableOf, links }: { text: RuleTextBlocks; tableOf?: TableOf; links?: BookLinks }) {
+  const drawn = (block: RuleBlock) => {
+    switch (block.kind) {
+      case 'h':
+        return <h3 className="book-subhead">{plainLinks(block.text)}</h3>;
+      case 'lead':
+        return (
+          <p className="book-line">
+            <span className="book-label">{plainLinks(block.lead)}</span> <BookWords text={block.text} links={links} />
+          </p>
+        );
+      case 'p':
+      case 'statLine':
+        return (
+          <p className="book-paragraph">
+            <BookWords text={block.text} links={links} />
+          </p>
+        );
+      case 'list': {
+        const Items = block.numbered ? 'ol' : 'ul';
+        return (
+          <Items className="book-list">
+            {block.items.map((item, i) => (
+              <li key={i}>
+                <BookWords text={item} links={links} />
+              </li>
+            ))}
+          </Items>
+        );
+      }
+      case 'table':
+        return <Table title={block.title} columns={block.columns} rows={block.rows} links={links} />;
+      case 'tableRef': {
+        // A table the setting holds, drawn where the text names it (pp-9); one it lacks draws nothing.
+        const [found] = blocksOfRead({ blocks: [block] }, tableOf);
+        return found?.kind === 'table' ? <Table title={found.title} columns={found.columns} rows={found.rows} links={undefined} /> : null;
+      }
+      case 'box':
+        // A box left with nothing to draw and no title draws nothing, as the shared reader has it.
+        if (blocksOfRead({ blocks: [block] }, tableOf).length === 0) return null;
+        return (
+          <div className="rule-text__box book-box">
+            {block.title && <p className="rule-text__box-title">{plainLinks(block.title)}</p>}
+            {block.blocks.map((inner, i) => (
+              <Fragment key={i}>{drawn(inner)}</Fragment>
+            ))}
+          </div>
+        );
+      case 'source':
+        return <p className="rule-text__source">{plainLinks(block.text)}</p>;
+    }
+  };
+  return (
+    <>
+      {text.blocks.map((block, i) => (
+        <Fragment key={i}>{drawn(block)}</Fragment>
+      ))}
+    </>
+  );
+}

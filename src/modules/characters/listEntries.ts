@@ -60,6 +60,8 @@ export interface ValueEntry {
    * B25); the pack it is from, for its links. Absent when the pack gives none: today's pop-up (fx2-28, B2).
    */
   spread?: { blocks: RuleBlock[]; source: string; packId: string | null };
+  /** The pack a trait's words are from, for the links and the tables they name (72-B2); absent for other entries. */
+  packId?: string;
 }
 
 /** What the entries are read from: the setting, and the character they're opened for. */

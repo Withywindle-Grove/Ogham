@@ -1,0 +1,84 @@
+// The Book table (06 Components, Entry, book format: variant book table; ds-8, dec-10 S3), in a file of its own so that
+// the book's blocks (`BookBlocks`) and creation's entry (`creation.tsx`, which hands it on) both draw it. Its look is
+// `.book-table` in creation.css.
+import type { ReactNode } from 'react';
+import './creation.css';
+
+/**
+ * A table in the book's style (ds-8, dec-10 S3): a filled title bar with the table's name, a head row over a rule, the
+ * rows banded. It reads as one table to a screen reader, named by its title.
+ */
+export function BookTable({
+  title,
+  head,
+  rows,
+  marked,
+  markedSpoken,
+  wordsColumn,
+  titleStart = false,
+  bar = true,
+  stack,
+  className,
+}: {
+  title: string;
+  head: readonly string[];
+  /** Each row's cells: words, or a part (a link, a toggle) in the stock table's. */
+  rows: readonly (readonly ReactNode[])[];
+  /**
+   * Variant "title at the start": the title bar's words left-aligned, as frame M2h draws the Burden pop-up's tables
+   * (tfb-4; Francis's fix of 2026-11-20). Off, the title stays centred as creation's tables draw it.
+   */
+  titleStart?: boolean;
+  /** A row drawn in bold (the character's own band, B4); `markedSpoken` is said after its first cell, not shown. */
+  marked?: number;
+  markedSpoken?: string;
+  /** A table's column of words (a level table's titles), or its columns, which alone wrap; every other column stays on
+   * one line, and a table of figures alone (no words column) keeps every cell on one line (cs-40a, F8: a cell never
+   * wraps its value); its box scrolls sideways when it cannot fit. */
+  wordsColumn?: number | readonly number[];
+  /** Off: no title bar drawn (the title still names the table for a screen reader): the stock table's folds (TW8). */
+  bar?: boolean;
+  /**
+   * Variant "stacked" (TW8k, ap-13): in a narrow box each row stacks, the first cell on its own line and the others on
+   * the line under it, the heads the same way; each column's class (`stack[m]`) lets the caller place it on that line.
+   */
+  stack?: readonly string[];
+  className?: string;
+}) {
+  const isWords = (m: number) => (typeof wordsColumn === 'number' ? m === wordsColumn : !!wordsColumn?.includes(m));
+  const cellClass = (m: number) => [!isWords(m) ? 'book-table__figure' : '', stack?.[m] ?? ''].filter(Boolean).join(' ') || undefined;
+  const tableClass = ['book-table', titleStart ? 'book-table--title-start' : '', stack ? 'book-table--stack' : '', className ?? ''].filter(Boolean).join(' ');
+  return (
+    // Its own box scrolls sideways when the table truly cannot fit (the largest text size), never the page.
+    <div className={stack ? 'book-table__box book-table__box--stack' : 'book-table__box'} role="region" aria-label={title} tabIndex={0}>
+      <table className={tableClass}>
+        <caption className={bar ? undefined : 'visually-hidden'}>{title}</caption>
+        {/* A table a pack gives no heads has no head row. */}
+        {head.some(Boolean) && (
+          <thead>
+            <tr>
+              {head.map((cell, m) => (
+                // Keyed by place: a head may be empty, and two may be (Add item's last two columns, 85-C1).
+                <th key={m} scope="col" className={cellClass(m)}>
+                  {cell}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {rows.map((row, n) => (
+            <tr key={n} className={n === marked ? 'book-table__marked' : undefined}>
+              {row.map((cell, m) => (
+                <td key={m} className={cellClass(m)}>
+                  {cell}
+                  {n === marked && m === 0 && markedSpoken && <span className="visually-hidden">{markedSpoken}</span>}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

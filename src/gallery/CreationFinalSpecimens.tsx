@@ -140,7 +140,7 @@ export function CreationFinalSpecimens({ Specimen }: { Specimen: SpecimenPart })
           asSheet={false}
         />
       </Specimen>
-      <Specimen name="A trait whose note is in blocks (tfb-5, row C9; page M2, frames M2a and M2b): each block on its own line, a bold lead-in starting its paragraph, a list; an empty block left out; a long name; Got it at the foot">
+      <Specimen name="A trait whose note is in blocks (tfb-5, row C9; page M2, frames M2a and M2b): each block on its own line, a lead-in as a labelled line (72-B2), a list; an empty block left out; a long name; Got it at the foot">
         <EntryPanel
           name="Oath to the Company of the Seven Cairns and its Lantern Wardens" // words: names
           meta="River Rules, p. 18" // words: names

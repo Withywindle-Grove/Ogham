@@ -107,6 +107,8 @@ import {
   traitGroups,
   usesWords,
 } from "../modules/characters/traitChips.ts";
+import { abilityUsesLine } from "../modules/characters/itemPowers.ts";
+import { tablesOf } from "../modules/expedition/placeRules.ts";
 import {
   ADVANCEMENT_FILLS,
   advancementOf,
@@ -114,7 +116,8 @@ import {
 import { campaignChoices, weaponSetup } from "./weaponSetup.ts";
 import { ownedByWeaponSkills } from "../modules/characters/weaponSkills.ts";
 import { languageList } from "../modules/characters/creationGuide.ts";
-import { EntryPanel, useOnline } from "../ui/creation.tsx";
+import { useOnline } from "../ui/creation.tsx";
+import { LinkedEntry } from "./LinkedEntry.tsx";
 import { SpreadEntry } from "./SpreadEntry.tsx";
 import {
   acLines,
@@ -1221,8 +1224,8 @@ function SheetView({
   bonusTake,
   linksFrom,
 }: {
-  /** Where a spread's links read their entries from (FX2-11a): the database and the character's campaign. */
-  linksFrom?: { db: Db; campaignId: string };
+  /** Where an entry's links read theirs from (a spread's, FX2-11a; an ability's, 72-B2): the database and the character's campaign. */
+  linksFrom: { db: Db; campaignId: string };
   /**
    * An entry's "Take bonus hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
    * its ask, drawn in the entry's place.
@@ -1543,16 +1546,31 @@ function SheetView({
   const traits = traitsOf(figures.race, figures.klass);
   const traitEntryOf = (key: string) => {
     const t = traits.find((x) => x.key === key);
-    return t
-      ? traitEntry(
-          t,
-          t.from === "class"
-            ? packOf("class", character.classRef)
-            : packOf("race", character.raceRef),
-          // Its Counts line (pp-14, #627): a kindred's trait's bonus hit points for this level.
-          countsContext(rulesSets, character.level),
-        )
-      : null;
+    if (!t) return null;
+    const [kind, ref] =
+      t.from === "class"
+        ? ["class", character.classRef]
+        : ["race", character.raceRef];
+    // Its Counts line (pp-14, #627): a kindred's trait's bonus hit points for this level.
+    const opened = traitEntry(
+      t,
+      packOf(kind, ref),
+      countsContext(rulesSets, character.level),
+    );
+    const packId = entryByRef(setting?.all, kind, ref)?.packId;
+    // What is left of its uses, a labelled line after its words (72-B2); none for one not gained yet.
+    const chip = traitChipGroups
+      .flatMap((g) => g.chips)
+      .find((c) => c.key === key);
+    const uses =
+      chip && chip.uses > 0
+        ? [{ label: "Uses", text: abilityUsesLine(chip, chip.spent) }]
+        : [];
+    return {
+      ...opened,
+      headings: [...uses, ...opened.headings],
+      ...(packId ? { packId } : {}),
+    };
   };
   const traitChipGroups = traitGroups(traits, {
     level: character.level,
@@ -2246,7 +2264,15 @@ function SheetView({
       ...(p.roll ? { roll: p.roll } : {}),
       headings: [
         ...(p.uses
-          ? [{ label: "Uses", text: usesWords(p.uses.count, p.uses.per) }]
+          ? [
+              {
+                label: "Uses",
+                text: abilityUsesLine(
+                  { uses: p.uses.count, refill: p.uses.per },
+                  spent,
+                ),
+              },
+            ]
           : []),
         ...(p.spellId
           ? [
@@ -2801,7 +2827,7 @@ function SheetView({
   return (
     <>
       {body}
-      {entry?.spread && linksFrom ? (
+      {entry?.spread ? (
         // A class's or kindred's spread, in pages (FX2-11a; 72-B6, B6b, P3): its own level's row bold.
         <SpreadEntry
           db={linksFrom.db}
@@ -2813,7 +2839,11 @@ function SheetView({
         />
       ) : entry && (
         // The entry, to read (ct3-11): the creation step's entry, without its Pick; an open class's chip opens that class.
-        <EntryPanel
+        <LinkedEntry
+          db={linksFrom.db}
+          campaignId={linksFrom.campaignId}
+          home={entry.packId ?? null}
+          tableOf={setting ? tablesOf(setting.all, entry.packId ?? null) : undefined}
           name={entry.name}
           meta={entry.meta}
           lead={entry.lead}

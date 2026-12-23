@@ -1,0 +1,98 @@
+// FX2-9 (#750): an ability in the book format, as page 72 draws it (docs/design/mockups/december/
+// 72-fixes-loop-2-sitting-a.html, frame 72-B2, approved 2026-12-07; the PC does not differ), on the shared P1-like
+// character (src/testing/layoutP1Ability.ts, heads abilitybook and abilitybookmessy), at 1180 × 820, the PC and 375,
+// light and dark. Purposes, each a plain sentence:
+//   1. 72-B2: Quell the drowned's pop-up has its two sub-headings, its list, its book table, the Uses line and Got it,
+//      in that order, the words in the book's face, and no roll control.
+//   2. A tap on its link opens the thing's own pop-up over it, inside the screen.
+//   3. The other kinds of block (labelled lines, a numbered list, a box, the setting's table) take the same faces.
+//   4. The messy case: a 48-letter name, a table of 40 rows with a long last cell, 999 uses with one left: the table
+//      wraps its words and never runs past the pop-up; the name, ✕ and Got it can be reached.
+//   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
+// Named pictures go to test-results/layout-screens for sitting C.
+import { expect, type Locator, type Page } from '@playwright/test';
+import { LONG_QUELL, QUELL, REED_SENSE } from '../../src/testing/layoutP1Ability.ts';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+
+const SIZES = [
+  { name: 'tablet', width: 1180, height: 820 },
+  { name: 'pc', width: 1440, height: 900 },
+  { name: 'phone', width: 375, height: 812 },
+] as const;
+const SCHEMES = ['light', 'dark'] as const;
+
+async function openAbility(page: Page, head: string, name: string, size: (typeof SIZES)[number], scheme: 'light' | 'dark') {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.setViewportSize({ width: size.width, height: size.height });
+  await page.goto(`/layout.html?as=player&p1=${head}`);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await expect(page.getByRole('region', { name: 'Vitals' })).toBeVisible();
+  await expect(page.getByText('Opening…')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+  await page.getByRole('region', { name: 'Abilities and traits' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  const dialog = page.getByRole('dialog', { name });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+const top = async (part: Locator) => (await part.boundingBox())!.y;
+const faceOf = (part: Locator) => part.evaluate((el) => getComputedStyle(el).fontFamily.split(',')[0]);
+
+async function sound(page: Page) {
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+}
+
+for (const size of SIZES) {
+  for (const scheme of SCHEMES) {
+    test(`72-B2: the ability's sub-headings, list, book table, uses and link (${size.name}, ${scheme})`, async ({ page }) => {
+      const dialog = await openAbility(page, 'abilitybook', QUELL, size, scheme);
+      const link = dialog.getByRole('link', { name: 'storm lantern' });
+      await expect(link).toBeVisible();
+      const parts = [dialog.locator('.book-paragraph'), dialog.getByText('How it is done'), dialog.locator('ul.book-list'), dialog.getByText('What answers'), dialog.getByRole('table', { name: 'Quelling' }), dialog.locator('.book-line').first(), dialog.locator('.book-source'), dialog.getByRole('button', { name: 'Got it' })];
+      const tops = await Promise.all(parts.map(top));
+      expect(tops).toEqual([...tops].sort((a, b) => a - b));
+      await expect(dialog.locator('.book-line').first()).toHaveText('Uses 1 of 3 left today');
+      await expect(dialog.getByRole('button', { name: /roll/i })).toHaveCount(0);
+      // One face for the text's own parts and the entry's.
+      expect(await faceOf(dialog.locator('.book-list li').first())).toBe(await faceOf(dialog.locator('.book-paragraph')));
+      await sound(page);
+      await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-book-${size.name}-${scheme}.png` });
+      await link.click();
+      const lantern = page.getByRole('dialog', { name: 'Storm lantern' });
+      await expect(lantern).toBeVisible();
+      await sound(page);
+      await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-link-${size.name}-${scheme}.png` });
+    });
+
+    test(`72-B2: labelled lines, a numbered list, a box and the setting's table (${size.name}, ${scheme})`, async ({ page }) => {
+      const dialog = await openAbility(page, 'abilitybook', REED_SENSE, size, scheme);
+      await expect(dialog.locator('.book-line').first()).toHaveText('Range As far as the reeds stand.');
+      await expect(dialog.locator('ol.book-list li')).toHaveCount(2);
+      await expect(dialog.locator('.book-box')).toBeVisible();
+      await expect(dialog.getByRole('table', { name: 'Reed signs' })).toBeVisible();
+      await sound(page);
+      await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-blocks-${size.name}-${scheme}.png` });
+    });
+
+    test(`72-B2, messy: a long name, a long table and 999 uses (${size.name}, ${scheme})`, async ({ page }) => {
+      const dialog = await openAbility(page, 'abilitybookmessy', LONG_QUELL, size, scheme);
+      const table = dialog.getByRole('table', { name: 'Quelling' });
+      await expect(table.getByRole('row')).toHaveCount(41);
+      await sound(page);
+      await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-messy-${size.name}-${scheme}.png` });
+      // The table's words wrap: its box never scrolls sideways, and every cell is inside the pop-up.
+      const box = dialog.locator('.book-table__box');
+      expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      const uses = dialog.locator('.book-line').filter({ hasText: '1 of 999 left today' });
+      await uses.scrollIntoViewIfNeeded();
+      await expect(uses).toBeVisible();
+      await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-messy-uses-${size.name}-${scheme}.png` });
+      const done = dialog.getByRole('button', { name: 'Got it' });
+      await done.scrollIntoViewIfNeeded();
+      await done.click();
+      await expect(dialog).toHaveCount(0);
+    });
+  }
+}

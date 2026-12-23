@@ -788,6 +788,8 @@ export function PlayerScreen({
     play,
     onChanged: () => playChanged(),
     source: (from: 'class' | 'race') => (from === 'class' ? sourceOf('class', character.classRef) : sourceOf('race', character.raceRef)),
+    packOf: (from: 'class' | 'race') => entryByRef(setting?.all, from, from === 'class' ? character.classRef : character.raceRef)?.packId ?? null,
+    tables: setting?.all ?? [],
     more: [...traitPowers, ...itemPowers],
   };
 

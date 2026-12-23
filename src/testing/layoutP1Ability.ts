@@ -1,0 +1,92 @@
+// An ability written in pf-18's blocks on the shared P1-like character (FX2-9, #750; page 72, frame 72-B2, approved
+// 2026-12-07). `?p1=abilitybook`: the Lantern Warden's Quell the drowned as the frame draws it (sub-headings, a list, a
+// book table, two of its three uses spent), and the Bog folk's Reed sense, a second one without uses, with every other
+// kind of block (labelled lines, a numbered list, a box, a table the setting holds). `?p1=abilitybookmessy`: Quell named
+// at 48 letters, its table 40 rows long with a wide last row, its uses 999 a day with 998 spent. All invented (hard
+// rule 2). A link to a thing the setting holds (the storm lantern) opens its entry; one to a rule stays its label.
+
+type Data = Record<string, unknown>;
+
+export const ABILITY_BOOK_HEADS = ['abilitybook', 'abilitybookmessy'] as const;
+const isAbilityBookHead = (head: string): boolean => (ABILITY_BOOK_HEADS as readonly string[]).includes(head);
+
+export const QUELL = 'Quell the drowned';
+/** The same named at 48 letters (`abilitybookmessy`). */
+export const LONG_QUELL = 'Quell the drowned of the Seven Sunken Causeways!';
+export const REED_SENSE = 'Reed sense';
+
+const QUELLING = [
+  ['3 or less', 'Nothing answers.'],
+  ['4 to 8', 'The weakest falter and draw back.'],
+  ['9 to 11', 'The weakest sink back into the water.'],
+  ['12', 'All within the light sink back.'],
+];
+const LONG_QUELLING = [
+  ...Array.from({ length: 39 }, (_, i) => [`${i * 25} to ${i * 25 + 24}`, `${i + 1} of the drowned falter and draw back.`]),
+  ['975 to 999', 'All within the light of the [[item:storm-lantern|storm lantern]] sink back into the black water below the causeway, and none of them rises again before the next new moon.'],
+];
+
+/** Quell the drowned, as a pack writes it: frame 72-B2's words. */
+export const quell = (messy = false): Data => ({
+  name: messy ? LONG_QUELL : QUELL,
+  blurb: 'Holds the restless dead back with a raised light.',
+  note: {
+    blocks: [
+      { p: 'The warden lifts a lit [[item:storm-lantern|storm lantern]] and names the drowned. The restless dead within its light must answer (see [[rule:restless-dead|Restless dead]]).' },
+      { h: 'How it is done' },
+      { list: ['Hold a lit light in one hand.', 'Speak the name of the water that took them.', 'Roll 2d6 and read the table.'] },
+      { h: 'What answers' },
+      { table: { title: 'Quelling', columns: ['Roll', 'The dead'], rows: messy ? LONG_QUELLING : QUELLING } },
+    ],
+  },
+  uses: { count: messy ? 999 : 3, per: 'day' },
+  source: 'p. 22',
+});
+
+/** Reed sense: no uses, and the kinds of block Quell has not. */
+export const reedSense = (): Data => ({
+  name: REED_SENSE,
+  blurb: 'Reads the reeds.',
+  note: {
+    blocks: [
+      { lead: 'Range', text: 'As far as the reeds stand.' },
+      { lead: 'It fails.', text: 'In a dead calm.' },
+      { p: 'Bog folk read the reeds as others read a road.' },
+      { list: ['Kneel at the water.', 'Listen for ten breaths.'], numbered: true },
+      { box: [{ p: 'The reed bends first.' }], title: 'Old saying' },
+      { tableRef: REED_TABLE.id },
+      { source: 'After a song of the deep fen.' },
+    ],
+  },
+});
+
+/** The table Reed sense names (`tableRef`), an entry of the setting that its pack lets the players read (`gmOnly` off). */
+export const REED_TABLE = {
+  id: 'reed-signs',
+  name: 'Reed signs',
+  die: 'd4',
+  gmOnly: false,
+  rows: [
+    { min: 1, max: 3, result: 'A boat.' },
+    { min: 4, max: 4, result: 'Something without a boat.' },
+  ],
+};
+
+/** The class's or kindred's entry with its ability in blocks, for these heads; any other entry, or head, as it is. */
+export function withAbilityBook(head: string, kind: string, data: Data): Data {
+  if (!isAbilityBookHead(head)) return data;
+  const abilities = Array.isArray(data.abilities) ? (data.abilities as Data[]) : [];
+  if (kind === 'class' && data.id === 'lantern-warden') return { ...data, abilities: [...abilities, quell(head === 'abilitybookmessy')] };
+  if (kind === 'race' && data.id === 'bog-folk') return { ...data, abilities: [...abilities, reedSense()] };
+  return data;
+}
+
+/** The play row's part for these heads: both abilities pinned, and Quell's uses spent but one. */
+export const abilityBookPlay = (head: string): Data => {
+  if (!isAbilityBookHead(head)) return {};
+  const messy = head === 'abilitybookmessy';
+  const name = messy ? LONG_QUELL : QUELL;
+  return { pins: [name, REED_SENSE].map((key) => ({ kind: 'trait', key })), uses_spent: { [name]: messy ? 998 : 2 } };
+};
+/** The table entry these heads add to the pack, or none. */
+export const abilityBookTables = (head: string): Data[] => (isAbilityBookHead(head) ? [REED_TABLE] : []);
