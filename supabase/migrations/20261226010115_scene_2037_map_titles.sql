@@ -5,7 +5,8 @@
 --
 -- What it changes, plainly:
 --   * private.told_title says a map's title as some groups may read it;
---   * public.map_for_players takes it from there, with nothing changed for its reader;
+--   * public.map_for_players takes it from there; a title that names another place than the one it is about now follows the
+--     rule too;
 --   * public.shown_images is the app's one read of the maps and handouts a person may see, each with its title told;
 --   * the policy "assets: read by visibility" gives a player the row of a map only while its stored title is the one they
 --     are told, and no row of a place's picture (no player's device reads one). An app still open from before then leaves
@@ -17,16 +18,20 @@
 -- 1. The title told ------------------------------------------------------------------------------------------------------
 
 -- What these groups read as the map's title; `here`: the place they are at, where the read is about one. Its own title, as
--- its plain words, unless that holds a name they may not read: the GM's name of a place it belongs to that has a players'
--- name or that was not shown to them; or it is the GM's name of any place with a players' name. Then what they call the
--- place they are at, else the place of it they were shown last; '' for none.
+-- its plain words, unless that holds a name they may not read:
+--   * the GM's name of a place it belongs to, when that has a players' name or was not shown to them;
+--   * the GM's name of any other place that has a players' name, or the pack's of a place the GM has not made, in the pack
+--     of a place it belongs to, that the pack names otherwise for players;
+--   * a title that is the name of a place not shown to them (its map taken off since, or the place undone), unless a place
+--     of that same name was.
+-- Then what they call the place they are at, else the place of it they were shown last; '' for none.
 create function private.told_title(campaign uuid, asset uuid, groups integer[], here uuid default null) returns text
 language sql stable security definer set search_path = '' as $$
   with map as (
     select a.name from public.assets a where a.id = asset and a.campaign_id = campaign and a.kind = 'map'
   ),
   of_it as (
-    select p.id, private.stock_trim(p.name) as own, private.stock_trim(coalesce(p.players_name, '')) as told,
+    select p.id, p.pack_id, private.stock_trim(p.name) as own, private.stock_trim(coalesce(p.players_name, '')) as told,
       p.id is not distinct from here as at_it,
       exists (select 1 from unnest(groups) n where private.place_shown(campaign, n, p.id)) as shown,
       (select max(gp.created_at) from unnest(groups) n cross join lateral private.group_visits(campaign, n, p.id) gp) as last_at
@@ -40,7 +45,17 @@ language sql stable security definer set search_path = '' as $$
     ) or exists (
       select 1 from public.places p
       where p.campaign_id = campaign and private.stock_trim(p.name) <> '' and private.stock_trim(coalesce(p.players_name, '')) <> ''
-        and lower(private.stock_trim(p.name)) = lower(private.stock_trim(a.name))
+        and strpos(lower(a.name), lower(private.stock_trim(p.name))) > 0
+    ) or exists (
+      select 1 from public.library_entries e
+      where e.pack_id in (select o.pack_id from of_it o) and e.kind = 'location'
+        and private.stock_trim(e.name) <> '' and strpos(lower(a.name), lower(private.stock_trim(e.name))) > 0
+        and private.stock_trim(coalesce(e.data #>> '{playerView,name}', '')) <> ''
+        and not exists (select 1 from public.places m where m.campaign_id = campaign and not m.undone and m.pack_id = e.pack_id and m.pack_entry_id = e.pack_entry_id)
+    ) or (
+      select count(*) > 0 and not bool_or(p.id is not distinct from here or exists (select 1 from unnest(groups) n where private.place_shown(campaign, n, p.id)))
+      from public.places p
+      where p.campaign_id = campaign and lower(private.stock_trim(p.name)) = lower(private.stock_trim(a.name))
     ) then coalesce((select coalesce(nullif(o.told, ''), o.own) from of_it o where o.at_it or o.shown order by o.at_it desc, o.last_at desc nulls last, o.id limit 1), '')
     else a.name end)
   from map a;

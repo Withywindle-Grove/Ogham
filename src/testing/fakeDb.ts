@@ -2013,7 +2013,7 @@ export function createFakeDb(): FakeWorld {
     plain: plainText,
   });
   // The last place shown to a group, on the expedition under way (mc-39b).
-  const lastShownVisit =(campaign: unknown, group: number): Row | undefined =>
+  const lastShownVisit = (campaign: unknown, group: number): Row | undefined =>
     visitsOf(campaign, group)
       .filter((g) => placeShown(campaign, group, g.place_id) && tables.expeditions.some((x) => x.id === g.expedition_id && (x.ended_at ?? null) === null))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];

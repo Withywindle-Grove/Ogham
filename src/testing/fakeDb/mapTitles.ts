@@ -21,7 +21,7 @@ export interface MapTitleParts {
 
 const trimmed = (value: unknown): string => String(value ?? '').trim();
 
-export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[] }, of: MapTitleParts) {
+export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[]; library_entries: Row[] }, of: MapTitleParts) {
   /** private.told_title: the map's title as these groups may read it; `here`, the place they are at. '' for none. */
   const toldTitle = (campaign: unknown, map: Row, groups: readonly number[], here?: unknown): string => {
     const title = String(map.name ?? '');
@@ -37,9 +37,16 @@ export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[]
         lastAt: groups.flatMap((n) => of.visits(campaign, n, p.id).map((v) => String(v.created_at))).sort().at(-1) ?? '',
       }));
     const holds = (name: string) => name !== '' && title.toLowerCase().includes(name.toLowerCase());
+    const packs = live.filter((p) => ofIt.some((o) => o.id === p.id)).map((p) => p.pack_id);
+    const madeFrom = (entry: Row) => live.some((m) => !m.undone && m.pack_id === entry.pack_id && m.pack_entry_id === entry.pack_entry_id);
+    const playersNameOf = (entry: Row) => trimmed((((entry.data ?? {}) as Row).playerView as Row | undefined)?.name);
+    // The places whose name is the whole title: told when one of them was shown.
+    const named = live.filter((p) => trimmed(p.name).toLowerCase() === trimmed(title).toLowerCase());
     const hidden =
       ofIt.some((p) => holds(p.own) && (p.told !== '' || !(p.atIt || p.shown))) ||
-      live.some((p) => trimmed(p.name) !== '' && trimmed(p.players_name) !== '' && trimmed(p.name).toLowerCase() === trimmed(title).toLowerCase());
+      live.some((p) => trimmed(p.players_name) !== '' && holds(trimmed(p.name))) ||
+      tables.library_entries.some((e) => e.kind === 'location' && packs.includes(e.pack_id) && holds(trimmed(e.name)) && playersNameOf(e) !== '' && !madeFrom(e)) ||
+      (named.length > 0 && !named.some((p) => p.id === here || groups.some((n) => of.placeShown(campaign, n, p.id))));
     if (!hidden) return of.plain(title);
     const [known] = ofIt.filter((p) => p.atIt || p.shown).sort((a, b) => Number(b.atIt) - Number(a.atIt) || b.lastAt.localeCompare(a.lastAt) || a.id.localeCompare(b.id));
     return of.plain(known ? known.told || known.own : '');
@@ -58,9 +65,9 @@ export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[]
       return tables.assets
         .filter((a) => a.campaign_id === campaign && (a.kind === 'map' || a.kind === 'handout'))
         .filter((a) => gm || a.visibility === 'all' || (a.visibility === 'users' && ((a.visible_to as unknown[] | undefined) ?? []).includes(person)))
-        .map((a, at) => ({ a, at }))
-        .sort((x, y) => String(x.a.created_at ?? '').localeCompare(String(y.a.created_at ?? '')) || x.at - y.at)
-        .map(({ a }) => ({ id: a.id, name: gm ? a.name : a.kind === 'map' ? toldTitle(campaign, a, groups) : of.plain(String(a.name ?? '')), kind: a.kind }));
+        // Made in one instant, as rows of a test here can be: in the order made (the database goes by id).
+        .sort((x, y) => String(x.created_at ?? '').localeCompare(String(y.created_at ?? '')))
+        .map((a) =>({ id: a.id, name: gm ? a.name : a.kind === 'map' ? toldTitle(campaign, a, groups) : of.plain(String(a.name ?? '')), kind: a.kind }));
     },
   };
 }

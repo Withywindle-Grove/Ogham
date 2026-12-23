@@ -4,7 +4,7 @@
 import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.ts';
 import { chooseGroup, joinUp } from '../../modules/expedition/groupPlay.ts';
 import { setKnowledgeShare } from '../../modules/expedition/placeKnowledge.ts';
-import { setPlace } from '../../modules/expedition/placePlay.ts';
+import { loadGroupPlaces, setPlace, showPiece } from '../../modules/expedition/placePlay.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
@@ -81,6 +81,15 @@ const rowOf = (h: Heron, place: PlaceHandle, rowId: string, group = 1) => ({ cam
 export const show = (ctx: ScenarioContext, h: Heron, place: PlaceHandle, rowId: string, group = 1) => ctx.as('gm', showBookRow, rowOf(h, place, rowId, group));
 export const hide = (ctx: ScenarioContext, h: Heron, place: PlaceHandle, rowId: string, group = 1) => ctx.as('gm', hideBookRow, rowOf(h, place, rowId, group));
 export const share = (ctx: ScenarioContext, h: Heron, entryId: string, on = true, group = 1) => ctx.as('gm', setKnowledgeShare, { campaignId: h.campaign.id, group, packId: h.packId, entryId, sectionAt: 0, share: on });
+
+/** An old piece, shown to the party at the place where they are. */
+export async function showPieceThere(ctx: ScenarioContext, h: Heron, pieceId: string): Promise<void> {
+  const row = await ctx.read('gm', async (db) => {
+    const { data } = await db.from('expeditions').select('id').eq('campaign_id', h.campaign.id).is('ended_at', null).maybeSingle();
+    return (await loadGroupPlaces(db, h.campaign.id, String(data!.id)))!.get(1)!;
+  });
+  await ctx.as('gm', showPiece, { campaignId: h.campaign.id, row, piece: { id: pieceId } });
+}
 
 export const READS = ['place_card_for_players', 'knowledge_for_players', 'place_rules_for_players', 'visited_place_names', 'scene_place_rows', 'encounter_check_for_players', 'map_for_players'] as const;
 export type Reads = Record<(typeof READS)[number], Row[]>;

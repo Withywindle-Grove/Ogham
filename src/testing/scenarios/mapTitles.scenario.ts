@@ -2,8 +2,9 @@
 // and in the rows of the maps themselves, as an app still open from before #2037 asks for them. Every name is invented.
 import { expect } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
-import { loadRevealedImages } from '../../modules/expedition/placePlay.ts';
-import { arrive, atTheHeron, show, type Heron } from './heron.ts';
+import { setPlaceMap } from '../../modules/expedition/placeMap.ts';
+import { addPiece, loadRevealedImages } from '../../modules/expedition/placePlay.ts';
+import { arrive, atTheHeron, show, showPieceThere, type Heron } from './heron.ts';
 import { readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { FileValues, Row } from './sceneBuilder.ts';
 
@@ -23,6 +24,45 @@ const SECRETS = ['eel thief', 'liar', 'heron-secret-stair', '[['];
 const secretsIn = (value: unknown) => SECRETS.filter((words) => readText(value).toLowerCase().includes(words));
 
 export const scenarios: Scenario[] = [
+  {
+    says: "a map's title that names a place it is not tied to keeps the same rule: a name the GM or the pack gives players another for is not told, nor the name of a place not shown, also once its map is taken off; a name is told when one place that has it was shown",
+    mirrors,
+    async run(ctx) {
+      const h = await atTheHeron(ctx);
+      const file = async (name: string) => (await ctx.build.file(h.campaign, { visibility: 'all', kind: 'map', name })).id;
+      // Two titles that name another place: one the GM made with a name for players, one that only the pack holds.
+      await h.place('hut', { name: "The eel thief's den", players_name: 'An old hut' });
+      const gate = await h.place('gate', { map_asset_id: await file("The eel thief's den, upper floor") });
+      const cellar = await h.place('cellar', { map_asset_id: await file('Under the drowned shrine') });
+      // A place not shown, under one name, and its map; and one whose map is tied to nothing.
+      const cryptMap = await file("The Liar's Crypt");
+      const crypt = await h.place('crypt', { name: "The Liar's Crypt", map_asset_id: cryptMap });
+      await file("The liar's larder");
+      await ctx.build.place(h.campaign, { name: "The Liar's Larder" });
+      for (const [place, row] of [[gate, 'posts'], [cellar, 'bell']] as const) {
+        await arrive(ctx, place);
+        await show(ctx, h, place, row);
+      }
+      const open = (names: string[]) => names.map((name) => [name, true]);
+      expect(await shownTo(ctx, h, 'playerA'), `the crypt tied to its map (${ctx.side})`).toEqual(open(['The Reed Gate', 'The Bell Cellar', 'A map', 'A map']));
+
+      await ctx.as('gm', setPlaceMap, { campaignId: h.campaign.id, place: { id: crypt.id, version: 1 }, assetId: null });
+      expect(await shownTo(ctx, h, 'playerA'), `its map taken off (${ctx.side})`).toEqual(open(['The Reed Gate', 'The Bell Cellar', 'A map', 'A map']));
+      expect(await rowsOf(ctx, h, 'playerA'), `the rows (${ctx.side})`).toEqual([]);
+      const card = await ctx.read('playerA', async (db) => ((await db.rpc('map_for_players', { campaign: h.campaign.id })).data ?? []) as Row[]);
+      expect(card.map((r) => r.title), `the map of the place they are at (${ctx.side})`).toEqual(['The Bell Cellar']);
+
+      // The crypt shown, and a second larder, the pack's: a name of a place shown is the players' to read.
+      const larder = await h.place('fen', { name: "The Liar's Larder" });
+      await arrive(ctx, crypt);
+      await show(ctx, h, crypt, 'salt');
+      await arrive(ctx, larder);
+      const piece = await ctx.as('gm', addPiece, { campaignId: h.campaign.id, placeId: larder.id, kind: 'description', text: 'Bare shelves.' });
+      await showPieceThere(ctx, h, piece);
+      expect(await shownTo(ctx, h, 'playerA'), `both shown (${ctx.side})`).toEqual(open(['The Reed Gate', 'The Bell Cellar', "The Liar's Crypt", "The liar's larder"]));
+      expect(namesOf(await rowsOf(ctx, h, 'playerA')), `their rows (${ctx.side})`).toEqual(["The Liar's Crypt", "The liar's larder"]);
+    },
+  },
   {
     says: "a map's title reaches a player as they read its place, in the app and in the row itself: never the GM's name of a place that has a name for players, nor of one they were not shown; every other map and handout keeps its title, and every picture opens",
     mirrors,

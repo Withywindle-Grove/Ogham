@@ -2,8 +2,8 @@
 // reads of #1924. Every name is invented.
 import { expect } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
-import { addPiece, loadGroupPlaces, PIECE_KINDS, showPiece } from '../../modules/expedition/placePlay.ts';
-import { arrive, atTheHeron, everything, heron, share, show, type Heron } from './heron.ts';
+import { addPiece, PIECE_KINDS } from '../../modules/expedition/placePlay.ts';
+import { arrive, atTheHeron, everything, heron, share, show, showPieceThere, type Heron } from './heron.ts';
 import { readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { PlaceHandle, Row } from './sceneBuilder.ts';
 
@@ -22,11 +22,7 @@ const listed = (id: string) => [`place:${id}`, { name: String(TOWN.find((l) => l
 /** A piece of the place, written by the GM and shown to the party there. */
 async function shownPiece(ctx: ScenarioContext, h: Heron, place: PlaceHandle, kind: (typeof PIECE_KINDS)[number], text: string): Promise<void> {
   const id = await ctx.as('gm', addPiece, { campaignId: h.campaign.id, placeId: place.id, kind, text });
-  const row = await ctx.read('gm', async (db) => {
-    const { data } = await db.from('expeditions').select('id').eq('campaign_id', h.campaign.id).is('ended_at', null).maybeSingle();
-    return (await loadGroupPlaces(db, h.campaign.id, String(data!.id)))!.get(1)!;
-  });
-  await ctx.as('gm', showPiece, { campaignId: h.campaign.id, row, piece: { id } });
+  await showPieceThere(ctx, h, id);
 }
 const rowsOf = (ctx: ScenarioContext, h: Heron, who: Who, read: 'scene_town' | 'scene_pieces' | 'known_places_campaign', asPlayer?: Who) =>
   ctx.read(who, async (db: Db) => ((await db.rpc(read, { campaign: h.campaign.id, ...(asPlayer ? { as_player: ctx.who(asPlayer).userId } : {}) } as never)).data ?? []) as Row[]);
