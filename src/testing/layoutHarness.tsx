@@ -2639,6 +2639,7 @@ if (p1Page && p1Head) {
 //               keeps the book's words (fx3-10; page 77, 77-H: a place with pieces drops them).
 //   &mapTitle=long  with &map: the map's title long (the card's title on its own line above the tools).
 //   &session=running|paused  the band's session states (S9; see below).
+//   &check=table  the harbour's own check, 1 in 6 on every move, on its own table (#1678)
 //   &check=none  the harbour without its own encounter check (the facts row's one fact, Light; see the harbour).
 //   &strip=long  the harbour's own procedure of seven long-named steps (S7; see the harbour).
 //   &strip=words  the harbour's own procedure of seven steps, one named in two words and one in a single 14-letter word
@@ -2740,6 +2741,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     // The pack's own sentence for its check (p2p-14; B3), shown on the place page's check card. &check=none: the harbour
     // has no check of its own, so the Scene's facts row draws Light alone (Q4's one fact; the review of #110). &check=roll:
     // its check is a roll on its table, "On the water" (p2p-19), so a due check is EN1 A's card (sf-4; #126's review, 3).
+    // &check=table (#1678; 97-G11): its check has a chance and a table of its own, "Harbour encounters", with a long row and
+    // one that leads to "On the water".
     // &check=quiet (G-27; page 48): the harbour says "none", so the spot inside it has no encounters ("None here").
     ...(new URLSearchParams(window.location.search).get('check') === 'none'
       ? {}
@@ -2747,6 +2750,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         ? { encounterCheck: { none: true, note: 'The harbour watch keeps the quay quiet.' } }
         : new URLSearchParams(window.location.search).get('check') === 'roll'
           ? { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, onHit: { tableId: 'on-the-water' }, note: 'Roll d8 for an encounter each time the party rows to a new Location.' } }
+          : new URLSearchParams(window.location.search).get('check') === 'table'
+            ? { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, onHit: { tableId: 'harbour-encounters' } } }
           : { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, note: 'Roll d6 for an encounter each time the party rows to a new Location.' } }),
     rules: [{ id: 'falling-in', name: 'Falling into the harbour', button: { icon: 'water-splash', words: 'Someone fell in' }, text: 'A character in the harbour’s water is cold at once.' }],
     tableIds: ['tide-left', 'on-the-water'],
@@ -3097,9 +3102,61 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   for (const data of [island, harbour, ...spots, ...more]) world.tables.library_entries.push({ id: `entry-reed-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
   for (const t of [
     { id: 'tide-left', name: 'What the tide left', die: 'd6', rows: [{ min: 1, max: 6, result: 'A drowned lantern' }] },
+    ...(new URLSearchParams(window.location.search).get('check') === 'table'
+      ? [
+          {
+            id: 'harbour-encounters',
+            name: 'Harbour encounters',
+            die: 'd6',
+            rows: [
+              { min: 1, max: 1, result: 'Two tide crabs, hungry' },
+              { min: 2, max: 2, result: '1d4 smugglers with a hooded lantern, who say they are looking for a lost boat and are not' },
+              { min: 3, max: 3, result: 'A harbour watch patrol of 1d6' },
+              { min: 4, max: 4, result: 'A flock of shrieking gulls' },
+              { min: 5, max: 5, result: 'Bog lurkers' },
+              { min: 6, max: 6, result: 'Something on the water', tableId: 'on-the-water' },
+            ],
+          },
+        ]
+      : []),
     { id: 'on-the-water', name: 'On the water', die: 'd8', description: 'The harbour’s encounters.', rows: [{ min: 1, max: 8, result: 'Bog lurkers' }] },
   ])
     world.tables.library_entries.push({ id: `entry-reed-${t.id}`, pack_id: 'pack-reed', kind: 'table', pack_entry_id: t.id, name: t.name, data: t });
+  // &check=table (#1678; 97-G14 to 97-G18): the setting's words for each step of an encounter too, its reaction table and
+  // the modifier its rows take, with Charm scores for the caller (Wren) and Ash.
+  if (new URLSearchParams(window.location.search).get('check') === 'table') {
+    const fen = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    fen('table', 'fen-reaction', 'Reaction', {
+      die: '2d8',
+      rows: [
+        { min: 2, max: 4, result: 'Hostile', meaning: 'Attacks, or drives the party off' },
+        { min: 5, max: 7, result: 'Wary', meaning: 'Keeps its distance; may talk' },
+        { min: 8, max: 10, result: 'Neutral', meaning: 'Waits to see what the party does' },
+        { min: 11, max: 13, result: 'Curious', meaning: 'Comes closer; will trade words' },
+        { min: 14, max: 16, result: 'Friendly', meaning: 'Offers help or company' },
+      ],
+    });
+    fen('hook', 'fen-fill-charm', 'Charm modifiers', { kind: 'fill', when: 'abilityScoreChanged', from: 'abilityModifiers', target: 'abilityModifiers' });
+    fen('rulesSet', 'fen-meetings', 'Fen meetings', {
+      abilities: [{ key: 'CHARM', name: 'Charm' }],
+      abilityModifiers: { CHARM: [{ range: '3-8', parley: -1 }, { range: '9-12', parley: 0 }, { range: '13-18', parley: 1 }] },
+      exploration: { modes: [{ id: 'dungeon', name: 'Dungeon', step: { value: 1, unit: 'turn' }, distanceRoll: '1d6 * 10', distanceRollSurprised: '1d4 * 10' }] },
+      encounterSequence: [
+        { id: 'surprise', kind: 'surprise', name: 'Surprise', source: 'Fen Rules, p. 41', text: { blocks: [{ p: 'Roll 1d10 for each side.' }, { p: 'On 1 to 3 that side is surprised, and may not act for one round.' }] } }, // words: names
+        { id: 'distance', kind: 'distance', name: 'Encounter distance', source: 'Fen Rules, p. 41', text: 'In a dungeon 1d6 × 10 feet, outdoors 4d6 × 10 yards.' }, // words: names
+        { id: 'initiative', kind: 'initiative', name: 'Initiative', source: 'Fen Rules, p. 42', text: { blocks: [{ p: 'Roll 1d8 for each side.' }, { lead: 'Higher.', text: 'That side acts first.' }, { lead: 'Tie.', text: 'Both sides act at once.' }] } }, // words: names
+        { id: 'reaction', kind: 'actions', name: 'Reaction', source: 'Fen Rules, p. 42', tableId: 'fen-reaction', modifier: { column: 'parley' }, text: { blocks: [{ p: 'Roll 2d8 for how they take to you.' }, { p: 'The one with the most Charm speaks for the party. Add their modifier to the roll.' }, { lead: 'Other.', text: 'A gift offered: +1. Weapons drawn: −1.' }] } }, // words: names
+      ],
+    });
+    for (const [id, charm] of [[wren, 11], [ash, 15]] as const) {
+      const actor = world.tables.actors.find((a) => a.id === id)!;
+      actor.fields = { ...((actor.fields as Record<string, unknown> | null) ?? {}), CHARM: charm };
+      actor.classes = [{ classRef: 'lantern-warden', level: 1, xp: 0 }];
+    }
+    const own = world.tables.campaigns.find((c) => c.id === campaign)!;
+    own.settings = { ...((own.settings as Record<string, unknown> | null) ?? {}), caller: wren };
+  }
   const { runCommand } = await import('../core/commands.ts');
   const { createAppRegistry } = await import('../app/commandRegistry.ts');
   const { loadGroupPlaces, setPlace, showPiece } = await import('../modules/expedition/placePlay.ts');

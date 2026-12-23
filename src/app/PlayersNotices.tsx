@@ -25,7 +25,7 @@ export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   );
 }
 
-/** The words told, what it pays, and where and when it was given, in the tile and in the pop-up alike. */
+/** The words told and what it pays, in the tile and in the pop-up alike. */
 function Told({ told }: { told: ToldWords }) {
   return (
     <>
@@ -40,11 +40,21 @@ function Told({ told }: { told: ToldWords }) {
   );
 }
 
-const Origin = ({ told }: { told: ToldWords }) => (told.origin ? <p className="notice-origin">{told.origin}</p> : null);
+/** Who gave it, then where and when, a line each; nothing where neither is known. */
+const Origin = ({ told }: { told: ToldWords }) =>
+  told.origin.length > 0 ? (
+    <div className="notice-origins">
+      {told.origin.map((line, n) => (
+        <p key={n} className="notice-origin">
+          {line}
+        </p>
+      ))}
+    </div>
+  ) : null;
 
 /**
- * One tile (97-P1). A hook or a rumour: its heading, its words, where it was given, "Got it". A level: its one line,
- * whose tap opens its pop-up, and ✕. A vote's result (97-P8): its one line, which opens nothing, and ✕. Got it and ✕
+ * One tile (97-P1). A hook or a rumour: its heading, its words, who gave it, where and when, "Got it". A level: its one
+ * line, whose tap opens its pop-up, and ✕. A vote's result (97-P8): its one line, which opens nothing, and ✕. Got it and ✕
  * do the same: they put the tile away.
  */
 export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPutAway: () => void }) {
@@ -160,7 +170,17 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { vie
               key={noticeKey(notice.ref)}
               icon={<Mark kind={notice.kind} />}
               title={notice.title}
-              {...('told' in notice && notice.told.origin ? { sub: notice.told.origin } : {})}
+              {...('told' in notice && notice.told.origin.length > 0
+                ? {
+                    sub: notice.told.origin.map((line, n) => (
+                      <span key={n} className="notifications__origin">
+                        {line}
+                      </span>
+                    )),
+                    // Heard with a comma between the lines, as a row's plain words are.
+                    openLabel: [notice.title, ...notice.told.origin].join(', '),
+                  }
+                : {})}
               chevron={false}
               // A vote's result is all in its row: it opens nothing.
               {...(notice.kind !== 'vote' && {

@@ -1,158 +1,203 @@
-/* The encounter run's sheets (EN3a; page 65, 65-3, 65-5, 65-12 A and C, 65-13 A): the pack's words and source line,
-   then the app's question in bold over the answers. The head, the foot and the words' book format: encounter steps,
-   ET3 (es-3, es-4, cef-1 to cef-11; page 78, 78-1, 78-5 A, 78-P1). */
-.encounter-run {
+/* The encounter run's sheets (page 97, frames 97-G14 to 97-G18, approved 2026-12-21; #1678): the pack's words, the roll
+   beside its die and the named pieces in quiet boxes, the answers, and the source line at the foot. */
+.encounter-run,
+.reaction-modifiers {
+  --rule-text-size: var(--text-20);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
   min-inline-size: 0;
+  font-size: var(--text-20);
 }
 
-.encounter-run__question {
-  margin: var(--space-2) 0 0;
-  font-weight: var(--weight-bold);
-}
-
-/* The counter (78-1): "Encounter, stage 1 of 4" alone at the head's left; "Encounter" the Link in text to the
-   setting's encounter rules, a real 44 px tall box in its line, so its tap reaches neither the edge nor the heading. */
-.encounter-run__rules-link {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--tap);
-  padding: 0;
-}
-
-/* The step's words in the book format (cef-3): the book's faces; a sub-heading Bitter 700 in ink (muted in dark), the
-   red name being the only red heading. */
-.encounter-run__words .rule-text__heading {
-  font-weight: var(--weight-book-name);
-  color: var(--book-subhead);
-}
-
-/* The source line under them (cef-6), the card's gap above it. */
-.encounter-run__source {
+.encounter-run p,
+.reaction-modifiers p {
   margin: 0;
 }
 
-/* The sheet's foot (es-4; 78-2): ‹ Back at its left, Next at its right, over a hair rule. */
-.encounter-run__step-foot {
+.encounter-run .rule-text {
+  max-inline-size: none;
+}
+
+.encounter-roll {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
   gap: var(--space-2);
-  padding-block-start: var(--space-2);
-  border-block-start: var(--line-hair) solid var(--rule);
+  align-items: flex-start;
+  margin: 0;
+  font-size: var(--text-20);
+  overflow-wrap: anywhere;
 }
 
-.encounter-run__back {
-  margin-inline-end: auto;
+.encounter-roll > .die-glyph {
+  flex: none;
+  margin-block-start: var(--space-1);
 }
 
-/* The question and its answers: one block, pinned at the sheet's foot on a phone (below). */
-.encounter-run__foot {
+/* A roll's words stay the size of the box or the line they stand in. */
+.encounter-run__box {
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--book-band);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.encounter-run__box--middle {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  margin: 0;
+  justify-content: center;
 }
 
-/* Distance (EN3b; 65-4, 65-12 B): the Average stepper, the unit after it; the quiet line under the row; Next in the
-   sheet's foot (es-4). The stepper's own wrapper gives way so its line can take the row's whole width under it. */
-.encounter-run__distance {
+.encounter-run__box > strong {
+  display: block;
+}
+
+/* The box at the left of the rest (97-G14, 97-G15), and the boxes side by side (97-G16, 97-G17). */
+.encounter-run__beside {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  grid-template-areas:
-    'stepper unit .'
-    'line line line';
+  grid-template-columns: minmax(0, 2fr) minmax(0, 4fr);
+  gap: var(--space-5);
+}
+
+.encounter-run__boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr));
+  gap: var(--space-4);
+}
+
+.encounter-run__box--button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
+  min-block-size: var(--tap);
+  border: var(--line-hair) solid var(--selected-edge);
+  font: inherit;
+  text-align: start;
+}
+
+.encounter-run__modifier > strong {
+  display: block;
+}
+
+.encounter-run__modifier {
+  min-inline-size: 0;
+}
+
+.encounter-run__who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-block-start: var(--space-1);
+}
+
+.encounter-run__initials {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--space-6);
+  block-size: var(--space-6);
+  border: var(--line-selected) solid var(--selected-edge);
+  border-radius: var(--radius-pill);
+  background: var(--page);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--text-16);
+}
+
+.encounter-run__foot {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.encounter-run__plain {
+  display: block;
+  margin-inline-start: auto;
+}
+
+/* Distance (97-G15): the roll, the stepper and Set distance one under another, in the middle. */
+.encounter-run__distance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   align-items: center;
 }
 
-.encounter-run__distance .average-stepper {
-  display: contents;
+.encounter-run__stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
 }
 
-.encounter-run__distance .typed-stepper {
-  grid-area: stepper;
+.encounter-run__stepper .average-stepper {
+  align-items: center;
 }
 
-.encounter-run__distance .average-stepper__line {
-  grid-area: line;
-}
-
-.encounter-run__distance .average-stepper__line:empty {
+.encounter-run__stepper .average-stepper__line:empty {
   display: none;
 }
 
-.encounter-run__unit {
-  grid-area: unit;
+.encounter-run__set {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
 }
 
-/* The Modifier lines (enc-7, SB-6; 65-6): words only, value then who, a hair rule between. */
-.encounter-run__modifiers {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* "Reaction modifiers" (97-G18). */
+.reaction-modifiers table {
+  inline-size: 100%;
+  border-collapse: collapse;
 }
 
-.encounter-run__modifiers li {
-  padding-block: var(--space-1);
-  border-bottom: var(--line-hair) dotted var(--rule);
+.reaction-modifiers :is(th, td) {
+  inline-size: 50%;
+  padding: var(--space-2);
+  border-block-end: var(--line-hair) solid var(--rule);
+  text-align: start;
 }
 
-.encounter-run__modifiers li:last-child {
-  border-bottom: 0;
+.reaction-modifiers th {
+  border-block-end-color: var(--accent);
+  color: var(--muted);
+  font-size: var(--text-16);
 }
 
-/* One width for every run sheet off the phone (ff-3; page 94, 94-2, approved 2026-12-18): 560 px on a tablet and the PC
-   in place of the Wide pop-up's 720, never wider than the screen less its margins, so the sheet keeps one size from
-   step to step and holds no empty space beside its words. A phone keeps the sheet from the foot (below). */
+/* The run's own width off the phone, as the frames draw it, on every sheet, so it keeps one size from step to step. */
 @media (min-width: 700px) {
   .dialog--wide:has(> .encounter-run) {
-    --encounter-run-width: 560px;
+    --encounter-run-width: 820px;
     width: min(var(--encounter-run-width), 100%);
   }
 }
 
-/* The phone (65-12): the question and the answers pinned at the sheet's foot, the words scrolling above them. More than
-   six reaction rows are not pinned. */
+/* The phone (65-12): the answers pinned at the sheet's foot, the words scrolling above them. More than six reaction rows
+   are not pinned, nor any where the phone is too short to leave room for the words. */
 @media (max-width: 699px) {
-  /* The foot carries the sheet's bottom padding itself, so pinned it still clears the screen's edge. */
-  .dialog--sheet:has(> .encounter-run) {
-    padding-bottom: 0;
+  .encounter-run__beside {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
   }
 
   .encounter-run__foot {
     position: sticky;
     bottom: 0;
-    padding-block: var(--space-2) calc(var(--pad) + env(safe-area-inset-bottom));
-    border-top: var(--line-hair) solid var(--rule);
+    padding-block: var(--space-2);
     background: var(--popup);
   }
 
   .encounter-run__foot--loose {
     position: static;
-    border-top: 0;
   }
 }
 
-/* A phone too short for the Actions sheet (667 high): the Modifier lines scroll with the words; only the rows stay pinned. */
 @media (max-width: 699px) and (max-height: 719px) {
-  .encounter-run__foot--actions:not(.encounter-run__foot--loose) {
-    display: contents;
-  }
-
-  .encounter-run__foot--actions:not(.encounter-run__foot--loose) .button-row--reaction {
-    position: sticky;
-    bottom: 0;
-    padding-block: var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
-    border-top: var(--line-hair) solid var(--rule);
-    background: var(--popup);
-  }
-
-  .encounter-run__foot--actions:not(.encounter-run__foot--loose) .gm-line {
-    margin: 0;
-    padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+  .encounter-run__foot:has(> .button-row--reaction) {
+    position: static;
   }
 }

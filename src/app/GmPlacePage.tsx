@@ -81,14 +81,13 @@ import { PlacePicker, type PickedPlace } from './PlacePicker.tsx';
 import { GmTrapCard } from './TrapCard.tsx';
 import { usePlaceActions } from './placeActions.ts';
 import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
+import { EncounterSheet } from './EncounterSheet.tsx';
 import { EncounterTiles } from './EncounterTiles.tsx';
-import { meetWords } from '../modules/expedition/dungeonPage.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { GmPlayerActions } from './GmPlayerActions.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
 import { checkDueFor, useGmScenePage } from './gmScenePageNow.tsx';
@@ -470,11 +469,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     [linesPackId, linesEntryId, packData],
   );
   const cardLines = useCardLines(db, campaign.id, ordered, linesPlace);
-  // Start encounter (EN5; page 65, 65-2): who the party can meet here, the party's place only, during an expedition.
-  const meetables = useMemo(() => (!reading && !between && cardLines ? meetablesAt(ordered, linesPlace, cardLines.read) : []), [reading, between, cardLines, ordered, linesPlace]);
-  // In a dungeon a room's one creature is named on the button (DT6: "Start encounter: <name>").
+  // Who the party can meet where it is, for the Encounter tile's sheet (EN5; #1678), during an expedition.
+  const here = useMemo(() => (!between && cardLines ? { meetables: meetablesAt(ordered, linesPlace, cardLines.read), read: cardLines.read } : null), [between, cardLines, ordered, linesPlace]);
+  const [encounterOpen, setEncounterOpen] = useState(false);
   const inDungeon = dungeon !== null && !between && inTheDark;
-  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null, placeName: name, meetables, ...(inDungeon ? { label: meetWords(meetables) } : {}) });
+  const meeting = useMeetAtPlace({ db, user, campaignId: campaign.id, placeId: place?.id ?? null, group: groupLabel ? group : null });
   // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
   const { opens: bigHere, doorsSent } = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId);
   const [bigOpen, setBigOpen] = useState(false);
@@ -568,9 +567,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     if (placeChain.length > 0) return setRegionOpen(tab);
     blocked.explain(!chains[chainKey] ? 'Still reading the pack…' : cardEntry ? 'Couldn’t load this region.' : "This place isn't in an attached pack any more.", '', tile);
   };
-  // Start encounter at the card's foot until the Encounter tile's own sheet holds it (#1678).
-  const footRow = !reading && meeting.button && <ButtonGroup>{meeting.button}</ButtonGroup>;
-
   // What a box of the book's text opens until its own ticket (#1673 to #1675, #1678): what stands behind it today. Reading
   // ahead, a sheet that hands something out or starts an encounter says that the party isn't here; an entry still reads.
   const tapBox = (tap: BookTap<BookEntry>, button: Element) => {
@@ -777,7 +773,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       weather={strip?.weather ?? null}
       onWeather={() => sceneMover()?.weather()}
       checkDue={checkDue}
-      onEncounter={(tile) => (between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : sceneMover()?.check(group, tile))}
+      onEncounter={(tile) => (between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : sceneMover()?.openCheckWithNoTable(group) || setEncounterOpen(true))}
     />
   );
   const bottom = (
@@ -805,7 +801,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {reading ? aheadPart : bookPart}
       {callsAt && <CallsLine db={db} user={user} campaign={campaign} placeName={callsName} at={callsAt} onBlocked={reading ? notHere : undefined} />}
       {overviewPart}
-      {footRow}
       {watchPart}
     </section>
   );
@@ -848,6 +843,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       />
       {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={readAhead} onClose={() => setFinding(null)} />}
       {blocked.sheet}
+      {encounterOpen && <EncounterSheet group={group} here={here} onMeet={meeting.meet} onClose={() => setEncounterOpen(false)} />}
       {meeting.sheet}
       {editSheet}
       {bookEntry && <BookDetailPopUp detail={bookEntry} onClose={() => setBookEntry(null)} />}
