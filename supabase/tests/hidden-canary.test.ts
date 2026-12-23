@@ -137,7 +137,7 @@ const ITEM_KINDS = KINDS.filter((kind) => CANARIES[kind].of === 'item');
 /** The kinds a sequence can tell, and the kinds it never tells. */
 const TOLD_KINDS = KINDS.filter((kind) => toldOf(kind) !== 'never');
 const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
-const FIND = /Q7([NPDGST])(\d{4})|magic-q7c(\d{4})|lure-q7r(\d{4})|\[47([3-6]),306\]|stair-q7w(\d{4})|(?<![.\d])(480417)(?!\d)/gi;
+const FIND = /Q7([NPDGST])(\d{4})|magic-q7c(\d{4})|lure-q7r(\d{4})|\[47([3-6]),306\]|stair-q7w(\d{4})|(?<![.\w-])(480417)(?![\w-])/gi;
 /** The night's end on the campaign clock: open at the sweep, so no clock and no line of a move holds the number (#1804). */
 const NIGHT_END = 480417;
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */

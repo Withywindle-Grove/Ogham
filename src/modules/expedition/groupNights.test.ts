@@ -54,8 +54,9 @@ describe("a group's open night", () => {
 });
 
 describe('what the log says of a night', () => {
-  // Purpose: the GM reads each result by its character; where the row names another group the start says which.
-  it('says what each character got', () => {
+  // Purpose: the GM reads each result by its character, in the order of their names and not of the lines; where the row
+  // names another group the start says which.
+  it('says what each character got, by name', () => {
     expect(say(event('night.start', 'group_nights', 'night-1', null, { group_number: 2, began_at: 0, ends_at: 9 }))).toBe("You started a night's rest for Group 2.");
     expect(
       say(
@@ -64,7 +65,7 @@ describe('what the log says of a night', () => {
         event('night.slept', 'character_statuses', 'status-9', null, { actor_id: 'moss', name: 'Cold feet', stacks: 1 }),
         closed,
       ),
-    ).toBe('The party rested until morning. Wren: 2 HP back. Moss: Cold feet.');
+    ).toBe('The party rested until morning. Moss: Cold feet. Wren: 2 HP back.');
   });
 
   // Purpose: a morning whose clock did not move says the same line, led by the rests; never "moved the clock".

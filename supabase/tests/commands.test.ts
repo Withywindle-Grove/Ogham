@@ -925,12 +925,13 @@ describe('the app and the database agree', () => {
     // A refusal must come from the access rules, not from some other error that would hide a broken command.
     if (!result.ok) expect(result.reason, result.message).toBe('not-allowed');
 
-    // Everything allowed is logged under the command's name; nothing refused is logged at all.
+    // Everything allowed is logged under the command's name, but for the rests in a night's end, which the database names
+    // itself (#1804); nothing refused is logged at all.
     const logged = must(await world.admin.from('events').select('type').eq('request_id', requestId)) as { type: string }[];
     if (!c.allowed) expect(logged).toEqual([]);
     else if (!UNLOGGED.has(c.commandName) && !c.changesNothing) {
       expect(logged.length, 'no event was written').toBeGreaterThan(0);
-      expect([...new Set(logged.map((e) => e.type))]).toEqual([c.commandName]);
+      expect([...new Set(logged.map((e) => e.type))].sort()).toEqual(c.commandName === 'night.end' ? ['night.end', 'night.rested'] : [c.commandName]);
     }
   });
 });

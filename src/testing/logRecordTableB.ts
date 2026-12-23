@@ -138,7 +138,7 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('night.break', 'group_nights', 'night-1', { broken: false }, { broken: true })),
   row('night.putAway', priya, "You put away the party's night: no night happened.",
     event('night.putAway', 'group_nights', 'night-1', { closed: null }, { closed: 'putAway' })),
-  row('night.end', priya, 'The party rested until morning. Wren: spells ready, 2 HP back. Moss: Sore-boned.',
+  row('night.end', priya, 'The party rested until morning. Moss: Sore-boned. Wren: spells ready, 2 HP back.',
     event('night.end', 'campaign_clocks', 'clock-1', { seconds: 600 }, { seconds: 33000 }),
     event('night.rested', 'character_rests', 'rest-wren', { rested_at: null }, { rested_at: 33000 }),
     event('night.slept', 'character_play', 'actor-wren', { spells_cast: { '1:mire-lamp': 1 } }, { spells_cast: {} }),

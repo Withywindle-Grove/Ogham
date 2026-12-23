@@ -132,7 +132,8 @@ const resultWords = (entry: LogEntry, { names }: LogWords): string[] => {
       add(made ? nameOf(made.actor_id) : (known?.who ?? 'someone'), (made ? statusRowName(made) : '') || known?.name || 'a status');
     }
   }
-  return [...got].map(([who, what]) => `${who}: ${what.join(', ')}`);
+  // By name: the lines come in the order of the characters' ids, which says nothing to a reader.
+  return [...got].sort(([a], [b]) => a.localeCompare(b)).map(([who, what]) => `${who}: ${what.join(', ')}`);
 };
 
 /**

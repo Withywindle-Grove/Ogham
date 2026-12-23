@@ -16,7 +16,7 @@ import { undoClockMove } from '../../modules/expedition/clockUndo.ts';
 import { breakNight, endNight, loadGroupNights, putNightAway, startNight, type GroupNight, type NightResult } from '../../modules/expedition/groupNights.ts';
 import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
 import { advanceTime, endExpedition, loadScene, setTime, startExpedition } from '../../modules/expedition/play.ts';
-import { answerRest } from '../../modules/expedition/restFlow.ts';
+import { answerRest, restArg, type RestApply } from '../../modules/expedition/restFlow.ts';
 import { addStatus } from '../../modules/expedition/statusPlay.ts';
 import type { CampaignHandle, CharacterHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
@@ -183,7 +183,7 @@ export const scenarios: Scenario[] = [
       expect(leaksIn(await eventsOf('outsider'), [...wrens, ...ashs]), `the outsider reads none (${ctx.side})`).toEqual([]);
       for (const who of readers) expect(leaksIn(await everything(who), gone), `${who} reads nothing of the night itself (${ctx.side})`).toEqual([]);
 
-      expect(await newestWords(ctx, 'gm', t)).toBe(`The party rested until morning. ${t.wren.name}: spells ready, 1 HP back. ${t.ash.name}: ${SORE.name}.`);
+      expect(await newestWords(ctx, 'gm', t)).toBe(`The party rested until morning. ${t.ash.name}: ${SORE.name}. ${t.wren.name}: spells ready, 1 HP back.`);
       expect(await newestWords(ctx, 'playerA', t)).toBe(`The party rested until morning. ${t.wren.name}: spells ready, 1 HP back.`);
       expect(await newestWords(ctx, 'playerB', t)).toBe(`The party rested until morning. ${t.ash.name}: ${SORE.name}.`);
     },
@@ -193,12 +193,14 @@ export const scenarios: Scenario[] = [
     mirrors: mirrors('public.end_night and private.apply_rest_flow'),
     async run(ctx) {
       const t = await atTheTable(ctx);
-      await later(ctx, t, HOUR);
       // One who said Push on, one still under an earlier push-on's condition, one with a status until rest, one timed.
+      await ctx.as('playerB', answerRest, { target: { campaignId: t.campaign.id, characters: [targetOf(t.ash)] }, answer: 'push' });
+      const rest = restArg({ actors: [t.ash.id], condition: { ...SORE, name: 'Weary' } } as RestApply);
+      await ctx.as('gm', advanceTime, { campaignId: t.campaign.id, clock: await readClock(ctx, t), seconds: HOUR, rest: rest as never });
+      expect(await running(ctx, t.ash), `pushed on (${ctx.side})`).toEqual(['Weary']);
       await ctx.as('playerA', answerRest, { target: { campaignId: t.campaign.id, characters: [targetOf(t.wren)] }, answer: 'push' });
-      await ctx.build.status(t.ash, { name: 'Weary', source: 'rest' });
-      await ctx.build.status(t.moss, { name: 'Marsh song', until_rest: true });
       const at = { campaignId: t.campaign.id, characters: [targetOf(t.wren)], secret: false };
+      await ctx.as('gm', addStatus, { target: { ...at, characters: [targetOf(t.moss)] }, status: { name: 'Marsh song', condition: null, timer: null, untilRest: true, secret: false } });
       await ctx.as('gm', addStatus, { target: at, status: { name: 'Glow of the fen', condition: null, timer: { seconds: 2 * HOUR, unit: 'hour' }, secret: false } });
       const night = await lieDown(ctx, t);
       const before = await kept(ctx, t);

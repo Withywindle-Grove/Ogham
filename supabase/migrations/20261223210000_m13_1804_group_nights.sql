@@ -487,11 +487,16 @@ begin
   for part in select e from jsonb_array_elements(end_night.results) e order by e ->> 'actor' loop
     who := (part ->> 'actor')::uuid;
     if part ? 'spells' then
-      -- No play row yet: made empty on a request of the database's own, so the night's lines are changes only and its Undo
-      -- puts them back (as public.cast_spell does).
+      -- No play row yet: made empty on a line of its own (a request of the database's own, no command's name), so the
+      -- night's lines are changes only and its Undo puts them back (as public.cast_spell does). That line, too, is its
+      -- player's and the GM's (private.log_audience reads grimoire.night_rest).
       if not exists (select 1 from public.character_play p where p.actor_id = who) then
         perform set_config('grimoire.request_id', gen_random_uuid()::text, true);
+        perform set_config('grimoire.event_type', 'character_play.insert', true);
+        perform set_config('grimoire.night_rest', 'on', true);
         insert into public.character_play (actor_id, campaign_id) values (who, end_night.campaign) on conflict (actor_id) do nothing;
+        perform set_config('grimoire.night_rest', '', true);
+        perform set_config('grimoire.event_type', 'night.slept', true);
         perform set_config('grimoire.request_id', '', true);
       end if;
       perform public.set_spells(who, part #> '{spells,ready}', part #> '{spells,chosen}', '{}'::jsonb);
@@ -559,6 +564,8 @@ begin
     into who_sees, owner using old_row, new_row;
   if who_sees = 'all' and table_name in ('character_play', 'actors', 'character_statuses') and (
     current_setting('grimoire.event_type', true) = 'night.slept'
+    -- The empty row a night makes for one who had none (public.end_night).
+    or (table_name = 'character_play' and current_setting('grimoire.night_rest', true) = 'on')
     or private.is_night_result(nullif(current_setting('grimoire.reverting', true), '')::uuid)
   ) then
     select case when a.owner_type = 'user' then a.owner_user_id end into owner from public.actors a
