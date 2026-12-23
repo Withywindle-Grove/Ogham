@@ -1,60 +1,54 @@
-// The GM's big map, wired (dungeon-maps DM4, DM5, DM9; #957 and #958, the screen halves; frames 82-2, 82-2 W, 82-2 D,
-// 82-2 K, 82-12 of december/82, redrawn and approved 17 Dec 2026). Opened by the dungeon place page's map tile and, in
-// a dungeon mode on a level with a grid, by Move on (DM4). It reads the dungeon's levels and their grids, the moves
-// and reveals, the turn's distance and the group's lights (bigMap.ts), and draws `BigMap` (src/ui/DungeonMapParts.tsx).
-//   * A marker dragged, or a square tapped when zoomed in, walks the shortest open path (gridPath.ts): `party.step`
-//     with the squares it clears (`fogCleared`, gridFog.ts: as far as the group's brightest light reaches, a room whole
-//     on entering, with no light only the path). Past the turn's distance the foot warns; nothing is blocked.
-//   * A stop in a numbered room makes that room the group's place (`place.set`, P-3); in a corridor the level stays.
-//   * The toast says the move with Undo, which takes back the place first, then the move (its cleared squares with it:
-//     the database's union of live moves). The log's Undo of each line does the same, one line at a time.
-// Seams: `tools` after Key, `footSlot` in the foot. #959 fills them from DungeonMapReveal.tsx: Reveal (82-4) and the
-// Players' view switch (82-2 P), and sends the players' copy of each level whose explored or revealed squares changed
-// (sb-1). #960: Take the stairs? (82-5) and putting a group anywhere (82-9) are DungeonMapWays.tsx's; Move on in the
-// head (`onWays`) opens the ways list (Somewhere else, the ways on, Leave).
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+// The GM's map of a dungeon level, wired (spec scene-build, SB20 and SB22; page 97, 97-G60 to G66, approved 2026-12-22;
+// #1792). Opened by the dungeon place page's map tile and, in a dungeon on a level with a grid, by Travel. It draws
+// `GmDungeonMap` (src/ui/GmDungeonMap.tsx) from what `loadMapRead` reads.
+//   * A drag, or a tap on a square when zoomed in, sets the group's plan (`plan.set`); the marker stays. A plan that ends
+//     on a way between levels can take it: the stair's small group. Clear removes the plan (`plan.clear`), and puts a
+//     player's line away.
+//   * Next turn is the strip's own (`onNextTurn`): it carries out every group's plan with the clock's step
+//     (turnPlans.ts). The map closes once the clock has moved; a turn that did not go leaves it open.
+//   * Whether this map opens where the party stands is useBigMapHere.tsx's; put down anywhere is DungeonMapWays.tsx's; the
+//     eyes are mapEyes.tsx's; the Players' view and the players' copies of each level (sb-1) are DungeonMapReveal.tsx's.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest, type ChangeTarget } from '../core/undo.ts';
-import {
-  BIG_MAP_WORDS,
-  dimRuns,
-  exploredOn,
-  footLine,
-  loadBigMapLevels,
-  loadRevealed,
-  markersOf,
-  roomAt,
-  roomMiddle,
-  type BigMapLevels,
-} from '../modules/expedition/bigMap.ts';
-import { groupArrived } from '../modules/expedition/arrival.ts';
-import { stepParty, type Square } from '../modules/expedition/dungeonMaps.ts';
+import { dimRuns, exploredOn, loadRevealed, markersOf, waysAt } from '../modules/expedition/bigMap.ts';
+import { BIG_MAP_WORDS, footWords, squaresWithin, type PlanStop } from '../modules/expedition/bigMapWords.ts';
+import { levelNow } from '../modules/expedition/doorsStanding.ts';
+import type { Square } from '../modules/expedition/dungeonMaps.ts';
+import { setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { turnFeet } from '../modules/expedition/gridFeet.ts';
-import { fogCleared, sightGrid, sightRadius } from '../modules/expedition/gridFog.ts';
-import { shortestPath, walkGrid } from '../modules/expedition/gridPath.ts';
+import { sightRadius } from '../modules/expedition/gridFog.ts';
+import { shortestPath } from '../modules/expedition/gridPath.ts';
+import { clearGroupPlan, setGroupPlan, type GroupPlan } from '../modules/expedition/groupPlans.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
-import { loadReadablePlaceEntry, setPlace } from '../modules/expedition/placePlay.ts';
+import type { DrawnLine } from '../modules/expedition/planLine.ts';
+import { putAwaySceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { turnDistance } from '../modules/expedition/turnDistance.ts';
-import { BigMap, BigMapKey, KeyButton } from '../ui/DungeonMapParts.tsx';
-import { StepIcon } from '../ui/icons.tsx';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { GmDungeonMap, type DrawnPlan, type StairGroup } from '../ui/GmDungeonMap.tsx';
+import { Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
-import { registry } from './services.ts';
-import { whyNotUndone } from './undoWords.ts';
-import { usePlayersPicture } from './usePlayersPicture.tsx';
-import { COPY_FAILED_WORDS, PlayersViewSwitch, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
-import { RevealTool } from './RevealTool.tsx';
-import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
-import { useLevelWays } from './DungeonMapWays.tsx';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
+import { COPY_FAILED_WORDS, PlayersViewSwitch, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
+import { usePutDown } from './DungeonMapWays.tsx';
+import { TURN_TILE_WORDS } from './GmTurnTile.tsx';
+import { useMapEyes } from './mapEyes.tsx';
+import { registry } from './services.ts';
 import { DOORS_FAILED_WORDS, useSentDoors } from './useLevelDoors.ts';
-import { countTreasureOnArrival } from './partyXpFeed.ts';
+import { usePlayersPicture } from './usePlayersPicture.tsx';
 
-const sameSquare = (a: Square, b: Square) => a[0] === b[0] && a[1] === b[1];
+const same = (a: Square | undefined, b: Square | undefined) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
+
+/** A plan this device has just drawn or cleared, shown until the read of round `until` has it (null: still saving). */
+interface Ahead {
+  group: number;
+  plan: GroupPlan | null;
+  until: number | null;
+}
 
 export function DungeonMap({
   db,
@@ -64,13 +58,13 @@ export function DungeonMap({
   group,
   perStep,
   members,
+  membersOf = () => members,
   turnAt,
   keyOf,
-  tools,
-  footSlot,
+  nextLabel,
+  onNextTurn,
   onClose,
   onChanged,
-  onWays,
   makeCopy,
 }: {
   db: Db;
@@ -82,42 +76,53 @@ export function DungeonMap({
   /** The mode's per-turn movement and the group's members: the turn's distance (DT1). */
   perStep: PerStepMovement | null;
   members: readonly Traveller[];
+  /** Another group's members, where the party is split. */
+  membersOf?: (group: number) => readonly Traveller[];
   /** The clock's seconds: the turn whose feet count. */
   turnAt: number;
   /** A level's key, by its pack entry id (mapKeyOf). */
   keyOf: (entryId: string) => readonly MapKeyRow[];
-  /** After Key in the head: #959's Reveal. */
-  tools?: ReactNode;
-  /** In the foot: #959's Players' view switch. */
-  footSlot?: ReactNode;
+  /** The mode's own words for a turn. */
+  nextLabel?: string;
+  /** The strip's Next turn; false: it was refused before it was sent, and says why itself. */
+  onNextTurn: (button: Element) => boolean;
   onClose: () => void;
-  /** A move was made or undone: the page reads its place again. */
+  /** Something changed: the page reads its place again. */
   onChanged?: () => void;
-  /** Move on's ways list (Somewhere else, the ways on, Leave): the big map's Move on button opens it. */
-  onWays?: () => void;
   /** How the players' copy is made (#959, sb-1): the device's canvas, unless a test gives its own. */
   makeCopy?: CopyMaker;
 }) {
   const show = useToast();
+  const blocked = useBlockedSheet();
   const logVersion = useLogVersion();
   const logChanged = useLogChanged();
   const [round, setRound] = useState(0);
-  const again = useCallback(() => setRound((n) => n + 1), []);
-  const [read, setRead] = useState<MapRead | 'none' | null | undefined>(undefined);
+  const rounds = useRef(0);
+  const again = useCallback(() => {
+    rounds.current += 1;
+    setRound(rounds.current);
+    return rounds.current;
+  }, []);
+  const changed = () => {
+    again();
+    logChanged();
+    onChanged?.();
+  };
+  const [read, setRead] = useState<{ round: number; value: MapRead | 'none' | null } | undefined>(undefined);
   const packKey = `${place.pack?.packId ?? ''}:${place.pack?.entryId ?? ''}`;
   useEffect(() => {
     let live = true;
-    void loadMapRead(db, user.id, campaignId, place, group).then((found) => live && setRead(found));
+    void loadMapRead(db, user.id, campaignId, place).then((value) => live && setRead({ round, value }));
     return () => {
       live = false;
     };
-    // The key names the place; the round and the log read it again.
+    // The key names the place; the round, the log and the clock read it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
-  }, [db, user.id, campaignId, packKey, group, round, logVersion]);
+  }, [db, user.id, campaignId, packKey, round, logVersion, turnAt]);
 
   // The level shown: the place's, until a level button picks another.
   const [picked, setPicked] = useState<number | null>(null);
-  const loaded = read && read !== 'none' ? read : null;
+  const loaded = read?.value && read.value !== 'none' ? read.value : null;
   const index = picked ?? loaded?.levels.at ?? 0;
   const level = loaded?.levels.levels[index] ?? null;
   const grid = level?.grid ?? null;
@@ -145,7 +150,6 @@ export function DungeonMap({
     };
   }, [db, campaignId, assetId, linkRound]);
 
-  // #959: the live reveals (Reveal's rows, the players' copy), the Players' view (never stored) and the copy sent.
   const reads = `${round}:${logVersion}`;
   const reveals = useLiveReveals(db, campaignId, reads);
   const [playersView, setPlayersView] = useState(false);
@@ -156,237 +160,237 @@ export function DungeonMap({
   // #1791: which door is which way, sent before anything players see of the levels.
   const doors = useSentDoors(db, user, campaignId, loaded?.levels ?? null);
 
-  // The grid read once a level: the path's walls (an unfound secret door is one too) and the sight's (closed doors too).
-  const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, level.unfound), sight: sightGrid(grid) } : null), [grid, level]);
+  const now = useMemo(() => (loaded && level ? levelNow(level, loaded.levels.packDoors, loaded.doors) : null), [loaded, level]);
+  const eyes = useMapEyes({ db, user, campaignId, dungeon: loaded?.levels ?? null, index, reveals, moves: loaded?.moves ?? [], keyOf, explain: blocked.explain, onChanged: changed });
   const busy = useRef(false);
-  const [keyOpen, setKeyOpen] = useState(false);
-  // The squares of this device's last walk, start first: drawn as the path walked (82-2), until another move.
-  const [walked, setWalked] = useState<Square[] | null>(null);
+  const putDown = usePutDown({ db, user, campaignId, group, levels: loaded?.levels ?? null, index, now, moves: loaded?.moves ?? [], radii: loaded?.radii ?? new Map(), busyRef: busy, changed });
 
-  // The read failed, or the place is on no level: say so and close (the tile and Move on fall back to what is built).
-  useEffect(() => {
-    if (read === null) {
-      show({ text: "Couldn't load the dungeon's map. Check your connection and try again.", error: true });
-      onClose();
-    } else if (read === 'none') onClose();
-  }, [read, show, onClose]);
-  // #960: Take the stairs? and putting a group anywhere (DungeonMapWays.tsx).
-  const ways = useLevelWays({
-    db,
-    user,
-    campaignId,
-    group,
-    levels: loaded?.levels ?? null,
-    moves: loaded?.moves ?? [],
-    radii: loaded?.radii ?? [],
-    index,
-    keyOf,
-    busyRef: busy,
-    arrived: (at) => {
-      setWalked(null);
-      setPicked(at);
-      again();
-      logChanged();
-      onChanged?.();
-    },
-    undo: (steps) => void undoMove(steps),
-  });
-  if (!loaded || !level) return null;
-
-  const moves = loaded.moves;
-  const markers = grid ? markersOf(moves).filter((m) => m.gridId === grid.id) : [];
-  const distance = turnDistance(perStep, members, loaded.familiar);
-  const figure = distance?.kind === 'figure' ? distance : null;
-  const unit = figure?.unit ?? 'ft';
-  const feet = turnFeet(moves, group, turnAt, figure ? figure.distance : null);
-  const radius = grid ? sightRadius(loaded.radii, grid.feet) : null;
-  const reveal = revealed?.gridId === grid?.id ? revealed?.value : null;
-  const explored = grid ? exploredOn(moves, grid.id) : [];
-  const { unfound } = level;
-  const own = markers.find((m) => m.group === group) ?? null;
-  // The last live step of a marker on this level, drawn as its path.
-  const notes = [...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []), ...(grid && radius === null ? [BIG_MAP_WORDS.noLight] : []), ...(copies.failed ? [COPY_FAILED_WORDS] : []), ...(doors.failed ? [DOORS_FAILED_WORDS] : [])];
-
-  const pathTo = (g: number, to: Square): Square[] | null => {
-    const from = markers.find((m) => m.group === g)?.at;
-    if (!from || !shapes) return null;
-    const found = shortestPath(shapes.open, from, to);
-    return found.kind === 'path' ? [from, ...found.squares] : null;
+  // The plans: the line under the finger, what this device has drawn and not read back yet, else what is stored.
+  const [drawing, setDrawing] = useState<{ group: number; line: DrawnLine } | null>(null);
+  const [ahead, setAhead] = useState<readonly Ahead[]>([]);
+  /** What ended a group's line, for as long as its plan is that line. */
+  const [stops, setStops] = useState<ReadonlyMap<number, { path: readonly Square[]; stop: PlanStop | null }>>(new Map());
+  /** The group whose plan the foot tells: the last one drawn, else the page's. */
+  const [told, setTold] = useState(group);
+  /** Changes of plans go one after another; true once all are kept. */
+  const saving = useRef<Promise<boolean>>(Promise.resolve(true));
+  const planOf = (g: number): GroupPlan | null => {
+    const mine = ahead.findLast((a) => a.group === g && (a.until === null || (read?.round ?? 0) < a.until));
+    return mine ? mine.plan : (loaded?.plans.get(g) ?? null);
   };
 
-  /** The marker of group `g` walks to `to`: the path, its fog, party.step, and a room's place. */
-  async function walk(g: number, to: Square) {
-    if (!grid || !shapes || busy.current || !loaded || !level) return;
-    const from = markers.find((m) => m.group === g)?.at;
-    if (!from || sameSquare(from, to)) return;
-    const found = shortestPath(shapes.open, from, to);
-    if (found.kind === 'none') return show({ text: found.why === 'long' ? BIG_MAP_WORDS.tooLong : BIG_MAP_WORDS.noPath, error: true });
-    const squares = found.squares;
-    const explored = fogCleared({ sight: shapes.sight, rooms: level.rooms, path: [from, ...squares], radius, explored: exploredOn(moves, grid.id, g) });
-    busy.current = true;
-    const stepped = await runCommand(registry, db, user, stepParty, { campaignId, group: g, gridId: grid.id, path: squares, explored });
-    if (!stepped.ok) {
-      busy.current = false;
-      return show({ text: stepped.message, error: true });
-    }
-    // A stop in a numbered room makes it the group's place (P-3); a corridor keeps the level, and a stop in a corridor
-    // after a room makes the level the place again (review of PR 972, finding 6), under the same Undo.
-    const room = roomAt(level.rooms, to);
-    const placeEntryId = room?.entryId ?? (roomAt(level.rooms, from) ? level.entryId : null);
-    const entry = placeEntryId && loaded.levels.packId ? await loadReadablePlaceEntry(db, loaded.levels.packId, placeEntryId) : null;
-    const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry }) : null;
-    busy.current = false;
-    groupArrived({ registry, db, user, campaignId, group: g }, moved, countTreasureOnArrival);
-    setWalked(g === group ? [from, ...squares] : null);
-    again();
-    logChanged();
-    onChanged?.();
-    const steps: { name: string; target: ChangeTarget | null }[] = [
-      ...(moved?.ok ? [{ name: setPlace.name, target: moved.target ?? null }] : []),
-      { name: stepParty.name, target: stepped.target ?? null },
-    ];
-    if (moved && !moved.ok) show({ text: moved.message, error: true });
-    show({
-      text: BIG_MAP_WORDS.stepped(squares.length * grid.feet, unit, moved?.ok && entry && room ? entry.name : null),
-      onUndo: () => void undoMove(steps),
+  function keep(g: number, plan: GroupPlan | null) {
+    const mine: Ahead = { group: g, plan, until: null };
+    setAhead((was) => [...was.filter((a) => a.group !== g), mine]);
+    setTold(g);
+    saving.current = saving.current.then(async () => {
+      const done = await (plan ? runCommand(registry, db, user, setGroupPlan, { campaignId, ...plan }) : runCommand(registry, db, user, clearGroupPlan, { campaignId, group: g }));
+      const until = again();
+      setAhead((was) => (done.ok ? was.map((a) => (a.plan === plan && a.group === g ? { ...a, until } : a)) : was.filter((a) => a.group !== g || a.plan !== plan)));
+      if (!done.ok) show({ text: done.message, error: true });
+      return done.ok;
     });
-    ways.offer(g, index, to);
   }
 
-  /** The toast's Undo: the place first, then the move (its cleared squares go with it). */
-  async function undoMove(steps: readonly { name: string; target: ChangeTarget | null }[]) {
-    setWalked(null);
-    for (const step of steps) {
-      const undone = await undoLatest(registry, db, user, campaignId, step.name, step.target);
-      const why = whyNotUndone(undone);
-      if (why) {
-        show({ text: why, error: true });
-        break;
-      }
+  // The turn tapped here: the map closes when the clock has moved.
+  const [tappedAt, setTappedAt] = useState<number | null>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    if (tappedAt !== null && turnAt !== tappedAt) close.current();
+  }, [tappedAt, turnAt]);
+  async function next(button: Element) {
+    // A plan still on its way is part of this turn.
+    if (!(await saving.current)) {
+      saving.current = Promise.resolve(true);
+      return;
     }
-    again();
+    setTappedAt(onNextTurn(button) ? turnAt : null);
+  }
+
+  // The read failed, or the place is on no level: say so and close (the tile and Travel fall back to what is built).
+  const failed = read?.value;
+  useEffect(() => {
+    if (failed === null) {
+      show({ text: "Couldn't load the dungeon's map. Check your connection and try again.", error: true });
+      close.current();
+    } else if (failed === 'none') close.current();
+  }, [failed, show]);
+
+  const [familiarAhead, setFamiliarAhead] = useState<boolean | null>(null);
+  async function setFamiliar(on: boolean) {
+    if (familiarAhead !== null) return;
+    setFamiliarAhead(on);
+    const done = await runCommand(registry, db, user, setTurnFamiliar, { campaignId, group, familiar: on });
+    if (!done.ok) blocked.explain(done.message, '');
+    const fresh = await loadMapRead(db, user.id, campaignId, place);
+    if (fresh && fresh !== 'none') setRead({ round: rounds.current, value: fresh });
+    setFamiliarAhead(null);
     logChanged();
     onChanged?.();
+  }
+
+  if (!loaded || !level) return null;
+
+  const { moves, levels } = loaded;
+  const markers = grid ? markersOf(moves).filter((m) => m.gridId === grid.id) : [];
+  const own = markers.find((m) => m.group === group) ?? null;
+  /** The feet a group has left this turn; null: the turn gives no distance. */
+  const feetOf = (g: number) => {
+    const familiar = g === group && familiarAhead !== null ? familiarAhead : loaded.familiar.has(g);
+    const distance = turnDistance(perStep, g === group ? members : membersOf(g), familiar);
+    const figure = distance?.kind === 'figure' ? distance : null;
+    return { left: turnFeet(moves, g, turnAt, figure?.distance ?? null).left, unit: figure?.unit ?? perStep?.unit ?? 'ft' };
+  };
+  const lineOf = (g: number): { path: readonly Square[]; way: string | null; stop: PlanStop | null } | null => {
+    if (drawing?.group === g) return { path: drawing.line.squares.slice(1), way: null, stop: drawing.line.stop };
+    const plan = planOf(g);
+    if (!plan || plan.gridId !== grid?.id) return null;
+    const stop = stops.get(g);
+    return { path: plan.path, way: plan.way, stop: stop && stop.path.length === plan.path.length && stop.path.every((s, i) => same(s, plan.path[i])) ? stop.stop : null };
+  };
+  const plans: DrawnPlan[] = markers.flatMap((m) => {
+    const line = lineOf(m.group);
+    if (!line || line.path.length === 0) return [];
+    const squares = [m.at, ...line.path];
+    return [{ group: m.group, squares, now: squaresWithin(feetOf(m.group).left, grid?.feet ?? 0), stair: waysAt(levels.ways, index, squares[squares.length - 1]!).length > 0 }];
+  });
+
+  const speaks = markers.some((m) => m.group === told) ? told : group;
+  const toldLine = lineOf(speaks);
+  const foot = grid ? footWords({ squares: (toldLine?.path.length ?? 0) + (toldLine?.way ? 1 : 0), squareFeet: grid.feet, ...feetOf(speaks), stop: toldLine?.stop ?? null }) : null;
+  const guides = loaded.lines.filter((s) => s.path?.grid === grid?.id);
+  const nameOf = (id: string) => loaded.groups.flatMap((g) => (g === group ? members : membersOf(g))).find((m) => m.id === id)?.name ?? '';
+
+  // The stair at the end of the plan the foot tells, or under a marker with no plan.
+  const speaker = markers.find((m) => m.group === speaks);
+  const endsAt = toldLine?.path[toldLine.path.length - 1] ?? speaker?.at;
+  const ways = endsAt && !drawing ? waysAt(levels.ways, index, endsAt) : [];
+  const stair: StairGroup | null =
+    grid && endsAt && ways.length > 0
+      ? {
+          at: endsAt,
+          ways: ways.map((way) => {
+            const far = levels.levels[way.level]!;
+            const chosen = toldLine?.way === way.routeId;
+            return {
+              level: far.name,
+              direction: way.direction,
+              chosen,
+              onPick: (button) => {
+                if (!far.grid) return blocked.explain(far.name, BIG_MAP_WORDS.wayNoGrid(far.name), button);
+                const path = [...(toldLine?.path ?? [])];
+                keep(speaks, chosen && path.length === 0 ? null : { group: speaks, gridId: grid.id, path, way: chosen ? null : way.routeId });
+              },
+            };
+          }),
+        }
+      : null;
+
+  function onLine(g: number, line: DrawnLine | null, done: boolean) {
+    setDrawing(line && !done ? { group: g, line } : null);
+    if (!line) return;
+    setTold(g);
+    if (!done || !grid) return;
+    const path = line.squares.slice(1);
+    setStops((was) => new Map([...was, [g, { path, stop: line.stop }]]));
+    // A line that goes nowhere leaves the plan there was.
+    if (path.length > 0) keep(g, { group: g, gridId: grid.id, path: [...path], way: null });
+  }
+  function onTap(to: Square) {
+    if (!own) return void putDown(group, to);
+    if (!grid || !now || same(own.at, to)) return;
+    const found = shortestPath(now.open, own.at, to);
+    if (found.kind === 'none') return show({ text: found.why === 'long' ? BIG_MAP_WORDS.tooLong : BIG_MAP_WORDS.noPath, error: true });
+    keep(group, { group, gridId: grid.id, path: found.squares, way: null });
+  }
+  /** Every plan drawn on this level goes, and every player's line. */
+  function onClear() {
+    for (const m of markers) if (lineOf(m.group)) keep(m.group, null);
+    if (guides.length > 0)
+      void Promise.all(guides.map((suggestion) => runCommand(registry, db, user, putAwaySceneSuggestion, { suggestion, caller: null }))).then((all) => {
+        const no = all.find((one) => !one.ok);
+        if (no && !no.ok) show({ text: no.message, error: true });
+        again();
+      });
   }
 
   const linked = link && link.assetId === assetId ? link : null;
-  const keyRows = keyOf(level.entryId);
+  const explored = grid ? exploredOn(moves, grid.id) : [];
+  const shownNow = revealed?.gridId === grid?.id ? (revealed?.value ?? []) : [];
+  const notes = seen
+    ? []
+    : [
+        ...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []),
+        ...(grid && own && sightRadius(loaded.radii.get(group) ?? [], grid.feet) === null ? [BIG_MAP_WORDS.noLight] : []),
+        ...(copies.failed ? [COPY_FAILED_WORDS] : []),
+        ...(doors.failed ? [DOORS_FAILED_WORDS] : []),
+      ];
+  const { unfound } = level;
   return (
     <>
-      <BigMap
-        dungeon={loaded.levels.dungeon}
-        level={level.name}
-        levels={loaded.levels.levels.map((l, i) => ({ name: l.name, current: i === index }))}
+      <GmDungeonMap
+        levels={levels.levels.map((l, i) => ({ name: l.name, current: i === index }))}
         onLevel={(i) => {
           setPicked(i);
-          setWalked(null);
+          setDrawing(null);
         }}
-        tools={
-          keyRows.length > 0 || tools || (grid && reveals) || onWays ? (
-            <>
-              {onWays && (
-                <button type="button" className="button-secondary big-map__tool" onClick={onWays}>
-                  <StepIcon name="travel" size={20} />
-                  {BIG_MAP_WORDS.waysOn}
-                </button>
-              )}
-              {keyRows.length > 0 && <KeyButton onOpen={() => setKeyOpen(true)} />}
-              {tools}
-              {grid && reveals && (
-                <RevealTool db={db} user={user} campaignId={campaignId} dungeon={loaded.levels} index={index} reveals={reveals} moves={loaded.moves} keyOf={keyOf} onChanged={() => (again(), logChanged())} />
-              )}
-            </>
-          ) : undefined
-        }
+        levelEye={eyes.level}
         source={picture?.src ? { src: picture.src, alt: `${level.name}, the map` } : { src: linked?.src ?? null, alt: `${level.name}, the map`, failed: !!linked && !linked.src }}
         emptyWords={grid ? undefined : BIG_MAP_WORDS.noGrid}
         grid={
-          grid && seen
-            ? {
-                width: grid.width,
-                height: grid.height,
-                pixels: grid.pixels,
-                doors: seen.doors,
-                unfound: new Set<number>(),
-                painted: picture?.src ? undefined : { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
-                rooms: [],
-                dim: picture?.src ? [] : dimRuns(grid.width, grid.height, picture?.cleared ?? seen.squares),
-                fog: 'dark',
-              }
-            : grid
-            ? {
-                width: grid.width,
-                height: grid.height,
-                pixels: grid.pixels,
-                doors: grid.doors,
-                unfound,
-                rooms: level.rooms.map((r) => ({ key: r.key, at: roomMiddle(r) })),
-                dim: dimRuns(grid.width, grid.height, [...explored, ...(reveal ?? [])]),
-              }
-            : null
+          !grid || !now
+            ? null
+            : seen
+              ? {
+                  width: grid.width,
+                  height: grid.height,
+                  pixels: grid.pixels,
+                  doors: seen.doors,
+                  unfound: new Set<number>(),
+                  painted: picture?.src ? undefined : { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
+                  rooms: [],
+                  dim: picture?.src ? [] : dimRuns(grid.width, grid.height, picture?.cleared ?? seen.squares),
+                  fog: 'dark',
+                }
+              : { width: grid.width, height: grid.height, pixels: grid.pixels, doors: now.grid.doors, unfound, rooms: level.rooms, dim: dimRuns(grid.width, grid.height, [...explored, ...shownNow]), fog: 'dim' }
         }
+        level={seen ? null : now}
         markers={seen ? seen.markers : markers}
         group={group}
-        path={!seen && walked && own && sameSquare(walked[walked.length - 1] ?? [-1, -1], own.at) ? walked : null}
-        pathTo={seen ? undefined : pathTo}
-        onDrop={seen ? undefined : (g, to) => void walk(g, to)}
-        onPlace={seen ? undefined : (g, to) => void (sameSquare(markers.find((m) => m.group === g)?.at ?? [-1, -1], to) || ways.putDown(g, to))}
-        onTap={seen ? undefined : (to) => void (own ? walk(group, to) : ways.putDown(group, to))}
+        plans={seen ? [] : plans}
+        guides={seen ? [] : guides.flatMap((s) => (s.path ? [{ squares: startOf(s.path.path, markers.find((m) => m.group === s.group)?.at), letter: nameOf(s.actorId).charAt(0).toUpperCase() }] : []))}
+        stair={seen ? null : stair}
+        onLine={onLine}
+        onPlace={(g, to) => void putDown(g, to)}
+        onTap={seen ? undefined : onTap}
         tapAnyZoom={!own}
-        foot={seen ? { words: REVEAL_WORDS.playersViewLine, past: false } : grid ? footLine(feet, figure ? figure.distance : null, unit) : null}
-        notes={seen ? [] : notes}
-        footSlot={
-          grid || footSlot ? (
+        keyRows={keyOf(level.entryId).map((row) => ({ ...row, eye: eyes.room(row.number) }))}
+        switches={
+          grid ? (
             <>
-              {grid && <PlayersViewSwitch on={playersView} onChange={setPlayersView} />}
-              {footSlot}
+              <PlayersViewSwitch on={playersView} onChange={setPlayersView} />
+              {perStep?.familiarFormula != null && <Switch label={TURN_TILE_WORDS.familiar} on={familiarAhead ?? loaded.familiar.has(group)} onChange={(on) => void setFamiliar(on)} />}
             </>
           ) : undefined
         }
-        legendSecret={!seen && unfound.size > 0}
-        legend={!seen}
+        foot={seen ? BIG_MAP_WORDS.playersView : foot}
+        notes={notes}
+        onClear={!seen && (plans.length > 0 || guides.length > 0 || markers.some((m) => lineOf(m.group)?.way)) ? onClear : undefined}
+        nextLabel={nextLabel}
+        onNext={(button) => void next(button)}
         onClose={onClose}
         onRetry={() => {
           if (assetId) forgetFileLinks(assetPath(campaignId, assetId));
           setLinkRound((n) => n + 1);
         }}
       />
-      {keyOpen && <BigMapKey level={level.name} rows={keyRows} onClose={() => setKeyOpen(false)} />}
-      {ways.sheets}
+      {blocked.sheet}
     </>
   );
 }
 
-/** What the GM's place page knows of the map where the party stands (`useBigMapHere`). */
-export interface BigMapHere {
-  /** The big map opens here (DM4): the place is on a dungeon level that keeps a grid. */
-  opens: boolean;
-  /** The dungeon, once its doors are with the database: only then are its held pictures made (`HeldPictures`). `readAt`:
-   *  when its read began (`performance.now()`). */
-  doorsSent: { dungeon: BigMapLevels; readAt: number } | null;
-}
-
-/**
- * Whether the big map opens here (DM4): the place is on a dungeon level that keeps a grid. Read only while `on` (a
- * dungeon mode, the party's own place), again with the log. Not until read, and not when it can't be read: the map tile
- * and Move on then stay as built. The dungeon's doors are sent from here too (`useSentDoors`): the GM stands in it.
- */
-export function useBigMapHere(db: Db, user: CurrentUser, campaignId: string, place: { pack?: { packId: string; entryId: string } | null } | null, on: boolean): BigMapHere {
-  const logVersion = useLogVersion();
-  const packKey = place?.pack ? `${place.pack.packId}:${place.pack.entryId}` : '';
-  const [here, setHere] = useState<{ key: string; dungeon: BigMapLevels | null; readAt: number } | null>(null);
-  useEffect(() => {
-    if (!on || !place?.pack) return;
-    let live = true;
-    const readAt = performance.now();
-    void loadBigMapLevels(db, campaignId, place).then((found) => live && setHere({ key: packKey, dungeon: found && found !== 'none' ? found : null, readAt }));
-    return () => {
-      live = false;
-    };
-    // The key names the place.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
-  }, [db, campaignId, packKey, on, logVersion]);
-  const dungeon = on && here?.key === packKey ? here.dungeon : null;
-  const { sent } = useSentDoors(db, user, campaignId, dungeon);
-  return { opens: !!dungeon?.levels[dungeon.at]?.grid, doorsSent: sent && dungeon && here ? { dungeon, readAt: here.readAt } : null };
-}
+/** A sent line from the group's marker, which the line itself may leave out. */
+const startOf = (path: readonly Square[], marker: Square | undefined): readonly Square[] => (marker && !same(path[0], marker) ? [marker, ...path] : path);

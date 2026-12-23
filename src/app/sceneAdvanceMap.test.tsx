@@ -6,8 +6,8 @@
 // (src/testing/stepRecorder.ts says how a line reads). Part 2: sceneAdvanceSteps.test.tsx (a step into a new day);
 // part 3: sceneAdvanceMoves.test.tsx (Move on); part 4: sceneAdvanceOrder.test.tsx (what must not change places).
 // Invented names only (hard rule 2). In plain words:
-//   1. Next turn shows the new time and its toast with Undo before it sends; the answer's toast takes its place; Undo
-//      shows the time back at once, then sends.
+//   1. Next turn shows the new time and its toast with Undo before it sends, and reads only the groups' plans on a dungeon
+//      map before that (#1792); the answer's toast takes its place; Undo shows the time back at once, then sends.
 //   2. Next turn from Player Actions, through the Scene's mover, does the same: one step, and a toast with Undo (#1213).
 //   3. Advance by sends first and shows after; what came due is on the card and its Undo takes it off.
 //   4. The next part of the day in a town, during an expedition and between two: a morning turns the town's switch off
@@ -62,7 +62,8 @@ describe('the map of a step: Next turn', () => {
     const s = await openScene(world, t);
     await tapStep(s, 'Next turn');
     expect(s.record.shown()).toEqual(NEXT_TURN);
-    expect(s.record.readsBefore('send time.advance')).toEqual([]);
+    // The plans alone (#1792): with none standing, nothing more is read.
+    expect(s.record.readsBefore('send time.advance')).toEqual(['group_plans_now']);
     expect(s.record.readsAfter('saved time.advance')).toContain('scene_for_gm');
     expect(t.clock()).toBe(TURN);
     await undoStep(s);

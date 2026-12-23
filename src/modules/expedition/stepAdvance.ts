@@ -6,14 +6,17 @@
 // know how a command is queued: the caller hands it "run this command".
 // Three things are handed in because they live in the app (`StepHandedIn`): the travel morning, the arrival's count and
 // the refusal's words.
-import { ok, type Command, type CommandRegistry, type CurrentUser } from '../../core/commands.ts';
+import { ok, type Command, type CommandRegistry, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { taggedDb } from '../../core/eventTags.ts';
 import { groupName } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { groupArrived, type CountOnArrival } from './arrival.ts';
 import { cardFrom, checkNowLines, perGroup, type CardLine } from './card.ts';
 import { undoClockMove, type ClockUndo, type ClockUndone } from './clockUndo.ts';
+import type { TurnPart } from './groupPlans.ts';
 import type { PartyLight } from './lightPlay.ts';
 import { FALLBACK_MODES, modeById, type Check, type Mode } from './modes.ts';
+import { closeWaitingAsks } from './moveOnAsks.ts';
 import type { MethodChange } from './moveOnRows.ts';
 import type { NightAsked } from './nightCheck.ts';
 import { moveOn, type WayTaken } from './placeMove.ts';
@@ -25,6 +28,7 @@ import { restArg } from './restFlow.ts';
 import { readsNightResults, stepPlan, type AdvancePlan, type AdvanceStep, type StepScene } from './stepPlan.ts';
 import { firstWords, stepToasts, type StepToast } from './stepSaid.ts';
 import { loadTravelGroups, type TravelGroup } from './travelPlay.ts';
+import { loadTurnParts, type TurnReads } from './turnPlans.ts';
 
 /** The group Move on moves: the party's own, as public.move_between_places has it (it refuses a split party). */
 export const MOVE_ON_GROUP = 1;
@@ -58,10 +62,15 @@ export interface TravelMorning {
   starts: () => TravelDayStart[];
   /** What a started day says in its toast. */
   words: (who: string, day: number, before: TravelGroup, after: TravelGroup) => string;
+  /** In a mode stepped by turns, what each group's plan on a dungeon map asks of the app (#1792). */
+  turn?: TurnReads;
 }
 
 export interface StepHandedIn {
-  /** Reads the travel morning at a time; null: what it is worked out from is not read yet, so no day starts with the clock. */
+  /**
+   * Reads the travel morning at a time; null: what it is worked out from is not read yet, so no day starts with the clock.
+   * Its `turn` is read only when a group's plan stands.
+   */
   travelMorning: ((at: number) => Promise<TravelMorning | null>) | null;
   /** The treasure count an arrival runs (`groupArrived`). */
   count: CountOnArrival;
@@ -162,6 +171,7 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
         })
       : null;
   const daysRead = morningRead?.then((found) => found?.starts() ?? []);
+  const plansRead = carriesOutPlans(a) ? loadTurnParts(db, { campaignId, seconds: clock.seconds, perStep: scene.mode?.perStep ?? null, reads: async () => (await handedIn.travelMorning?.(clock.seconds))?.turn ?? null }) : null;
 
   // dc-3 (DC4, #887; 80-C1): the main advance shows the new time at the tap; a crossing, Advance by, a part of the day
   // and the compact strip do not.
@@ -171,10 +181,12 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
     thenSeason: a.season !== null,
   };
   a.sending(shownHeading === null ? null : firstWords(a.season, shownHeading), undo);
-  if (!(await send(a, clock, plan, daysRead))) return { result: 'refused', words: null };
+  if (!(await send(a, clock, plan, daysRead, plansRead))) return { result: 'refused', words: null };
 
   // The party has arrived: before the step's next read, so one that throws never skips the count (#1417 item 2).
   if (moving) groupArrived({ registry: a.registry, db, user: a.user, campaignId, group: MOVE_ON_GROUP }, ok({ placeId: moving.placeId }), handedIn.count);
+  const parts = await plansRead;
+  if (parts?.ok) arriveByPlan(a, parts.value);
   const morning = (await morningRead) ?? null;
   const days = (await daysRead) ?? [];
   const dayWords = morning && days.length > 0 ? await wordsOfDays(a, expedition, morning, days) : [];
@@ -217,15 +229,29 @@ function askedOfPlan(a: StepAdvance, summary: ProcedureSummary, expedition: Expe
   };
 }
 
-const CLOCK_COMMANDS = { advance: advanceTime, advanceBy: advanceTimeBy, partOfDay: nextPartOfDay } as const;
+/** Only Next turn moves the markers (reading 1): never Advance by, a part of the day or a day's step. */
+const carriesOutPlans = (a: StepAdvance) => a.step === 'advance' && a.scene.mode?.pace === 'turn';
+
+/** What follows a group's move to a place, for each group the turn moved: its waiting asks to move on close, and the place's count runs. */
+function arriveByPlan(a: StepAdvance, parts: readonly TurnPart[]) {
+  for (const { group, placeId } of parts) {
+    // Not waited for: the turn has moved, and an ask left open is only answered late.
+    void closeWaitingAsks(taggedDb(a.db, { type: 'request.answer', level: 'simple' }), a.campaignId, group).catch(() => undefined);
+    groupArrived({ registry: a.registry, db: a.db, user: a.user, campaignId: a.campaignId, group }, ok({ placeId: placeId ?? null }), a.handedIn.count);
+  }
+}
+
+const CLOCK_COMMANDS = { advanceBy: advanceTimeBy, partOfDay: nextPartOfDay } as const;
 
 /**
  * Sends the step, one command: the clock's, or Move on (5b-0, pt-f2), which applies no camps and no travel days (a
  * day-scale thing; dec-4: Move on is a turn-scale mode's). False: it did not move.
  */
-async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, days: Promise<TravelDayStart[]> | undefined): Promise<boolean> {
+async function send(a: StepAdvance, clock: Clock, plan: AdvancePlan, days: Promise<TravelDayStart[]> | undefined, plans: Promise<CommandResult<TurnPart[]>> | null): Promise<boolean> {
   const both = { campaignId: a.campaignId, clock, seconds: plan.seconds, rest: plan.rest ? restArg(plan.rest) : null, resetTown: plan.town !== null };
-  if (typeof a.step === 'string') return !!(await a.run(CLOCK_COMMANDS[a.step], { ...both, ...(plan.camps.length ? { camps: plan.camps } : {}), ...(days ? { days } : {}) }));
+  const day = { ...(plan.camps.length ? { camps: plan.camps } : {}), ...(days ? { days } : {}) };
+  if (a.step === 'advance') return !!(await a.run(advanceTime, { ...both, ...day, ...(plans ? { plans } : {}) }));
+  if (typeof a.step === 'string') return !!(await a.run(CLOCK_COMMANDS[a.step], { ...both, ...day }));
   const { placeId, turns, way, method, opens, ask } = a.step.moveOn;
   return !!(await a.run(moveOn, { ...both, placeId, turns, way, method: method?.id ?? null, opens: opens ? { route: opens.route, label: opens.label } : null, ask }));
 }

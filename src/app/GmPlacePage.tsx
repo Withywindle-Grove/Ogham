@@ -62,7 +62,8 @@ import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { levelsAt } from '../modules/expedition/placeLevels.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
-import { DungeonMap, useBigMapHere } from './DungeonMap.tsx';
+import { DungeonMap } from './DungeonMap.tsx';
+import { useBigMapHere } from './useBigMapHere.tsx';
 import { markAtRoom } from './DungeonMapWays.tsx';
 import { HeldPictures } from './HeldPictures.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
@@ -126,6 +127,8 @@ export interface DungeonTurnParts extends SearchParts {
   perStep: PerStepMovement | null;
   /** The group's characters in play with their speeds (loadTurnTravellers). */
   members: readonly Traveller[];
+  /** Another group's, for the dungeon map of a split party. */
+  membersOf?: (group: number) => readonly Traveller[];
   /** Every character in play, for Player Actions (it keeps this group's). */
   party: readonly TurnActor[];
   /** A place's name by its campaign id, for a turn line's place. */
@@ -478,7 +481,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
   const { opens: bigHere, doorsSent } = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId);
   const [bigOpen, setBigOpen] = useState(false);
-  const [mapEyeSlot, setMapEyeSlot] = useState<HTMLElement | null>(null);
 
   // The card's own place while reading ahead (B2): its name and its entry. The party's stand as they are for the tiles,
   // the map and the line that says where the party is.
@@ -493,7 +495,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The place's map (S13): the page's map tile. It waits for the pack's places, so a spot finds the map of the place it
   // is in.
   const mapPart = place && (!place.pack || packPlaces) && (
-    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} {...(bigHere ? { onOpen: () => setBigOpen(true), eyeSlot: mapEyeSlot } : {})} />
+    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
   );
 
   const spotsCard = spots.length > 0 && (
@@ -725,13 +727,15 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // Held with no session: the pop-up from Next turn while it is on the page (92-8), else centred (the band's sheet closed).
   const nextTurn = (event?: { currentTarget: Element }) => {
     const mover = sceneMover();
-    if (!mover) blocked.explain(NEXT_TURN_HELD, '', onScreen(event?.currentTarget) ? event.currentTarget : null);
-    else mover.next(event?.currentTarget);
+    if (mover) return mover.next(event?.currentTarget);
+    blocked.explain(NEXT_TURN_HELD, '', onScreen(event?.currentTarget) ? event.currentTarget : null);
+    return false;
   };
   // The turn tile with Familiar ground runs across the card's whole width, not half (gpp-9).
   const turnTiles = turn && !reading && turn.perStep && (
     <TileGrid label="The turn">
-      <GmTurnTile db={db} user={user} campaignId={campaign.id} group={group} modeName={turn.modeName} step={turn.step} perStep={turn.perStep} members={turn.members} turnAt={turn.turnAt} cols={4} />
+      {/* The map has the same Familiar ground switch: the tile reads its mark again once the map closes. */}
+      <GmTurnTile key={bigOpen ? 'map' : 'page'} db={db} user={user} campaignId={campaign.id} group={group} modeName={turn.modeName} step={turn.step} perStep={turn.perStep} members={turn.members} turnAt={turn.turnAt} cols={4} />
     </TileGrid>
   );
   const hiddenHere = searching && !between && !reading && row && place?.pack && (
@@ -901,15 +905,13 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           group={group}
           perStep={dungeon.perStep}
           members={dungeon.members}
+          membersOf={dungeon.membersOf}
           turnAt={dungeon.turnAt}
           keyOf={keyOf}
-          tools={<span ref={setMapEyeSlot} />}
+          {...(strip?.step ? { nextLabel: strip.step } : {})}
+          onNextTurn={(button) => nextTurn({ currentTarget: button })}
           onClose={() => setBigOpen(false)}
           onChanged={changed}
-          onWays={() => {
-            setBigOpen(false);
-            setMoveOpen(true);
-          }}
         />
       )}
       {/* The players' pictures held back are made from here too (#1910); while the big map is open, it makes them. */}
