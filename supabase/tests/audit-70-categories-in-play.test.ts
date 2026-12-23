@@ -10,6 +10,8 @@
 //   As a player, allowed: a category whose mark an option in play takes off. The charm is stored identified, under its
 //     own name.
 //   As the GM, allowed: the GM's library reads every true name.
+//   As a player, not allowed: a category marked under a key of several choices, while any one of them is in play (the
+//     Fen resin); with none of them, it is not marked.
 //   A rules set that needs an option marks its category (the Ferry token's) only while that option is on.
 //   With the option off, the marks are the other way round: the draught is stored identified, the charm as its face.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,13 +44,15 @@ const ITEMS = [
   { id: 'glass-salve', name: 'Glass salve', category: 'salve', appearsAs: 'Jar of grease', description: 'It closes a cut in one night.' },
   { id: 'heron-charm', name: 'Heron charm', category: 'charm', appearsAs: 'Bent feather', description: 'It warns of deep water.' },
   { id: 'ferry-token', name: 'Ferry token', category: 'token', appearsAs: 'Clay disc', description: 'It pays for one crossing.' },
+  { id: 'fen-resin', name: 'Fen resin', category: 'resin', appearsAs: 'Sticky lump', description: 'It burns under water.' },
 ];
+const RESIN_TRUTH = /Fen resin|burns under water/;
 const DRAUGHT_TRUTH = /Mire draught|walks on mud/;
 const SALVE_TRUTH = /Glass salve|closes a cut/;
 const CHARM_TRUTH = /Heron charm|deep water/;
 
 const carrier = (): CarrierRef => ({ campaignId: world.campaignId, actorId: world.wrenId, locationId: null, ownerUserId: world.playerA.id, archived: false });
-const choose = async (sealed: 'on' | 'off') =>
+const choose = async (sealed: 'on' | 'strict' | 'off') =>
   must(await world.admin.from('campaign_packs').update({ option_choices: { 'sealed-goods': sealed } }).eq('campaign_id', world.campaignId).eq('pack_id', packId).select('pack_id'));
 const handOut = async (key: string) =>
   asGm(addItem, {
@@ -74,7 +78,7 @@ beforeAll(async () => {
       format: 'tabletop-pack',
       formatVersion: 2,
       meta: { name: 'Mirefen Sundries' },
-      options: [{ id: 'sealed-goods', name: 'Sealed goods', default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] }],
+      options: [{ id: 'sealed-goods', name: 'Sealed goods', default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'strict', name: 'Strict' }, { id: 'off', name: 'Off' }] }],
       rulesSets: [
         {
           id: 'sundries-rules',
@@ -91,6 +95,12 @@ beforeAll(async () => {
               ],
             },
           },
+        },
+        {
+          id: 'resin-rules',
+          name: 'Resin rules',
+          itemCategories: [{ id: 'resin', name: 'Resins', singular: 'Resin' }],
+          byOption: { 'sealed-goods=strict, sealed-goods=on': { itemCategories: [{ id: 'resin', name: 'Resins', singular: 'Resin', unidentified: true }] } },
         },
         { id: 'token-rules', name: 'Token rules', option: 'sealed-goods', itemCategories: [{ id: 'token', name: 'Tokens', singular: 'Token', unidentified: true }] },
         { id: 'kept-rules', name: 'Kept rules', itemCategories: [{ id: 'salve', name: 'Salves', singular: 'Salve', unidentified: true }], gmOnly: ['itemCategories'] },
@@ -143,7 +153,21 @@ describe('the categories that start unidentified, as the campaign plays its rule
   it('the GM reads every true name', async () => {
     await choose('on');
     const library = (await loadCampaignEntries(asDb(world.gm), world.campaignId, [packId])) ?? [];
-    expect(library.filter((e) => e.kind === 'item').map((e) => e.name).sort()).toEqual(['Ferry token', 'Glass salve', 'Heron charm', 'Mire draught']);
+    expect(library.filter((e) => e.kind === 'item').map((e) => e.name).sort()).toEqual(['Fen resin', 'Ferry token','Glass salve', 'Heron charm', 'Mire draught']);
+  });
+
+  it.each(['on', 'strict'] as const)('a category marked under a key of several choices, with %s in play: a player reads the face only', async (choice) => {
+    await choose(choice);
+    const line = await handOut('fen-resin');
+    const reads = await playerReads(world.playerB, 'fen-resin', line.id);
+    expect(reads.line).toMatchObject({ name: 'Sticky lump', identified: false });
+    expect(reads.all).not.toMatch(RESIN_TRUTH);
+  });
+
+  it('with none of the choices its key names, the category is not marked', async () => {
+    await choose('off');
+    const line = await handOut('fen-resin');
+    expect((await playerReads(world.playerA, 'fen-resin', line.id)).line).toMatchObject({ name: 'Fen resin', identified: true });
   });
 
   it('a rules set that needs an option marks its category only while that option is on', async () => {

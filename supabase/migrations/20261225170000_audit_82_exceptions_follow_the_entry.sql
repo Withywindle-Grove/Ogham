@@ -15,6 +15,8 @@
 
 create or replace function public.campaign_exceptions(campaign uuid) returns table (id uuid, overrides jsonb)
 language sql stable security definer set search_path = '' as $$
+  -- The campaign's marked categories, worked out once for all the keys (and not at all for the GM).
+  with marked as materialized (select private.unidentified_categories(campaign) as ids)
   select s.id,
     case
       when private.is_gm(campaign) then s.overrides
@@ -24,7 +26,7 @@ language sql stable security definer set search_path = '' as $$
         cross join lateral (select split_part(o.key, ':', 1) as kind, substring(o.key from strpos(o.key, ':') + 1) as entry) k
         join public.library_entries e on e.pack_id = cp.pack_id and e.kind = k.kind and e.pack_entry_id = k.entry
         cross join lateral (
-          select e.kind = 'item' and private.starts_unidentified(campaign, private.entry_whole(e.id)) as masked
+          select e.kind = 'item' and private.is_masked(private.entry_whole(e.id), (select ids from marked)) as masked
         ) shown
         where private.player_facing_entry(e.kind, e.data)
           and case e.kind

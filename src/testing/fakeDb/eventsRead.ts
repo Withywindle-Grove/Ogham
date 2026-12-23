@@ -13,6 +13,9 @@
 // same migration, caught by src/testing/scenarios/notes.scenario.ts.
 // mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql
 // mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
+// The lines of a message or a call to adventure taken back (audit row 87, #2032), newest text of the policy in
+// supabase/migrations/20261226000810_audit_87_taken_back_lines.sql, caught by src/testing/scenarios/takenBack.scenario.ts:
+// mirrors: private.taken_back_line_hidden from 20261226000810_audit_87_taken_back_lines.sql
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;
@@ -27,6 +30,8 @@ export interface EventReadTables extends StatusLineTables {
   group_places: Row[];
   place_pieces: Row[];
   piece_shows: Row[];
+  messages: Row[];
+  hook_sends: Row[];
 }
 
 const trim = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -76,7 +81,8 @@ export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events
 /**
  * Whether this person reads the log line: the GM every line of the campaign; a member a revealed line for everyone,
  * for them as its owner, or for a group they were in, unless it is a line the GM keeps (private.gm_only_event) or a
- * line on a status that holds a part hidden from players now (private.status_line_hidden). A note's own line also needs
+ * line on a status that holds a part hidden from players now (private.status_line_hidden), or on a message or a call
+ * to adventure that was taken back (private.taken_back_line_hidden). A note's own line also needs
  * the line the note is on to be read, the GM's read included.
  */
 export function eventReadable(tables: EventReadTables, event: Row, userId: string | null): boolean {
@@ -89,8 +95,20 @@ export function eventReadable(tables: EventReadTables, event: Row, userId: strin
         (revealedEvent(tables, event) &&
           (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === userId) || inGroupThen(event, userId)) &&
           !gmOnlyEvent(tables.events, event) &&
-          !(event.target_table === 'character_statuses' && statusLineHidden(tables, event)))),
+          !(event.target_table === 'character_statuses' && statusLineHidden(tables, event)) &&
+          !takenBackLineHidden(tables, event, userId))),
   );
+}
+
+/**
+ * Like private.taken_back_line_hidden (#2032), for a reader who is not the GM: a line on a message or a call to adventure
+ * whose Undo stands, or whose row is gone; a message's own sender still reads its lines.
+ */
+function takenBackLineHidden(tables: Pick<EventReadTables, 'messages' | 'hook_sends'>, event: Row, userId: string | null): boolean {
+  if (event.target_table !== 'messages' && event.target_table !== 'hook_sends') return false;
+  const row = tables[event.target_table].find((r) => r.id === event.target_id);
+  if (!row) return true;
+  return row.undone === true && !(event.target_table === 'messages' && row.sender_user_id === userId);
 }
 
 /** An id no line has: what a chain of notes ends in when one of its notes is gone. */

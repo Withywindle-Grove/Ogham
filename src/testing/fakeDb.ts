@@ -482,6 +482,12 @@ export function createFakeDb(): FakeWorld {
           ? row.requester_id
             ? 'owner'
             : 'gm'
+        : // Like the database (M5b g4, private.log_audience_messages): a message's lines are its player's and the GM's; a
+          // disappearing one's the GM's alone.
+          table === 'messages'
+          ? row.disappears === true
+            ? 'gm'
+            : 'owner'
         : // Like the database (dec-12 B): a send to the party is everyone's; to a character, its player's.
           table === 'hook_sends'
           ? row.actor_id === null
@@ -1776,6 +1782,48 @@ export function createFakeDb(): FakeWorld {
   const tidyGroups = (campaign: unknown, tag: Tag) => {
     if (new Set(activeIn(campaign).map((a) => groupNumberOf(a.id))).size > 1) return;
     for (const m of tables.party_group_members) if (m.campaign_id === campaign && m.group_number !== 1) changeRow('party_group_members', m, { group_number: 1 }, tag);
+  };
+  // Like the deferred trigger on party_group_members (audit row 92, #2008): when an action has left a group number with
+  // nobody in it, the number's open lost mark, travel row and live turn state close, under a request of their own; the
+  // action's Undo opens them again, unless a row changed since or a new one has its place. (The database does it too when
+  // the number's last character is deleted for good; the stand-in's delete does not.)
+  // mirrors: private.end_group_number from 20261226000710_audit_92_group_number_again.sql
+  const endingGroups = (run: () => Result, tag: Tag, undoneEvent?: string): Result => {
+    const were = tables.party_group_members.map((m) => ({ row: m, campaign: m.campaign_id, group: Number(m.group_number) }));
+    const result = run();
+    if (result.error) return result;
+    const moved = were.filter(({ row, group }) => Number(row.group_number) !== group);
+    // Under no command's name: the lines are plain changes, as the database types them.
+    const tagged = (request: unknown): Tag => ({ requestId: request ? `${String(request)}:group-ended` : null }) as Tag;
+    const openLost = (trip: unknown, group: number) => tables.group_lost.find((l) => l.expedition_id === trip && Number(l.group_number) === group && l.found_day === null && !l.undone);
+    const openTurn = (campaign: unknown, group: number) => tables.turn_states.find((s) => s.campaign_id === campaign && Number(s.group_number) === group && !s.closed && !s.undone);
+    for (const { campaign, group } of moved) {
+      if (tables.party_group_members.some((m) => m.campaign_id === campaign && Number(m.group_number) === group)) continue;
+      const travel = travelRowOf(campaign, group);
+      const lost = openLost(tripOf(campaign)?.id, group);
+      const turn = openTurn(campaign, group);
+      if (lost) changeRow('group_lost', lost, { found_day: Math.max(Number(lost.since_day), Number(travel?.day ?? lost.since_day)) }, tagged(tag?.requestId));
+      if (travel) changeRow('travel_groups', travel, { undone: true }, tagged(tag?.requestId));
+      if (turn) changeRow('turn_states', turn, { closed: true }, tagged(tag?.requestId));
+    }
+    const undone = undoneEvent ? tables.events.find((e) => e.id === undoneEvent) : undefined;
+    if (!undone?.request_id || moved.length === 0) return result;
+    const closes = tables.events.filter((e) => e.request_id === `${String(undone.request_id)}:group-ended` && e.actor_user_id === undone.actor_user_id && !tables.events.some((r) => r.reverts_event_id === e.id));
+    for (const close of closes) {
+      const table = close.target_table as 'group_lost' | 'travel_groups' | 'turn_states';
+      const row = tables[table].find((r) => r.id === close.target_id);
+      const group = Number(row?.group_number);
+      if (!row || !moved.some((m) => m.campaign === row.campaign_id && Number(m.row.group_number) === group)) continue;
+      const trip = tripOf(row.campaign_id)?.id;
+      const was = structuredClone(row);
+      if (table === 'group_lost' && row.expedition_id === trip && !row.undone && row.found_day === (close.after as Row).found_day && !openLost(trip, group)) row.found_day = null;
+      else if (table === 'travel_groups' && row.expedition_id === trip && row.undone && !travelRowOf(row.campaign_id, group)) row.undone = false;
+      else if (table === 'turn_states' && row.closed && !row.undone && !openTurn(row.campaign_id, group)) row.closed = false;
+      else continue;
+      if ('version' in row) row.version = Number(row.version) + 1;
+      log(table, was, structuredClone(row), tagged(tag?.requestId), close);
+    }
+    return result;
   };
   // Travel (M5b step 1), like supabase/migrations/…_m5b_1_travel.sql: a travel row per group, paid in points; the
   // shortfall owed is paid first and the group arrives (its place moves on) when it's paid in full.
@@ -5602,7 +5650,18 @@ export function createFakeDb(): FakeWorld {
       const request = madeEvent?.request_id ?? null;
       const author = madeEvent?.actor_user_id ?? null;
       const line = run.yield_line_id ? tables.inventory_lines.find((l) => l.id === run.yield_line_id) : undefined;
-      if (run.yield_line_id && (!line || line.actor_id !== run.finder_id || Number(line.qty) !== Number(run.yield_qty) || line.container_line_id)) {
+      // The line as the activity made it, in every column, with no later change that stands, no light on it and nothing inside it (yu-1; 20261226000510_audit_60e_find_touched.sql).
+      const asMade = tables.events.find((e) => e.target_table === 'inventory_lines' && e.target_id === run.yield_line_id && e.before === null && (e.request_id ?? null) === request)?.after as Row | undefined;
+      const touched = (l: Row) =>
+        (asMade ? Object.keys(asMade).some((k) => k !== 'updated_at' && k !== 'version' && JSON.stringify(l[k]) !== JSON.stringify(asMade[k])) : Number(l.version ?? 1) > 1) ||
+        tables.character_lights.some((light) => light.line_id === l.id) ||
+        tables.events.some(
+          (e) =>
+            ['inventory_lines', 'inventory_line_secrets'].includes(String(e.target_table)) && e.target_id === l.id && (e.request_id ?? null) !== request && !e.reverts_event_id &&
+            !tables.events.some((u) => u.reverts_event_id === e.id && !tables.events.some((uu) => uu.reverts_event_id === u.id)),
+        ) ||
+        tables.inventory_lines.some((inside) => inside.container_line_id === l.id);
+      if (run.yield_line_id && (!line || line.actor_id !== run.finder_id || Number(line.qty) !== Number(run.yield_qty) || line.container_line_id || touched(line))) {
         return plain(`That's changed since: the ${String(run.yield_name)} was used or moved. Undo the later change first.`);
       }
       const travel = Number(run.spent) > 0 && run.travel_group_id ? tables.travel_groups.find((t) => t.id === run.travel_group_id) : undefined;
@@ -6847,8 +6906,11 @@ export function createFakeDb(): FakeWorld {
             .eq('campaign_id', id)
             .eq('undone', false);
         const newest = (await read(messagesRead().order('created_at', { ascending: false }).limit(500))) as Row[];
-        const unread = newest.length === 500 ? ((await read(messagesRead().is('read_at', null).order('created_at', { ascending: false }).limit(500))) as Row[]) : [];
-        parts.messages = [...newest, ...unread.filter((m) => !newest.some((n) => n.id === m.id))].reverse();
+        const unread: Row[] = [];
+        for (const fromGm of newest.length === 500 ? [true, false] : []) {
+          unread.push(...((await read(messagesRead().is('read_at', null).eq('from_gm', fromGm).order('created_at', { ascending: false }).limit(500))) as Row[]));
+        }
+        parts.messages = [...newest, ...unread.filter((m) => !newest.some((n) => n.id === m.id))].sort((a, b) => (String(a.created_at) < String(b.created_at) ? -1 : 1));
         parts.actors = await read(db.from('actors').select('id, campaign_id, name, kind, owner_type, owner_user_id, approval, status').eq('campaign_id', id).order('name'));
         parts.character_play = await read(db.from('character_play').select('actor_id, pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('campaign_id', id));
         const lines = (await read(db.from('inventory_lines').select('*').eq('campaign_id', id).order('created_at'))) as Row[];
@@ -7335,7 +7397,7 @@ export function createFakeDb(): FakeWorld {
           const run = () => {
             if (signal?.aborted) return ABORTED;
             const headers = new Headers(tag ? { 'x-grimoire-command': tag } : {});
-            if (name === 'undo_request' || name === 'undo_request_said') return undo(String(args.event_id), readTag(headers));
+            if (name === 'undo_request' || name === 'undo_request_said') return endingGroups(() => undo(String(args.event_id), readTag(headers)), readTag(headers), String(args.event_id));
             if (name === 'import_pack') return importPack(args);
             if (name === 'scene_for_players') return sceneForPlayers(args);
             if (name === 'scene_for_gm') return sceneForGm(args);
@@ -7354,6 +7416,7 @@ export function createFakeDb(): FakeWorld {
             if (name in joinRpcs) return joinRpcs[name]!(args, readTag(headers));
             if (name in weatherRpcs) return weatherRpcs[name]!(args, readTag(headers));
             if (name in marchingRpcs) return marchingRpcs[name]!(args, readTag(headers));
+            if (name === 'choose_party_group' || name === 'join_party_groups') return endingGroups(() => groupRpcs[name]!(args, readTag(headers)), readTag(headers));
             if (name in groupRpcs) return groupRpcs[name]!(args, readTag(headers));
             if (name in campRpcs) return campRpcs[name]!(args, readTag(headers));
             if (name in statusRpcs) return statusRpcs[name]!(args, readTag(headers));
@@ -8241,7 +8304,7 @@ class Query implements PromiseLike<Result> {
       rows = rows.filter((row) => !this.patch && !this.deleting && (this.isGm(row.campaign_id) || (this.isMember(row.campaign_id) && row.player_user_id === this.me())));
     }
     // Like the access rules (W12, 20261115110000_dec_3_w12_shop_stock.sql): the GM reads every line (fix-856-1,
-    // 20261118090000_fix_856_1_shop_stock_gm_read.sql: only the GM); a player none, and reads stock through shop_stock_in; nothing is written through the table (the functions do it; an undo puts back).
+    // 20261118090000_fix_856_1_shop_stock_gm_read.sql: only the GM); a player none, and can't call the stock reader either (#2001); nothing is written through the table (the functions do it; an undo puts back).
     if (this.table === 'shop_stock') {
       rows = rows.filter((row) => {
         if (this.patch || this.deleting) return false;
