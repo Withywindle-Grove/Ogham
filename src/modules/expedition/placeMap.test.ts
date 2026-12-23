@@ -15,7 +15,8 @@ import type { Db } from '../../core/supabase.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { PackMap } from '../library/packMaps.ts';
-import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, mapCopyName, resolvePlaceMap, setPlaceMap, shareEventOf, shareMap, type PlaceMapRow } from './placeMap.ts';
+import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, resolvePlaceMap, setPlaceMap, shareEventOf, shareMap, type PlaceMapRow } from './placeMap.ts';
+import { mapCopyName } from './placeMapName.ts';
 import { addPlacePicture } from './placePicture.ts';
 import type { Place } from './placePlay.ts';
 
@@ -361,7 +362,8 @@ describe('a map or a picture with no title of its own is named as players read t
     ['without its article', 'Sunken Mill, by night', [{ name: 'The Sunken Mill', playersName: 'A ruin' }], 'A ruin, by night'],
     ['with its article', 'Ways to the Sunken Mill', [{ name: 'The Sunken Mill', playersName: 'A ruin' }], 'Ways to A ruin'],
     ["not without its article where that is a place's name players know", 'Mill, by night', [{ name: 'The Mill', playersName: 'A ruin' }, { name: 'Mill', playersName: '' }], 'Mill, by night'],
-    ['with "and" for "&"', 'Ways to the Rope and Anchor', [{ name: 'Rope & Anchor', playersName: 'An inn' }], 'Ways to the An inn'],
+    ['not inside a longer name players know', 'Mill cellar, by night', [{ name: 'Mill', playersName: 'A ruin' }, { name: 'Mill cellar', playersName: '' }], 'Mill cellar, by night'],
+    ['with "and" for "&"','Ways to the Rope and Anchor', [{ name: 'Rope & Anchor', playersName: 'An inn' }], 'Ways to the An inn'],
     ['of marks alone','\u2020\u2020', [{ name: '\u2020\u2020', playersName: 'A grave' }], 'A grave'],
     ['twice', 'Mill to Mill', [{ name: 'Mill', playersName: 'A ruin' }], 'A ruin to A ruin'],
     ['part of a word', 'Windmills of the fen', [{ name: 'Mill', playersName: 'A ruin' }], 'Windmills of the fen'],
@@ -424,6 +426,8 @@ describe('a map or a picture with no title of its own is named as players read t
     ['has no row yet', [], 'Ways to A ruin'],
     ['has a row with another name for players', [{ name: 'The Sunken Mill', players_name: 'Old stones' }], 'Ways to Old stones'],
     ['was renamed by the GM', [{ name: 'Fen house', players_name: '' }], 'Ways to Fen house'],
+    ['was renamed by the GM before an Update gave it a new id', [{ name: 'Fen house', players_name: '', pack_entry_id: 'old-mill' }], 'Ways to Fen house'],
+    ['was made by hand', [{ name: 'The Sunken Mill', players_name: 'Old stones', pack_id: null, pack_entry_id: null }], 'Ways to A ruin'],
     ['was taken back and made again', [{ name: 'The Sunken Mill', players_name: 'Taken back', undone: true }, { name: 'The Sunken Mill', players_name: 'Old stones' }], 'Ways to Old stones'],
   ])("a pack map's title naming a place that %s", async (_what, rows, expected) => {
     const place = { campaign_id: campaign, description: '', pack_id: 'pack-marsh', map_asset_id: null, version: 1, undone: false };
@@ -432,10 +436,19 @@ describe('a map or a picture with no title of its own is named as players read t
     world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gm.id, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
     world.tables.library_entries.push(
       { id: 'e-map', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'ways', name: 'Ways to the Sunken Mill', data: { file: 'w.png', title: 'Ways to the Sunken Mill', alt: 'Ways', locationIds: ['well'] } },
-      { id: 'e-mill', pack_id: 'pack-marsh', kind: 'location', pack_entry_id: 'mill', name: 'The Sunken Mill', data: { playerView: { name: 'A ruin' } } },
+      { id: 'e-mill', pack_id: 'pack-marsh', kind: 'location', pack_entry_id: 'mill', name: 'The Sunken Mill', data: { replaces: ['old-mill'], playerView: { name: 'A ruin' } } },
     );
     const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'Ways to the Sunken Mill', image });
     expect(added.ok && nameOf(added.value)).toBe(expected);
+  });
+
+  // Purpose (#2016's last review): a title that the pack keeps for the GM counts as no title, so players never read it.
+  it('a title the pack keeps for the GM is not the name', async () => {
+    world.tables.places.push({ id: 'p-well', campaign_id: campaign, description: '', pack_id: 'pack-marsh', pack_entry_id: 'well', map_asset_id: null, version: 1, undone: false, name: 'The well', players_name: '' });
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gm.id, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    world.tables.library_entries.push({ id: 'e-map', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'crypt', name: 'The secret crypt', data: { gmOnly: ['title'], file: 'c.png', alt: 'A plan', locationIds: ['well'] } });
+    const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'The secret crypt', image });
+    expect(added.ok && nameOf(added.value)).toBe('The well');
   });
 
   // Purpose: a place with no name gives its picture the plain words.

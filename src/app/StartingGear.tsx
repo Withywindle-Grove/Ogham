@@ -77,8 +77,8 @@ import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/tr
 import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
-import { AddItem, forSale } from './AddItem.tsx';
-import { bundleOf, copyOf, oneOffCopy } from './itemCopy.ts';
+import { AddItem } from './AddItem.tsx';
+import { bundleOf, copyOf, oneOffCopy, forSale } from './itemCopy.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
@@ -551,6 +551,7 @@ export function StartingGear({
   // (only as many as it added), as a given pick's (#1986): a save that doesn't go changes nothing, and with a thing that
   // can't come out the purchase is listed and paid again, so the next try finishes it. With `one` (caf-1), only one of a
   // purchase of several: its share of the lines and the price, the entry kept with what is left.
+  const halfOut = useRef<Purchase | null>(null);
   async function remove(asked: Purchase, one = false): Promise<boolean> {
     const was = live.current;
     // The entry as it is now: one may have been put back since the toast's Undo was drawn.
@@ -569,14 +570,20 @@ export function StartingGear({
     const saved = await save(live.current.spent, live.current.bought);
     if (saved) await takeBack(part.lines);
     setPackVersion((v) => v + 1);
+    halfOut.current = null;
     // What waited there before is not this purchase's.
-    if (saved && leftIn.current.length <= before.length) return true;
+    const stillIn = leftIn.current.length - before.length;
+    if (saved && stillIn <= 0) return true;
+    if (saved && stillIn < part.lines.length) halfOut.current = purchase;
     leftIn.current = before;
     keep({ spent: was.spent, bought: was.bought, record: was.record });
     // Said already. Not saved now either, the next save of the step writes it.
     if (saved) await save(was.spent, was.bought);
     return false;
   }
+
+  /** Before the step is left: a put-back that stopped with some of its things out is finished, and what a failed try left comes out. */
+  const allOut = async () => (!halfOut.current || (await remove(halfOut.current))) && (await takeBack());
 
   // Busy as a ref too: an Undo's closure would read a stale `busy` while Next is still saving (#786's review).
   const working = useRef(false);
@@ -1023,7 +1030,7 @@ export function StartingGear({
       // What a failed try left in the pack comes out, and the given gear and the garb that didn't go in when the step
       // opened go in, before the step is left (#1986).
       if (!packRead.current && (given.length > 0 || patronGarb || patronGarbGiven(live.current.record))) await new Promise<void>((go) => packWaits.current.push(go));
-      if (waiting.current > 0 || !(await takeBack()) || !(await giveNow.current.giveGear()) || !(await giveNow.current.giveGarb())) return;
+      if (waiting.current > 0 || !(await allOut()) || !(await giveNow.current.giveGear()) || !(await giveNow.current.giveGarb())) return;
       const saved = await finish();
       if (!saved || waiting.current > 0) return;
       wentOn.current = true;
@@ -1035,7 +1042,7 @@ export function StartingGear({
     if (!onLater) return;
     await run(async () => {
       wentOn.current = false;
-      if (!(await takeBack())) return;
+      if (!(await allOut())) return;
       const saved = await finish();
       if (!saved || waiting.current > 0) return;
       wentOn.current = true;
@@ -1056,11 +1063,11 @@ export function StartingGear({
       wentOn.current = true;
       onBack({ ...live.current.record, moneyTouched: !live.current.isUsual });
     };
-    if (!working.current && leftIn.current.length === 0) return leave();
+    if (!working.current && leftIn.current.length === 0 && !halfOut.current) return leave();
     backWaits.current = true;
     const goBack = async () => {
       backWaits.current = false;
-      if ((await takeBack()) || backTried.current) return leave();
+      if ((await allOut()) || backTried.current) return leave();
       backTried.current = true;
     };
     void runAfter(goBack).finally(() => (backWaits.current = false));
@@ -1138,6 +1145,12 @@ export function StartingGear({
               // As many as this buy added, not the joined stack's count (caf-1).
               return recordBuy(shopPurchase(entry.name, qty, price, line, qty * bundleOf(entry)), show(price), false, said ? [said] : []);
             },
+            // What it can't do is said as before, in the toast, not from the button.
+            during: (buy) =>
+              runAfter(() => {
+                tapped.current = null;
+                return buy();
+              }),
             onDone: () => setShopping(false),
           }}
         />

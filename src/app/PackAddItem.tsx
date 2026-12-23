@@ -29,7 +29,6 @@ import { Icon } from '../ui/icons.tsx';
 import { Stepper } from '../ui/parts.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
-import { forSale } from './AddItem.tsx';
 import { useStuckUnderHead } from './stuckUnderHead.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -38,7 +37,7 @@ import { MakeItemFields, MakeItemSheet, useMadeWaits } from './MakeItemSheet.tsx
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { PLACE_ICON, placeKey, placeName, PlacesSheet, placeWords } from './AddItemPlaces.tsx';
 import { acStyleOf } from './fromSetting.ts';
-import { bundleOf, copyOf } from './itemCopy.ts';
+import { bundleOf, copyOf, forSale } from './itemCopy.ts';
 import { homebrewItem } from './packHelpers.ts';
 import { registry } from './services.ts';
 import { answeredRow } from './undoWords.ts';

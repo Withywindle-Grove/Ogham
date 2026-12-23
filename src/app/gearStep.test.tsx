@@ -829,6 +829,47 @@ describe('Gear (cr-14)', () => {
     expect(mineNames()).toHaveLength(5);
   });
 
+  // Purpose (#1986, its last review): Back tapped while the shop's Buy is still being saved waits for it too, so the thing
+  // is listed and paid for when the step opens again.
+  it('Back during a buy in the shop waits for it: the thing is listed and paid when the step opens again', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    await user.click(screen.getByRole('button', { name: /Adventuring gear/ }));
+    const go = hold('save');
+    await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
+    await user.click(screen.getByRole('button', { name: 'Done shopping' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the step before' }));
+    go();
+    await screen.findByRole('heading', { name: 'Who they are' });
+    await next(user);
+    await screen.findByRole('heading', { name: 'Gear' });
+    await waitFor(() => expect(coin()).toBe('100 rolled, 8 gp spent: 92 gp left'));
+    expect(mineNames()).toEqual(['Storm lantern']);
+  });
+
+  // Purpose (#1986, its last review): a put-back that stopped with some of the kit out is finished before the step is
+  // left, so no one pays for a kit that is only partly there.
+  it('a put-back that stopped half way is finished by Next', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
+    let out = 0;
+    failWrites((write) => write === 'out' && ++out > 2);
+    await user.click(screen.getByRole('button', { name: 'Undo last' }));
+    expect(await screen.findByText('The connection dropped.')).toBeTruthy();
+    expect(mineNames()).toHaveLength(3);
+    vi.mocked(world.db.from).mockRestore();
+    await tapUntil(() => next(user), () => screen.queryAllByRole('button', { name: 'Send to the GM' }).length > 0);
+    expect(mineNames()).toEqual([]);
+    expect(tam().creation).toMatchObject({ spentBase: 0, bought: [] });
+  });
+
   // Purpose (#1986, its last review): a put-back that isn't saved changes nothing: the kit stays in the pack, paid for.
   it.each(['Undo last', 'the toast’s Undo'])('a put-back by %s whose save fails leaves the kit in the pack and paid for', async (door) => {
     fenWorld();

@@ -28,15 +28,8 @@ import { Icon } from '../ui/icons.tsx';
 import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
-import { bundleOf, copyOf } from './itemCopy.ts';
+import { bundleOf, copyOf, forSale } from './itemCopy.ts';
 import { tappedButton } from '../ui/onScreen.ts';
-
-/** Whether a shop sells it (07, forSale): as the pack says, else everything but the magic categories. */
-export function forSale(entry: { data: Record<string, unknown> }): boolean {
-  if (typeof entry.data.forSale === 'boolean') return entry.data.forSale;
-  const category = typeof entry.data.category === 'string' ? entry.data.category : '';
-  return !/(^|-)magic(-|$)/.test(category);
-}
 
 /** "magic-misc" → "Magic misc" when the setting rules give no name. */
 const tidied = (id: string) => (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
@@ -55,6 +48,8 @@ export interface ShopMode {
   note: (entry: ResolvedEntry) => string;
   /** Bought; `said`: what a buy into the hands put away (sc-4), for its toast. */
   onBought: (entry: ResolvedEntry, line: InventoryLine, qty: number, said?: string) => Promise<unknown>;
+  /** Does a buy, and nothing else of the step until it is saved (#1986). */
+  during: (buy: () => Promise<unknown>) => Promise<unknown>;
   onDone: () => void;
 }
 
@@ -170,7 +165,8 @@ export function AddItem({
   }
 
   /** Adds it, after taking off what's in its way (an offer from an equip warning). */
-  async function finish(item: ItemCopy, takeOff: InventoryLine[] = []) {
+  const finish = (item: ItemCopy, takeOff: InventoryLine[] = []) => shop.during(() => put(item, takeOff));
+  async function put(item: ItemCopy, takeOff: InventoryLine[]) {
     setWarned(null);
     setBusy(true);
     for (const other of takeOff) {
@@ -209,7 +205,8 @@ export function AddItem({
     setPicked(null);
     setQty(1);
     // Bought but not put on: said after the purchase's own toast, which would take its place.
-    if (on && !on.ok) void told.then(() => setProblem(on.message));
+    await told;
+    if (on && !on.ok) setProblem(on.message);
   }
 
   /** The shop's Add on a single item: bought at once, carried (how many is asked only for a stackable one). */
@@ -234,7 +231,7 @@ export function AddItem({
     });
     setBusy(false);
     if (!added.ok) return setProblem(added.message);
-    void shop.onBought(entry, added.value, 1);
+    await shop.onBought(entry, added.value, 1);
   }
 
   const row = (entry: ResolvedEntry) => {
@@ -253,7 +250,7 @@ export function AddItem({
           price={shop.price(entry) ?? ''}
           warn={shop.note(entry) || undefined}
           onOpen={() => setReading(entry)}
-          onBuy={() => (copy.stack > 1 ? pick(entry) : void buyNow(entry))}
+          onBuy={() => (copy.stack > 1 ? pick(entry) : void shop.during(() => buyNow(entry)))}
         />
       );
   };
@@ -269,7 +266,7 @@ export function AddItem({
           const entry = reading;
           setReading(null);
           if (copyOf(entry).stack > 1) pick(entry);
-          else void buyNow(entry);
+          else void shop.during(() => buyNow(entry));
         }}
         onClose={() => setReading(null)}
       />

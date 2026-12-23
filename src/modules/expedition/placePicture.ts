@@ -10,7 +10,7 @@
 //     none. Undo puts the one before back.
 import { defineCommand, failed, fromError, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { assetPath, FILES_BUCKET, forgetFileLinks } from '../../core/files.ts';
-import { loadPlaceNames, nameForPlayers } from './placeMap.ts';
+import { loadPlaceNames, nameForPlayers } from './placeMapName.ts';
 import type { Place } from './placePlay.ts';
 
 /** A place's picture is shrunk on the device to this many pixels on its longest side (sharp on a tablet, quick to send). */

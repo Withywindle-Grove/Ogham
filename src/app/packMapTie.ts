@@ -19,7 +19,8 @@
 // copy, left untied part-way, is found the same way. Still open: two devices making their copies in the same second.
 import { runCommand, failed, ok, type CommandRegistry, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { addPlaceMap, loadMapCopyName, loadPackPicture, loadPlaceTie, PLAIN_MAP_NAME, setPlaceMap, untiedMapCopy } from '../modules/expedition/placeMap.ts';
+import { addPlaceMap, loadPackPicture, loadPlaceTie, setPlaceMap, untiedMapCopy } from '../modules/expedition/placeMap.ts';
+import { loadMapCopyName, PLAIN_MAP_NAME } from '../modules/expedition/placeMapName.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 
 /** The pack's picture couldn't be fetched: nothing is added. */
