@@ -12,6 +12,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadCampaignRules, loadRulesStamps, needsCalendarRows, withCalendarRows, type CalendarRow, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
 import { onPackUpdated } from '../modules/library/packUpdated.ts';
 import { settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
 
 const kept = new Map<string, Promise<CampaignSetting | null>>();
@@ -326,6 +327,8 @@ export function forgetCampaignSetting(campaignId?: string): void {
   // (sign-out, a test's start) everything goes.
   for (const key of [...keptRows.keys()]) if (named(key)) keptRows.delete(key);
   if (campaignId === undefined) runningRows.clear();
+  // The packs' places are kept apart; which of them are in play follows the same rules (#2078).
+  forgetPackPlaces(campaignId);
   for (const id of forgotten) raiseRulesEpoch(id);
 }
 
@@ -355,5 +358,6 @@ export function useRulesEpoch(campaignId: string): number {
 // An Update, or its Undo, changes every campaign using the pack, open or not (#574): each campaign's kept setting
 // rules are forgotten, as after a change the GM makes in it, so the next read has the pack's parts as they are now.
 onPackUpdated(() => {
+  forgetPackPlaces();
   for (const key of new Set([...kept.keys(), ...keptRows.keys()])) forgetCampaignSetting(key.slice(key.indexOf(':') + 1));
 });
