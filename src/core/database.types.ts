@@ -8246,6 +8246,7 @@ export type Database = {
       send_places: {
         Args: { as_player?: string; campaign: string }
         Returns: {
+          area_name: string
           clock_seconds: number
           place_name: string
           send_id: string

@@ -2825,9 +2825,12 @@ export function createFakeDb(): FakeWorld {
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         if (!visit || !place || !place.pack_id) return [];
         const chain = fakeChain(place.pack_id, place.pack_entry_id);
-        const owner = chain.find((e) => isPlainObject((e.data as Row).encounterCheck));
+        // The whole entry decides whose check is in force; one the pack keeps for the GM is sent as none at all
+        // (…_reads_1970_players_check.sql).
+        const owner = chain.find((e) => isPlainObject(wholeEntry(e).encounterCheck));
         if (!owner || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
-        const check = (owner.data as Row).encounterCheck as Row;
+        const check = (owner.data as Row).encounterCheck as Row | undefined;
+        if (!check) return [];
         // G-27 piece B (dg-3; mirrors 20261128141000_dec5_b_none_for_players.sql): a "none" that is `true` stands in,
         // marked `none`; a `none` that isn't is no check at all.
         const none = check.none === true;
@@ -3418,14 +3421,15 @@ export function createFakeDb(): FakeWorld {
       allOrNothing,
     }),
     // Like public.send_places, public.put_notice_away, public.archive_hook and public.write_player_notes (M7 of the Scene
-    // build, …_m7_1658_put_away_archive_notes.sql): where a send was given, as the reader may have it; and the player's
+    // build, …_m7_1658_put_away_archive_notes.sql; the first from …_reads_1969_send_places.sql): where a send was given,
+    // and the place directly above it, as the reader may have them; and the player's
     // own marks and Notes, refused for the GM.
     send_places: ({ campaign, as_player }) => {
       const own = as_player == null || as_player === me();
       if (!isMemberOf(campaign) || (!own && readerAs(campaign, as_player) !== as_player)) return { data: [], error: null };
       const player = own && isGmOf(campaign) ? null : readerAs(campaign, own ? null : as_player);
       const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === player).map((a) => groupNumberOf(a.id)))];
-      return { data: sendPlaces(tables, campaign, { player, groups }, visitShown, plainText), error: null };
+      return { data: sendPlaces(tables, campaign, { player, groups }, { placeShown, visits: visitsOf, chain: fakeChain, knownName: fakeKnownEntryName, plain: plainText }), error: null };
     },
     put_notice_away: ({ campaign, notice_kind, notice_about }, tag) => markForMe(campaign, 'putAway', notice_kind, notice_about, tag),
     archive_hook: ({ send }, tag) => markForMe(tables.hook_sends.find((s) => s.id === send)?.campaign_id, 'archived', 'hook', send, tag),
