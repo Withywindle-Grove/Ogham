@@ -419,6 +419,28 @@ describe("a players' copy deleted: replaced by a newer one, or never shown (#192
     const second = await ok(send(t, first, await asOf(t), 'two'));
     expect(await rowsOf([first, old, noFile, young, second])).toEqual([young, second].sort());
     expect([await fileOf(t, old), await fileOf(t, second)]).toEqual([null, 'two']);
+    // The hour is the database's own rule: the young one, with no file, stays when asked for by name too.
+    expect((await world.gm.db.rpc('delete_spare_copies', { campaign: t.campaignId, copies: [young] })).data).toBe(0);
+    expect(await rowsOf([young])).toEqual([young]);
+  });
+
+  it('one never shown is refused as stale once another device may be deleting it, and still goes under the hour', async () => {
+    // Purpose (review of 0a2b8ed30, finding 2): a device that failed for an hour could show its copy at the moment another
+    // one deletes the file: players then had a copy with no picture. It stops ten minutes before that, and starts anew.
+    const t = await freshTable();
+    const first = await firstCopy(t, 'one');
+    const started = async (minutes: number) => {
+      const id = must(await world.gm.db.rpc('start_level_copy', { grid: t.grid, copy_name: 'The players’ map' })) as string;
+      runSql(sqlTarget(), `update private.unshown_copies set made_at = now() - interval '${minutes} minutes' where asset_id = '${id}'`);
+      return id;
+    };
+    const now = await asOf(t);
+    const again = (id: string) => as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId: first, asOf: now, name: 'The players’ map', image: picture('late'), started: id });
+    expect(await again(await started(55))).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await playerGets(t)).toEqual({ rows: [first], files: ['one'] });
+    const inTime = await started(45);
+    expect(await ok(again(inTime))).toBe(inTime);
+    expect(await playerGets(t)).toEqual({ rows: [inTime], files: ['late'] });
   });
 
   it('never one that was shown once and then taken off its level', async () => {
@@ -453,7 +475,7 @@ describe("a players' copy deleted: replaced by a newer one, or never shown (#192
     const loose = must(await world.gm.db.rpc('start_level_copy', { grid: t.grid, copy_name: 'x' })) as string;
     expect((await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, loose), picture('never seen'))).error).toBeNull();
     const all = [old, newest, loose, t.map];
-    const ask = async (person: Person, copies: string[]) => person.db.rpc('delete_spare_copies',{ campaign: t.campaignId, copies });
+    const ask = async (person: Person, copies: string[]) => person.db.rpc('delete_spare_copies', { campaign: t.campaignId, copies });
     // The replaced one's file is still there, so its row stays too: no file is ever left without its row.
     expect((await ask(world.gm, all)).data).toBe(0);
     expect(await rowsOf(all)).toEqual([...all].sort());

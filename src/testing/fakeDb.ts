@@ -409,6 +409,10 @@ export function createFakeDb(): FakeWorld {
   const paintedBefore = (grid: unknown, asOf: unknown) => asOf !== (levelTakeBacks.get(String(grid)) ?? 0);
   /** Whether a players' copy's file is there: none is shown without one. */
   const hasFile = (asset: Row) => files.has(`${String(asset.campaign_id)}/${String(asset.id)}`);
+  /** A copy never shown that is this old: from an hour on it may be deleted. */
+  const unshownFor = (asset: Row, minutes: number) => (unshownCopies.get(String(asset.id)) ?? Infinity) < Date.now() - minutes * 60_000;
+  /** Like private.copy_ready: the GM's still, its file there, and not so old that another device may be deleting it. */
+  const copyReady = (asset: Row) => asset.visibility === 'gm' && hasFile(asset) && !unshownFor(asset, 50);
   const holdCopy = (asset: unknown) => {
     const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
     if (copyRow) copyRow.visibility = 'gm';
@@ -4565,8 +4569,8 @@ export function createFakeDb(): FakeWorld {
       if (level.replaced || level.undone || paintedBefore(level.id, as_of)) return changedMap;
       const live = tables.level_grid_views.find((v) => v.grid_id === level.id && v.asset_id === replaces && !v.undone);
       if (!live || !replaces) return changedMap;
-      const fresh = tables.assets.find((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView' && a.visibility === 'gm');
-      if (!fresh || !hasFile(fresh) || replacedCopies.has(String(asset)) || tables.level_grid_views.some((v) => v.asset_id === asset) || tables.level_grids.some((g) => g.view_asset_id === asset)) return raised("That isn't the players' copy of this map.");
+      const fresh = tables.assets.find((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView');
+      if (!fresh || !copyReady(fresh) || replacedCopies.has(String(asset)) || tables.level_grid_views.some((v) => v.asset_id === asset) || tables.level_grids.some((g) => g.view_asset_id === asset)) return raised("That isn't the players' copy of this map.");
       const old = tables.assets.find((a) => a.id === replaces);
       if (old) old.visibility = 'gm';
       live.asset_id = fresh.id;
@@ -4574,16 +4578,16 @@ export function createFakeDb(): FakeWorld {
       unshownCopies.delete(String(fresh.id));
       replacedCopies.add(String(replaces));
       // Those never shown once an hour old: a younger one may still be on its way.
-      const spare = [...replacedCopies, ...[...unshownCopies].filter(([, made]) => made < Date.now() - 3_600_000).map(([id]) => id)];
-      return { data: spare.filter((id) => tables.assets.some((a) => a.id === id && a.campaign_id === level.campaign_id)), error: null };
+      const spare = tables.assets.filter((a) => a.campaign_id === level.campaign_id && (replacedCopies.has(String(a.id)) || unshownFor(a, 60)));
+      return { data: spare.map((a) => a.id), error: null };
     },
-    // Like public.delete_spare_copies (#1925): of these, only a copy a newer one took the place of or one never shown, held
-    // back, tied to nothing and whose file is gone; unlogged.
+    // Like public.delete_spare_copies (#1925): of these, only a copy a newer one took the place of or one never shown and
+    // an hour old, held back, tied to nothing and whose file is gone; unlogged.
     delete_spare_copies: ({ campaign, copies }) => {
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       const gone = tables.assets.filter(
         (a) =>
-          (replacedCopies.has(String(a.id)) || unshownCopies.has(String(a.id))) && (copies as string[]).includes(String(a.id)) && a.campaign_id === campaign && a.kind === 'mapView' && a.visibility === 'gm' &&
+          (replacedCopies.has(String(a.id)) || unshownFor(a, 60)) && (copies as string[]).includes(String(a.id)) && a.campaign_id === campaign && a.kind === 'mapView' && a.visibility === 'gm' &&
           !hasFile(a) && !tables.level_grid_views.some((v) => v.asset_id === a.id) && !tables.level_grids.some((g) => g.view_asset_id === a.id),
       );
       for (const row of gone) {
@@ -4606,7 +4610,7 @@ export function createFakeDb(): FakeWorld {
       if (group !== 1 && !tables.party_groups.some((g) => g.campaign_id === level.campaign_id && Number(g.number) === group)) return raised("That group isn't in this campaign.");
       if (asset !== null && asset !== undefined) {
         const own = (v: Row) => v.asset_id === asset && !v.undone && v.grid_id === level.id && Number(v.group_number) === group;
-        const isCopy = tables.assets.some((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView' && ((a.visibility === 'gm' && hasFile(a)) || tables.level_grid_views.some(own)));
+        const isCopy = tables.assets.some((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView' && (copyReady(a) || tables.level_grid_views.some(own)));
         const elsewhere = tables.level_grid_views.some((v) => v.asset_id === asset && !v.undone && !own(v)) || tables.level_grids.some((g) => g.view_asset_id === asset);
         if (!isCopy || elsewhere || replacedCopies.has(String(asset))) return raised("That isn't the players' copy of this map.");
       }

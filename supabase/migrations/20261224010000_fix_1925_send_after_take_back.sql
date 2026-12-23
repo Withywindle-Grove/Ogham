@@ -22,14 +22,15 @@
 --   5. public.set_level_group_view(grid, party_group, asset, as_of) (map.setView, a group's first copy) asks the same and
 --      shows the copy itself; a group that has a copy already is refused the same way (its next one is a send).
 --   6. A copy that a newer one took the place of is deleted, row and file (Francis, 2026-12-23; hard rule 4's list, 15):
---      private.replaced_copies names it at the send, and public.delete_spare_copies deletes only a copy named there,
---      held back, tied to no level and whose file is gone (the device removes the file first, through Storage). So the
+--      private.replaced_copies names it at the send, and public.delete_spare_copies deletes only a copy named there
+--      (or by 7), held back, tied to no level and whose file is gone (the device removes the file first, through Storage). So the
 --      copy players have, a copy still tied and the GM's own map can never be deleted by it. Unlogged, as a send is.
 --   7. A copy made for players and never shown to them (a send refused, or one that failed) is deleted the same way
 --      (Francis, 2026-12-23; hard rule 4's list, 15). private.unshown_copies names each copy from its making, and a
 --      trigger takes it off the moment it is shown, whatever shows it. So one shown once and then taken back is not in
---      it, nor a copy of before this migration, of which nobody can say it. Named at a send, once an hour old: a
---      younger one may still be on its way.
+--      it, nor a copy of before this migration, of which nobody can say it. Named at a send, and
+--      deleted, once an hour old: a younger one may still be on its way. From 50 minutes on it is not shown any more, so
+--      none is shown while it is being deleted.
 -- The two functions of before go: an app of before is refused, and players keep the copy they have, or none.
 -- builds on: private.hide_level_copies from 20261218110000_ho2_dm_copy_per_group.sql
 -- builds on: public.set_level_group_view from 20261218110000_ho2_dm_copy_per_group.sql
@@ -179,13 +180,15 @@ create policy "assets: a players' copy is changed by the database alone" on publ
   as restrictive for update to authenticated using (kind <> 'mapView') with check (kind <> 'mapView');
 
 -- Whether a copy may be shown: a players' copy of the campaign, the GM's still, whose file is there (its upload has
--- ended, so no late one can land on it: the file of a copy that is shown is not written).
+-- ended, so no late one can land on it: the file of a copy that is shown is not written). Never one that is soon an hour
+-- old and was never shown: another device's send may be deleting it (7), so its device starts a new one.
 create function private.copy_ready(asset uuid, campaign uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.assets a
     join storage.objects o on o.bucket_id = 'campaign-files' and o.name = a.storage_path
     where a.id = copy_ready.asset and a.campaign_id = copy_ready.campaign and a.kind = 'mapView' and a.visibility = 'gm'
+      and not exists (select 1 from private.unshown_copies u where u.asset_id = a.id and u.made_at < now() - interval '50 minutes')
   );
 $$;
 revoke execute on function private.copy_ready(uuid, uuid) from public, anon, authenticated;
@@ -357,8 +360,8 @@ grant execute on function public.set_level_group_view(uuid, integer, uuid, bigin
 
 -- 6 and 7. A replaced copy, and one never shown, deleted --------------------------------------------------------------
 
--- Of `copies`, those a newer one took the place of and those never shown, once their file is gone; every other id is
--- left alone. Gives back how many went.
+-- Of `copies`, those a newer one took the place of and those an hour old that were never shown, once their file is gone;
+-- every other id is left alone. Gives back how many went.
 create function public.delete_spare_copies(campaign uuid, copies uuid[]) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -372,7 +375,7 @@ begin
   where a.id = any (delete_spare_copies.copies)
     and (
       exists (select 1 from private.replaced_copies r where r.asset_id = a.id)
-      or exists (select 1 from private.unshown_copies u where u.asset_id = a.id)
+      or exists (select 1 from private.unshown_copies u where u.asset_id = a.id and u.made_at < now() - interval '1 hour')
     )
     and a.campaign_id = delete_spare_copies.campaign and a.kind = 'mapView' and a.visibility = 'gm'
     and not exists (select 1 from public.level_grid_views v where v.asset_id = a.id)
